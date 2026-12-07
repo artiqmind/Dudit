@@ -211,6 +211,7 @@ function normalizePlan(item: any) {
 
 const cityCoordsCache = new Map<string, { lat: number; lng: number } | null>()
 const cityCoordsInflight = new Map<string, Promise<{ lat: number; lng: number } | null>>()
+const inFlightMarketplaceCityStoreScopes = new Map<string, Promise<{ stores: any[]; usedRpcFallback: boolean }>>()
 
 const normalizePlaceValue = (value: string | null | undefined) =>
     (value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()
@@ -1795,49 +1796,66 @@ async function searchMarketplaceByCity(
     if (query.trim()) {
         const storeScopeStartedAt = performance.now()
         const storeSelect = "id, partner_id, showcase_suspended_at, showcase_suspended_until, partners!inner(showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default)), addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default)"
-        let storesInScope: any[] = []
-        let usedScopeRpcFallback = false
+        const scopeKey = `${isStateOnlySearch ? "state" : normalizePlaceValue(dbCity || targetCitySlug.replace(/-/g, " "))}:${normalizePlaceValue(dbState)}`
+        let scopePromise = inFlightMarketplaceCityStoreScopes.get(scopeKey)
+        const joinedInFlightScope = Boolean(scopePromise)
+        if (!scopePromise) {
+            let pendingScope: Promise<{ stores: any[]; usedRpcFallback: boolean }>
+            pendingScope = (async () => {
+                let stores: any[] = []
+                let usedRpcFallback = false
+                const storeScopeRes = await supabase.rpc("search_marketplace_city_store_ids" as any, {
+                    p_city: isStateOnlySearch ? null : (dbCity || targetCitySlug.replace(/-/g, " ")),
+                    p_state: dbState,
+                } as any)
 
-        const storeScopeRes = await supabase.rpc("search_marketplace_city_store_ids" as any, {
-            p_city: isStateOnlySearch ? null : (dbCity || targetCitySlug.replace(/-/g, " ")),
-            p_state: dbState,
-        } as any)
-
-        if (!storeScopeRes.error) {
-            const candidateStoreIds = [...new Set((storeScopeRes.data || [])
-                .map((row: any) => String(row.store_id || ""))
-                .filter(Boolean))]
-            if (candidateStoreIds.length > 0) {
-                const details = await supabase
-                    .from("stores")
-                    .select(storeSelect)
-                    .eq("is_active", true)
-                    .in("id", candidateStoreIds)
-                if (!details.error) {
-                    storesInScope = details.data || []
+                if (!storeScopeRes.error) {
+                    const candidateStoreIds = [...new Set((storeScopeRes.data || [])
+                        .map((row: any) => String(row.store_id || ""))
+                        .filter(Boolean))]
+                    if (candidateStoreIds.length > 0) {
+                        const details = await supabase
+                            .from("stores")
+                            .select(storeSelect)
+                            .eq("is_active", true)
+                            .in("id", candidateStoreIds)
+                        if (!details.error) {
+                            stores = details.data || []
+                        } else {
+                            usedRpcFallback = true
+                            console.error("[searchMarketplaceByCity] Scoped store hydration error:", details.error)
+                        }
+                    }
                 } else {
-                    usedScopeRpcFallback = true
-                    console.error("[searchMarketplaceByCity] Scoped store hydration error:", details.error)
+                    usedRpcFallback = true
+                    console.warn("[searchMarketplaceByCity] City scope RPC unavailable; using compatibility query", storeScopeRes.error)
                 }
-            }
-        } else {
-            usedScopeRpcFallback = true
-            console.warn("[searchMarketplaceByCity] City scope RPC unavailable; using compatibility query", storeScopeRes.error)
-        }
 
-        if (usedScopeRpcFallback) {
-            const fallback = await supabase
-                .from("stores")
-                .select(storeSelect)
-                .eq("is_active", true)
-            if (fallback.error) {
-                console.error("[searchMarketplaceByCity] Partner fetch error:", fallback.error)
-            }
-            storesInScope = fallback.data || []
+                if (usedRpcFallback) {
+                    const fallback = await supabase
+                        .from("stores")
+                        .select(storeSelect)
+                        .eq("is_active", true)
+                    if (fallback.error) {
+                        console.error("[searchMarketplaceByCity] Partner fetch error:", fallback.error)
+                    }
+                    stores = fallback.data || []
+                }
+
+                return { stores, usedRpcFallback }
+            })().finally(() => {
+                if (inFlightMarketplaceCityStoreScopes.get(scopeKey) === pendingScope) {
+                    inFlightMarketplaceCityStoreScopes.delete(scopeKey)
+                }
+            })
+            inFlightMarketplaceCityStoreScopes.set(scopeKey, pendingScope)
+            scopePromise = pendingScope
         }
+        const { stores: storesInScope, usedRpcFallback: usedScopeRpcFallback } = await scopePromise
         await traceRequestPhase("search.city_store_scope", storeScopeStartedAt, {
             candidateCount: storesInScope.length,
             usedRpcFallback: usedScopeRpcFallback,
+            joinedInFlight: joinedInFlightScope,
         })
 
         const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")

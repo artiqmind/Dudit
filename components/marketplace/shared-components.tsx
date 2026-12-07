@@ -821,6 +821,14 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
     const badgeVariant = (product as any)._badgeVariant as string | undefined
     const timeLeft = (product as any)._timeLeft as string | undefined
     const salesCount = Number((product as any)._sales ?? (product as any).sales_last_30_days ?? (product as any).sales ?? 0) || 0
+    const rawFulfillmentModes = (product as any).fulfillment_modes ?? (product as any).fulfillmentModes
+    const supportsNationalShipping =
+        itemType !== "servico" &&
+        ((Array.isArray(rawFulfillmentModes) && rawFulfillmentModes.includes("shipping")) ||
+            (product as any)._proximityRing === "national_shipping")
+    const showShippingBadge =
+        supportsNationalShipping &&
+        (locationOnly || isBroadScope || (product as any)._proximityRing === "national_shipping")
 
     return (
         <div className={`relative group/card h-full shrink-0 ${className}`}>
@@ -885,20 +893,29 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                     {/* Availability info for services - moved above title */}
                     {itemType === "servico" && (product as any)._availability && (
                         <div className="mb-2">
-                            <div className="flex flex-wrap items-center gap-1 text-[11px] leading-tight">
-                                <span
-                                    className={
-                                        (product as any)._availability.status === "available"
-                                            ? "text-brand-green font-semibold truncate"
-                                            : (product as any)._availability.status === "closed"
-                                                ? "text-brand-orange font-medium truncate"
-                                                : "text-brand-inactive-text dark:text-dark-body font-medium truncate"
-                                    }
-                                >
+                            <div
+                                className={`inline-flex items-center max-w-full px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider ${
+                                    (product as any)._availability.status === "available"
+                                        ? "bg-brand-green"
+                                        : (product as any)._availability.status === "closed"
+                                            ? "bg-brand-orange"
+                                            : "bg-brand-dark/80 dark:bg-dark-border"
+                                }`}
+                            >
+                                <span className="truncate">
                                     {(product as any)._availability.availableSlots?.length > 0
                                         ? `${(product as any)._availability.label} · ${(product as any)._availability.availableSlots.slice(0, 2).join(", ")}`
                                         : (product as any)._availability.label}
                                 </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Shipping info badge for distant/broad items that deliver to user's CEP */}
+                    {showShippingBadge && (
+                        <div className="mb-2">
+                            <div className="inline-flex items-center max-w-full px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider bg-purple-600">
+                                <span className="truncate">Entrega para você</span>
                             </div>
                         </div>
                     )}

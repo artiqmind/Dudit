@@ -84,8 +84,7 @@ interface ProximityRingsSectionProps {
 /**
  * Renderiza os resultados além da cidade atual em anéis claros:
  * 1. Cidades vizinhas / Região
- * 2. Enviam para o seu CEP (Brasil)
- * 3. Outras opções distantes (fallback)
+ * 2. Outras opções em todo o Brasil (priorizando quem envia para o CEP do usuário)
  */
 export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
   rings,
@@ -128,12 +127,12 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
 
   const regionalSellers = showVitrines ? rings.regionalSellers : []
   const otherSellers = showVitrines ? rings.otherDistantSellers : []
+  const otherItems = [...rings.nationalShipping, ...rings.otherDistant]
 
   const hasRegional = regionalSellers.length > 0 || rings.regional.length > 0
-  const hasNational = rings.nationalShipping.length > 0
-  const hasOther = otherSellers.length > 0 || rings.otherDistant.length > 0
+  const hasOther = otherSellers.length > 0 || otherItems.length > 0
 
-  if (!hasRegional && !hasNational && !hasOther) return null
+  if (!hasRegional && !hasOther) return null
 
   return (
     <div className="mt-12 pt-8 space-y-10">
@@ -157,18 +156,9 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
         </FormSection>
       )}
 
-      {/* Anel 3: Vendedores nacionais com envio para o CEP */}
-      {hasNational && (
-        <FormSection title="Vendedores que enviam para o seu CEP" hasSeparator={hasRegional ? true : false}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
-            {rings.nationalShipping.map((item) => renderDistantItem(item))}
-          </div>
-        </FormSection>
-      )}
-
-      {/* Fallback: Outras opções distantes */}
+      {/* Outras opções em todo o Brasil (itens com envio nacional priorizados no topo) */}
       {hasOther && (
-        <FormSection title="Outras opções em todo o Brasil" hasSeparator={hasRegional || hasNational}>
+        <FormSection title="Outras opções em todo o Brasil" hasSeparator={hasRegional}>
           {otherSellers.length > 0 && (
             <div className="mb-5">
               <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
@@ -178,9 +168,9 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
             </div>
           )}
 
-          {rings.otherDistant.length > 0 && (
+          {otherItems.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
-              {rings.otherDistant.map((item) => renderDistantItem(item))}
+              {otherItems.map((item) => renderDistantItem(item))}
             </div>
           )}
         </FormSection>
