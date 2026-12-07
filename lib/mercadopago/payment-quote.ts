@@ -1,5 +1,6 @@
 import "server-only"
 import { createHmac, timingSafeEqual } from "crypto"
+import { getSupabaseSecretKey, getSupabaseSecretKeyCandidates } from "@/lib/supabase/secret-key"
 
 type PaymentQuote = {
   userId: string
@@ -10,13 +11,13 @@ type PaymentQuote = {
 }
 
 function getSecret() {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const secret = getSupabaseSecretKey()
   if (!secret) throw new Error("Payment quote secret is not configured")
   return secret
 }
 
-function sign(payload: string) {
-  return createHmac("sha256", getSecret()).update(payload).digest("base64url")
+function sign(payload: string, secret = getSecret()) {
+  return createHmac("sha256", secret).update(payload).digest("base64url")
 }
 
 export function issuePaymentQuote(input: Omit<PaymentQuote, "expiresAt">, ttlSeconds = 600) {
@@ -32,8 +33,14 @@ export function verifyPaymentQuote(token: string, expected: { userId: string; pa
   try {
     const [payload, signature] = token.split(".")
     if (!payload || !signature) return { valid: false as const, error: "Cotação de pagamento inválida." }
-    const expectedSignature = sign(payload)
-    if (signature.length !== expectedSignature.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) {
+    const secrets = getSupabaseSecretKeyCandidates()
+    if (secrets.length === 0) throw new Error("Payment quote secret is not configured")
+    const signatureBuf = Buffer.from(signature)
+    const signatureMatches = secrets.some((secret) => {
+      const expectedSignature = sign(payload, secret)
+      return signature.length === expectedSignature.length && timingSafeEqual(signatureBuf, Buffer.from(expectedSignature))
+    })
+    if (!signatureMatches) {
       return { valid: false as const, error: "Cotação de pagamento inválida." }
     }
     const quote = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as PaymentQuote

@@ -8,10 +8,10 @@ import "dotenv/config"
 async function main() {
   require("dotenv").config()
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ""
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+  const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ""
 
   if (!supabaseUrl || !supabaseKey) {
-    console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars")
+    console.error("Missing SUPABASE_URL or SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY env vars")
     process.exit(1)
   }
 

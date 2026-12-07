@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr"
 import { createClient as createServiceRoleClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
 import { createSupabasePerformanceFetch } from "@/lib/supabase/performance-fetch"
+import { getSupabaseSecretKey } from "@/lib/supabase/secret-key"
 
 /**
  * Creates an authenticated Supabase client for server-side usage.
@@ -61,13 +62,13 @@ export function createAdminClient(): any {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const secretKey = getSupabaseSecretKey()
 
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error("Missing Supabase admin environment variables: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be defined.")
+  if (!supabaseUrl || !secretKey) {
+    throw new Error("Missing Supabase admin environment variables: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) must be defined.")
   }
 
-  return createServiceRoleClient(supabaseUrl, serviceRoleKey, {
+  return createServiceRoleClient(supabaseUrl, secretKey, {
     global: {
       fetch: createSupabasePerformanceFetch("admin"),
     },

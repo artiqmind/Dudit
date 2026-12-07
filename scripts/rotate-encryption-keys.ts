@@ -198,9 +198,9 @@ async function main() {
 
   const { activeVersion, supportedVersions } = readCryptoConfig()
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !serviceRoleKey) throw new Error("NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórias")
-  const supabase = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !secretKey) throw new Error("NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY) são obrigatórias")
+  const supabase = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
   console.log(`Versão ativa: ${activeVersion}; versões suportadas: ${supportedVersions.join(", ")}`)
   console.log(apply ? "MODO APPLY: alterações serão gravadas." : "SIMULAÇÃO: nenhuma alteração será gravada. Use --apply para executar.")

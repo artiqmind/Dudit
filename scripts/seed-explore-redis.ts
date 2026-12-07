@@ -34,10 +34,10 @@ loadEnv()
 const kvUrl = process.env.KV_REST_API_URL
 const kvToken = process.env.KV_REST_API_TOKEN
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 
 if (!kvUrl || !kvToken || !supabaseUrl || !supabaseKey) {
-    console.error("Faltam variáveis de ambiente (KV_REST_API_URL, KV_REST_API_TOKEN, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).")
+    console.error("Faltam variáveis de ambiente (KV_REST_API_URL, KV_REST_API_TOKEN, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY).")
     process.exit(1)
 }
 

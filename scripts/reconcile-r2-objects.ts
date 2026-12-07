@@ -20,7 +20,7 @@ if (buckets.length !== 2) throw new Error("Public and private R2 buckets must be
 
 const supabase = createClient(
   required("NEXT_PUBLIC_SUPABASE_URL"),
-  required("SUPABASE_SERVICE_ROLE_KEY"),
+  process.env.SUPABASE_SECRET_KEY?.trim() || required("SUPABASE_SERVICE_ROLE_KEY"),
   { auth: { autoRefreshToken: false, persistSession: false } },
 )
 const s3 = new S3Client({

@@ -49,11 +49,11 @@ function loadEnv() {
 loadEnv()
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 const cpfLookupSecret = process.env.CPF_LOOKUP_SECRET?.trim()
 
 if (!supabaseUrl || !supabaseKey) {
-  console.error("[Backfill CPF] ERRO: NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configuradas.")
+  console.error("[Backfill CPF] ERRO: NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY não configuradas.")
   process.exit(1)
 }
 

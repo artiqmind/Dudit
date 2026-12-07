@@ -215,6 +215,18 @@ const cityCoordsInflight = new Map<string, Promise<{ lat: number; lng: number } 
 const normalizePlaceValue = (value: string | null | undefined) =>
     (value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()
 
+const normalizePlaceSlug = (value: string | null | undefined) =>
+    normalizePlaceValue(value)
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "")
+
+function cityScopeFromSlug(citySlug: string): { city: string; state: string } | null {
+    const parts = citySlug.split("-").filter(Boolean)
+    const state = parts.pop()?.toUpperCase() || ""
+    const city = parts.join(" ")
+    return /^[A-Z]{2}$/.test(state) && city ? { city, state } : null
+}
+
 function pickBestAddress(primary?: any, fallback?: any): any | null {
     const toList = (val: any): any[] => (Array.isArray(val) ? val.filter(Boolean) : val ? [val] : [])
     const pick = (list: any[]): any | null => {
@@ -269,7 +281,7 @@ function isItemWithinSearchScope(
     if (scope.city) {
         const itemCity = normalizePlaceValue(partner.city ?? item?.city)
         if (!itemCity) return true
-        if (itemCity !== normalizePlaceValue(scope.city)) return false
+        if (normalizePlaceSlug(itemCity) !== normalizePlaceSlug(scope.city)) return false
         const itemState = normalizePlaceValue(partner.state ?? item?.state)
         if (itemState && scope.state && itemState !== normalizePlaceValue(scope.state)) return false
     } else if (scope.state) {
@@ -299,16 +311,48 @@ export async function resolveCityCoordsFromSlug(cidadeSlug: string): Promise<{ l
 
     const promise = (async () => {
         try {
+            const supabase = getAdminClient()
+            const fastCityGuess = targetCitySlug.split("-").join(" ")
+            const fastRpc = await supabase.rpc("resolve_marketplace_city_coords" as any, {
+                p_city: fastCityGuess,
+                p_state: state,
+            } as any)
+
+            if (!fastRpc.error && fastRpc.data?.length) {
+                const lat = Number(fastRpc.data[0].latitude)
+                const lng = Number(fastRpc.data[0].longitude)
+                if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                    const result = { lat, lng }
+                    cityCoordsCache.set(cidadeSlug, result)
+                    return result
+                }
+            }
+
+            // Compatibility fallback until the city coordinate RPC is applied.
+            const fast = await supabase
+                .from("addresses")
+                .select("latitude, longitude")
+                .ilike("city", fastCityGuess)
+                .ilike("state", state)
+                .not("latitude", "is", null)
+                .limit(1)
+
+            if (!fast.error && fast.data?.length) {
+                const result = { lat: Number(fast.data[0].latitude), lng: Number(fast.data[0].longitude) }
+                cityCoordsCache.set(cidadeSlug, result)
+                return result
+            }
+
+            // Preserve the existing fallback for city names whose stored form
+            // does not match the normalized route slug exactly.
             const resolved = await resolveCityAndStateFromSlug(cidadeSlug)
             const dbCity = resolved?.city
             const dbState = resolved?.state || state
-
             if (!dbCity) {
                 cityCoordsCache.set(cidadeSlug, null)
                 return null
             }
 
-            const supabase = getAdminClient()
             const { data, error } = await supabase
                 .from("addresses")
                 .select("latitude, longitude")
@@ -396,13 +440,14 @@ export const searchMarketplaceDirectFull = cache(async (
 
     // Sessão/coords só são obrigatórias antes da busca quando há filtro de raio
     // (o cálculo de distância usa o resultado ao final, não o início).
+    const resolvedUserIdPromise = limits.userId !== undefined
+        ? Promise.resolve(limits.userId)
+        : getCurrentUser().then((user) => user?.id ?? null)
+
     const sessionCoordsStartedAt = performance.now()
+    let resolvedSessionCoords: { lat: number; lng: number } | null = null
     const sessionCoordsPromise = (async (): Promise<{ coords: { lat: number; lng: number } | null; userId: string | null }> => {
-        if (immediateCoords && limits.userId !== undefined) {
-            return { coords: immediateCoords, userId: limits.userId }
-        }
-        const user = limits.userId !== undefined ? null : await getCurrentUser()
-        const resolvedUserId = limits.userId !== undefined ? limits.userId : (user?.id ?? null)
+        const resolvedUserId = await resolvedUserIdPromise
         if (immediateCoords) {
             return { coords: immediateCoords, userId: resolvedUserId }
         }
@@ -418,6 +463,7 @@ export const searchMarketplaceDirectFull = cache(async (
         }
         return { coords: null, userId: resolvedUserId }
     })().then(async (result) => {
+        resolvedSessionCoords = result.coords
         await traceRequestPhase("search.session_location", sessionCoordsStartedAt, {
             hasCoords: Boolean(result.coords),
             authenticated: Boolean(result.userId),
@@ -474,20 +520,26 @@ export const searchMarketplaceDirectFull = cache(async (
     // Escopo local roda junto com a busca: só é consumido no filtro pós-busca.
     const localScopeStartedAt = performance.now()
     const localScopePromise = (isCity && limits.cidade
-        ? resolveCityAndStateFromSlug(limits.cidade)
+        ? Promise.resolve(cityScopeFromSlug(limits.cidade) || resolveCityAndStateFromSlug(limits.cidade))
         : Promise.resolve(null)).then(async (city) => {
             await traceRequestPhase("search.city_scope", localScopeStartedAt, { resolved: Boolean(city) })
             return city
         })
 
-    let [sessionInfo, localRes, distantRes, localScopeCity] = await Promise.all([
-        sessionCoordsPromise,
+    let [resolvedUserId, localRes, distantRes, localScopeCity] = await Promise.all([
+        resolvedUserIdPromise,
         localPromise,
         tracedDistantPromise,
         localScopePromise,
     ])
-    const finalCoords = sessionInfo.coords
-    const resolvedUserId = sessionInfo.userId
+    const finalCoords = limits.radius
+        ? (await sessionCoordsPromise).coords
+        : immediateCoords || resolvedSessionCoords || cityCoordsCache.get(limits.cidade || "") || null
+    if (!limits.radius) {
+        // Distance is a ranking hint when there is no radius filter. Start the
+        // lookup now, but don't hold the initial search response on it.
+        void sessionCoordsPromise.catch(() => null)
+    }
 
     // Fase 3 (Zero-result fallback): se a busca limpa não encontrou nada, consulta IA + cache e tenta 1x com o termo sugerido
     if (
@@ -1718,15 +1770,15 @@ async function searchMarketplaceByCity(
     const parts = cidadeSlug.split("-")
     const state = parts.pop()?.toUpperCase() || ""
     const targetCitySlug = parts.join("-")
-
-    const resolved = await resolveCityAndStateFromSlug(cidadeSlug)
-    const dbCity = resolved?.city
+    const isStateOnlySearch = cidadeSlug.startsWith("estado-")
+    const routeCityScope = isStateOnlySearch ? null : cityScopeFromSlug(cidadeSlug)
+    const resolved = routeCityScope ? null : await resolveCityAndStateFromSlug(cidadeSlug)
+    const dbCity = routeCityScope?.city || resolved?.city
     // Use case-insensitive state matching since DB may store lowercase (sp) vs uppercase (SP)
-    const dbState = (resolved?.state || state).toLowerCase()
+    const dbState = (routeCityScope?.state || resolved?.state || state).toLowerCase()
 
     const targetCityNorm = normalizePlaceValue(dbCity || targetCitySlug.replace(/-/g, " "))
     const targetStateNorm = normalizePlaceValue(dbState)
-    const isStateOnlySearch = cidadeSlug.startsWith("estado-")
 
     const matchesTargetLocation = (addr: any): boolean => {
         if (!addr) return false
@@ -1741,16 +1793,55 @@ async function searchMarketplaceByCity(
     }
 
     if (query.trim()) {
-        const partnersRes = await supabase
-            .from("stores")
-            .select("id, partner_id, showcase_suspended_at, showcase_suspended_until, partners!inner(showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default)), addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default)")
-            .eq("is_active", true)
+        const storeScopeStartedAt = performance.now()
+        const storeSelect = "id, partner_id, showcase_suspended_at, showcase_suspended_until, partners!inner(showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default)), addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default)"
+        let storesInScope: any[] = []
+        let usedScopeRpcFallback = false
 
-        if (partnersRes.error) {
-            console.error("[searchMarketplaceByCity] Partner fetch error:", partnersRes.error)
+        const storeScopeRes = await supabase.rpc("search_marketplace_city_store_ids" as any, {
+            p_city: isStateOnlySearch ? null : (dbCity || targetCitySlug.replace(/-/g, " ")),
+            p_state: dbState,
+        } as any)
+
+        if (!storeScopeRes.error) {
+            const candidateStoreIds = [...new Set((storeScopeRes.data || [])
+                .map((row: any) => String(row.store_id || ""))
+                .filter(Boolean))]
+            if (candidateStoreIds.length > 0) {
+                const details = await supabase
+                    .from("stores")
+                    .select(storeSelect)
+                    .eq("is_active", true)
+                    .in("id", candidateStoreIds)
+                if (!details.error) {
+                    storesInScope = details.data || []
+                } else {
+                    usedScopeRpcFallback = true
+                    console.error("[searchMarketplaceByCity] Scoped store hydration error:", details.error)
+                }
+            }
+        } else {
+            usedScopeRpcFallback = true
+            console.warn("[searchMarketplaceByCity] City scope RPC unavailable; using compatibility query", storeScopeRes.error)
         }
+
+        if (usedScopeRpcFallback) {
+            const fallback = await supabase
+                .from("stores")
+                .select(storeSelect)
+                .eq("is_active", true)
+            if (fallback.error) {
+                console.error("[searchMarketplaceByCity] Partner fetch error:", fallback.error)
+            }
+            storesInScope = fallback.data || []
+        }
+        await traceRequestPhase("search.city_store_scope", storeScopeStartedAt, {
+            candidateCount: storesInScope.length,
+            usedRpcFallback: usedScopeRpcFallback,
+        })
+
         const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
-        const allPartners = (partnersRes.data || []).filter((s: any) => {
+        const allPartners = storesInScope.filter((s: any) => {
             const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
             if (isShowcaseAdminSuspended(s) || isShowcaseAdminSuspended(p)) return false
             const addr = pickBestAddress(s.addresses, p?.addresses)

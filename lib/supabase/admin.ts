@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 import { createSupabasePerformanceFetch } from "@/lib/supabase/performance-fetch"
+import { getSupabaseSecretKey } from "@/lib/supabase/secret-key"
 
 /**
  * Singleton admin (service role) Supabase client.
@@ -24,13 +25,13 @@ export function getAdminClient(): any {
     if (_adminClient) return _adminClient
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const secretKey = getSupabaseSecretKey()
 
-    if (!supabaseUrl || !serviceRoleKey) {
-        throw new Error("Missing Supabase admin environment variables: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be defined.")
+    if (!supabaseUrl || !secretKey) {
+        throw new Error("Missing Supabase admin environment variables: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) must be defined.")
     }
 
-    _adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    _adminClient = createClient(supabaseUrl, secretKey, {
         global: {
             fetch: createSupabasePerformanceFetch("admin-singleton"),
         },

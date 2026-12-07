@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
 	}
 
 	const supabaseUrl = Deno.env.get("SUPABASE_URL")
-	const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
+	const supabaseServiceKey = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
 	const webhookSecrets = [Deno.env.get("MP_WEBHOOK_SECRET"), Deno.env.get("MP_SUBSCRIPTION_WEBHOOK_SECRET")]
 		.filter((secret): secret is string => Boolean(secret))
 
