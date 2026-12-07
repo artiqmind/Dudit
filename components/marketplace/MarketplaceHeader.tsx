@@ -1483,28 +1483,38 @@ const Header: React.FC<HeaderProps> = ({
                             )}
                         </div>
 
-                        {user && <NotificationBell variant="marketplace" controller={notifications} showSheet={false} />}
+                        <div className="flex items-center gap-2">
+                            {user && <NotificationBell variant="marketplace" controller={notifications} showSheet={false} />}
 
-                        <IntentPrefetchLink href="/pedidos" aria-label="Meus pedidos" className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity text-white">
-                            <Package size={18} aria-hidden="true" />
-                            <span className="text-[13px] font-medium hidden xl:block">Pedidos</span>
-                        </IntentPrefetchLink>
+                            <IntentPrefetchLink
+                                href="/pedidos"
+                                aria-label="Meus pedidos"
+                                title="Pedidos"
+                                className="relative w-10 h-10 rounded-full border border-white/10 hover:bg-white/5 hover:border-white/30 text-gray-400 dark:text-dark-body hover:text-white dark:hover:text-white flex items-center justify-center transition-all cursor-pointer group"
+                            >
+                                <Package
+                                    aria-hidden="true"
+                                    className="w-4 h-4 transition-colors text-gray-400 dark:text-dark-body group-hover:text-white dark:group-hover:text-white"
+                                />
+                            </IntentPrefetchLink>
 
-                        <IntentPrefetchLink
-                            href="/sacola"
-                            aria-label={cartCount > 0 ? `Sacola (${cartCount} itens)` : "Sacola"}
-                            className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity text-white"
-                        >
-                            <div className="relative">
-                                <ShoppingBagIcon size={18} aria-hidden="true" />
+                            <IntentPrefetchLink
+                                href="/sacola"
+                                aria-label={cartCount > 0 ? `Sacola (${cartCount} itens)` : "Sacola"}
+                                title="Sacola"
+                                className="relative w-10 h-10 rounded-full border border-white/10 hover:bg-white/5 hover:border-white/30 text-gray-400 dark:text-dark-body hover:text-white dark:hover:text-white flex items-center justify-center transition-all cursor-pointer group"
+                            >
+                                <ShoppingBagIcon
+                                    aria-hidden="true"
+                                    className="w-4 h-4 transition-colors text-gray-400 dark:text-dark-body group-hover:text-white dark:group-hover:text-white"
+                                />
                                 {cartCount > 0 && (
-                                    <span className="absolute -top-1.5 -right-1.5 bg-brand-orange text-white text-[10px] font-bold h-4 w-4 rounded-full flex items-center justify-center border border-brand-dark">
-                                        {cartCount}
+                                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-orange text-white text-[10px] font-bold flex items-center justify-center">
+                                        {cartCount > 99 ? "99+" : cartCount}
                                     </span>
                                 )}
-                            </div>
-                            <span className="text-[13px] font-medium hidden xl:block">Sacola</span>
-                        </IntentPrefetchLink>
+                            </IntentPrefetchLink>
+                        </div>
                     </div>
                 </div>
 

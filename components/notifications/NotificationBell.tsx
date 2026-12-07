@@ -54,9 +54,9 @@ function NotificationBellView({
     <div className={className}>
       <button
         className={cn(
-          "relative w-10 h-10 rounded-full border flex items-center justify-center transition-all group",
+          "relative w-10 h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer group",
           variant === "marketplace" &&
-          "border border-white/10 hover:bg-white/5 hover:border-white/30 text-gray-400 dark:text-dark-body group-hover:text-white",
+          "border-white/10 hover:bg-white/5 hover:border-white/30 text-gray-400 dark:text-dark-body hover:text-white dark:hover:text-white",
           buttonClassName,
         )}
         aria-label="Notificações"
@@ -64,9 +64,9 @@ function NotificationBellView({
       >
         <NotificationIcon
           className={cn(
-            "w-4 h-4",
+            "w-4 h-4 transition-colors",
             variant === "marketplace"
-              ? "text-gray-400 dark:text-dark-body hover:text-white"
+              ? "text-gray-400 dark:text-dark-body group-hover:text-white dark:group-hover:text-white"
               : "text-brand-dark dark:text-dark-heading",
           )}
         />

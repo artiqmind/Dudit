@@ -215,17 +215,44 @@ const inFlightMarketplaceCityStoreScopes = new Map<string, Promise<{ stores: any
 
 const SEARCH_DISTANT_MAX_CONCURRENT = 4
 const SEARCH_DISTANT_MAX_QUEUE = 72
+const SEARCH_DISTANT_MAX_QUEUE_WAIT_MS = 1200
 let activeDistantMarketplaceSearches = 0
-const queuedDistantMarketplaceSearches: Array<() => void> = []
+type DistantMarketplaceSearchWaiter = {
+    grant: () => void
+    cancel: () => void
+    timer: ReturnType<typeof setTimeout>
+}
+const queuedDistantMarketplaceSearches: DistantMarketplaceSearchWaiter[] = []
 
 async function withDistantMarketplaceSearchSlot<T>(
     operation: () => Promise<T>
-): Promise<{ result: T; queued: boolean; queueWaitMs: number } | null> {
+): Promise<{ result: T; queued: boolean; queueWaitMs: number } | { skipped: "queue_saturated" | "queue_timeout" }> {
     const queued = activeDistantMarketplaceSearches >= SEARCH_DISTANT_MAX_CONCURRENT
     const queuedAt = performance.now()
     if (queued) {
-        if (queuedDistantMarketplaceSearches.length >= SEARCH_DISTANT_MAX_QUEUE) return null
-        await new Promise<void>((resolve) => queuedDistantMarketplaceSearches.push(resolve))
+        if (queuedDistantMarketplaceSearches.length >= SEARCH_DISTANT_MAX_QUEUE) {
+            return { skipped: "queue_saturated" }
+        }
+        const granted = await new Promise<boolean>((resolve) => {
+            let waiter: DistantMarketplaceSearchWaiter
+            const timer = setTimeout(() => {
+                const index = queuedDistantMarketplaceSearches.indexOf(waiter)
+                if (index !== -1) queuedDistantMarketplaceSearches.splice(index, 1)
+                resolve(false)
+            }, SEARCH_DISTANT_MAX_QUEUE_WAIT_MS)
+            waiter = {
+                grant: () => {
+                    clearTimeout(timer)
+                    resolve(true)
+                },
+                cancel: () => {
+                    clearTimeout(timer)
+                },
+                timer,
+            }
+            queuedDistantMarketplaceSearches.push(waiter)
+        })
+        if (!granted) return { skipped: "queue_timeout" }
     } else {
         activeDistantMarketplaceSearches++
     }
@@ -238,7 +265,10 @@ async function withDistantMarketplaceSearchSlot<T>(
         }
     } finally {
         const next = queuedDistantMarketplaceSearches.shift()
-        if (next) next()
+        if (next) {
+            next.cancel()
+            next.grant()
+        }
         else activeDistantMarketplaceSearches = Math.max(0, activeDistantMarketplaceSearches - 1)
     }
 }
@@ -542,10 +572,11 @@ export const searchMarketplaceDirectFull = cache(async (
                 geral: 40,
                 extraStoreTerms,
             }))
-            if (!slot) {
+            if ("skipped" in slot) {
                 await traceRequestPhase("search.distant_skipped", distantSearchStartedAt, {
-                    reason: "queue_saturated",
+                    reason: slot.skipped,
                     queueLimit: SEARCH_DISTANT_MAX_QUEUE,
+                    queueWaitBudgetMs: SEARCH_DISTANT_MAX_QUEUE_WAIT_MS,
                 })
                 return { results: [] }
             }
@@ -629,10 +660,11 @@ export const searchMarketplaceDirectFull = cache(async (
                             geral: 40,
                             extraStoreTerms: aiExtraStoreTerms,
                         }))
-                        if (!slot) {
+                        if ("skipped" in slot) {
                             await traceRequestPhase("search.distant_skipped", distantRetryStartedAt, {
-                                reason: "queue_saturated",
+                                reason: slot.skipped,
                                 queueLimit: SEARCH_DISTANT_MAX_QUEUE,
+                                queueWaitBudgetMs: SEARCH_DISTANT_MAX_QUEUE_WAIT_MS,
                                 retry: true,
                             })
                             return { results: [] }
