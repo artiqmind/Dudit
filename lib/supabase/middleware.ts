@@ -27,6 +27,7 @@ const PUBLIC_PATHS = [
   "/os",
   "/manutencao",
   "/blog",
+  "/lancamento",
 ]
 
 type SecureRuntimeStatus = {

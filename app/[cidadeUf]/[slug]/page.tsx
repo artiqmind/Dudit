@@ -93,7 +93,7 @@ const RESERVED_ROOT_ROUTES = new Set([
   "ajuda", "institucional", "banned", "mapa", "mapa-do-site", "blog", "ferramentas",
   "segmentos", "explorar", "sacola", "pedidos", "perfil", "favoritos", "checkout",
   "auth", "assinaturas", "colecoes", "services", "vitrine", "produto", "ddt-admin",
-  "erp", "api", "invite", "os", "quote", "payment", "reembolso", "print"
+  "erp", "api", "invite", "os", "quote", "payment", "reembolso", "print", "lancamento"
 ])
 
 export default async function CityTermPage({ params }: Props) {

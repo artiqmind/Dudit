@@ -548,7 +548,11 @@ export default async function ExplorarPage({
     const isSpecificCityRoute = cidade && cidade !== "brasil" && !cidade.startsWith("estado-")
 
     // Coordenadas preliminares da cidade da rota (sem bloquear a busca de produtos)
-    const cityCoordsPromise = searchSlug && isSpecificCityRoute
+    const requestedRadius = typeof resolvedSearchParams.raio === "string"
+        ? Number(resolvedSearchParams.raio)
+        : 0
+    const needsCityCoordsForPage = !query.trim() || (Number.isFinite(requestedRadius) && requestedRadius > 0)
+    const cityCoordsPromise = searchSlug && isSpecificCityRoute && needsCityCoordsForPage
         ? resolveCityCoordsFromSlug(searchSlug).catch(() => null)
         : Promise.resolve(null)
 

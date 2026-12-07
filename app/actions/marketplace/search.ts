@@ -213,6 +213,36 @@ const cityCoordsCache = new Map<string, { lat: number; lng: number } | null>()
 const cityCoordsInflight = new Map<string, Promise<{ lat: number; lng: number } | null>>()
 const inFlightMarketplaceCityStoreScopes = new Map<string, Promise<{ stores: any[]; usedRpcFallback: boolean }>>()
 
+const SEARCH_DISTANT_MAX_CONCURRENT = 4
+const SEARCH_DISTANT_MAX_QUEUE = 72
+let activeDistantMarketplaceSearches = 0
+const queuedDistantMarketplaceSearches: Array<() => void> = []
+
+async function withDistantMarketplaceSearchSlot<T>(
+    operation: () => Promise<T>
+): Promise<{ result: T; queued: boolean; queueWaitMs: number } | null> {
+    const queued = activeDistantMarketplaceSearches >= SEARCH_DISTANT_MAX_CONCURRENT
+    const queuedAt = performance.now()
+    if (queued) {
+        if (queuedDistantMarketplaceSearches.length >= SEARCH_DISTANT_MAX_QUEUE) return null
+        await new Promise<void>((resolve) => queuedDistantMarketplaceSearches.push(resolve))
+    } else {
+        activeDistantMarketplaceSearches++
+    }
+
+    try {
+        return {
+            result: await operation(),
+            queued,
+            queueWaitMs: Math.round(performance.now() - queuedAt),
+        }
+    } finally {
+        const next = queuedDistantMarketplaceSearches.shift()
+        if (next) next()
+        else activeDistantMarketplaceSearches = Math.max(0, activeDistantMarketplaceSearches - 1)
+    }
+}
+
 const normalizePlaceValue = (value: string | null | undefined) =>
     (value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()
 
@@ -447,10 +477,14 @@ export const searchMarketplaceDirectFull = cache(async (
 
     const sessionCoordsStartedAt = performance.now()
     let resolvedSessionCoords: { lat: number; lng: number } | null = null
+    const shouldResolveSessionCoords = Boolean(limits.radius) || !hasTextQuery || !isCity
     const sessionCoordsPromise = (async (): Promise<{ coords: { lat: number; lng: number } | null; userId: string | null }> => {
         const resolvedUserId = await resolvedUserIdPromise
         if (immediateCoords) {
             return { coords: immediateCoords, userId: resolvedUserId }
+        }
+        if (!shouldResolveSessionCoords) {
+            return { coords: cityCoordsCache.get(limits.cidade || "") || null, userId: resolvedUserId }
         }
         const sessionData = resolvedUserId ? await getMarketplaceHomeSessionData(resolvedUserId) : null
         if (sessionData?.profile?.latitude && sessionData?.profile?.longitude) {
@@ -499,14 +533,29 @@ export const searchMarketplaceDirectFull = cache(async (
 
     const distantSearchStartedAt = performance.now()
     const distantPromise = shouldFetchDistant
-        ? _searchMarketplaceCore(effectiveQuery, type, {
-            vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
-            produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
-            servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
-            planos: type === 'planos' || type === 'tudo' ? 20 : 0,
-            geral: 40,
-            extraStoreTerms,
-        })
+        ? (async () => {
+            const slot = await withDistantMarketplaceSearchSlot(() => _searchMarketplaceCore(effectiveQuery, type, {
+                vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
+                produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
+                servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
+                planos: type === 'planos' || type === 'tudo' ? 20 : 0,
+                geral: 40,
+                extraStoreTerms,
+            }))
+            if (!slot) {
+                await traceRequestPhase("search.distant_skipped", distantSearchStartedAt, {
+                    reason: "queue_saturated",
+                    queueLimit: SEARCH_DISTANT_MAX_QUEUE,
+                })
+                return { results: [] }
+            }
+            await traceRequestPhase("search.distant_queue", distantSearchStartedAt, {
+                queued: slot.queued,
+                queueWaitMs: slot.queueWaitMs,
+                concurrentLimit: SEARCH_DISTANT_MAX_CONCURRENT,
+            })
+            return slot.result
+        })()
         : Promise.resolve({ results: [] }).then(async (result) => {
             await traceRequestPhase("search.distant", distantSearchStartedAt, { skipped: true, resultCount: 0 })
             return result
@@ -570,14 +619,32 @@ export const searchMarketplaceDirectFull = cache(async (
                     centerCoords: finalCoords,
                 }),
                 shouldFetchDistant
-                    ? _searchMarketplaceCore(aiIntent.cleanQuery, type, {
-                        vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
-                        produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
-                        servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
-                        planos: type === 'planos' || type === 'tudo' ? 20 : 0,
-                        geral: 40,
-                        extraStoreTerms: aiExtraStoreTerms,
-                    })
+                    ? (async () => {
+                        const distantRetryStartedAt = performance.now()
+                        const slot = await withDistantMarketplaceSearchSlot(() => _searchMarketplaceCore(aiIntent.cleanQuery, type, {
+                            vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
+                            produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
+                            servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
+                            planos: type === 'planos' || type === 'tudo' ? 20 : 0,
+                            geral: 40,
+                            extraStoreTerms: aiExtraStoreTerms,
+                        }))
+                        if (!slot) {
+                            await traceRequestPhase("search.distant_skipped", distantRetryStartedAt, {
+                                reason: "queue_saturated",
+                                queueLimit: SEARCH_DISTANT_MAX_QUEUE,
+                                retry: true,
+                            })
+                            return { results: [] }
+                        }
+                        await traceRequestPhase("search.distant_queue", distantRetryStartedAt, {
+                            queued: slot.queued,
+                            queueWaitMs: slot.queueWaitMs,
+                            concurrentLimit: SEARCH_DISTANT_MAX_CONCURRENT,
+                            retry: true,
+                        })
+                        return slot.result
+                    })()
                     : Promise.resolve({ results: [] }),
             ])
             localRes = retryLocal

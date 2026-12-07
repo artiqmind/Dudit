@@ -894,7 +894,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                     {itemType === "servico" && (product as any)._availability && (
                         <div className="mb-2">
                             <div
-                                className={`inline-flex items-center max-w-full px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider ${
+                                className={`inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm ${
                                     (product as any)._availability.status === "available"
                                         ? "bg-brand-green"
                                         : (product as any)._availability.status === "closed"
@@ -914,8 +914,8 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                     {/* Shipping info badge for distant/broad items that deliver to user's CEP */}
                     {showShippingBadge && (
                         <div className="mb-2">
-                            <div className="inline-flex items-center max-w-full px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider bg-purple-600">
-                                <span className="truncate">Entrega para você</span>
+                            <div className="inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm bg-purple-600">
+                                <span className="truncate">Envia para todo o Brasil</span>
                             </div>
                         </div>
                     )}

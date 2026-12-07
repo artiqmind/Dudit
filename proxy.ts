@@ -23,7 +23,9 @@ export async function proxy(request: NextRequest) {
     path.startsWith("/institucional/") ||
     path.startsWith("/ajuda/") ||
     path === "/blog" ||
-    path.startsWith("/blog/")
+    path.startsWith("/blog/") ||
+    path === "/lancamento" ||
+    path.startsWith("/lancamento/")
 
   if (isStaticLegalOrHelpPage) {
     return attachRefCookie(NextResponse.next())
