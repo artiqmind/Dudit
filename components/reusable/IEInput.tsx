@@ -2,11 +2,11 @@
 
 import { cn } from "@/lib/utils"
 import React, { forwardRef, useId } from "react"
-import { Input } from "@/components/reusable/Input"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
+import { Checkbox } from "@/components/reusable/Checkbox"
+import { Tooltip } from "@/components/reusable/Tooltip"
 
-interface IEInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface IEInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   label?: string
   placeholder?: string
   value?: string
@@ -110,22 +110,16 @@ export const IEInput = forwardRef<HTMLInputElement, IEInputProps>(
 
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
             <Tooltip text="Inscrição Estadual isenta">
-              <TooltipTrigger asChild>
+              <span className="inline-flex pointer-events-auto">
                 <Checkbox
                   id={checkboxId}
                   checked={isExempt}
-                  onCheckedChange={handleCheckboxChange}
+                  onChange={handleCheckboxChange}
                   disabled={disabled}
-                  className={cn(
-                    "size-4 shrink-0 pointer-events-auto transition-all",
-                    isExempt ? "data-[state=checked]:bg-brand-primary data-[state=checked]:text-primary-foreground" : ""
-                  )}
+                  className="shrink-0"
                   aria-label="Marcar como isento de Inscrição Estadual"
                 />
-              </TooltipTrigger>
-              <TooltipContent side="top" align="end">
-                <p className="text-xs">Inscrição Estadual isenta</p>
-              </TooltipContent>
+              </span>
             </Tooltip>
             <span
               className={cn(

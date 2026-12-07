@@ -11,6 +11,7 @@ export interface CheckboxProps {
   onCheckedChange?: (checked: boolean | "indeterminate") => void
   disabled?: boolean
   className?: string
+  "aria-label"?: string
 }
 
 export const Checkbox: React.FC<CheckboxProps> = ({
@@ -22,6 +23,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   onCheckedChange,
   disabled,
   className = "",
+  "aria-label": ariaLabel,
 }) => {
   const inputId = id || name
 
@@ -49,6 +51,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
         checked={checked}
         onChange={handleChange}
         disabled={disabled}
+        aria-label={ariaLabel}
         className={`
           custom-checkbox focus-visible
           !border

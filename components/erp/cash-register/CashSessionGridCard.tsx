@@ -3,7 +3,7 @@
 import React from "react"
 import { motion } from "framer-motion"
 import { Badge, Checkbox, Tooltip } from "@/components/reusable"
-import { ChevronDownIcon, ClockIcon } from "@/lib/icons"
+import { ClockIcon } from "@/lib/icons"
 import { formatCurrency } from "@/lib/utils"
 
 interface CashSessionGridCardProps {

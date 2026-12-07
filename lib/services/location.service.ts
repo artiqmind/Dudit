@@ -28,7 +28,9 @@ function isFiniteNumber(value: unknown): value is number {
     return typeof value === "number" && Number.isFinite(value)
 }
 
-function normalizePoint(point: Partial<LocationPoint> | null | undefined): LocationPoint | null {
+function normalizePoint(
+    point: { lat?: number | string | null; lng?: number | string | null } | null | undefined,
+): LocationPoint | null {
     if (!point) return null
     const lat = typeof point.lat === "string" && point.lat.trim() !== "" ? Number(point.lat) : point.lat
     const lng = typeof point.lng === "string" && point.lng.trim() !== "" ? Number(point.lng) : point.lng
@@ -466,10 +468,18 @@ export async function calculateAddressDistance(
     return Number(calculateDistance(origin, destination).toFixed(2))
 }
 
+export type EnrichedMarketplaceItem<T> = T & {
+    distance_km?: number
+    distance_km_formatted?: string | null
+    delivery_time_formatted?: string | null
+    delivery_fee_formatted?: string | null
+    partners?: any
+}
+
 export function enrichMarketplaceDistance<T extends { partners?: any }>(
     items: T[],
     userLocation?: LocationPoint | null,
-): T[] {
+): EnrichedMarketplaceItem<T>[] {
     const normalizedUser = normalizePoint(userLocation || null)
     if (!normalizedUser) return items
 
