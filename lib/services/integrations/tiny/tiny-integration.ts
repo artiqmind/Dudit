@@ -79,30 +79,84 @@ export async function getValidTinyClient(partnerId: string): Promise<TinyClient>
   return createTinyClient(token)
 }
 
+function formatTinyDateTimeBrasilia(isoDate: string, subtractMinutes = 5): string | null {
+  const parsed = new Date(isoDate)
+  if (Number.isNaN(parsed.getTime())) return null
+  const adjusted = new Date(parsed.getTime() - subtractMinutes * 60 * 1000)
+  // Tiny API v2 espera dd/mm/yyyy hh:mm:ss no fuso de Brasília (UTC-3)
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(adjusted)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || "00"
+  const hour = get("hour") === "24" ? "00" : get("hour")
+  return `${get("day")}/${get("month")}/${get("year")} ${hour}:${get("minute")}:${get("second")}`
+}
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return []
+  const results = new Array<R>(items.length)
+  let nextIndex = 0
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const idx = nextIndex++
+      if (idx >= items.length) break
+      results[idx] = await worker(items[idx], idx)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
+
 /**
  * Sincroniza catálogo de produtos do Tiny ERP para o banco da Dudit
  */
 export async function syncTinyProductsToDudit(params: {
   partnerId: string
   storeId?: string | null
+  startPage?: number
   maxPages?: number
+  fullSync?: boolean
+  skipCacheRevalidation?: boolean
 }): Promise<{
   success: boolean
   totalProcessed: number
   totalCreated: number
   totalUpdated: number
   errors: string[]
+  hasMorePages: boolean
+  nextPage: number
+  totalPages: number | null
+  mode: "incremental" | "full"
 }> {
   const { partnerId, storeId } = params
-  const maxPages = params.maxPages || 5
+  const startPage = Math.max(1, params.startPage || 1)
+  const maxPages = Math.max(1, params.maxPages || 5)
+  const endPage = startPage + maxPages - 1
   const supabase = createAdminClient()
-  const client = await getValidTinyClient(partnerId)
+  const [client, integration] = await Promise.all([
+    getValidTinyClient(partnerId),
+    findTinyIntegration(supabase, partnerId),
+  ])
 
   let totalProcessed = 0
   let totalCreated = 0
   let totalUpdated = 0
   const errors: string[] = []
   const syncedProductIds = new Set<string>()
+  let hasMorePages = false
+  let lastFetchedPage = startPage
+  let totalPages: number | null = null
 
   // Resolve storeId padrão se não fornecido
   let effectiveStoreId = storeId
@@ -117,57 +171,159 @@ export async function syncTinyProductsToDudit(params: {
     effectiveStoreId = storeRow?.id || null
   }
 
+  const lastSyncAt = (integration?.metadata as TinyIntegrationMetadata | null)?.last_sync_at || null
+  let incrementalSince =
+    !params.fullSync && lastSyncAt ? formatTinyDateTimeBrasilia(lastSyncAt, 5) : null
+  let syncMode: "incremental" | "full" = incrementalSince ? "incremental" : "full"
+
   addMonitoringBreadcrumb({
     domain: "stock",
     message: "tiny.sync_products.started",
-    metadata: { partnerId, storeId: effectiveStoreId, maxPages },
+    metadata: { partnerId, storeId: effectiveStoreId, startPage, maxPages, mode: syncMode },
   })
 
   try {
-    let currentPage = 1
+    // Pré-carrega catálogo existente do parceiro em memória (elimina milhares de SELECTs N+1)
+    type ExistingProductRow = {
+      id: string
+      external_id: string | null
+      external_provider: string | null
+      sku: string | null
+      price: number | null
+      stock_quantity: number | null
+      stock_reserved: number | null
+      description: string | null
+      images: string[] | null
+      promotional_price: number | null
+      deleted_at: string | null
+    }
+    type ExistingVariantRow = {
+      id: string
+      product_id: string
+      sku: string | null
+      variant_name: string | null
+    }
+
+    const byExternalId = new Map<string, ExistingProductRow>()
+    const bySku = new Map<string, ExistingProductRow>()
+    const activeByExternalId = new Map<string, ExistingProductRow[]>()
+    const activeBySku = new Map<string, ExistingProductRow[]>()
+    const existingProductIds: string[] = []
+
+    const { data: existingProductsData } = await supabase
+      .from("products")
+      .select("id, external_id, external_provider, sku, price, stock_quantity, stock_reserved, description, images, promotional_price, deleted_at")
+      .eq("partner_id", partnerId)
+
+    for (const row of (existingProductsData || []) as ExistingProductRow[]) {
+      existingProductIds.push(row.id)
+      if (row.external_provider === TINY_PROVIDER && row.external_id) {
+        byExternalId.set(String(row.external_id), row)
+      }
+      if (row.sku && !bySku.has(row.sku)) {
+        bySku.set(row.sku, row)
+      }
+      if (!row.deleted_at) {
+        if (row.external_id) {
+          const k = String(row.external_id)
+          const arr = activeByExternalId.get(k) || []
+          arr.push(row)
+          activeByExternalId.set(k, arr)
+        }
+        if (row.sku) {
+          const arr = activeBySku.get(row.sku) || []
+          arr.push(row)
+          activeBySku.set(row.sku, arr)
+        }
+      }
+    }
+
+    const variantsByProductId = new Map<
+      string,
+      { bySku: Map<string, ExistingVariantRow>; byName: Map<string, ExistingVariantRow> }
+    >()
+    const VARIANT_LOAD_CHUNK = 200
+    for (let i = 0; i < existingProductIds.length; i += VARIANT_LOAD_CHUNK) {
+      const chunkIds = existingProductIds.slice(i, i + VARIANT_LOAD_CHUNK)
+      const { data: varRows } = await supabase
+        .from("product_variants")
+        .select("id, product_id, sku, variant_name")
+        .in("product_id", chunkIds)
+      for (const vRow of (varRows || []) as ExistingVariantRow[]) {
+        let bucket = variantsByProductId.get(vRow.product_id)
+        if (!bucket) {
+          bucket = { bySku: new Map(), byName: new Map() }
+          variantsByProductId.set(vRow.product_id, bucket)
+        }
+        if (vRow.sku) bucket.bySku.set(vRow.sku, vRow)
+        if (vRow.variant_name) bucket.byName.set(vRow.variant_name, vRow)
+      }
+    }
+
+    let currentPage = startPage
     let hasMore = true
 
-    while (hasMore && currentPage <= maxPages) {
-      const searchRes = await client.searchProducts({ pagina: currentPage })
+    while (hasMore && currentPage <= endPage) {
+      lastFetchedPage = currentPage
+      let searchRes: {
+        produtos: Array<{ produto: any }>
+        numero_paginas?: number
+      }
+
+      if (incrementalSince) {
+        try {
+          searchRes = await client.listUpdatedProducts({
+            dataAlteracao: incrementalSince,
+            pagina: currentPage,
+          })
+        } catch {
+          // Fallback automático para pesquisa completa caso o plano/API do Tiny não suporte lista.atualizacoes
+          incrementalSince = null
+          syncMode = "full"
+          searchRes = await client.searchProducts({ pagina: currentPage })
+        }
+      } else {
+        searchRes = await client.searchProducts({ pagina: currentPage })
+      }
+
       const items = searchRes.produtos || []
+      if (searchRes.numero_paginas) {
+        totalPages = searchRes.numero_paginas
+      }
 
       if (items.length === 0) {
+        hasMore = false
+        hasMorePages = false
         break
       }
 
-      for (const item of items) {
-        const summary = item.produto
-        if (!summary || !summary.id) continue
+      // Filtra variações filhas soltas (tipoVariacao === "V") antes de consultar detalhes
+      const rootSummaries = items
+        .map((it) => it?.produto)
+        .filter((summary) => summary && summary.id && (summary as any).tipoVariacao !== "V")
 
-        // Se o item na listagem for variação filha (tipoVariacao === "V"), ignora a criação
-        // como produto avulso, pois ele é importado como variação dentro do produto pai ("P")
-        if ((summary as any).tipoVariacao === "V") {
-          continue
-        }
+      type FetchedTinyProduct = {
+        detail: TinyProductDetail
+        stock: number
+        stockReserved: number
+        hasVariations: boolean
+        variantStocks: Map<string, { stock: number; reserved: number }>
+      }
 
-        totalProcessed++
-
+      // Busca detalhes + estoques em pipeline concorrente (3 workers) respeitando o slot queue do TinyClient
+      const fetchedResults = await runWithConcurrency(rootSummaries, 3, async (summary) => {
         try {
-          // Busca detalhes completos do produto no Tiny
           const detail: TinyProductDetail = await client.getProduct(summary.id)
-
-          // Se o detalhe indicar que é uma variação filha de outro produto, ignora também
           if ((detail as any).tipoVariacao === "V" || Number((detail as any).idProdutoPai || 0) > 0) {
-            continue
+            return { skip: true as const, data: null, error: null }
           }
 
-          const externalId = String(detail.id)
-          const sku = detail.codigo?.trim() || `TINY-${externalId}`
-          const name = detail.nome?.trim() || "Produto sem nome"
-          const price = Number(detail.preco || 0)
-          const promotionalPrice = detail.preco_promocional ? Number(detail.preco_promocional) : null
-          const costPrice = Number((detail as any).preco_custo || 0) || 0
-          const unit = detail.unidade?.trim() || "UN"
-          const hasVariations = Array.isArray((detail as any).variacoes) && (detail as any).variacoes.length > 0
-          // produto.obter.php não retorna o saldo real de estoque no Tiny;
-          // para produtos simples (sem variações), busca o saldo físico e reservado via produto.obter.estoque.php
+          const rawVariations = Array.isArray((detail as any).variacoes) ? (detail as any).variacoes : []
+          const hasVariations = rawVariations.length > 0
           let stock = Math.max(0, Number(detail.saldo || 0))
           let stockReserved = 0
+          const variantStocks = new Map<string, { stock: number; reserved: number }>()
+
           if (!hasVariations) {
             try {
               const stockInfo = await client.getProductStock(detail.id)
@@ -177,333 +333,436 @@ export async function syncTinyProductsToDudit(params: {
               stock = Math.max(0, Number(detail.saldo || 0))
               stockReserved = 0
             }
-          }
-          const minStock = Number(detail.estoque_minimo || 0)
-          const gtin = detail.gtin?.trim() || null
-          const description = detail.observacoes?.trim() || null
-          const isActive = detail.situacao !== "I"
-
-          // Extrai URLs de imagens se houver
-          const images: string[] = []
-          if (Array.isArray(detail.anexos)) {
-            for (const att of detail.anexos) {
-              if (att && att.anexo) images.push(att.anexo)
-            }
-          } else if (Array.isArray(detail.imagens)) {
-            for (const img of detail.imagens) {
-              if (img && img.url) images.push(img.url)
-            }
-          }
-
-          // Checa se já existe na Dudit pelo external_id (do próprio Tiny) ou SKU
-          let { data: existingProduct } = await supabase
-            .from("products")
-            .select("id, price, stock_quantity, stock_reserved, description, images, promotional_price")
-            .eq("partner_id", partnerId)
-            .eq("external_provider", TINY_PROVIDER)
-            .eq("external_id", externalId)
-            .maybeSingle()
-
-          if (!existingProduct && sku) {
-            const { data: bySku } = await supabase
-              .from("products")
-              .select("id, price, stock_quantity, stock_reserved, description, images, promotional_price")
-              .eq("partner_id", partnerId)
-              .eq("sku", sku)
-              .maybeSingle()
-            existingProduct = bySku
-          }
-
-          const now = new Date().toISOString()
-          let targetProductId: string | null = null
-
-          if (existingProduct) {
-            targetProductId = existingProduct.id
-            const hasExistingPrice = Number(existingProduct.price || 0) > 0
-            const hasExistingDescription = Boolean(String(existingProduct.description || "").trim())
-            const hasExistingImages = Array.isArray(existingProduct.images) && existingProduct.images.length > 0
-            const hasExistingPromo = existingProduct.promotional_price !== null && existingProduct.promotional_price !== undefined && Number(existingProduct.promotional_price) > 0
-            // Atualiza produto existente (preservando preço de venda e customizações de vitrine da Dudit)
-            const { error: updateErr } = await supabase
-              .from("products")
-              .update({
-                name,
-                price: !hasExistingPrice ? price : undefined,
-                promotional_price: !hasExistingPromo ? promotionalPrice : undefined,
-                cost_price: costPrice,
-                sku,
-                gtin,
-                unit,
-                min_stock: minStock,
-                stock_quantity: stock,
-                stock_reserved: stockReserved,
-                description: !hasExistingDescription && description ? description : undefined,
-                images: !hasExistingImages && images.length > 0 ? images : undefined,
-                status: isActive ? "ativo" : "inativo",
-                deleted_at: null,
-                deleted_by: null,
-                deleted_reason: null,
-                external_id: externalId,
-                external_provider: TINY_PROVIDER,
-                last_external_sync_at: now,
-                updated_at: now,
-              })
-              .eq("id", existingProduct.id)
-
-            if (updateErr) {
-              errors.push(`Erro ao atualizar ${name} (${sku}): ${updateErr.message}`)
-            } else {
-              totalUpdated++
-              if (targetProductId) syncedProductIds.add(targetProductId)
-            }
           } else {
-            // Insere novo produto (sem ncm na tabela products)
-            const { data: createdProduct, error: insertErr } = await supabase
-              .from("products")
-              .insert({
-                partner_id: partnerId,
-                store_id: effectiveStoreId,
-                name,
-                price,
-                promotional_price: promotionalPrice,
-                cost_price: costPrice,
-                sku,
-                gtin,
-                unit,
-                min_stock: minStock,
-                stock_quantity: stock,
-                stock_reserved: stockReserved,
-                description: description || "",
-                images: images.length > 0 ? images : [],
-                status: isActive ? "ativo" : "inativo",
-                product_type: "Físico",
-                condition: "Novo",
-                show_price_in_store: true,
-                show_in_marketplace: true,
-                external_id: externalId,
-                external_provider: TINY_PROVIDER,
-                last_external_sync_at: now,
-                created_at: now,
-                updated_at: now,
-              })
-              .select("id")
-              .single()
-
-            if (insertErr) {
-              errors.push(`Erro ao criar ${name} (${sku}): ${insertErr.message}`)
-            } else {
-              targetProductId = createdProduct?.id || null
-              totalCreated++
-              if (targetProductId) syncedProductIds.add(targetProductId)
-            }
-          }
-
-          // Se tiver dados fiscais (NCM, CEST ou origem), grava na tabela product_fiscal_profiles
-          const tinyNcm = detail.ncm?.trim() || null
-          const tinyCest = detail.cest?.trim() || null
-          const hasTinyOrigin = detail.origem !== undefined && detail.origem !== null && String(detail.origem).trim() !== ""
-          if (targetProductId && (tinyNcm || tinyCest || hasTinyOrigin)) {
-            const fiscalUpsertPayload: Record<string, any> = {
-              product_id: targetProductId,
-              store_id: effectiveStoreId,
-              origin: hasTinyOrigin ? (parseInt(String(detail.origem).replace(/\D/g, ""), 10) || 0) : 0,
-              updated_at: now,
-            }
-            if (tinyNcm) fiscalUpsertPayload.ncm = tinyNcm
-            if (tinyCest) fiscalUpsertPayload.cest = tinyCest
-
-            const { error: fErr } = await supabase
-              .from("product_fiscal_profiles")
-              .upsert(fiscalUpsertPayload, { onConflict: "product_id" })
-
-            if (fErr) {
-              console.warn(`[TINY] Aviso fiscal produto ${targetProductId}:`, fErr.message)
-            }
-          }
-
-          // Se tiver peso/dimensões, grava na tabela product_logistics
-          const hasLogistics = Boolean(
-            detail.peso_bruto ||
-            detail.peso_liquido ||
-            detail.larguraEmbalagem ||
-            detail.alturaEmbalagem ||
-            detail.comprimentoEmbalagem
-          )
-          if (targetProductId && hasLogistics) {
-            const logisticsUpsertPayload: Record<string, any> = {
-              product_id: targetProductId,
-              weight_gross: Number(detail.peso_bruto || 0),
-              weight_net: Number(detail.peso_liquido || 0),
-              updated_at: now,
-            }
-            if (detail.larguraEmbalagem !== undefined) logisticsUpsertPayload.width = Number(detail.larguraEmbalagem || 0)
-            if (detail.alturaEmbalagem !== undefined) logisticsUpsertPayload.height = Number(detail.alturaEmbalagem || 0)
-            if (detail.comprimentoEmbalagem !== undefined) logisticsUpsertPayload.length = Number(detail.comprimentoEmbalagem || 0)
-
-            const { error: lErr } = await supabase
-              .from("product_logistics")
-              .upsert(logisticsUpsertPayload, { onConflict: "product_id" })
-
-            if (lErr) {
-              console.warn(`[TINY] Aviso logística produto ${targetProductId}:`, lErr.message)
-            }
-          }
-
-          // Se tiver variações (produto pai com grade/variações no Tiny), sincroniza em product_variants
-          if (targetProductId && Array.isArray((detail as any).variacoes) && (detail as any).variacoes.length > 0) {
             let totalVariantStock = 0
             let totalVariantReserved = 0
-            for (const vObj of (detail as any).variacoes) {
-              const v = vObj.variacao
-              if (!v) continue
-              const vSku = v.codigo ? String(v.codigo).trim() : null
-              const gradeValues = v.grade ? Object.values(v.grade).filter(Boolean) : []
-              const gradeName = gradeValues.length > 0 ? gradeValues.join(" / ") : (vSku || "Variação")
-              const gradeType = v.grade ? Object.keys(v.grade).join(" / ") : "Opção"
-
+            for (const vObj of rawVariations) {
+              const v = vObj?.variacao
+              if (!v?.id) continue
               let vStock = 0
               let vReserved = 0
-              if (v.id) {
-                try {
-                  const stockInfo = await client.getProductStock(v.id)
-                  vStock = Math.max(0, Number(stockInfo.saldo || 0))
-                  vReserved = Math.max(0, Number(stockInfo.saldoReservado || 0))
-                } catch {
-                  vStock = 0
-                  vReserved = 0
-                }
+              try {
+                const stockInfo = await client.getProductStock(v.id)
+                vStock = Math.max(0, Number(stockInfo.saldo || 0))
+                vReserved = Math.max(0, Number(stockInfo.saldoReservado || 0))
+              } catch {
+                vStock = 0
+                vReserved = 0
               }
+              variantStocks.set(String(v.id), { stock: vStock, reserved: vReserved })
               totalVariantStock += vStock
               totalVariantReserved += vReserved
-
-              const vPrice = Number(v.preco || price)
-              // No Dudit, product_variants.price_adjustment armazena o preço final de venda da variação
-              const variantFinalPrice = vPrice > 0 ? vPrice : price
-
-              // Se existir algum produto solto criado na tabela `products` com o external_id ou SKU dessa variação (criado anteriormente por engano),
-              // arquiva esse produto avulso duplicado para despoluir o catálogo
-              const vExternalId = v.id ? String(v.id) : null
-              if (vExternalId || vSku) {
-                let strayQuery = supabase
-                  .from("products")
-                  .update({ deleted_at: now, status: "inativo" })
-                  .eq("partner_id", partnerId)
-                  .neq("id", targetProductId)
-                  .is("deleted_at", null)
-
-                if (vExternalId && vSku) {
-                  strayQuery = strayQuery.or(`external_id.eq.${vExternalId},sku.eq.${vSku}`)
-                } else if (vExternalId) {
-                  strayQuery = strayQuery.eq("external_id", vExternalId)
-                } else if (vSku) {
-                  strayQuery = strayQuery.eq("sku", vSku)
-                }
-                await strayQuery
-              }
-
-              let existingVar = null
-              if (vSku) {
-                const { data: bySku } = await supabase
-                  .from("product_variants")
-                  .select("id")
-                  .eq("product_id", targetProductId)
-                  .eq("sku", vSku)
-                  .maybeSingle()
-                existingVar = bySku
-              }
-              if (!existingVar) {
-                const { data: byName } = await supabase
-                  .from("product_variants")
-                  .select("id")
-                  .eq("product_id", targetProductId)
-                  .eq("variant_name", gradeName)
-                  .maybeSingle()
-                existingVar = byName
-              }
-
-              if (existingVar) {
-                await supabase
-                  .from("product_variants")
-                  .update({
-                    variant_name: gradeName,
-                    variant_type: gradeType,
-                    variant_value: gradeName,
-                    sku: vSku,
-                    price_adjustment: variantFinalPrice,
-                    stock_quantity: vStock,
-                    stock_reserved: vReserved,
-                    variant_options: v.grade || {},
-                    is_active: true,
-                    updated_at: now,
-                  })
-                  .eq("id", existingVar.id)
-              } else {
-                await supabase
-                  .from("product_variants")
-                  .insert({
-                    product_id: targetProductId,
-                    variant_name: gradeName,
-                    variant_type: gradeType,
-                    variant_value: gradeName,
-                    sku: vSku,
-                    price_adjustment: variantFinalPrice,
-                    stock_quantity: vStock,
-                    stock_reserved: vReserved,
-                    variant_options: v.grade || {},
-                    is_active: true,
-                    created_at: now,
-                    updated_at: now,
-                  })
-              }
             }
+            stock = totalVariantStock
+            stockReserved = totalVariantReserved
+          }
 
-            // Atualiza o estoque físico e reservado do produto pai como a soma das variações
-            // (o trigger sync_products_stock_availability recalcula stock_available = stock_quantity - stock_reserved)
-            await supabase
-              .from("products")
-              .update({
-                stock_quantity: totalVariantStock,
-                stock_reserved: totalVariantReserved,
-              })
-              .eq("id", targetProductId)
+          return {
+            skip: false as const,
+            data: { detail, stock, stockReserved, hasVariations, variantStocks } as FetchedTinyProduct,
+            error: null as string | null,
           }
         } catch (itemErr: any) {
-          errors.push(`Falha no produto ID ${summary.id}: ${itemErr?.message}`)
+          return {
+            skip: false as const,
+            data: null,
+            error: `Falha no produto ID ${summary.id}: ${itemErr?.message}`,
+          }
+        }
+      })
+
+      const validFetched: FetchedTinyProduct[] = []
+      for (const res of fetchedResults) {
+        totalProcessed++
+        if (res.skip) continue
+        if (res.error || !res.data) {
+          if (res.error) errors.push(res.error)
+          continue
+        }
+        validFetched.push(res.data)
+      }
+
+      const now = new Date().toISOString()
+
+      type PreparedTinyProduct = {
+        fetched: FetchedTinyProduct
+        externalId: string
+        sku: string
+        name: string
+        price: number
+        insertPayload?: Record<string, any>
+        updatePayload?: Record<string, any>
+        targetProductId: string | null
+      }
+
+      const toInsert: PreparedTinyProduct[] = []
+      const toUpdate: PreparedTinyProduct[] = []
+
+      for (const fetched of validFetched) {
+        const { detail, stock, stockReserved } = fetched
+        const externalId = String(detail.id)
+        const sku = detail.codigo?.trim() || `TINY-${externalId}`
+        const name = detail.nome?.trim() || "Produto sem nome"
+        const price = Number(detail.preco || 0)
+        const promotionalPrice = detail.preco_promocional ? Number(detail.preco_promocional) : null
+        const costPrice = Number((detail as any).preco_custo || 0) || 0
+        const unit = detail.unidade?.trim() || "UN"
+        const minStock = Number(detail.estoque_minimo || 0)
+        const gtin = detail.gtin?.trim() || null
+        const description = detail.observacoes?.trim() || null
+        const isActive = detail.situacao !== "I"
+
+        const images: string[] = []
+        if (Array.isArray(detail.anexos)) {
+          for (const att of detail.anexos) {
+            if (att && att.anexo) images.push(att.anexo)
+          }
+        } else if (Array.isArray(detail.imagens)) {
+          for (const img of detail.imagens) {
+            if (img && img.url) images.push(img.url)
+          }
+        }
+
+        const existingProduct = byExternalId.get(externalId) || (sku ? bySku.get(sku) : undefined) || null
+
+        if (existingProduct) {
+          const hasExistingPrice = Number(existingProduct.price || 0) > 0
+          const hasExistingDescription = Boolean(String(existingProduct.description || "").trim())
+          const hasExistingImages = Array.isArray(existingProduct.images) && existingProduct.images.length > 0
+          const hasExistingPromo =
+            existingProduct.promotional_price !== null &&
+            existingProduct.promotional_price !== undefined &&
+            Number(existingProduct.promotional_price) > 0
+
+          toUpdate.push({
+            fetched,
+            externalId,
+            sku,
+            name,
+            price,
+            targetProductId: existingProduct.id,
+            updatePayload: {
+              name,
+              price: !hasExistingPrice ? price : undefined,
+              promotional_price: !hasExistingPromo ? promotionalPrice : undefined,
+              cost_price: costPrice,
+              sku,
+              gtin,
+              unit,
+              min_stock: minStock,
+              stock_quantity: stock,
+              stock_reserved: stockReserved,
+              description: !hasExistingDescription && description ? description : undefined,
+              images: !hasExistingImages && images.length > 0 ? images : undefined,
+              status: isActive ? "ativo" : "inativo",
+              deleted_at: null,
+              deleted_by: null,
+              deleted_reason: null,
+              external_id: externalId,
+              external_provider: TINY_PROVIDER,
+              last_external_sync_at: now,
+              updated_at: now,
+            },
+          })
+        } else {
+          toInsert.push({
+            fetched,
+            externalId,
+            sku,
+            name,
+            price,
+            targetProductId: null,
+            insertPayload: {
+              partner_id: partnerId,
+              store_id: effectiveStoreId,
+              name,
+              price,
+              promotional_price: promotionalPrice,
+              cost_price: costPrice,
+              sku,
+              gtin,
+              unit,
+              min_stock: minStock,
+              stock_quantity: stock,
+              stock_reserved: stockReserved,
+              description: description || "",
+              images: images.length > 0 ? images : [],
+              status: isActive ? "ativo" : "inativo",
+              product_type: "Físico",
+              condition: "Novo",
+              show_price_in_store: true,
+              show_in_marketplace: true,
+              external_id: externalId,
+              external_provider: TINY_PROVIDER,
+              last_external_sync_at: now,
+              created_at: now,
+              updated_at: now,
+            },
+          })
         }
       }
 
+      // 1. Executa INSERTs em lote (chunks de 50) com fallback individual em paralelo se houver erro
+      const INSERT_CHUNK = 50
+      for (let i = 0; i < toInsert.length; i += INSERT_CHUNK) {
+        const chunk = toInsert.slice(i, i + INSERT_CHUNK)
+        const { data: insertedRows, error: batchInsertErr } = await supabase
+          .from("products")
+          .insert(chunk.map((c) => c.insertPayload!))
+          .select("id, external_id, sku")
+
+        if (!batchInsertErr && Array.isArray(insertedRows)) {
+          const idByExt = new Map<string, string>()
+          for (const r of insertedRows) {
+            if (r.external_id) idByExt.set(String(r.external_id), r.id)
+          }
+          for (const item of chunk) {
+            const newId = idByExt.get(item.externalId) || null
+            if (newId) {
+              item.targetProductId = newId
+              totalCreated++
+              syncedProductIds.add(newId)
+              const syntheticRow: ExistingProductRow = {
+                id: newId,
+                external_id: item.externalId,
+                external_provider: TINY_PROVIDER,
+                sku: item.sku,
+                price: item.price,
+                stock_quantity: item.fetched.stock,
+                stock_reserved: item.fetched.stockReserved,
+                description: item.insertPayload?.description || "",
+                images: item.insertPayload?.images || [],
+                promotional_price: item.insertPayload?.promotional_price ?? null,
+                deleted_at: null,
+              }
+              byExternalId.set(item.externalId, syntheticRow)
+              if (item.sku) bySku.set(item.sku, syntheticRow)
+            }
+          }
+        } else {
+          await runWithConcurrency(chunk, 10, async (item) => {
+            const { data: created, error: insertErr } = await supabase
+              .from("products")
+              .insert(item.insertPayload!)
+              .select("id")
+              .single()
+            if (insertErr) {
+              errors.push(`Erro ao criar ${item.name} (${item.sku}): ${insertErr.message}`)
+            } else if (created?.id) {
+              item.targetProductId = created.id
+              totalCreated++
+              syncedProductIds.add(created.id)
+            }
+          })
+        }
+      }
+
+      // 2. Executa UPDATEs existentes em paralelo controlado (15 simultâneos)
+      await runWithConcurrency(toUpdate, 15, async (item) => {
+        const { error: updateErr } = await supabase
+          .from("products")
+          .update(item.updatePayload!)
+          .eq("id", item.targetProductId!)
+
+        if (updateErr) {
+          errors.push(`Erro ao atualizar ${item.name} (${item.sku}): ${updateErr.message}`)
+          item.targetProductId = null
+        } else {
+          totalUpdated++
+          if (item.targetProductId) syncedProductIds.add(item.targetProductId)
+        }
+      })
+
+      const savedProducts = [...toInsert, ...toUpdate].filter((p) => Boolean(p.targetProductId))
+
+      // 3. Monta lotes de fiscal, logística, variações e limpeza de duplicados avulsos
+      const fiscalBatch: Array<Record<string, any>> = []
+      const logisticsBatch: Array<Record<string, any>> = []
+      const variantsToInsert: Array<Record<string, any>> = []
+      const variantsToUpdate: Array<{ id: string; payload: Record<string, any> }> = []
+      const strayIdsToArchive = new Set<string>()
+
+      for (const item of savedProducts) {
+        const targetProductId = item.targetProductId!
+        const { detail, hasVariations, variantStocks } = item.fetched
+
+        const tinyNcm = detail.ncm?.trim() || null
+        const tinyCest = detail.cest?.trim() || null
+        const hasTinyOrigin = detail.origem !== undefined && detail.origem !== null && String(detail.origem).trim() !== ""
+        if (tinyNcm || tinyCest || hasTinyOrigin) {
+          const fiscalUpsertPayload: Record<string, any> = {
+            product_id: targetProductId,
+            store_id: effectiveStoreId,
+            origin: hasTinyOrigin ? (parseInt(String(detail.origem).replace(/\D/g, ""), 10) || 0) : 0,
+            updated_at: now,
+          }
+          if (tinyNcm) fiscalUpsertPayload.ncm = tinyNcm
+          if (tinyCest) fiscalUpsertPayload.cest = tinyCest
+          fiscalBatch.push(fiscalUpsertPayload)
+        }
+
+        const hasLogistics = Boolean(
+          detail.peso_bruto ||
+          detail.peso_liquido ||
+          detail.larguraEmbalagem ||
+          detail.alturaEmbalagem ||
+          detail.comprimentoEmbalagem
+        )
+        if (hasLogistics) {
+          const logisticsUpsertPayload: Record<string, any> = {
+            product_id: targetProductId,
+            weight_gross: Number(detail.peso_bruto || 0),
+            weight_net: Number(detail.peso_liquido || 0),
+            updated_at: now,
+          }
+          if (detail.larguraEmbalagem !== undefined) logisticsUpsertPayload.width = Number(detail.larguraEmbalagem || 0)
+          if (detail.alturaEmbalagem !== undefined) logisticsUpsertPayload.height = Number(detail.alturaEmbalagem || 0)
+          if (detail.comprimentoEmbalagem !== undefined) logisticsUpsertPayload.length = Number(detail.comprimentoEmbalagem || 0)
+          logisticsBatch.push(logisticsUpsertPayload)
+        }
+
+        if (hasVariations && Array.isArray((detail as any).variacoes)) {
+          let varBucket = variantsByProductId.get(targetProductId)
+          if (!varBucket) {
+            varBucket = { bySku: new Map(), byName: new Map() }
+            variantsByProductId.set(targetProductId, varBucket)
+          }
+
+          for (const vObj of (detail as any).variacoes) {
+            const v = vObj?.variacao
+            if (!v) continue
+            const vSku = v.codigo ? String(v.codigo).trim() : null
+            const gradeValues = v.grade ? Object.values(v.grade).filter(Boolean) : []
+            const gradeName = gradeValues.length > 0 ? gradeValues.join(" / ") : (vSku || "Variação")
+            const gradeType = v.grade ? Object.keys(v.grade).join(" / ") : "Opção"
+
+            const vStockObj = v.id ? variantStocks.get(String(v.id)) : undefined
+            const vStock = vStockObj ? vStockObj.stock : 0
+            const vReserved = vStockObj ? vStockObj.reserved : 0
+            const vPrice = Number(v.preco || item.price)
+            const variantFinalPrice = vPrice > 0 ? vPrice : item.price
+
+            // Só arquiva se realmente existir produto avulso duplicado no catálogo em memória
+            const vExternalId = v.id ? String(v.id) : null
+            if (vExternalId) {
+              for (const s of activeByExternalId.get(vExternalId) || []) {
+                if (s.id !== targetProductId) strayIdsToArchive.add(s.id)
+              }
+            }
+            if (vSku) {
+              for (const s of activeBySku.get(vSku) || []) {
+                if (s.id !== targetProductId) strayIdsToArchive.add(s.id)
+              }
+            }
+
+            const existingVar = (vSku ? varBucket.bySku.get(vSku) : undefined) || varBucket.byName.get(gradeName) || null
+            if (existingVar) {
+              variantsToUpdate.push({
+                id: existingVar.id,
+                payload: {
+                  variant_name: gradeName,
+                  variant_type: gradeType,
+                  variant_value: gradeName,
+                  sku: vSku,
+                  price_adjustment: variantFinalPrice,
+                  stock_quantity: vStock,
+                  stock_reserved: vReserved,
+                  variant_options: v.grade || {},
+                  is_active: true,
+                  updated_at: now,
+                },
+              })
+            } else {
+              variantsToInsert.push({
+                product_id: targetProductId,
+                variant_name: gradeName,
+                variant_type: gradeType,
+                variant_value: gradeName,
+                sku: vSku,
+                price_adjustment: variantFinalPrice,
+                stock_quantity: vStock,
+                stock_reserved: vReserved,
+                variant_options: v.grade || {},
+                is_active: true,
+                created_at: now,
+                updated_at: now,
+              })
+            }
+          }
+        }
+      }
+
+      // 4. Dispara lotes auxiliares em paralelo
+      await Promise.all([
+        fiscalBatch.length > 0
+          ? supabase
+              .from("product_fiscal_profiles")
+              .upsert(fiscalBatch, { onConflict: "product_id" })
+              .then(({ error: fErr }: any) => {
+                if (fErr) console.warn(`[TINY] Aviso fiscal em lote:`, fErr.message)
+              })
+          : Promise.resolve(),
+        logisticsBatch.length > 0
+          ? supabase
+              .from("product_logistics")
+              .upsert(logisticsBatch, { onConflict: "product_id" })
+              .then(({ error: lErr }: any) => {
+                if (lErr) console.warn(`[TINY] Aviso logística em lote:`, lErr.message)
+              })
+          : Promise.resolve(),
+        strayIdsToArchive.size > 0
+          ? supabase
+              .from("products")
+              .update({ deleted_at: now, status: "inativo" })
+              .eq("partner_id", partnerId)
+              .in("id", Array.from(strayIdsToArchive))
+              .then(() => undefined, () => undefined)
+          : Promise.resolve(),
+        (async () => {
+          for (let i = 0; i < variantsToInsert.length; i += 100) {
+            await supabase.from("product_variants").insert(variantsToInsert.slice(i, i + 100))
+          }
+        })(),
+        runWithConcurrency(variantsToUpdate, 20, async (vu) => {
+          await supabase.from("product_variants").update(vu.payload).eq("id", vu.id)
+        }),
+      ])
+
       if (searchRes.numero_paginas && currentPage >= searchRes.numero_paginas) {
         hasMore = false
+        hasMorePages = false
       } else {
+        hasMorePages = true
         currentPage++
       }
     }
 
-    // Atualiza metadados da integração
-    await supabase
-      .from("partner_integrations")
-      .update({
-        metadata: {
-          last_sync_at: new Date().toISOString(),
-          synced_count: totalProcessed,
-          last_sync_created: totalCreated,
-          last_sync_updated: totalUpdated,
-          last_error: errors.length > 0 ? errors[0] : null,
-        },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("partner_id", partnerId)
-      .eq("provider_slug", TINY_PROVIDER)
+    // Atualiza metadados da integração preservando campos anteriores quando concluir a última página
+    if (!hasMorePages) {
+      await supabase
+        .from("partner_integrations")
+        .update({
+          metadata: {
+            ...((integration?.metadata as Record<string, any>) || {}),
+            last_sync_at: new Date().toISOString(),
+            synced_count: totalProcessed,
+            last_sync_created: totalCreated,
+            last_sync_updated: totalUpdated,
+            last_error: errors.length > 0 ? errors[0] : null,
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("partner_id", partnerId)
+        .eq("provider_slug", TINY_PROVIDER)
+    }
 
-    // Revalida cache de produtos e vitrine do Marketplace imediatamente para refletir estoque/preço na hora
-    if (syncedProductIds.size > 0) {
+    // Revalida cache em lote (1 única vez por parceiro/marketplace em vez de N vezes)
+    if (syncedProductIds.size > 0 && !params.skipCacheRevalidation) {
       try {
-        const { invalidateProductCache } = await import("@/lib/cache/invalidation")
+        const { invalidateProductsBatchCache } = await import("@/lib/cache/invalidation")
         const { revalidateProducts, revalidateMarketplace } = await import("@/lib/utils/revalidation")
-        for (const pid of syncedProductIds) {
-          await invalidateProductCache(pid, partnerId, "update")
-          await revalidateProducts(partnerId, pid)
-        }
+        await invalidateProductsBatchCache(Array.from(syncedProductIds), partnerId)
+        await revalidateProducts(partnerId)
         await revalidateMarketplace()
       } catch (cacheErr) {
         console.warn("[TINY] Aviso ao revalidar cache do marketplace após sync:", cacheErr)
@@ -516,14 +775,12 @@ export async function syncTinyProductsToDudit(params: {
       totalCreated,
       totalUpdated,
       errors,
+      hasMorePages,
+      nextPage: lastFetchedPage + 1,
+      totalPages,
+      mode: syncMode,
     }
   } catch (err: any) {
-    captureError(err, {
-      module: "integrations",
-      action: "syncTinyProductsToDudit",
-      partnerId,
-      metadata: { provider: "tiny" },
-    })
     captureError(err, {
       module: "integrations",
       action: "syncTinyProductsToDudit",
@@ -536,6 +793,10 @@ export async function syncTinyProductsToDudit(params: {
       totalCreated,
       totalUpdated,
       errors: [err?.message || "Erro desconhecido ao sincronizar com Tiny ERP"],
+      hasMorePages: false,
+      nextPage: startPage,
+      totalPages,
+      mode: syncMode,
     }
   }
 }

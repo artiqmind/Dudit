@@ -99,7 +99,12 @@ export async function getProductivityOverviewAction(
   const startDate = `${currentRange.from}T00:00:00.000Z`
   const endDate = `${currentRange.to}T23:59:59.999Z`
 
-  const [ordersResult, commissionsResult, goalsResult] = await Promise.all([
+  const compareRange =
+    compareMode !== "none"
+      ? getCompareDateRange(compareMode, today, currentRange.from, compareFrom, compareTo)
+      : null
+
+  const [ordersResult, commissionsResult, goalsResult, configsResult, prevOrdersResult] = await Promise.all([
     admin
       .from("orders")
       .select("id, total_amount, created_at, seller_partner_user_id", { count: "exact" })
@@ -118,6 +123,21 @@ export async function getProductivityOverviewAction(
       .from("sales_goals")
       .select("id, target_amount")
       .eq("partner_id", partnerId),
+    admin
+      .from("employee_commissions")
+      .select("user_id, commission_type, value")
+      .eq("partner_id", partnerId)
+      .eq("role", "seller")
+      .neq("commission_type", "none"),
+    compareRange
+      ? admin
+          .from("orders")
+          .select("total_amount")
+          .eq("partner_id", partnerId)
+          .gte("created_at", `${compareRange.from}T00:00:00.000Z`)
+          .lte("created_at", `${compareRange.to}T23:59:59.999Z`)
+          .neq("situation", "cancelled")
+      : Promise.resolve({ data: null }),
   ])
 
   const orders = ordersResult.data || []
@@ -143,41 +163,27 @@ export async function getProductivityOverviewAction(
     goalAchievedPercent = Math.min(100, money((achieved / generalGoal) * 100))
   }
 
-  const estimatedCommission = await calculateEstimatedCommission(admin, partnerId, orders)
+  const estimatedCommission = computeEstimatedCommissionFromConfigs(configsResult.data || [], orders)
 
   let totalSoldTrend: string | undefined
   let totalSalesCountTrend: string | undefined
   let averageTicketTrend: string | undefined
 
-  if (compareMode !== "none") {
-    const compareRange = getCompareDateRange(compareMode, today, currentRange.from, compareFrom, compareTo)
-    if (compareRange) {
-      const prevStartDate = `${compareRange.from}T00:00:00.000Z`
-      const prevEndDate = `${compareRange.to}T23:59:59.999Z`
+  if (compareRange) {
+    const prevList = prevOrdersResult.data || []
+    const prevTotalSold = prevList.reduce((sum: number, o: any) => sum + money(Number(o.total_amount || 0)), 0)
+    const prevTotalSalesCount = prevList.length
+    const prevAverageTicket = prevTotalSalesCount > 0 ? money(prevTotalSold / prevTotalSalesCount) : 0
 
-      const { data: prevOrders } = await admin
-        .from("orders")
-        .select("total_amount")
-        .eq("partner_id", partnerId)
-        .gte("created_at", prevStartDate)
-        .lte("created_at", prevEndDate)
-        .neq("situation", "cancelled")
+    const label = compareMode === "previous-day" ? "vs dia anterior"
+      : compareMode === "previous-week" ? "vs semana anterior"
+        : compareMode === "previous-month" ? "vs mês anterior"
+          : compareMode === "custom" ? "vs período comp."
+            : "vs anterior"
 
-      const prevList = prevOrders || []
-      const prevTotalSold = prevList.reduce((sum: number, o: any) => sum + money(Number(o.total_amount || 0)), 0)
-      const prevTotalSalesCount = prevList.length
-      const prevAverageTicket = prevTotalSalesCount > 0 ? money(prevTotalSold / prevTotalSalesCount) : 0
-
-      const label = compareMode === "previous-day" ? "vs dia anterior"
-        : compareMode === "previous-week" ? "vs semana anterior"
-          : compareMode === "previous-month" ? "vs mês anterior"
-            : compareMode === "custom" ? "vs período comp."
-              : "vs anterior"
-
-      totalSoldTrend = formatTrend(totalSold, prevTotalSold, label)
-      totalSalesCountTrend = formatTrend(totalSalesCount, prevTotalSalesCount, label)
-      averageTicketTrend = formatTrend(averageTicket, prevAverageTicket, label)
-    }
+    totalSoldTrend = formatTrend(totalSold, prevTotalSold, label)
+    totalSalesCountTrend = formatTrend(totalSalesCount, prevTotalSalesCount, label)
+    averageTicketTrend = formatTrend(averageTicket, prevAverageTicket, label)
   }
 
   return {
@@ -196,14 +202,7 @@ export async function getProductivityOverviewAction(
   }
 }
 
-async function calculateEstimatedCommission(admin: any, partnerId: string, orders: any[]): Promise<number> {
-  const { data: configs } = await admin
-    .from("employee_commissions")
-    .select("user_id, commission_type, value")
-    .eq("partner_id", partnerId)
-    .eq("role", "seller")
-    .neq("commission_type", "none")
-
+function computeEstimatedCommissionFromConfigs(configs: any[], orders: any[]): number {
   if (!configs || configs.length === 0) return 0
   const configMap = new Map<string, any>(configs.map((c: any) => [c.user_id, c]))
 
@@ -249,38 +248,46 @@ export async function getProductivityRankingAction(
   const userIds = sellers.map((s: any) => s.user_id)
   const partnerUserIds = sellers.map((s: any) => s.id)
 
-  const { data: profiles } = await admin
-    .from("user_profiles")
-    .select("user_id, full_name")
-    .in("user_id", userIds)
+  const [profilesRes, ordersRes, commissionRes, configsRes, partnerGoalsRes] = await Promise.all([
+    admin
+      .from("user_profiles")
+      .select("user_id, full_name")
+      .in("user_id", userIds),
+    admin
+      .from("orders")
+      .select("id, total_amount, seller_partner_user_id")
+      .eq("partner_id", partnerId)
+      .in("seller_partner_user_id", partnerUserIds)
+      .gte("created_at", startDate)
+      .lte("created_at", endDate)
+      .neq("situation", "cancelled"),
+    admin
+      .from("transactions")
+      .select("amount, seller_partner_user_id")
+      .eq("partner_id", partnerId)
+      .eq("category", "Comissões")
+      .eq("status", "paid")
+      .in("seller_partner_user_id", partnerUserIds)
+      .gte("created_at", startDate)
+      .lte("created_at", endDate),
+    admin
+      .from("employee_commissions")
+      .select("user_id, commission_type, value")
+      .eq("partner_id", partnerId)
+      .eq("role", "seller"),
+    admin
+      .from("sales_goals")
+      .select("id")
+      .eq("partner_id", partnerId),
+  ])
+
+  const profiles = profilesRes.data
+  const ordersData = ordersRes.data
+  const commissionData = commissionRes.data
+  const configs = configsRes.data
+  const partnerGoals = partnerGoalsRes.data
 
   const profileMap = new Map<string, any>((profiles || []).map((p: any) => [p.user_id, p]))
-
-  const { data: ordersData } = await admin
-    .from("orders")
-    .select("id, total_amount, seller_partner_user_id")
-    .eq("partner_id", partnerId)
-    .in("seller_partner_user_id", partnerUserIds)
-    .gte("created_at", startDate)
-    .lte("created_at", endDate)
-    .neq("situation", "cancelled")
-
-  const { data: commissionData } = await admin
-    .from("transactions")
-    .select("amount, seller_partner_user_id")
-    .eq("partner_id", partnerId)
-    .eq("category", "Comissões")
-    .eq("status", "paid")
-    .in("seller_partner_user_id", partnerUserIds)
-    .gte("created_at", startDate)
-    .lte("created_at", endDate)
-
-  const { data: configs } = await admin
-    .from("employee_commissions")
-    .select("user_id, commission_type, value")
-    .eq("partner_id", partnerId)
-    .eq("role", "seller")
-
   const configMap = new Map<string, any>((configs || []).map((c: any) => [c.user_id, c]))
 
   const sellerOrders = new Map<string, { total: number; count: number }>()
@@ -300,10 +307,6 @@ export async function getProductivityRankingAction(
     sellerCommissions.set(sid, money((sellerCommissions.get(sid) || 0) + Number(tx.amount || 0)))
   }
 
-  const { data: partnerGoals } = await admin
-    .from("sales_goals")
-    .select("id")
-    .eq("partner_id", partnerId)
   const goalIds = (partnerGoals || []).map((goal: any) => goal.id)
   const { data: progressData } = goalIds.length > 0
     ? await admin

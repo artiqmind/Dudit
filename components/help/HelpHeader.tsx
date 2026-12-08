@@ -120,6 +120,16 @@ export default function HelpHeader({
     const desktopResults = useMemo(() => filteredResults.slice(0, 5), [filteredResults])
     const mobileResults = useMemo(() => filteredResults.slice(0, 20), [filteredResults])
 
+    const groupedDesktopResults = useMemo(() => {
+        const groups = new Map<string, typeof desktopResults>()
+        for (const result of desktopResults) {
+            const list = groups.get(result.categoryTitle) ?? []
+            list.push(result)
+            groups.set(result.categoryTitle, list)
+        }
+        return Array.from(groups.entries())
+    }, [desktopResults])
+
     const showDropdown = isSearchFocused && searchQuery.length > 0 && desktopResults.length > 0
 
     useEffect(() => {
@@ -212,22 +222,39 @@ export default function HelpHeader({
                                         className="absolute top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-100 dark:border-dark-border overflow-hidden z-[60]"
                                     >
                                         <div className="p-2">
-                                            {desktopResults.map((result) => (
-                                                <button
-                                                    key={result.id}
-                                                    onClick={() => handleResultClick(result.category, result.slug)}
-                                                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-dark-border rounded-xl transition-colors text-left group"
-                                                >
-                                                    <div className="w-8 h-8 rounded-full bg-brand-green/10 dark:bg-brand-green/20 flex items-center justify-center text-brand-green shrink-0">
-                                                        <SearchIcon size={16} />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-bold text-gray-900 dark:text-dark-heading truncate">{result.title}</p>
-                                                        <p className="text-xs text-gray-500 dark:text-dark-body truncate">{result.categoryTitle}</p>
-                                                    </div>
-                                                    <ChevronRightIcon size={14} className="text-gray-300 dark:text-dark-border group-hover:text-brand-green transition-colors" />
-                                                </button>
+                                            {groupedDesktopResults.map(([categoryTitle, results]) => (
+                                                <div key={categoryTitle} className="mb-1 last:mb-0">
+                                                    <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400 dark:text-dark-body">
+                                                        {categoryTitle}
+                                                    </p>
+                                                    {results.map((result) => (
+                                                        <button
+                                                            key={result.id}
+                                                            onClick={() => handleResultClick(result.category, result.slug)}
+                                                            className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-dark-border rounded-xl transition-colors text-left group"
+                                                        >
+                                                            <div className="w-8 h-8 rounded-full bg-brand-green/10 dark:bg-brand-green/20 flex items-center justify-center text-brand-green shrink-0">
+                                                                <SearchIcon size={16} />
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-sm font-bold text-gray-900 dark:text-dark-heading truncate">{result.title}</p>
+                                                            </div>
+                                                            <ChevronRightIcon size={14} className="text-gray-300 dark:text-dark-border group-hover:text-brand-green transition-colors" />
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             ))}
+                                            <button
+                                                onClick={() => {
+                                                    setSearchQuery("")
+                                                    setIsSearchFocused(false)
+                                                    router.push("/ajuda")
+                                                }}
+                                                className="w-full mt-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-brand-green hover:bg-brand-green/5 transition-colors"
+                                            >
+                                                Ver todos os tópicos
+                                                <ChevronRightIcon size={14} />
+                                            </button>
                                         </div>
                                     </motion.div>
                                 )}

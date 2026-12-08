@@ -342,6 +342,14 @@ export const IntegrationsSubPage = ({
     const [tinyAutoExportOrders, setTinyAutoExportOrders] = useState(true)
     const [tinyIsConnecting, setTinyIsConnecting] = useState(false)
     const [tinyIsSyncing, setTinyIsSyncing] = useState(false)
+    const [tinySyncProgress, setTinySyncProgress] = useState<{
+        page: number
+        totalPages?: number | null
+        processed: number
+        created: number
+        updated: number
+        mode?: "incremental" | "full"
+    } | null>(null)
     const [tinyActiveTab, setTinyActiveTab] = useState<"sync" | "webhook">("sync")
     const [tinyWebhookCopied, setTinyWebhookCopied] = useState(false)
     const [confirmTinyDisconnectOpen, setConfirmTinyDisconnectOpen] = useState(false)
@@ -355,6 +363,13 @@ export const IntegrationsSubPage = ({
     const [blingAutoExportOrders, setBlingAutoExportOrders] = useState(true)
     const [blingIsSavingCreds, setBlingIsSavingCreds] = useState(false)
     const [blingIsSyncing, setBlingIsSyncing] = useState(false)
+    const [blingSyncProgress, setBlingSyncProgress] = useState<{
+        page: number
+        processed: number
+        created: number
+        updated: number
+        mode?: "incremental" | "full"
+    } | null>(null)
     const [blingActiveTab, setBlingActiveTab] = useState<"sync" | "webhook">("sync")
     const [blingWebhookCopied, setBlingWebhookCopied] = useState(false)
     const [blingRedirectCopied, setBlingRedirectCopied] = useState(false)
@@ -1042,26 +1057,71 @@ export const IntegrationsSubPage = ({
         }
     }
 
-    const handleTinySyncProducts = async () => {
+    const handleTinySyncProducts = async (fullSync = false) => {
         setTinyIsSyncing(true)
+        setTinySyncProgress({ page: 1, totalPages: null, processed: 0, created: 0, updated: 0 })
         try {
-            const res = await syncTinyProductsAction(5)
-            if (res.success) {
-                if ((res.totalCreated || 0) > 0 || (res.totalUpdated || 0) > 0) {
-                    toast.success(`Sincronização concluída! ${res.totalProcessed || 0} produtos processados (${res.totalCreated || 0} novos, ${res.totalUpdated || 0} atualizados).`)
-                } else if (res.errors && res.errors.length > 0) {
-                    toast.error(`Atenção: ${res.errors[0]}`)
-                } else {
-                    toast.info(`Nenhum produto novo ou alterado no Tiny ERP (${res.totalProcessed || 0} verificados).`)
+            const MAX_PAGES_LIMIT = 15
+            let currentPage = 1
+            let totalProcessed = 0
+            let totalCreated = 0
+            let totalUpdated = 0
+            let allErrors: string[] = []
+            let lastMode: "incremental" | "full" | undefined
+
+            while (currentPage <= MAX_PAGES_LIMIT) {
+                setTinySyncProgress((prev) => ({
+                    page: currentPage,
+                    totalPages: prev?.totalPages ?? null,
+                    processed: totalProcessed,
+                    created: totalCreated,
+                    updated: totalUpdated,
+                    mode: lastMode,
+                }))
+
+                const res = await syncTinyProductsAction({
+                    startPage: currentPage,
+                    maxPages: 1,
+                    fullSync,
+                })
+
+                if (!res.success) {
+                    toast.error(res.error || "Falha na sincronização com Tiny ERP")
+                    return
                 }
-                await fetchTinyStatus()
-            } else {
-                toast.error(res.error || "Falha na sincronização com Tiny ERP")
+
+                totalProcessed += res.totalProcessed || 0
+                totalCreated += res.totalCreated || 0
+                totalUpdated += res.totalUpdated || 0
+                if (res.errors?.length) allErrors = [...allErrors, ...res.errors]
+                if (res.mode) lastMode = res.mode
+
+                setTinySyncProgress({
+                    page: currentPage,
+                    totalPages: res.totalPages ?? null,
+                    processed: totalProcessed,
+                    created: totalCreated,
+                    updated: totalUpdated,
+                    mode: lastMode,
+                })
+
+                if (!res.hasMorePages) break
+                currentPage = res.nextPage || currentPage + 1
             }
+
+            if (totalCreated > 0 || totalUpdated > 0) {
+                toast.success(`Sincronização concluída! ${totalProcessed} produtos processados (${totalCreated} novos, ${totalUpdated} atualizados).`)
+            } else if (allErrors.length > 0) {
+                toast.error(`Atenção: ${allErrors[0]}`)
+            } else {
+                toast.info(`Nenhum produto novo ou alterado no Tiny ERP (${totalProcessed} verificados).`)
+            }
+            await fetchTinyStatus()
         } catch (err: any) {
             toast.error("Erro inesperado na sincronização")
         } finally {
             setTinyIsSyncing(false)
+            setTinySyncProgress(null)
         }
     }
 
@@ -1148,25 +1208,70 @@ export const IntegrationsSubPage = ({
         }
     }
 
-    const handleBlingSync = async () => {
+    const handleBlingSync = async (fullSync = false) => {
         setBlingIsSyncing(true)
+        setBlingSyncProgress({ page: 1, processed: 0, created: 0, updated: 0 })
         try {
-            const res = await syncBlingProductsAction()
-            if (res.success) {
-                const count = (res.totalCreated || 0) + (res.totalUpdated || 0)
-                if (count > 0) {
-                    toast.success(`Sincronização Bling concluída! ${res.totalCreated || 0} criados, ${res.totalUpdated || 0} atualizados.`)
-                } else {
-                    toast.info(`Nenhum produto novo ou alterado no Bling ERP (${res.totalProcessed || 0} verificados).`)
+            const MAX_PAGES_LIMIT = 15
+            let currentPage = 1
+            let totalProcessed = 0
+            let totalCreated = 0
+            let totalUpdated = 0
+            let allErrors: string[] = []
+            let lastMode: "incremental" | "full" | undefined
+
+            while (currentPage <= MAX_PAGES_LIMIT) {
+                setBlingSyncProgress({
+                    page: currentPage,
+                    processed: totalProcessed,
+                    created: totalCreated,
+                    updated: totalUpdated,
+                    mode: lastMode,
+                })
+
+                const res = await syncBlingProductsAction({
+                    startPage: currentPage,
+                    maxPages: 1,
+                    fullSync,
+                })
+
+                if (!res.success) {
+                    toast.error(res.error || "Falha na sincronização com Bling ERP")
+                    return
                 }
-                await fetchBlingStatus()
-            } else {
-                toast.error(res.error || "Falha na sincronização com Bling ERP")
+
+                totalProcessed += res.totalProcessed || 0
+                totalCreated += res.totalCreated || 0
+                totalUpdated += res.totalUpdated || 0
+                if (res.errors?.length) allErrors = [...allErrors, ...res.errors]
+                if (res.mode) lastMode = res.mode
+
+                setBlingSyncProgress({
+                    page: currentPage,
+                    processed: totalProcessed,
+                    created: totalCreated,
+                    updated: totalUpdated,
+                    mode: lastMode,
+                })
+
+                if (!res.hasMorePages) break
+                currentPage = res.nextPage || currentPage + 1
             }
+
+            const count = totalCreated + totalUpdated
+            if (count > 0) {
+                toast.success(`Sincronização Bling concluída! ${totalCreated} criados, ${totalUpdated} atualizados.`)
+            } else if (allErrors.length > 0) {
+                toast.error(`Atenção: ${allErrors[0]}`)
+            } else {
+                toast.info(`Nenhum produto novo ou alterado no Bling ERP (${totalProcessed} verificados).`)
+            }
+            await fetchBlingStatus()
         } catch {
             toast.error("Erro inesperado ao sincronizar com Bling ERP")
         } finally {
             setBlingIsSyncing(false)
+            setBlingSyncProgress(null)
         }
     }
 
@@ -3259,15 +3364,32 @@ export const IntegrationsSubPage = ({
                                                     description="Puxe os produtos cadastrados no seu Tiny ERP diretamente para o catálogo e vitrine da Dudit."
                                                     hasSeparator
                                                 >
-                                                    <Button
-                                                        className="w-full"
-                                                        variant="outline"
-                                                        onClick={handleTinySyncProducts}
-                                                        disabled={tinyIsSyncing}
-                                                        isLoading={tinyIsSyncing}
-                                                    >
-                                                        {tinyIsSyncing ? "Sincronizando Catálogo..." : "Sincronizar Produtos Agora"}
-                                                    </Button>
+                                                    <div className="space-y-2">
+                                                        <Button
+                                                            className="w-full"
+                                                            variant="outline"
+                                                            onClick={() => handleTinySyncProducts(false)}
+                                                            disabled={tinyIsSyncing}
+                                                            isLoading={tinyIsSyncing}
+                                                        >
+                                                            {tinyIsSyncing
+                                                                ? tinySyncProgress
+                                                                    ? `Sincronizando pág. ${tinySyncProgress.page}${tinySyncProgress.totalPages ? `/${tinySyncProgress.totalPages}` : ""}... (${tinySyncProgress.processed} itens)`
+                                                                    : "Sincronizando Catálogo..."
+                                                                : tinyStatus?.metadata?.last_sync_at
+                                                                    ? "Sincronizar Alterações Agora"
+                                                                    : "Sincronizar Produtos Agora"}
+                                                        </Button>
+                                                        {tinyStatus?.metadata?.last_sync_at && !tinyIsSyncing && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleTinySyncProducts(true)}
+                                                                className="w-full text-center text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors py-0.5"
+                                                            >
+                                                                Forçar sincronização completa do catálogo
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 </FormSection>
                                             </div>
                                         </TabsContent>
@@ -3821,15 +3943,32 @@ export const IntegrationsSubPage = ({
                                                     description="Puxe os produtos cadastrados no seu Bling ERP diretamente para o catálogo e vitrine da Dudit."
                                                     hasSeparator
                                                 >
-                                                    <Button
-                                                        className="w-full"
-                                                        variant="outline"
-                                                        onClick={handleBlingSync}
-                                                        disabled={blingIsSyncing}
-                                                        isLoading={blingIsSyncing}
-                                                    >
-                                                        {blingIsSyncing ? "Sincronizando Catálogo..." : "Sincronizar Produtos Agora"}
-                                                    </Button>
+                                                    <div className="space-y-2">
+                                                        <Button
+                                                            className="w-full"
+                                                            variant="outline"
+                                                            onClick={() => handleBlingSync(false)}
+                                                            disabled={blingIsSyncing}
+                                                            isLoading={blingIsSyncing}
+                                                        >
+                                                            {blingIsSyncing
+                                                                ? blingSyncProgress
+                                                                    ? `Sincronizando pág. ${blingSyncProgress.page}... (${blingSyncProgress.processed} itens)`
+                                                                    : "Sincronizando Catálogo..."
+                                                                : blingStatus?.metadata?.last_sync_at
+                                                                    ? "Sincronizar Alterações Agora"
+                                                                    : "Sincronizar Produtos Agora"}
+                                                        </Button>
+                                                        {blingStatus?.metadata?.last_sync_at && !blingIsSyncing && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleBlingSync(true)}
+                                                                className="w-full text-center text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors py-0.5"
+                                                            >
+                                                                Forçar sincronização completa do catálogo
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 </FormSection>
                                             </div>
                                         </TabsContent>

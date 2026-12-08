@@ -226,13 +226,26 @@ export async function disconnectTinyAction(): Promise<{
 /**
  * Executa a sincronização dos produtos do Tiny para o catálogo da Dudit
  */
-export async function syncTinyProductsAction(maxPages = 5): Promise<{
+export async function syncTinyProductsAction(
+  maxPagesOrOptions:
+    | number
+    | {
+        startPage?: number
+        maxPages?: number
+        fullSync?: boolean
+        skipCacheRevalidation?: boolean
+      } = 5
+): Promise<{
   success: boolean
   totalProcessed?: number
   totalCreated?: number
   totalUpdated?: number
   errors?: string[]
   error?: string
+  hasMorePages?: boolean
+  nextPage?: number
+  totalPages?: number | null
+  mode?: "incremental" | "full"
 }> {
   await requireRateLimit(RateLimitCategory.ERP_GENERAL)
 
@@ -241,15 +254,30 @@ export async function syncTinyProductsAction(maxPages = 5): Promise<{
   if (!ctx) return { success: false, error: "Contexto de ERP não encontrado" }
   await requirePartnerAccessWithPermission(ctx.partnerId, "products", "products_manage", user)
 
+  const opts =
+    typeof maxPagesOrOptions === "number"
+      ? { startPage: 1, maxPages: maxPagesOrOptions, fullSync: false, skipCacheRevalidation: false }
+      : {
+          startPage: maxPagesOrOptions?.startPage ?? 1,
+          maxPages: maxPagesOrOptions?.maxPages ?? 5,
+          fullSync: maxPagesOrOptions?.fullSync ?? false,
+          skipCacheRevalidation: maxPagesOrOptions?.skipCacheRevalidation ?? false,
+        }
+
   try {
     const res = await syncTinyProductsToDudit({
       partnerId: ctx.partnerId,
       storeId: ctx.activeStoreId,
-      maxPages,
+      startPage: opts.startPage,
+      maxPages: opts.maxPages,
+      fullSync: opts.fullSync,
+      skipCacheRevalidation: opts.skipCacheRevalidation,
     })
 
-    revalidatePath("/erp/produtos")
-    revalidatePath("/erp/configuracoes")
+    if (!opts.skipCacheRevalidation) {
+      revalidatePath("/erp/produtos")
+      revalidatePath("/erp/configuracoes")
+    }
 
     return res
   } catch (err: any) {

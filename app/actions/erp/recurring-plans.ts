@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { getAdminClient } from "@/lib/supabase/admin"
 import { requirePermission } from "@/lib/permissions/access"
 import { requireMinimumPlan } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
@@ -42,7 +43,7 @@ export async function listRecurringPlansAction(
 ) {
   try {
     await requirePermission(partnerId, "recurring_plans", "view")
-    const supabase = await getSupabaseServerClient()
+    const supabase = getAdminClient()
     const cursor = decodeCursor(options?.cursor)
     const search = String(options?.search || "").trim()
 

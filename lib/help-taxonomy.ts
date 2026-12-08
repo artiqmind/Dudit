@@ -1,4 +1,4 @@
-import type { HelpCategory, HelpArticle } from "@/lib/help-data"
+import { helpCategories, type HelpCategory, type HelpArticle } from "@/lib/help-data"
 
 /**
  * Metadados de apresentação por categoria da Central de Ajuda.
@@ -88,6 +88,94 @@ export function getCategoryMeta(id: string): HelpCategoryMeta {
         description: "Tutoriais e guias passo a passo para usar este recurso.",
         emoji: "📁",
     }
+}
+
+/**
+ * Áreas amplas da Central de Ajuda. Separam claramente os domínios da
+ * plataforma: o painel de gestão (ERP), o marketplace e o geral/conta.
+ * Toda categoria deve pertencer a uma área.
+ */
+export interface HelpAreaDef {
+    id: string
+    title: string
+    shortTitle: string
+    description: string
+    emoji: string
+    categoryIds: string[]
+}
+
+export const helpAreas: HelpAreaDef[] = [
+    {
+        id: "comece-aqui",
+        title: "Comece aqui",
+        shortTitle: "Comece aqui",
+        description: "Seus primeiros passos: boas-vindas, acesso e cadastro na plataforma.",
+        emoji: "🚀",
+        categoryIds: ["boas-vindas", "login-registro"],
+    },
+    {
+        id: "operacao",
+        title: "Operação da loja",
+        shortTitle: "Operação da loja",
+        description: "O dia a dia da loja: vendas, catálogo, vitrine, serviços, clientes e entregas.",
+        emoji: "🛒",
+        categoryIds: [
+            "vendas",
+            "produtos-estoque",
+            "vitrine-online",
+            "servicos",
+            "clientes",
+            "entregas",
+        ],
+    },
+    {
+        id: "gestao",
+        title: "Gestão e crescimento",
+        shortTitle: "Gestão e crescimento",
+        description: "Gestão do negócio: financeiro, marketing, desempenho, assinaturas, integrações e configurações.",
+        emoji: "📊",
+        categoryIds: [
+            "financeiro",
+            "marketing",
+            "desempenho",
+            "assinaturas",
+            "integracoes",
+            "configuracoes",
+        ],
+    },
+    {
+        id: "comprando",
+        title: "Comprando na Dudit",
+        shortTitle: "Comprando na Dudit",
+        description: "Para quem compra: pedidos, favoritos, avaliações, segurança e trocas.",
+        emoji: "🛍️",
+        categoryIds: ["marketplace"],
+    },
+    {
+        id: "conta-planos",
+        title: "Conta e Planos",
+        shortTitle: "Conta e Planos",
+        description: "Sua conta e assinatura: planos, limites e como mudar de plano.",
+        emoji: "💳",
+        categoryIds: ["planos"],
+    },
+]
+
+export function getAreaForCategory(categoryId: string): HelpAreaDef | undefined {
+    return helpAreas.find(area => area.categoryIds.includes(categoryId))
+}
+
+/** Categorias reais de uma área, na ordem definida em `helpAreas`. */
+export function getAreaCategories(area: HelpAreaDef): HelpCategory[] {
+    return area.categoryIds
+        .map(id => helpCategories.find(category => category.id === id))
+        .filter((category): category is HelpCategory => Boolean(category))
+}
+
+/** Categorias que não estão em nenhuma área (fallback de segurança). */
+export function getUncoveredCategories(): HelpCategory[] {
+    const covered = new Set(helpAreas.flatMap(area => area.categoryIds))
+    return helpCategories.filter(category => !covered.has(category.id))
 }
 
 /**
@@ -285,7 +373,7 @@ export const categorySubGroups: Record<string, CategorySubGroupDef[]> = {
     ],
     marketplace: [
         {
-            title: "Comprando",
+            title: "Como comprar",
             slugs: [
                 "como-comprar-na-dudit",
                 "acompanhando-seu-pedido",
@@ -294,7 +382,7 @@ export const categorySubGroups: Record<string, CategorySubGroupDef[]> = {
             ],
         },
         {
-            title: "Pós-compra",
+            title: "Depois da compra",
             slugs: [
                 "trocas-e-devolucoes-comprador",
                 "minhas-assinaturas-comprador",
@@ -414,6 +502,18 @@ export const helpTracks: HelpTrack[] = [
             { categoryId: "servicos", slug: "cadastro-organizacao-servicos", label: "Cadastre serviços" },
             { categoryId: "servicos", slug: "agendamentos", label: "Crie agendamentos" },
             { categoryId: "servicos", slug: "ordens-de-servico", label: "Ordens de serviço" },
+        ],
+    },
+    {
+        id: "comprando",
+        title: "Primeira compra",
+        description: "Do primeiro pedido ao pós-compra com segurança.",
+        emoji: "🛍️",
+        steps: [
+            { categoryId: "marketplace", slug: "como-comprar-na-dudit", label: "Como comprar" },
+            { categoryId: "marketplace", slug: "acompanhando-seu-pedido", label: "Acompanhe seu pedido" },
+            { categoryId: "marketplace", slug: "como-comprar-com-seguranca", label: "Compre com segurança" },
+            { categoryId: "marketplace", slug: "trocas-e-devolucoes-comprador", label: "Trocas e devoluções" },
         ],
     },
 ]

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react"
 import Link from "next/link"
 import { HelpCategory } from "@/lib/help-data"
-import { getCategoryMeta, getCategorySubGroups } from "@/lib/help-taxonomy"
+import { getCategoryMeta, getCategorySubGroups, getAreaForCategory } from "@/lib/help-taxonomy"
 import { Badge, Button, Input, ListItem } from "@/components/reusable"
 import { ChevronRightIcon, FileIcon, SearchIcon } from "@/lib/icons"
 import { SupportModal } from "@/components/support/SupportModal"
@@ -16,6 +16,7 @@ export default function HelpCategoryPage({ category }: { category: HelpCategory 
     const [isSupportOpen, setIsSupportOpen] = useState(false)
 
     const meta = getCategoryMeta(category.id)
+    const area = getAreaForCategory(category.id)
     const emoji = category.icon || meta.emoji
     const subGroups = useMemo(() => getCategorySubGroups(category), [category])
 
@@ -37,6 +38,12 @@ export default function HelpCategoryPage({ category }: { category: HelpCategory 
                 <nav className="flex items-center gap-2 text-xs font-medium text-brand-text-inactive dark:text-dark-body mb-6 overflow-x-auto whitespace-nowrap scrollbar-hide">
                     <Link href="/ajuda" className="hover:text-brand-green transition-colors">Central de Ajuda</Link>
                     <ChevronRightIcon size={12} />
+                    {area && (
+                        <>
+                            <span>{area.shortTitle}</span>
+                            <ChevronRightIcon size={12} />
+                        </>
+                    )}
                     <span className="text-brand-dark dark:text-dark-heading font-bold">{category.title}</span>
                 </nav>
 

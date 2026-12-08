@@ -279,7 +279,7 @@ export function sanitizeBlingPhone(raw?: string | null): { telefone?: string; ce
 
 export class BlingClient {
   private accessToken: string
-  private lastRequestAt = 0
+  private nextRequestAt = 0
 
   constructor(accessToken: string) {
     if (!accessToken || !accessToken.trim()) {
@@ -289,13 +289,15 @@ export class BlingClient {
   }
 
   private async throttle() {
-    // Bling API v3 limita a 3 requisições por segundo (~340ms entre chamadas)
+    // Bling API v3 limita a 3 requisições por segundo (~340ms entre disparos).
+    // Fila de slots atômica permite pipelining concorrente sem estourar 3 req/s.
     const now = Date.now()
-    const elapsed = now - this.lastRequestAt
-    if (elapsed < 350) {
-      await new Promise((r) => setTimeout(r, 350 - elapsed))
+    const scheduledAt = Math.max(now, this.nextRequestAt)
+    this.nextRequestAt = scheduledAt + 340
+    const waitMs = scheduledAt - now
+    if (waitMs > 0) {
+      await new Promise((r) => setTimeout(r, waitMs))
     }
-    this.lastRequestAt = Date.now()
   }
 
   private async request<T = any>(
@@ -340,7 +342,9 @@ export class BlingClient {
 
       if (response.status === 429 && attempt < maxRetries) {
         const retryAfter = Number(response.headers.get("retry-after") || 1)
-        await new Promise((r) => setTimeout(r, Math.max(1000, retryAfter * 1000)))
+        const waitMs = Math.max(1000, retryAfter * 1000)
+        this.nextRequestAt = Math.max(this.nextRequestAt, Date.now() + waitMs)
+        await new Promise((r) => setTimeout(r, waitMs))
         continue
       }
 
@@ -381,14 +385,20 @@ export class BlingClient {
   }
 
   /**
-   * Lista produtos paginados
+   * Lista produtos paginados (suporta filtro incremental via dataAlteracaoInicial)
    */
-  async listProducts(options: { pagina?: number; limite?: number; codigo?: string } = {}): Promise<BlingProductSummary[]> {
+  async listProducts(options: {
+    pagina?: number
+    limite?: number
+    codigo?: string
+    dataAlteracaoInicial?: string
+  } = {}): Promise<BlingProductSummary[]> {
     const res = await this.request<{ data?: BlingProductSummary[] }>("/produtos", {
       query: {
         pagina: options.pagina || 1,
         limite: options.limite || 100,
         ...(options.codigo ? { codigo: options.codigo } : {}),
+        ...(options.dataAlteracaoInicial ? { dataAlteracaoInicial: options.dataAlteracaoInicial } : {}),
       },
     })
     return Array.isArray(res?.data) ? res.data : []
@@ -406,16 +416,36 @@ export class BlingClient {
   }
 
   /**
-   * Consulta saldos (físico e virtual/disponível) de uma lista de IDs de produtos
+   * Consulta saldos (físico e virtual/disponível) de uma lista de IDs de produtos.
+   * Divide automaticamente em lotes de 80 IDs para evitar URLs excessivamente longas.
    */
   async getProductStocks(idsProdutos: Array<number | string>): Promise<BlingStockBalance[]> {
-    if (!idsProdutos.length) return []
-    const res = await this.request<{ data?: BlingStockBalance[] }>("/estoques/saldos", {
-      query: {
-        "idsProdutos[]": idsProdutos,
-      },
-    })
-    return Array.isArray(res?.data) ? res.data : []
+    const uniqueIds = Array.from(new Set(idsProdutos.filter(Boolean)))
+    if (!uniqueIds.length) return []
+
+    const CHUNK_SIZE = 80
+    if (uniqueIds.length <= CHUNK_SIZE) {
+      const res = await this.request<{ data?: BlingStockBalance[] }>("/estoques/saldos", {
+        query: {
+          "idsProdutos[]": uniqueIds,
+        },
+      })
+      return Array.isArray(res?.data) ? res.data : []
+    }
+
+    const allBalances: BlingStockBalance[] = []
+    for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + CHUNK_SIZE)
+      const res = await this.request<{ data?: BlingStockBalance[] }>("/estoques/saldos", {
+        query: {
+          "idsProdutos[]": chunk,
+        },
+      })
+      if (Array.isArray(res?.data)) {
+        allBalances.push(...res.data)
+      }
+    }
+    return allBalances
   }
 
   /**

@@ -222,13 +222,21 @@ export async function saveBlingConfigAction(payload: {
   }
 }
 
-export async function syncBlingProductsAction(): Promise<{
+export async function syncBlingProductsAction(options?: {
+  startPage?: number
+  maxPages?: number
+  fullSync?: boolean
+  skipCacheRevalidation?: boolean
+}): Promise<{
   success: boolean
   totalProcessed?: number
   totalCreated?: number
   totalUpdated?: number
   errors?: string[]
   error?: string
+  hasMorePages?: boolean
+  nextPage?: number
+  mode?: "incremental" | "full"
 }> {
   try {
     const user = await requireUser()
@@ -240,12 +248,17 @@ export async function syncBlingProductsAction(): Promise<{
     const res = await syncBlingProductsToDudit({
       partnerId: ctx.partnerId,
       storeId: ctx.activeStoreId || null,
-      maxPages: 5,
+      startPage: options?.startPage ?? 1,
+      maxPages: options?.maxPages ?? 5,
+      fullSync: options?.fullSync ?? false,
+      skipCacheRevalidation: options?.skipCacheRevalidation ?? false,
     })
 
-    safeRevalidateTag(TAGS.products(ctx.partnerId))
-    revalidatePath("/erp/produtos")
-    revalidatePath("/erp/configuracoes")
+    if (!options?.skipCacheRevalidation) {
+      safeRevalidateTag(TAGS.products(ctx.partnerId))
+      revalidatePath("/erp/produtos")
+      revalidatePath("/erp/configuracoes")
+    }
 
     return res
   } catch (err: any) {

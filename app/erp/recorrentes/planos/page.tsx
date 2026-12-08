@@ -1,7 +1,7 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { PlanGatePage } from "@/components/erp/PlanGatePage"
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function RecurringPlansRoute() {
-    const context = await getCurrentPartnerContext()
+    const context = await getErpRequestContext()
     if (!context) return <AccessDenied />
     if (context.businessInfo?.mode === "quick" || context.businessInfo?.mode === "desapego") return <AccessDenied />
 
@@ -23,7 +23,10 @@ export default async function RecurringPlansRoute() {
     if (!canAccessRoute(routePermissions, "recurring_plans")) return <AccessDenied />
 
     const partnerId = context.partnerId
-    const plan = await getPartnerPlan(partnerId)
+    const [plan, result] = await Promise.all([
+        getPartnerPlan(partnerId),
+        listRecurringPlansAction(partnerId, { status: "all", storeId: context.activeStoreId }),
+    ])
 
     if (!hasMinimumPlan(plan.slug, "escalar")) {
         return (
@@ -34,8 +37,6 @@ export default async function RecurringPlansRoute() {
             />
         )
     }
-
-    const result = await listRecurringPlansAction(partnerId, { status: "all", storeId: context.activeStoreId })
 
     if (!result.success || !result.data) {
         throw new Error(result.error || "Erro ao carregar planos recorrentes")

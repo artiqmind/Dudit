@@ -4,12 +4,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useQueryClient, useQuery, keepPreviousData, UseQueryOptions, UseQueryResult } from "@tanstack/react-query"
 
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.matchMedia(query).matches
-    }
-    return false
-  })
+  // Always start false so SSR and initial client hydration match (prevents React #418).
+  const [matches, setMatches] = useState(false)
 
   useEffect(() => {
     const media = window.matchMedia(query)

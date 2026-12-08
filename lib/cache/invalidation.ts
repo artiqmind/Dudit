@@ -72,6 +72,55 @@ export async function invalidateProductCache(
   console.log(`[CACHE] INVALIDATION COMPLETE product:${productId}`)
 }
 
+/**
+ * Invalida cache para múltiplos produtos de um mesmo parceiro em lote,
+ * evitando revalidar tags globais/parceiro/rotas N vezes em loops de sincronização.
+ */
+export async function invalidateProductsBatchCache(
+  productIds: string[],
+  partnerId: string,
+  options?: { silent?: boolean }
+) {
+  if (productIds.length === 0) return
+
+  await incrementCacheVersion()
+
+  if (!options?.silent) {
+    try {
+      await syncToExploreRedis({ id: productIds[0], type: "produto", data: {}, silent: true })
+    } catch (error) {
+      console.error(`[CACHE] Erro ao sincronizar cache do marketplace em lote:`, error)
+    }
+  }
+
+  try {
+    const { revalidateTag, revalidatePath } = await import('next/cache')
+    const safeRevalidateTag = (tag: string) => {
+      try {
+        (revalidateTag as any)(tag, 'max')
+      } catch {
+        // Silently ignore - Next.js 16 throws if called during render
+      }
+    }
+
+    for (const pid of productIds) {
+      safeRevalidateTag(`product-${pid}`)
+    }
+
+    safeRevalidateTag(`partner-${partnerId}`)
+    safeRevalidateTag(TAGS.products(partnerId))
+    safeRevalidateTag('products')
+
+    try {
+      revalidatePath('/erp/produtos')
+    } catch {
+      // Silently ignore if called during render
+    }
+  } catch (error) {
+    console.error(`[CACHE] Erro ao revalidar Next.js cache layers em lote:`, error)
+  }
+}
+
 export async function invalidateStoreCache(
   storeId: string,
   partnerId: string,

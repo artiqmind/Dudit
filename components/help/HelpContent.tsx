@@ -2,7 +2,8 @@
 
 import React, { useState } from "react"
 import { HelpArticle, helpCategories } from "@/lib/help-data"
-import { ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckCircleIcon, FileIcon, TextFirstlineRightIcon } from "@/lib/icons"
+import { getAreaForCategory } from "@/lib/help-taxonomy"
+import { ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckCircleIcon, FileIcon, TextFirstlineRightIcon, ClockIcon } from "@/lib/icons"
 import { Badge, InfoCard, Button, ListItem } from "@/components/reusable"
 import HelpFeedback from "@/components/help/HelpFeedback"
 import Link from "next/link"
@@ -138,8 +139,11 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
     const categoryData = helpCategories.find(c => c.id === article.category)
     const catIcon = categoryData?.icon || "📁"
     const catTitle = categoryData?.title || article.category.replace(/-/g, " ")
+    const area = getAreaForCategory(article.category)
 
     const headings = extractHeadings(article.content)
+    const wordCount = article.content.trim().split(/\s+/).filter(Boolean).length
+    const readingTime = Math.max(1, Math.ceil(wordCount / 200))
     const relatedArticles = categoryData
         ? categoryData.articles.filter(a => a.id !== article.id).slice(0, 4)
         : []
@@ -374,6 +378,12 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
             <nav className="flex items-center gap-2 text-xs font-medium text-brand-text-inactive dark:text-dark-body mb-8 overflow-x-auto whitespace-nowrap scrollbar-hide">
                 <Link href="/ajuda" className="hover:text-brand-green transition-colors">Central de Ajuda</Link>
                 <ChevronRightIcon size={12} />
+                {area && (
+                    <>
+                        <span>{area.shortTitle}</span>
+                        <ChevronRightIcon size={12} />
+                    </>
+                )}
                 <span>{catTitle}</span>
                 <ChevronRightIcon size={12} />
                 <span className="text-brand-dark dark:text-dark-heading font-bold">{article.title}</span>
@@ -412,6 +422,18 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                         {article.description}
                     </p>
                 )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-4 text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+                    <span className="inline-flex items-center gap-1.5">
+                        <ClockIcon size={13} />
+                        {readingTime} min de leitura
+                    </span>
+                    {headings.length > 0 && (
+                        <>
+                            <span aria-hidden>•</span>
+                            <span>{headings.length} {headings.length === 1 ? "seção" : "seções"}</span>
+                        </>
+                    )}
+                </div>
             </header>
 
             {/* Índice "Nesta página" para mobile/tablet */}

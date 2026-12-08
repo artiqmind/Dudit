@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { requireMinimumPlan } from "@/lib/auth/authorization"
 import { normalizeToRoutePermissions } from "@/lib/permissions/route-permissions"
 import { canAccessRoute } from "@/lib/permissions/route-permissions"
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic"
 export default async function ProdutividadePage(props: {
   searchParams?: Promise<{ period?: string; compare?: string; compareFrom?: string; compareTo?: string }>
 }) {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
   const partnerId = context.partnerId
   const role = (context.role || "DELIVERY") as PartnerRole
@@ -46,8 +46,10 @@ export default async function ProdutividadePage(props: {
   const startDate = `${currentRange.from}T00:00:00.000Z`
   const endDate = `${currentRange.to}T23:59:59.999Z`
 
-  const overviewRes = await getProductivityOverviewAction(partnerId, period, compare, compareFrom, compareTo)
-  const rankingRes = await getProductivityRankingAction(partnerId, { startDate, endDate })
+  const [overviewRes, rankingRes] = await Promise.all([
+    getProductivityOverviewAction(partnerId, period, compare, compareFrom, compareTo),
+    getProductivityRankingAction(partnerId, { startDate, endDate }),
+  ])
 
   const overview = overviewRes.success
     ? {

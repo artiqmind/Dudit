@@ -7,7 +7,7 @@ import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { useStore } from "@/lib/store-context"
-import { useUserProfile } from "@/hooks/use-user-profile"
+import { useSupabase } from "@/providers/supabase-provider"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useUndoGracePeriod } from "@/hooks/use-undo-grace-period"
@@ -268,8 +268,8 @@ export default function OrdersPage({
     const { exportData, isExporting, columnSelectionModal, closeColumnSelectionModal, handleColumnConfirm } = useErpExport(planSlug)
     const { selectedStore, isLoading: storeLoading } = useStore()
     const isTabletOrMobile = useMediaQuery("(max-width: 1023px)")
-    const { profile: userProfile } = useUserProfile()
-    const currentUserName = userProfile?.full_name || "Usuário"
+    const { user } = useSupabase()
+    const currentUserName = (user?.user_metadata?.full_name as string | undefined) || user?.email?.split("@")[0] || "Usuário"
 
     // ── Entity Page (URL-driven state + cache + infinite list) ─────────
     const effectiveStoreId = storeLoading ? initialStoreId : (selectedStore?.id || undefined)

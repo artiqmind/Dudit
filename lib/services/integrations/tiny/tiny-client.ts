@@ -134,7 +134,7 @@ export interface TinyOrderResponse {
 
 export class TinyClient {
   private token: string
-  private lastRequestAt = 0
+  private nextRequestAt = 0
 
   constructor(token: string) {
     if (!token || !token.trim()) {
@@ -144,12 +144,14 @@ export class TinyClient {
   }
 
   private async throttle() {
+    // Fila de slots atômica para permitir pipelining concorrente sem estourar rate limit do Tiny
     const now = Date.now()
-    const elapsed = now - this.lastRequestAt
-    if (elapsed < 250) {
-      await new Promise((r) => setTimeout(r, 250 - elapsed))
+    const scheduledAt = Math.max(now, this.nextRequestAt)
+    this.nextRequestAt = scheduledAt + 250
+    const waitMs = scheduledAt - now
+    if (waitMs > 0) {
+      await new Promise((r) => setTimeout(r, waitMs))
     }
-    this.lastRequestAt = Date.now()
   }
 
   private async request<T = any>(endpoint: string, params: Record<string, any> = {}, retryCount = 0): Promise<T> {
@@ -176,7 +178,9 @@ export class TinyClient {
     })
 
     if (response.status === 429 && retryCount < 2) {
-      await new Promise((r) => setTimeout(r, 1200 * (retryCount + 1)))
+      const waitMs = 1200 * (retryCount + 1)
+      this.nextRequestAt = Math.max(this.nextRequestAt, Date.now() + waitMs)
+      await new Promise((r) => setTimeout(r, waitMs))
       return this.request<T>(endpoint, params, retryCount + 1)
     }
 
@@ -230,7 +234,9 @@ export class TinyClient {
         retryCount < 2 &&
         (lowerMsg.includes("bloqueada") || lowerMsg.includes("excedido") || lowerMsg.includes("muitas requisic"))
       ) {
-        await new Promise((r) => setTimeout(r, 1500 * (retryCount + 1)))
+        const waitMs = 1500 * (retryCount + 1)
+        this.nextRequestAt = Math.max(this.nextRequestAt, Date.now() + waitMs)
+        await new Promise((r) => setTimeout(r, waitMs))
         return this.request<T>(endpoint, params, retryCount + 1)
       }
 
@@ -259,15 +265,51 @@ export class TinyClient {
     produtos: Array<{ produto: TinyProductSummary }>
     numero_paginas?: number
   }> {
-    const res = await this.request("produtos.pesquisa.php", {
-      pesquisa: options.pesquisa || "",
-      pagina: options.pagina || 1,
-    })
+    try {
+      const res = await this.request("produtos.pesquisa.php", {
+        pesquisa: options.pesquisa || "",
+        pagina: options.pagina || 1,
+      })
 
-    const produtos = res.produtos || []
-    return {
-      produtos: Array.isArray(produtos) ? produtos : [],
-      numero_paginas: res.numero_paginas ? Number(res.numero_paginas) : 1,
+      const produtos = res.produtos || []
+      return {
+        produtos: Array.isArray(produtos) ? produtos : [],
+        numero_paginas: res.numero_paginas ? Number(res.numero_paginas) : 1,
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase()
+      if (msg.includes("não retornou registros") || msg.includes("nao retornou registros")) {
+        return { produtos: [], numero_paginas: 1 }
+      }
+      throw err
+    }
+  }
+
+  /**
+   * Lista produtos alterados desde dataAlteracao (formato dd/mm/yyyy hh:mm:ss)
+   * Usado para sincronização incremental rápida.
+   */
+  async listUpdatedProducts(options: { dataAlteracao: string; pagina?: number }): Promise<{
+    produtos: Array<{ produto: TinyProductSummary }>
+    numero_paginas?: number
+  }> {
+    try {
+      const res = await this.request("lista.atualizacoes.produtos.php", {
+        dataAlteracao: options.dataAlteracao,
+        pagina: options.pagina || 1,
+      })
+
+      const produtos = res.produtos || []
+      return {
+        produtos: Array.isArray(produtos) ? produtos : [],
+        numero_paginas: res.numero_paginas ? Number(res.numero_paginas) : 1,
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase()
+      if (msg.includes("não retornou registros") || msg.includes("nao retornou registros")) {
+        return { produtos: [], numero_paginas: 1 }
+      }
+      throw err
     }
   }
 

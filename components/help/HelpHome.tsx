@@ -18,11 +18,14 @@ import {
     AnalyticsIcon,
     RepeatIcon,
     CreditCardIcon,
+    ChevronRightIcon,
+    LinkIcon,
 } from "@/lib/icons"
 import Link from "next/link"
 import { Button, Badge, InfoCard, ListItem, FormSection } from "@/components/reusable"
 import { SupportModal } from "@/components/support/SupportModal"
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
+import { helpTracks, helpAreas, getAreaCategories, getUncoveredCategories } from "@/lib/help-taxonomy"
 
 const WavesBackground = React.memo(() => (
     <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
@@ -36,8 +39,52 @@ const WavesBackground = React.memo(() => (
 ))
 WavesBackground.displayName = "WavesBackground"
 
+/** Ícone por categoria na vitrine de módulos da home. */
+function CategoryIcon({ id }: { id: string }) {
+    const cls = "text-brand-green"
+    switch (id) {
+        case "vendas":
+            return <ShoppingBagIcon className={cls} />
+        case "produtos-estoque":
+            return <PackageIcon className={cls} />
+        case "vitrine-online":
+            return <StoreIcon className={cls} />
+        case "servicos":
+            return <ServiceIcon className={cls} />
+        case "clientes":
+            return <UserIcon className={cls} />
+        case "financeiro":
+            return <MoneyIcon className={cls} />
+        case "marketing":
+            return <MegaphoneIcon className={cls} />
+        case "entregas":
+            return <TruckIcon className={cls} />
+        case "desempenho":
+            return <AnalyticsIcon className={cls} />
+        case "assinaturas":
+            return <RepeatIcon className={cls} />
+        case "integracoes":
+            return <LinkIcon className={cls} />
+        case "configuracoes":
+            return <SettingsIcon className={cls} />
+        case "planos":
+            return <CreditCardIcon className={cls} />
+        case "marketplace":
+            return <StoreIcon className={cls} />
+        case "boas-vindas":
+            return <RocketIcon className={cls} />
+        case "login-registro":
+            return <KeyIcon className={cls} />
+        default:
+            return <InfoIcon className={cls} />
+    }
+}
+
 export default function HelpHome() {
     const [isSupportOpen, setIsSupportOpen] = useState(false)
+
+    const areaBlocks = helpAreas.map(area => ({ area, categories: getAreaCategories(area) }))
+    const uncoveredCategories = getUncoveredCategories()
 
     return (
         <>
@@ -115,27 +162,92 @@ export default function HelpHome() {
                     </div>
                 </FormSection>
 
-                {/* MODULES GRID - DASHBOARD STYLE */}
-                <FormSection title="Explore os Módulos" description="Explore as funcionalidades detalhadas do sistema, integrações e da vitrine">
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                        <Link href="/ajuda/produtos-estoque/visao-geral-produtos-estoque" className="block"><ListItem className="px-4 py-3" icon={<ShoppingBagIcon />} title="Produtos e Estoque" /></Link>
-                        <Link href="/ajuda/vitrine-online/visao-geral-vitrine-online" className="block"><ListItem className="px-4 py-3" icon={<StoreIcon />} title="Vitrine Online" /></Link>
-                        <Link href="/ajuda/vendas/visao-geral-vendas" className="block"><ListItem className="px-4 py-3" icon={<ShoppingBagIcon />} title="Vendas" /></Link>
-                        <Link href="/ajuda/entregas/visao-geral-entregas" className="block"><ListItem className="px-4 py-3" icon={<TruckIcon />} title="Entregas" /></Link>
-                        <Link href="/ajuda/servicos/visao-geral-servicos" className="block"><ListItem className="px-4 py-3" icon={<ServiceIcon />} title="Serviços" /></Link>
-                        <Link href="/ajuda/clientes/visao-geral-clientes" className="block"><ListItem className="px-4 py-3" icon={<UserIcon />} title="Clientes" /></Link>
-                        <Link href="/ajuda/financeiro/visao-geral-financeiro" className="block"><ListItem className="px-4 py-3" icon={<MoneyIcon />} title="Financeiro" /></Link>
-                        <Link href="/ajuda/marketing/visao-geral-cupons" className="block"><ListItem className="px-4 py-3" icon={<MegaphoneIcon />} title="Marketing" /></Link>
-                        <Link href="/ajuda/integracoes" className="block"><ListItem className="px-4 py-3" icon={<RocketIcon />} title="Integrações & ERPs" /></Link>
-                        <Link href="/ajuda/desempenho/visao-geral-desempenho" className="block"><ListItem className="px-4 py-3" icon={<AnalyticsIcon />} title="Desempenho" /></Link>
-                        <Link href="/ajuda/assinaturas/planos-recorrentes" className="block"><ListItem className="px-4 py-3" icon={<RepeatIcon />} title="Assinaturas" /></Link>
-                        <Link href="/ajuda/configuracoes/visao-geral-configuracoes" className="block"><ListItem className="px-4 py-3" icon={<SettingsIcon />} title="Configurações" /></Link>
-                        <Link href="/ajuda/planos/planos-e-limites" className="block"><ListItem className="px-4 py-3" icon={<CreditCardIcon />} title="Planos e Limites" /></Link>
-                        <Link href="/ajuda/marketplace" className="block"><ListItem className="px-4 py-3" icon={<ShoppingBagIcon />} title="Comprando na Dudit" /></Link>
-                        <Link href="/ajuda/boas-vindas" className="block"><ListItem className="px-4 py-3" icon={<RocketIcon />} title="Boas-vindas" /></Link>
-                        <Link href="/ajuda/login-registro" className="block"><ListItem className="px-4 py-3" icon={<KeyIcon />} title="Login e Registro" /></Link>
+                {/* TRILHAS GUIADAS */}
+                <FormSection title="Trilhas guiadas" description="Siga uma sequência lógica e domine cada parte da plataforma, passo a passo.">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {helpTracks.map(track => (
+                            <div
+                                key={track.id}
+                                className="rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface p-5 flex flex-col"
+                            >
+                                <div className="flex items-start gap-3 mb-4">
+                                    <span className="text-2xl leading-none">{track.emoji}</span>
+                                    <div className="min-w-0">
+                                        <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading">{track.title}</h3>
+                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">{track.description}</p>
+                                    </div>
+                                </div>
+                                <ol className="space-y-1.5 mt-auto">
+                                    {track.steps.map((step, index) => (
+                                        <li key={`${track.id}-${step.slug}`}>
+                                            <Link
+                                                href={`/ajuda/${step.categoryId}/${step.slug}`}
+                                                className="flex items-center gap-3 rounded-lg px-2 py-1.5 -mx-2 group transition-colors hover:bg-brand-gray dark:hover:bg-dark-border/40"
+                                            >
+                                                <span className="w-5 h-5 rounded-full bg-brand-green/10 text-brand-green text-[11px] font-bold flex items-center justify-center shrink-0">
+                                                    {index + 1}
+                                                </span>
+                                                <span className="flex-1 min-w-0 text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
+                                                    {step.label}
+                                                </span>
+                                                <ChevronRightIcon
+                                                    size={14}
+                                                    className="shrink-0 text-brand-inactive-text dark:text-dark-body opacity-0 group-hover:opacity-100 transition-opacity"
+                                                />
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        ))}
                     </div>
                 </FormSection>
+
+                {/* EXPLORE POR ÁREA: ERP / MARKETPLACE / GERAL */}
+                {areaBlocks.map(({ area, categories }) => (
+                    <FormSection
+                        key={area.id}
+                        title={
+                            <span className="flex items-center gap-2">
+                                <span>{area.emoji}</span>
+                                {area.title}
+                            </span>
+                        }
+                        description={area.description}
+                    >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {categories.map(category => (
+                                <Link key={category.id} href={`/ajuda/${category.id}`} className="block h-full">
+                                    <ListItem
+                                        className="px-4 py-3 h-full"
+                                        icon={<CategoryIcon id={category.id} />}
+                                        title={category.title}
+                                        description={`${category.articles.length} ${category.articles.length === 1 ? "artigo" : "artigos"}`}
+                                        showChevron
+                                    />
+                                </Link>
+                            ))}
+                        </div>
+                    </FormSection>
+                ))}
+
+                {uncoveredCategories.length > 0 && (
+                    <FormSection title="Outros" description="Mais tópicos da Central de Ajuda">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {uncoveredCategories.map(category => (
+                                <Link key={category.id} href={`/ajuda/${category.id}`} className="block h-full">
+                                    <ListItem
+                                        className="px-4 py-3 h-full"
+                                        icon={<CategoryIcon id={category.id} />}
+                                        title={category.title}
+                                        description={`${category.articles.length} ${category.articles.length === 1 ? "artigo" : "artigos"}`}
+                                        showChevron
+                                    />
+                                </Link>
+                            ))}
+                        </div>
+                    </FormSection>
+                )}
 
                 {/* STRATEGY SECTION - TIPS & CARDS */}
                 <FormSection title="Dicas de Sucesso" description="Confira nossas dicas para aproveitar ao máximo a plataforma">

@@ -8621,7 +8621,7 @@ Em **Configurações > Minha Vitrine** você deixa a loja online com a sua cara.
     },
     {
         id: "marketplace",
-        title: "Comprando na Dudit",
+        title: "Guia do comprador",
         icon: "🛒",
         articles: [
             {
