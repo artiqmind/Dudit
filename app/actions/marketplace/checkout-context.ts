@@ -110,6 +110,52 @@ export async function getMarketplaceCheckoutContextAction(input: {
   }
 
   const admin = getAdminClient()
+
+  // Start user-scoped and partner-scoped reads immediately in parallel with
+  // fulfillment capability + cart line resolution to eliminate sequential roundtrips.
+  // Calling .then(r => r) eagerly kicks off PostgREST's lazy PromiseLike builders.
+  const userAddressesPromise = admin
+    .from("addresses")
+    .select("id, zip_code, street, number, complement, neighborhood, city, state, is_default, latitude, longitude")
+    .eq("user_id", user.id)
+    .order("is_default", { ascending: false })
+    .then((r) => r)
+
+  const userCartProductsPromise = admin
+    .from("cart_items")
+    .select("product_id")
+    .eq("user_id", user.id)
+    .eq("item_type", "product")
+    .not("product_id", "is", null)
+    .then((r) => r)
+
+  const inputPartnerId = input.partnerId
+  const earlyOrderBumpPromise = checkIsAddonActive(inputPartnerId, "order_bump").catch(() => false)
+  const earlyPartnerRowPromise = admin
+    .from("partners")
+    .select(
+      "id, is_showcase_active, service_deposit_enabled, service_deposit_percentage, order_flow, business_info, partner_integrations(provider_slug, status, account_id, connected_at, config, metadata), addresses(id, street, number, neighborhood, city, state, zip_code)",
+    )
+    .eq("id", inputPartnerId)
+    .maybeSingle()
+    .then((r) => r)
+  const earlyPlanPromise = getPartnerPlan(inputPartnerId).catch(() => null)
+  const earlyPromosPromise = cachedListActivePromotionsInBatch([inputPartnerId], user.id).catch(() => ({} as Record<string, any[]>))
+  const earlyBumpProductsPromise = (() => {
+    let q = admin
+      .from("products")
+      .select("id, short_id, name, price, promotional_price, images, stock_available, stock_quantity, availability_value, availability_unit, unit, product_variants(id, variant_name, variant_type, variant_value, price_adjustment, stock_available, stock_quantity, variant_options, is_active)")
+      .eq("partner_id", inputPartnerId)
+      .eq("is_active", true)
+      .neq("moderation_status", "rejected")
+      .eq("show_in_marketplace", true)
+      .gt("stock_available", 0)
+      .order("created_at", { ascending: false })
+      .limit(5)
+    if (input.storeId) q = q.eq("store_id", input.storeId)
+    return q.then((r) => r)
+  })()
+
   const storeCaps = await resolveStoreFulfillmentCapabilities(input.partnerId, input.storeId || null)
   const resolved = await cachedResolveCheckoutCartLines(
     admin,
@@ -141,6 +187,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
   }
 
   const targetStoreId = input.storeId || resolved.lines.find((l: any) => l.storeId)?.storeId || null
+  const samePartner = resolved.partnerId === inputPartnerId
 
   const { canStoreAcceptOrders, INACTIVE_SHOWCASE_ERROR } = await import("@/lib/commerce/store-showcase")
 
@@ -158,15 +205,17 @@ export async function getMarketplaceCheckoutContextAction(input: {
     userCartProductsResult,
     marketplaceCapabilities,
   ] = await Promise.all([
-    checkIsAddonActive(resolved.partnerId, "order_bump"),
+    samePartner ? earlyOrderBumpPromise : checkIsAddonActive(resolved.partnerId, "order_bump"),
     canStoreAcceptOrders(admin, { storeId: targetStoreId || undefined, partnerId: resolved.partnerId }),
-    admin
-      .from("partners")
-      .select(
-        "id, is_showcase_active, service_deposit_enabled, service_deposit_percentage, order_flow, business_info, partner_integrations(provider_slug, status, account_id, connected_at, config, metadata), addresses(id, street, number, neighborhood, city, state, zip_code)",
-      )
-      .eq("id", resolved.partnerId)
-      .maybeSingle(),
+    samePartner
+      ? earlyPartnerRowPromise
+      : admin
+          .from("partners")
+          .select(
+            "id, is_showcase_active, service_deposit_enabled, service_deposit_percentage, order_flow, business_info, partner_integrations(provider_slug, status, account_id, connected_at, config, metadata), addresses(id, street, number, neighborhood, city, state, zip_code)",
+          )
+          .eq("id", resolved.partnerId)
+          .maybeSingle(),
     targetStoreId
       ? admin
           .from("stores")
@@ -174,9 +223,9 @@ export async function getMarketplaceCheckoutContextAction(input: {
           .eq("id", targetStoreId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    getPartnerPlan(resolved.partnerId),
+    samePartner ? earlyPlanPromise : getPartnerPlan(resolved.partnerId),
     getPartnerDeliveryConfigAction(resolved.partnerId, targetStoreId),
-    cachedListActivePromotionsInBatch([resolved.partnerId], user.id),
+    samePartner ? earlyPromosPromise : cachedListActivePromotionsInBatch([resolved.partnerId], user.id),
     (async () => {
       // Inclui os métodos do parceiro (store_id nulo) junto com os da loja,
       // igual ao que o ERP lista e ao getStorefrontPaymentMethodsAction. Antes,
@@ -201,33 +250,26 @@ export async function getMarketplaceCheckoutContextAction(input: {
 
       return query
     })(),
-    admin
-      .from("addresses")
-      .select("id, zip_code, street, number, complement, neighborhood, city, state, is_default, latitude, longitude")
-      .eq("user_id", user.id)
-      .order("is_default", { ascending: false }),
-    (() => {
-      let q = admin
-        .from("products")
-        .select("id, short_id, name, price, promotional_price, images, stock_available, stock_quantity, availability_value, availability_unit, unit, product_variants(id, variant_name, variant_type, variant_value, price_adjustment, stock_available, stock_quantity, variant_options, is_active)")
-        .eq("partner_id", resolved.partnerId)
-        .eq("is_active", true)
-        .neq("moderation_status", "rejected")
-        .eq("show_in_marketplace", true)
-        .gt("stock_available", 0)
-        .order("created_at", { ascending: false })
-        .limit(5)
-      if (input.storeId) q = q.eq("store_id", input.storeId)
-      return q
-    })(),
+    userAddressesPromise,
+    samePartner
+      ? earlyBumpProductsPromise
+      : (() => {
+          let q = admin
+            .from("products")
+            .select("id, short_id, name, price, promotional_price, images, stock_available, stock_quantity, availability_value, availability_unit, unit, product_variants(id, variant_name, variant_type, variant_value, price_adjustment, stock_available, stock_quantity, variant_options, is_active)")
+            .eq("partner_id", resolved.partnerId)
+            .eq("is_active", true)
+            .neq("moderation_status", "rejected")
+            .eq("show_in_marketplace", true)
+            .gt("stock_available", 0)
+            .order("created_at", { ascending: false })
+            .limit(5)
+          if (input.storeId) q = q.eq("store_id", input.storeId)
+          return q
+        })(),
     // Produtos que já estão na sacola do usuário: não devem aparecer como
     // sugestão de order bump, senão clicar neles somaria a quantidade da sacola.
-    admin
-      .from("cart_items")
-      .select("product_id")
-      .eq("user_id", user.id)
-      .eq("item_type", "product")
-      .not("product_id", "is", null),
+    userCartProductsPromise,
     resolveMarketplaceCapabilities(resolved.partnerId, { storeId: targetStoreId || null }),
   ])
 

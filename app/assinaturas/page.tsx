@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth/authorization"
 import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
 import { MySubscriptionsClient } from "@/components/marketplace/MySubscriptionsClient"
 import { getMyRecurringSubscriptionsAction } from "@/app/actions/marketplace/recurring-subscriptions"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { InfoCard } from "@/components/reusable"
 import { redirect } from "next/navigation"
 
@@ -24,7 +24,7 @@ export default async function MySubscriptionsPage({
 
   const [result, sessionData] = await Promise.all([
     getMyRecurringSubscriptionsAction(),
-    getUserSessionData(user.id),
+    getMarketplaceHomeSessionData(user.id),
   ])
 
   const userProfile = sessionData?.profile

@@ -41,6 +41,25 @@ export async function register() {
 
     await import("./sentry.server.config");
 
+    // Optional, low-overhead memory diagnostics for correlating Railway RSS
+    // peaks with Node.js heap and native allocations. Disabled unless explicitly
+    // enabled in the deployment environment; emits no request or user data.
+    if (process.env.DUDIT_MEMORY_DIAGNOSTICS === "true") {
+      const memorySampleInterval = setInterval(() => {
+        const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
+        console.info("[DUDIT_MEMORY]", JSON.stringify({
+          timestamp: new Date().toISOString(),
+          rssBytes: rss,
+          heapTotalBytes: heapTotal,
+          heapUsedBytes: heapUsed,
+          externalBytes: external,
+          arrayBuffersBytes: arrayBuffers,
+        }));
+      }, 10_000);
+
+      memorySampleInterval.unref();
+    }
+
     // Catch and safely ignore client disconnection / abort events
     // preventing unhandled crash logs (e.g. uncaughtException: Error: aborted { code: 'ECONNRESET' })
     process.on("uncaughtException", (error: unknown) => {

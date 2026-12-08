@@ -41,7 +41,7 @@ export async function toggleFavoriteAction(
             return { success: false, isFavorited: false, error: "Tipo de item inválido" }
         }
 
-        // Validate item existence
+        // Validate item existence and check existing favorite in parallel
         const admin = getAdminClient()
         const tableName = itemType === "produto" ? "products" : itemType === "servico" ? "services" : "partners"
         let existenceQuery = admin
@@ -51,20 +51,21 @@ export async function toggleFavoriteAction(
         if (storeId && (itemType === "produto" || itemType === "servico")) {
             existenceQuery = existenceQuery.eq("store_id", storeId)
         }
-        const { data: itemExists } = await existenceQuery.maybeSingle()
+
+        const [{ data: itemExists }, { data: existing }] = await Promise.all([
+            existenceQuery.maybeSingle(),
+            admin
+                .from("favorites")
+                .select("id")
+                .eq("user_id", user.id)
+                .eq("item_id", itemId)
+                .eq("item_type", itemType)
+                .maybeSingle(),
+        ])
 
         if (!itemExists) {
             return { success: false, isFavorited: false, error: "Item não encontrado" }
         }
-
-        // Check if already favorited
-        const { data: existing } = await admin
-            .from("favorites")
-            .select("id")
-            .eq("user_id", user.id)
-            .eq("item_id", itemId)
-            .eq("item_type", itemType)
-            .maybeSingle()
 
         const itemTag = itemType === "produto" ? `product-${itemId}` : itemType === "servico" ? `service-${itemId}` : `partner-${itemId}`
 

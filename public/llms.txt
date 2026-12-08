@@ -7,9 +7,10 @@
 ## Sobre a Plataforma
 
 A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem cobrar comissão por venda da plataforma (enquanto marketplaces tradicionais costumam cobrar de 12% a 27%):
-- **Para Quem Compra (Marketplace Local e Nacional)**: Busque produtos, serviços e lojas na sua cidade ou em todo o Brasil, veja distância, disponibilidade de horários e preços transparentes, e finalize direto pelo checkout integrado ou pelo WhatsApp do vendedor — com retirada no balcão, entrega local ou frete nacional.
-- **Vendas Locais e Envios Nacionais**: Retirada no balcão, entrega local por distância/motoboy, atendimento a domicílio para serviços e envio para todo o Brasil com cálculo automático de frete, etiquetas e rastreio via transportadoras e Correios.
-- **Gestão Comercial (Mini-ERP + PDV)**: Frente de caixa (PDV), controle de estoque com grade de variações (cor e tamanho), Ordens de Serviço (OS) com fotos e aprovação digital, Agendamento Online 24h, Orçamentos em PDF, Recibos e Controle Financeiro.
+- **Para Quem Só Quer Anunciar (Vitrine no Marketplace)**: Quem já tem outro sistema (como Tiny ou Bling) ou não quer usar sistema de gestão pode usar a Dudit apenas como vitrine e canal de vendas no marketplace local e nacional, com 0% de comissão.
+- **Vendas Locais (Delivery/Retirada) e Envios Nacionais**: Atende compras e vendas na própria cidade (retirada no balcão, delivery/motoboy e atendimento a domicílio) e envios para todo o Brasil via Correios e transportadoras com cálculo automático de frete, etiquetas e rastreio.
+- **Para Quem Compra (Marketplace Local e Nacional)**: Busque produtos, serviços e lojas na sua cidade ou em todo o Brasil, veja distância, disponibilidade de horários e preços transparentes, e finalize direto pelo checkout integrado ou pelo WhatsApp do vendedor.
+- **Para Quem Quer Sistema de Gestão (Mini-ERP + PDV)**: Para lojas e prestadores de serviço — frente de caixa (PDV) no celular, controle de estoque com grade de variações (cor e tamanho), Ordens de Serviço (OS) com fotos e aprovação digital, Agendamento Online 24h, Orçamentos em PDF, Recibos e Controle Financeiro.
 - **Integração Nativa com Tiny ERP e Bling**: Sincronização de estoque em tempo real e envio automático de pedidos para emissão de NF-e sem retrabalho manual.
 
 ## Planos e Preços
@@ -34,7 +35,9 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 - [Explorar Brasil](https://dudit.com.br/explorar/brasil): Catálogo de produtos, serviços e vitrines disponíveis em todo o país.
 - [Explorar por Cidade (ex.: Franca - SP)](https://dudit.com.br/explorar/franca-sp): Padrão `/explorar/{cidade-uf}`.
 - [Explorar por Estado (ex.: São Paulo)](https://dudit.com.br/explorar/estado-sp): Padrão `/explorar/estado-{uf}`.
-- [Para quem vende](https://dudit.com.br/institucional/vender): Vitrine online grátis, pedidos no WhatsApp e sistema de gestão com 0% de comissão.
+- [Anunciar na Dudit (Marketplace)](https://dudit.com.br/institucional/vender): Anuncie produtos e serviços na sua cidade e para todo o Brasil com 0% de comissão, sem precisar trocar de sistema.
+- [Sistema de Gestão](https://dudit.com.br/institucional/sistema): Caixa no celular, estoque, financeiro, agenda online, orçamentos em PDF e ordens de serviço para lojas e prestadores de serviço.
+- [Indique e Ganhe](https://dudit.com.br/institucional/indique-e-ganhe): Programa de indicação com 20% de comissão recorrente e 15 dias grátis para quem for indicado.
 - [Quem somos](https://dudit.com.br/institucional/sobre): Informações institucionais sobre a Dudit.
 
 ## Soluções por Segmento

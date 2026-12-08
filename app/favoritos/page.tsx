@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { FavoritesPageClient } from "@/components/marketplace/FavoritesPageClient"
 import { getCurrentUser } from "@/lib/auth/authorization"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { redirect } from "next/navigation"
 import MarketplaceHeader from "@/components/marketplace/MarketplaceHeader"
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
@@ -20,7 +20,10 @@ export default async function FavoritosPage() {
         redirect("/auth/login?next=/favoritos")
     }
 
-    const sessionData = await getUserSessionData(user.id)
+    const [sessionData, favResult] = await Promise.all([
+        getMarketplaceHomeSessionData(user.id),
+        getUserFavoritesAction({ type: "todos" }),
+    ])
 
     const userProfile = sessionData?.profile
         ? {
@@ -38,7 +41,6 @@ export default async function FavoritosPage() {
     const cartCount = sessionData?.cartCount || 0
 
     // Fetch all favorites on server (no pagination - client handles pagination locally)
-    const favResult = await getUserFavoritesAction({ type: "todos" })
     const initialItems = favResult.success ? favResult.items : []
     const initialCounts = favResult.counts || {
         total: initialItems.length,

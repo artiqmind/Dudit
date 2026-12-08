@@ -54,17 +54,13 @@ export async function GET(request: NextRequest) {
     new Set([userId, marketplaceUserId, ...orderBuyerIds].filter(Boolean))
   ) as string[]
 
-  // 5. Build OR conditions for querying reviews (by user_id OR by order_id), strictly scoped to customer.partner_id
+  // 5. Build compact IN conditions for querying reviews (by user_id OR by order_id), strictly scoped to customer.partner_id
   const orConditions: string[] = []
   if (candidateUserIds.length > 0) {
-    for (const uId of candidateUserIds) {
-      orConditions.push(`user_id.eq.${uId}`)
-    }
+    orConditions.push(`user_id.in.(${candidateUserIds.join(",")})`)
   }
   if (orderIds.length > 0) {
-    for (const oId of orderIds) {
-      orConditions.push(`order_id.eq.${oId}`)
-    }
+    orConditions.push(`order_id.in.(${orderIds.slice(0, 200).join(",")})`)
   }
 
   if (orConditions.length === 0) {

@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
 import { requireUser } from "@/lib/auth/authorization"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { MyOrdersListClient } from "@/components/marketplace/MyOrdersListClient"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 import type { Metadata } from 'next';
@@ -67,7 +67,7 @@ export default async function MyOrdersPage({ searchParams }: { searchParams?: Pr
       .order("created_at", { ascending: false })
       .limit(MAX_ORDERS),
     adminClient.from("reviews").select("order_id, product_id, service_id").eq("user_id", user.id),
-    getUserSessionData(user.id),
+    getMarketplaceHomeSessionData(user.id),
     // ERP customers linked to this marketplace account. When the seller links
     // an ERP customer to a marketplace user, every order created for that
     // customer in the ERP belongs in the buyer's order history as well.

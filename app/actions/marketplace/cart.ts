@@ -7,7 +7,7 @@ import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { sanitizeNotes } from "@/lib/input-validator"
 import { getAdminClient } from "@/lib/supabase/admin"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { checkLimit, increment_usage_counter } from "@/lib/services/subscription.service"
 import { isPartnerWhatsappFlow } from "@/lib/partner-order-flow"
 import {
@@ -146,7 +146,7 @@ export async function getCartItemCountAction() {
   try {
     const user = await getCurrentUser()
     if (!user) return 0
-    const sessionData = await getUserSessionData(user.id)
+    const sessionData = await getMarketplaceHomeSessionData(user.id)
     return sessionData.cartCount || 0
   } catch {
     return 0
@@ -246,7 +246,7 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
   let partnerStoresMap: Record<string, any> = {}
 
   try {
-    const [pmResult, addrResult, delResult, promosBatch, storesResult, partnerStoresResult] = await Promise.all([
+    const [pmResult, addrResult, delResult, promosBatch, allPartnerStoresResult] = await Promise.all([
       supabase
         .from("payment_methods")
         .select("partner_id, store_id, payment_type, type, is_active")
@@ -261,16 +261,10 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
         .select("id, partner_id, store_id, base_fee, is_delivery_enabled, is_pickup_enabled, included_km, extra_km_price, max_delivery_km, free_delivery_threshold, delivery_payer")
         .in("partner_id", partnerIds),
       listActivePromotionsInBatch(partnerIds, userId),
-      storeIds.length > 0
-        ? supabase
-          .from("stores")
-          .select("id, partner_id, name, slug, short_id, logo_url, opening_hours, phone, description, is_showcase_active, addresses!store_id!left(id, zip_code, street, number, complement, neighborhood, city, state, is_default)")
-          .in("id", storeIds)
-        : Promise.resolve({ data: [] as any[] }),
       partnerIds.length > 0
         ? supabase
           .from("stores")
-          .select("id, partner_id, is_showcase_active, accept_orders_when_closed, opening_hours, timezone")
+          .select("id, partner_id, name, slug, short_id, logo_url, opening_hours, phone, description, is_showcase_active, accept_orders_when_closed, timezone, addresses!store_id!left(id, zip_code, street, number, complement, neighborhood, city, state, is_default)")
           .in("partner_id", partnerIds)
         : Promise.resolve({ data: [] as any[] }),
     ])
@@ -278,18 +272,11 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
     paymentMethods = pmResult.data
     partnerPromotions = promosBatch || {}
 
-    if (storesResult.data) {
-      storesMap = storesResult.data.reduce((acc: any, s: any) => {
-        if (s?.id) acc[s.id] = s
-        return acc
-      }, {})
-    }
-
-    if (partnerStoresResult?.data) {
-      partnerStoresMap = partnerStoresResult.data.reduce((acc: any, s: any) => {
-        if (s?.partner_id && !acc[s.partner_id]) acc[s.partner_id] = s
-        return acc
-      }, {})
+    if (allPartnerStoresResult?.data) {
+      for (const s of allPartnerStoresResult.data as any[]) {
+        if (s?.id) storesMap[s.id] = s
+        if (s?.partner_id && !partnerStoresMap[s.partner_id]) partnerStoresMap[s.partner_id] = s
+      }
     }
 
     if (addrResult.data) {
@@ -386,24 +373,12 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
     return acc
   }, {})
 
-  // 3.5. Resolvemos as capabilities de envio nacional (transportadora/SuperFrete)
-  // por parceiro/loja - usado pela sacola para só cotar/mostrar transportadora
-  // quando a loja realmente oferece "shipping" (evita flash de frete inválido).
-  for (const storeKey of Object.keys(itemsByPartner)) {
-    const entry: any = itemsByPartner[storeKey]
-    try {
-      const caps = await resolveStoreFulfillmentCapabilities(entry.partnerId, entry.storeId || null)
-      entry.shippingEnabled = Boolean(caps.shipping)
-    } catch {
-      entry.shippingEnabled = false
-    }
-  }
-
-  // 4. Busca variantes alternativas para itens com variante esgotada
+  // 3.5 + 4. Resolvemos capabilities de envio nacional e variantes alternativas em paralelo
   const outOfStockVariantProductIds: string[] = []
   const outOfStockVariantIds: string[] = []
 
-  for (const storeKey of Object.keys(itemsByPartner)) {
+  const storeKeys = Object.keys(itemsByPartner)
+  for (const storeKey of storeKeys) {
     for (const item of (itemsByPartner as any)[storeKey].items) {
       if (item.variant_id && item.product_variants) {
         const allowSell = Boolean(item.products?.allow_sell_without_stock)
@@ -417,13 +392,37 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
     }
   }
 
-  if (outOfStockVariantProductIds.length > 0) {
-    const uniqueProductIds = [...new Set(outOfStockVariantProductIds)]
-    const { data: alternativeVariants } = await supabase
-      .from("product_variants")
-      .select("id, product_id, variant_name, variant_type, price_adjustment, stock_available, stock_quantity, variant_options, is_active")
-      .in("product_id", uniqueProductIds)
-      .eq("is_active", true)
+  const uniqueProductIds = outOfStockVariantProductIds.length > 0
+    ? [...new Set(outOfStockVariantProductIds)]
+    : []
+
+  const [fulfillmentCapsList, altVariantsRes] = await Promise.all([
+    Promise.all(
+      storeKeys.map(async (storeKey) => {
+        const entry: any = itemsByPartner[storeKey]
+        try {
+          const caps = await resolveStoreFulfillmentCapabilities(entry.partnerId, entry.storeId || null)
+          return { storeKey, shippingEnabled: Boolean(caps.shipping) }
+        } catch {
+          return { storeKey, shippingEnabled: false }
+        }
+      })
+    ),
+    uniqueProductIds.length > 0
+      ? supabase
+          .from("product_variants")
+          .select("id, product_id, variant_name, variant_type, price_adjustment, stock_available, stock_quantity, variant_options, is_active")
+          .in("product_id", uniqueProductIds)
+          .eq("is_active", true)
+      : Promise.resolve({ data: null as any[] | null }),
+  ])
+
+  for (const { storeKey, shippingEnabled } of fulfillmentCapsList) {
+    itemsByPartner[storeKey].shippingEnabled = shippingEnabled
+  }
+
+  if (uniqueProductIds.length > 0) {
+    const alternativeVariants = altVariantsRes.data
 
     if (alternativeVariants) {
       const availableAlts = alternativeVariants.filter(

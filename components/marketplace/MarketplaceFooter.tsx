@@ -118,6 +118,7 @@ const Footer: React.FC<FooterProps> = ({ setView, showOnMobile = false }) => {
                                 <li><Link href="/blog" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Blog do Dino</Link></li>
                                 <li><Link href="/ajuda" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Central de Ajuda</Link></li>
                                 <li><Link href="/institucional/contato" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Fale com a gente</Link></li>
+                                <li><Link href="/institucional/indique-e-ganhe" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Indique e ganhe</Link></li>
                             </ul>
                         </div>
                     </div>

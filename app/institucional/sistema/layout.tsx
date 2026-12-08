@@ -42,6 +42,16 @@ const sistemaJsonLd = {
             url: SISTEMA_URL,
             description: SISTEMA_DESCRIPTION,
             publisher: { "@id": "https://dudit.com.br/#organization" },
+            featureList: [
+                "Frente de caixa (PDV) no celular e computador",
+                "Controle de estoque com grade de cores e tamanhos",
+                "Etiquetas com código de barras",
+                "Agendamento online 24 horas",
+                "Orçamentos em PDF pelo WhatsApp",
+                "Ordens de serviço (OS) com fotos e garantia",
+                "Controle financeiro, fluxo de caixa e DRE",
+                "Vitrine online integrada com 0% de comissão",
+            ],
             offers: {
                 "@type": "AggregateOffer",
                 lowPrice: "0.00",

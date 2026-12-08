@@ -25,14 +25,15 @@ export default async function CartPage({
   const fromParam = Array.isArray(resolvedParams.from) ? resolvedParams.from[0] : resolvedParams.from
   const partnerParam = Array.isArray(resolvedParams.partner) ? resolvedParams.partner[0] : resolvedParams.partner
 
-  if (fromParam === "cart_abandoned") {
-    await recordCartAbandonmentClick({
-      userId: user.id,
-      partnerId: partnerParam || null,
-    }).catch(() => {})
-  }
-
-  const cartPageData = await getCachedCart(user.id)
+  const [cartPageData] = await Promise.all([
+    getCachedCart(user.id),
+    fromParam === "cart_abandoned"
+      ? recordCartAbandonmentClick({
+          userId: user.id,
+          partnerId: partnerParam || null,
+        }).catch(() => {})
+      : Promise.resolve(),
+  ])
 
   return (
     <CartPageClient

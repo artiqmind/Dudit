@@ -381,14 +381,19 @@ export function ExplorarPageClient({
     }, [])
 
     const observerTarget = useRef<HTMLDivElement>(null)
-    const MAX_ITEMS = 300 // Memory cap
+    const AUTO_SCROLL_CAP = 200 // Smooth automatic infinite scroll up to 200 items (5 pages of 40)
+    const [displayCap, setDisplayCap] = useState(AUTO_SCROLL_CAP)
     const fetchFnMountedRef = useRef(false) // Dev-mode strict-mode guard
 
-    const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}`
+    const serverCategory = selectedCategories.length === 1 && selectedCategories[0] !== "Outros"
+        ? selectedCategories[0]
+        : ""
+    const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}:${serverCategory}`
     const latestDistantSearchKeyRef = useRef(queryKeyString)
     latestDistantSearchKeyRef.current = queryKeyString
     useEffect(() => {
         fetchFnMountedRef.current = false
+        setDisplayCap(AUTO_SCROLL_CAP)
     }, [queryKeyString])
 
     // Reset moreDistant state when the search context changes (new query, city, type, section).
@@ -660,13 +665,15 @@ export function ExplorarPageClient({
         any,
         MarketplaceListCursor
     >({
-        queryKey: ["explore", query, fetchType, selectedCitySlug, selectedSection, recCat],
+        queryKey: ["explore", query, fetchType, selectedCitySlug, selectedSection, recCat, serverCategory],
         initialPage: (() => {
             if (selectedSection === "for-you") return undefined
 
+            const initialServerCategory = categoria && !categoria.includes(",") && categoria !== "Outros" ? categoria : ""
             const match = ((fetchType === type && selectedCitySlug === cidade) ||
                 (isLandingPage && type === 'tudo' && selectedCitySlug === cidade)) &&
-                selectedSection === (searchParams.get("section") || null)
+                selectedSection === (searchParams.get("section") || null) &&
+                serverCategory === initialServerCategory
             if (!match) return undefined
 
             const last = initialResults[initialResults.length - 1]
@@ -678,8 +685,7 @@ export function ExplorarPageClient({
                 }
                 : null
 
-            const isTudo = fetchType === 'tudo'
-            const limitVal = isTudo ? 60 : 40
+            const limitVal = 40
             const hasMore = initialResults.length >= limitVal && !!calcNextCursor
 
             return {
@@ -719,11 +725,14 @@ export function ExplorarPageClient({
                 return { items, nextCursor: null, hasMore: false }
             }
 
-            // Dev-mode strict-mode guard: skip second synchronous call
-            if (fetchFnMountedRef.current) {
-                return { items: [], nextCursor: null, hasMore: false }
+            // Dev-mode strict-mode guard: only deduplicate the initial unpaginated fetch,
+            // never block subsequent infinite-scroll pages (which carry a cursor).
+            if (!cursor) {
+                if (fetchFnMountedRef.current) {
+                    return { items: [], nextCursor: null, hasMore: false }
+                }
+                fetchFnMountedRef.current = true
             }
-            fetchFnMountedRef.current = true
 
             const userCoords = searchCenterCoords || (userProfile?.latitude && userProfile?.longitude
                 ? { lat: userProfile.latitude, lng: userProfile.longitude }
@@ -736,6 +745,7 @@ export function ExplorarPageClient({
                 latitude: userCoords?.lat,
                 longitude: userCoords?.lng,
                 section: selectedSection || undefined,
+                categoria: serverCategory || undefined,
                 // Em buscas locais com texto, os anéis distantes só carregam quando pedidos.
                 includeDistant: deferDistantResults && Boolean(query.trim()) ? false : undefined,
             })
@@ -763,13 +773,15 @@ export function ExplorarPageClient({
 
     const rawItems = useMemo(() => {
         const all = rawItemsUncapped || []
-        if (all.length > MAX_ITEMS) return all.slice(0, MAX_ITEMS)
+        if (all.length > displayCap) return all.slice(0, displayCap)
         return all
-    }, [rawItemsUncapped])
+    }, [rawItemsUncapped, displayCap])
+
+    const reachedAutoScrollCap = (rawItemsUncapped?.length || 0) >= displayCap
 
     useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
+        enabled: !reachedAutoScrollCap,
+        hasNextPage: !!hasNextPage && !reachedAutoScrollCap,
         isFetchingNextPage,
         fetchNextPage: () => fetchNextPage(),
         rootMargin: "200px",
@@ -2280,12 +2292,24 @@ export function ExplorarPageClient({
                                             {hasNextPage && (
                                                 <div
                                                     ref={observerTarget}
-                                                    className="col-span-full py-12 flex flex-col items-center justify-center min-h-[120px]"
+                                                    className="col-span-full py-10 flex flex-col items-center justify-center min-h-[100px] gap-3"
                                                 >
                                                     {isFetchingNextPage ? (
                                                         <div className="flex flex-col items-center gap-2">
                                                             <ThreeDotsLoader />
                                                         </div>
+                                                    ) : reachedAutoScrollCap ? (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                setDisplayCap((prev) => prev + 80)
+                                                                void fetchNextPage()
+                                                            }}
+                                                            className="px-6"
+                                                        >
+                                                            Carregar mais resultados
+                                                        </Button>
                                                     ) : null}
                                                 </div>
                                             )}

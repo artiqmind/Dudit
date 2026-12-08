@@ -568,7 +568,7 @@ export default async function ExplorarPage({
             searchIntent: null,
             proximityRings: null,
         })
-        : getCachedExploreProducts(query, serverFetchType, searchSlug, section, undefined, undefined, !deferDistantResults)
+        : getCachedExploreProducts(query, serverFetchType, searchSlug, section, undefined, undefined, !deferDistantResults, categoria || undefined)
             .then((fetched) => ({
                 items: fetched.items || [],
                 moreDistantSellers: fetched.moreDistantSellers || [],

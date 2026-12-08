@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { VENDER_FAQ, getInstitutionalFaqJsonLd } from "@/lib/constants/institutional-faq";
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld";
 
-const VENDER_TITLE = "Anunciar na Dudit: Marketplace com 0% de Comissão";
+const VENDER_TITLE = "Anunciar na Dudit: Marketplace Local e Nacional com 0% de Comissão";
 const VENDER_DESCRIPTION =
-    "Anuncie produtos e serviços na sua cidade ou pro Brasil inteiro com 0% de comissão. Crie sua vitrine grátis sem precisar trocar de sistema.";
+    "A Dudit é um marketplace local e nacional com 0% de comissão. Anuncie produtos e serviços com retirada, delivery na sua cidade ou envio pelos Correios e transportadoras pro Brasil todo — sem precisar trocar de sistema.";
 const VENDER_URL = "https://dudit.com.br/institucional/vender";
 
 export const metadata: Metadata = {
@@ -42,6 +42,24 @@ const venderJsonLd = {
             inLanguage: "pt-BR",
             isPartOf: { "@id": "https://dudit.com.br/#website" },
             about: { "@id": "https://dudit.com.br/#organization" },
+        },
+        {
+            "@type": "Service",
+            "@id": `${VENDER_URL}#service`,
+            name: "Vitrine e Anúncios no Marketplace Dudit",
+            serviceType: "Marketplace online com 0% de comissão",
+            provider: { "@id": "https://dudit.com.br/#organization" },
+            areaServed: {
+                "@type": "Country",
+                name: "Brasil",
+            },
+            offers: {
+                "@type": "AggregateOffer",
+                lowPrice: "0.00",
+                highPrice: "49.90",
+                priceCurrency: "BRL",
+            },
+            description: VENDER_DESCRIPTION,
         },
         {
             "@type": "BreadcrumbList",

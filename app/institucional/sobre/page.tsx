@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, Store, Wrench, Mail, HelpCircle } from 'lucide-react';
+import {
+    ArrowRightIcon,
+    StoreIcon,
+    StoreManagementIcon,
+    MailIcon,
+    HelpCircleIcon,
+} from '@/lib/icons';
 import { Button } from '@/components/reusable/Button';
 import { GridLines, Navbar, Footer, FaqSection } from '@/components/InstitucionalShared';
 import { SOBRE_FAQ } from '@/lib/constants/institutional-faq';
@@ -12,90 +18,102 @@ export default function SobrePage() {
         <div className="min-h-screen bg-white dark:bg-dark-surface">
             <Navbar />
             <main>
-                <section className="relative bg-white dark:bg-dark-surface pt-32 pb-16 overflow-hidden">
+                <section className="relative overflow-hidden bg-white pb-16 pt-32 dark:bg-dark-surface">
                     <GridLines />
-                    <div className="max-w-[960px] w-full mx-auto px-4 relative z-10">
+                    <div className="relative z-10 mx-auto w-full max-w-[960px] px-4">
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.5 }}
                         >
-                            <span className="text-xs font-bold uppercase tracking-wider text-brand-green block mb-3">
-                                SOBRE A DUDIT
+                            <nav aria-label="Você está aqui" className="mb-6 text-sm text-brand-inactive-text">
+                                <Link href="/" className="hover:text-brand-green">Início</Link>
+                                <span aria-hidden="true" className="px-2">/</span>
+                                <span aria-current="page" className="text-brand-dark dark:text-dark-heading">Sobre a Dudit</span>
+                            </nav>
+
+                            <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
+                                Sobre a Dudit
                             </span>
-                            <h1 className="text-3xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mb-6 leading-tight">
+
+                            <h1 className="mb-6 text-3xl font-bold leading-tight text-brand-dark dark:text-dark-heading md:text-5xl">
                                 A gente acredita que vender online não precisa custar uma fatia de cada pedido.
                             </h1>
-                            <div className="space-y-4 text-brand-inactive-text text-base md:text-lg leading-relaxed">
+
+                            <div className="space-y-4 text-base leading-relaxed text-brand-inactive-text md:text-lg">
                                 <p>
                                     Quem toca uma loja pequena ou presta serviço no Brasil quase sempre fica preso entre dois extremos: ou vende no improviso pelo WhatsApp e caderninho, ou entra em plataformas que cobram comissões altas sobre cada venda.
                                 </p>
                                 <p>
-                                    A Dudit nasceu pra ser o meio do caminho justo: um marketplace onde você pode anunciar pra sua cidade e pro Brasil inteiro com <strong className="text-brand-dark dark:text-dark-heading">0% de comissão</strong> — e, se quiser, usar também um sistema simples pra organizar o dia a dia do negócio.
+                                    A Dudit é um <strong className="text-brand-dark dark:text-dark-heading">marketplace local e nacional com 0% de comissão</strong>: serve tanto pra vender por retirada ou delivery/entrega na sua cidade quanto pra enviar pelos Correios e transportadoras pro Brasil inteiro — e, se você quiser, ainda traz um sistema simples pra organizar o dia a dia do negócio.
                                 </p>
                             </div>
                         </motion.div>
                     </div>
                 </section>
 
-                <section className="py-16 bg-brand-slate/40 dark:bg-dark-border/15 border-t border-brand-border dark:border-dark-border">
-                    <div className="max-w-[960px] w-full mx-auto px-4">
-                        <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-6">
-                            Dois jeitos de usar a Dudit (você escolhe)
+                <section className="border-t border-brand-border bg-brand-gray py-16 dark:border-dark-border dark:bg-dark-background">
+                    <div className="mx-auto w-full max-w-[960px] px-4">
+                        <h2 className="mb-6 text-2xl font-bold text-brand-dark dark:text-dark-heading">
+                            Dois jeitos de usar a Dudit
                         </h2>
-                        <div className="grid md:grid-cols-2 gap-6">
+                        <div className="grid gap-6 md:grid-cols-2">
                             <Link
                                 href="/institucional/vender"
                                 prefetch={false}
-                                className="group bg-white dark:bg-dark-surface p-7 rounded-2xl border border-brand-border dark:border-dark-border hover:border-brand-green/50 transition-all flex flex-col justify-between"
+                                className="group flex flex-col justify-between rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface md:p-8"
                             >
                                 <div>
-                                    <div className="w-10 h-10 rounded-xl bg-brand-green/10 flex items-center justify-center mb-4">
-                                        <Store className="w-5 h-5 text-brand-green" />
+                                    <div className="mb-6 flex items-center justify-between">
+                                        <span className="text-sm font-bold tracking-widest text-brand-green">01</span>
+                                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green">
+                                            <StoreIcon className="h-5 w-5" />
+                                        </span>
                                     </div>
-                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-2 group-hover:text-brand-green transition-colors">
+                                    <h3 className="mb-2 text-lg font-bold text-brand-dark transition-colors group-hover:text-brand-green dark:text-dark-heading">
                                         Só anunciar no Marketplace
                                     </h3>
-                                    <p className="text-sm text-brand-inactive-text leading-relaxed mb-5">
+                                    <p className="mb-5 text-sm leading-relaxed text-brand-inactive-text">
                                         Pra quem já tem sistema (ou não quer usar nenhum) e só quer uma vitrine pra vender na cidade ou pro Brasil com 0% de comissão.
                                     </p>
                                 </div>
                                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green">
-                                    Ver como anunciar
-                                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                                    Ver como anunciar <ArrowRightIcon className="h-4 w-4" />
                                 </span>
                             </Link>
 
                             <Link
                                 href="/institucional/sistema"
                                 prefetch={false}
-                                className="group bg-white dark:bg-dark-surface p-7 rounded-2xl border border-brand-border dark:border-dark-border hover:border-brand-green/50 transition-all flex flex-col justify-between"
+                                className="group flex flex-col justify-between rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface md:p-8"
                             >
                                 <div>
-                                    <div className="w-10 h-10 rounded-xl bg-brand-green/10 flex items-center justify-center mb-4">
-                                        <Wrench className="w-5 h-5 text-brand-green" />
+                                    <div className="mb-6 flex items-center justify-between">
+                                        <span className="text-sm font-bold tracking-widest text-brand-green">02</span>
+                                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green">
+                                            <StoreManagementIcon className="h-5 w-5" />
+                                        </span>
                                     </div>
-                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-2 group-hover:text-brand-green transition-colors">
+                                    <h3 className="mb-2 text-lg font-bold text-brand-dark transition-colors group-hover:text-brand-green dark:text-dark-heading">
                                         Sistema de Gestão completo
                                     </h3>
-                                    <p className="text-sm text-brand-inactive-text leading-relaxed mb-5">
+                                    <p className="mb-5 text-sm leading-relaxed text-brand-inactive-text">
                                         Pra lojas e prestadores de serviço que querem organizar caixa, estoque, agenda, orçamentos e ordens de serviço no celular ou PC.
                                     </p>
                                 </div>
                                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green">
-                                    Conhecer o Sistema
-                                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                                    Conhecer o Sistema <ArrowRightIcon className="h-4 w-4" />
                                 </span>
                             </Link>
                         </div>
                     </div>
                 </section>
 
-                <section className="py-16 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border">
-                    <div className="max-w-[960px] w-full mx-auto px-4">
-                        <div className="bg-brand-slate/60 dark:bg-dark-border/20 border border-brand-border dark:border-dark-border rounded-2xl p-7 md:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <section className="border-t border-brand-border bg-white py-16 dark:border-dark-border dark:bg-dark-surface">
+                    <div className="mx-auto w-full max-w-[960px] px-4">
+                        <div className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-brand-border bg-brand-gray p-6 dark:border-dark-border dark:bg-dark-background sm:flex-row sm:items-center md:p-8">
                             <div>
-                                <h2 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-1">
+                                <h2 className="mb-1 text-xl font-bold text-brand-dark dark:text-dark-heading">
                                     Quer falar com a gente?
                                 </h2>
                                 <p className="text-sm text-brand-inactive-text">
@@ -105,13 +123,13 @@ export default function SobrePage() {
                             <div className="flex flex-wrap gap-3">
                                 <Button asChild variant="outline">
                                     <Link href="/institucional/contato" prefetch={false}>
-                                        <Mail className="w-4 h-4 mr-1.5" />
+                                        <MailIcon className="h-4 w-4" />
                                         Contato
                                     </Link>
                                 </Button>
                                 <Button asChild variant="outline">
                                     <Link href="/ajuda" prefetch={false}>
-                                        <HelpCircle className="w-4 h-4 mr-1.5" />
+                                        <HelpCircleIcon className="h-4 w-4" />
                                         Central de Ajuda
                                     </Link>
                                 </Button>

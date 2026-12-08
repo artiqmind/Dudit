@@ -475,6 +475,7 @@ export const searchMarketplaceDirectFull = cache(async (
         longitude?: number;
         centerCoords?: { lat: number; lng: number } | null;
         section?: string;
+        categoria?: string;
         userId?: string | null;
         includeDistant?: boolean;
         distantOnly?: boolean;
@@ -895,6 +896,7 @@ export const searchMarketplace = async (
         latitude?: number;
         longitude?: number;
         section?: string;
+        categoria?: string;
         distantOnly?: boolean;
         distantScope?: "regional" | "national";
         includeDistant?: boolean;
@@ -926,6 +928,7 @@ export const searchMarketplace = async (
         latitude: limits.latitude,
         longitude: limits.longitude,
         section: limits.section,
+        categoria: limits.categoria,
         distantOnly: limits.distantOnly,
         distantScope: limits.distantScope,
         includeDistant: limits.includeDistant,
@@ -944,7 +947,7 @@ export const searchMarketplace = async (
 
     const limitCount =
         type === "tudo"
-            ? (limits.geral ?? 60)
+            ? (limits.geral ?? 40)
             : type === "vitrines"
                 ? (limits.vitrines ?? 40)
                 : type === "produtos"
@@ -1340,6 +1343,7 @@ const serializeSearchKey = (query: string, type: string, limits: any) => {
         limits.lastId || '',
         limits.cidade || 'all',
         limits.section || 'all',
+        limits.categoria || 'all',
         limits.radius || '',
         limits.latitude || '',
         limits.longitude || '',
@@ -1365,6 +1369,7 @@ async function _searchMarketplaceCore(
         longitude?: number;
         centerCoords?: { lat: number; lng: number } | null;
         section?: string;
+        categoria?: string;
         extraStoreTerms?: string[];
     } = {}
 ): Promise<{ results: any[], filteredIds: string[] }> {
@@ -1514,6 +1519,7 @@ async function _searchMarketplaceInternal(
         longitude?: number;
         centerCoords?: { lat: number; lng: number } | null;
         section?: string;
+        categoria?: string;
         extraStoreTerms?: string[];
     } = {}
 ): Promise<{ results: any[], filteredIds: string[] }> {
@@ -1964,6 +1970,7 @@ async function searchMarketplaceByCity(
         latitude?: number;
         longitude?: number;
         centerCoords?: { lat: number; lng: number } | null;
+        categoria?: string;
         extraStoreTerms?: string[];
     }
 ) {
@@ -2128,9 +2135,18 @@ async function searchMarketplaceByCity(
         })
     }
 
+    // Browse mode within city: use keyset score RPC scoped to local storeIds (supports category filter + pagination at 10k+ scale)
+    if (limits.categoria || limits.cursorRank !== undefined || limits.lastId !== undefined) {
+        return browseMarketplaceByScore(type, {
+            ...limits,
+            partnerIds,
+            storeIds,
+        })
+    }
+
     // Browse mode within city: fetch marketplace items only for scoped local stores
     const limitCount = type === 'tudo'
-        ? (limits.geral ?? 60)
+        ? (limits.geral ?? 40)
         : type === 'vitrines'
             ? (limits.vitrines ?? 40)
             : type === 'produtos'
@@ -2475,11 +2491,11 @@ type BrowseScoreHit = {
 
 async function browseMarketplaceByScore(
     type: 'produtos' | 'servicos' | 'vitrines' | 'tudo' | 'planos',
-    limits: { vitrines?: number; produtos?: number; servicos?: number; planos?: number; geral?: number; cursor?: number; cursorRank?: number; lastId?: string; partnerIds?: string[] } = {},
+    limits: { vitrines?: number; produtos?: number; servicos?: number; planos?: number; geral?: number; cursor?: number; cursorRank?: number; lastId?: string; partnerIds?: string[]; storeIds?: string[]; categoria?: string } = {},
 ): Promise<{ results: any[]; filteredIds: string[] }> {
     const supabase = getAdminClient()
     const limitCount = type === 'tudo'
-        ? (limits.geral ?? 60)
+        ? (limits.geral ?? 40)
         : type === 'vitrines'
             ? (limits.vitrines ?? 40)
             : type === 'produtos'
@@ -2492,14 +2508,25 @@ async function browseMarketplaceByScore(
     const cursorScore = typeof limits.cursorRank === "number" && Number.isFinite(limits.cursorRank)
         ? limits.cursorRank
         : null
-    const { data: hits, error } = await supabase.rpc("browse_marketplace_by_score", {
+    const baseRpcParams = {
         p_type: rpcType,
         p_limit: limitCount,
         p_cursor_score: cursorScore,
         p_cursor_id: limits.lastId ? String(limits.lastId) : null,
         p_partner_ids: limits.partnerIds?.length ? limits.partnerIds : null,
-        p_store_ids: null,
-    })
+        p_store_ids: limits.storeIds?.length ? limits.storeIds : null,
+    }
+    const hasCategoryFilter = Boolean(limits.categoria && limits.categoria.trim())
+    let { data: hits, error } = await supabase.rpc(
+        "browse_marketplace_by_score",
+        hasCategoryFilter ? { ...baseRpcParams, p_category: limits.categoria!.trim() } : baseRpcParams
+    )
+    // Backwards-compatible fallback before 20261208_browse_marketplace_category_filter.sql is applied
+    if (error && hasCategoryFilter && (error.code === "PGRST202" || /p_category/i.test(error.message || ""))) {
+        const retry = await supabase.rpc("browse_marketplace_by_score", baseRpcParams)
+        hits = retry.data
+        error = retry.error
+    }
 
     if (error || !hits?.length) {
         if (error) {

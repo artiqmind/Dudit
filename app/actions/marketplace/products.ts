@@ -517,16 +517,18 @@ export const getCachedExploreProducts = async (
   section?: string,
   coords?: { lat: number; lng: number } | null,
   userId?: string | null,
-  includeDistant = true
+  includeDistant = true,
+  categoria?: string
 ) => {
   const { results, moreDistantSellers, moreDistantItems, searchIntent, proximityRings } = await searchMarketplaceDirectFull(query, type, {
     vitrines: type === 'vitrines' ? 40 : 4,
     produtos: 40,
     servicos: 40,
     planos: 40,
-    geral: 60,
+    geral: 40,
     cidade,
     section,
+    categoria,
     latitude: coords?.lat,
     longitude: coords?.lng,
     centerCoords: coords,

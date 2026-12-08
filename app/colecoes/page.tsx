@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth/authorization"
 import { getUserCollections } from "@/app/actions/marketplace/collections"
 import { UserCollectionsPage } from "@/components/marketplace/UserCollectionsPage"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
@@ -15,7 +15,7 @@ export default async function MinhasColecoesPage() {
 
   const [collectionsResult, sessionData] = await Promise.all([
     getUserCollections(user.id, undefined, 200),
-    getUserSessionData(user.id),
+    getMarketplaceHomeSessionData(user.id),
   ])
 
   const userProfile = sessionData?.profile
