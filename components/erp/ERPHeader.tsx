@@ -171,7 +171,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
     const segments = pathname.split("/").filter(Boolean)
     const isAutoInnerPage = segments.length > 2 && !segments.includes("cadastros") && !segments.includes("cadastros-financeiro")
 
-    const currentParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : searchParams
+    const currentParams = searchParams
     const hasEntityParam = currentParams.has("create") || currentParams.has("view") || currentParams.has("edit") || currentParams.has("duplicate")
     const isSettingsSubTab = currentParams.has("tab") && !["empresa", "vendas", "adicionais"].includes(currentParams.get("tab") || "")
     const isQueryOrTabInnerPage = hasEntityParam || isSettingsSubTab

@@ -243,12 +243,14 @@ export default function OrdersPage({
     orders: rawOrders,
     initialNextCursor,
     initialHasMore,
-    partnerId
+    partnerId,
+    initialStoreId
 }: {
     orders: any[]
     initialNextCursor: ERPOrderListCursor | null
     initialHasMore: boolean
     partnerId: string
+    initialStoreId?: string
 }) {
     const { toast } = useToast()
     const router = useRouter()
@@ -270,7 +272,8 @@ export default function OrdersPage({
     const currentUserName = userProfile?.full_name || "Usuário"
 
     // ── Entity Page (URL-driven state + cache + infinite list) ─────────
-    const ordersQueryKey = useMemo(() => ['erp', 'orders', partnerId, selectedStore?.id] as const, [partnerId, selectedStore?.id])
+    const effectiveStoreId = storeLoading ? initialStoreId : (selectedStore?.id || undefined)
+    const ordersQueryKey = useMemo(() => ['erp', 'orders', partnerId, effectiveStoreId] as const, [partnerId, effectiveStoreId])
 
     const entityPage = useEntityPage<any, any, ERPOrderListCursor>({
         entityType: 'orders',
@@ -280,7 +283,7 @@ export default function OrdersPage({
         initialNextCursor: initialNextCursor,
         initialHasMore: initialHasMore,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPOrdersPageAction(partnerId, { cursor, limit: 100, storeId: selectedStore?.id || undefined })
+            const res = await getERPOrdersPageAction(partnerId, { cursor, limit: 100, storeId: effectiveStoreId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar pedidos.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -427,16 +430,7 @@ export default function OrdersPage({
         threshold: 0,
     })
 
-    // Aggressive prefetch: pre-warm cache for first 3 visible items
-    const prefetchedRef = useRef(false)
-    useEffect(() => {
-        if (prefetchedRef.current || !effectiveOrders?.length) return
-        prefetchedRef.current = true
-        const first3 = effectiveOrders.slice(0, 3)
-        for (const o of first3) {
-            if (o?.id) cache.prefetchEntity(o.id)
-        }
-    }, [effectiveOrders, cache])
+    // Prefetch is handled on row hover/focus via getPrefetchProps to avoid firing 3 Server Actions on initial mount.
 
 
     const filterSections: FilterSectionConfig[] = useMemo(() => {
@@ -2134,17 +2128,19 @@ export default function OrdersPage({
                 </div>
             </DefaultModal>
 
-            <PaymentStatusModal
-                isOpen={paymentStatusModal.open}
-                onClose={() => setPaymentStatusModal({ open: false, order: null })}
-                order={paymentStatusModal.order}
-                partnerId={partnerId}
-                onSuccess={() => {
-                    if (paymentStatusModal.order) {
-                        afterMutation(paymentStatusModal.order.originalId)
-                    }
-                }}
-            />
+            {paymentStatusModal.open && (
+                <PaymentStatusModal
+                    isOpen={paymentStatusModal.open}
+                    onClose={() => setPaymentStatusModal({ open: false, order: null })}
+                    order={paymentStatusModal.order}
+                    partnerId={partnerId}
+                    onSuccess={() => {
+                        if (paymentStatusModal.order) {
+                            afterMutation(paymentStatusModal.order.originalId)
+                        }
+                    }}
+                />
+            )}
 
             <AlertModal
                 isOpen={deliveryWarningModal?.isOpen ?? false}
@@ -2226,13 +2222,15 @@ export default function OrdersPage({
                 onClose={closeColumnSelectionModal}
             />
 
-            <OrdersSuggestionsSheet
-                isOpen={showSuggestions}
-                onClose={() => setShowSuggestions(false)}
-                partnerId={partnerId}
-                storeId={selectedStore?.id || undefined}
-                onOpenOrder={(orderId) => openEntity("view", orderId)}
-            />
+            {showSuggestions && (
+                <OrdersSuggestionsSheet
+                    isOpen={showSuggestions}
+                    onClose={() => setShowSuggestions(false)}
+                    partnerId={partnerId}
+                    storeId={effectiveStoreId}
+                    onOpenOrder={(orderId) => openEntity("view", orderId)}
+                />
+            )}
 
             <UndoGracePeriodToast
                 isOpen={Boolean(undoManager.pendingAction)}

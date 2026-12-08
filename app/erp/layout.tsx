@@ -58,8 +58,8 @@ export default async function ERPLayout({
   // reuse this result instead of running the live access/store checks again.
   const erpContextPromise = getErpRequestContext()
 
-  // Stage 1: Parallel fetch profile avatar & partner access
-  const [profileDataRes, allAccess] = await Promise.all([
+  // Stage 1: Parallel fetch profile avatar, partner access, and active partner cookie
+  const [profileDataRes, allAccess, activePartnerId] = await Promise.all([
     createAdminClient()
       .from("user_profiles")
       .select("full_name")
@@ -70,6 +70,7 @@ export default async function ERPLayout({
         () => ({ data: null, error: null })
       ),
     getAllUserPartnerAccess(),
+    getActivePartnerId(),
   ])
 
   const userProfile = {
@@ -86,7 +87,6 @@ export default async function ERPLayout({
   // If active_partner_id cookie is set, skip redirect - the partner was likely
   // just created and the cache may be stale. The cookie-based resolution below
   // will handle it or fall through to select-erp.
-  const activePartnerId = await getActivePartnerId()
   if (allAccess.length === 0 && !activePartnerId) {
     redirect("/auth/login?mode=partner")
   }

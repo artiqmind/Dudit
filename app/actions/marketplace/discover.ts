@@ -2127,6 +2127,11 @@ function fetchPersonalized(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeS
 
 const inFlightSharedHomeSections = new Map<string, Promise<HomeSection[]>>()
 
+// Bloco privado "Você pode gostar" da home. Desativado por enquanto: evita as
+// consultas de favoritos/compras por usuário a cada carregamento da home.
+// Basta voltar para true para reativar.
+const HOME_SERVER_PERSONALIZED_SECTION_ENABLED = false
+
 const PERSONALIZED_SECTION_TTL_MS = 2 * 60 * 1000 // 2 minutes per user+location
 const PERSONALIZED_SECTION_MAX = 500
 const personalizedSectionCache = new Map<string, { data: HomeSection | null; expiresAt: number }>()
@@ -2231,7 +2236,7 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
         }
     }
 
-    if (ctx.userId) {
+    if (HOME_SERVER_PERSONALIZED_SECTION_ENABLED && ctx.userId) {
         const persKey = `${ctx.userId}:${sharedKey}`
         const cachedPers = personalizedSectionCache.get(persKey)
         let persResult: HomeSection | null

@@ -110,6 +110,8 @@ function DesktopPOSSheet({
     // z-index dinâmico: esta sheet abre acima de tudo que já estava aberto.
     const zIndex = useModalLayer(isOpen)
 
+    if (!isOpen) return null
+
     return (
         <Portal>
             <div
@@ -247,7 +249,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
     const [isFinalizing, setIsFinalizing] = useState(false)
     const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
     const [isSelectCustomerOpen, setIsSelectCustomerOpen] = useState(false)
-    const [isSelectSellerOpen, setIsSelectSellerOpen] = useState(false)
     const [isResetAlertOpen, setIsResetAlertOpen] = useState(false)
     const [isRemoveShippingAlertOpen, setIsRemoveShippingAlertOpen] = useState(false)
     const [pendingZeroStockItem, setPendingZeroStockItem] = useState<{ product: any; variantId?: string | null; quantity?: number; callback?: () => void } | null>(null)
@@ -1427,7 +1428,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
         !isPaymentModalOpen &&
         !isQuickProductSheetOpen &&
         !isSelectCustomerOpen &&
-        !isSelectSellerOpen &&
         !isSellerSheetOpen &&
         !isCouponSheetOpen &&
         !isShippingSheetOpen &&
@@ -1488,7 +1488,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                     break
                 case "F4":
                     e.preventDefault()
-                    setIsSelectSellerOpen(true)
+                    setIsSellerSheetOpen(true)
                     break
                 case "F5":
                     e.preventDefault()
@@ -1894,7 +1894,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 }}
                                 selectedSellerId={selectedSellerId}
                                 teamMembers={teamMembers}
-                                onOpenSellerSheet={() => setIsSelectSellerOpen(true)}
+                                onOpenSellerSheet={() => setIsSellerSheetOpen(true)}
                                 onScanBarcode={handleScanBarcode}
                                 onOpenCamera={() => setIsCameraOpen(true)}
                                 itemTypeTab={itemTypeTab}
@@ -2150,32 +2150,34 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         </button>
                     )}
 
-                    <BottomSheet isOpen={isCategorySheetOpen} onClose={() => setIsCategorySheetOpen(false)} title="Selecionar categoria">
-                        <div className="space-y-3 px-1 pb-2">
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body">Escolha uma categoria para filtrar no PDV.</p>
-                            <div className="space-y-2">
-                                {categories.map((category) => (
-                                    <button
-                                        key={category}
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedCategory(category)
-                                            setIsCategorySheetOpen(false)
-                                        }}
-                                        className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left ${selectedCategory === category
-                                            ? "border-brand-primary bg-green-50 text-brand-primary"
-                                            : "border-brand-border bg-white text-brand-dark dark:bg-dark-surface dark:text-dark-heading"
-                                            }`}
-                                    >
-                                        <span className="font-bold">{category}</span>
-                                        <ChevronRightIcon className="h-4 w-4" />
-                                    </button>
-                                ))}
+                    {isCategorySheetOpen && (
+                        <BottomSheet isOpen={isCategorySheetOpen} onClose={() => setIsCategorySheetOpen(false)} title="Selecionar categoria">
+                            <div className="space-y-3 px-1 pb-2">
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">Escolha uma categoria para filtrar no PDV.</p>
+                                <div className="space-y-2">
+                                    {categories.map((category) => (
+                                        <button
+                                            key={category}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedCategory(category)
+                                                setIsCategorySheetOpen(false)
+                                            }}
+                                            className={`flex w-full items-center justify-between rounded-2xl border px-4 py-4 text-left ${selectedCategory === category
+                                                ? "border-brand-primary bg-green-50 text-brand-primary"
+                                                : "border-brand-border bg-white text-brand-dark dark:bg-dark-surface dark:text-dark-heading"
+                                                }`}
+                                        >
+                                            <span className="font-bold">{category}</span>
+                                            <ChevronRightIcon className="h-4 w-4" />
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    </BottomSheet>
+                        </BottomSheet>
+                    )}
 
-                    {isMobile ? (
+                    {isTypeFilterModalOpen && (isMobile ? (
                         <BottomSheet isOpen={isTypeFilterModalOpen} onClose={() => setIsTypeFilterModalOpen(false)} title="Selecione">
                             <div className="px-5 pb-8">
                                 {[
@@ -2207,60 +2209,64 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 ))}
                             </div>
                         </DesktopPOSSheet>
+                    ))}
+
+                    {isMobileSummarySheetOpen && (
+                        <BottomSheet isOpen={isMobileSummarySheetOpen} onClose={() => setIsMobileSummarySheetOpen(false)} title="Resumo do Pedido">
+                            <div className="space-y-5 px-1 pb-2">
+                                <POSOrderSummaryContent
+                                    itemCount={itemCount}
+                                    subtotal={subtotal}
+                                    discountVal={discountVal}
+                                    discountType={discountType}
+                                    discountInputValue={discountAmount}
+                                    discountCouponCode={(appliedCouponCode || discountCouponCode || "").toString()}
+                                    couponDiscountValue={appliedCouponDiscount}
+                                    promotionDiscountValue={pricingResult.promotionDiscountAmount}
+                                    appliedPromotionNames={appliedPromotionNames}
+                                    shippingFee={shippingFee}
+                                    otherCosts={otherCosts}
+                                    total={total}
+                                    isFinalizing={isFinalizing}
+                                    canContinue={!isFinalizing && cart.length > 0}
+                                    onOpenItems={() => {
+                                        setIsMobileSummarySheetOpen(false)
+                                        setIsMobileItemsSheetOpen(true)
+                                    }}
+                                    onOpenDiscount={canDiscount ? () => setIsGlobalDiscountModalOpen(true) : undefined}
+                                    onContinue={handleOpenPaymentModal}
+                                    onSaveDraft={saveDraftFromMenu}
+                                    onAddShipping={handleOpenShippingSheet}
+                                    onRemoveShipping={requestRemoveShipping}
+                                    hasDelivery={hasDelivery}
+                                    onOpenCreateProduct={() => setIsQuickProductSheetOpen(true)}
+                                    onOpenNotes={handleOpenNotesSheet}
+                                    showActionsMenu={cart.length > 0}
+                                    deliveryBreakdown={deliveryBreakdown}
+                                />
+                            </div>
+                        </BottomSheet>
                     )}
 
-                    <BottomSheet isOpen={isMobileSummarySheetOpen} onClose={() => setIsMobileSummarySheetOpen(false)} title="Resumo do Pedido">
-                        <div className="space-y-5 px-1 pb-2">
-                            <POSOrderSummaryContent
-                                itemCount={itemCount}
-                                subtotal={subtotal}
-                                discountVal={discountVal}
-                                discountType={discountType}
-                                discountInputValue={discountAmount}
-                                discountCouponCode={(appliedCouponCode || discountCouponCode || "").toString()}
-                                couponDiscountValue={appliedCouponDiscount}
-                                promotionDiscountValue={pricingResult.promotionDiscountAmount}
-                                appliedPromotionNames={appliedPromotionNames}
-                                shippingFee={shippingFee}
-                                otherCosts={otherCosts}
-                                total={total}
-                                isFinalizing={isFinalizing}
-                                canContinue={!isFinalizing && cart.length > 0}
-                                onOpenItems={() => {
-                                    setIsMobileSummarySheetOpen(false)
-                                    setIsMobileItemsSheetOpen(true)
-                                }}
-                                onOpenDiscount={canDiscount ? () => setIsGlobalDiscountModalOpen(true) : undefined}
-                                onContinue={handleOpenPaymentModal}
-                                onSaveDraft={saveDraftFromMenu}
-                                onAddShipping={handleOpenShippingSheet}
-                                onRemoveShipping={requestRemoveShipping}
-                                hasDelivery={hasDelivery}
-                                onOpenCreateProduct={() => setIsQuickProductSheetOpen(true)}
-                                onOpenNotes={handleOpenNotesSheet}
-                                showActionsMenu={cart.length > 0}
-                                deliveryBreakdown={deliveryBreakdown}
-                            />
-                        </div>
-                    </BottomSheet>
+                    {isMobileItemsSheetOpen && (
+                        <BottomSheet isOpen={isMobileItemsSheetOpen} onClose={() => setIsMobileItemsSheetOpen(false)} title="Itens do Pedido">
+                            <div className="space-y-5 px-1 pb-2">
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">{itemCount} item(ns) no pedido</p>
+                                {mobileCartItemsList}
+                                <Button
+                                    className="h-12 w-full"
+                                    onClick={() => {
+                                        setIsMobileItemsSheetOpen(false)
+                                        setIsMobileSummarySheetOpen(true)
+                                    }}
+                                >
+                                    Voltar
+                                </Button>
+                            </div>
+                        </BottomSheet>
+                    )}
 
-                    <BottomSheet isOpen={isMobileItemsSheetOpen} onClose={() => setIsMobileItemsSheetOpen(false)} title="Itens do Pedido">
-                        <div className="space-y-5 px-1 pb-2">
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body">{itemCount} item(ns) no pedido</p>
-                            {mobileCartItemsList}
-                            <Button
-                                className="h-12 w-full"
-                                onClick={() => {
-                                    setIsMobileItemsSheetOpen(false)
-                                    setIsMobileSummarySheetOpen(true)
-                                }}
-                            >
-                                Voltar
-                            </Button>
-                        </div>
-                    </BottomSheet>
-
-                    {isMobile ? (
+                    {isPreSaleSheetOpen && (isMobile ? (
                         <BottomSheet isOpen={isPreSaleSheetOpen} onClose={() => setIsPreSaleSheetOpen(false)} title="Pedidos em Pré-venda">
                             <div className="space-y-4 pt-2">
                                 <div className="px-1">
@@ -2327,7 +2333,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 </div>
                             </div>
                         </DesktopPOSSheet>
-                    )}
+                    ))}
 
                     <AnimatePresence>
                         {isPaymentModalOpen && (
@@ -2350,22 +2356,26 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         )}
                     </AnimatePresence>
 
-                    <SelectProductVariantSheet
-                        isOpen={!!variantPickerProduct}
-                        product={variantPickerProduct}
-                        onClose={() => setVariantPickerProduct(null)}
-                        onConfirm={handleConfirmVariantSelection}
-                    />
+                    {variantPickerProduct && (
+                        <SelectProductVariantSheet
+                            isOpen={!!variantPickerProduct}
+                            product={variantPickerProduct}
+                            onClose={() => setVariantPickerProduct(null)}
+                            onConfirm={handleConfirmVariantSelection}
+                        />
+                    )}
 
-                    <SelectSellerSheet
-                        isOpen={isSellerSheetOpen}
-                        onClose={() => setIsSellerSheetOpen(false)}
-                        onSelect={(seller) => {
-                            setSelectedSellerId(seller.id)
-                            setIsSellerSheetOpen(false)
-                        }}
-                        selectedSellerId={selectedSellerId}
-                    />
+                    {isSellerSheetOpen && (
+                        <SelectSellerSheet
+                            isOpen={isSellerSheetOpen}
+                            onClose={() => setIsSellerSheetOpen(false)}
+                            onSelect={(seller) => {
+                                setSelectedSellerId(seller.id)
+                                setIsSellerSheetOpen(false)
+                            }}
+                            selectedSellerId={selectedSellerId}
+                        />
+                    )}
 
                     {itemToRemoveId && (
                         <AlertModal
@@ -2384,22 +2394,22 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         />
                     )}
 
-                    <DefaultModal
-                        isOpen={!!editingItem}
-                        onClose={() => setEditingItem(null)}
-                        title="Editar dados do produto"
-                        footer={
-                            <div className="flex w-full items-center gap-3">
-                                <Button variant="outline" className="flex-1" onClick={() => setEditingItem(null)}>
-                                    Cancelar
-                                </Button>
-                                <Button className="flex-1" onClick={saveEditedItem}>
-                                    Salvar
-                                </Button>
-                            </div>
-                        }
-                    >
-                        {editingItem && (
+                    {editingItem && (
+                        <DefaultModal
+                            isOpen={!!editingItem}
+                            onClose={() => setEditingItem(null)}
+                            title="Editar dados do produto"
+                            footer={
+                                <div className="flex w-full items-center gap-3">
+                                    <Button variant="outline" className="flex-1" onClick={() => setEditingItem(null)}>
+                                        Cancelar
+                                    </Button>
+                                    <Button className="flex-1" onClick={saveEditedItem}>
+                                        Salvar
+                                    </Button>
+                                </div>
+                            }
+                        >
                             <div className="space-y-6 pt-2">
                                 <InfoCard color="gray" title="Produto" message={editingItem.name} />
 
@@ -2433,172 +2443,174 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                     )}
                                 </div>
                             </div>
-                        )}
-                    </DefaultModal>
+                        </DefaultModal>
+                    )}
 
-                    <DefaultModal
-                        isOpen={isGlobalDiscountModalOpen}
-                        onClose={() => setIsGlobalDiscountModalOpen(false)}
-                        title="Aplicar Desconto"
-                        footer={
-                            <div className="flex w-full items-center gap-3">
-                                <Button variant="outline" className="flex-1" onClick={() => setIsGlobalDiscountModalOpen(false)}>
-                                    Cancelar
-                                </Button>
-                                <Button className="flex-1" isLoading={isApplyingCoupon} onClick={async () => {
-                                    if (globalDiscountType === "coupon") {
-                                        if (isFreePlan) {
-                                            setIsGlobalDiscountModalOpen(false)
-                                            openPlanUpgrade("crescer")
-                                            return
-                                        }
-                                        setIsGlobalDiscountModalOpen(false)
-                                        setIsCouponSheetOpen(true)
-                                        return
-                                    }
-                                    if (globalDiscountType === "fixed") {
-                                        if (globalDiscountValue > subtotal) {
-                                            notifyError("O desconto não pode ser maior que o valor total do pedido.")
-                                            return
-                                        }
-                                        if (salesSettings.maxDiscountPercent !== null && salesSettings.maxDiscountPercent < 100 && subtotal > 0) {
-                                            const effectivePercent = (globalDiscountValue / subtotal) * 100
-                                            if (effectivePercent > salesSettings.maxDiscountPercent + 0.01) {
-                                                notifyError(`O desconto máximo permitido é de ${salesSettings.maxDiscountPercent}% (${formatCurrency((subtotal * salesSettings.maxDiscountPercent) / 100)}).`)
-                                                return
-                                            }
-                                        }
-                                    } else if (globalDiscountType === "percentage") {
-                                        if (salesSettings.maxDiscountPercent !== null && salesSettings.maxDiscountPercent < 100) {
-                                            if (globalDiscountValue > salesSettings.maxDiscountPercent) {
-                                                notifyError(`O desconto máximo permitido é de ${salesSettings.maxDiscountPercent}%.`)
-                                                return
-                                            }
-                                        }
-                                    }
-                                    setDiscountType(globalDiscountType)
-                                    setDiscountAmount(globalDiscountValue)
-                                    setDiscountCouponCode("")
-                                    setIsGlobalDiscountModalOpen(false)
-                                }}>
-                                    Aplicar
-                                </Button>
-                            </div>
-                        }
-                    >
-                        <div className="space-y-6 pt-2">
-                            <InfoCard color="green" title="Valor total de itens" message={formatCurrency(subtotal)} />
-                            <div className="grid grid-cols-1 gap-3">
-                                <ListItem
-                                    onClick={() => setGlobalDiscountType("percentage")}
-                                    icon={TagIcon}
-                                    title="Porcentagem"
-                                    description="Aplica um desconto percentual sobre o subtotal"
-                                    className={`px-4 py-3 gap-4 ${globalDiscountType === "percentage" ? "border-brand-primary bg-brand-primary/5" : ""}`}
-                                    right={
-                                        <RadioButton
-                                            name="globalDiscountType"
-                                            value="percentage"
-                                            checked={globalDiscountType === "percentage"}
-                                            onChange={() => setGlobalDiscountType("percentage")}
-                                        />
-                                    }
-                                />
-                                <ListItem
-                                    onClick={() => setGlobalDiscountType("fixed")}
-                                    icon={MoneyIcon}
-                                    title="Valor fixo"
-                                    description="Aplica um valor fixo de desconto em reais"
-                                    className={`px-4 py-3 gap-4 ${globalDiscountType === "fixed" ? "border-brand-primary bg-brand-primary/5" : ""}`}
-                                    right={
-                                        <RadioButton
-                                            name="globalDiscountType"
-                                            value="fixed"
-                                            checked={globalDiscountType === "fixed"}
-                                            onChange={() => setGlobalDiscountType("fixed")}
-                                        />
-                                    }
-                                />
-                                <ListItem
-                                    onClick={() => {
-                                        if (isFreePlan) {
-                                            setIsGlobalDiscountModalOpen(false)
-                                            openPlanUpgrade("crescer")
-                                            return
-                                        }
-                                        setGlobalDiscountType("coupon")
-                                    }}
-                                    icon={FileIcon}
-                                    title="Cupom"
-                                    description="Utiliza um cupom de desconto pré-cadastrado"
-                                    className={`px-4 py-3 gap-4 ${globalDiscountType === "coupon" ? "border-brand-primary bg-brand-primary/5" : ""}`}
-                                    right={
-                                        <RadioButton
-                                            name="globalDiscountType"
-                                            value="coupon"
-                                            checked={globalDiscountType === "coupon"}
-                                            onChange={() => {
-                                                if (isFreePlan) {
-                                                    setIsGlobalDiscountModalOpen(false)
-                                                    openPlanUpgrade("crescer")
-                                                    return
-                                                }
-                                                setGlobalDiscountType("coupon")
-                                            }}
-                                        />
-                                    }
-                                />
-                            </div>
-                            {globalDiscountType === "fixed" && (
-                                <MoneyInput
-                                    label="Desconto do pedido"
-                                    value={globalDiscountValue}
-                                    onChange={(value: number) => setGlobalDiscountValue(value)}
-                                />
-                            )}
-                            {globalDiscountType === "percentage" && (
-                                <div className="space-y-3">
-                                    <PercentageInput
-                                        label="Porcentagem a ser aplicada"
-                                        value={globalDiscountValue}
-                                        onChange={(value: number) => setGlobalDiscountValue(value)}
-                                    />
-                                    <div className="flex flex-wrap gap-3">
-                                        {percentagePresets.map((preset) => (
-                                            <button
-                                                key={preset}
-                                                type="button"
-                                                onClick={() => setGlobalDiscountValue(preset)}
-                                                className="h-12 min-w-[72px] rounded-xl border border-transparent bg-gray-100 px-5 text-sm font-bold text-brand-dark transition-colors hover:border-brand-border hover:bg-gray-200 dark:bg-dark-border/30 dark:text-dark-heading dark:hover:bg-dark-border/50"
-                                            >
-                                                {preset}%
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                            {globalDiscountType === "coupon" && (
-                                <div className="space-y-2 border-t pt-6">
-                                    <Button
-                                        variant="outline"
-                                        className="w-full"
-                                        onClick={() => {
-                                            setIsGlobalDiscountModalOpen(false)
+                    {isGlobalDiscountModalOpen && (
+                        <DefaultModal
+                            isOpen={isGlobalDiscountModalOpen}
+                            onClose={() => setIsGlobalDiscountModalOpen(false)}
+                            title="Aplicar Desconto"
+                            footer={
+                                <div className="flex w-full items-center gap-3">
+                                    <Button variant="outline" className="flex-1" onClick={() => setIsGlobalDiscountModalOpen(false)}>
+                                        Cancelar
+                                    </Button>
+                                    <Button className="flex-1" isLoading={isApplyingCoupon} onClick={async () => {
+                                        if (globalDiscountType === "coupon") {
                                             if (isFreePlan) {
+                                                setIsGlobalDiscountModalOpen(false)
                                                 openPlanUpgrade("crescer")
                                                 return
                                             }
+                                            setIsGlobalDiscountModalOpen(false)
                                             setIsCouponSheetOpen(true)
-                                        }}
-                                    >
-                                        Ver cupons cadastrados
+                                            return
+                                        }
+                                        if (globalDiscountType === "fixed") {
+                                            if (globalDiscountValue > subtotal) {
+                                                notifyError("O desconto não pode ser maior que o valor total do pedido.")
+                                                return
+                                            }
+                                            if (salesSettings.maxDiscountPercent !== null && salesSettings.maxDiscountPercent < 100 && subtotal > 0) {
+                                                const effectivePercent = (globalDiscountValue / subtotal) * 100
+                                                if (effectivePercent > salesSettings.maxDiscountPercent + 0.01) {
+                                                    notifyError(`O desconto máximo permitido é de ${salesSettings.maxDiscountPercent}% (${formatCurrency((subtotal * salesSettings.maxDiscountPercent) / 100)}).`)
+                                                    return
+                                                }
+                                            }
+                                        } else if (globalDiscountType === "percentage") {
+                                            if (salesSettings.maxDiscountPercent !== null && salesSettings.maxDiscountPercent < 100) {
+                                                if (globalDiscountValue > salesSettings.maxDiscountPercent) {
+                                                    notifyError(`O desconto máximo permitido é de ${salesSettings.maxDiscountPercent}%.`)
+                                                    return
+                                                }
+                                            }
+                                        }
+                                        setDiscountType(globalDiscountType)
+                                        setDiscountAmount(globalDiscountValue)
+                                        setDiscountCouponCode("")
+                                        setIsGlobalDiscountModalOpen(false)
+                                    }}>
+                                        Aplicar
                                     </Button>
                                 </div>
-                            )}
-                        </div>
-                    </DefaultModal>
+                            }
+                        >
+                            <div className="space-y-6 pt-2">
+                                <InfoCard color="green" title="Valor total de itens" message={formatCurrency(subtotal)} />
+                                <div className="grid grid-cols-1 gap-3">
+                                    <ListItem
+                                        onClick={() => setGlobalDiscountType("percentage")}
+                                        icon={TagIcon}
+                                        title="Porcentagem"
+                                        description="Aplica um desconto percentual sobre o subtotal"
+                                        className={`px-4 py-3 gap-4 ${globalDiscountType === "percentage" ? "border-brand-primary bg-brand-primary/5" : ""}`}
+                                        right={
+                                            <RadioButton
+                                                name="globalDiscountType"
+                                                value="percentage"
+                                                checked={globalDiscountType === "percentage"}
+                                                onChange={() => setGlobalDiscountType("percentage")}
+                                            />
+                                        }
+                                    />
+                                    <ListItem
+                                        onClick={() => setGlobalDiscountType("fixed")}
+                                        icon={MoneyIcon}
+                                        title="Valor fixo"
+                                        description="Aplica um valor fixo de desconto em reais"
+                                        className={`px-4 py-3 gap-4 ${globalDiscountType === "fixed" ? "border-brand-primary bg-brand-primary/5" : ""}`}
+                                        right={
+                                            <RadioButton
+                                                name="globalDiscountType"
+                                                value="fixed"
+                                                checked={globalDiscountType === "fixed"}
+                                                onChange={() => setGlobalDiscountType("fixed")}
+                                            />
+                                        }
+                                    />
+                                    <ListItem
+                                        onClick={() => {
+                                            if (isFreePlan) {
+                                                setIsGlobalDiscountModalOpen(false)
+                                                openPlanUpgrade("crescer")
+                                                return
+                                            }
+                                            setGlobalDiscountType("coupon")
+                                        }}
+                                        icon={FileIcon}
+                                        title="Cupom"
+                                        description="Utiliza um cupom de desconto pré-cadastrado"
+                                        className={`px-4 py-3 gap-4 ${globalDiscountType === "coupon" ? "border-brand-primary bg-brand-primary/5" : ""}`}
+                                        right={
+                                            <RadioButton
+                                                name="globalDiscountType"
+                                                value="coupon"
+                                                checked={globalDiscountType === "coupon"}
+                                                onChange={() => {
+                                                    if (isFreePlan) {
+                                                        setIsGlobalDiscountModalOpen(false)
+                                                        openPlanUpgrade("crescer")
+                                                        return
+                                                    }
+                                                    setGlobalDiscountType("coupon")
+                                                }}
+                                            />
+                                        }
+                                    />
+                                </div>
+                                {globalDiscountType === "fixed" && (
+                                    <MoneyInput
+                                        label="Desconto do pedido"
+                                        value={globalDiscountValue}
+                                        onChange={(value: number) => setGlobalDiscountValue(value)}
+                                    />
+                                )}
+                                {globalDiscountType === "percentage" && (
+                                    <div className="space-y-3">
+                                        <PercentageInput
+                                            label="Porcentagem a ser aplicada"
+                                            value={globalDiscountValue}
+                                            onChange={(value: number) => setGlobalDiscountValue(value)}
+                                        />
+                                        <div className="flex flex-wrap gap-3">
+                                            {percentagePresets.map((preset) => (
+                                                <button
+                                                    key={preset}
+                                                    type="button"
+                                                    onClick={() => setGlobalDiscountValue(preset)}
+                                                    className="h-12 min-w-[72px] rounded-xl border border-transparent bg-gray-100 px-5 text-sm font-bold text-brand-dark transition-colors hover:border-brand-border hover:bg-gray-200 dark:bg-dark-border/30 dark:text-dark-heading dark:hover:bg-dark-border/50"
+                                                >
+                                                    {preset}%
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {globalDiscountType === "coupon" && (
+                                    <div className="space-y-2 border-t pt-6">
+                                        <Button
+                                            variant="outline"
+                                            className="w-full"
+                                            onClick={() => {
+                                                setIsGlobalDiscountModalOpen(false)
+                                                if (isFreePlan) {
+                                                    openPlanUpgrade("crescer")
+                                                    return
+                                                }
+                                                setIsCouponSheetOpen(true)
+                                            }}
+                                        >
+                                            Ver cupons cadastrados
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        </DefaultModal>
+                    )}
 
-                    {isMobile && (
+                    {isNotesSheetOpen && isMobile && (
                         <BottomSheet isOpen={isNotesSheetOpen} onClose={() => setIsNotesSheetOpen(false)} title="Adicionar Observação">
                             <div className="space-y-4 pt-2">
                                 <FormTextarea
@@ -2623,7 +2635,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         </BottomSheet>
                     )}
 
-                    {!isMobile && (
+                    {isNotesSheetOpen && !isMobile && (
                         <DesktopPOSSheet
                             isOpen={isNotesSheetOpen}
                             onClose={() => setIsNotesSheetOpen(false)}
@@ -2652,197 +2664,209 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         </DesktopPOSSheet>
                     )}
 
-                    <SelectCustomerSheet
-                        isOpen={isSelectCustomerOpen}
-                        onClose={() => {
-                            setIsSelectCustomerOpen(false)
-                            setCustomerSelectIntent("default")
-                        }}
-                        onSelect={(customer) => {
-                            setSelectedCustomerId(customer.id)
-                            setCustomers((prev) => {
-                                if (prev.some((c) => c.id === customer.id)) return prev
-                                return [{ id: customer.id, name: customer.name, email: customer.email ?? null }, ...prev]
-                            })
-                            setIsSelectCustomerOpen(false)
-                            if (customerSelectIntent === "shipping-preflight") {
+                    {isSelectCustomerOpen && (
+                        <SelectCustomerSheet
+                            isOpen={isSelectCustomerOpen}
+                            onClose={() => {
+                                setIsSelectCustomerOpen(false)
                                 setCustomerSelectIntent("default")
-                                openShippingSheetWithCustomer(customer.id, customer)
-                            }
-                        }}
-                        partnerId={partnerId}
-                        onCreateCustomer={handleCreateQuickCustomer}
-                        selectedCustomerId={selectedCustomerId}
-                        pinnedCustomer={pinnedCustomerForSheet}
-                        onRequestRemoveSelected={
-                            selectedCustomerId
-                                ? () => {
-                                    setIsSelectCustomerOpen(false)
-                                    setIsRemoveCustomerAlertOpen(true)
+                            }}
+                            onSelect={(customer) => {
+                                setSelectedCustomerId(customer.id)
+                                setCustomers((prev) => {
+                                    if (prev.some((c) => c.id === customer.id)) return prev
+                                    return [{ id: customer.id, name: customer.name, email: customer.email ?? null }, ...prev]
+                                })
+                                setIsSelectCustomerOpen(false)
+                                if (customerSelectIntent === "shipping-preflight") {
+                                    setCustomerSelectIntent("default")
+                                    openShippingSheetWithCustomer(customer.id, customer)
                                 }
-                                : undefined
-                        }
-                    />
-
-                    <SelectSellerSheet
-                        isOpen={isSelectSellerOpen}
-                        onClose={() => setIsSelectSellerOpen(false)}
-                        onSelect={(seller) => {
-                            setSelectedSellerId(seller.id)
-                            setIsSelectSellerOpen(false)
-                        }}
-                    />
-
-                    <SelectCouponSheet
-                        isOpen={isCouponSheetOpen}
-                        onClose={() => setIsCouponSheetOpen(false)}
-                        partnerId={partnerId}
-                        subtotal={subtotal}
-                        selectedCustomerId={selectedCustomerId || null}
-                        appliedCouponId={appliedCouponId}
-                        hasWinningDiscount={hasWinningDiscount}
-                        onApplyCoupon={async (coupon) => {
-                            await applyCouponCode(coupon.code)
-                            setIsCouponSheetOpen(false)
-                        }}
-                        onRemoveCoupon={async () => {
-                            if (activePreSaleId) {
-                                await removeCouponFromPreSaleAction({ partnerId, preSaleId: activePreSaleId })
+                            }}
+                            partnerId={partnerId}
+                            onCreateCustomer={handleCreateQuickCustomer}
+                            selectedCustomerId={selectedCustomerId}
+                            pinnedCustomer={pinnedCustomerForSheet}
+                            onRequestRemoveSelected={
+                                selectedCustomerId
+                                    ? () => {
+                                        setIsSelectCustomerOpen(false)
+                                        setIsRemoveCustomerAlertOpen(true)
+                                    }
+                                    : undefined
                             }
-                            setAppliedCouponId(null)
-                            setAppliedCouponCode(null)
-                            setAppliedCouponDiscount(0)
-                            setGlobalDiscountType("fixed")
-                            setGlobalDiscountCouponCode("")
-                            setDiscountAmount(0)
-                            notifySuccess("Cupom removido.")
-                        }}
-                    />
+                        />
+                    )}
 
-                    <POSQuickProductSheet
-                        isOpen={isQuickProductSheetOpen}
-                        onClose={() => setIsQuickProductSheetOpen(false)}
-                        onCreate={handleCreateQuickProduct}
-                        isCreating={isCreatingQuickProduct}
-                    />
-
-                    <POSShippingSheet
-                        isOpen={isShippingSheetOpen}
-                        onClose={() => setIsShippingSheetOpen(false)}
-                        selectedCustomerId={selectedCustomerId}
-                        customerDetails={shippingCustomerDetails}
-                        currentShippingFee={shippingFee}
-                        partnerId={partnerId}
-                        storeId={activeStoreId || null}
-                        orderSubtotal={subtotal}
-                        items={cart.map(c => ({ productId: c.productId, quantity: c.qty }))}
-                        initialDeliveryStatus={deliveryStatus ?? (isCarrierDelivery ? "released" : "preparing")}
-                        onCreateAddress={handleCreateShippingAddress}
-                        onApply={({ shippingFee: fee, distanceKm, breakdown, deliveryStatus: nextDeliveryStatus }) => {
-                            setShippingFee(Math.max(0, Number(fee || 0)))
-                            setDeliveryDistanceKm(distanceKm ?? null)
-                            setDeliveryBreakdown((breakdown as Record<string, unknown>) || null)
-                            setDeliveryStatus(nextDeliveryStatus || null)
-                            setIsShippingSheetOpen(false)
-                        }}
-                    />
-
-                    <SavingStatusModal isOpen={isSavingDraft && isUserDraftSaveUi} text="Salvando pedido..." />
-
-                    <AlertModal
-                        isOpen={isResetAlertOpen}
-                        onClose={() => setIsResetAlertOpen(false)}
-                        onConfirm={async () => {
-                            if (activePreSaleId) {
-                                await removeDraft(activePreSaleId)
-                            } else {
-                                clearCurrentOrder()
-                            }
-                            setIsResetAlertOpen(false)
-                        }}
-                        title="Limpar pedido?"
-                        description="Todos os itens adicionados serão removidos do pedido atual."
-                        confirmText="Limpar"
-                        cancelText="Cancelar"
-                        variant="danger"
-                    />
-
-                    <AlertModal
-                        isOpen={isRemoveShippingAlertOpen}
-                        onClose={() => setIsRemoveShippingAlertOpen(false)}
-                        onConfirm={confirmRemoveShipping}
-                        title="Remover entrega?"
-                        description="A taxa de entrega e o endereço de envio serão removidos deste pedido."
-                        confirmText="Remover"
-                        cancelText="Cancelar"
-                        variant="danger"
-                    />
-
-                    <AlertModal
-                        isOpen={!!preSaleToDeleteId}
-                        onClose={() => setPreSaleToDeleteId(null)}
-                        onConfirm={async () => {
-                            const preSaleId = preSaleToDeleteId
-                            setPreSaleToDeleteId(null)
-                            if (preSaleId) {
-                                await removeDraft(preSaleId)
-                            }
-                        }}
-                        title="Excluir pré-venda?"
-                        description="Esta pré-venda será removida permanentemente e os itens dela não poderão ser recuperados."
-                        confirmText="Excluir"
-                        cancelText="Cancelar"
-                        variant="danger"
-                    />
-
-                    <AlertModal
-                        isOpen={isLeaveWithoutSaveAlertOpen}
-                        onClose={() => {
-                            setIsLeaveWithoutSaveAlertOpen(false)
-                            setPendingLeaveHref(null)
-                        }}
-                        onConfirm={() => {
-                            const destination = pendingLeaveHref
-                            setIsLeaveWithoutSaveAlertOpen(false)
-                            setPendingLeaveHref(null)
-                            if (destination) {
-                                bypassBeforeUnloadRef.current = true
-                                router.push(destination)
-                            }
-                        }}
-                        title="Sair sem salvar?"
-                        description="Você tem alterações no pedido que ainda não foram salvas."
-                        confirmText="Sair sem salvar"
-                        cancelText="Continuar editando"
-                        variant="warning"
-                    />
-                    <AlertModal
-                        isOpen={isRemoveCustomerAlertOpen}
-                        onClose={() => setIsRemoveCustomerAlertOpen(false)}
-                        onConfirm={() => {
-                            if (appliedCouponId && appliedCouponCustomerScope === "specific") {
+                    {isCouponSheetOpen && (
+                        <SelectCouponSheet
+                            isOpen={isCouponSheetOpen}
+                            onClose={() => setIsCouponSheetOpen(false)}
+                            partnerId={partnerId}
+                            subtotal={subtotal}
+                            selectedCustomerId={selectedCustomerId || null}
+                            appliedCouponId={appliedCouponId}
+                            hasWinningDiscount={hasWinningDiscount}
+                            onApplyCoupon={async (coupon) => {
+                                await applyCouponCode(coupon.code)
+                                setIsCouponSheetOpen(false)
+                            }}
+                            onRemoveCoupon={async () => {
                                 if (activePreSaleId) {
-                                    removeCouponFromPreSaleAction({ partnerId, preSaleId: activePreSaleId }).catch(() => { })
+                                    await removeCouponFromPreSaleAction({ partnerId, preSaleId: activePreSaleId })
                                 }
                                 setAppliedCouponId(null)
                                 setAppliedCouponCode(null)
                                 setAppliedCouponDiscount(0)
-                                setAppliedCouponCustomerScope("all")
                                 setGlobalDiscountType("fixed")
                                 setGlobalDiscountCouponCode("")
                                 setDiscountAmount(0)
-                                notifyError("Cupom removido por ser específico para um ou mais clientes.")
-                            }
-                            setSelectedCustomerId(undefined)
-                            setShippingCustomerDetails(null)
-                            setIsRemoveCustomerAlertOpen(false)
-                        }}
-                        title="Remover cliente?"
-                        description="O cliente será desvinculado deste pedido. Você pode selecionar outro a qualquer momento."
-                        confirmText="Remover"
-                        cancelText="Cancelar"
-                        variant="warning"
-                    />
+                                notifySuccess("Cupom removido.")
+                            }}
+                        />
+                    )}
+
+                    {isQuickProductSheetOpen && (
+                        <POSQuickProductSheet
+                            isOpen={isQuickProductSheetOpen}
+                            onClose={() => setIsQuickProductSheetOpen(false)}
+                            onCreate={handleCreateQuickProduct}
+                            isCreating={isCreatingQuickProduct}
+                        />
+                    )}
+
+                    {isShippingSheetOpen && (
+                        <POSShippingSheet
+                            isOpen={isShippingSheetOpen}
+                            onClose={() => setIsShippingSheetOpen(false)}
+                            selectedCustomerId={selectedCustomerId}
+                            customerDetails={shippingCustomerDetails}
+                            currentShippingFee={shippingFee}
+                            partnerId={partnerId}
+                            storeId={activeStoreId || null}
+                            orderSubtotal={subtotal}
+                            items={cart.map(c => ({ productId: c.productId, quantity: c.qty }))}
+                            initialDeliveryStatus={deliveryStatus ?? (isCarrierDelivery ? "released" : "preparing")}
+                            onCreateAddress={handleCreateShippingAddress}
+                            onApply={({ shippingFee: fee, distanceKm, breakdown, deliveryStatus: nextDeliveryStatus }) => {
+                                setShippingFee(Math.max(0, Number(fee || 0)))
+                                setDeliveryDistanceKm(distanceKm ?? null)
+                                setDeliveryBreakdown((breakdown as Record<string, unknown>) || null)
+                                setDeliveryStatus(nextDeliveryStatus || null)
+                                setIsShippingSheetOpen(false)
+                            }}
+                        />
+                    )}
+
+                    {isSavingDraft && isUserDraftSaveUi && (
+                        <SavingStatusModal isOpen={true} text="Salvando pedido..." />
+                    )}
+
+                    {isResetAlertOpen && (
+                        <AlertModal
+                            isOpen={isResetAlertOpen}
+                            onClose={() => setIsResetAlertOpen(false)}
+                            onConfirm={async () => {
+                                if (activePreSaleId) {
+                                    await removeDraft(activePreSaleId)
+                                } else {
+                                    clearCurrentOrder()
+                                }
+                                setIsResetAlertOpen(false)
+                            }}
+                            title="Limpar pedido?"
+                            description="Todos os itens adicionados serão removidos do pedido atual."
+                            confirmText="Limpar"
+                            cancelText="Cancelar"
+                            variant="danger"
+                        />
+                    )}
+
+                    {isRemoveShippingAlertOpen && (
+                        <AlertModal
+                            isOpen={isRemoveShippingAlertOpen}
+                            onClose={() => setIsRemoveShippingAlertOpen(false)}
+                            onConfirm={confirmRemoveShipping}
+                            title="Remover entrega?"
+                            description="A taxa de entrega e o endereço de envio serão removidos deste pedido."
+                            confirmText="Remover"
+                            cancelText="Cancelar"
+                            variant="danger"
+                        />
+                    )}
+
+                    {preSaleToDeleteId && (
+                        <AlertModal
+                            isOpen={!!preSaleToDeleteId}
+                            onClose={() => setPreSaleToDeleteId(null)}
+                            onConfirm={async () => {
+                                const preSaleId = preSaleToDeleteId
+                                setPreSaleToDeleteId(null)
+                                if (preSaleId) {
+                                    await removeDraft(preSaleId)
+                                }
+                            }}
+                            title="Excluir pré-venda?"
+                            description="Esta pré-venda será removida permanentemente e os itens dela não poderão ser recuperados."
+                            confirmText="Excluir"
+                            cancelText="Cancelar"
+                            variant="danger"
+                        />
+                    )}
+
+                    {isLeaveWithoutSaveAlertOpen && (
+                        <AlertModal
+                            isOpen={isLeaveWithoutSaveAlertOpen}
+                            onClose={() => {
+                                setIsLeaveWithoutSaveAlertOpen(false)
+                                setPendingLeaveHref(null)
+                            }}
+                            onConfirm={() => {
+                                const destination = pendingLeaveHref
+                                setIsLeaveWithoutSaveAlertOpen(false)
+                                setPendingLeaveHref(null)
+                                if (destination) {
+                                    bypassBeforeUnloadRef.current = true
+                                    router.push(destination)
+                                }
+                            }}
+                            title="Sair sem salvar?"
+                            description="Você tem alterações no pedido que ainda não foram salvas."
+                            confirmText="Sair sem salvar"
+                            cancelText="Continuar editando"
+                            variant="warning"
+                        />
+                    )}
+
+                    {isRemoveCustomerAlertOpen && (
+                        <AlertModal
+                            isOpen={isRemoveCustomerAlertOpen}
+                            onClose={() => setIsRemoveCustomerAlertOpen(false)}
+                            onConfirm={() => {
+                                if (appliedCouponId && appliedCouponCustomerScope === "specific") {
+                                    if (activePreSaleId) {
+                                        removeCouponFromPreSaleAction({ partnerId, preSaleId: activePreSaleId }).catch(() => { })
+                                    }
+                                    setAppliedCouponId(null)
+                                    setAppliedCouponCode(null)
+                                    setAppliedCouponDiscount(0)
+                                    setAppliedCouponCustomerScope("all")
+                                    setGlobalDiscountType("fixed")
+                                    setGlobalDiscountCouponCode("")
+                                    setDiscountAmount(0)
+                                    notifyError("Cupom removido por ser específico para um ou mais clientes.")
+                                }
+                                setSelectedCustomerId(undefined)
+                                setShippingCustomerDetails(null)
+                                setIsRemoveCustomerAlertOpen(false)
+                            }}
+                            title="Remover cliente?"
+                            description="O cliente será desvinculado deste pedido. Você pode selecionar outro a qualquer momento."
+                            confirmText="Remover"
+                            cancelText="Cancelar"
+                            variant="warning"
+                        />
+                    )}
                     {isGiftModalOpen && (
                         <DefaultModal
                             isOpen={isGiftModalOpen}
@@ -2885,75 +2909,81 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                         </DefaultModal>
                     )}
 
-                    <AlertModal
-                        isOpen={showZeroStockAlert}
-                        onClose={() => setShowZeroStockAlert(false)}
-                        onConfirm={() => {
-                            setShowZeroStockAlert(false)
-                            pendingZeroStockItem?.callback?.()
-                            setPendingZeroStockItem(null)
-                        }}
-                        title="Estoque insuficiente"
-                        message={`O produto "${pendingZeroStockItem?.product?.name || ''}" não possui estoque suficiente. Deseja continuar mesmo assim?`}
-                        confirmText="Continuar mesmo assim"
-                        cancelText="Cancelar"
-                        variant="warning"
-                    />
+                    {showZeroStockAlert && (
+                        <AlertModal
+                            isOpen={showZeroStockAlert}
+                            onClose={() => setShowZeroStockAlert(false)}
+                            onConfirm={() => {
+                                setShowZeroStockAlert(false)
+                                pendingZeroStockItem?.callback?.()
+                                setPendingZeroStockItem(null)
+                            }}
+                            title="Estoque insuficiente"
+                            message={`O produto "${pendingZeroStockItem?.product?.name || ''}" não possui estoque suficiente. Deseja continuar mesmo assim?`}
+                            confirmText="Continuar mesmo assim"
+                            cancelText="Cancelar"
+                            variant="warning"
+                        />
+                    )}
 
-                    <CameraScannerModal
-                        isOpen={isCameraOpen}
-                        onClose={() => setIsCameraOpen(false)}
-                        onScan={handleScanBarcode}
-                    />
+                    {isCameraOpen && (
+                        <CameraScannerModal
+                            isOpen={isCameraOpen}
+                            onClose={() => setIsCameraOpen(false)}
+                            onScan={handleScanBarcode}
+                        />
+                    )}
 
-                    <DefaultModal
-                        isOpen={isShortcutsModalOpen}
-                        onClose={() => setIsShortcutsModalOpen(false)}
-                        title="Atalhos e Ajuda do PDV"
-                        footer={
-                            <div className="flex w-full items-center">
-                                <Button className="flex-1" onClick={() => setIsShortcutsModalOpen(false)}>
-                                    Entendido
-                                </Button>
-                            </div>
-                        }
-                    >
-                        <div className="space-y-6 pt-2">
-                            <div>
-                                <div className="grid grid-cols-1 gap-3">
-                                    <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
-                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Salvar pedido (Pré-venda)</span>
-                                        <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F1</kbd>
-                                    </div>
-                                    <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
-                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Focar no campo de busca</span>
-                                        <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F2</kbd>
-                                    </div>
-                                    <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
-                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Selecionar Cliente</span>
-                                        <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F3</kbd>
-                                    </div>
-                                    <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
-                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Selecionar Vendedor</span>
-                                        <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F4</kbd>
-                                    </div>
-                                    <div className="flex items-center justify-between pb-4">
-                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Finalizar Venda (Pagamento)</span>
-                                        <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F5</kbd>
+                    {isShortcutsModalOpen && (
+                        <DefaultModal
+                            isOpen={isShortcutsModalOpen}
+                            onClose={() => setIsShortcutsModalOpen(false)}
+                            title="Atalhos e Ajuda do PDV"
+                            footer={
+                                <div className="flex w-full items-center">
+                                    <Button className="flex-1" onClick={() => setIsShortcutsModalOpen(false)}>
+                                        Entendido
+                                    </Button>
+                                </div>
+                            }
+                        >
+                            <div className="space-y-6 pt-2">
+                                <div>
+                                    <div className="grid grid-cols-1 gap-3">
+                                        <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
+                                            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Salvar pedido (Pré-venda)</span>
+                                            <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F1</kbd>
+                                        </div>
+                                        <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
+                                            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Focar no campo de busca</span>
+                                            <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F2</kbd>
+                                        </div>
+                                        <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
+                                            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Selecionar Cliente</span>
+                                            <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F3</kbd>
+                                        </div>
+                                        <div className="flex items-center justify-between pb-4 border-b border-brand-border dark:border-dark-border">
+                                            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Selecionar Vendedor</span>
+                                            <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F4</kbd>
+                                        </div>
+                                        <div className="flex items-center justify-between pb-4">
+                                            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">Finalizar Venda (Pagamento)</span>
+                                            <kbd className="px-2.5 py-2 rounded-lg bg-white border border-brand-border text-xs font-bold dark:bg-dark-border dark:border-dark-border dark:text-dark-heading">F5</kbd>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="border-t border-brand-border dark:border-dark-border pt-4">
-                                <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-3 uppercase tracking-wider">Dicas do PDV</h4>
-                                <ul className="space-y-2 text-sm text-brand-inactive-text dark:text-dark-body list-disc pl-4">
-                                    <li>Use <span className="font-semibold text-brand-dark dark:text-dark-heading">F2</span> a qualquer momento para voltar o cursor ao campo de pesquisa de produtos.</li>
-                                    <li>Conecte um leitor de código de barras físico. Se precisar travar o foco no leitor para bipar em sequência, clique no cadeado ao lado da busca.</li>
-                                    <li>Campanhas e brindes ativos são validados automaticamente conforme o valor e os produtos adicionados à sacola.</li>
-                                </ul>
+                                <div className="border-t border-brand-border dark:border-dark-border pt-4">
+                                    <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-3 uppercase tracking-wider">Dicas do PDV</h4>
+                                    <ul className="space-y-2 text-sm text-brand-inactive-text dark:text-dark-body list-disc pl-4">
+                                        <li>Use <span className="font-semibold text-brand-dark dark:text-dark-heading">F2</span> a qualquer momento para voltar o cursor ao campo de pesquisa de produtos.</li>
+                                        <li>Conecte um leitor de código de barras físico. Se precisar travar o foco no leitor para bipar em sequência, clique no cadeado ao lado da busca.</li>
+                                        <li>Campanhas e brindes ativos são validados automaticamente conforme o valor e os produtos adicionados à sacola.</li>
+                                    </ul>
+                                </div>
                             </div>
-                        </div>
-                    </DefaultModal>
+                        </DefaultModal>
+                    )}
                 </FadeIn>
             )}
         </AnimatePresence>

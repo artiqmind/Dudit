@@ -2,12 +2,14 @@ import React from "react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { helpCategories, getArticleBySlug, type HelpArticle } from "@/lib/help-data"
+import { getCategoryMeta } from "@/lib/help-taxonomy"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 import HelpCenterLayout from "@/components/help/HelpCenterLayout"
 import HelpContent from "@/components/help/HelpContent"
 import HelpHome from "@/components/help/HelpHome"
 import HelpTOC from "@/components/help/HelpTOC"
+import HelpCategoryPage from "@/components/help/HelpCategoryPage"
 
 export const revalidate = 86400 // Cache 24h
 
@@ -108,7 +110,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     if (category) {
         const title = `${category.title} - Tutoriais e Ajuda`
-        const description = `Confira todos os guias e tutoriais da categoria ${category.title} na Dudit.`
+        const description = getCategoryMeta(category.id).description
         const canonical = `https://dudit.com.br/ajuda/${category.id}`
 
         return {
@@ -156,27 +158,30 @@ export default async function HelpCenterPage({ params }: Props) {
     const { slug = [] } = await params
 
     const isHome = slug.length === 0
-    const articleSlug = slug.length > 0 ? slug[slug.length - 1] : undefined
-    const categorySlug = slug.length > 1 ? slug[0] : (slug.length === 1 ? slug[0] : undefined)
+
+    // Categoria quando o primeiro segmento bate com um id de categoria.
+    const categoryData = slug.length > 0 ? helpCategories.find(c => c.id === slug[0]) ?? null : null
 
     let article: HelpArticle | null = null
-    if (articleSlug && articleSlug !== categorySlug) {
-        article = getArticleBySlug(articleSlug) || null
-    } else if (slug.length === 1) {
-        // Category page or direct article slug
-        article = getArticleBySlug(slug[0]) || null
+    let showCategoryPage = false
+
+    if (!isHome) {
+        if (slug.length === 1) {
+            if (categoryData) {
+                // /ajuda/[categoria] -> página de categoria
+                showCategoryPage = true
+            } else {
+                // Compatibilidade: link direto para artigo (/ajuda/[artigo])
+                article = getArticleBySlug(slug[0]) || null
+            }
+        } else {
+            // /ajuda/[categoria]/[artigo]
+            article = getArticleBySlug(slug[slug.length - 1]) || null
+        }
     }
 
-    // Category only route (/ajuda/vendas -> redirect to first article or show category list)
-    const categoryData = categorySlug ? helpCategories.find(c => c.id === categorySlug) : null
-
-    if (!isHome && !article && !categoryData) {
+    if (!isHome && !article && !showCategoryPage) {
         notFound()
-    }
-
-    // If category route without specific article, use first article in category
-    if (!isHome && !article && categoryData && categoryData.articles.length > 0) {
-        article = categoryData.articles[0]
     }
 
     // Build Structured Data (JSON-LD)
@@ -200,6 +205,40 @@ export default async function HelpCenterPage({ params }: Props) {
             name: "Central de Ajuda e Tutoriais Dudit",
             description: "Guias passo a passo para gerenciar seu negócio, catálogo, PDV e vendas locais.",
             url: "https://dudit.com.br/ajuda",
+            publisher: {
+                "@type": "Organization",
+                name: "Dudit",
+                url: "https://dudit.com.br",
+                logo: absoluteAsset("/images/Logo.png"),
+            },
+        })
+    } else if (showCategoryPage && categoryData) {
+        const meta = getCategoryMeta(categoryData.id)
+        const categoryUrl = `https://dudit.com.br/ajuda/${categoryData.id}`
+
+        // BreadcrumbList
+        jsonLdElements.push({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: "https://dudit.com.br" },
+                { "@type": "ListItem", position: 2, name: "Central de Ajuda", item: "https://dudit.com.br/ajuda" },
+                { "@type": "ListItem", position: 3, name: categoryData.title, item: categoryUrl },
+            ],
+        })
+
+        // CollectionPage da categoria
+        jsonLdElements.push({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: `${categoryData.title} - Central de Ajuda Dudit`,
+            description: meta.description,
+            url: categoryUrl,
+            hasPart: categoryData.articles.map(art => ({
+                "@type": "TechArticle",
+                headline: art.title,
+                url: `https://dudit.com.br/ajuda/${categoryData.id}/${art.slug}`,
+            })),
             publisher: {
                 "@type": "Organization",
                 name: "Dudit",
@@ -278,6 +317,8 @@ export default async function HelpCenterPage({ params }: Props) {
             >
                 {isHome ? (
                     <HelpHome />
+                ) : showCategoryPage && categoryData ? (
+                    <HelpCategoryPage category={categoryData} />
                 ) : (
                     article && <HelpContent article={article} />
                 )}

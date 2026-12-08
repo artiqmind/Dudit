@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache"
 import { SupabaseClient } from "@supabase/supabase-js"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { scopeQueryToStores } from "@/lib/data/store-scope"
@@ -21,6 +22,22 @@ export interface SubscriptionReportData {
 }
 
 export async function getSubscriptionReportData(
+  partnerId: string,
+  period: "daily" | "weekly" | "monthly" | "yearly" = "monthly",
+  storeId = ""
+): Promise<SubscriptionReportData> {
+  const fn = unstable_cache(
+    () => _getSubscriptionReportDataUncached(partnerId, period, storeId),
+    [`report-assinaturas-${partnerId}-${period}-${storeId || "all"}`],
+    {
+      revalidate: 120,
+      tags: [`report-assinaturas:${partnerId}:${period}`, `partner:${partnerId}`],
+    }
+  )
+  return fn()
+}
+
+async function _getSubscriptionReportDataUncached(
   partnerId: string,
   period: "daily" | "weekly" | "monthly" | "yearly" = "monthly",
   storeId = ""

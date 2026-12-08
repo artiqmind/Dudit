@@ -19,8 +19,8 @@ import {
 } from "@/lib/data/reports"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getAllUserStoreAccess } from "@/lib/auth/partner-context"
-import { requireMinimumPlan } from "@/lib/auth/authorization"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { can } from "@/lib/permissions/can"
 import type { RbacUserLike } from "@/lib/permissions/rbac-types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
@@ -36,16 +36,13 @@ export default async function ERPReportsPage(props: {
   if (!context) return <AccessDenied />
 
   const partnerId = context.partnerId
-  try {
-    await requireMinimumPlan(partnerId, "crescer")
-  } catch {
-    return <AccessDenied />
-  }
-
   const [plan, storeAccess] = await Promise.all([
     getPartnerPlan(partnerId),
     getAllUserStoreAccess(),
   ])
+  if (!hasMinimumPlan(plan.slug, "crescer")) {
+    return <AccessDenied />
+  }
   const stores = storeAccess
     .filter((store) => store.partnerId === partnerId)
     .map((store) => ({ id: store.storeId, name: store.storeName }))

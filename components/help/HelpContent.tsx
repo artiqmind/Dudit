@@ -2,12 +2,28 @@
 
 import React, { useState } from "react"
 import { HelpArticle, helpCategories } from "@/lib/help-data"
-import { ChevronRightIcon, CopyIcon, CheckCircleIcon } from "@/lib/icons"
-import { Badge, InfoCard, Button } from "@/components/reusable"
+import { ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckCircleIcon, FileIcon, TextFirstlineRightIcon } from "@/lib/icons"
+import { Badge, InfoCard, Button, ListItem } from "@/components/reusable"
+import HelpFeedback from "@/components/help/HelpFeedback"
 import Link from "next/link"
 
 const linkClass =
     "text-brand-green font-semibold underline underline-offset-2 hover:opacity-80 break-words"
+
+const slugifyHeading = (text: string) =>
+    text.toLowerCase().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-")
+
+/** Extrai os títulos de nível 2/3 para o índice "Nesta página" do mobile. */
+function extractHeadings(content: string) {
+    return content
+        .split(/\r?\n/)
+        .filter(line => line.startsWith("## ") || line.startsWith("### "))
+        .map(line => {
+            const level = line.startsWith("### ") ? 3 : 2
+            const text = line.replace(/^#{2,3} /, "").trim()
+            return { id: slugifyHeading(text), text, level }
+        })
+}
 
 /** Converte negrito, itálico, código e links em elementos clicáveis. */
 function parseInline(text: string): React.ReactNode {
@@ -122,6 +138,11 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
     const categoryData = helpCategories.find(c => c.id === article.category)
     const catIcon = categoryData?.icon || "📁"
     const catTitle = categoryData?.title || article.category.replace(/-/g, " ")
+
+    const headings = extractHeadings(article.content)
+    const relatedArticles = categoryData
+        ? categoryData.articles.filter(a => a.id !== article.id).slice(0, 4)
+        : []
 
     const renderMarkdown = (content: string) => {
         const lines = content.split(/\r?\n/)
@@ -393,10 +414,37 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                 )}
             </header>
 
+            {/* Índice "Nesta página" para mobile/tablet */}
+            {headings.length > 0 && (
+                <details className="xl:hidden mb-8 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/20 overflow-hidden group">
+                    <summary className="flex items-center gap-2 cursor-pointer select-none px-4 py-3 text-sm font-bold text-brand-dark dark:text-dark-heading">
+                        <TextFirstlineRightIcon className="h-4 w-4 text-brand-green" />
+                        Nesta página
+                        <ChevronDownIcon size={14} className="ml-auto transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ul className="px-2 pb-3 pt-1 space-y-0.5">
+                        {headings.map(heading => (
+                            <li key={heading.id}>
+                                <a
+                                    href={`#${heading.id}`}
+                                    style={{ paddingLeft: heading.level === 3 ? "1.5rem" : "0.75rem" }}
+                                    className="block rounded-lg px-3 py-1.5 text-[13px] text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/40 hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                >
+                                    {heading.text}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            )}
+
             {/* Content Area */}
             <article className="prose prose-slate dark:prose-invert max-w-none">
                 {renderMarkdown(article.content)}
             </article>
+
+            {/* Feedback inline (visível também no mobile) */}
+            <HelpFeedback article={article} variant="inline" />
 
             {/* Bloco de Conversão & Links Internos para Lojistas */}
             <div className="my-14 p-6 sm:p-8 rounded-2xl bg-brand-gray/60 dark:bg-dark-border/30 border border-brand-border dark:border-dark-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -417,6 +465,35 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                     </Button>
                 </div>
             </div>
+
+            {/* Artigos relacionados */}
+            {relatedArticles.length > 0 && (
+                <section className="mt-14 pt-10 border-t border-brand-border dark:border-dark-border">
+                    <div className="flex items-center gap-2 mb-6">
+                        <TextFirstlineRightIcon className="h-4 w-4 text-brand-green" />
+                        <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading">
+                            Artigos relacionados
+                        </h2>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {relatedArticles.map(related => (
+                            <Link
+                                key={related.id}
+                                href={`/ajuda/${related.category}/${related.slug}`}
+                                className="block h-full"
+                            >
+                                <ListItem
+                                    icon={<FileIcon className="text-brand-green" />}
+                                    title={related.title}
+                                    description={related.description}
+                                    className="px-4 py-3 h-full"
+                                    showChevron
+                                />
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+            )}
 
             {/* Footer Navigation */}
             <div className="mt-14 pt-10 border-t border-brand-border dark:border-dark-border flex justify-between items-center gap-4">

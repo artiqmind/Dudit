@@ -42,6 +42,7 @@ export default async function OrdersPageServer() {
           initialNextCursor={page.nextCursor}
           initialHasMore={page.hasMore}
           partnerId={partnerId}
+          initialStoreId={storeId || undefined}
         />
       </FadeIn>
     </>

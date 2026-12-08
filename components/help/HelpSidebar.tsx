@@ -18,43 +18,35 @@ interface CategoryGroup {
 
 const categoryGroups: CategoryGroup[] = [
     {
+        id: "comece-aqui",
+        title: "Comece aqui",
+        icon: "🚀",
+        categories: helpCategories.filter(cat =>
+            ["boas-vindas", "login-registro", "planos"].includes(cat.id)
+        )
+    },
+    {
+        id: "operacao",
+        title: "Operação da loja",
+        icon: "🛒",
+        categories: helpCategories.filter(cat =>
+            ["vendas", "produtos-estoque", "vitrine-online", "servicos", "clientes", "entregas"].includes(cat.id)
+        )
+    },
+    {
         id: "gestao",
-        title: "Gestão",
+        title: "Gestão e crescimento",
         icon: "📊",
         categories: helpCategories.filter(cat =>
-            ["vendas", "produtos-estoque", "servicos", "financeiro", "clientes", "marketing", "assinaturas", "desempenho", "configuracoes", "integracoes"].includes(cat.id)
-        )
-    },
-    {
-        id: "vitrine-online",
-        title: "Vitrine Online",
-        icon: "🛍️",
-        categories: helpCategories.filter(cat =>
-            ["vitrine-online"].includes(cat.id)
-        )
-    },
-    {
-        id: "portal-entregador",
-        title: "Portal do Entregador",
-        icon: "🚚",
-        categories: helpCategories.filter(cat =>
-            ["entregas"].includes(cat.id)
+            ["financeiro", "marketing", "desempenho", "assinaturas", "configuracoes", "integracoes"].includes(cat.id)
         )
     },
     {
         id: "comprando",
         title: "Comprando na Dudit",
-        icon: "🛒",
+        icon: "🏬",
         categories: helpCategories.filter(cat =>
             ["marketplace"].includes(cat.id)
-        )
-    },
-    {
-        id: "geral",
-        title: "Geral",
-        icon: "ℹ️",
-        categories: helpCategories.filter(cat =>
-            ["boas-vindas", "login-registro", "planos"].includes(cat.id)
         )
     }
 ]

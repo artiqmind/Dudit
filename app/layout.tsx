@@ -130,6 +130,23 @@ export default async function RootLayout({
 }) {
     const h = await headers()
     const isPublicPage = h.get("x-dudit-public-page") === "1"
+    const pathname = h.get("x-pathname") || ""
+    const isNoAdRoute = [
+        "/erp",
+        "/ddt-admin",
+        "/checkout",
+        "/sacola",
+        "/auth",
+        "/entregadores",
+        "/print",
+        "/select-erp",
+        "/pedidos",
+        "/perfil",
+        "/assinaturas",
+        "/favoritos",
+        "/colecoes",
+        "/banned",
+    ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
     // Skip the server-side auth round-trip on public pages (institucional, ajuda,
     // auth, manutencao). The client-side SupabaseProvider will fetch the user
     // lazily if needed, saving ~50-150ms on these routes.
@@ -200,11 +217,13 @@ export default async function RootLayout({
                     </PostHogProvider>
                 </ThemeProvider>
 
-                <script
-                    async
-                    src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8357337871781593"
-                    crossOrigin="anonymous"
-                />
+                {!isNoAdRoute && (
+                    <script
+                        async
+                        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8357337871781593"
+                        crossOrigin="anonymous"
+                    />
+                )}
             </body>
         </html>
     )
