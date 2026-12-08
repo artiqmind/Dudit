@@ -12,34 +12,30 @@ import {
     GlobeIcon,
 } from '@/lib/icons';
 import { Button } from '@/components/reusable/Button';
-import { GridLines, SectionHeader, Navbar, Footer, FaqSection, CTA } from '@/components/InstitucionalShared';
+import { GridLines, SectionHeader, Navbar, Footer, FaqSection, CTA, CompactBanner } from '@/components/InstitucionalShared';
 import { VENDER_FAQ } from '@/lib/constants/institutional-faq';
 import { trackEvent, getAcquisitionContext } from '@/lib/analytics';
 
 const pains = [
     {
-        number: "01",
         title: "Você vende, e a comissão não leva seu lucro",
         description:
             "Nos marketplaces grandes, taxa fixa e percentual apertam sua margem ou te obrigam a subir o preço. Na Dudit é 0% de comissão — o valor do produto fica inteiro com você.",
         icon: MoneyBagIcon,
     },
     {
-        number: "02",
         title: "Sem depender só do algoritmo do Instagram",
         description:
             "Postar todo dia e quase ninguém ver cansa. Aqui você ganha um catálogo limpo pra bio e ainda aparece nas buscas pra quem já está procurando o que você vende.",
         icon: InstagramIcon,
     },
     {
-        number: "03",
         title: "Já usa outro sistema? Continua nele",
         description:
             "Não precisa trocar de ERP nem mudar sua rotina. Use a Dudit apenas como vitrine pra atrair vendas — e se usa Tiny ou Bling, ainda dá pra conectar.",
         icon: StoreManagementIcon,
     },
     {
-        number: "04",
         title: "Marketplace local e nacional, do seu jeito",
         description:
             "Venda perto de casa com retirada ou delivery/entrega na sua cidade, ou despache pelos Correios e transportadoras pro Brasil inteiro. Você ativa só o que fizer sentido.",
@@ -65,6 +61,39 @@ const channels = [
     },
 ];
 
+const marginCards = [
+    {
+        channel: "Marketplace",
+        badge: "-12% + R$ 4 fixo",
+        price: "R$ 100",
+        oldPrice: null as string | null,
+        profit: "R$ 24",
+        diff: null as string | null,
+        isNegative: true,
+        elevated: false,
+    },
+    {
+        channel: "Dudit",
+        badge: "0% de comissão",
+        price: "R$ 100",
+        oldPrice: null as string | null,
+        profit: "R$ 40",
+        diff: "+R$ 16",
+        isNegative: false,
+        elevated: true,
+    },
+    {
+        channel: "Dudit",
+        badge: "R$ 10 mais barato",
+        price: "R$ 90",
+        oldPrice: "R$ 100",
+        profit: "R$ 30",
+        diff: "+R$ 6",
+        isNegative: false,
+        elevated: false,
+    },
+];
+
 export default function InstitucionalVenderPage() {
     const [openIndex, setOpenIndex] = useState<number | null>(0);
 
@@ -81,12 +110,6 @@ export default function InstitucionalVenderPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6 }}
                         >
-                            <nav aria-label="Você está aqui" className="mb-6 text-sm text-brand-inactive-text">
-                                <Link href="/" className="hover:text-brand-green">Início</Link>
-                                <span aria-hidden="true" className="px-2">/</span>
-                                <span aria-current="page" className="text-brand-dark dark:text-dark-heading">Anunciar na Dudit</span>
-                            </nav>
-
                             <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
                                 Marketplace Dudit · 0% de comissão
                             </span>
@@ -155,7 +178,7 @@ export default function InstitucionalVenderPage() {
                 </section>
 
                 {/* Dores e soluções */}
-                <section className="relative border-t border-brand-border bg-brand-gray py-24 dark:border-dark-border dark:bg-dark-background">
+                <section className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
                     <GridLines />
                     <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
                         <SectionHeader
@@ -163,24 +186,21 @@ export default function InstitucionalVenderPage() {
                             title="Mais um canal pra vender, sem dor de cabeça"
                         />
                         <div className="grid gap-6 md:grid-cols-2">
-                            {pains.map(({ number, title, description, icon: Icon }, idx) => (
-                                <motion.article
-                                    key={number}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: idx * 0.08 }}
-                                    viewport={{ once: true }}
-                                    className="flex flex-col rounded-xl border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface md:p-8"
+                            {pains.map(({ title, description, icon: Icon }) => (
+                                <article
+                                    key={title}
+                                    className="flex flex-col rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
                                 >
-                                    <div className="mb-6 flex items-center justify-between">
-                                        <span className="text-sm font-bold tracking-widest text-brand-green">{number}</span>
-                                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green">
-                                            <Icon className="h-5 w-5" />
-                                        </span>
+                                    <div className="mb-4 flex items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                            <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                                        </div>
+                                        <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                                            {title}
+                                        </h3>
                                     </div>
-                                    <h3 className="mb-3 text-xl font-bold text-brand-dark dark:text-dark-heading">{title}</h3>
                                     <p className="text-sm leading-relaxed text-brand-inactive-text">{description}</p>
-                                </motion.article>
+                                </article>
                             ))}
                         </div>
                     </div>
@@ -269,7 +289,7 @@ export default function InstitucionalVenderPage() {
                 <section className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
                     <GridLines />
                     <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
-                        <div className="flex min-h-[560px] flex-col overflow-hidden rounded-3xl lg:flex-row">
+                        <div className="flex min-h-[540px] flex-col overflow-hidden rounded-3xl lg:flex-row">
                             <div className="relative z-10 flex flex-1 flex-col justify-center bg-brand-dark p-10 lg:p-16">
                                 <div className="relative z-10 text-white">
                                     <span className="mb-4 block text-xs font-bold uppercase tracking-widest text-brand-green">
@@ -306,21 +326,71 @@ export default function InstitucionalVenderPage() {
                                 </div>
                             </div>
 
-                            <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-brand-green p-6 sm:p-10 lg:p-12">
+                            <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-brand-green p-6 sm:p-10 lg:p-12">
                                 <div className="relative z-10 mx-auto w-full max-w-xl">
-                                    <div className="mb-6 text-center">
+                                    <div className="mb-8 text-center">
                                         <h3 className="text-xl font-black leading-tight tracking-tight text-brand-dark sm:text-[22px]">
                                             Mesma peça. <span className="text-brand-dark/55">Margens diferentes.</span>
                                         </h3>
                                         <span className="mx-auto mt-2 block h-0.5 w-10 rounded-full bg-brand-dark/25" />
                                     </div>
 
-                                    <img
-                                        src="/images/landing/Marketplace-Comparision-Cards.png"
-                                        alt="Comparação de margens: Marketplace tradicional vs Dudit"
-                                        className="mx-auto w-full max-w-[720px] object-contain"
-                                        loading="lazy"
-                                    />
+                                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:items-end">
+                                        {marginCards.map((card, idx) => (
+                                            <div
+                                                key={idx}
+                                                className={`rounded-2xl bg-white p-3 text-brand-dark ${card.elevated ? "sm:-translate-y-3" : ""}`}
+                                            >
+                                                <div className="relative mb-3 overflow-hidden rounded-xl bg-[#f3f5f9] aspect-[4/3]">
+                                                    <img
+                                                        src="/images/landing/tenis-air.jpg"
+                                                        alt="Tênis Air Zoom Ultra"
+                                                        className="h-full w-full object-cover"
+                                                        loading="lazy"
+                                                    />
+                                                    <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-dark">
+                                                        {card.channel}
+                                                    </span>
+                                                    <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                                                        {card.badge}
+                                                    </span>
+                                                </div>
+
+                                                <div className="px-0.5">
+                                                    <div className="text-[11px] text-brand-inactive-text">Tênis unissex</div>
+                                                    <div className="text-sm font-bold text-brand-dark">Air Zoom Ultra</div>
+                                                    <div className="mt-1 flex items-baseline gap-1.5">
+                                                        <span className="text-lg font-extrabold text-brand-dark">{card.price}</span>
+                                                        {card.oldPrice && (
+                                                            <span className="text-xs text-brand-inactive-text line-through">{card.oldPrice}</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div
+                                                    className={`mt-3 flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs ${
+                                                        card.isNegative
+                                                            ? "bg-brand-red-secondary text-brand-red-dark"
+                                                            : "bg-brand-green-secondary text-brand-dark"
+                                                    }`}
+                                                >
+                                                    <span className="font-medium opacity-80">Lucro</span>
+                                                    <div className="flex items-center gap-1">
+                                                        <span className="font-bold">{card.profit}</span>
+                                                        {card.diff && (
+                                                            <span className="rounded-full bg-brand-green px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                                                {card.diff}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <p className="mt-4 text-center text-[11px] font-medium text-brand-dark/70">
+                                        Exemplo considerando custo de R$ 60 por peça.
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -328,43 +398,12 @@ export default function InstitucionalVenderPage() {
                 </section>
 
                 {/* Ponte discreta pro Sistema */}
-                <section className="border-t border-brand-border bg-brand-gray py-16 dark:border-dark-border dark:bg-dark-background">
-                    <div className="mx-auto w-full max-w-[1400px] px-4">
-                        <div className="flex flex-col items-center justify-between gap-8 rounded-2xl border border-brand-border bg-white p-8 dark:border-dark-border dark:bg-dark-surface lg:flex-row">
-                            <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
-                                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-[#eaf7f0] p-2 dark:bg-dark-border/40">
-                                    <img
-                                        src="/images/mascots/Gestao.png"
-                                        alt="Sistema de Gestão Dudit"
-                                        className="h-full w-full object-contain"
-                                        loading="lazy"
-                                    />
-                                </div>
-                                <div className="max-w-2xl">
-                                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
-                                        Só se você quiser
-                                    </span>
-                                    <h2 className="mb-2 text-2xl font-bold text-brand-dark dark:text-dark-heading">
-                                        Precisa também de um sistema pra organizar o negócio?
-                                    </h2>
-                                    <p className="text-sm leading-relaxed text-brand-inactive-text md:text-base">
-                                        Pra anunciar aqui você não precisa de nada disso. Mas se um dia quiser organizar caixa, estoque, agenda, orçamentos ou ordem de serviço, a Dudit também tem o Sistema de Gestão pronto pra lojas e prestadores de serviço.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <Button asChild variant="outline" className="shrink-0">
-                                <Link
-                                    href="/institucional/sistema"
-                                    prefetch={false}
-                                    onClick={() => trackEvent("cta_clicked", { source: "vender_system_bridge", target: "sistema", ...getAcquisitionContext() })}
-                                >
-                                    Conhecer o Sistema <ArrowRightIcon className="h-4 w-4" />
-                                </Link>
-                            </Button>
-                        </div>
-                    </div>
-                </section>
+                <CompactBanner
+                    text="Precisa também de um sistema pra organizar caixa, estoque ou agenda?"
+                    buttonLabel="Conhecer o Sistema"
+                    href="/institucional/sistema"
+                    onClick={() => trackEvent("cta_clicked", { source: "vender_system_bridge", target: "sistema", ...getAcquisitionContext() })}
+                />
 
                 <FaqSection
                     title="Dúvidas sobre anunciar na Dudit"

@@ -252,6 +252,34 @@ export const Footer = ({ onNavigate: _onNavigate }: { onNavigate?: (page: string
     <MarketplaceFooter showOnMobile />
 );
 
+interface CompactBannerProps {
+    text: string;
+    buttonLabel: string;
+    href: string;
+    onClick?: () => void;
+}
+
+export const CompactBanner = ({ text, buttonLabel, href, onClick }: CompactBannerProps) => (
+    <section className="py-10 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
+        <div className="max-w-[1400px] mx-auto px-4 relative z-10">
+            <div className="relative bg-brand-dark rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden">
+                <div className="absolute inset-0 opacity-10 pointer-events-none select-none" aria-hidden="true">
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border border-white rounded-full" />
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] border border-white rounded-full" />
+                </div>
+                <p className="text-base md:text-lg font-bold text-white text-center sm:text-left relative z-10 leading-snug">
+                    {text}
+                </p>
+                <Button asChild className="h-10 shrink-0 relative z-10">
+                    <Link href={href} prefetch={false} onClick={onClick}>
+                        {buttonLabel}
+                    </Link>
+                </Button>
+            </div>
+        </div>
+    </section>
+);
+
 interface CTAProps {
     onNavigate?: (page: string) => void;
     title?: string;

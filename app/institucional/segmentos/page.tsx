@@ -13,13 +13,12 @@ import {
     BriefcaseIcon,
 } from '@/lib/icons';
 import { Button } from '@/components/reusable/Button';
-import { GridLines, SectionHeader, CTA, Navbar, Footer, FaqSection } from '@/components/InstitucionalShared';
+import { GridLines, SectionHeader, CTA, Navbar, Footer, FaqSection, CompactBanner } from '@/components/InstitucionalShared';
 import { SEGMENTOS_FAQ } from '@/lib/constants/institutional-faq';
 import { trackEvent, getAcquisitionContext } from '@/lib/analytics';
 
 const segments = [
     {
-        number: "01",
         icon: ShoppingBagIcon,
         title: "Lojas de Roupas e Calçados",
         description: "Controle grade de cores e tamanhos, imprima etiquetas com código de barras, passe vendas no celular e venda online com o mesmo estoque.",
@@ -27,7 +26,6 @@ const segments = [
         href: "/segmentos/lojas-de-roupas-e-calcados",
     },
     {
-        number: "02",
         icon: ClockIcon,
         title: "Salões de Beleza e Barbearias",
         description: "Agenda online 24h pro cliente marcar sozinho, venda de produtos no balcão e controle de comissões da equipe.",
@@ -35,7 +33,6 @@ const segments = [
         href: "/segmentos/saloes-e-barbearias",
     },
     {
-        number: "03",
         icon: SettingsIcon,
         title: "Oficinas Mecânicas e Auto Centers",
         description: "Envie orçamentos pra aprovação no WhatsApp, abra ordens de serviço (OS) com fotos e controle peças no estoque.",
@@ -43,7 +40,6 @@ const segments = [
         href: "/segmentos/oficinas-e-tecnicos",
     },
     {
-        number: "04",
         icon: FileVerifiedIcon,
         title: "Assistência Técnica e Celulares",
         description: "Ficha de entrada com fotos do aparelho, aprovação pelo WhatsApp, baixa automática de peças e histórico de garantia.",
@@ -51,7 +47,6 @@ const segments = [
         href: "/segmentos/assistencia-tecnica-celulares",
     },
     {
-        number: "05",
         icon: StoreIcon,
         title: "Confeitarias, Docerias e Marmitas",
         description: "Cardápio digital na bio com sabores, tamanhos e adicionais — o pedido chega pronto no WhatsApp sem pagar comissão.",
@@ -59,7 +54,6 @@ const segments = [
         href: "/segmentos/confeitarias-e-alimentacao",
     },
     {
-        number: "06",
         icon: BriefcaseIcon,
         title: "Autônomos e Prestadores de Serviços",
         description: "Vitrine do seu trabalho, orçamentos em PDF enviados pelo WhatsApp e agenda de atendimentos organizada no celular.",
@@ -81,14 +75,6 @@ export default function SegmentsPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6 }}
                         >
-                            <nav aria-label="Você está aqui" className="mb-6 text-sm text-brand-inactive-text">
-                                <Link href="/" className="hover:text-brand-green">Início</Link>
-                                <span aria-hidden="true" className="px-2">/</span>
-                                <Link href="/institucional/sistema" className="hover:text-brand-green">Sistema de Gestão</Link>
-                                <span aria-hidden="true" className="px-2">/</span>
-                                <span aria-current="page" className="text-brand-dark dark:text-dark-heading">Segmentos</span>
-                            </nav>
-
                             <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
                                 Soluções por segmento
                             </span>
@@ -140,7 +126,7 @@ export default function SegmentsPage() {
                     </div>
                 </section>
 
-                <section className="relative border-t border-brand-border bg-brand-gray py-24 dark:border-dark-border dark:bg-dark-background">
+                <section className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
                     <GridLines />
                     <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
                         <SectionHeader
@@ -149,24 +135,23 @@ export default function SegmentsPage() {
                         />
 
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            {segments.map(({ number, icon: Icon, title, description, type, href }) => (
+                            {segments.map(({ icon: Icon, title, description, type, href }) => (
                                 <Link
                                     key={href}
                                     href={href}
                                     prefetch={false}
                                     onClick={() => trackEvent("cta_clicked", { source: "segmentos_card", target: "segment", segment: type, ...getAcquisitionContext() })}
-                                    className="group flex h-full flex-col justify-between rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface md:p-8"
+                                    className="group flex h-full flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
                                 >
                                     <div>
-                                        <div className="mb-6 flex items-center justify-between">
-                                            <span className="text-sm font-bold tracking-widest text-brand-green">{number}</span>
-                                            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green">
-                                                <Icon className="h-5 w-5" />
-                                            </span>
+                                        <div className="mb-4 flex items-center gap-3">
+                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                                <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                                            </div>
+                                            <h3 className="text-lg font-bold leading-tight text-brand-dark transition-colors group-hover:text-brand-green dark:text-dark-heading">
+                                                {title}
+                                            </h3>
                                         </div>
-                                        <h3 className="mb-2 text-xl font-bold text-brand-dark transition-colors group-hover:text-brand-green dark:text-dark-heading">
-                                            {title}
-                                        </h3>
                                         <p className="mb-6 text-sm leading-relaxed text-brand-inactive-text">
                                             {description}
                                         </p>
@@ -177,24 +162,14 @@ export default function SegmentsPage() {
                                 </Link>
                             ))}
                         </div>
-
-                        <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface md:flex-row md:items-center md:p-8">
-                            <div>
-                                <h3 className="mb-1 text-lg font-bold text-brand-dark dark:text-dark-heading">
-                                    Seu ramo não está na lista — ou você só quer anunciar?
-                                </h3>
-                                <p className="text-sm text-brand-inactive-text">
-                                    A Dudit funciona pra qualquer loja ou prestador de serviço. Você pode criar sua vitrine e anunciar na cidade e pro Brasil com 0% de comissão.
-                                </p>
-                            </div>
-                            <Button asChild variant="outline" className="shrink-0">
-                                <Link href="/institucional/vender" prefetch={false}>
-                                    Anunciar na Dudit <ArrowRightIcon className="h-4 w-4" />
-                                </Link>
-                            </Button>
-                        </div>
                     </div>
                 </section>
+
+                <CompactBanner
+                    text="Seu ramo não está na lista — ou você só quer anunciar?"
+                    buttonLabel="Anunciar na Dudit"
+                    href="/institucional/vender"
+                />
 
                 <FaqSection
                     title="Dúvidas sobre segmentos"
