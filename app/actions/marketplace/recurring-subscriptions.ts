@@ -26,37 +26,82 @@ function isCustomerOwner(
 }
 
 
+const MARKETPLACE_PLANS_LIST_TTL_MS = 30_000
+const MARKETPLACE_PLAN_DETAIL_TTL_MS = 15_000
+const MARKETPLACE_PLANS_CACHE_MAX = 300
+const marketplacePlansListCache = new Map<string, { value: { success: true; data: any[] }; expiresAt: number }>()
+const marketplacePlansListInFlight = new Map<string, Promise<{ success: boolean; data?: any[]; error?: string }>>()
+const marketplacePlanDetailCache = new Map<string, { value: any; expiresAt: number }>()
+const marketplacePlanDetailInFlight = new Map<string, Promise<any>>()
+
+function prunePlanCache(cacheMap: Map<string, { expiresAt: number }>) {
+  if (cacheMap.size < MARKETPLACE_PLANS_CACHE_MAX) return
+  const now = Date.now()
+  for (const [k, entry] of cacheMap.entries()) {
+    if (entry.expiresAt <= now) cacheMap.delete(k)
+  }
+  while (cacheMap.size >= MARKETPLACE_PLANS_CACHE_MAX) {
+    const oldest = cacheMap.keys().next().value
+    if (!oldest) break
+    cacheMap.delete(oldest)
+  }
+}
+
 export async function listMarketplaceRecurringPlansAction(partnerId: string) {
-  try {
-    const admin = getAdminClient()
-    const { data, error } = await admin
-      .from("recurring_plans")
-      .select(`
-        *,
-        recurring_plan_items(
-          id, item_type, product_id, variant_id, service_id, quantity, unit_price,
-          products:product_id(id, short_id, name, price, images),
-          services:service_id(id, short_id, name, price, duration_minutes)
-        )
-      `)
-      .eq("partner_id", partnerId)
-      .eq("status", "active")
-      .eq("show_in_marketplace", true)
-      .order("marketplace_score", { ascending: false, nullsFirst: false })
-      .order("name")
+  const cached = marketplacePlansListCache.get(partnerId)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value
+  }
+  const existing = marketplacePlansListInFlight.get(partnerId)
+  if (existing) return existing
 
-    if (error) throw error
+  const pending = (async () => {
+    try {
+      const admin = getAdminClient()
+      const { data, error } = await admin
+        .from("recurring_plans")
+        .select(`
+          *,
+          recurring_plan_items(
+            id, item_type, product_id, variant_id, service_id, quantity, unit_price,
+            products:product_id(id, short_id, name, price, images),
+            services:service_id(id, short_id, name, price, duration_minutes)
+          )
+        `)
+        .eq("partner_id", partnerId)
+        .eq("status", "active")
+        .eq("show_in_marketplace", true)
+        .order("marketplace_score", { ascending: false, nullsFirst: false })
+        .order("name")
 
-    return {
-      success: true,
-      data: (data || []).map((row: any) => ({
-        ...mapPlanRow(row as Record<string, unknown>),
-        frequencyLabel: getRecurringFrequencyLabel(row.frequency_type, row.frequency_interval),
-        items: row.recurring_plan_items || [],
-      })),
+      if (error) throw error
+
+      const result = {
+        success: true as const,
+        data: (data || []).map((row: any) => ({
+          ...mapPlanRow(row as Record<string, unknown>),
+          frequencyLabel: getRecurringFrequencyLabel(row.frequency_type, row.frequency_interval),
+          items: row.recurring_plan_items || [],
+        })),
+      }
+      prunePlanCache(marketplacePlansListCache)
+      marketplacePlansListCache.set(partnerId, {
+        value: result,
+        expiresAt: Date.now() + MARKETPLACE_PLANS_LIST_TTL_MS,
+      })
+      return result
+    } catch (e: unknown) {
+      return { success: false, error: e instanceof Error ? e.message : "Erro ao carregar planos" }
     }
-  } catch (e: unknown) {
-    return { success: false, error: e instanceof Error ? e.message : "Erro ao carregar planos" }
+  })()
+
+  marketplacePlansListInFlight.set(partnerId, pending)
+  try {
+    return await pending
+  } finally {
+    if (marketplacePlansListInFlight.get(partnerId) === pending) {
+      marketplacePlansListInFlight.delete(partnerId)
+    }
   }
 }
 
@@ -407,6 +452,35 @@ async function updateMySubscriptionStatus(
 }
 
 export async function getMarketplaceRecurringPlanAction(planId: string) {
+  const cached = marketplacePlanDetailCache.get(planId)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value
+  }
+  const existing = marketplacePlanDetailInFlight.get(planId)
+  if (existing) return existing
+
+  const pending = _loadMarketplaceRecurringPlan(planId).then((res) => {
+    if (res) {
+      prunePlanCache(marketplacePlanDetailCache)
+      marketplacePlanDetailCache.set(planId, {
+        value: res,
+        expiresAt: Date.now() + MARKETPLACE_PLAN_DETAIL_TTL_MS,
+      })
+    }
+    return res
+  })
+
+  marketplacePlanDetailInFlight.set(planId, pending)
+  try {
+    return await pending
+  } finally {
+    if (marketplacePlanDetailInFlight.get(planId) === pending) {
+      marketplacePlanDetailInFlight.delete(planId)
+    }
+  }
+}
+
+async function _loadMarketplaceRecurringPlan(planId: string) {
   try {
     const admin = getAdminClient()
     let query = admin

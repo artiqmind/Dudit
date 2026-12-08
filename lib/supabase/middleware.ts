@@ -538,6 +538,14 @@ export async function middleware(request: NextRequest) {
 
   const isPrivatePage = PRIVATE_PREFIXES.some(prefix => pathname.startsWith(prefix))
   const isPublicCacheable = !isPrivatePage && PUBLIC_CACHEABLE_PATTERNS.some(pattern => pathname.startsWith(pattern))
+  const isCanonicalCatalogDetailPage =
+    !isPrivatePage &&
+    request.method === "GET" &&
+    !isServerAction &&
+    (pathname.startsWith("/vitrine/") || /^\/[a-z0-9-]+\/[a-z0-9-]+\/(?:p|s|sub|v)\/[^/]+$/i.test(pathname)) &&
+    !request.headers.has("RSC") &&
+    !request.headers.has("Next-Router-Prefetch") &&
+    !request.cookies.getAll().some(c => c.name.startsWith("sb-") && c.name.includes("-auth-token"))
   const isExploreAnonymousCacheable =
     !isPrivatePage &&
     request.method === "GET" &&
@@ -558,6 +566,10 @@ export async function middleware(request: NextRequest) {
   } else if (isPublicCacheable) {
     response.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
     response.headers.set("CDN-Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
+  } else if (isCanonicalCatalogDetailPage) {
+    response.headers.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300")
+    response.headers.set("CDN-Cache-Control", "public, max-age=60, stale-while-revalidate=300")
+    response.headers.set("Vary", "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding")
   } else if (isExploreAnonymousCacheable) {
     response.headers.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=120")
     response.headers.set("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=120")

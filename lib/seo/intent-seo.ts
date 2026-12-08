@@ -270,9 +270,6 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   vitamina: ["farmacia"],
   suplemento: ["farmacia", "academia"],
   dentista: ["dentista", "clinica"],
-  fisioterapia: ["clinica"],
-  psicologo: ["clinica"],
-  nutricionista: ["clinica"],
   personal: ["academia"],
 
   // Outros varejos locais

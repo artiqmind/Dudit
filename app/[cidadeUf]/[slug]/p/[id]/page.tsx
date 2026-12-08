@@ -10,7 +10,7 @@ import {
 } from "@/app/actions/marketplace/products"
 import { getProductUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/authorization"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import { buildProductSeo } from "@/lib/seo/catalog-seo"
@@ -59,29 +59,22 @@ export default async function ProductDetailsPage({
 }) {
   const { id, slug: currentSlug, cidadeUf: currentCidadeUf } = await params
 
-  // Parallelize product + user session data fetch
-  const [user, product] = await Promise.all([
-    getCurrentUser(),
-    getMarketplaceProduct(id),
-  ])
+  // Start user session chain in parallel with product lookup (no sequential waterfall)
+  const userSessionPromise = getCurrentUser()
+    .then(async (u) => {
+      if (!u) return { user: null, sessionData: null }
+      const sessionData = await getMarketplaceHomeSessionData(u.id)
+      return { user: u, sessionData }
+    })
+    .catch(() => ({ user: null, sessionData: null }))
+
+  const product = await getMarketplaceProduct(id)
 
   if (!product) {
     notFound()
   }
 
-  const sessionData = user ? await getUserSessionData(user.id) : null
   const storeId = product.store_id || null
-
-  const userProfile = sessionData?.profile ? {
-    full_name: sessionData.profile.full_name,
-    address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,
-    latitude: sessionData.profile.latitude,
-    longitude: sessionData.profile.longitude,
-    city: sessionData.profile.city,
-    state: sessionData.profile.state,
-    avatar_url: sessionData.profile.avatar_url || null,
-  } : null
-  const cartCount = sessionData?.cartCount || 0
 
   // --- MÁGICA DE SEO (Canonical Redirect) ---
   const correctUrl = getProductUrl(product)
@@ -97,24 +90,37 @@ export default async function ProductDetailsPage({
   }
   // ------------------------------------------
 
-
-  // 2. Fetch variants + reviews + sold count in parallel (Deduplicated but fresh)
-  const [variants, reviews, detailAds, soldCount, capabilities] = await Promise.all([
+  // 2. Fetch variants + reviews + sold count + capabilities + user session in parallel
+  const [userSession, variants, reviews, soldCount, capabilities] = await Promise.all([
+    userSessionPromise,
     getProductVariants(product.id),
     getProductReviews(product.id, storeId),
-    getSponsoredAdsForSlot("detail", {
-
-      lat: userProfile?.latitude ?? null,
-      lng: userProfile?.longitude ?? null,
-      citySlug: currentCidadeUf,
-      city: userProfile?.city ?? null,
-      state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
-    }),
     getProductSoldCount(product.id),
     product.partner_id
       ? resolveMarketplaceCapabilities(product.partner_id, { storeId: product.store_id || null })
       : Promise.resolve(null),
   ])
+
+  const user = userSession.user
+  const sessionData = userSession.sessionData
+  const userProfile = sessionData?.profile ? {
+    full_name: sessionData.profile.full_name,
+    address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,
+    latitude: sessionData.profile.latitude,
+    longitude: sessionData.profile.longitude,
+    city: sessionData.profile.city,
+    state: sessionData.profile.state,
+    avatar_url: sessionData.profile.avatar_url || null,
+  } : null
+  const cartCount = sessionData?.cartCount || 0
+
+  const detailAds = await getSponsoredAdsForSlot("detail", {
+    lat: userProfile?.latitude ?? null,
+    lng: userProfile?.longitude ?? null,
+    citySlug: currentCidadeUf,
+    city: userProfile?.city ?? null,
+    state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
+  })
   const detailAd = detailAds[0] ?? null
 
   // Lógica de Preço Mínimo para Variante

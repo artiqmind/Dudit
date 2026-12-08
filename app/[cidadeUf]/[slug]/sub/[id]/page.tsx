@@ -6,7 +6,7 @@ import { getPlanUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/authorization"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
 
@@ -88,8 +88,16 @@ export default async function PlanDetailsPage({
 }) {
     const { id, slug: currentSlug, cidadeUf: currentCidadeUf } = await params
 
-    const [user, plan] = await Promise.all([
-        getCurrentUser(),
+    const userSessionPromise = getCurrentUser()
+        .then(async (u) => {
+            if (!u) return { user: null, sessionData: null }
+            const sessionData = await getMarketplaceHomeSessionData(u.id)
+            return { user: u, sessionData }
+        })
+        .catch(() => ({ user: null, sessionData: null }))
+
+    const [userSession, plan] = await Promise.all([
+        userSessionPromise,
         getMarketplaceRecurringPlanAction(id),
     ])
 
@@ -97,7 +105,8 @@ export default async function PlanDetailsPage({
         notFound()
     }
 
-    const sessionData = user ? await getUserSessionData(user.id) : null
+    const user = userSession.user
+    const sessionData = userSession.sessionData
     const userProfile = sessionData?.profile ? {
         full_name: sessionData.profile.full_name,
         address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,

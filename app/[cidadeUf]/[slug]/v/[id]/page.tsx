@@ -6,7 +6,7 @@ import { getStoreUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/authorization"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import {
   getCachedStoreById,
@@ -69,6 +69,14 @@ export default async function VendorPage({
   const resolvedSearchParams = await searchParams
   const initialCategory = typeof resolvedSearchParams?.categoria === "string" ? resolvedSearchParams.categoria : undefined
 
+  const userSessionPromise = getCurrentUser()
+    .then(async (u) => {
+      if (!u) return { user: null, sessionData: null }
+      const sessionData = await getMarketplaceHomeSessionData(u.id)
+      return { user: u, sessionData }
+    })
+    .catch(() => ({ user: null, sessionData: null }))
+
   const store = await getCachedStoreById(id)
 
   if (!store) {
@@ -95,8 +103,8 @@ export default async function VendorPage({
     permanentRedirect(preservedQuery ? `${canonicalUrl}?${preservedQuery}` : canonicalUrl)
   }
 
-  const [user, products, services, reviews, statsBase, plan, plansRes, activePromotions] = await Promise.all([
-    getCurrentUser(),
+  const [userSession, products, services, reviews, statsBase, plan, plansRes, activePromotions] = await Promise.all([
+    userSessionPromise,
     getCachedStoreProducts(storeId, partnerId),
     getCachedStoreServices(storeId, partnerId),
     getCachedStoreReviews(storeId),
@@ -105,7 +113,8 @@ export default async function VendorPage({
     listMarketplaceRecurringPlansAction(partnerId),
     listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
   ])
-  const sessionData = user ? await getUserSessionData(user.id) : null
+  const user = userSession.user
+  const sessionData = userSession.sessionData
 
   const userProfile = sessionData?.profile ? { 
     userId: user?.id,

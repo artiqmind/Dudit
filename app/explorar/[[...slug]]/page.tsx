@@ -26,6 +26,7 @@ import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import Link from "next/link"
 import { Button } from "@/components/reusable/Button"
 import { getProductUrl, getServiceUrl, getStoreUrl, getPlanUrl } from "@/lib/utils/url-generator"
+import { LOCAL_EXPLORE_FEATURED_INTENTS } from "@/lib/seo/intent-seo"
 
 function isValidLocationSlug(slug: string): boolean {
     if (!slug) return false
@@ -976,6 +977,31 @@ export default async function ExplorarPage({
                     communityVideos={communityVideosData.items}
                 />
             </Suspense>
+
+            {isSpecificCityRoute && cidade && (
+                <section
+                    aria-label={`Buscas populares em ${locationDisplayForLd}`}
+                    className="border-t border-gray-100 dark:border-dark-border bg-gray-50/60 dark:bg-dark-surface/40 py-8 mt-8"
+                >
+                    <div className="container mx-auto max-w-[1400px] px-4">
+                        <h2 className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-3">
+                            Explore também em {locationDisplayForLd}
+                        </h2>
+                        <nav className="flex flex-wrap gap-2">
+                            {LOCAL_EXPLORE_FEATURED_INTENTS.map((intent) => (
+                                <Link
+                                    key={intent.slug}
+                                    href={`/${cidade.toLowerCase()}/${intent.slug}`}
+                                    prefetch={false}
+                                    className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-brand-inactive-text dark:text-dark-body hover:border-brand-green hover:text-brand-green transition-colors"
+                                >
+                                    {intent.label} em {locationDisplayForLd.split(" - ")[0]}
+                                </Link>
+                            ))}
+                        </nav>
+                    </div>
+                </section>
+            )}
 
             <MarketplaceFooter />
         </div>

@@ -9,7 +9,7 @@ import {
 } from "@/app/actions/marketplace/services"
 import { getServiceUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/authorization"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { buildServiceSeo } from "@/lib/seo/catalog-seo"
@@ -52,27 +52,21 @@ export default async function ServiceDetailsPage({
 }) {
     const { id, slug: currentSlug, cidadeUf: currentCidadeUf } = await params
 
-    const [user, service] = await Promise.all([
-        getCurrentUser(),
-        getMarketplaceService(id),
-    ])
+    const userSessionPromise = getCurrentUser()
+        .then(async (u) => {
+            if (!u) return { user: null, sessionData: null }
+            const sessionData = await getMarketplaceHomeSessionData(u.id)
+            return { user: u, sessionData }
+        })
+        .catch(() => ({ user: null, sessionData: null }))
+
+    const service = await getMarketplaceService(id)
 
     if (!service) {
         notFound()
     }
 
     const storeId = service.store_id || null
-    const sessionData = user ? await getUserSessionData(user.id) : null
-    const userProfile = sessionData?.profile ? {
-        full_name: sessionData.profile.full_name,
-        address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,
-        latitude: sessionData.profile.latitude,
-        longitude: sessionData.profile.longitude,
-        city: sessionData.profile.city,
-        state: sessionData.profile.state,
-        avatar_url: sessionData.profile.avatar_url || null,
-    } : null
-    const cartCount = sessionData?.cartCount || 0
 
     // Canonical URL redirect
     const correctUrl = getServiceUrl(service)
@@ -85,24 +79,38 @@ export default async function ServiceDetailsPage({
         }
     }
 
-    // Fetch staff + reviews + capabilities in parallel
+    // Fetch staff + reviews + capabilities + user session in parallel
     const partner = Array.isArray(service.partners) ? service.partners[0] : service.partners
     const resolvedPartnerId = partner?.id || service.partner_id
-    const [staff, reviews, detailAds, capabilities] = await Promise.all([
+    const [userSession, staff, reviews, capabilities] = await Promise.all([
+        userSessionPromise,
         getServiceStaffMembers(resolvedPartnerId, storeId),
         getServiceReviews(service.id, storeId),
-        getSponsoredAdsForSlot("detail", {
-
-            lat: userProfile?.latitude ?? null,
-            lng: userProfile?.longitude ?? null,
-            citySlug: currentCidadeUf,
-            city: userProfile?.city ?? null,
-            state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
-        }),
         resolvedPartnerId
             ? resolveMarketplaceCapabilities(resolvedPartnerId, { storeId })
             : Promise.resolve(null),
     ])
+
+    const user = userSession.user
+    const sessionData = userSession.sessionData
+    const userProfile = sessionData?.profile ? {
+        full_name: sessionData.profile.full_name,
+        address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,
+        latitude: sessionData.profile.latitude,
+        longitude: sessionData.profile.longitude,
+        city: sessionData.profile.city,
+        state: sessionData.profile.state,
+        avatar_url: sessionData.profile.avatar_url || null,
+    } : null
+    const cartCount = sessionData?.cartCount || 0
+
+    const detailAds = await getSponsoredAdsForSlot("detail", {
+        lat: userProfile?.latitude ?? null,
+        lng: userProfile?.longitude ?? null,
+        citySlug: currentCidadeUf,
+        city: userProfile?.city ?? null,
+        state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
+    })
     const detailAd = detailAds[0] ?? null
 
     const p = Array.isArray(service.partners) ? service.partners[0] : service.partners
