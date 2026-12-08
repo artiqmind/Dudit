@@ -169,4 +169,73 @@ describe("catalog-seo", () => {
     expect(faqEntry).toBeDefined()
     expect(faqEntry?.answer).toContain("integração nativa com o Tiny ERP")
   })
+
+  it("marks product InStock when variants have stock even if parent stock_quantity is 0", () => {
+    const { metadata, schemaJsonLd } = buildProductSeo({
+      product: {
+        id: "p-var",
+        name: "Camiseta Básica",
+        price: 59.9,
+        stock_quantity: 0,
+        stock_available: 0,
+      },
+      variants: [
+        { id: "v1", price: 59.9, stock_quantity: 0, stock_available: 0 },
+        { id: "v2", price: 59.9, stock_quantity: 5, stock_available: 5 },
+      ],
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/camiseta-basica/p/var",
+    })
+    expect(schemaJsonLd.offers.availability).toBe("https://schema.org/InStock")
+    expect((metadata.other as Record<string, string>)["product:availability"]).toBe("in stock")
+  })
+
+  it("marks product InStock when stock_available is stale 0 but stock_quantity > 0", () => {
+    const { schemaJsonLd } = buildProductSeo({
+      product: {
+        id: "p-stale",
+        name: "Café Pilão 500g",
+        price: 16.9,
+        stock_available: 0,
+        stock_quantity: 12,
+      },
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/cafe-pilao/p/stale",
+    })
+    expect(schemaJsonLd.offers.availability).toBe("https://schema.org/InStock")
+  })
+
+  it("marks product OutOfStock only when parent and variants truly have 0 stock", () => {
+    const { metadata, schemaJsonLd } = buildProductSeo({
+      product: {
+        id: "p-zero",
+        name: "Produto Esgotado",
+        price: 20,
+        stock_available: 0,
+        stock_quantity: 0,
+      },
+      variants: [],
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/produto-esgotado/p/zero",
+    })
+    expect(schemaJsonLd.offers.availability).toBe("https://schema.org/OutOfStock")
+    expect((metadata.other as Record<string, string>)["product:availability"]).toBe("out of stock")
+  })
+
+  it("enriches service SEO with broad local intent keywords (e.g. troca de óleo -> mecânica/oficina)", () => {
+    const { keywords, schemaJsonLd } = buildServiceSeo({
+      service: {
+        id: "s-oleo",
+        name: "Troca de Óleo Completa",
+        price: 180,
+      },
+      city: "Lucélia",
+      serviceUrl: "https://dudit.com.br/lucelia-sp/troca-de-oleo/s/oleo",
+    })
+    expect(keywords).toContain("mecânica em Lucélia")
+    expect(keywords).toContain("mecânico em Lucélia")
+    expect(keywords).toContain("oficina em Lucélia")
+    expect(keywords).toContain("oficina mecânica em Lucélia")
+    expect(schemaJsonLd.keywords).toContain("oficina mecânica em Lucélia")
+  })
 })

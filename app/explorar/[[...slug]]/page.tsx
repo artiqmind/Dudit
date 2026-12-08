@@ -546,6 +546,7 @@ export default async function ExplorarPage({
     // Para estados, passa apenas o slug do estado; a função searchMarketplaceByCity filtrará por estado
     const searchSlug = stateSlug ? stateSlug : cidade
     const isSpecificCityRoute = cidade && cidade !== "brasil" && !cidade.startsWith("estado-")
+    const deferDistantResults = Boolean(query.trim() && isSpecificCityRoute && section !== "for-you")
 
     // Coordenadas preliminares da cidade da rota (sem bloquear a busca de produtos)
     const requestedRadius = typeof resolvedSearchParams.raio === "string"
@@ -566,7 +567,7 @@ export default async function ExplorarPage({
             searchIntent: null,
             proximityRings: null,
         })
-        : getCachedExploreProducts(query, serverFetchType, searchSlug, section)
+        : getCachedExploreProducts(query, serverFetchType, searchSlug, section, undefined, undefined, !deferDistantResults)
             .then((fetched) => ({
                 items: fetched.items || [],
                 moreDistantSellers: fetched.moreDistantSellers || [],
@@ -959,6 +960,7 @@ export default async function ExplorarPage({
                     initialNationalFallbackItems={nationalFallbackItems}
                     initialSearchIntent={fetched.searchIntent}
                     initialProximityRings={proximityRingsWithDistance ? { ...proximityRingsWithDistance, nearby: [] } : null}
+                    deferDistantResults={deferDistantResults}
                     initialCategories={initialCategories}
                     initialSection={section}
                     query={query}

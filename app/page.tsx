@@ -277,22 +277,34 @@ export default async function HomePage() {
         ? ((savedCitySlug && savedCitySlug === citySlug && dbProfile?.longitude != null) ? dbProfile.longitude : (cookieCoords?.lng ?? null))
         : null
 
+    const savedDeliveryAddress = dbProfile?.city && dbProfile?.state
+        ? `${dbProfile.city} - ${dbProfile.state}`
+        : null
+
     const userProfile = dbProfile
         ? {
             full_name: dbProfile.full_name,
             latitude: effectiveLat,
             longitude: effectiveLng,
-            address: resolvedHeaderAddress,
-            city: isCountry ? "Brasil" : (cityName || dbProfile.city || null),
-            state: resolvedHeaderState,
+            address: savedDeliveryAddress,
+            street: dbProfile.street || null,
+            number: dbProfile.number || null,
+            zip_code: dbProfile.zip_code || null,
+            city: dbProfile.city || null,
+            state: dbProfile.state || null,
+            citySlug: savedCitySlug,
         }
         : {
             full_name: null,
             latitude: effectiveLat,
             longitude: effectiveLng,
-            address: resolvedHeaderAddress,
-            city: isCountry ? "Brasil" : cityName,
-            state: resolvedHeaderState,
+            address: isCity ? resolvedHeaderAddress : null,
+            street: null,
+            number: null,
+            zip_code: null,
+            city: isCity ? cityName : null,
+            state: isCity ? resolvedHeaderState : null,
+            citySlug: isCity ? citySlug : null,
         }
 
     const cartCount = sessionData?.cartCount || 0

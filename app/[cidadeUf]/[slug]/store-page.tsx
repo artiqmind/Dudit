@@ -9,6 +9,7 @@ import { getUserSessionData } from "@/lib/data/user"
 import { getStoreUrl } from "@/lib/utils/url-generator"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
+import { extractRelatedSeoIntents } from "@/lib/seo/intent-seo"
 
 export async function StorePage({ storeData }: { storeData: any }) {
     const partner = storeData.partners
@@ -100,12 +101,24 @@ export async function StorePage({ storeData }: { storeData: any }) {
     const canonicalUrl = `https://dudit.com.br${getStoreUrl(storeData)}`
     const storeRating = Number(storeData.rating ?? 0)
     const allOfferCategories = Array.from(new Set([...productCategories, ...serviceCategories]))
+    const relatedStoreIntents = extractRelatedSeoIntents(
+        partnerData.storeName,
+        partnerData.storeDescription,
+        allOfferCategories,
+        filteredProducts.slice(0, 20).map((p: any) => p.name),
+        filteredServices.slice(0, 20).map((s: any) => s.name),
+    )
     const storeKeywords = Array.from(
         new Set([
             partnerData.storeName,
             ...(partnerData.city ? [`${partnerData.storeName} em ${partnerData.city}`, `loja em ${partnerData.city}`] : []),
             ...allOfferCategories,
             ...(partnerData.city ? allOfferCategories.slice(0, 6).map((cat) => `${cat} em ${partnerData.city}`) : []),
+            ...relatedStoreIntents.flatMap((intent) =>
+                partnerData.city
+                    ? [intent.label.toLowerCase(), `${intent.label.toLowerCase()} em ${partnerData.city}`]
+                    : [intent.label.toLowerCase()]
+            ),
             "dudit",
         ])
     ).filter(Boolean)
@@ -203,15 +216,21 @@ export async function generateStoreMetadata(store: any, cidadeUf?: string): Prom
     const description = storeDescription
         ? `${storeDescription}${city ? ` — ${city}${state ? `, ${state}` : ""}.` : ""} Veja produtos, serviços e avaliações na Dudit.`.slice(0, 160)
         : `Conheça ${storeName}${locationSuffix} na Dudit. Veja produtos, serviços, avaliações e compre direto da loja.`
+    const metaIntents = extractRelatedSeoIntents(storeName, storeDescription, store.category)
 
     return {
         title,
         description,
-        keywords: [
+        keywords: Array.from(new Set([
             storeName,
             ...(city ? [`${storeName} em ${city}`, `lojas em ${city}`, `vitrine ${storeName} ${city}`] : []),
+            ...metaIntents.flatMap((intent) =>
+                city
+                    ? [intent.label.toLowerCase(), `${intent.label.toLowerCase()} em ${city}`]
+                    : [intent.label.toLowerCase()]
+            ),
             "dudit",
-        ],
+        ])),
         robots: {
             index: true,
             follow: true,

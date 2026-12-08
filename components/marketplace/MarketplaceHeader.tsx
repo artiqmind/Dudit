@@ -6,11 +6,9 @@ import Link from "next/link"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { useRouter, usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
-import { ShoppingBagIcon, MapPinIcon, GlobeIcon, ChevronDownIcon, SearchIcon, CheckIcon, ChevronRightIcon, ChevronLeftIcon, Package, HeartIcon, ShareIcon, XIcon, MoonIcon, PlusIcon } from "@/lib/icons"
+import { ShoppingBagIcon, MapPinIcon, ChevronDownIcon, SearchIcon, ChevronRightIcon, ChevronLeftIcon, Package, HeartIcon, ShareIcon, XIcon, PlusIcon } from "@/lib/icons"
 import { useSupabase } from "@/providers/supabase-provider"
 import { Button } from "@/components/reusable/Button"
-import DefaultModal from "@/components/reusable/DefaultModal"
-import { Input } from "@/components/reusable/Input"
 import { Switch } from "@/components/reusable/Switch"
 import BottomSheet from "@/components/BottomSheet"
 import { getUserInitials, getAvatarColor, UserProfileImage } from "@/lib/utils/UserProfileImage"
@@ -22,11 +20,12 @@ import { useLocationRedirect } from "@/hooks/use-location-redirect"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
 import { NotificationsSheet } from "@/components/notifications/NotificationsSheet"
 import { useNotifications } from "@/hooks/use-notifications"
-import { getCitiesData } from "@/lib/data/cities-loader"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
-import { IconPlaceholder, InfoCard } from "../reusable"
+import { IconPlaceholder } from "../reusable"
 import { GeneralFeedbackModal } from "@/components/feedback/GeneralFeedbackModal"
 import { QuickAnnounceModal } from "@/components/marketplace/QuickAnnounceModal"
+import { SearchRegionSelector } from "@/components/marketplace/SearchRegionSelector"
+import { DeliveryAddressModal } from "@/components/marketplace/DeliveryAddressModal"
 import { useModalLayer } from "@/lib/modal-stack"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
 
@@ -110,7 +109,17 @@ interface HeaderProps {
             | "vendor",
     ) => void
     currentView?: string
-    userProfile?: { full_name: string | null; address: string | null; avatar_url?: string | null } | null
+    userProfile?: {
+        full_name: string | null
+        address: string | null
+        avatar_url?: string | null
+        street?: string | null
+        number?: string | null
+        zip_code?: string | null
+        city?: string | null
+        state?: string | null
+        citySlug?: string | null
+    } | null
     cartCount?: number
     productName?: string
     onShare?: () => void
@@ -159,6 +168,12 @@ const Header: React.FC<HeaderProps> = ({
                     full_name: serverUserProfile.full_name,
                     address: serverUserProfile.address,
                     avatar_url: serverUserProfile.avatar_url || null,
+                    street: serverUserProfile.street ?? null,
+                    number: serverUserProfile.number ?? null,
+                    zip_code: serverUserProfile.zip_code ?? null,
+                    city: serverUserProfile.city ?? null,
+                    state: serverUserProfile.state ?? null,
+                    citySlug: serverUserProfile.citySlug ?? null,
                 } : null,
                 cartCount: serverCartCount || 0,
             }
@@ -205,16 +220,10 @@ const Header: React.FC<HeaderProps> = ({
     const [isPending, startTransition] = useTransition()
     const { requestLocation, loading: isLocationLoading, error: locationError } = useLocationRedirect()
 
-    const [isVisitorModalOpen, setIsVisitorModalOpen] = useState(false)
-    const [showStateList, setShowStateList] = useState(false)
-    const [showStateDropdown, setShowStateDropdown] = useState(false)
-    const [selectedStateFilter, setSelectedStateFilter] = useState<string>("brasil")
-    const [visitorSearchQuery, setVisitorSearchQuery] = useState("")
-    const [isIpLoading, setIsIpLoading] = useState(false)
-    const [citiesList, setCitiesList] = useState<string[]>([])
+    const [isAddressModalOpen, setIsAddressModalOpen] = useState(false)
+    const [isRegionDropdownOpen, setIsRegionDropdownOpen] = useState(false)
     const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false)
     const [citySlug, setCitySlug] = useState<string | null>(null)
-    const stateDropdownRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
         if (typeof window === "undefined") return
@@ -249,11 +258,6 @@ const Header: React.FC<HeaderProps> = ({
 
         if (stored) {
             setCitySlug(stored)
-            if (stored === "brasil") {
-                setSelectedStateFilter("brasil")
-            } else if (stored.startsWith("estado-")) {
-                setSelectedStateFilter(stored.replace("estado-", "").toLowerCase())
-            }
             return
         }
 
@@ -283,58 +287,7 @@ const Header: React.FC<HeaderProps> = ({
         setIsAnnounceModalOpen(true)
     }, [])
 
-    useEffect(() => {
-        if (isVisitorModalOpen && citiesList.length === 0) {
-            getCitiesData().then(setCitiesList)
-        }
-    }, [isVisitorModalOpen, citiesList.length])
-
-    // Close state dropdown on outside click
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (stateDropdownRef.current && !stateDropdownRef.current.contains(e.target as Node)) {
-                setShowStateDropdown(false)
-            }
-        }
-        if (showStateDropdown) {
-            document.addEventListener("mousedown", handleClickOutside)
-            return () => document.removeEventListener("mousedown", handleClickOutside)
-        }
-    }, [showStateDropdown])
-
-    // Reset dropdown when modal closes
-    useEffect(() => {
-        if (!isVisitorModalOpen) {
-            setShowStateDropdown(false)
-        }
-    }, [isVisitorModalOpen])
-
-    const filteredCities = useMemo(() => {
-        if (!visitorSearchQuery || visitorSearchQuery.trim().length < 2 || citiesList.length === 0) return []
-        const q = visitorSearchQuery
-            .toLowerCase()
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/[-\s]+/g, " ")
-            .trim()
-        return citiesList
-            .filter((slug: string) => {
-                // Filter by selected state if not "brasil"
-                if (selectedStateFilter !== "brasil") {
-                    const cityState = slug.split("-").pop()?.toLowerCase()
-                    if (cityState !== selectedStateFilter) return false
-                }
-                const norm = slug
-                    .toLowerCase()
-                    .normalize("NFD")
-                    .replace(/[\u0300-\u036f]/g, "")
-                    .replace(/[-\s]+/g, " ")
-                return norm.includes(q)
-            })
-            .slice(0, 5)
-    }, [visitorSearchQuery, citiesList, selectedStateFilter])
-
-    const formatCitySlugForDisplay = (slug: string): string => {
+    const formatCitySlugForDisplay = useCallback((slug: string): string => {
         if (!slug) return ""
         if (slug === "brasil") return "Brasil"
         if (slug.startsWith("estado-")) {
@@ -365,232 +318,24 @@ const Header: React.FC<HeaderProps> = ({
                 .join(" ")
         }
         return `${city} - ${state}`
-    }
+    }, [])
 
-    const handleSelectCitySlug = (slug: string) => {
+    const handleSelectCitySlug = useCallback((slug: string) => {
         document.cookie = `dudit_city=${slug}; path=/; max-age=${60 * 60 * 24 * 30}`
         document.cookie = "dudit_coords=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 UTC;"
         try {
             localStorage.setItem('dudit_city', slug)
         } catch { }
-        if (currentView === 'home' || (typeof window !== 'undefined' && window.location.pathname === '/')) {
+        setCitySlug(slug)
+
+        if (typeof window === "undefined") return
+        if (currentView === 'home' || window.location.pathname === '/') {
             window.location.reload()
-        } else {
-            window.location.href = `/explorar/${slug}`
+        } else if (window.location.pathname.startsWith('/explorar')) {
+            const search = window.location.search || ""
+            window.location.href = `/explorar/${slug}${search}`
         }
-    }
-
-    const handleIpLocation = async () => {
-        setIsIpLoading(true)
-        try {
-            const res = await fetch("https://ipapi.co/json/")
-            if (!res.ok) throw new Error("Falha ao buscar IP")
-            const data = await res.json()
-            if (data.city && data.region_code) {
-                const cityStr = data.city
-                const stateIso = data.region_code
-                const uf = stateIso.toLowerCase()
-                const formattedCity = cityStr
-                    .toLowerCase()
-                    .normalize('NFD')
-                    .replace(/[\u0300-\u036f]/g, '')
-                    .replace(/[^a-z0-9]+/g, '-')
-                    .replace(/(^-|-$)/g, '')
-                const slug = `${formattedCity}-${uf}`
-
-                document.cookie = `dudit_city=${slug}; path=/; max-age=${60 * 60 * 24 * 30}`
-                localStorage.setItem('dudit_city', slug)
-                if (currentView === 'home' || (typeof window !== 'undefined' && window.location.pathname === '/')) {
-                    window.location.reload()
-                } else {
-                    window.location.href = `/explorar/${slug}`
-                }
-            } else {
-                throw new Error("Dados de IP incompletos")
-            }
-        } catch (err) {
-            console.warn("IP location failed, falling back to navigator geolocation:", err)
-            requestLocation()
-        } finally {
-            setIsIpLoading(false)
-        }
-    }
-
-    const renderVisitorModal = () => {
-        if (!isVisitorModalOpen) return null
-
-        return (
-            <DefaultModal
-                isOpen={isVisitorModalOpen}
-                onClose={() => setIsVisitorModalOpen(false)}
-                maxWidth="md"
-                hideHeader={true}
-            >
-                <div className="flex flex-col relative">
-                    {/* Close X Button - Desktop Only */}
-                    <button
-                        onClick={() => setIsVisitorModalOpen(false)}
-                        className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20 flex items-center justify-center text-brand-dark dark:text-dark-heading transition-colors hidden md:flex"
-                        title="Fechar"
-                    >
-                        <XIcon size={18} />
-                    </button>
-
-                    {/* Header with Dual Squares */}
-                    <div className="h-[200px] rounded-2xl flex items-end justify-center mb-8 relative overflow-hidden bg-[#eaf7f0]">
-                        <img
-                            src="/images/mascots/OndeVoceEsta.png"
-                            alt="Onde você está?"
-                            className="w-64 h-auto object-contain transform translate-y-7"
-                        />
-                    </div>
-
-                    <h4 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-4 text-center">Onde você está?</h4>
-                    <p className="text-brand-inactive-text text-[15px] text-center mb-6 leading-relaxed dark:text-dark-body">
-                        Informe sua cidade para ver os produtos, vitrines e serviços pertinho de você.
-                    </p>
-
-                    <div className="space-y-4">
-                        {/* Location scope selector: Brasil / Estado */}
-                        <div className="relative" ref={stateDropdownRef}>
-                            <button
-                                onClick={() => setShowStateDropdown(!showStateDropdown)}
-                                className="w-full text-left px-4 py-3 flex items-center justify-between text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray/10 dark:hover:bg-dark-border/20 rounded-lg border border-brand-border dark:border-dark-border"
-                            >
-                                <span className="flex items-center gap-3">
-                                    {selectedStateFilter === "brasil" ? (
-                                        <GlobeIcon className="w-4 h-4 text-brand-green" />
-                                    ) : (
-                                        <MapPinIcon className="w-4 h-4 text-brand-green" />
-                                    )}
-                                    <span>
-                                        {selectedStateFilter === "brasil" ? "Brasil" : ESTADO_MAP[selectedStateFilter] || selectedStateFilter.toUpperCase()}
-                                    </span>
-                                </span>
-                                <ChevronDownIcon className={`w-4 h-4 text-brand-inactive-text transition-transform ${showStateDropdown ? 'rotate-180' : ''}`} />
-                            </button>
-
-                            {showStateDropdown && (
-                                <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-gray-100 dark:divide-dark-border">
-                                    <button
-                                        onClick={() => {
-                                            setSelectedStateFilter("brasil")
-                                            setShowStateDropdown(false)
-                                            setVisitorSearchQuery("")
-                                            handleSelectCitySlug("brasil")
-                                        }}
-                                        className="w-full text-left px-4 py-3 flex items-center gap-3 text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray/10 dark:hover:bg-dark-border/20"
-                                    >
-                                        <GlobeIcon className="w-4 h-4 text-brand-green" />
-                                        <span>Brasil (todos os estados)</span>
-                                        {selectedStateFilter === "brasil" && <CheckIcon className="w-4 h-4 text-brand-green ml-auto" />}
-                                    </button>
-                                    {Object.entries(ESTADO_MAP).map(([uf, name]) => (
-                                        <button
-                                            key={uf}
-                                            onClick={() => {
-                                                setSelectedStateFilter(uf)
-                                                setShowStateDropdown(false)
-                                                setVisitorSearchQuery("")
-                                                handleSelectCitySlug(`estado-${uf}`)
-                                            }}
-                                            className="w-full text-left px-4 py-3 flex items-center justify-between text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray/10 dark:hover:bg-dark-border/20"
-                                        >
-                                            <span className="flex items-center gap-3">
-                                                <MapPinIcon className="w-4 h-4 text-brand-green" />
-                                                {name}
-                                            </span>
-                                            {selectedStateFilter === uf && <CheckIcon className="w-4 h-4 text-brand-green" />}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* City search - filters by selected state */}
-                        <div className="relative pt-2">
-                            <Input
-                                placeholder={selectedStateFilter === "brasil" ? "Buscar cidade... (ex: São Paulo, Bauru)" : `Buscar cidade em ${ESTADO_MAP[selectedStateFilter] || selectedStateFilter.toUpperCase()}...`}
-                                value={visitorSearchQuery}
-                                onChange={(e) => setVisitorSearchQuery(e.target.value)}
-                                className="h-[42px] w-full"
-                                variant="full-rounded"
-                                prefix={<SearchIcon size={18} className="text-brand-inactive-text shrink-0" />}
-                            />
-                            {filteredCities.length > 0 && (
-                                <div className="flex flex-col gap-1 border-t pt-2">
-                                    {filteredCities.map((slug) => (
-                                        <button
-                                            key={slug}
-                                            onClick={() => handleSelectCitySlug(slug)}
-                                            className="w-full text-left px-4 py-3 flex items-center justify-between text-sm font-medium text-brand-dark dark:text-dark-heading"
-                                        >
-                                            <span>{formatCitySlugForDisplay(slug)}</span>
-                                            {citySlug === slug && <CheckIcon className="w-4 h-4 text-brand-green" />}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                            {visitorSearchQuery.trim().length >= 2 && filteredCities.length === 0 && citiesList.length > 0 && (
-                                <p className="text-center text-xs text-brand-inactive-text py-3">
-                                    Nenhuma cidade encontrada{selectedStateFilter !== "brasil" ? ` em ${ESTADO_MAP[selectedStateFilter]}` : ""}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    <Button
-                        onClick={requestLocation}
-                        disabled={isIpLoading || isLocationLoading}
-                        variant="outline"
-                        className="w-full mt-4"
-                    >
-                        <MapPinIcon className="w-4 h-4" />
-                        <span>{isLocationLoading ? "Localizando..." : "Usar minha localização"}</span>
-                    </Button>
-
-                    {locationError && (
-                        <InfoCard className="mt-2" message={locationError} color="red"></InfoCard>
-                    )}
-
-                    {/* Account / saved addresses footer */}
-                    {user ? (
-                        <div className="text-center mt-6 pt-4 border-t border-brand-border dark:border-dark-border">
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                Para cálculo de frete e entrega, use seus endereços salvos ou informe um CEP no produto.
-                            </p>
-                            <Button
-                                onClick={() => {
-                                    setIsVisitorModalOpen(false)
-                                    router.push("/perfil?tab=enderecos")
-                                }}
-                                variant="link"
-                                className="text-sm mt-1 inline-block"
-                            >
-                                Gerenciar meus endereços
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className="text-center mt-8 pt-5 border-t border-brand-border dark:border-dark-border">
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                Já tem uma conta cadastrada com endereço salvo?
-                            </p>
-                            <Button
-                                onClick={() => {
-                                    setIsVisitorModalOpen(false)
-                                    router.push("/auth/login")
-                                }}
-                                variant="link"
-                                className="text-sm mt-1 inline-block"
-                            >
-                                Entrar na minha conta
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            </DefaultModal>
-        )
-    }
+    }, [currentView])
 
     // DERIVED VALUES - useMemo instead of useState+useEffect to avoid extra re-render
     const { userName, fullName } = useMemo(() => {
@@ -604,11 +349,37 @@ const Header: React.FC<HeaderProps> = ({
         return { userName: "Visitante", fullName: "" }
     }, [user, profile?.full_name])
 
-    const userLocation = useMemo(() => {
-        if (citySlug) return formatCitySlugForDisplay(citySlug)
-        if (profile?.address) return profile.address
+    const deliveryLabel = useMemo(() => {
+        if (user) {
+            if (profile?.street) {
+                return profile.number ? `${profile.street}, ${profile.number}` : profile.street
+            }
+            if (profile?.address && profile.address !== "Brasil" && !profile.address.startsWith("Estado ")) {
+                return profile.address
+            }
+            return null
+        }
+        if (citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-")) {
+            return formatCitySlugForDisplay(citySlug)
+        }
+        if (profile?.address && profile.address !== "Brasil" && !profile.address.startsWith("Estado ")) {
+            return profile.address
+        }
         return null
-    }, [citySlug, profile?.address])
+    }, [user, profile?.street, profile?.number, profile?.address, citySlug, formatCitySlugForDisplay])
+
+    const savedCitySlug = useMemo(() => {
+        if (profile?.citySlug && profile.citySlug !== "brasil" && !profile.citySlug.startsWith("estado-")) {
+            return profile.citySlug
+        }
+        return null
+    }, [profile?.citySlug])
+
+    const savedCityLabel = useMemo(() => {
+        if (!savedCitySlug) return null
+        if (profile?.city && profile?.state) return `${profile.city} - ${profile.state}`
+        return formatCitySlugForDisplay(savedCitySlug)
+    }, [savedCitySlug, profile?.city, profile?.state, formatCitySlugForDisplay])
 
     const searchContainerRef = useRef<HTMLDivElement>(null)
     const closeMenuTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -695,8 +466,8 @@ const Header: React.FC<HeaderProps> = ({
             .slice(0, 8)
     }, [suggestionBucket, searchValue, rpcSuggestions, activeRpcQuery])
 
-    const showSearchDropdown = isSearchInputFocused && searchValue.length > 0 && filteredSuggestions.length > 0
-    const showOverlay = isSearchInputFocused || isUserMenuOpen
+    const showSearchDropdown = isSearchInputFocused && !isRegionDropdownOpen && searchValue.length > 0 && filteredSuggestions.length > 0
+    const showOverlay = isSearchInputFocused || isUserMenuOpen || isRegionDropdownOpen
 
     // z-index dinâmico: a busca mobile em tela cheia abre acima de tudo que já estava aberto.
     // (o backdrop z-[90] fica de propósito ATRÁS do <header> z-[100] - ele escurece a página
@@ -809,12 +580,13 @@ const Header: React.FC<HeaderProps> = ({
         if (!trimmed) return
         setIsSearchInputFocused(false)
         setIsMobileSearchOpen(false)
+        setIsRegionDropdownOpen(false)
         setDirection("forward")
+        const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
         startTransition(() => {
-            // O servidor resolve o escopo (cidade do usuário/cookie/Brasil) e mantém o ?q=.
-            router.push(`/explorar?q=${encodeURIComponent(trimmed)}`)
+            router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}`)
         })
-    }, [searchValue, router, setDirection])
+    }, [searchValue, citySlug, router, setDirection])
 
     // Get navigation links with city included
     const navigationLinks = useMemo(() => {
@@ -965,17 +737,37 @@ const Header: React.FC<HeaderProps> = ({
                                     </h1>
                                 </div>
                             ) : (
-                                <button
+                                <div
+                                    role="button"
+                                    tabIndex={0}
                                     onClick={() => {
                                         setIsMobileSearchOpen(true)
                                         setIsSearchInputFocused(true)
                                         void loadSuggestions()
                                     }}
-                                    className="bg-white h-[36px] rounded-full flex items-center px-3.5 w-full border border-gray-200 cursor-text hover:border-brand-green/40 transition-colors min-w-0"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault()
+                                            setIsMobileSearchOpen(true)
+                                            setIsSearchInputFocused(true)
+                                            void loadSuggestions()
+                                        }
+                                    }}
+                                    className="bg-white h-[36px] rounded-full flex items-center pl-3.5 pr-1.5 w-full border border-gray-200 cursor-text hover:border-brand-green/40 transition-colors min-w-0"
                                 >
                                     <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
-                                    <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">Buscar na Dudit</span>
-                                </button>
+                                    <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate flex-1 text-left">Buscar na Dudit</span>
+                                    <SearchRegionSelector
+                                        citySlug={citySlug}
+                                        savedCitySlug={savedCitySlug}
+                                        savedCityLabel={savedCityLabel}
+                                        onSelectSlug={handleSelectCitySlug}
+                                        onRequestLocation={requestLocation}
+                                        isLocationLoading={isLocationLoading}
+                                        variant="mobile-pill"
+                                        formatCitySlugForDisplay={formatCitySlugForDisplay}
+                                    />
+                                </div>
                             )}
                         </div>
 
@@ -1048,12 +840,12 @@ const Header: React.FC<HeaderProps> = ({
                         <div className="flex items-center justify-between mt-2.5 gap-2 min-w-0">
                             <button
                                 type="button"
-                                onClick={() => setIsVisitorModalOpen(true)}
+                                onClick={() => setIsAddressModalOpen(true)}
                                 className="flex items-center gap-1.5 text-brand-inactive-text cursor-pointer overflow-hidden hover:opacity-80 transition-opacity min-w-0 flex-1 text-left"
                             >
                                 <MapPinIcon size={14} className="shrink-0 text-white" />
                                 <span className="text-[12px] font-normal truncate text-white">
-                                    {userLocation ? `Buscando em ${userLocation}` : "Escolher localização"}
+                                    {deliveryLabel ? `Enviar para ${deliveryLabel}` : "Enviar para · Informar endereço"}
                                 </span>
                                 <ChevronRightIcon size={14} className="opacity-60 shrink-0 text-white" />
                             </button>
@@ -1145,6 +937,17 @@ const Header: React.FC<HeaderProps> = ({
                                         <XIcon size={18} />
                                     </button>
                                 )}
+
+                                <SearchRegionSelector
+                                    citySlug={citySlug}
+                                    savedCitySlug={savedCitySlug}
+                                    savedCityLabel={savedCityLabel}
+                                    onSelectSlug={handleSelectCitySlug}
+                                    onRequestLocation={requestLocation}
+                                    isLocationLoading={isLocationLoading}
+                                    variant="mobile-pill"
+                                    formatCitySlugForDisplay={formatCitySlugForDisplay}
+                                />
                             </form>
                         </div>
 
@@ -1325,18 +1128,17 @@ const Header: React.FC<HeaderProps> = ({
 
                     <button
                         type="button"
-                        onClick={() => setIsVisitorModalOpen(true)}
+                        onClick={() => setIsAddressModalOpen(true)}
+                        title={deliveryLabel ? `Enviar para ${deliveryLabel}` : "Escolher endereço de entrega"}
                         className="flex flex-col justify-center items-start text-white hover:bg-white/10 rounded-md px-2 py-1.5 cursor-pointer min-w-[140px] transition-colors -ml-1"
                     >
-                        {userLocation ? (
-                            <span className="text-[11px] text-gray-300 leading-none ml-4 block mb-0.5">
-                                Buscando em
-                            </span>
-                        ) : null}
+                        <span className="text-[11px] text-gray-300 leading-none ml-5 block mb-0.5">
+                            Enviar para
+                        </span>
                         <div className="flex items-center gap-1">
                             <MapPinIcon size={16} className="text-white shrink-0" strokeWidth={2.5} />
                             <span className="text-[13px] font-bold leading-none truncate max-w-[160px]">
-                                {userLocation || "Escolher localização"}
+                                {deliveryLabel || "Informar endereço"}
                             </span>
                         </div>
                     </button>
@@ -1351,7 +1153,7 @@ const Header: React.FC<HeaderProps> = ({
                         >
                             <input
                                 type="search"
-                                className="marketplace-search-input flex-1 h-full bg-transparent border-none outline-none text-brand-dark placeholder-gray-400 text-[15px] px-5 w-full font-normal rounded-l-full"
+                                className="marketplace-search-input flex-1 h-full bg-transparent border-none outline-none text-brand-dark placeholder-gray-400 text-[15px] px-5 w-full font-normal rounded-l-full min-w-0"
                                 placeholder="Buscar produtos, marcas e muito mais..."
                                 onFocus={handleSearchFocus}
                                 value={searchValue}
@@ -1359,11 +1161,29 @@ const Header: React.FC<HeaderProps> = ({
                                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                             />
 
+                            <SearchRegionSelector
+                                citySlug={citySlug}
+                                savedCitySlug={savedCitySlug}
+                                savedCityLabel={savedCityLabel}
+                                onSelectSlug={handleSelectCitySlug}
+                                onRequestLocation={requestLocation}
+                                isLocationLoading={isLocationLoading}
+                                variant="desktop-bar"
+                                formatCitySlugForDisplay={formatCitySlugForDisplay}
+                                onOpenChange={(open) => {
+                                    setIsRegionDropdownOpen(open)
+                                    if (open) {
+                                        setIsSearchInputFocused(false)
+                                        setIsUserMenuOpen(false)
+                                    }
+                                }}
+                            />
+
                             <Button
                                 type="submit"
                                 aria-label="Buscar"
                                 onClick={() => handleSearch()}
-                                className="h-[34px] w-[34px] p-0 flex items-center justify-center mr-1 rounded-full bg-brand-green hover:bg-brand-green/90"
+                                className="h-[34px] w-[34px] p-0 flex items-center justify-center mr-1 rounded-full bg-brand-green hover:bg-brand-green/90 shrink-0"
                             >
                                 <SearchIcon size={18} className="text-white" />
                             </Button>
@@ -1553,7 +1373,20 @@ const Header: React.FC<HeaderProps> = ({
                 userProfile={profile}
             />
 
-            {renderVisitorModal()}
+            <DeliveryAddressModal
+                isOpen={isAddressModalOpen}
+                onClose={() => setIsAddressModalOpen(false)}
+                user={user}
+                onSelectVisitorCity={handleSelectCitySlug}
+                onRequestLocation={requestLocation}
+                isLocationLoading={isLocationLoading}
+                locationError={locationError}
+                formatCitySlugForDisplay={formatCitySlugForDisplay}
+                onAddressSelected={(_addr, nextCitySlug) => {
+                    if (nextCitySlug) setCitySlug(nextCitySlug)
+                    void mutateSession()
+                }}
+            />
             <GeneralFeedbackModal
                 isOpen={isFeedbackOpen}
                 onClose={() => setIsFeedbackOpen(false)}

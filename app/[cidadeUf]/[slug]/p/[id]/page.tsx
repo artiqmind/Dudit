@@ -37,11 +37,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const city = address?.city || product.store_city || storeObj?.city || "Brasil"
 
   const productUrl = `https://dudit.com.br${getProductUrl(product)}`
+  const variants = await getProductVariants(product.id)
+  const minPrice = variants && variants.length > 0
+    ? Math.min(...variants.map((v: any) => v.price))
+    : product.price
 
   const { metadata } = buildProductSeo({
     product,
     city,
     productUrl,
+    minPrice,
+    variants: variants || [],
   })
 
   return metadata
@@ -129,6 +135,7 @@ export default async function ProductDetailsPage({
     productUrl: productFullUrl,
     minPrice,
     reviews: reviews || [],
+    variants: variants || [],
   })
 
   const exploreLocationSlug = currentCidadeUf && currentCidadeUf !== "vitrine"

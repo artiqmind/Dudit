@@ -473,13 +473,16 @@ export const searchMarketplaceDirectFull = cache(async (
         centerCoords?: { lat: number; lng: number } | null;
         section?: string;
         userId?: string | null;
+        includeDistant?: boolean;
+        distantOnly?: boolean;
     } = {}
 ) => {
     const searchStartedAt = performance.now()
     const isCity = limits.cidade && limits.cidade !== "brasil" && !limits.cidade.startsWith("estado-")
     const isFirstPage = !limits.cursor && !limits.lastId
     const hasTextQuery = Boolean(query && query.trim() !== "")
-    const shouldFetchDistant = isCity && isFirstPage && hasTextQuery
+    const shouldFetchDistant = isCity && isFirstPage && hasTextQuery && (limits.includeDistant !== false || limits.distantOnly === true)
+    const distantOnly = limits.distantOnly === true
 
     // Fase 1 + Fase 3: Interpretação determinística (0ms) + IA cirúrgica (Redis 30d) só quando necessário
     const intentStartedAt = performance.now()
@@ -546,7 +549,12 @@ export const searchMarketplaceDirectFull = cache(async (
             : undefined
 
     const localSearchStartedAt = performance.now()
-    const localPromise = (limits.radius
+    const localPromise = distantOnly
+        ? Promise.resolve({ results: [], filteredIds: [] }).then(async (result) => {
+            await traceRequestPhase("search.local", localSearchStartedAt, { skipped: true, resultCount: 0 })
+            return result
+        })
+        : (limits.radius
         ? sessionCoordsPromise.then(({ coords }) => _searchMarketplaceCore(effectiveQuery, type, {
             ...limits,
             extraStoreTerms,
@@ -628,6 +636,7 @@ export const searchMarketplaceDirectFull = cache(async (
         isFirstPage &&
         searchIntent &&
         searchIntent.source === "rules" &&
+        !distantOnly &&
         (localRes.results?.length ?? 0) === 0 &&
         (distantRes.results?.length ?? 0) === 0
     ) {
@@ -838,6 +847,7 @@ export const searchMarketplace = async (
         latitude?: number;
         longitude?: number;
         section?: string;
+        distantOnly?: boolean;
     } = {}
 ) => {
     // Rate limit APENAS para chamadas do client (POST / Server Actions)
@@ -866,6 +876,7 @@ export const searchMarketplace = async (
         latitude: limits.latitude,
         longitude: limits.longitude,
         section: limits.section,
+        distantOnly: limits.distantOnly,
     })
 
 
@@ -1903,28 +1914,24 @@ async function searchMarketplaceByCity(
             pendingScope = (async () => {
                 let stores: any[] = []
                 let usedRpcFallback = false
-                const storeScopeRes = await supabase.rpc("search_marketplace_city_store_ids" as any, {
+                const storeScopeRes = await supabase.rpc("search_marketplace_city_store_scope" as any, {
                     p_city: isStateOnlySearch ? null : (dbCity || targetCitySlug.replace(/-/g, " ")),
                     p_state: dbState,
                 } as any)
 
                 if (!storeScopeRes.error) {
-                    const candidateStoreIds = [...new Set((storeScopeRes.data || [])
-                        .map((row: any) => String(row.store_id || ""))
-                        .filter(Boolean))]
-                    if (candidateStoreIds.length > 0) {
-                        const details = await supabase
-                            .from("stores")
-                            .select(storeSelect)
-                            .eq("is_active", true)
-                            .in("id", candidateStoreIds)
-                        if (!details.error) {
-                            stores = details.data || []
-                        } else {
-                            usedRpcFallback = true
-                            console.error("[searchMarketplaceByCity] Scoped store hydration error:", details.error)
-                        }
-                    }
+                    stores = (storeScopeRes.data || []).map((row: any) => ({
+                        id: String(row.store_id || ""),
+                        partner_id: String(row.partner_id || ""),
+                        showcase_suspended_at: row.store_showcase_suspended_at,
+                        showcase_suspended_until: row.store_showcase_suspended_until,
+                        addresses: Array.isArray(row.store_addresses) ? row.store_addresses : [],
+                        partners: {
+                            showcase_suspended_at: row.partner_showcase_suspended_at,
+                            showcase_suspended_until: row.partner_showcase_suspended_until,
+                            addresses: Array.isArray(row.partner_addresses) ? row.partner_addresses : [],
+                        },
+                    })).filter((store: any) => store.id && store.partner_id)
                 } else {
                     usedRpcFallback = true
                     console.warn("[searchMarketplaceByCity] City scope RPC unavailable; using compatibility query", storeScopeRes.error)

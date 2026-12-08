@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/supabase/admin"
 import { getStoreUrl, getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-generator"
 import { getProductDisplayImages, PLACEHOLDER } from "@/lib/utils/product-display-images"
 import { CATEGORY_SLUG_MAP } from "@/components/marketplace/explorar-constants"
+import { extractRelatedSeoIntents } from "@/lib/seo/intent-seo"
 import { helpCategories } from "@/lib/help-data"
 import { BLOG_CATEGORIES } from "@/lib/blog/categories"
 import { getPublishedBlogSlugs } from "@/lib/blog/queries"
@@ -317,6 +318,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const citiesSitemap: MetadataRoute.Sitemap = []
         const seenCityCategories = new Set<string>()
         const cityCategorySitemap: MetadataRoute.Sitemap = []
+        const seenCityIntents = new Set<string>()
+        const cityIntentSitemap: MetadataRoute.Sitemap = []
 
         const registerCityCategory = (citySlug: string | null, rawCategory: unknown) => {
             if (!citySlug) return
@@ -331,6 +334,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 changeFrequency: "daily",
                 priority: 0.75,
             })
+        }
+
+        const registerCityIntents = (citySlug: string | null, ...sources: Array<string | string[] | null | undefined>) => {
+            if (!citySlug) return
+            const intents = extractRelatedSeoIntents(...sources)
+            for (const intent of intents) {
+                const key = `${citySlug}/${intent.slug}`
+                if (seenCityIntents.has(key)) continue
+                seenCityIntents.add(key)
+                cityIntentSitemap.push({
+                    url: `https://dudit.com.br/${citySlug}/${intent.slug}`,
+                    lastModified: now,
+                    changeFrequency: "daily",
+                    priority: 0.7,
+                })
+            }
         }
 
         const citiesData = (citiesResponse.data || []) as any[]
@@ -348,14 +367,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             }
         }
 
-        // Derive active local city × category pages (e.g. /explorar/lucelia-sp/alimentacao)
+        // Derive active local city × category & city × intent pages
+        // (ex: /explorar/lucelia-sp/alimentacao e /lucelia-sp/mecanica, /lucelia-sp/oficina)
         for (const prod of products) {
             const citySlug = toCitySlug(prod.store_city, prod.store_state)
             registerCityCategory(citySlug, prod.category_name || prod.marketplace_category_name || prod.category)
+            registerCityIntents(citySlug, prod.name, prod.category_name || prod.category, prod.tags)
         }
         for (const srv of services) {
             const citySlug = toCitySlug(srv.store_city, srv.store_state)
             registerCityCategory(citySlug, srv.category_name || srv.marketplace_category_name || srv.category || srv.service_category)
+            registerCityIntents(citySlug, srv.name, srv.service_type, srv.category_name || srv.category, srv.tags)
         }
         for (const s of stores as any[]) {
             const addr = Array.isArray(s.addresses) ? s.addresses[0] : s.addresses
@@ -365,6 +387,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             const parentCat = Array.isArray(cat?.parent) ? cat.parent[0] : cat?.parent
             registerCityCategory(citySlug, cat?.slug || cat?.name)
             registerCityCategory(citySlug, parentCat?.slug || parentCat?.name)
+            registerCityIntents(citySlug, s.name, cat?.name, parentCat?.name)
         }
 
         const completeSitemap: MetadataRoute.Sitemap = [
@@ -375,6 +398,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             ...plansSitemap,
             ...citiesSitemap,
             ...cityCategorySitemap,
+            ...cityIntentSitemap,
         ]
 
         return sanitizeSitemap(completeSitemap)

@@ -8,6 +8,7 @@ import { getStoreBySlug } from '@/app/actions/marketplace/stores'
 import { buildStoreCitySlug } from '@/app/actions/marketplace/stores-utils'
 import { resolveCityAndStateFromSlug } from '@/app/actions/marketplace/products'
 import { CATEGORY_SLUG_MAP } from '@/components/marketplace/explorar-constants'
+import { SEO_INTENT_LABELS } from '@/lib/seo/intent-seo'
 import { StorePage, generateStoreMetadata } from './store-page'
 
 const revalidate = 86400
@@ -47,9 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedCity = await resolveCityAndStateFromSlug(cidadeUf)
   const cityFormatted = resolvedCity?.city || cidadeUf.split('-').slice(0, -1).join(' ').replace(/\b\w/g, l => l.toUpperCase())
   const stateFormatted = resolvedCity?.state || cidadeUf.split('-').pop()?.toUpperCase() || ''
-  const termFormatted = CATEGORY_SLUG_MAP[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+  const termFormatted = CATEGORY_SLUG_MAP[slug] || SEO_INTENT_LABELS[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 
-  const query = slug.replace(/-/g, ' ')
+  const query = termFormatted
   const results = await searchMarketplaceDirect(query, 'tudo', { geral: 1 })
   const hasResults = Boolean(CATEGORY_SLUG_MAP[slug]) || (results && results.length > 0)
 
@@ -129,13 +130,14 @@ export default async function CityTermPage({ params }: Props) {
   }
 
   const categoryName = CATEGORY_SLUG_MAP[slug]
+  const intentLabel = SEO_INTENT_LABELS[slug]
 
   const overrideParams = {
     slug: [cidadeUf, categoryName ? slug : ""].filter(Boolean)
   }
 
   const overrideSearchParams = {
-    ...(categoryName ? {} : { q: slug.replace(/-/g, ' ') }),
+    ...(categoryName ? {} : { q: intentLabel || slug.replace(/-/g, ' ') }),
     type: "tudo" as const
   }
 

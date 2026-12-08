@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { getProductDisplayImages, PLACEHOLDER } from "@/lib/utils/product-display-images"
 import { formatCurrency } from "@/lib/utils"
+import { extractRelatedSeoIntents } from "./intent-seo"
 
 export interface NormalizedSpec {
   name: string
@@ -98,12 +99,14 @@ export function buildProductSeo({
   productUrl,
   minPrice,
   reviews = [],
+  variants = [],
 }: {
   product: any
   city: string
   productUrl: string
   minPrice?: number
   reviews?: any[]
+  variants?: any[]
 }) {
   const isCityBrasil = !city || city.toLowerCase() === "brasil"
   const locationLabel = isCityBrasil ? "Brasil" : city
@@ -133,7 +136,19 @@ export function buildProductSeo({
   if (supportsDelivery) availableDeliveryMethods.push("http://purl.org/goodrelations/v1#DeliveryModeOwnFleet")
   if (supportsShipping) availableDeliveryMethods.push("http://purl.org/goodrelations/v1#ParcelService")
 
-  // 3. Montagem de Keywords para SEO & GEO
+  // 3. Montagem de Keywords para SEO & GEO (incluindo intenções amplas locais)
+  const relatedIntents = extractRelatedSeoIntents(
+    product.name,
+    product.description,
+    categoryName,
+    brandName,
+    tags
+  )
+  const relatedIntentKeywords = relatedIntents.flatMap((intent) => [
+    intent.label.toLowerCase(),
+    `${intent.label.toLowerCase()} em ${locationLabel}`,
+  ])
+
   const specKeywords = specs.slice(0, 6).map((s) => `${s.name}: ${s.value}`)
   const keywordsSet = new Set<string>([
     product.name,
@@ -144,6 +159,7 @@ export function buildProductSeo({
     `comprar ${product.name}`,
     `${product.name} em ${locationLabel}`,
     `preço ${product.name}`,
+    ...relatedIntentKeywords,
     ...(supportsShipping ? ["envio para todo o Brasil", "frete para seu CEP"] : []),
     ...(supportsPickup ? [`retirada em ${locationLabel}`] : []),
     conditionLabel,
@@ -181,10 +197,30 @@ export function buildProductSeo({
     ? `${product.name} - ${priceFormatted} | Dudit`
     : `${product.name} - ${priceFormatted} em ${city} | Dudit`
 
+  // Disponibilidade real para Google Shopping / Rich Results:
+  // Considera variantes em estoque (quando o produto pai tem stock_quantity = 0)
+  // e evita falsos "OutOfStock" quando stock_available está defasado em 0 mas stock_quantity > 0.
+  const effectiveVariants = Array.isArray(variants) && variants.length > 0
+    ? variants
+    : (Array.isArray(product.product_variants) ? product.product_variants : (Array.isArray(product.variants) ? product.variants : []))
+  const hasVariantInStock = effectiveVariants.length > 0
+    ? effectiveVariants.some((v: any) => Math.max(Number(v?.stock_available ?? 0), Number(v?.stock_quantity ?? 0)) > 0)
+    : false
+  const parentStockAvailable = product.stock_available != null ? Number(product.stock_available) : null
+  const parentStockQuantity = product.stock_quantity != null ? Number(product.stock_quantity) : null
+  const parentInStock =
+    parentStockAvailable === null && parentStockQuantity === null
+      ? true
+      : Math.max(parentStockAvailable ?? 0, parentStockQuantity ?? 0) > 0
+  const inStock = effectiveVariants.length > 0
+    ? (hasVariantInStock || parentInStock)
+    : parentInStock
+
   // 6. Next.js Metadata
   const metadata: Metadata = {
     title: pageTitle,
     description: metaDescription,
+    keywords,
     robots: {
       index: true,
       follow: true,
@@ -221,7 +257,7 @@ export function buildProductSeo({
       "product:price:amount": String(activePrice),
       "product:price:currency": "BRL",
       "product:condition": product.condition || "new",
-      "product:availability": (product.stock_available ?? product.stock_quantity ?? 1) > 0 ? "in stock" : "out of stock",
+      "product:availability": inStock ? "in stock" : "out of stock",
       ...(brandName ? { "product:brand": brandName } : {}),
       ...(categoryName ? { "product:category": categoryName } : {}),
     },
@@ -235,8 +271,6 @@ export function buildProductSeo({
 
   const storeData = (Array.isArray(product.stores) ? product.stores[0] : product.stores) || {}
   const storeName = storeData.name || (product.partner_id ? "Loja Parceira Dudit" : "Dudit")
-
-  const inStock = (product.stock_available ?? product.stock_quantity ?? 1) > 0
 
   const schemaJsonLd: Record<string, any> = {
     "@context": "https://schema.org",
@@ -360,6 +394,18 @@ export function buildServiceSeo({
 
   const detailKeywords = details.slice(0, 6).map((d) => `${d.name}: ${d.value}`)
   const serviceTypeName = service.service_type || service.name
+  const relatedIntents = extractRelatedSeoIntents(
+    service.name,
+    service.description,
+    service.service_type,
+    service.category?.name || service.category_name || service.category,
+    tags
+  )
+  const relatedIntentKeywords = relatedIntents.flatMap((intent) => [
+    intent.label.toLowerCase(),
+    `${intent.label.toLowerCase()} em ${locationLabel}`,
+  ])
+
   const keywordsSet = new Set<string>([
     service.name,
     serviceTypeName,
@@ -368,6 +414,7 @@ export function buildServiceSeo({
     `agendar ${service.name}`,
     `serviço de ${service.name}`,
     `${service.name} em ${locationLabel}`,
+    ...relatedIntentKeywords,
     ...(supportsCustomerLocation ? ["atendimento a domicílio", `${service.name} a domicílio`] : []),
     ...(supportsOnSite ? ["atendimento no local"] : []),
     "agendamento online",
@@ -398,6 +445,7 @@ export function buildServiceSeo({
   const metadata: Metadata = {
     title: pageTitle,
     description: metaDescription,
+    keywords,
     robots: {
       index: true,
       follow: true,

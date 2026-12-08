@@ -9,6 +9,9 @@ export interface UserProfileData {
   full_name: string | null
   address: string | null
   avatar_url: string | null
+  street?: string | null
+  number?: string | null
+  zip_code?: string | null
   city?: string | null
   state?: string | null
   citySlug?: string | null
@@ -48,7 +51,7 @@ export function useUserSession(
     const [profileRes, cartRes, addressRes] = await Promise.all([
       supabase.from("user_profiles").select("full_name").eq("user_id", user.id).maybeSingle(),
       supabase.from("cart_items").select("quantity").eq("user_id", user.id),
-      supabase.from("addresses").select("city, state")
+      supabase.from("addresses").select("street, number, zip_code, city, state")
         .eq("user_id", user.id)
         .eq("is_default", true)
         .maybeSingle()
@@ -59,7 +62,7 @@ export function useUserSession(
 
     if (!addressData) {
       const fallbackAddressRes = await supabase.from("addresses")
-        .select("city, state")
+        .select("street, number, zip_code, city, state")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -93,6 +96,9 @@ export function useUserSession(
         full_name: profileData.full_name,
         address: addressStr,
         avatar_url: null,
+        street: addressData?.street || null,
+        number: addressData?.number || null,
+        zip_code: addressData?.zip_code || null,
         city: addressData?.city || null,
         state: addressData?.state || null,
         citySlug: citySlug || null,
@@ -128,6 +134,9 @@ export function useUserSession(
               full_name: serverData.profile.full_name ?? null,
               address: serverData.profile.address ?? null,
               avatar_url: serverData.profile.avatar_url ?? null,
+              street: serverData.profile.street ?? null,
+              number: serverData.profile.number ?? null,
+              zip_code: serverData.profile.zip_code ?? null,
               city: serverData.profile.city ?? null,
               state: serverData.profile.state ?? null,
               citySlug: serverData.profile.citySlug ?? null,

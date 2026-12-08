@@ -41,6 +41,9 @@ type MarketplaceSessionData = {
     profile: {
         id: string
         full_name: string | null
+        street: string | null
+        number: string | null
+        zip_code: string | null
         city: string | null
         state: string | null
         latitude: number | null
@@ -56,7 +59,7 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
 
     const [profileRes, addressRes, cartRes] = await Promise.all([
         supabase.from("user_profiles").select("id, full_name").eq("user_id", userId).maybeSingle(),
-        supabase.from("addresses").select("city, state, latitude, longitude")
+        supabase.from("addresses").select("street, number, zip_code, city, state, latitude, longitude")
             .eq("user_id", userId)
             .eq("is_default", true)
             .maybeSingle(),
@@ -75,7 +78,7 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
 
     if (!addressData) {
         const fallbackAddressRes = await supabase.from("addresses")
-            .select("city, state, latitude, longitude")
+            .select("street, number, zip_code, city, state, latitude, longitude")
             .eq("user_id", userId)
             .order("created_at", { ascending: false })
             .limit(1)
@@ -90,6 +93,9 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
             ? {
                 id: profileData.id,
                 full_name: profileData.full_name,
+                street: addressData?.street || null,
+                number: addressData?.number || null,
+                zip_code: addressData?.zip_code || null,
                 city: addressData?.city || null,
                 state: addressData?.state || null,
                 latitude: addressData?.latitude || null,

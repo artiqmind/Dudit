@@ -32,7 +32,7 @@ import { ExplorarViewControls } from "./ExplorarViewControls"
 import { SmartSearchBadge, ProximityRingsSection } from "./SmartSearchSections"
 import { ExplorarCityModal, ExplorarDemandModal } from "./ExplorarModals"
 import type { ParsedSearchIntent } from "@/lib/search/intent-parser"
-import type { ProximityRingsResult } from "@/lib/search/proximity-rings"
+import { buildProximityRings, type ProximityRingsResult } from "@/lib/search/proximity-rings"
 import { ExploreContentSkeleton } from "./explorar-skeleton"
 import { CATEGORY_SLUG_MAP, COMMON_CITY_ACCENTS, FALLBACK_CATEGORIES, ESTADO_MAP } from "./explorar-constants"
 import type { SortOption } from "./explorar-constants"
@@ -117,6 +117,7 @@ interface ExplorarPageClientProps {
     searchAds?: SponsoredAd[]
     isStateRoute?: boolean
     communityVideos?: any[]
+    deferDistantResults?: boolean
 }
 
 export function ExplorarPageClient({
@@ -140,6 +141,7 @@ export function ExplorarPageClient({
     searchAds = [],
     isStateRoute = false,
     communityVideos = [],
+    deferDistantResults = false,
 }: ExplorarPageClientProps & { hideHeaderAndFooter?: boolean }) {
     const activeAds = useMemo(() => {
         if (query && searchAds && searchAds.length > 0) return searchAds
@@ -818,6 +820,39 @@ export function ExplorarPageClient({
         () => normalizeMarketplaceItems(rawItems),
         [normalizeMarketplaceItems, rawItems]
     )
+
+    const latestDistantSearchKeyRef = useRef("")
+    const deferredDistantStartedRef = useRef(false)
+    useEffect(() => {
+        if (!deferDistantResults || !query.trim() || !selectedCitySlug || selectedCitySlug === "brasil" || selectedCitySlug.startsWith("estado-")) {
+            return
+        }
+
+        const requestKey = `${query}:${currentType}:${selectedCitySlug}:${selectedSection || ""}`
+        latestDistantSearchKeyRef.current = requestKey
+        if (deferredDistantStartedRef.current) return
+        deferredDistantStartedRef.current = true
+        void searchMarketplace(query, currentType, {
+            cidade: selectedCitySlug,
+            section: selectedSection || undefined,
+            distantOnly: true,
+        }).then((result) => {
+            if (latestDistantSearchKeyRef.current !== requestKey) return
+
+            const distantSellers = result.moreDistantSellers || []
+            const distantItems = result.moreDistantItems || []
+            const resolvedIntent = result.searchIntent ?? initialSearchIntent
+            setMoreDistantSellers(distantSellers)
+            setMoreDistantItems(distantItems)
+            setSearchIntent(resolvedIntent)
+            setProximityRings(buildProximityRings(normalizedInitialResults, distantItems, distantSellers, {
+                intent: resolvedIntent?.intent ?? "mixed",
+                localState: getStateFromCitySlug(selectedCitySlug),
+            }))
+        }).catch(() => {
+            // A falha nos resultados distantes não deve afetar a busca local já renderizada.
+        })
+    }, [deferDistantResults, query, currentType, selectedCitySlug, selectedSection, initialSearchIntent, normalizedInitialResults])
 
     const productCategories = useMemo(
         () => (dbCategories.length > 0 ? dbCategories : FALLBACK_CATEGORIES),
@@ -1754,6 +1789,35 @@ export function ExplorarPageClient({
         return <ItemCard key={`dist-${item.itemType}-${item.id}`} product={item as any} userCoords={userCoords} locationContext={locationContext} preferCityLabel locationOnly className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_360px]" />
     }
 
+    const getCategoryStoresTitle = (catName: string | null) => {
+        if (query || !catName) return "🏪 Lojas que vendem"
+        const normalized = catName
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim()
+        const segmentTitles: Record<string, string> = {
+            "alimentacao": "🏪 Restaurantes e mercados",
+            "moda e beleza": "🏪 Lojas de moda e beleza",
+            "saude": "🏪 Farmácias, clínicas e lojas",
+            "pets": "🏪 Pet shops e lojas",
+            "automotivo": "🏪 Oficinas e autopeças",
+            "casa": "🏪 Lojas para casa",
+            "tecnologia": "🏪 Lojas de tecnologia",
+            "servicos": "🏪 Profissionais e empresas",
+            "reformas e manutencao": "🏪 Profissionais e empresas",
+            "assistencia tecnica": "🏪 Assistências e técnicos",
+            "beleza e estetica": "🏪 Salões, barbearias e clínicas",
+            "fretes e profissionais": "🏪 Profissionais e empresas",
+            "outros servicos": "🏪 Profissionais e empresas",
+            "educacao": "🏪 Escolas e cursos",
+            "construcao e casa": "🏪 Materiais e lojas para casa",
+            "profissional / consultoria": "🏪 Profissionais e consultorias",
+            "varejo": "🏪 Lojas de varejo",
+        }
+        return segmentTitles[normalized] || `🏪 Lojas de ${catName}`
+    }
+
     // Renders the category discovery sections
     const renderCategoryDiscoverSections = () => {
         if (!showCategoryDiscoverySections) return null
@@ -1777,6 +1841,19 @@ export function ExplorarPageClient({
                         </div>
                     </div>
                 )}
+                {categoryStores.length >= 2 && (
+                    <HorizontalCarousel
+                        title={getCategoryStoresTitle(categoryName)}
+                        items={categoryStores}
+                        renderItem={(item: any) => <VitrineCard vitrine={item} userCoords={userCoords} hideCity={!!selectedCitySlug} hideCategory locationContext={locationContext} className="w-full" />}
+                        onSeeAll={() => {
+                            triggerFilterLoading()
+                            setCurrentType("vitrines")
+                            updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
+                        }}
+                        itemWidthClass="w-[270px] sm:w-[320px]"
+                    />
+                )}
                 {categoryPromos.length > 4 && (
                     <HorizontalCarousel
                         title="🎯 Em promoção"
@@ -1791,19 +1868,6 @@ export function ExplorarPageClient({
                         items={categoryTopRated}
                         renderItem={(item: any) => <ItemCard product={item} userCoords={userCoords} locationContext={locationContext} className="w-full" />}
                         itemWidthClass="w-[150px] md:w-[230px]"
-                    />
-                )}
-                {categoryStores.length >= 2 && (
-                    <HorizontalCarousel
-                        title="🏪 Lojas que vendem"
-                        items={categoryStores}
-                        renderItem={(item: any) => <VitrineCard vitrine={item} userCoords={userCoords} hideCity={!!selectedCitySlug} hideCategory locationContext={locationContext} className="w-full" />}
-                        onSeeAll={() => {
-                            triggerFilterLoading()
-                            setCurrentType("vitrines")
-                            updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
-                        }}
-                        itemWidthClass="w-[270px] sm:w-[320px]"
                     />
                 )}
             </div>
