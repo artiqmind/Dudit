@@ -63,6 +63,7 @@ const PromotionSchema = z.object({
 
 // Helper to revalidate promotions routes
 async function revalidatePromotions(partnerId: string) {
+  activeMarketplacePromotionsCache.clear()
   revalidatePath("/erp/promocoes")
   revalidatePath(`/erp/promocoes/${partnerId}`)
 }
@@ -1167,6 +1168,9 @@ export async function listActivePromotionsForMarketplaceAction(
   return await filterRawPromotionsByGiftStock(activePromos, supabase)
 }
 
+const ACTIVE_PROMOTIONS_CACHE_TTL_MS = 15_000
+const ACTIVE_PROMOTIONS_CACHE_MAX = 300
+const activeMarketplacePromotionsCache = new Map<string, { data: Map<string, PricingPromotion[]>; expiresAt: number }>()
 const activeMarketplacePromotionsInFlight = new Map<string, Promise<Map<string, PricingPromotion[]>>>()
 
 export async function listActivePromotionsForPartnersAction(partnerIds: string[]): Promise<Map<string, PricingPromotion[]>> {
@@ -1175,10 +1179,13 @@ export async function listActivePromotionsForPartnersAction(partnerIds: string[]
   const uniquePartnerIds = Array.from(new Set(partnerIds.filter(Boolean)))
   if (uniquePartnerIds.length === 0) return new Map()
 
-  // Searches for the same result set often fan out across concurrent requests.
-  // Share only the in-flight read; never retain promotion data after it settles,
-  // so prices and campaign visibility remain fresh on the next request.
   const key = [...uniquePartnerIds].sort().join(":")
+  const now = Date.now()
+  const cached = activeMarketplacePromotionsCache.get(key)
+  if (cached && cached.expiresAt > now) {
+    return cached.data
+  }
+
   const existing = activeMarketplacePromotionsInFlight.get(key)
   if (existing) {
     const waitStartedAt = performance.now()
@@ -1190,7 +1197,24 @@ export async function listActivePromotionsForPartnersAction(partnerIds: string[]
     return result
   }
 
-  const pending = loadActivePromotionsForPartners(uniquePartnerIds)
+  const pending = loadActivePromotionsForPartners(uniquePartnerIds).then((result) => {
+    const ts = Date.now()
+    if (activeMarketplacePromotionsCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
+      for (const [k, entry] of activeMarketplacePromotionsCache.entries()) {
+        if (entry.expiresAt <= ts) activeMarketplacePromotionsCache.delete(k)
+      }
+      while (activeMarketplacePromotionsCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
+        const oldest = activeMarketplacePromotionsCache.keys().next().value
+        if (!oldest) break
+        activeMarketplacePromotionsCache.delete(oldest)
+      }
+    }
+    activeMarketplacePromotionsCache.set(key, {
+      data: result,
+      expiresAt: ts + ACTIVE_PROMOTIONS_CACHE_TTL_MS,
+    })
+    return result
+  })
   activeMarketplacePromotionsInFlight.set(key, pending)
   void pending.finally(() => {
     if (activeMarketplacePromotionsInFlight.get(key) === pending) {

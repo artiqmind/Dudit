@@ -47,7 +47,7 @@ function extractFirstVariantFallback(variants: any[] | null | undefined, basePri
 
 async function decorateExploreItems(
     items: any[],
-    options: { includePromotions?: boolean; userId?: string | null } = {}
+    options: { includePromotions?: boolean; userId?: string | null; prefetchedPromoMap?: Map<string, any[]> | null } = {}
 ): Promise<any[]> {
     if (!Array.isArray(items) || items.length === 0) return items
 
@@ -88,8 +88,8 @@ async function decorateExploreItems(
                 if (raw?.id) partnerIds.add(String(raw.id))
             }
             if (partnerIds.size > 0) {
-                const { listActivePromotionsForPartnersAction } = await import("@/app/actions/shared/promotions")
-                const promoMap = await listActivePromotionsForPartnersAction([...partnerIds])
+                const promoMap = options.prefetchedPromoMap
+                    ?? await (await import("@/app/actions/shared/promotions")).listActivePromotionsForPartnersAction([...partnerIds])
                 if (promoMap.size > 0) {
                     for (const item of decorated) {
                         if (!item || item.itemType !== "produto") continue
@@ -211,6 +211,9 @@ function normalizePlan(item: any) {
 
 const cityCoordsCache = new Map<string, { lat: number; lng: number } | null>()
 const cityCoordsInflight = new Map<string, Promise<{ lat: number; lng: number } | null>>()
+const CITY_STORE_SCOPE_TTL_MS = 30_000
+const CITY_STORE_SCOPE_MAX = 200
+const cityStoreScopeCache = new Map<string, { stores: any[]; usedRpcFallback: boolean; expiresAt: number }>()
 const inFlightMarketplaceCityStoreScopes = new Map<string, Promise<{ stores: any[]; usedRpcFallback: boolean }>>()
 
 const SEARCH_DISTANT_MAX_CONCURRENT = 4
@@ -762,22 +765,47 @@ export const searchMarketplaceDirectFull = cache(async (
         }
     }
 
+    // Pre-fetch campaign promotions in parallel with service availability
+    // (disjoint item types: produtos vs servicos) to eliminate sequential DB waterfalls.
+    const promoPartnerIdsForPrefetch = isFirstPage
+        ? Array.from(new Set(
+            resultsWithDistance
+                .filter((item: any) => item && item.itemType === "produto" && !item._campaignPromotionsResolved)
+                .map((item: any) => {
+                    const raw = Array.isArray(item.partners) ? item.partners[0] : item.partners
+                    return raw?.id ? String(raw.id) : null
+                })
+                .filter((id): id is string => Boolean(id))
+        ))
+        : []
+
+    const prefetchedPromoPromise = promoPartnerIdsForPrefetch.length > 0
+        ? import("@/app/actions/shared/promotions")
+            .then(({ listActivePromotionsForPartnersAction }) => listActivePromotionsForPartnersAction(promoPartnerIdsForPrefetch))
+            .catch(() => null)
+        : Promise.resolve(null)
+
     if (hasAnyServices) {
         const serviceAvailabilityStartedAt = performance.now()
         const supabase = getAdminClient()
         const localLen = resultsWithDistance.length
         const combined = [...resultsWithDistance, ...moreDistantItems]
-        const enrichedCombined = await enrichServicesWithAvailability(
-            combined,
-            searchIntent?.timeWindow ?? null,
-            supabase,
-        )
+        const [enrichedCombined] = await Promise.all([
+            enrichServicesWithAvailability(
+                combined,
+                searchIntent?.timeWindow ?? null,
+                supabase,
+            ),
+            prefetchedPromoPromise,
+        ])
         resultsWithDistance = enrichedCombined.slice(0, localLen)
         moreDistantItems = enrichedCombined.slice(localLen)
         await traceRequestPhase("search.service_availability", serviceAvailabilityStartedAt, {
             serviceCount: combined.filter((item: any) => item.itemType === "servico").length,
         })
     }
+
+    const prefetchedPromoMap = await prefetchedPromoPromise
 
     let finalResults = resultsWithDistance
 
@@ -814,7 +842,7 @@ export const searchMarketplaceDirectFull = cache(async (
 
     const decorateStartedAt = performance.now()
     const [decoratedResults, decoratedDistantItems] = await Promise.all([
-        decorateExploreItems(finalResults, { includePromotions: isFirstPage, userId: resolvedUserId }),
+        decorateExploreItems(finalResults, { includePromotions: isFirstPage, userId: resolvedUserId, prefetchedPromoMap }),
         decorateExploreItems(moreDistantItems, { userId: resolvedUserId }),
     ])
     await traceRequestPhase("search.decorate_promotions", decorateStartedAt, {
@@ -929,7 +957,8 @@ export const searchMarketplace = async (
     return { items, nextCursor, hasMore, moreDistantSellers, moreDistantItems, searchIntent, proximityRings }
 }
 
-const SEARCH_REDIS_VERSION_TTL_MS = 500
+const SEARCH_REDIS_VERSION_TTL_MS = 3_000
+const SEARCH_REDIS_VERSION_FAILURE_BACKOFF_MS = 15_000
 const SEARCH_REDIS_ENTRY_TTL_SECONDS = 30
 const SEARCH_REDIS_MAX_ENTRY_BYTES = 256 * 1024
 const SEARCH_REDIS_CONFIGURED = Boolean(
@@ -1054,7 +1083,7 @@ async function getCachedGlobalVersion(): Promise<{ version: number; distributed:
         } catch (error) {
             if (generation === globalVersionGeneration) {
                 cachedGlobalVersionDistributed = false
-                cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_TTL_MS
+                cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_FAILURE_BACKOFF_MS
             }
             console.warn("[MarketplaceSearch] Shared cache version unavailable; using local cache only", error)
             return { version: localGlobalVersion, distributed: false }
@@ -1068,10 +1097,31 @@ async function getCachedGlobalVersion(): Promise<{ version: number; distributed:
     }
 }
 
+const SEARCH_CATALOG_REFRESH_TTL_MS = 10_000
+const refreshedCatalogCache = new Map<string, { results: any[]; filteredIds: string[]; expiresAt: number }>()
 const searchMemoryCache = new Map<string, { results: any[]; filteredIds: string[]; expiresAt: number }>()
 const inFlightSearches = new Map<string, Promise<{ results: any[]; filteredIds: string[] }>>()
 const inFlightCatalogRefreshes = new Map<string, Promise<{ results: any[]; filteredIds: string[] } | null>>()
 const MAX_SEARCH_MEMORY_ENTRIES = 500
+
+function setRefreshedCatalogCache(key: string, value: { results: any[]; filteredIds: string[] }) {
+    const now = Date.now()
+    if (refreshedCatalogCache.size >= MAX_SEARCH_MEMORY_ENTRIES) {
+        for (const [k, entry] of refreshedCatalogCache.entries()) {
+            if (entry.expiresAt <= now) refreshedCatalogCache.delete(k)
+        }
+        while (refreshedCatalogCache.size >= MAX_SEARCH_MEMORY_ENTRIES) {
+            const oldestKey = refreshedCatalogCache.keys().next().value
+            if (!oldestKey) break
+            refreshedCatalogCache.delete(oldestKey)
+        }
+    }
+    refreshedCatalogCache.set(key, {
+        results: value.results,
+        filteredIds: value.filteredIds,
+        expiresAt: now + SEARCH_CATALOG_REFRESH_TTL_MS,
+    })
+}
 
 function stripFreshCatalogFields(item: any): any {
     if (item?.itemType === "produto") {
@@ -1203,9 +1253,19 @@ async function refreshCachedSearchEntry(
     cacheKey: string,
     cachedResults: any[]
 ): Promise<{ results: any[]; filteredIds: string[] } | null> {
+    const freshHit = refreshedCatalogCache.get(cacheKey)
+    if (freshHit && freshHit.expiresAt > Date.now()) {
+        return { results: freshHit.results, filteredIds: freshHit.filteredIds }
+    }
+
     let refresh = inFlightCatalogRefreshes.get(cacheKey)
     if (!refresh) {
-        refresh = refreshCachedMarketplaceFields(cachedResults)
+        refresh = refreshCachedMarketplaceFields(cachedResults).then((fresh) => {
+            if (fresh) {
+                setRefreshedCatalogCache(cacheKey, fresh)
+            }
+            return fresh
+        })
         inFlightCatalogRefreshes.set(cacheKey, refresh)
     }
     try {
@@ -1242,6 +1302,8 @@ export async function invalidateInMemoryVersionCache(): Promise<void> {
     cachedGlobalVersionExpiresAt = 0
     globalVersionRefresh = null
     searchMemoryCache.clear()
+    refreshedCatalogCache.clear()
+    cityStoreScopeCache.clear()
     inFlightSearches.clear()
 
     if (!SEARCH_REDIS_CONFIGURED) return
@@ -1395,6 +1457,7 @@ async function _searchMarketplaceCore(
                 ...cacheEntry,
                 expiresAt: Date.now() + SEARCH_MEMORY_TTL_MS,
             })
+            setRefreshedCatalogCache(cacheKey, { results, filteredIds })
             if (versionInfo.distributed) {
                 try {
                     const entryBytes = Buffer.byteLength(JSON.stringify(cacheEntry))
@@ -1676,9 +1739,10 @@ async function hydrateMarketplaceSearchHits(
 
         if (hit.item_type === "produto") {
             const variantFallback = extractFirstVariantFallback(item.product_variants, Number(item.price))
-            const { product_variants, ...rest } = item
+            const { product_variants, stores: _rawStores, marketplace_category: _rawMpCat, subcategory: _rawSubcat, category: _rawCat, ...rest } = item
             results.push({
                 ...rest,
+                stores: rawStore ? { id: rawStore.id, is_showcase_active: rawStore.is_showcase_active, marketplace_reputation: rawStore.marketplace_reputation } : null,
                 marketplace_score: Number(item.marketplace_score || 0),
                 sales_last_30_days: Number(item.sales_last_30_days || 0),
                 sales_last_7_days: Number(item.sales_last_7_days || 0),
@@ -1700,8 +1764,10 @@ async function hydrateMarketplaceSearchHits(
 
         const categoryName = (item.marketplace_category?.parent?.name || item.marketplace_category?.name || null) as string | null
         const sanitizedCategoryName = categoryName && typeof categoryName === 'string' ? categoryName : null
+        const { stores: _rawServiceStores, marketplace_category: _rawServiceMpCat, ...serviceRest } = item
         results.push({
-            ...item,
+            ...serviceRest,
+            stores: rawStore ? { id: rawStore.id, is_showcase_active: rawStore.is_showcase_active, marketplace_reputation: rawStore.marketplace_reputation } : null,
             marketplace_score: Number(item.marketplace_score || 0),
             views_count: Number(item.views_count || 0),
             bookings_last_30_days: Number(item.bookings_last_30_days || 0),
@@ -1927,12 +1993,19 @@ async function searchMarketplaceByCity(
         return addrCity === targetCityNorm || normalizeSlug(addr.city) === targetCitySlug
     }
 
-    if (query.trim()) {
-        const storeScopeStartedAt = performance.now()
-        const storeSelect = "id, partner_id, showcase_suspended_at, showcase_suspended_until, partners!inner(showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default)), addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default)"
-        const scopeKey = `${isStateOnlySearch ? "state" : normalizePlaceValue(dbCity || targetCitySlug.replace(/-/g, " "))}:${normalizePlaceValue(dbState)}`
+    const storeScopeStartedAt = performance.now()
+    const storeSelect = "id, partner_id, showcase_suspended_at, showcase_suspended_until, partners!inner(showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default)), addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default)"
+    const scopeKey = `${isStateOnlySearch ? "state" : normalizePlaceValue(dbCity || targetCitySlug.replace(/-/g, " "))}:${normalizePlaceValue(dbState)}`
+    const cachedScope = cityStoreScopeCache.get(scopeKey)
+    let storesInScope: any[]
+    let usedScopeRpcFallback: boolean
+    let joinedInFlightScope = false
+    if (cachedScope && cachedScope.expiresAt > Date.now()) {
+        storesInScope = cachedScope.stores
+        usedScopeRpcFallback = cachedScope.usedRpcFallback
+    } else {
         let scopePromise = inFlightMarketplaceCityStoreScopes.get(scopeKey)
-        const joinedInFlightScope = Boolean(scopePromise)
+        joinedInFlightScope = Boolean(scopePromise)
         if (!scopePromise) {
             let pendingScope: Promise<{ stores: any[]; usedRpcFallback: boolean }>
             pendingScope = (async () => {
@@ -1972,6 +2045,23 @@ async function searchMarketplaceByCity(
                     stores = fallback.data || []
                 }
 
+                if (cityStoreScopeCache.size >= CITY_STORE_SCOPE_MAX) {
+                    const nowTs = Date.now()
+                    for (const [k, entry] of cityStoreScopeCache.entries()) {
+                        if (entry.expiresAt <= nowTs) cityStoreScopeCache.delete(k)
+                    }
+                    while (cityStoreScopeCache.size >= CITY_STORE_SCOPE_MAX) {
+                        const oldest = cityStoreScopeCache.keys().next().value
+                        if (!oldest) break
+                        cityStoreScopeCache.delete(oldest)
+                    }
+                }
+                cityStoreScopeCache.set(scopeKey, {
+                    stores,
+                    usedRpcFallback,
+                    expiresAt: Date.now() + CITY_STORE_SCOPE_TTL_MS,
+                })
+
                 return { stores, usedRpcFallback }
             })().finally(() => {
                 if (inFlightMarketplaceCityStoreScopes.get(scopeKey) === pendingScope) {
@@ -1981,51 +2071,54 @@ async function searchMarketplaceByCity(
             inFlightMarketplaceCityStoreScopes.set(scopeKey, pendingScope)
             scopePromise = pendingScope
         }
-        const { stores: storesInScope, usedRpcFallback: usedScopeRpcFallback } = await scopePromise
-        await traceRequestPhase("search.city_store_scope", storeScopeStartedAt, {
-            candidateCount: storesInScope.length,
-            usedRpcFallback: usedScopeRpcFallback,
-            joinedInFlight: joinedInFlightScope,
-        })
+        const resolvedScope = await scopePromise
+        storesInScope = resolvedScope.stores
+        usedScopeRpcFallback = resolvedScope.usedRpcFallback
+    }
+    await traceRequestPhase("search.city_store_scope", storeScopeStartedAt, {
+        candidateCount: storesInScope.length,
+        usedRpcFallback: usedScopeRpcFallback,
+        joinedInFlight: joinedInFlightScope,
+    })
 
-        const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
-        const allPartners = storesInScope.filter((s: any) => {
+    const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
+    let scopedStores = storesInScope.filter((s: any) => {
+        const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
+        if (isShowcaseAdminSuspended(s) || isShowcaseAdminSuspended(p)) return false
+        const addr = pickBestAddress(s.addresses, p?.addresses)
+        return matchesTargetLocation(addr)
+    })
+
+    // Filtro por Raio
+    let centerCoords = limits.centerCoords || null
+    if (!centerCoords && limits.latitude && limits.longitude) {
+        centerCoords = { lat: limits.latitude, lng: limits.longitude }
+    }
+    // Só resolve coordenadas da cidade quando o filtro de raio realmente vai usá-las.
+    if (!centerCoords && limits.radius && !isStateOnlySearch) {
+        centerCoords = await resolveCityCoordsFromSlug(cidadeSlug)
+    }
+
+    if (centerCoords && limits.radius && scopedStores.length > 0) {
+        scopedStores = scopedStores.filter((s: any) => {
             const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
-            if (isShowcaseAdminSuspended(s) || isShowcaseAdminSuspended(p)) return false
             const addr = pickBestAddress(s.addresses, p?.addresses)
-            return matchesTargetLocation(addr)
+            if (addr?.latitude != null && addr?.longitude != null && Number.isFinite(Number(addr.latitude)) && Number.isFinite(Number(addr.longitude))) {
+                const dist = calculateDistance(centerCoords!, { lat: Number(addr.latitude), lng: Number(addr.longitude) })
+                return dist <= limits.radius!
+            }
+            return true
         })
-        let scopedStores = allPartners
+    }
 
-        // Filtro por Raio
-        let centerCoords = limits.centerCoords || null
-        if (!centerCoords && limits.latitude && limits.longitude) {
-            centerCoords = { lat: limits.latitude, lng: limits.longitude }
-        }
-        // Só resolve coordenadas da cidade quando o filtro de raio realmente vai usá-las.
-        if (!centerCoords && limits.radius && !isStateOnlySearch) {
-            centerCoords = await resolveCityCoordsFromSlug(cidadeSlug)
-        }
+    const partnerIds: string[] = [...new Set(scopedStores.map((p: any) => p.partner_id).filter(Boolean))] as string[]
+    const storeIds: string[] = [...new Set(scopedStores.map((p: any) => p.id).filter(Boolean))] as string[]
 
-        if (centerCoords && limits.radius && scopedStores.length > 0) {
-            scopedStores = scopedStores.filter((s: any) => {
-                const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
-                const addr = pickBestAddress(s.addresses, p?.addresses)
-                if (addr?.latitude != null && addr?.longitude != null && Number.isFinite(Number(addr.latitude)) && Number.isFinite(Number(addr.longitude))) {
-                    const dist = calculateDistance(centerCoords!, { lat: Number(addr.latitude), lng: Number(addr.longitude) })
-                    return dist <= limits.radius!
-                }
-                return true
-            })
-        }
+    if (!partnerIds.length || !storeIds.length) {
+        return { results: [], filteredIds: [] }
+    }
 
-        const partnerIds: string[] = [...new Set(scopedStores.map((p: any) => p.partner_id).filter(Boolean))] as string[]
-        const storeIds: string[] = [...new Set(scopedStores.map((p: any) => p.id).filter(Boolean))] as string[]
-
-        if (!partnerIds.length || !storeIds.length) {
-            return { results: [], filteredIds: [] }
-        }
-
+    if (query.trim()) {
         return searchMarketplacePostgresFTS(query, type, {
             ...limits,
             partnerIds,
@@ -2035,7 +2128,7 @@ async function searchMarketplaceByCity(
         })
     }
 
-    // Browse mode within city: fetch marketplace items for local partners (no text query)
+    // Browse mode within city: fetch marketplace items only for scoped local stores
     const limitCount = type === 'tudo'
         ? (limits.geral ?? 60)
         : type === 'vitrines'
@@ -2051,77 +2144,35 @@ async function searchMarketplaceByCity(
     let rawPlans: any[] = []
     let filteredPartners: any[] = []
 
-    let partnerDetailsQuery = supabase
-        .from("stores")
-        .select(`
-            id, short_id, partner_id, name, slug, description, logo_url, banner_url,
-            rating, created_at, is_showcase_active, showcase_suspended_at, showcase_suspended_until, marketplace_reputation,
-            addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
-            partners!inner(
-                id, is_active, showcase_suspended_at, showcase_suspended_until, category_id,
-                addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default),
-                category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name))
-            )
-        `)
-        .eq("is_active", true)
-        .order("marketplace_reputation", { ascending: false, nullsFirst: false })
-        .order("rating", { ascending: false, nullsFirst: false })
-
-    if (limits.cursor) {
-        partnerDetailsQuery = partnerDetailsQuery.lt("created_at", new Date(limits.cursor).toISOString())
-    }
-
-    const partnerDetailsRes = await partnerDetailsQuery
-
-    if (partnerDetailsRes.error) {
-        console.error("[searchMarketplaceByCity] Partner details query error:", partnerDetailsRes.error)
-    }
-    const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
-    const allPartners = (partnerDetailsRes.data || []).filter((s: any) => {
-        const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
-        if (isShowcaseAdminSuspended(s) || isShowcaseAdminSuspended(p)) return false
-        const addr = pickBestAddress(s.addresses, p?.addresses)
-        return matchesTargetLocation(addr)
-    })
-    let storeIds = [...new Set(allPartners.map((s: any) => s.id).filter(Boolean))] as string[]
-    let partnerIds = [...new Set(allPartners.map((s: any) => s.partner_id).filter(Boolean))] as string[]
-
-    // Filtro por Raio
-    let centerCoords = limits.centerCoords || null
-    if (!centerCoords && limits.latitude && limits.longitude) {
-        centerCoords = { lat: limits.latitude, lng: limits.longitude }
-    }
-    if (!centerCoords && !isStateOnlySearch) {
-        centerCoords = await resolveCityCoordsFromSlug(cidadeSlug)
-    }
-
-    if (centerCoords && limits.radius && storeIds.length > 0) {
-        const partnersInRadius = allPartners.filter((s: any) => {
-            const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
-            const addr = pickBestAddress(s.addresses, p?.addresses)
-            if (addr?.latitude != null && addr?.longitude != null && Number.isFinite(Number(addr.latitude)) && Number.isFinite(Number(addr.longitude))) {
-                const dist = calculateDistance(centerCoords!, { lat: Number(addr.latitude), lng: Number(addr.longitude) })
-                return dist <= limits.radius!
-            }
-            return true
-        })
-        storeIds = [...new Set(partnersInRadius.map((p: any) => p.id).filter(Boolean))] as string[]
-        partnerIds = [...new Set(partnersInRadius.map((p: any) => p.partner_id).filter(Boolean))] as string[]
-        filteredPartners = partnersInRadius
-    } else {
-        filteredPartners = allPartners
-    }
-
-    if (type === 'vitrines' || type === 'tudo') {
-        filteredPartners = filteredPartners.slice(0, limitCount)
-    } else {
-        filteredPartners = []
-    }
-
+    const storeBrowseLimit = type === 'vitrines' ? limitCount : (type === 'tudo' ? (limits.vitrines ?? 4) : 0)
     const browseFetchLimit = Math.max(limitCount, 60)
 
     if (storeIds.length > 0) {
         const promises = []
+        if (storeBrowseLimit > 0) {
+            let stq = supabase
+                .from("stores")
+                .select(`
+                    id, short_id, partner_id, name, slug, description, logo_url, banner_url,
+                    rating, created_at, is_showcase_active, showcase_suspended_at, showcase_suspended_until, marketplace_reputation,
+                    addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
+                    partners!inner(
+                        id, is_active, showcase_suspended_at, showcase_suspended_until, category_id,
+                        addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default),
+                        category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name))
+                    )
+                `)
+                .eq("is_active", true)
+                .in("id", storeIds)
+                .order("marketplace_reputation", { ascending: false, nullsFirst: false })
+                .order("rating", { ascending: false, nullsFirst: false })
+                .limit(storeBrowseLimit)
+
+            if (limits.cursor) {
+                stq = stq.lt("created_at", new Date(limits.cursor).toISOString())
+            }
+            promises.push(stq)
+        }
         if (type === 'tudo' || type === 'produtos') {
             let pq = supabase
                 .from("products")
@@ -2205,6 +2256,11 @@ async function searchMarketplaceByCity(
 
         const resList = await Promise.all(promises)
         let idx = 0
+        if (storeBrowseLimit > 0) {
+            const res = resList[idx++]
+            if (res?.error) console.error("[searchMarketplaceByCity] Partner details query error:", res.error)
+            filteredPartners = res?.data || []
+        }
         if (type === 'tudo' || type === 'produtos') {
             const res = resList[idx++]
             if (res?.error) console.error("[searchMarketplaceByCity] Products query error:", res.error)
@@ -2287,8 +2343,9 @@ async function searchMarketplaceByCity(
         const storeLat = storeAddr?.latitude ?? null
         const storeLng = storeAddr?.longitude ?? null
         const rep = Number(rawStore?.marketplace_reputation ?? rawPartner?.marketplace_reputation ?? 0)
+        const { addresses: _pAddrs, ...rawPartnerClean } = rawPartner || {}
         const partner = rawPartner || rawStore ? {
-            ...rawPartner,
+            ...rawPartnerClean,
             id: rawPartner?.id || rawStore?.partner_id,
             store_id: storeId,
             store_name: storeName,
@@ -2304,9 +2361,10 @@ async function searchMarketplaceByCity(
             seller_reputation: rep,
         } : null
         const variantFallback = extractFirstVariantFallback(item.product_variants, Number(item.price))
-        const { product_variants, ...rest } = item
+        const { product_variants, stores: _rawStores, marketplace_category: _rawMpCat, subcategory: _rawSubcat, category: _rawCat, ...rest } = item
         return {
             ...rest,
+            stores: rawStore ? { id: rawStore.id, is_showcase_active: rawStore.is_showcase_active, marketplace_reputation: rawStore.marketplace_reputation } : null,
             marketplace_score: Number(item.marketplace_score || 0),
             sales_last_30_days: Number(item.sales_last_30_days || 0),
             sales_last_7_days: Number(item.sales_last_7_days || 0),
@@ -2337,8 +2395,9 @@ async function searchMarketplaceByCity(
         const storeLat = storeAddr?.latitude ?? null
         const storeLng = storeAddr?.longitude ?? null
         const rep = Number(rawStore?.marketplace_reputation ?? rawPartner?.marketplace_reputation ?? 0)
+        const { addresses: _sAddrs, ...rawServicePartnerClean } = rawPartner || {}
         const partner = rawPartner || rawStore ? {
-            ...rawPartner,
+            ...rawServicePartnerClean,
             id: rawPartner?.id || rawStore?.partner_id,
             store_id: storeId,
             store_name: storeName,
@@ -2359,8 +2418,10 @@ async function searchMarketplaceByCity(
         const originalPrice = item.promotional_price && Number(item.price) > Number(item.promotional_price)
             ? Number(item.price)
             : undefined
+        const { stores: _rawServiceStores, marketplace_category: _rawServiceMpCat, ...serviceRest } = item
         return {
-            ...item,
+            ...serviceRest,
+            stores: rawStore ? { id: rawStore.id, is_showcase_active: rawStore.is_showcase_active, marketplace_reputation: rawStore.marketplace_reputation } : null,
             marketplace_score: Number(item.marketplace_score || 0),
             views_count: Number(item.views_count || 0),
             bookings_last_30_days: Number(item.bookings_last_30_days || 0),
@@ -2398,7 +2459,7 @@ async function searchMarketplaceByCity(
     }
 
     results.sort((a, b) => calcCategoryBrowseScore(b) - calcCategoryBrowseScore(a))
-    results = applySellerDiversity(results)
+    results = applySellerDiversity(results).slice(0, limitCount)
 
     const finalIds = results.map(r => `${r.itemType}:${r.id}`)
     return { results, filteredIds: finalIds }

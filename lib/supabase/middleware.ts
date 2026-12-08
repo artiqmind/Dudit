@@ -538,6 +538,19 @@ export async function middleware(request: NextRequest) {
 
   const isPrivatePage = PRIVATE_PREFIXES.some(prefix => pathname.startsWith(prefix))
   const isPublicCacheable = !isPrivatePage && PUBLIC_CACHEABLE_PATTERNS.some(pattern => pathname.startsWith(pattern))
+  const isExploreAnonymousCacheable =
+    !isPrivatePage &&
+    request.method === "GET" &&
+    !isServerAction &&
+    (pathname === "/explorar" || pathname.startsWith("/explorar/")) &&
+    !request.headers.has("RSC") &&
+    !request.headers.has("Next-Router-Prefetch") &&
+    request.nextUrl.searchParams.get("section") !== "for-you" &&
+    !request.cookies.getAll().some(c =>
+      (c.name.startsWith("sb-") && c.name.includes("-auth-token")) ||
+      c.name === "dudit_coords" ||
+      (pathname === "/explorar" && c.name === "dudit_city")
+    )
 
   if (isPrivatePage) {
     response.headers.set("Cache-Control", "private, no-store")
@@ -545,6 +558,10 @@ export async function middleware(request: NextRequest) {
   } else if (isPublicCacheable) {
     response.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
     response.headers.set("CDN-Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
+  } else if (isExploreAnonymousCacheable) {
+    response.headers.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=120")
+    response.headers.set("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=120")
+    response.headers.set("Vary", "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding")
   }
 
   // 5. SUPABASE AUTH (ONLY for routes that need it)

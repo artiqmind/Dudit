@@ -8,6 +8,46 @@ export interface NormalizedSpec {
   value: string
 }
 
+const VALID_GTIN_LENGTHS = new Set([8, 12, 13, 14])
+
+/**
+ * Valida e normaliza GTIN (EAN-8, UPC-A/GTIN-12, EAN-13, ITF-14) conforme
+ * regras GS1 exigidas pelo Google Search Console / Merchant Center:
+ * - Apenas dígitos (8, 12, 13 ou 14)
+ * - Não pode ser composto apenas de zeros
+ * - Rejeita prefixos de uso interno/restrito GS1 (02, 04, 20-29) em GTIN-12/13/14
+ * - Dígito verificador módulo 10 válido
+ */
+export function normalizeValidGtin(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null
+  const digits = String(raw).replace(/\D/g, "")
+  if (!VALID_GTIN_LENGTHS.has(digits.length)) return null
+  if (/^0+$/.test(digits)) return null
+
+  // Prefixos restritos GS1 (códigos internos de loja / peso variável)
+  // Em GTIN-14, o primeiro dígito é indicador logístico, então o prefixo GS1 começa no índice 1.
+  if (digits.length >= 12) {
+    const prefixStart = digits.length === 14 ? 1 : 0
+    const prefix2 = Number(digits.slice(prefixStart, prefixStart + 2))
+    if (prefix2 === 2 || prefix2 === 4 || (prefix2 >= 20 && prefix2 <= 29)) {
+      return null
+    }
+  }
+
+  // Validação do dígito verificador GS1 (módulo 10, pesos alternados 3 e 1 da direita para a esquerda)
+  const body = digits.slice(0, -1)
+  const checkDigit = Number(digits[digits.length - 1])
+  let sum = 0
+  for (let i = body.length - 1, pos = 0; i >= 0; i--, pos++) {
+    const num = Number(body[i])
+    sum += pos % 2 === 0 ? num * 3 : num
+  }
+  const expectedCheck = (10 - (sum % 10)) % 10
+  if (checkDigit !== expectedCheck) return null
+
+  return digits
+}
+
 /**
  * Normaliza especificações técnicas de produtos ou serviços.
  * Suporta array de objetos ({ name/label, value }), objetos chave-valor ou string JSON.
@@ -206,15 +246,18 @@ export function buildProductSeo({
   const hasVariantInStock = effectiveVariants.length > 0
     ? effectiveVariants.some((v: any) => Math.max(Number(v?.stock_available ?? 0), Number(v?.stock_quantity ?? 0)) > 0)
     : false
+  const allowSellWithoutStock = product.allow_sell_without_stock === true
   const parentStockAvailable = product.stock_available != null ? Number(product.stock_available) : null
   const parentStockQuantity = product.stock_quantity != null ? Number(product.stock_quantity) : null
   const parentInStock =
-    parentStockAvailable === null && parentStockQuantity === null
+    allowSellWithoutStock ||
+    (parentStockAvailable === null && parentStockQuantity === null
       ? true
-      : Math.max(parentStockAvailable ?? 0, parentStockQuantity ?? 0) > 0
+      : Math.max(parentStockAvailable ?? 0, parentStockQuantity ?? 0) > 0)
   const inStock = effectiveVariants.length > 0
-    ? (hasVariantInStock || parentInStock)
+    ? (allowSellWithoutStock || hasVariantInStock || parentInStock)
     : parentInStock
+  const validGtin = normalizeValidGtin(product.gtin)
 
   // 6. Next.js Metadata
   const metadata: Metadata = {
@@ -279,7 +322,7 @@ export function buildProductSeo({
     description: cleanDesc || metaDescription,
     image: productImages,
     sku: product.sku || product.short_id || product.id,
-    ...(product.gtin ? { gtin: product.gtin } : {}),
+    ...(validGtin ? { gtin: validGtin } : {}),
     brand: {
       "@type": "Brand",
       name: brandName || storeName,

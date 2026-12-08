@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { normalizeCatalogSpecs, normalizeCatalogTags, buildProductSeo, buildServiceSeo } from "../catalog-seo"
+import { normalizeCatalogSpecs, normalizeCatalogTags, normalizeValidGtin, buildProductSeo, buildServiceSeo } from "../catalog-seo"
 
 describe("catalog-seo", () => {
   it("normalizes array specs", () => {
@@ -237,5 +237,48 @@ describe("catalog-seo", () => {
     expect(keywords).toContain("oficina em Lucélia")
     expect(keywords).toContain("oficina mecânica em Lucélia")
     expect(schemaJsonLd.keywords).toContain("oficina mecânica em Lucélia")
+  })
+
+  it("validates GS1 GTIN strictly and omits invalid GTINs from Product JSON-LD", () => {
+    // EAN-13 válido (Coca-Cola 7894900011517)
+    expect(normalizeValidGtin("7894900011517")).toBe("7894900011517")
+    expect(normalizeValidGtin("789-4900-011517")).toBe("7894900011517")
+    // Dígito verificador inválido
+    expect(normalizeValidGtin("7894900011518")).toBeNull()
+    // Valores comuns de NF-e / SKU interno / prefixo restrito
+    expect(normalizeValidGtin("SEM GTIN")).toBeNull()
+    expect(normalizeValidGtin("0000000000000")).toBeNull()
+    expect(normalizeValidGtin("2000000000015")).toBeNull()
+    expect(normalizeValidGtin("12345")).toBeNull()
+
+    const invalid = buildProductSeo({
+      product: { id: "p-bad-gtin", name: "Teste", price: 10, gtin: "SEM GTIN" },
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/teste/p/bad",
+    })
+    expect(invalid.schemaJsonLd.gtin).toBeUndefined()
+
+    const valid = buildProductSeo({
+      product: { id: "p-ok-gtin", name: "Coca-Cola", price: 10, gtin: "7894900011517" },
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/coca/p/ok",
+    })
+    expect(valid.schemaJsonLd.gtin).toBe("7894900011517")
+  })
+
+  it("marks product InStock when allow_sell_without_stock is true even with 0 stock", () => {
+    const { schemaJsonLd } = buildProductSeo({
+      product: {
+        id: "p-mto",
+        name: "Bolo Sob Encomenda",
+        price: 85,
+        stock_quantity: 0,
+        stock_available: 0,
+        allow_sell_without_stock: true,
+      },
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/bolo/p/mto",
+    })
+    expect(schemaJsonLd.offers.availability).toBe("https://schema.org/InStock")
   })
 })

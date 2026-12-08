@@ -19,6 +19,11 @@ const TYPE_MAP: Record<string, AutocompleteSuggestion["type"]> = {
   plano: "plano",
 }
 
+const AUTOCOMPLETE_CACHE_TTL_MS = 60_000
+const AUTOCOMPLETE_CACHE_MAX = 500
+const autocompleteCache = new Map<string, { data: AutocompleteSuggestion[]; expiresAt: number }>()
+const autocompleteInFlight = new Map<string, Promise<AutocompleteSuggestion[]>>()
+
 /**
  * Prefix + trigram autocomplete via PostgreSQL (marketplace_search_autocomplete RPC).
  */
@@ -29,25 +34,60 @@ export async function getMarketplaceAutocompleteAction(
   const normalized = normalizeSearchQuery(query)
   if (normalized.length < 2) return []
 
-  const supabase = getAdminClient()
-  const { data, error } = await supabase.rpc("marketplace_search_autocomplete", {
-    p_query: query,
-    p_type: type,
-    p_limit: 12,
-    p_partner_ids: null,
-  })
-
-  if (error) {
-    console.error("[Autocomplete] RPC error:", error.message)
-    return []
+  const cacheKey = `${type}:${normalized}`
+  const now = Date.now()
+  const cached = autocompleteCache.get(cacheKey)
+  if (cached && cached.expiresAt > now) {
+    return cached.data
   }
 
-  return (data || []).map((row: { label: string; item_type: string; id: string; score: number }) => ({
-    label: row.label,
-    type: TYPE_MAP[row.item_type] || "produto",
-    id: row.id,
-    score: row.score,
-  }))
+  const existing = autocompleteInFlight.get(cacheKey)
+  if (existing) return existing
+
+  const pending = (async (): Promise<AutocompleteSuggestion[]> => {
+    const supabase = getAdminClient()
+    const { data, error } = await supabase.rpc("marketplace_search_autocomplete", {
+      p_query: query,
+      p_type: type,
+      p_limit: 12,
+      p_partner_ids: null,
+    })
+
+    if (error) {
+      console.error("[Autocomplete] RPC error:", error.message)
+      return []
+    }
+
+    const mapped = (data || []).map((row: { label: string; item_type: string; id: string; score: number }) => ({
+      label: row.label,
+      type: TYPE_MAP[row.item_type] || "produto",
+      id: row.id,
+      score: row.score,
+    }))
+
+    if (autocompleteCache.size >= AUTOCOMPLETE_CACHE_MAX) {
+      const ts = Date.now()
+      for (const [k, entry] of autocompleteCache.entries()) {
+        if (entry.expiresAt <= ts) autocompleteCache.delete(k)
+      }
+      while (autocompleteCache.size >= AUTOCOMPLETE_CACHE_MAX) {
+        const oldest = autocompleteCache.keys().next().value
+        if (!oldest) break
+        autocompleteCache.delete(oldest)
+      }
+    }
+    autocompleteCache.set(cacheKey, { data: mapped, expiresAt: Date.now() + AUTOCOMPLETE_CACHE_TTL_MS })
+    return mapped
+  })()
+
+  autocompleteInFlight.set(cacheKey, pending)
+  try {
+    return await pending
+  } finally {
+    if (autocompleteInFlight.get(cacheKey) === pending) {
+      autocompleteInFlight.delete(cacheKey)
+    }
+  }
 }
 
 /**

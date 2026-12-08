@@ -33,6 +33,122 @@ const MAX_SERVICES_TO_CHECK = 20
 const CANCELLED_STATUSES = new Set(["cancelado", "cancelled", "canceled", "no-show", "no_show", "recusado"])
 const MIN_LEAD_TIME_MINUTES = 15
 
+const AVAILABILITY_SNAPSHOT_TTL_MS = 15_000
+const AVAILABILITY_SNAPSHOT_MAX = 300
+type AvailabilitySnapshot = {
+  openingHoursByStore: Map<string, OpeningHoursData>
+  attendanceByStore: Map<string, ServiceAttendanceRule>
+  attendanceByPartner: Map<string, ServiceAttendanceRule>
+  bookedByScope: Map<string, BookedInterval[]>
+}
+const availabilitySnapshotCache = new Map<string, { data: AvailabilitySnapshot; expiresAt: number }>()
+const availabilitySnapshotInFlight = new Map<string, Promise<AvailabilitySnapshot>>()
+
+function setAvailabilitySnapshotCache(key: string, data: AvailabilitySnapshot) {
+  const now = Date.now()
+  if (availabilitySnapshotCache.size >= AVAILABILITY_SNAPSHOT_MAX) {
+    for (const [k, entry] of availabilitySnapshotCache.entries()) {
+      if (entry.expiresAt <= now) availabilitySnapshotCache.delete(k)
+    }
+    while (availabilitySnapshotCache.size >= AVAILABILITY_SNAPSHOT_MAX) {
+      const oldest = availabilitySnapshotCache.keys().next().value
+      if (!oldest) break
+      availabilitySnapshotCache.delete(oldest)
+    }
+  }
+  availabilitySnapshotCache.set(key, { data, expiresAt: now + AVAILABILITY_SNAPSHOT_TTL_MS })
+}
+
+async function loadAvailabilitySnapshot(
+  storeIdList: string[],
+  partnerIdList: string[],
+  targetDate: string,
+  supabase: SupabaseClient,
+): Promise<AvailabilitySnapshot> {
+  const cacheKey = `${targetDate}|${[...storeIdList].sort().join(",")}|${[...partnerIdList].sort().join(",")}`
+  const cached = availabilitySnapshotCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data
+  }
+  const existing = availabilitySnapshotInFlight.get(cacheKey)
+  if (existing) return existing
+
+  const pending = (async (): Promise<AvailabilitySnapshot> => {
+    const [storesRes, attendanceRes, appointmentsRes] = await Promise.all([
+      storeIdList.length > 0
+        ? supabase.from("stores").select("id, opening_hours").in("id", storeIdList)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      partnerIdList.length > 0
+        ? supabase
+            .from("service_attendance_settings")
+            .select("partner_id, store_id, max_service_km, travel_fee_mode, free_travel_km, travel_flat_fee, travel_per_km, enforce_service_area")
+            .in("partner_id", partnerIdList)
+        : Promise.resolve({ data: [] as any[], error: null }),
+      partnerIdList.length > 0
+        ? supabase
+            .from("appointments")
+            .select("partner_id, store_id, start_time, end_time, status")
+            .in("partner_id", partnerIdList)
+            .eq("start_date", targetDate)
+        : Promise.resolve({ data: [] as any[], error: null }),
+    ])
+
+    const openingHoursByStore = new Map<string, OpeningHoursData>()
+    for (const s of storesRes.data || []) {
+      if (s?.id && s?.opening_hours) {
+        openingHoursByStore.set(String(s.id), s.opening_hours as OpeningHoursData)
+      }
+    }
+
+    const attendanceByStore = new Map<string, ServiceAttendanceRule>()
+    const attendanceByPartner = new Map<string, ServiceAttendanceRule>()
+    for (const r of attendanceRes.data || []) {
+      if (r?.store_id) attendanceByStore.set(String(r.store_id), r)
+      else if (r?.partner_id) attendanceByPartner.set(String(r.partner_id), r)
+    }
+
+    const bookedByScope = new Map<string, BookedInterval[]>()
+    for (const appt of appointmentsRes.data || []) {
+      const statusNorm = String(appt?.status || "").trim().toLowerCase()
+      if (CANCELLED_STATUSES.has(statusNorm)) continue
+      const startMinutes = parseSqlTimeToMinutes(appt?.start_time)
+      const endMinutes = parseSqlTimeToMinutes(appt?.end_time)
+      if (startMinutes < 0 || endMinutes <= startMinutes) continue
+
+      const keys = [
+        appt?.store_id ? `store:${appt.store_id}` : null,
+        appt?.partner_id ? `partner:${appt.partner_id}` : null,
+      ].filter(Boolean) as string[]
+
+      for (const key of keys) {
+        const list = bookedByScope.get(key) || []
+        list.push({ startMinutes, endMinutes })
+        bookedByScope.set(key, list)
+      }
+    }
+
+    const snapshot: AvailabilitySnapshot = {
+      openingHoursByStore,
+      attendanceByStore,
+      attendanceByPartner,
+      bookedByScope,
+    }
+    if (!storesRes.error && !attendanceRes.error && !appointmentsRes.error) {
+      setAvailabilitySnapshotCache(cacheKey, snapshot)
+    }
+    return snapshot
+  })()
+
+  availabilitySnapshotInFlight.set(cacheKey, pending)
+  try {
+    return await pending
+  } finally {
+    if (availabilitySnapshotInFlight.get(cacheKey) === pending) {
+      availabilitySnapshotInFlight.delete(cacheKey)
+    }
+  }
+}
+
 const BRAZIL_DAYS_OF_WEEK: ParsedTimeWindow["dayOfWeekKey"][] = [
   "sunday",
   "monday",
@@ -318,58 +434,12 @@ export async function enrichServicesWithAvailability<T extends Record<string, an
     const partnerIdList = Array.from(partnerIds)
     const effectiveWindow = timeWindow ?? buildDefaultTodayWindow()
 
-    const [storesRes, attendanceRes, appointmentsRes] = await Promise.all([
-      storeIdList.length > 0
-        ? supabase.from("stores").select("id, opening_hours").in("id", storeIdList)
-        : Promise.resolve({ data: [] as any[], error: null }),
-      partnerIdList.length > 0
-        ? supabase
-            .from("service_attendance_settings")
-            .select("partner_id, store_id, max_service_km, travel_fee_mode, free_travel_km, travel_flat_fee, travel_per_km, enforce_service_area")
-            .in("partner_id", partnerIdList)
-        : Promise.resolve({ data: [] as any[], error: null }),
-      partnerIdList.length > 0
-        ? supabase
-            .from("appointments")
-            .select("partner_id, store_id, start_time, end_time, status")
-            .in("partner_id", partnerIdList)
-            .eq("start_date", effectiveWindow.targetDate)
-        : Promise.resolve({ data: [] as any[], error: null }),
-    ])
-
-    const openingHoursByStore = new Map<string, OpeningHoursData>()
-    for (const s of storesRes.data || []) {
-      if (s?.id && s?.opening_hours) {
-        openingHoursByStore.set(String(s.id), s.opening_hours as OpeningHoursData)
-      }
-    }
-
-    const attendanceByStore = new Map<string, ServiceAttendanceRule>()
-    const attendanceByPartner = new Map<string, ServiceAttendanceRule>()
-    for (const r of attendanceRes.data || []) {
-      if (r?.store_id) attendanceByStore.set(String(r.store_id), r)
-      else if (r?.partner_id) attendanceByPartner.set(String(r.partner_id), r)
-    }
-
-    const bookedByScope = new Map<string, BookedInterval[]>()
-    for (const appt of appointmentsRes.data || []) {
-      const statusNorm = String(appt?.status || "").trim().toLowerCase()
-      if (CANCELLED_STATUSES.has(statusNorm)) continue
-      const startMinutes = parseSqlTimeToMinutes(appt?.start_time)
-      const endMinutes = parseSqlTimeToMinutes(appt?.end_time)
-      if (startMinutes < 0 || endMinutes <= startMinutes) continue
-
-      const keys = [
-        appt?.store_id ? `store:${appt.store_id}` : null,
-        appt?.partner_id ? `partner:${appt.partner_id}` : null,
-      ].filter(Boolean) as string[]
-
-      for (const key of keys) {
-        const list = bookedByScope.get(key) || []
-        list.push({ startMinutes, endMinutes })
-        bookedByScope.set(key, list)
-      }
-    }
+    const {
+      openingHoursByStore,
+      attendanceByStore,
+      attendanceByPartner,
+      bookedByScope,
+    } = await loadAvailabilitySnapshot(storeIdList, partnerIdList, effectiveWindow.targetDate, supabase)
 
     const cloned = items.map((item) => ({ ...item }))
 

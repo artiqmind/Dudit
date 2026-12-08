@@ -31,7 +31,7 @@ async function _getMarketplaceProductBase(id: string, storeId?: string | null) {
   let query = supabase
     .from("products")
     .select(`
-      id, short_id, store_id, name, description, price, promotional_price, stock_quantity, stock_available, availability_value, availability_unit,
+      id, short_id, store_id, name, description, price, promotional_price, stock_quantity, stock_available, allow_sell_without_stock, availability_value, availability_unit,
       is_active, status, deleted_at, moderation_status, moderation_reason,
       category_id, category:product_categories!category_id(name),
       subcategory_id, subcategory:product_categories!subcategory_id(name),

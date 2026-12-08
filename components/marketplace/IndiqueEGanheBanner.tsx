@@ -4,6 +4,7 @@ export function IndiqueEGanheBanner({ className = "" }: { className?: string }) 
     return (
         <Link
             href="/institucional/indique-e-ganhe"
+            prefetch={false}
             aria-label="Conheça o programa Indique e Ganhe da Dudit"
             className={`block w-full overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green ${className}`}
         >
