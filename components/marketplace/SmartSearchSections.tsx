@@ -137,7 +137,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
           <>
             {fallbackSellers.length > 0 && <div className="h-px bg-brand-border dark:border-dark-border my-4" />}
             <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Produtos e serviços</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
               {fallbackItems.map((item) => renderDistantItem(item))}
             </div>
           </>
@@ -171,7 +171,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
           )}
 
           {rings.regional.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
               {rings.regional.map((item) => renderDistantItem(item))}
             </div>
           )}
@@ -193,7 +193,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
           )}
 
           {otherItems.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
               {otherItems.map((item) => renderDistantItem(item))}
             </div>
           )}

@@ -521,11 +521,11 @@ export const getCachedExploreProducts = async (
   categoria?: string
 ) => {
   const { results, moreDistantSellers, moreDistantItems, searchIntent, proximityRings } = await searchMarketplaceDirectFull(query, type, {
-    vitrines: type === 'vitrines' ? 40 : 4,
-    produtos: 40,
-    servicos: 40,
-    planos: 40,
-    geral: 40,
+    vitrines: type === 'vitrines' ? 30 : 4,
+    produtos: 30,
+    servicos: 30,
+    planos: 30,
+    geral: 30,
     cidade,
     section,
     categoria,

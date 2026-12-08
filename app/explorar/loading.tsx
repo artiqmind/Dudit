@@ -90,7 +90,7 @@ export default function ExplorarLoading() {
                     </div>
 
                     {/* Product grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6">
                         {Array.from({ length: 12 }).map((_, i) => (
                             <div key={i} className="flex flex-col gap-3">
                                 <SkeletonLoader height={170} className="rounded-[16px]" />

@@ -381,7 +381,7 @@ export function ExplorarPageClient({
     }, [])
 
     const observerTarget = useRef<HTMLDivElement>(null)
-    const AUTO_SCROLL_CAP = 200 // Smooth automatic infinite scroll up to 200 items (5 pages of 40)
+    const AUTO_SCROLL_CAP = 180 // Smooth automatic infinite scroll up to 180 items (6 pages of 30)
     const [displayCap, setDisplayCap] = useState(AUTO_SCROLL_CAP)
     const fetchFnMountedRef = useRef(false) // Dev-mode strict-mode guard
 
@@ -651,11 +651,11 @@ export function ExplorarPageClient({
     }, [])
 
     const limitConfig = useMemo(() => {
-        if (fetchType === "produtos") return { produtos: 40 } as const
-        if (fetchType === "servicos") return { servicos: 40 } as const
-        if (fetchType === "vitrines") return { vitrines: 40 } as const
-        if (fetchType === "planos") return { planos: 40 } as const
-        return { geral: 40 } as const
+        if (fetchType === "produtos") return { produtos: 30 } as const
+        if (fetchType === "servicos") return { servicos: 30 } as const
+        if (fetchType === "vitrines") return { vitrines: 30 } as const
+        if (fetchType === "planos") return { planos: 30 } as const
+        return { geral: 30 } as const
     }, [fetchType])
 
     const recCat = searchParams.get("recCat") || null
@@ -676,16 +676,37 @@ export function ExplorarPageClient({
                 serverCategory === initialServerCategory
             if (!match) return undefined
 
-            const last = initialResults[initialResults.length - 1]
-            const calcNextCursor: MarketplaceListCursor | null = last?.id
+            // Pick the true minimum (_searchRank, id) for keyset pagination (since
+            // applySellerDiversity may move high-score duplicate-seller items to the end).
+            let cursorItem: any = initialResults[initialResults.length - 1] || null
+            for (const item of initialResults) {
+                if (!item?.id) continue
+                if (!cursorItem?.id) {
+                    cursorItem = item
+                    continue
+                }
+                const itemRank = typeof item._searchRank === "number" ? item._searchRank : null
+                const curRank = typeof cursorItem._searchRank === "number" ? cursorItem._searchRank : null
+                if (itemRank !== null && curRank !== null) {
+                    if (itemRank < curRank || (itemRank === curRank && String(item.id) < String(cursorItem.id))) {
+                        cursorItem = item
+                    }
+                } else if (item.created_at && cursorItem.created_at) {
+                    if (String(item.created_at) < String(cursorItem.created_at)) {
+                        cursorItem = item
+                    }
+                }
+            }
+
+            const calcNextCursor: MarketplaceListCursor | null = cursorItem?.id
                 ? {
-                    id: String(last.id),
-                    ...(last.created_at ? { createdAt: String(last.created_at) } : {}),
-                    ...(typeof last._searchRank === "number" ? { rank: last._searchRank } : {}),
+                    id: String(cursorItem.id),
+                    ...(cursorItem.created_at ? { createdAt: String(cursorItem.created_at) } : {}),
+                    ...(typeof cursorItem._searchRank === "number" ? { rank: cursorItem._searchRank } : {}),
                 }
                 : null
 
-            const limitVal = 40
+            const limitVal = 30
             const hasMore = initialResults.length >= limitVal && !!calcNextCursor
 
             return {
@@ -2303,7 +2324,7 @@ export function ExplorarPageClient({
                                                             type="button"
                                                             variant="outline"
                                                             onClick={() => {
-                                                                setDisplayCap((prev) => prev + 80)
+                                                                setDisplayCap((prev) => prev + 90)
                                                                 void fetchNextPage()
                                                             }}
                                                             className="px-6"

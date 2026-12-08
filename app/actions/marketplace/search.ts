@@ -936,27 +936,51 @@ export const searchMarketplace = async (
 
 
     const items = results || []
-    const last = items[items.length - 1]
-    const nextCursor: MarketplaceListCursor | null = last?.id
+
+    // Because applySellerDiversity reorders items (pushing extra items from high-score
+    // sellers to the tail), the true keyset cursor for ORDER BY score DESC, id DESC
+    // is the item with the LOWEST (_searchRank, id) on this page, not items[length - 1].
+    let cursorItem: any = items[items.length - 1] || null
+    for (const item of items) {
+        if (!item?.id) continue
+        if (!cursorItem?.id) {
+            cursorItem = item
+            continue
+        }
+        const itemRank = typeof item._searchRank === "number" ? item._searchRank : null
+        const curRank = typeof cursorItem._searchRank === "number" ? cursorItem._searchRank : null
+        if (itemRank !== null && curRank !== null) {
+            if (itemRank < curRank || (itemRank === curRank && String(item.id) < String(cursorItem.id))) {
+                cursorItem = item
+            }
+        } else if (item.created_at && cursorItem.created_at) {
+            if (String(item.created_at) < String(cursorItem.created_at)) {
+                cursorItem = item
+            }
+        }
+    }
+
+    const nextCursor: MarketplaceListCursor | null = cursorItem?.id
         ? {
-            id: String(last.id),
-            ...(last.created_at ? { createdAt: String(last.created_at) } : {}),
-            ...(typeof last._searchRank === "number" ? { rank: last._searchRank } : {}),
+            id: String(cursorItem.id),
+            ...(cursorItem.created_at ? { createdAt: String(cursorItem.created_at) } : {}),
+            ...(typeof cursorItem._searchRank === "number" ? { rank: cursorItem._searchRank } : {}),
         }
         : null
 
     const limitCount =
         type === "tudo"
-            ? (limits.geral ?? 40)
+            ? (limits.geral ?? 30)
             : type === "vitrines"
-                ? (limits.vitrines ?? 40)
+                ? (limits.vitrines ?? 30)
                 : type === "produtos"
-                    ? (limits.produtos ?? 20)
+                    ? (limits.produtos ?? 30)
                     : type === "planos"
-                        ? (limits.planos ?? 20)
-                        : (limits.servicos ?? 20)
+                        ? (limits.planos ?? 30)
+                        : (limits.servicos ?? 30)
 
-    const hasMore = items.length >= limitCount && !!nextCursor
+    const cursorAdvanced = !cursor || !nextCursor || nextCursor.id !== cursor.id || nextCursor.rank !== cursor.rank
+    const hasMore = items.length >= limitCount && !!nextCursor && cursorAdvanced
     return { items, nextCursor, hasMore, moreDistantSellers, moreDistantItems, searchIntent, proximityRings }
 }
 
