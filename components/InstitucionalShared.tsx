@@ -137,8 +137,8 @@ export const Navbar = ({ onNavigate: _onNavigate }: { onNavigate?: (page: string
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const navItems = [
-        { label: 'Quero vender', href: '/institucional/vender' },
-        { label: 'Segmentos', href: '/institucional/segmentos' },
+        { label: 'Anunciar na Dudit', href: '/institucional/vender' },
+        { label: 'Sistema de Gestão', href: '/institucional/sistema' },
         { label: 'Planos', href: '/institucional/planos' },
         { label: 'Explorar', href: '/explorar' },
     ];
@@ -252,10 +252,25 @@ export const Footer = ({ onNavigate: _onNavigate }: { onNavigate?: (page: string
     <MarketplaceFooter showOnMobile />
 );
 
-export const CTA = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
+interface CTAProps {
+    onNavigate?: (page: string) => void;
+    title?: string;
+    description?: string;
+    buttonLabel?: string;
+    buttonHref?: string;
+    secondaryNote?: React.ReactNode;
+}
+
+export const CTA = ({
+    title = "Coloque seu negócio no ar hoje",
+    description = "Comece de graça, sem cadastrar cartão e com 0% de comissão. Use só como vitrine ou organize toda a sua rotina no mesmo lugar.",
+    buttonLabel = "Começar grátis",
+    buttonHref = "/auth/login?mode=partner",
+    secondaryNote,
+}: CTAProps) => {
     return (
         <section className="py-10 bg-white dark:bg-dark-background relative">
-            <div className="max-w-[1400px] mx-auto relative z-10">
+            <div className="max-w-[1400px] mx-auto px-4 relative z-10">
                 <div className="relative bg-brand-dark rounded-3xl p-8 md:p-10 flex flex-col md:flex-row items-center gap-8 md:gap-12 overflow-hidden">
                     {/* Background decorative faint rings */}
                     <div className="absolute inset-0 opacity-10 pointer-events-none select-none">
@@ -266,22 +281,27 @@ export const CTA = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
                     {/* Texto + Botão */}
                     <div className="flex-1 text-center md:text-left relative z-10">
                         <h2 className="text-2xl md:text-[32px] font-black text-white mb-3 leading-tight">
-                            Coloque sua loja no ar hoje
+                            {title}
                         </h2>
-                        <p className="text-white/70 text-base md:text-lg leading-relaxed mb-6">
-                            Monte sua vitrine em minutos, compartilhe o link na bio e receba pedidos organizados no WhatsApp com 0% de comissão. Em pagamentos online, aplicam-se apenas as taxas do meio de pagamento.
+                        <p className="text-white/75 text-base md:text-lg leading-relaxed mb-6 max-w-2xl">
+                            {description}
                         </p>
                         <div className="flex flex-wrap items-center gap-3 justify-center md:justify-start">
                             <Button asChild className="h-11">
                                 <Link
-                                    href="/auth/login?mode=partner"
+                                    href={buttonHref}
                                     prefetch={false}
                                     onClick={() => trackEvent("cta_clicked", { source: "shared_cta", target: "start_selling", ...getAcquisitionContext() })}
                                 >
-                                    Criar minha loja
+                                    {buttonLabel}
                                 </Link>
                             </Button>
                         </div>
+                        {secondaryNote && (
+                            <div className="mt-4 text-sm text-white/70">
+                                {secondaryNote}
+                            </div>
+                        )}
                     </div>
 
                     {/* Dino */}

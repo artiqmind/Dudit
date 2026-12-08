@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { VENDER_FAQ, getInstitutionalFaqJsonLd } from "@/lib/constants/institutional-faq";
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld";
 
-const VENDER_TITLE = "Vitrine Online Grátis com 0% de Comissão | Dudit";
+const VENDER_TITLE = "Anunciar na Dudit: Marketplace com 0% de Comissão";
 const VENDER_DESCRIPTION =
-    "Crie sua vitrine online grátis, receba pedidos no WhatsApp e organize caixa, agenda e estoque. 0% de comissão sobre vendas. Planos a partir de R$ 0.";
+    "Anuncie produtos e serviços na sua cidade ou pro Brasil inteiro com 0% de comissão. Crie sua vitrine grátis sem precisar trocar de sistema.";
 const VENDER_URL = "https://dudit.com.br/institucional/vender";
 
 export const metadata: Metadata = {

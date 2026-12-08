@@ -32,12 +32,12 @@ const PricingHero = () => {
                   Nossos Planos
                </Badge>
 
-               <h1 className="text-5xl font-bold text-brand-dark dark:text-dark-heading leading-tight mb-6">
-                  Planos simples com 0% de comissão.
+               <h1 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading leading-tight mb-6">
+                  Mensalidade justa e <span className="text-brand-green">0% de comissão.</span>
                </h1>
 
-               <p className="text-brand-inactive-text text-lg max-w-2xl mx-auto">
-                  Vitrine online e gestão simples para seu negócio, sem comissão da Dudit e sem fidelidade. Comece grátis e mude de plano quando quiser.
+               <p className="text-brand-inactive-text text-lg max-w-2xl mx-auto leading-relaxed">
+                  Use só como vitrine pra anunciar ou com o sistema de gestão completo — o preço é o mesmo. Comece grátis, sem cartão e sem fidelidade.
                </p>
             </motion.div>
          </div>
@@ -53,21 +53,16 @@ const PricingCards = () => {
          ctaLabel: "Criar conta grátis",
          price: "0",
          highlight: false,
-         objective: "Pra colocar sua vitrine no ar e começar a vender",
+         objective: "Pra colocar sua vitrine no ar e testar sem pagar nada",
          features: [
-            "Vitrine online para seus clientes",
-            "Pedidos e agendamentos pelo WhatsApp",
-            "Caixa para vendas presenciais",
-            "Registro fácil de pedidos e vendas",
-            "Agenda com agendamentos online",
-            "Orçamentos simples em PDF",
-            "Controle de estoque sem planilhas",
-            "Clientes organizados em um só lugar",
-            "Cadastro rápido de produtos e serviços"
+            "Vitrine no marketplace com 0% de comissão",
+            "Link pra bio com pedidos e agendamentos no WhatsApp",
+            "Caixa básico, agenda online e orçamentos em PDF",
+            "Controle simples de estoque e clientes",
          ],
          limits: [
             "Até 15 itens no catálogo",
-            "Até 25 pedidos por mês",
+            "Até 25 pedidos/mês · 30 agendamentos/mês",
             "1 usuário"
          ],
          variant: "outline" as const,
@@ -81,25 +76,17 @@ const PricingCards = () => {
          price: "29,90",
          highlight: false,
          popular: true,
-         objective: "Pra quem quer vender pelo site e organizar entregas",
+         objective: "Pra quem vende todo dia na cidade e quer organizar a rotina",
          features: [
-            "Tudo do plano Grátis +",
-            "Receba pedidos direto pelo sistema",
-            "Pagamentos online com Mercado Pago",
-            "Integração com Tiny e Bling",
-            "Cupons para vender mais",
-            "Variações de produtos (cor, tamanho e mais)",
-            "Complementos e adicionais",
-            "Gestão de trocas e devoluções",
-            "Configuração simples de entregas locais",
-            "Controle financeiro com visão do lucro",
-            "Relatórios do negócio",
-            "Gestão organizada de fornecedores",
-            "Ordens de serviço em um só lugar"
+            "Tudo do Grátis +",
+            "Pedidos pelo site com pagamento online (Mercado Pago)",
+            "Entregas locais configuradas, cupons e variações (cor/tamanho)",
+            "Integração com Tiny e Bling pra quem já tem ERP",
+            "Financeiro com visão do lucro, trocas e ordens de serviço (OS)",
          ],
          limits: [
             "Até 100 itens no catálogo",
-            "Até 150 pedidos por mês",
+            "Até 150 pedidos/mês · 150 agendamentos/mês",
             "3 usuários"
          ],
          variant: "outline" as const,
@@ -112,23 +99,16 @@ const PricingCards = () => {
          price: "49,90",
          highlight: true,
          popular: false,
-         objective: "Pra negócios que precisam de mais controle e envio nacional",
+         objective: "Pra vender pro Brasil inteiro e rodar sem limites",
          features: [
-            "Tudo do plano Crescer +",
+            "Tudo do Crescer +",
             "Frete nacional automático (Correios e transportadoras)",
             "Controle de expedição e envios",
-            "Fluxo de caixa e DRE (resultado do mês)",
-            "Campanhas promocionais",
-            "Metas e desempenho da equipe",
-            "Lembretes e envios automáticos via WhatsApp",
-            "Importação de nota fiscal (XML)",
-            "Planos e assinaturas recorrentes"
+            "Fluxo de caixa, DRE, metas de equipe e importação de XML",
+            "Lembretes via WhatsApp, campanhas e planos recorrentes",
          ],
          limits: [
-            "Itens e pedidos ilimitados",
-            "Ordens de serviço ilimitadas",
-            "Agendamentos ilimitados",
-            "Planos e assinaturas recorrentes ilimitados",
+            "Itens, pedidos, OS e agendamentos ilimitados",
             "Até 15 imagens por item",
             "10 usuários",
          ],
@@ -194,22 +174,21 @@ const PricingCards = () => {
                            </ul>
                         </div>
 
-                        {/* Seção de Limites
-                        <div className={`pt-6 border-t ${plan.isDark ? 'border-white/10' : 'border-brand-border'}`}>
-                           <p className={`text-xs font-bold uppercase mb-3 ${plan.isDark ? 'text-gray-400 dark:text-dark-body' : 'text-brand-inactive-text'}`}>
+                        <div className={`pt-5 border-t ${plan.isDark ? 'border-white/10' : 'border-brand-border'}`}>
+                           <p className={`text-xs font-bold uppercase mb-3 ${plan.isDark ? 'text-gray-400' : 'text-brand-inactive-text'}`}>
                               Limites do plano:
                            </p>
                            <ul className="space-y-2">
                               {plan.limits.map((limit, i) => (
                                  <li key={i} className="flex items-center gap-2 text-xs">
-                                    <div className={`w-1 h-1 rounded-full ${plan.isDark ? 'bg-brand-green' : 'bg-brand-green/40'}`} />
-                                    <span className={plan.isDark ? 'text-brand-inactive-text' : 'text-brand-inactive-text'}>
+                                    <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${plan.isDark ? 'bg-brand-green' : 'bg-brand-green/60'}`} />
+                                    <span className={plan.isDark ? 'text-gray-300' : 'text-brand-inactive-text'}>
                                        {limit}
                                     </span>
                                  </li>
                               ))}
                            </ul>
-                        </div>*/}
+                        </div>
                      </div>
 
                      <Button

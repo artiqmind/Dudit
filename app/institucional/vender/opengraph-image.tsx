@@ -1,16 +1,16 @@
 import { createDuditOgImage, OG_CONTENT_TYPE, OG_SIZE } from "@/lib/seo/og-image";
 
-export const alt = "Dudit - Vitrine online grátis com 0% de comissão";
+export const alt = "Anunciar na Dudit - Marketplace na sua cidade e no Brasil com 0% de comissão";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export default async function Image() {
     return createDuditOgImage({
-        eyebrow: "PARA QUEM VENDE",
-        title: "Vitrine online grátis",
+        eyebrow: "ANUNCIAR NA DUDIT",
+        title: "Sua vitrine no marketplace",
         highlight: "com 0% de comissão",
-        subtitle: "Link na bio, pedidos no WhatsApp e gestão do dia a dia em um só lugar.",
-        pills: ["Planos a partir de R$ 0", "Pedidos no WhatsApp", "Caixa, estoque e agenda"],
+        subtitle: "Venda na sua cidade e pro Brasil inteiro sem precisar trocar de sistema.",
+        pills: ["0% de comissão", "Local e Brasil inteiro", "Comece grátis"],
         urlPath: "dudit.com.br/institucional/vender",
     });
 }

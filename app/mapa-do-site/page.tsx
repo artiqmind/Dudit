@@ -35,10 +35,11 @@ const sitemapSections: SiteMapSection[] = [
         description: "Conheça mais sobre a Dudit, nossa proposta e modelos de planos.",
         icon: Store,
         links: [
-            { label: "Para quem vende", href: "/institucional/vender", description: "Vitrine online grátis, pedidos no WhatsApp e gestão com 0% de comissão" },
-            { label: "Quem somos", href: "/institucional/sobre", description: "Informações institucionais sobre a Dudit" },
+            { label: "Anunciar na Dudit", href: "/institucional/vender", description: "Anuncie na sua cidade e pro Brasil todo com 0% de comissão, sem precisar trocar de sistema" },
+            { label: "Sistema de Gestão", href: "/institucional/sistema", description: "Caixa, estoque, financeiro, agenda online, orçamentos em PDF e OS pra lojas e serviços" },
             { label: "Planos e Preços", href: "/institucional/planos", description: "Plano gratuito e assinaturas com 0% de comissão sobre vendas", badge: "0% Taxa" },
             { label: "Segmentos Atendidos", href: "/institucional/segmentos", description: "Hub de soluções especializadas por tipo de negócio" },
+            { label: "Quem somos", href: "/institucional/sobre", description: "Informações institucionais sobre a Dudit" },
             { label: "Fale Conosco", href: "/institucional/contato", description: "Canais de contato com a equipe da Dudit" },
         ],
     },

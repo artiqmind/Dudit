@@ -4,7 +4,8 @@ import { useState, useMemo, useEffect, useRef } from "react"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import MarketplaceFooter from "./MarketplaceFooter"
 import { HeroBanner, HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
-import { PersonalizedRecommendationsSection, type PersonalizedLoadedPayload } from "./PersonalizedRecommendationsSection"
+import dynamic from "next/dynamic"
+import type { PersonalizedLoadedPayload } from "./PersonalizedRecommendationsSection"
 import { SponsoredAdsCarousel } from "@/components/marketplace/ads/SponsoredAdsCarousel"
 import { HomeSellerBanner } from "./HomeSellerBanner"
 import { IndiqueEGanheBanner } from "./IndiqueEGanheBanner"
@@ -100,6 +101,17 @@ interface MarketplaceHomeProps {
     selectedCityName?: string | null
     homeAds?: SponsoredAd[]
 }
+
+// Seção "Recomendados para você" (personalizada) na homepage.
+// Desativada por enquanto: evita o fetch de /api/marketplace/recommendations
+// e deixa a homepage mais rápida. Basta voltar para true para reativar.
+const HOME_PERSONALIZED_RECOMMENDATIONS_ENABLED = false
+
+// Carregada sob demanda: enquanto a flag estiver false o chunk nem é baixado.
+const PersonalizedRecommendationsSection = dynamic(
+    () => import("./PersonalizedRecommendationsSection").then((mod) => mod.PersonalizedRecommendationsSection),
+    { ssr: false, loading: () => null },
+)
 
 const TRENDS = [
     "Copos personalizados",
@@ -632,13 +644,15 @@ export default function MarketplaceHome({
                     )}
 
                     {/* Recomendações personalizadas estilo OLX (produtos e serviços) */}
-                    <PersonalizedRecommendationsSection
-                        citySlug={selectedCitySlug}
-                        userCoords={userCoords}
-                        locationContext={locationContext}
-                        isLoggedIn={Boolean(user)}
-                        onLoaded={setPersonalizedMeta}
-                    />
+                    {HOME_PERSONALIZED_RECOMMENDATIONS_ENABLED && (
+                        <PersonalizedRecommendationsSection
+                            citySlug={selectedCitySlug}
+                            userCoords={userCoords}
+                            locationContext={locationContext}
+                            isLoggedIn={Boolean(user)}
+                            onLoaded={setPersonalizedMeta}
+                        />
+                    )}
 
                     {/* 2. Seção de Produtos */}
                     {productSection && productSection.items.length > 0 && (

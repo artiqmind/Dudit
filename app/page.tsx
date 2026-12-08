@@ -14,6 +14,7 @@ import { cookies } from "next/headers"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
+import * as Sentry from "@sentry/nextjs"
 
 const homeJsonLd = {
     "@context": "https://schema.org",
@@ -129,7 +130,7 @@ async function ProductFeedWrapper({ user, userProfile, cartCount, citySlug, city
         displayCityName = ctxCity
 
         const [sectionsResult, adsResult] = await Promise.all([
-            getHomeSections({
+            Sentry.startSpan({ name: "homepage.feed", op: "function" }, () => getHomeSections({
                 city: ctxCity,
                 state: ctxState,
                 stateOnly: ctxStateOnly,
@@ -137,14 +138,14 @@ async function ProductFeedWrapper({ user, userProfile, cartCount, citySlug, city
                 coords,
                 userId: user?.id ?? null,
                 scope,
-            }),
-            getSponsoredAdsForSlot("home", {
+            })),
+            Sentry.startSpan({ name: "homepage.ads", op: "function" }, () => getSponsoredAdsForSlot("home", {
                 lat: coords?.lat ?? null,
                 lng: coords?.lng ?? null,
                 citySlug: ctxCitySlug,
                 city: ctxCity,
                 state: ctxState,
-            }),
+            })),
         ])
 
         sections = sectionsResult
@@ -187,25 +188,37 @@ function HomeFeedSkeleton({ exploreHref }: { exploreHref: string }) {
     )
 }
 
-export default async function HomePage() {
-    // Fetches required for the header
-    const user = await getCurrentUser()
+function HomePageInitialSkeleton() {
+    return (
+        <>
+            <div className="fixed inset-x-0 top-0 z-40 h-[80px] bg-white dark:bg-dark-background lg:h-[108px]" aria-hidden="true" />
+            <HomeFeedSkeleton exploreHref="/explorar" />
+        </>
+    )
+}
 
-    const sessionDataPromise = user
-        ? getMarketplaceHomeSessionData(user.id)
-        : Promise.resolve(null)
+export default function HomePage() {
+    return (
+        <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[80px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(homeJsonLd) }}
+            />
+            <h1 className="sr-only">
+                Dudit — Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil
+            </h1>
+            <Suspense fallback={<HomePageInitialSkeleton />}>
+                <HomePageContent />
+            </Suspense>
+        </div>
+    )
+}
 
-    const sessionData = await sessionDataPromise
-    const dbProfile = sessionData?.profile
+async function HomePageContent() {
+    // Resolve auth and cookies together. The outer Suspense boundary can stream
+    // the public skeleton while personalized context is being prepared.
+    const [user, cookieStore] = await Promise.all([getCurrentUser(), cookies()])
 
-    // Resolve city selection:
-    // 1. Explicit city cookie (user selected a city, state, Brasil, or used current location) takes priority.
-    // 2. For authenticated users without an explicit override cookie, use their default address.
-    // 3. Fallback to Brasil (country scope).
-    let citySlug: string | null = null
-    let cityName: string | null = null
-
-    const cookieStore = await cookies()
     const rawCookieCity = cookieStore.get("dudit_city")?.value
     const cookieCity = rawCookieCity ? decodeURIComponent(rawCookieCity).trim().toLowerCase() : null
 
@@ -220,6 +233,22 @@ export default async function HomePage() {
         }
     }
 
+    const sessionDataPromise = user
+        ? Sentry.startSpan({ name: "homepage.session-data", op: "function" }, () => getMarketplaceHomeSessionData(user.id))
+        : Promise.resolve(null)
+    const resolvedCookieCityPromise = cookieCity && cookieCity !== "brasil" && !cookieCity.startsWith("estado-")
+        ? resolveCityAndStateFromSlug(cookieCity)
+        : Promise.resolve(null)
+    const [sessionData, resolvedCookieCity] = await Promise.all([sessionDataPromise, resolvedCookieCityPromise])
+    const dbProfile = sessionData?.profile
+
+    // Resolve city selection:
+    // 1. Explicit city cookie (user selected a city, state, Brasil, or used current location) takes priority.
+    // 2. For authenticated users without an explicit override cookie, use their default address.
+    // 3. Fallback to Brasil (country scope).
+    let citySlug: string | null = null
+    let cityName: string | null = null
+
     if (cookieCity === "brasil") {
         citySlug = "brasil"
         cityName = "Brasil"
@@ -228,10 +257,9 @@ export default async function HomePage() {
         citySlug = cookieCity
         cityName = ESTADO_MAP[uf] || `Estado de ${uf.toUpperCase()}`
     } else if (cookieCity) {
-        const resolved = await resolveCityAndStateFromSlug(cookieCity)
-        if (resolved) {
+        if (resolvedCookieCity) {
             citySlug = cookieCity
-            cityName = resolved.city
+            cityName = resolvedCookieCity.city
         }
     }
 
@@ -313,17 +341,10 @@ export default async function HomePage() {
         : `/explorar/${citySlug}`
 
     return (
-        <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[80px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(homeJsonLd) }}
-            />
+        <>
             <MarketplaceHeader currentView="home" userProfile={userProfile} cartCount={cartCount} />
 
             <main className="flex-grow flex flex-col">
-                <h1 className="sr-only">
-                    Dudit — Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil
-                </h1>
                 <Suspense fallback={<HomeFeedSkeleton exploreHref={exploreHref} />}>
                     <ProductFeedWrapper
                         user={user}
@@ -338,6 +359,6 @@ export default async function HomePage() {
             </main>
 
             <MarketplaceFooter />
-        </div>
+        </>
     )
 }

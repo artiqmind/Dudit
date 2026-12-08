@@ -1,288 +1,131 @@
 "use client";
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import {
-    Search,
-    Store,
-    CheckCircle2,
-} from 'lucide-react';
+import { ArrowRight, Store, Wrench, Mail, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/reusable/Button';
-import { GridLines, SectionHeader, Navbar, Footer, CTA, FaqSection } from '@/components/InstitucionalShared';
+import { GridLines, Navbar, Footer, FaqSection } from '@/components/InstitucionalShared';
 import { SOBRE_FAQ } from '@/lib/constants/institutional-faq';
-import { InstagramIcon, WhatsappIcon } from '@/lib/icons';
-import { trackEvent, getAcquisitionContext } from '@/lib/analytics';
-
-const SobreHero = ({ onNavigate }: { onNavigate: (page: string) => void }) => (
-    <section className="relative bg-white dark:bg-dark-surface pt-32 pb-20 overflow-hidden flex flex-col justify-center">
-        <GridLines />
-        <div className="flex-1 flex flex-col max-w-[1400px] w-full mx-auto px-4 relative z-10">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6 }}
-                >
-                    <h1 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mb-6 leading-tight">
-                        Sobre a Dudit: vender online com 0% de comissão.
-                    </h1>
-                    <p className="text-brand-inactive-text text-lg md:text-xl mb-8 max-w-lg leading-relaxed">
-                        A Dudit é um marketplace com vitrine online e sistema de gestão para pequenos negócios.
-                    </p>
-                    <div className="flex flex-wrap gap-4">
-                        <Button onClick={() => { trackEvent("cta_clicked", { source: "sobre_hero", target: "start_selling", ...getAcquisitionContext() }); onNavigate('start-selling'); }}>Começar grátis</Button>
-                        <Button variant="outline" onClick={() => { trackEvent("cta_clicked", { source: "sobre_hero", target: "explore", ...getAcquisitionContext() }); onNavigate('explore'); }}>Explorar Dudit</Button>
-                    </div>
-                </motion.div>
-
-                <motion.div
-                    initial={{ opacity: 0, x: 50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.8, delay: 0.2 }}
-                    className="relative h-[400px] lg:h-[500px] flex items-center justify-center"
-                >
-                    <div className="relative z-10 w-full max-w-[460px]">
-                        <img
-                            src="/images/mascots/OndeVoceEsta.png"
-                            alt="Mascote da Dudit representando vendas locais e entregas para todo o Brasil"
-                            className="w-full h-auto object-contain"
-                        />
-                    </div>
-                    <div className="absolute inset-0 bg-brand-gray/50 dark:bg-dark-border/30 rounded-[4rem] transform rotate-6 scale-90 -z-10"></div>
-                    <div className="absolute inset-0 bg-brand-green/5 rounded-[4rem] transform -rotate-3 scale-95 -z-10"></div>
-                </motion.div>
-            </div>
-        </div>
-    </section>
-);
-
-const PorQueExiste = ({ onNavigate }: { onNavigate: (page: string) => void }) => {
-    return (
-        <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-gray-100 dark:border-dark-border">
-            <GridLines />
-            <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-                <SectionHeader
-                    subtitle="POR QUE CRIAMOS A DUDIT"
-                    title="Vender e organizar um negócio não precisava ser tão caro nem tão espalhado"
-                />
-
-                <div className="grid md:grid-cols-2 gap-12 items-center">
-                    <div>
-                        <p className="text-brand-dark dark:text-dark-heading text-lg md:text-xl font-medium leading-relaxed mb-6">
-                            Vender pela internet ainda custa caro para quem tem um pequeno negócio.
-                        </p>
-                        <p className="text-brand-inactive-text text-base leading-relaxed mb-6">
-                            Muitos vendedores ficam entre anotar pedidos soltos no WhatsApp e Instagram ou dividir cada venda com marketplaces que cobram comissão.
-                        </p>
-                        <p className="text-brand-inactive-text text-base leading-relaxed mb-6">
-                            <strong className="text-brand-dark dark:text-dark-heading">A Dudit nasceu para oferecer vitrine online com mensalidade fixa e gestão no mesmo lugar:</strong> comece pela vitrine com 0% de comissão e, quando quiser organizar o resto, caixa, estoque, agenda e ordem de serviço estão aqui.
-                        </p>
-                    </div>
-
-                    <div className="bg-brand-slate dark:bg-dark-border/30 border border-gray-100 dark:border-dark-border p-8 rounded-2xl relative">
-                        <div className="space-y-4">
-                            <div className="flex items-start gap-3.5 bg-white dark:bg-dark-surface p-4 rounded-xl border border-gray-100 dark:border-dark-border shadow-xs">
-                                <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/40 flex items-center justify-center text-green-700 dark:text-green-300 font-bold text-xs shrink-0 mt-0.5">1</div>
-                                <div>
-                                    <div className="text-sm text-brand-dark dark:text-dark-heading font-bold mb-1">Para quem vende</div>
-                                    <div className="text-xs text-brand-inactive-text leading-relaxed">Vitrine online com 0% de comissão, entregas na cidade ou para todo o Brasil, além de caixa, estoque, agenda e ordem de serviço.</div>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-3.5 bg-white dark:bg-dark-surface p-4 rounded-xl border border-gray-100 dark:border-dark-border shadow-xs">
-                                <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold text-xs shrink-0 mt-0.5">2</div>
-                                <div>
-                                    <div className="text-sm text-brand-dark dark:text-dark-heading font-bold mb-1">Para quem compra</div>
-                                    <div className="text-xs text-brand-inactive-text leading-relaxed">Descobre lojas, produtos e serviços por perto ou com entrega para todo o Brasil, compra direto no catálogo ou fala no WhatsApp sem intermediários.</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    );
-};
-
-const BentoPillars = () => {
-    const cards = [
-        {
-            title: "Vitrine local e nacional",
-            subtitle: "VENDAS COM 0% DE COMISSÃO",
-            description: "Venda presencialmente no balcão, entregue na sua cidade ou despache para todo o Brasil sem pagar comissão por pedido para a Dudit.",
-            type: "sell"
-        },
-        {
-            title: "Gestão no mesmo lugar",
-            subtitle: "CAIXA, ESTOQUE E AGENDA",
-            description: "Caixa para o balcão, controle de estoque com variações, ordens de serviço e agendamentos integrados para usar quando quiser.",
-            type: "organize"
-        },
-        {
-            title: "Descoberta para clientes",
-            subtitle: "PARA QUEM COMPRA",
-            description: "Clientes encontram lojas e prestadores por perto ou com envio nacional, agendam serviços e compram com contato direto.",
-            type: "buy"
-        }
-    ];
-
-    return (
-        <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-gray-100 dark:border-dark-border">
-            <GridLines />
-            <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-                <SectionHeader
-                    subtitle="COMO A DUDIT FUNCIONA"
-                    title="Uma base única para vender, organizar e ser encontrado"
-                />
-                <p className="text-brand-inactive-text max-w-2xl mb-16 text-lg -mt-8">
-                    Comece pela vitrine. Quando quiser organizar caixa, estoque, agenda e ordens de serviço, está tudo aqui.
-                </p>
-
-                <div className="grid md:grid-cols-3 gap-8">
-                    {cards.map((card, idx) => (
-                        <motion.div
-                            key={idx}
-                            initial={{ opacity: 0, y: 20 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            transition={{ delay: idx * 0.1 }}
-                            viewport={{ once: true }}
-                            className="group flex flex-col justify-between"
-                        >
-                            <div className="bg-brand-slate dark:bg-dark-border/30 border border-gray-100 dark:border-dark-border h-64 rounded-xl overflow-hidden relative p-6 flex items-center justify-center">
-                                {card.type === 'buy' && (
-                                    <div className="bg-white dark:bg-dark-surface p-4 w-full max-w-[240px] rounded-lg border border-gray-100 dark:border-dark-border text-xs">
-                                        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-50 dark:border-dark-border">
-                                            <Search className="w-4 h-4 text-brand-green" />
-                                            <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">O que você precisa hoje</span>
-                                        </div>
-                                        <div className="space-y-2 text-[10px]">
-                                            <div className="bg-gray-50 dark:bg-dark-border/30 p-2 rounded flex justify-between font-medium">
-                                                <span>Lojas e Mercados</span>
-                                                <span className="text-brand-green font-bold">Perto de mim</span>
-                                            </div>
-                                            <div className="bg-gray-50 dark:bg-dark-border/30 p-2 rounded flex justify-between font-medium">
-                                                <span>Envio Nacional</span>
-                                                <span className="text-blue-600 dark:text-blue-400 font-bold">Todo o Brasil</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                                {card.type === 'sell' && (
-                                    <div className="bg-white dark:bg-dark-surface p-4 w-full max-w-[240px] rounded-lg border border-gray-100 dark:border-dark-border text-xs">
-                                        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-50 dark:border-dark-border">
-                                            <Store className="w-4 h-4 text-brand-dark dark:text-dark-heading" />
-                                            <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Vitrine Aberta</span>
-                                        </div>
-                                        <div className="text-center py-2">
-                                            <div className="text-xs font-bold text-brand-dark dark:text-dark-heading">dudit.com.br/sualoja</div>
-                                            <div className="text-[10px] text-brand-green font-semibold mt-1">0% de comissão sobre vendas</div>
-                                        </div>
-                                    </div>
-                                )}
-                                {card.type === 'organize' && (
-                                    <div className="bg-white dark:bg-dark-surface p-4 w-full max-w-[240px] rounded-lg border border-gray-100 dark:border-dark-border text-xs">
-                                        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-50 dark:border-dark-border">
-                                            <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                                            <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Gestão do seu jeito</span>
-                                        </div>
-                                        <div className="space-y-1.5 text-[10px] text-brand-inactive-text">
-                                            <div className="flex justify-between"><span>Estoque</span><span className="text-brand-dark dark:text-dark-heading font-bold">Organizado</span></div>
-                                            <div className="flex justify-between"><span>Agenda</span><span className="text-brand-dark dark:text-dark-heading font-bold">Disponível</span></div>
-                                            <div className="flex justify-between"><span>Financeiro</span><span className="text-brand-green font-bold">Sob controle</span></div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="pt-6">
-                                <span className="text-xs font-bold text-brand-green block mb-1">{card.subtitle}</span>
-                                <h4 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-2">{card.title}</h4>
-                                <p className="text-brand-inactive-text text-sm leading-relaxed">{card.description}</p>
-                            </div>
-                        </motion.div>
-                    ))}
-                </div>
-            </div>
-        </section>
-    );
-};
-
-const SemComplicacao = () => {
-    return (
-        <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-gray-100 dark:border-dark-border">
-            <GridLines />
-            <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-                <div className="flex flex-col lg:flex-row min-h-[500px] rounded-3xl overflow-hidden shadow-xl">
-                    <div className="flex-1 bg-brand-dark p-12 lg:p-16 flex flex-col justify-center relative z-10">
-                        <span className="text-brand-green text-xs uppercase tracking-widest font-bold mb-4 block">SEM COMPLICAÇÃO</span>
-                        <h2 className="text-3xl md:text-4xl font-bold text-white mb-6 leading-tight">
-                            A Dudit não precisa substituir tudo que você já usa.
-                        </h2>
-                        <p className="text-brand-inactive-text text-base md:text-lg mb-8 max-w-md leading-relaxed">
-                            Continue usando o Instagram para postar fotos e o WhatsApp para atender. Você começa pela vitrine e organiza o resto no seu ritmo.
-                        </p>
-                    </div>
-
-                    <div className="flex-1 bg-brand-green relative overflow-hidden flex items-center justify-center p-12">
-                        <div className="relative z-10 w-full max-w-[340px] space-y-4">
-                            <div className="bg-white dark:bg-dark-surface rounded-2xl p-4 flex items-center gap-3 shadow-md">
-                                <div className="w-10 h-10 rounded-full bg-pink-50 dark:bg-pink-950/40 flex items-center justify-center"><InstagramIcon /></div>
-                                <div>
-                                    <div className="text-xs font-bold text-brand-dark dark:text-dark-heading">Instagram</div>
-                                    <div className="text-[10px] text-brand-inactive-text">Coloque seu link Dudit na bio</div>
-                                </div>
-                            </div>
-                            <div className="bg-white dark:bg-dark-surface rounded-2xl p-4 flex items-center gap-3 shadow-md">
-                                <div className="w-10 h-10 rounded-full bg-green-50 dark:bg-green-950/40 flex items-center justify-center"><WhatsappIcon /></div>
-                                <div>
-                                    <div className="text-xs font-bold text-brand-dark dark:text-dark-heading">WhatsApp</div>
-                                    <div className="text-[10px] text-brand-inactive-text">Receba pedidos organizados na hora</div>
-                                </div>
-                            </div>
-                            <div className="bg-white dark:bg-dark-surface rounded-2xl p-4 flex items-center gap-3 shadow-md">
-                                <div className="w-10 h-10 rounded-full bg-brand-green/20 flex items-center justify-center"><img src="/images/Icon.png" alt="Ícone da Dudit" className="w-6 h-6 object-contain" /></div>
-                                <div>
-                                    <div className="text-xs font-bold text-brand-dark dark:text-dark-heading">Dudit</div>
-                                    <div className="text-[10px] text-brand-inactive-text">Vendas no balcão, na cidade e em todo o Brasil</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-    );
-};
 
 export default function SobrePage() {
-    const router = useRouter();
-
-    const onNavigate = (page: string) => {
-        if (page === 'home') router.push('/institucional/inicio');
-        else if (page === 'start-selling') router.push('/auth/login?mode=partner');
-        else if (page === 'explore') router.push('/explorar');
-        else if (page === 'segments') router.push('/institucional/segmentos');
-        else if (page === 'pricing') router.push('/institucional/planos');
-        else if (page === 'terms') router.push('/institucional/termos');
-        else if (page === 'privacidade') router.push('/institucional/privacidade');
-        else if (page === 'about') router.push('/institucional/sobre');
-        else router.push('/');
-    };
-
     return (
         <div className="min-h-screen bg-white dark:bg-dark-surface">
-            <Navbar onNavigate={onNavigate} />
+            <Navbar />
             <main>
-                <SobreHero onNavigate={onNavigate} />
-                <PorQueExiste onNavigate={onNavigate} />
-                <BentoPillars />
-                <SemComplicacao />
+                <section className="relative bg-white dark:bg-dark-surface pt-32 pb-16 overflow-hidden">
+                    <GridLines />
+                    <div className="max-w-[960px] w-full mx-auto px-4 relative z-10">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.5 }}
+                        >
+                            <span className="text-xs font-bold uppercase tracking-wider text-brand-green block mb-3">
+                                SOBRE A DUDIT
+                            </span>
+                            <h1 className="text-3xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mb-6 leading-tight">
+                                A gente acredita que vender online não precisa custar uma fatia de cada pedido.
+                            </h1>
+                            <div className="space-y-4 text-brand-inactive-text text-base md:text-lg leading-relaxed">
+                                <p>
+                                    Quem toca uma loja pequena ou presta serviço no Brasil quase sempre fica preso entre dois extremos: ou vende no improviso pelo WhatsApp e caderninho, ou entra em plataformas que cobram comissões altas sobre cada venda.
+                                </p>
+                                <p>
+                                    A Dudit nasceu pra ser o meio do caminho justo: um marketplace onde você pode anunciar pra sua cidade e pro Brasil inteiro com <strong className="text-brand-dark dark:text-dark-heading">0% de comissão</strong> — e, se quiser, usar também um sistema simples pra organizar o dia a dia do negócio.
+                                </p>
+                            </div>
+                        </motion.div>
+                    </div>
+                </section>
+
+                <section className="py-16 bg-brand-slate/40 dark:bg-dark-border/15 border-t border-brand-border dark:border-dark-border">
+                    <div className="max-w-[960px] w-full mx-auto px-4">
+                        <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-6">
+                            Dois jeitos de usar a Dudit (você escolhe)
+                        </h2>
+                        <div className="grid md:grid-cols-2 gap-6">
+                            <Link
+                                href="/institucional/vender"
+                                prefetch={false}
+                                className="group bg-white dark:bg-dark-surface p-7 rounded-2xl border border-brand-border dark:border-dark-border hover:border-brand-green/50 transition-all flex flex-col justify-between"
+                            >
+                                <div>
+                                    <div className="w-10 h-10 rounded-xl bg-brand-green/10 flex items-center justify-center mb-4">
+                                        <Store className="w-5 h-5 text-brand-green" />
+                                    </div>
+                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-2 group-hover:text-brand-green transition-colors">
+                                        Só anunciar no Marketplace
+                                    </h3>
+                                    <p className="text-sm text-brand-inactive-text leading-relaxed mb-5">
+                                        Pra quem já tem sistema (ou não quer usar nenhum) e só quer uma vitrine pra vender na cidade ou pro Brasil com 0% de comissão.
+                                    </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green">
+                                    Ver como anunciar
+                                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                                </span>
+                            </Link>
+
+                            <Link
+                                href="/institucional/sistema"
+                                prefetch={false}
+                                className="group bg-white dark:bg-dark-surface p-7 rounded-2xl border border-brand-border dark:border-dark-border hover:border-brand-green/50 transition-all flex flex-col justify-between"
+                            >
+                                <div>
+                                    <div className="w-10 h-10 rounded-xl bg-brand-green/10 flex items-center justify-center mb-4">
+                                        <Wrench className="w-5 h-5 text-brand-green" />
+                                    </div>
+                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-2 group-hover:text-brand-green transition-colors">
+                                        Sistema de Gestão completo
+                                    </h3>
+                                    <p className="text-sm text-brand-inactive-text leading-relaxed mb-5">
+                                        Pra lojas e prestadores de serviço que querem organizar caixa, estoque, agenda, orçamentos e ordens de serviço no celular ou PC.
+                                    </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green">
+                                    Conhecer o Sistema
+                                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                                </span>
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="py-16 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border">
+                    <div className="max-w-[960px] w-full mx-auto px-4">
+                        <div className="bg-brand-slate/60 dark:bg-dark-border/20 border border-brand-border dark:border-dark-border rounded-2xl p-7 md:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                            <div>
+                                <h2 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-1">
+                                    Quer falar com a gente?
+                                </h2>
+                                <p className="text-sm text-brand-inactive-text">
+                                    Dúvidas, parcerias ou sugestões — respondemos direto por aqui.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-3">
+                                <Button asChild variant="outline">
+                                    <Link href="/institucional/contato" prefetch={false}>
+                                        <Mail className="w-4 h-4 mr-1.5" />
+                                        Contato
+                                    </Link>
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <Link href="/ajuda" prefetch={false}>
+                                        <HelpCircle className="w-4 h-4 mr-1.5" />
+                                        Central de Ajuda
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
                 <FaqSection
-                    title="Dúvidas Frequentes sobre a Dudit"
-                    description="Tire suas dúvidas sobre planos, taxas, entrega e ferramentas da Dudit."
+                    title="Perguntas rápidas"
                     items={SOBRE_FAQ}
                 />
-                <CTA onNavigate={onNavigate} />
             </main>
-            <Footer onNavigate={onNavigate} />
+            <Footer />
         </div>
     );
 }

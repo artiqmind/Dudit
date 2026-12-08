@@ -90,10 +90,11 @@ const Footer: React.FC<FooterProps> = ({ setView, showOnMobile = false }) => {
                         <div>
                             <h2 className="text-sm font-semibold text-white mb-6">Para quem vende</h2>
                             <ul className="space-y-3">
-                                <li><Link href="/auth/login?mode=partner" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Criar minha vitrine grátis</Link></li>
-                                <li><Link href="/institucional/planos" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Planos</Link></li>
+                                <li><Link href="/institucional/vender" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Anunciar na Dudit</Link></li>
+                                <li><Link href="/institucional/sistema" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Sistema de Gestão</Link></li>
                                 <li><Link href="/institucional/segmentos" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Soluções por segmento</Link></li>
-                                <li><Link href="/institucional/vender" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Como vender na Dudit</Link></li>
+                                <li><Link href="/institucional/planos" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Planos</Link></li>
+                                <li><Link href="/auth/login?mode=partner" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Criar minha vitrine grátis</Link></li>
                             </ul>
                         </div>
 

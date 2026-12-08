@@ -278,13 +278,11 @@ function filterByScope<T extends WithTier>(items: T[], displayScope: "city" | "s
 
 // ─── Partner IDs by tier (city → state → country) ───────────────────────────
 
-interface PartnerTiersRaw {
-    cityIds: string[]
-    stateIds: string[]
-    allIds: string[]
-    cityStoreIds: string[]
-    stateStoreIds: string[]
-    allStoreIds: string[]
+interface StoreLocationIndexEntry {
+    storeId: string
+    partnerId: string | null
+    city: string | null
+    state: string | null
 }
 
 function pickBestAddress(primary?: any, fallback?: any): any | null {
@@ -301,12 +299,10 @@ function pickBestAddress(primary?: any, fallback?: any): any | null {
     return pick(toList(primary)) || pick(toList(fallback))
 }
 
-const getCachedPartnerIdsByTier = (
-    city: string,
-    state: string,
-    stateOnly: boolean,
-) => unstable_cache(
-    async (): Promise<PartnerTiersRaw> => {
+// Shared across locations: the store/address snapshot is the same for every
+// city, so cache it once instead of repeating the full join per city key.
+const getCachedStoreLocationIndex = () => unstable_cache(
+    async (): Promise<StoreLocationIndexEntry[]> => {
         const supabase = getAdminClient()
         const { data: rawStores, error } = await supabase
             .from("stores")
@@ -314,8 +310,8 @@ const getCachedPartnerIdsByTier = (
             .eq("is_active", true)
 
         if (error) {
-            dError(`[DISCOVER][PARTNER_IDS] Error:`, error, `city=${city} state=${state}`)
-            return { cityIds: [], stateIds: [], allIds: [], cityStoreIds: [], stateStoreIds: [], allStoreIds: [] }
+            dError(`[DISCOVER][STORE_LOCATION_INDEX] Error:`, error)
+            return []
         }
 
         const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
@@ -325,75 +321,22 @@ const getCachedPartnerIdsByTier = (
         })
 
         if (!stores || stores.length === 0) {
-            dWarn("[DISCOVER][PARTNER_IDS] No active partners found in Brazil")
-            return { cityIds: [], stateIds: [], allIds: [], cityStoreIds: [], stateStoreIds: [], allStoreIds: [] }
+            dWarn("[DISCOVER][STORE_LOCATION_INDEX] No active stores found")
+            return []
         }
 
-        const allIds = new Set<string>()
-        const allStoreIds = new Set<string>()
-        const stateIds = new Set<string>()
-        const stateStoreIds = new Set<string>()
-        let statePartnerCount = 0
-        const targetState = normalizeStateToUF(state)
-        const isCountryScope = !targetState
-
-        for (const s of stores) {
-            const pid = (s as any).partner_id
-            const storeId = (s as any).id
-            if (pid) allIds.add(pid)
-            if (storeId) allStoreIds.add(storeId)
-
+        return stores.map((s: any) => {
             const partner = Array.isArray((s as any).partners) ? (s as any).partners[0] : (s as any).partners
             const addr = pickBestAddress((s as any).addresses, partner?.addresses)
-            const storeState = normalizeStateToUF(addr?.state)
-            if (targetState && storeState === targetState) {
-                if (pid) stateIds.add(pid)
-                if (storeId) stateStoreIds.add(storeId)
-                statePartnerCount++
+            return {
+                storeId: s.id,
+                partnerId: s.partner_id ?? null,
+                city: addr?.city ?? null,
+                state: addr?.state ?? null,
             }
-        }
-
-        let cityIds: Set<string>
-        let cityStoreIds: Set<string>
-        let cityPartnerCount = 0
-
-        if (isCountryScope) {
-            cityIds = new Set()
-            cityStoreIds = new Set()
-        } else if (stateOnly) {
-            cityIds = new Set(stateIds)
-            cityStoreIds = new Set(stateStoreIds)
-            cityPartnerCount = statePartnerCount
-        } else {
-            cityIds = new Set<string>()
-            cityStoreIds = new Set<string>()
-            const targetCitySlug = normalizeCitySlug(city)
-            for (const s of stores) {
-                const pid = (s as any).partner_id
-                const storeId = (s as any).id
-                const partner = Array.isArray((s as any).partners) ? (s as any).partners[0] : (s as any).partners
-                const addr = pickBestAddress((s as any).addresses, partner?.addresses)
-                const storeState = normalizeStateToUF(addr?.state)
-                if (addr?.city && normalizeCitySlug(addr.city) === targetCitySlug && (!targetState || !storeState || storeState === targetState)) {
-                    if (pid) cityIds.add(pid)
-                    if (storeId) cityStoreIds.add(storeId)
-                    cityPartnerCount++
-                }
-            }
-        }
-
-        dLog(`[DISCOVER][PARTNER_IDS] city=${cityPartnerCount} | state=${statePartnerCount} | country=${allIds.size}`)
-
-        return {
-            cityIds: Array.from(cityIds),
-            stateIds: Array.from(stateIds),
-            allIds: Array.from(allIds),
-            cityStoreIds: Array.from(cityStoreIds),
-            stateStoreIds: Array.from(stateStoreIds),
-            allStoreIds: Array.from(allStoreIds),
-        }
+        })
     },
-    [`partner-ids-by-tier-v3-${city}-${state}-${stateOnly}`],
+    ["marketplace:store-location-index:v1"],
     {
         tags: ["partners", "addresses", "stores"],
         revalidate: 60
@@ -405,14 +348,48 @@ const getPartnerIdsByTier = cache(async (
     state: string,
     stateOnly: boolean,
 ): Promise<PartnerTiers> => {
-    const raw = await getCachedPartnerIdsByTier(city, state, stateOnly)()
+    const stores = await getCachedStoreLocationIndex()()
+    const targetState = normalizeStateToUF(state)
+    const isCountryScope = !targetState
+    const targetCitySlug = normalizeCitySlug(city)
+
+    const allIds = new Set<string>()
+    const allStoreIds = new Set<string>()
+    const stateIds = new Set<string>()
+    const stateStoreIds = new Set<string>()
+    const cityIds = new Set<string>()
+    const cityStoreIds = new Set<string>()
+
+    for (const store of stores) {
+        if (store.partnerId) allIds.add(store.partnerId)
+        allStoreIds.add(store.storeId)
+
+        const storeState = normalizeStateToUF(store.state)
+        if (targetState && storeState === targetState) {
+            if (store.partnerId) stateIds.add(store.partnerId)
+            stateStoreIds.add(store.storeId)
+        }
+
+        if (!isCountryScope && !stateOnly && store.city &&
+            normalizeCitySlug(store.city) === targetCitySlug &&
+            (!targetState || !storeState || storeState === targetState)) {
+            if (store.partnerId) cityIds.add(store.partnerId)
+            cityStoreIds.add(store.storeId)
+        }
+    }
+
+    const resolvedCityIds = isCountryScope ? new Set<string>() : stateOnly ? new Set(stateIds) : cityIds
+    const resolvedCityStoreIds = isCountryScope ? new Set<string>() : stateOnly ? new Set(stateStoreIds) : cityStoreIds
+
+    dLog(`[DISCOVER][PARTNER_IDS] city=${resolvedCityStoreIds.size} | state=${stateStoreIds.size} | country=${allIds.size}`)
+
     return {
-        cityIds: new Set(raw.cityIds),
-        stateIds: new Set(raw.stateIds),
-        allIds: new Set(raw.allIds),
-        cityStoreIds: new Set(raw.cityStoreIds || []),
-        stateStoreIds: new Set(raw.stateStoreIds || []),
-        allStoreIds: new Set(raw.allStoreIds || []),
+        cityIds: resolvedCityIds,
+        stateIds,
+        allIds,
+        cityStoreIds: resolvedCityStoreIds,
+        stateStoreIds,
+        allStoreIds,
     }
 })
 
@@ -625,7 +602,14 @@ function applyUrgencyBadges(sections: HomeSection[], ctx: DiscoverCtx) {
 
 // ─── Shared Request-Scoped Product, Service and Store Pools ───────────────
 
-const getSharedHomeProductsPool = cache(async (allIdsKey: string, allIds: string[]): Promise<RawProduct[]> => {
+// Homepage carousels render 20 items. Keep a small extra pool for ranking and
+// cross-section deduplication without loading most of the catalog on a cache miss.
+const HOME_PRODUCT_POOL_LIMITS = { top: 40, recent: 20 } as const
+const HOME_SERVICE_POOL_LIMITS = { top: 30, recent: 15 } as const
+const HOME_STORE_POOL_LIMIT = 30
+
+const getSharedHomeProductsPool = cache(async (allIdsKey: string): Promise<RawProduct[]> => {
+    const allIds = allIdsKey === "all" ? [] : allIdsKey.split(",").filter(Boolean)
     if (allIdsKey !== "all" && allIds.length === 0) return []
     const supabase = getAdminClient()
 
@@ -645,8 +629,8 @@ const getSharedHomeProductsPool = cache(async (allIdsKey: string, allIds: string
 
     // Busca balanceada: top scored + produtos recém-chegados em paralelo
     const [topScoredRes, recentRes] = await Promise.all([
-        makeQuery().order("marketplace_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(150),
-        makeQuery().order("created_at", { ascending: false }).limit(75),
+        makeQuery().order("marketplace_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(HOME_PRODUCT_POOL_LIMITS.top),
+        makeQuery().order("created_at", { ascending: false }).limit(HOME_PRODUCT_POOL_LIMITS.recent),
     ])
 
     const topScored = (topScoredRes.data || []) as RawProduct[]
@@ -668,7 +652,8 @@ const getSharedHomeProductsPool = cache(async (allIdsKey: string, allIds: string
     return pool
 })
 
-const getSharedHomeServicesPool = cache(async (allIdsKey: string, allIds: string[]): Promise<any[]> => {
+const getSharedHomeServicesPool = cache(async (allIdsKey: string): Promise<any[]> => {
+    const allIds = allIdsKey === "all" ? [] : allIdsKey.split(",").filter(Boolean)
     if (allIdsKey !== "all" && allIds.length === 0) return []
     const supabase = getAdminClient()
 
@@ -687,8 +672,8 @@ const getSharedHomeServicesPool = cache(async (allIdsKey: string, allIds: string
     }
 
     const [topScoredRes, recentRes] = await Promise.all([
-        makeQuery().order("marketplace_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(60),
-        makeQuery().order("created_at", { ascending: false }).limit(40),
+        makeQuery().order("marketplace_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(HOME_SERVICE_POOL_LIMITS.top),
+        makeQuery().order("created_at", { ascending: false }).limit(HOME_SERVICE_POOL_LIMITS.recent),
     ])
 
     const topScored = (topScoredRes.data || []) as any[]
@@ -710,7 +695,8 @@ const getSharedHomeServicesPool = cache(async (allIdsKey: string, allIds: string
     return pool
 })
 
-const getSharedHomeStoresPool = cache(async (allIdsKey: string, allIds: string[]): Promise<any[]> => {
+const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> => {
+    const allIds = allIdsKey === "all" ? [] : allIdsKey.split(",").filter(Boolean)
     if (allIds.length === 0) return []
     const supabase = getAdminClient()
     const { data, error } = await supabase
@@ -726,7 +712,7 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string, allIds: string[]
         .in("partner_id", allIds)
         .order("marketplace_reputation", { ascending: false, nullsFirst: false })
         .order("rating", { ascending: false, nulls: "last" })
-        .limit(50)
+        .limit(HOME_STORE_POOL_LIMIT)
 
 
     if (error || !data) return []
@@ -748,7 +734,7 @@ async function fetchTrending(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         return null
     }
 
-    const trendingData = await getSharedHomeProductsPool(scopedPartnerIds.join(","), scopedPartnerIds)
+    const trendingData = await getSharedHomeProductsPool(scopedPartnerIds.join(","))
 
     if (!trendingData || trendingData.length === 0) {
         dLog(`[Discover] SKIP trending reason=no_products`)
@@ -942,7 +928,7 @@ async function fetchNearby(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeS
         return null
     }
 
-    const data = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const data = await getSharedHomeProductsPool(allIds.join(","))
 
     if (!data || data.length === 0) {
         dLog(`[Discover] SKIP nearby reason=no_products`)
@@ -1028,8 +1014,8 @@ async function fetchRecent(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeS
     }
 
     const [products, services] = await Promise.all([
-        getSharedHomeProductsPool(allIds.join(","), allIds),
-        getSharedHomeServicesPool(allIds.join(","), allIds),
+        getSharedHomeProductsPool(allIds.join(",")),
+        getSharedHomeServicesPool(allIds.join(",")),
     ])
 
     if (products.length === 0 && services.length === 0) {
@@ -1141,7 +1127,7 @@ async function fetchGems(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeSec
     }
 
     const seed = dailySeed(ctx.userId)
-    const data = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const data = await getSharedHomeProductsPool(allIds.join(","))
 
     if (!data || data.length === 0) {
         dLog(`[Discover] SKIP gems reason=no_products`)
@@ -1350,7 +1336,7 @@ async function fetchBestSellers(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<
         return null
     }
 
-    const pool = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const pool = await getSharedHomeProductsPool(allIds.join(","))
     const withSales = pool.filter(p => (p.sales_last_30_days ?? 0) > 0)
 
     if (withSales.length === 0) {
@@ -1394,7 +1380,7 @@ async function fetchTopRated(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         return null
     }
 
-    const pool = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const pool = await getSharedHomeProductsPool(allIds.join(","))
     const withRating = pool.filter(p => Number(p.rating ?? 0) >= 4.0 || Number(p.rating ?? 0) > 0)
 
     if (withRating.length === 0) {
@@ -1441,7 +1427,7 @@ async function fetchPromos(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeS
         return null
     }
 
-    const pool = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const pool = await getSharedHomeProductsPool(allIds.join(","))
 
     const discounted = pool.filter((item: any) => {
         const origPrice = Number(item.price) > 0
@@ -1562,7 +1548,7 @@ async function fetchThemedSection(
     const allIds = [...tiers.allIds]
     if (allIds.length === 0) return null
 
-    const pool = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const pool = await getSharedHomeProductsPool(allIds.join(","))
     if (pool.length === 0) return null
 
     const matching = pool.filter(item => matchThemeCategory(item, theme.category))
@@ -1600,7 +1586,7 @@ async function fetchServices(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         return null
     }
 
-    const data = await getSharedHomeServicesPool(scopedPartnerIds.join(","), scopedPartnerIds)
+    const data = await getSharedHomeServicesPool(scopedPartnerIds.join(","))
     if (data.length === 0) {
         dLog(`[Discover] SKIP services reason=no_products`)
         return null
@@ -1745,7 +1731,7 @@ async function fetchVitrines(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         return null
     }
 
-    const data = await getSharedHomeStoresPool(scopedPartnerIds.join(","), scopedPartnerIds)
+    const data = await getSharedHomeStoresPool(scopedPartnerIds.join(","))
 
     if (!data || data.length === 0) {
         dLog(`[Discover] SKIP topVitrines reason=no_data`)
@@ -1787,7 +1773,7 @@ async function fetchAllProducts(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<
         return null
     }
 
-    const pool = await getSharedHomeProductsPool(scopedPartnerIds.join(","), scopedPartnerIds)
+    const pool = await getSharedHomeProductsPool(scopedPartnerIds.join(","))
     if (pool.length === 0) {
         dLog(`[Discover] SKIP allProducts reason=no_products`)
         return null
@@ -1834,7 +1820,7 @@ async function fetchBrasilTodo(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<H
         return null
     }
 
-    const pool = await getSharedHomeProductsPool(allIds.join(","), allIds)
+    const pool = await getSharedHomeProductsPool(allIds.join(","))
     if (!pool || pool.length === 0) {
         dLog(`[Discover] SKIP brasilTodo reason=no_products`)
         return null
@@ -1873,7 +1859,7 @@ async function fetchBrasilTodoVitrines(tiers: PartnerTiers): Promise<HomeSection
         return null
     }
 
-    const data = await getSharedHomeStoresPool(allIds.join(","), allIds)
+    const data = await getSharedHomeStoresPool(allIds.join(","))
     if (!data || data.length === 0) {
         dLog(`[Discover] SKIP brasilTodoVitrines reason=no_data`)
         return null

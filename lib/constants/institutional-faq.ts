@@ -5,24 +5,47 @@ export interface InstitutionalFaqItem {
 
 export const VENDER_FAQ: InstitutionalFaqItem[] = [
     {
-        question: "Preciso ter CNPJ ou cartão de crédito para criar minha loja?",
-        answer: "Não. Autônomos, MEIs e empresas podem abrir a vitrine sem cartão de crédito e sem contrato de fidelidade.",
+        question: "Já uso outro sistema (ou não quero usar sistema nenhum). Posso só anunciar?",
+        answer: "Pode sim! Você não precisa trocar de sistema nem mexer em controle de estoque ou caixa se não quiser. Dá pra usar a Dudit apenas como vitrine e canal de vendas na sua cidade e no Brasil — e se usar Tiny ou Bling, ainda dá pra integrar.",
     },
     {
-        question: "A Dudit cobra comissão sobre as vendas?",
-        answer: "Não. A Dudit cobra 0% de comissão sobre os pedidos. Você usa o plano gratuito ou paga apenas a mensalidade fixa do plano escolhido. Se ativar pagamento online pelo Mercado Pago, aplicam-se apenas as taxas do meio de pagamento.",
+        question: "A Dudit cobra comissão sobre o que eu vender?",
+        answer: "Não. É 0% de comissão da Dudit em qualquer venda. Você começa no plano gratuito ou paga apenas uma mensalidade fixa se precisar de mais espaço ou envio nacional. Se ativar pagamento online pelo Mercado Pago, entra só a taxa normal do próprio meio de pagamento.",
     },
     {
-        question: "Já uso outro sistema. Preciso trocar para vender na Dudit?",
-        answer: "Não precisa trocar de sistema. Você pode usar a Dudit só como vitrine online para vender mais e manter sua rotina atual.",
+        question: "Consigo vender só na minha cidade ou pro Brasil inteiro?",
+        answer: "Você escolhe. Dá pra atender só por retirada, fazer entregas na sua cidade, ou ativar envio pelos Correios e transportadoras pro Brasil todo — inclusive os dois ao mesmo tempo.",
     },
     {
-        question: "Como funciona a entrega na minha cidade e para todo o Brasil?",
-        answer: "Você escolhe como quer atender: retirada no balcão, entrega na sua cidade ou envio pelos Correios e transportadoras para todo o Brasil.",
+        question: "Preciso ter CNPJ ou cartão de crédito para começar?",
+        answer: "Não precisa. Autônomos, MEIs e lojas podem criar a vitrine de graça, sem cadastrar cartão e sem contrato de fidelidade.",
     },
     {
-        question: "Posso cancelar ou mudar de plano quando quiser?",
-        answer: "Sim. Não existe fidelidade nem multa. Você muda de plano ou cancela direto pelo painel, e seus dados continuam salvos.",
+        question: "Como os clientes chegam até a minha vitrine?",
+        answer: "De dois jeitos: pelo link da sua loja (pra colocar na bio do Instagram e mandar no WhatsApp) e pelas buscas dentro do marketplace da Dudit, onde clientes procuram produtos e serviços perto deles ou com envio nacional.",
+    },
+];
+
+export const SISTEMA_FAQ: InstitutionalFaqItem[] = [
+    {
+        question: "Serve tanto para loja física quanto para quem presta serviço?",
+        answer: "Sim. Quem tem loja usa caixa no celular, estoque com cores e tamanhos, etiquetas, financeiro e trocas. Quem presta serviço usa agenda online, orçamentos em PDF pelo WhatsApp e ordem de serviço com fotos e garantia. E se você faz os dois, funciona tudo junto.",
+    },
+    {
+        question: "Preciso de computador ou funciona direto no celular?",
+        answer: "Funciona no celular, tablet ou computador. Você consegue passar venda no balcão, ler código de barras pela câmera, abrir ordem de serviço ou conferir sua agenda de onde estiver.",
+    },
+    {
+        question: "Sou obrigado a anunciar no marketplace se eu só quiser o sistema?",
+        answer: "Não. Você decide o que fica visível na sua vitrine online e o que fica só no controle interno. Mas, quando quiser vender online também, seus produtos e serviços já estarão cadastrados — sem retrabalho.",
+    },
+    {
+        question: "Tem custo pra começar ou contrato de fidelidade?",
+        answer: "Você pode começar no plano gratuito sem cartão de crédito. Se depois quiser subir para o Crescer ou Escalar, é mensalidade fixa, 0% de comissão e cancelamento quando quiser, sem multa.",
+    },
+    {
+        question: "Perco meus dados se mudar de plano ou cancelar?",
+        answer: "Não. Seus clientes, produtos, histórico de vendas, ordens de serviço e agendamentos continuam salvos na sua conta.",
     },
 ];
 
@@ -30,39 +53,35 @@ export const HOME_FAQ: InstitutionalFaqItem[] = VENDER_FAQ;
 
 export const SOBRE_FAQ: InstitutionalFaqItem[] = [
     {
-        question: "Para quem a Dudit foi feita?",
-        answer: "Para pequenos negócios, lojas físicas, prestadores de serviços e autônomos que querem vender online e organizar o dia a dia sem complicação.",
+        question: "A Dudit é um marketplace ou um sistema de gestão?",
+        answer: "Os dois — mas você usa só o que fizer sentido pro seu momento. Pode entrar apenas para anunciar seus produtos ou serviços na cidade e no Brasil, ou usar o sistema de gestão pra organizar caixa, estoque, agenda e ordens de serviço.",
     },
     {
-        question: "A Dudit funciona na minha cidade?",
-        answer: "Sim, em qualquer cidade do Brasil. Você pode atender clientes da sua região por retirada ou entrega local e também vender para outras cidades.",
+        question: "Funciona em qualquer cidade do Brasil?",
+        answer: "Sim. Lojas e prestadores de qualquer cidade podem criar sua vitrine, atender clientes da região ou enviar para o país inteiro.",
     },
     {
-        question: "Preciso pagar para começar?",
-        answer: "Não. Você pode começar no plano gratuito e mudar para um plano pago quando precisar de mais recursos.",
-    },
-    {
-        question: "Como entrar em contato com a equipe da Dudit?",
-        answer: "Você pode enviar uma mensagem pela nossa página de contato ou escrever para contato@dudit.com.br. Também mantemos tutoriais passo a passo na Central de Ajuda.",
+        question: "Como falo com a equipe da Dudit?",
+        answer: "Pela página de contato ou pelo e-mail contato@dudit.com.br. Se quiser resolver algo rápido passo a passo, a Central de Ajuda também está sempre aberta.",
     },
 ];
 
 export const PLANOS_FAQ: InstitutionalFaqItem[] = [
     {
-        question: "Tem taxa ou comissão sobre as vendas?",
-        answer: "Não. A Dudit cobra 0% de comissão sobre os pedidos. Você paga só a mensalidade do plano escolhido, ou usa o plano Grátis. Se ativar pagamento online pelo Mercado Pago, aplicam-se apenas as taxas do meio de pagamento.",
+        question: "A Dudit pega alguma porcentagem das minhas vendas?",
+        answer: "Não. 0% de comissão em todos os planos — do Grátis ao Escalar. Se você ativar pagamento online pelo Mercado Pago, paga apenas a taxa normal da operadora.",
     },
     {
-        question: "Em qual plano entra o frete para todo o Brasil?",
-        answer: "No plano Grátis você atende por retirada e combina a entrega no WhatsApp. A entrega local configurada entra no plano Crescer, e o frete automático pelos Correios e transportadoras entra no plano Escalar.",
+        question: "Posso usar só como vitrine ou só como sistema?",
+        answer: "Sim! O plano libera os dois mundos, mas você usa apenas o que precisa. Quem já tem outro sistema pode usar só a vitrine (com integração Tiny/Bling a partir do Crescer).",
     },
     {
-        question: "Posso usar sem CNPJ e cancelar quando quiser?",
-        answer: "Sim. Autônomos, MEIs e empresas podem usar qualquer plano sem contrato de fidelidade. Você pode mudar de plano ou cancelar a qualquer momento.",
+        question: "Em qual plano entra entrega na cidade e envio pro Brasil?",
+        answer: "No Grátis você atende por retirada e combina a entrega pelo WhatsApp. No Crescer entram as entregas locais configuradas e pagamento online. No Escalar entra o frete automático pelos Correios e transportadoras pro Brasil inteiro.",
     },
     {
-        question: "Perco meus dados se mudar de plano?",
-        answer: "Não. Seus produtos, clientes, pedidos e histórico continuam salvos se você subir ou descer de plano.",
+        question: "Tem fidelidade ou multa se eu cancelar?",
+        answer: "Nenhuma. Você sobe, desce ou cancela de plano quando quiser, direto pelo painel, sem perder seus cadastros.",
     },
 ];
 
