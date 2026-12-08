@@ -1,13 +1,5 @@
 import React from "react"
-import {
-  BlockedIcon,
-  ClockIcon,
-  DeliverySentIcon,
-  CheckCircleIcon,
-  DeliveryPickupIcon,
-  DeliveryFailedIcon,
-  TruckIcon,
-} from "@/lib/icons"
+import { TruckIcon } from "@/lib/icons"
 
 export type PaymentStatusValue =
   | "paid"
@@ -32,33 +24,8 @@ export type DeliveryStatusValue =
 
 type BadgeVariant = "green" | "red" | "orange" | "blue" | "cyan" | "purple" | "gray"
 
-const DELIVERY_STATUS_ICONS: Record<string, React.ElementType> = {
-  pending: BlockedIcon,
-  not_sent: BlockedIcon,
-  nao_enviado: BlockedIcon,
-  preparing: ClockIcon,
-  em_preparacao: ClockIcon,
-  available: ClockIcon,
-  requested: ClockIcon,
-  assigned: ClockIcon,
-  accepted: DeliveryPickupIcon,
-  picked_up: DeliveryPickupIcon,
-  sent: DeliverySentIcon,
-  partially_delivered: DeliverySentIcon,
-  in_transit: DeliverySentIcon,
-  out_for_delivery: DeliverySentIcon,
-  delivered: CheckCircleIcon,
-  entregue: CheckCircleIcon,
-  pickup_available: DeliveryPickupIcon,
-  delivery_failed: DeliveryFailedIcon,
-  cancelled: BlockedIcon,
-  cancelada: BlockedIcon,
-  cancelado: BlockedIcon,
-}
-
-export function getDeliveryStatusIcon(status?: string | null): React.ReactElement<{ className?: string }> {
-  const key = status ? String(status).toLowerCase().trim() : ""
-  const IconComp = (key && DELIVERY_STATUS_ICONS[key]) || TruckIcon
+export function getDeliveryStatusIcon(_status?: string | null): React.ReactElement<{ className?: string }> {
+  const IconComp: React.ElementType = TruckIcon
   return React.createElement(IconComp, { size: 12 })
 }
 

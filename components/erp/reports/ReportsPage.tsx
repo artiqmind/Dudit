@@ -39,7 +39,7 @@ import type {
 } from "@/lib/data/reports"
 import type { Period, CompareMode } from "@/lib/period-types"
 import { SERVICE_ORDER_STATUS_META, type ServiceOrderStatus } from "@/lib/types/service-order"
-import { getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
+import { getDeliveryStatusMeta } from "@/lib/orders/status"
 import {
     generateSalesInsights, generateProductsInsights, generateServicesInsights,
     generateFinancialInsights, generateCustomerInsights, generateMarketingInsights,
@@ -1301,12 +1301,12 @@ function DeliveriesSection({ deliveryData, compare = "none" }: { deliveryData: D
             },
             {
                 name: "Últimas Entregas",
-                headers: ["ID Entrega", "Data", "Entregador", "Duração", "Status"],
-                rows: (deliveryData.recentDeliveries || []).map(d => [
-                    d.id,
+                headers: ["Entrega", "Data", "Entregador", "Taxa de Entrega", "Status"],
+                rows: (deliveryData.recentDeliveries || []).slice(0, 5).map(d => [
+                    d.deliveryNumber || d.id,
                     d.date || "-",
                     d.deliveryPerson || "-",
-                    d.duration || "-",
+                    d.deliveryFee || "-",
                     d.status,
                 ]),
             },
@@ -1382,10 +1382,10 @@ function DeliveriesSection({ deliveryData, compare = "none" }: { deliveryData: D
                         columns={[
                             { id: "delivery", label: "Entrega", width: "220px" },
                             { id: "deliveryPerson", label: "Entregador", width: "180px" },
-                            { id: "duration", label: "Duração", width: "110px" },
+                            { id: "deliveryFee", label: "Taxa de Entrega", width: "130px" },
                             { id: "status", label: "Status", align: "center", width: "160px" },
                         ]}
-                        data={deliveryData.recentDeliveries}
+                        data={deliveryData.recentDeliveries.slice(0, 5)}
                         onRowClick={(row) => router.push(`/erp/entregas?view=${row.id}`)}
                         renderCell={(colId, row) => {
                             switch (colId) {
@@ -1397,7 +1397,7 @@ function DeliveriesSection({ deliveryData, compare = "none" }: { deliveryData: D
                                             </div>
                                             <div className="flex flex-col text-left min-w-0">
                                                 <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading truncate max-w-[140px]">
-                                                    {row.id}
+                                                    {row.deliveryNumber || row.id}
                                                 </span>
                                                 <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body truncate">
                                                     {row.date}
@@ -1411,16 +1411,16 @@ function DeliveriesSection({ deliveryData, compare = "none" }: { deliveryData: D
                                             {row.deliveryPerson || "-"}
                                         </span>
                                     )
-                                case "duration":
+                                case "deliveryFee":
                                     return (
-                                        <span className="text-[13px] font-medium text-brand-inactive-text dark:text-dark-body">
-                                            {row.duration || "-"}
+                                        <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">
+                                            {row.deliveryFee || "R$ 0,00"}
                                         </span>
                                     )
                                 case "status": {
                                     const meta = getDeliveryStatusMeta(row.statusKey)
                                     return (
-                                        <Badge variant={meta.variant} icon={getDeliveryStatusIcon(row.statusKey)}>
+                                        <Badge variant={meta.variant} icon={<TruckIcon />}>
                                             {meta.label}
                                         </Badge>
                                     )

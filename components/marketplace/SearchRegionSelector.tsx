@@ -10,6 +10,7 @@ import {
     CheckIcon,
     XIcon,
 } from "@/lib/icons"
+import { Input } from "@/components/reusable/Input"
 import BottomSheet from "@/components/BottomSheet"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import { getCitiesData } from "@/lib/data/cities-loader"
@@ -23,8 +24,6 @@ interface SearchRegionSelectorProps {
     savedCitySlug?: string | null
     savedCityLabel?: string | null
     onSelectSlug: (slug: string) => void
-    onRequestLocation: () => void
-    isLocationLoading?: boolean
     variant?: "desktop-bar" | "mobile-pill"
     formatCitySlugForDisplay: (slug: string) => string
     onOpenChange?: (open: boolean) => void
@@ -35,8 +34,6 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
     savedCitySlug,
     savedCityLabel,
     onSelectSlug,
-    onRequestLocation,
-    isLocationLoading = false,
     variant = "desktop-bar",
     formatCitySlugForDisplay,
     onOpenChange,
@@ -86,7 +83,7 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                 kind: "country" as const,
                 shortLabel: "BR",
                 mobileLabel: "BR",
-                fullLabel: "Todo o Brasil",
+                fullLabel: "Brasil",
                 activeUf: null as string | null,
             }
         }
@@ -143,15 +140,10 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
     const renderPanelContent = () => (
         <div className="flex flex-col">
             {/* Header */}
-            <div className="px-4 pt-4 pb-3 border-b border-gray-100 dark:border-dark-border flex items-start justify-between gap-2">
-                <div>
-                    <h4 className="text-[14px] font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                        Onde você quer buscar?
-                    </h4>
-                    <p className="text-[12px] text-brand-inactive-text dark:text-dark-body mt-0.5">
-                        Alterne entre delivery local, seu estado ou todo o Brasil
-                    </p>
-                </div>
+            <div className="px-4 pt-4 pb-3 border-b border-gray-100 dark:border-dark-border flex items-center justify-between gap-2">
+                <h4 className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">
+                    Onde você quer buscar?
+                </h4>
                 {variant === "desktop-bar" && (
                     <button
                         type="button"
@@ -164,35 +156,49 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                 )}
             </div>
 
-            {/* Quick Scopes: Brasil + Saved City + GPS */}
-            <div className="p-3 space-y-1.5 border-b border-gray-100 dark:border-dark-border">
+            {/* City search - using Dudit's Input + city results list */}
+            <div className="p-3 border-b border-gray-100 dark:border-dark-border">
+                <Input
+                    placeholder="Buscar cidade... (ex: São Paulo, Bauru)"
+                    value={cityQuery}
+                    onChange={(e) => setCityQuery(e.target.value)}
+                    className="h-[42px] w-full"
+                    variant="full-rounded"
+                    prefix={<SearchIcon size={18} className="text-brand-inactive-text shrink-0" />}
+                />
+                {filteredCities.length > 0 && (
+                    <div className="flex flex-col gap-1 border-t border-gray-100 dark:border-dark-border mt-2 pt-2">
+                        {filteredCities.map((slug) => (
+                            <button
+                                key={slug}
+                                type="button"
+                                onClick={() => handlePick(slug)}
+                                className="w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors"
+                            >
+                                <span>{formatCitySlugForDisplay(slug)}</span>
+                                {citySlug === slug && <CheckIcon className="w-4 h-4 text-brand-green shrink-0" />}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {cityQuery.trim().length >= 2 && filteredCities.length === 0 && citiesList.length > 0 && (
+                    <p className="text-center text-xs text-brand-inactive-text py-3">
+                        Nenhuma cidade encontrada
+                    </p>
+                )}
+            </div>
+
+            {/* Quick options: Brasil & saved city */}
+            <div className="divide-y divide-gray-100 dark:divide-dark-border border-b border-gray-100 dark:border-dark-border">
                 <button
                     type="button"
                     onClick={() => handlePick("brasil")}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                        activeScope.kind === "country"
-                            ? "bg-brand-green/10 border border-brand-green/30"
-                            : "hover:bg-brand-gray dark:hover:bg-dark-border/30 border border-transparent"
-                    }`}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3 text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/20 transition-colors"
                 >
-                    <div className="w-8 h-8 rounded-full bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
-                        <GlobeIcon size={16} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">
-                                Todo o Brasil
-                            </span>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-green/15 text-brand-green">
-                                BR
-                            </span>
-                        </div>
-                        <p className="text-[11px] text-brand-inactive-text dark:text-dark-body truncate">
-                            Envio nacional (Correios e transportadoras)
-                        </p>
-                    </div>
+                    <GlobeIcon className="w-4 h-4 text-brand-green shrink-0" />
+                    <span>Brasil (todos os estados)</span>
                     {activeScope.kind === "country" && (
-                        <CheckIcon size={16} className="text-brand-green shrink-0" />
+                        <CheckIcon className="w-4 h-4 text-brand-green ml-auto shrink-0" />
                     )}
                 </button>
 
@@ -200,105 +206,23 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                     <button
                         type="button"
                         onClick={() => handlePick(savedCitySlug)}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                            citySlug === savedCitySlug
-                                ? "bg-brand-green/10 border border-brand-green/30"
-                                : "hover:bg-brand-gray dark:hover:bg-dark-border/30 border border-transparent"
-                        }`}
+                        className="w-full text-left px-4 py-3 flex items-center gap-3 text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/20 transition-colors"
                     >
-                        <div className="w-8 h-8 rounded-full bg-brand-orange/15 text-brand-orange flex items-center justify-center shrink-0">
-                            <MapPinIcon size={16} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                                <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate">
-                                    {savedCityLabel}
-                                </span>
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-orange/15 text-brand-orange shrink-0">
-                                    Local
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-brand-inactive-text dark:text-dark-body truncate">
-                                Lojas e delivery perto do seu endereço
-                            </p>
-                        </div>
+                        <MapPinIcon className="w-4 h-4 text-brand-green shrink-0" />
+                        <span className="truncate">{savedCityLabel}</span>
                         {citySlug === savedCitySlug && (
-                            <CheckIcon size={16} className="text-brand-green shrink-0" />
+                            <CheckIcon className="w-4 h-4 text-brand-green ml-auto shrink-0" />
                         )}
                     </button>
-                )}
-
-                {/* Search city + GPS row */}
-                <div className="pt-1 flex items-center gap-2">
-                    <div className="relative flex-1 flex items-center h-[36px] bg-brand-gray dark:bg-dark-border/30 rounded-full px-3 border border-transparent focus-within:border-brand-green/50 transition-colors">
-                        <SearchIcon size={14} className="text-brand-inactive-text shrink-0 mr-2" />
-                        <input
-                            type="text"
-                            value={cityQuery}
-                            onChange={(e) => setCityQuery(e.target.value)}
-                            placeholder="Buscar cidade... (ex: Bauru)"
-                            className="bg-transparent border-none outline-none text-[13px] text-brand-dark dark:text-dark-heading placeholder-gray-400 w-full"
-                        />
-                        {cityQuery && (
-                            <button
-                                type="button"
-                                onClick={() => setCityQuery("")}
-                                className="text-gray-400 hover:text-brand-dark dark:hover:text-dark-heading p-0.5"
-                                aria-label="Limpar cidade"
-                            >
-                                <XIcon size={13} />
-                            </button>
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setOpen(false)
-                            onRequestLocation()
-                        }}
-                        disabled={isLocationLoading}
-                        title="Usar minha localização atual"
-                        className="h-[36px] px-3 rounded-full border border-brand-border dark:border-dark-border text-[12px] font-medium text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green flex items-center gap-1.5 shrink-0 transition-colors disabled:opacity-50"
-                    >
-                        <MapPinIcon size={14} className="text-brand-green shrink-0" />
-                        <span>{isLocationLoading ? "..." : "Perto de mim"}</span>
-                    </button>
-                </div>
-
-                {filteredCities.length > 0 && (
-                    <div className="pt-1 space-y-0.5">
-                        {filteredCities.map((slug) => (
-                            <button
-                                key={slug}
-                                type="button"
-                                onClick={() => handlePick(slug)}
-                                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] text-brand-dark dark:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors text-left"
-                            >
-                                <span className="flex items-center gap-2 truncate">
-                                    <MapPinIcon size={13} className="text-brand-inactive-text shrink-0" />
-                                    <span className="truncate">{formatCitySlugForDisplay(slug)}</span>
-                                </span>
-                                {citySlug === slug && (
-                                    <CheckIcon size={14} className="text-brand-green shrink-0" />
-                                )}
-                            </button>
-                        ))}
-                    </div>
-                )}
-
-                {cityQuery.trim().length >= 2 && filteredCities.length === 0 && citiesList.length > 0 && (
-                    <p className="text-center text-[12px] text-brand-inactive-text py-2">
-                        Nenhuma cidade encontrada para &ldquo;{cityQuery.trim()}&rdquo;
-                    </p>
                 )}
             </div>
 
-            {/* States Grid (OLX style) */}
+            {/* States list with custom-scrollbar */}
             <div className="p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body px-1 mb-2">
-                    Filtrar por estado
+                    Estados
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[210px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-[210px] overflow-y-auto custom-scrollbar pr-1">
                     {STATES_ENTRIES.map(([uf, name]) => {
                         const isSelected = activeScope.activeUf === uf
                         return (
@@ -307,10 +231,10 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                                 type="button"
                                 onClick={() => handlePick(`estado-${uf}`)}
                                 title={name}
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] transition-colors border ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] transition-colors ${
                                     isSelected
-                                        ? "bg-brand-green/10 border-brand-green/40 text-brand-green font-bold"
-                                        : "border-transparent hover:bg-brand-gray dark:hover:bg-dark-border/30 text-brand-dark dark:text-dark-heading"
+                                        ? "bg-brand-green/10 text-brand-green font-bold"
+                                        : "hover:bg-brand-gray dark:hover:bg-dark-border/30 text-brand-dark dark:text-dark-heading"
                                 }`}
                             >
                                 <span
@@ -331,7 +255,7 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
 
     if (variant === "mobile-pill") {
         return (
-            <>
+            <div className="shrink-0 flex items-center" onClick={(e) => e.stopPropagation()}>
                 <button
                     type="button"
                     onClick={(e) => {
@@ -352,10 +276,12 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
 
                 {isOpen && (
                     <BottomSheet isOpen={isOpen} onClose={() => setOpen(false)}>
-                        <div className="pb-4">{renderPanelContent()}</div>
+                        <div className="pb-4" onClick={(e) => e.stopPropagation()}>
+                            {renderPanelContent()}
+                        </div>
                     </BottomSheet>
                 )}
-            </>
+            </div>
         )
     }
 

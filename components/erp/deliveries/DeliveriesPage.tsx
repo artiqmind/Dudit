@@ -22,7 +22,7 @@ import {
 } from "@/app/actions/erp/deliveries"
 import { checkDeliveryOtpRequirementAction } from "@/app/actions/delivery-otp"
 import ErpDeliveryOtpSection from "./ErpDeliveryOtpSection"
-import { getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
+import { getDeliveryStatusMeta } from "@/lib/orders/status"
 import { resolveEffectiveDeliveryStatus } from "@/lib/delivery/status-resolver"
 import { getCarrierStatusLabel, getCarrierStatusVariant, getDeliveryStatusForCarrier } from "@/lib/orders/carrier-status"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"

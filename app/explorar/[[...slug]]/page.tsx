@@ -761,9 +761,6 @@ export default async function ExplorarPage({
     const adsStartedAt = performance.now()
     if (query) {
         searchAds = await getSponsoredAdsForSlot("search", adLocation)
-        if (searchAds.length === 0) {
-            exploreAds = await getSponsoredAdsForSlot("explore", adLocation)
-        }
     } else {
         exploreAds = await getSponsoredAdsForSlot("explore", adLocation)
     }
@@ -970,6 +967,7 @@ export default async function ExplorarPage({
                     categoria={categoria}
                     sectionTitle={sectionTitle}
                     userProfile={userProfile}
+                    searchCenterCoords={refCoords}
                     cartCount={cartCount}
                     hideHeaderAndFooter={true}
                     exploreAds={exploreAds}

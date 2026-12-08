@@ -4,7 +4,7 @@ import React from "react"
 import { motion } from "framer-motion"
 import { Badge, ActionsDropdown, Tooltip } from "@/components/reusable"
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils"
-import { getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
+import { getDeliveryStatusMeta } from "@/lib/orders/status"
 import { TruckIcon, ClockIcon } from "@/lib/icons"
 
 interface DeliveryGridCardProps {
@@ -52,7 +52,7 @@ const DeliveryGridCard = React.memo(({ delivery, onDetails, onEdit, onQuickStatu
               )}
               <div className="flex items-center shrink-0">
                 <Tooltip text={statusMeta.label}>
-                  <Badge variant={statusMeta.variant} icon={getDeliveryStatusIcon(delivery.status)} className="whitespace-nowrap" />
+                  <Badge variant={statusMeta.variant} icon={<TruckIcon />} className="whitespace-nowrap" />
                 </Tooltip>
               </div>
             </div>

@@ -112,6 +112,7 @@ interface ExplorarPageClientProps {
     categoria?: string
     sectionTitle?: string
     userProfile?: any
+    searchCenterCoords?: { lat: number; lng: number } | null
     cartCount?: number
     exploreAds?: SponsoredAd[]
     searchAds?: SponsoredAd[]
@@ -135,6 +136,7 @@ export function ExplorarPageClient({
     resolvedCityName,
     categoria = '',
     userProfile,
+    searchCenterCoords = null,
     cartCount,
     hideHeaderAndFooter,
     exploreAds = [],
@@ -225,6 +227,9 @@ export function ExplorarPageClient({
     const [moreDistantItems, setMoreDistantItems] = useState<any[]>(initialMoreDistantItems)
     const [searchIntent, setSearchIntent] = useState<ParsedSearchIntent | null>(initialSearchIntent)
     const [proximityRings, setProximityRings] = useState<ProximityRingsResult<any> | null>(initialProximityRings)
+    const [regionalLoaded, setRegionalLoaded] = useState(false)
+    const [nationalLoaded, setNationalLoaded] = useState(false)
+    const [distantLoadingScope, setDistantLoadingScope] = useState<"regional" | "national" | null>(null)
 
     const [dbCategories, setDbCategories] = useState<{ id?: string; name: string; icon_url: string | null }[]>(
         () => initialCategories?.products || []
@@ -380,6 +385,8 @@ export function ExplorarPageClient({
     const fetchFnMountedRef = useRef(false) // Dev-mode strict-mode guard
 
     const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}`
+    const latestDistantSearchKeyRef = useRef(queryKeyString)
+    latestDistantSearchKeyRef.current = queryKeyString
     useEffect(() => {
         fetchFnMountedRef.current = false
     }, [queryKeyString])
@@ -397,6 +404,9 @@ export function ExplorarPageClient({
             setMoreDistantItems(initialMoreDistantItems)
             setSearchIntent(initialSearchIntent)
             setProximityRings(initialProximityRings)
+            setRegionalLoaded(false)
+            setNationalLoaded(false)
+            setDistantLoadingScope(null)
         }
     }, [queryKeyString, initialMoreDistantSellers, initialMoreDistantItems, initialSearchIntent, initialProximityRings])
 
@@ -715,9 +725,9 @@ export function ExplorarPageClient({
             }
             fetchFnMountedRef.current = true
 
-            const userCoords = userProfile?.latitude && userProfile?.longitude
+            const userCoords = searchCenterCoords || (userProfile?.latitude && userProfile?.longitude
                 ? { lat: userProfile.latitude, lng: userProfile.longitude }
-                : null
+                : null)
 
             const res = await searchMarketplace(query, fetchType as any, {
                 ...limitConfig,
@@ -726,6 +736,8 @@ export function ExplorarPageClient({
                 latitude: userCoords?.lat,
                 longitude: userCoords?.lng,
                 section: selectedSection || undefined,
+                // Em buscas locais com texto, os anéis distantes só carregam quando pedidos.
+                includeDistant: deferDistantResults && Boolean(query.trim()) ? false : undefined,
             })
 
 
@@ -821,38 +833,57 @@ export function ExplorarPageClient({
         [normalizeMarketplaceItems, rawItems]
     )
 
-    const latestDistantSearchKeyRef = useRef("")
-    const deferredDistantStartedRef = useRef(false)
-    useEffect(() => {
-        if (!deferDistantResults || !query.trim() || !selectedCitySlug || selectedCitySlug === "brasil" || selectedCitySlug.startsWith("estado-")) {
-            return
-        }
+    const canExpandSearch = Boolean(
+        deferDistantResults && query.trim() && selectedCitySlug &&
+        selectedCitySlug !== "brasil" && !selectedCitySlug.startsWith("estado-")
+    )
+    const loadDistantScope = useCallback(async (scope: "regional" | "national") => {
+        if (!canExpandSearch || distantLoadingScope) return
+        const requestKey = queryKeyString
+        setDistantLoadingScope(scope)
+        try {
+            const centerCoords = searchCenterCoords || userCoords
+            const result = await searchMarketplace(query, currentType, {
+                cidade: selectedCitySlug || undefined,
+                section: selectedSection || undefined,
+                latitude: centerCoords?.lat,
+                longitude: centerCoords?.lng,
+                radius: scope === "regional" ? 65 : undefined,
+                distantOnly: true,
+                distantScope: scope,
+            })
+            if (requestKey !== latestDistantSearchKeyRef.current) return
 
-        const requestKey = `${query}:${currentType}:${selectedCitySlug}:${selectedSection || ""}`
-        latestDistantSearchKeyRef.current = requestKey
-        if (deferredDistantStartedRef.current) return
-        deferredDistantStartedRef.current = true
-        void searchMarketplace(query, currentType, {
-            cidade: selectedCitySlug,
-            section: selectedSection || undefined,
-            distantOnly: true,
-        }).then((result) => {
-            if (latestDistantSearchKeyRef.current !== requestKey) return
-
-            const distantSellers = result.moreDistantSellers || []
-            const distantItems = result.moreDistantItems || []
-            const resolvedIntent = result.searchIntent ?? initialSearchIntent
-            setMoreDistantSellers(distantSellers)
-            setMoreDistantItems(distantItems)
-            setSearchIntent(resolvedIntent)
-            setProximityRings(buildProximityRings(normalizedInitialResults, distantItems, distantSellers, {
+            const nextItems = [
+                ...(scope === "national" ? moreDistantItems : []),
+                ...(result.moreDistantItems || []),
+            ]
+            const nextSellers = [
+                ...(scope === "national" ? moreDistantSellers : []),
+                ...(result.moreDistantSellers || []),
+            ]
+            const resolvedIntent = result.searchIntent ?? searchIntent ?? initialSearchIntent
+            const rings = buildProximityRings(normalizedInitialResults, nextItems, nextSellers, {
                 intent: resolvedIntent?.intent ?? "mixed",
                 localState: getStateFromCitySlug(selectedCitySlug),
-            }))
-        }).catch(() => {
-            // A falha nos resultados distantes não deve afetar a busca local já renderizada.
-        })
-    }, [deferDistantResults, query, currentType, selectedCitySlug, selectedSection, initialSearchIntent, normalizedInitialResults])
+                nearbyRadiusKm: 0,
+            })
+            // O botão de região representa tudo que veio além da cidade, inclusive pontos muito próximos.
+            rings.regional = [...rings.nearby, ...rings.regional]
+            rings.nearby = []
+
+            setMoreDistantItems(nextItems)
+            setMoreDistantSellers(nextSellers)
+            setSearchIntent(resolvedIntent)
+            setProximityRings(rings)
+            if (scope === "regional") setRegionalLoaded(true)
+            else setNationalLoaded(true)
+        } catch (error) {
+            console.error("Falha ao carregar resultados distantes da busca", error)
+        } finally {
+            if (requestKey === latestDistantSearchKeyRef.current) setDistantLoadingScope(null)
+        }
+    }, [canExpandSearch, distantLoadingScope, queryKeyString, query, currentType, selectedCitySlug, selectedSection, searchCenterCoords, userCoords, moreDistantItems, moreDistantSellers, searchIntent, initialSearchIntent, normalizedInitialResults])
 
     const productCategories = useMemo(
         () => (dbCategories.length > 0 ? dbCategories : FALLBACK_CATEGORIES),
@@ -2318,6 +2349,11 @@ export function ExplorarPageClient({
                                             renderDistantItem={renderDistantItem}
                                             fallbackSellers={filteredDistantSellers}
                                             fallbackItems={filteredDistant}
+                                            onLoadRegional={canExpandSearch && !regionalLoaded ? () => void loadDistantScope("regional") : undefined}
+                                            onLoadNational={canExpandSearch && regionalLoaded && !nationalLoaded ? () => void loadDistantScope("national") : undefined}
+                                            loadingScope={distantLoadingScope}
+                                            regionalLoaded={regionalLoaded}
+                                            nationalLoaded={nationalLoaded}
                                         />
                                     )}
 

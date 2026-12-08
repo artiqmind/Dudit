@@ -22,7 +22,7 @@ export interface DeliveryReportData {
   }
   byStatus: { label: string; value: number }[]
   evolution: { label: string; value: number; secondary: number }[]
-  recentDeliveries: { id: string; status: string; statusKey?: string; date: string; duration?: string; deliveryPerson?: string }[]
+  recentDeliveries: { id: string; deliveryNumber: string; status: string; statusKey?: string; date: string; deliveryFee: string; duration?: string; deliveryPerson?: string }[]
   deliveryPersonRanking: { id: string; name: string; deliveries: number; status: string }[]
 }
 
@@ -33,8 +33,8 @@ const getCachedDeliveryData = cache(async (partnerId: string, period: Period = "
       const { today, from, previousFrom } = getDateRangeWithPrevious(period)
 
       const periodSelect = storeId
-        ? "id, status, started_at, delivered_at, estimated_duration_minutes, created_at, delivery_person_id, delivery_orders!inner(orders!inner(store_id))"
-        : "id, status, started_at, delivered_at, estimated_duration_minutes, created_at, delivery_person_id"
+        ? "id, delivery_number, status, started_at, delivered_at, estimated_duration_minutes, created_at, delivery_person_id, delivery_orders!inner(orders!inner(store_id, delivery_fee))"
+        : "id, delivery_number, status, started_at, delivered_at, estimated_duration_minutes, created_at, delivery_person_id, delivery_orders(orders(delivery_fee))"
       const previousSelect = storeId
         ? "id, status, started_at, delivered_at, created_at, delivery_orders!inner(orders!inner(store_id))"
         : "id, status, started_at, delivered_at, created_at"
@@ -197,14 +197,23 @@ const getCachedDeliveryData = cache(async (partnerId: string, period: Period = "
           .sort((a, b) => b[1] - a[1])
           .map(([label, value]) => ({ label, value })),
         evolution,
-        recentDeliveries: periodDeliveries.map((d: any) => ({
-          id: d.id,
-          status: statusLabels[String(d.status || "").toLowerCase()] || d.status || "-",
-          statusKey: String(d.status || "").toLowerCase(),
-          date: new Date(d.created_at).toLocaleDateString("pt-BR"),
-          duration: d.estimated_duration_minutes ? `${d.estimated_duration_minutes}min` : undefined,
-          deliveryPerson: d.delivery_person_id ? personNameMap.get(d.delivery_person_id) || "Sem nome" : "Não atribuído",
-        })),
+        recentDeliveries: periodDeliveries.map((d: any) => {
+          const links = Array.isArray(d.delivery_orders) ? d.delivery_orders : []
+          const deliveryFeeTotal = links.reduce((sum: number, link: any) => {
+            const ord = Array.isArray(link?.orders) ? link.orders[0] : link?.orders
+            return sum + money(ord?.delivery_fee)
+          }, 0)
+          return {
+            id: d.id,
+            deliveryNumber: d.delivery_number != null ? `#${d.delivery_number}` : `#${String(d.id).slice(0, 8).toUpperCase()}`,
+            status: statusLabels[String(d.status || "").toLowerCase()] || d.status || "-",
+            statusKey: String(d.status || "").toLowerCase(),
+            date: new Date(d.created_at).toLocaleDateString("pt-BR"),
+            deliveryFee: brl(deliveryFeeTotal),
+            duration: d.estimated_duration_minutes ? `${d.estimated_duration_minutes}min` : undefined,
+            deliveryPerson: d.delivery_person_id ? personNameMap.get(d.delivery_person_id) || "Sem nome" : "Não atribuído",
+          }
+        }),
         deliveryPersonRanking,
       }
     },

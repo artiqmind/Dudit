@@ -16,7 +16,6 @@ import { getSearchSuggestionsBucket, getMarketplaceAutocompleteAction } from "@/
 import { useUserSession } from "@/hooks/use-user-session"
 import { useAddressSync } from "@/lib/utils/address-sync"
 import { useTransitionDirection } from "@/providers/transition-provider"
-import { useLocationRedirect } from "@/hooks/use-location-redirect"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
 import { NotificationsSheet } from "@/components/notifications/NotificationsSheet"
 import { useNotifications } from "@/hooks/use-notifications"
@@ -183,7 +182,17 @@ const Header: React.FC<HeaderProps> = ({
 
     const { profile, cartCount, isLoading: isSessionLoading, mutate: mutateSession } = useUserSession(serverSessionData)
 
+    const [activeDeliveryAddress, setActiveDeliveryAddress] = useState<{
+        street?: string | null
+        number?: string | null
+        city?: string | null
+        state?: string | null
+    } | null>(null)
+
     useAddressSync(useCallback((_id, payload) => {
+        if (payload?.address) {
+            setActiveDeliveryAddress(payload.address)
+        }
         if (payload?.citySlug) {
             setCitySlug(payload.citySlug)
         }
@@ -218,7 +227,6 @@ const Header: React.FC<HeaderProps> = ({
     const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false)
     const [isScrolled, setIsScrolled] = useState(false)
     const [isPending, startTransition] = useTransition()
-    const { requestLocation, loading: isLocationLoading, error: locationError } = useLocationRedirect()
 
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false)
     const [isRegionDropdownOpen, setIsRegionDropdownOpen] = useState(false)
@@ -350,6 +358,16 @@ const Header: React.FC<HeaderProps> = ({
     }, [user, profile?.full_name])
 
     const deliveryLabel = useMemo(() => {
+        if (activeDeliveryAddress) {
+            if (activeDeliveryAddress.street) {
+                return activeDeliveryAddress.number
+                    ? `${activeDeliveryAddress.street}, ${activeDeliveryAddress.number}`
+                    : activeDeliveryAddress.street
+            }
+            if (activeDeliveryAddress.city && activeDeliveryAddress.state) {
+                return `${activeDeliveryAddress.city} - ${activeDeliveryAddress.state}`
+            }
+        }
         if (user) {
             if (profile?.street) {
                 return profile.number ? `${profile.street}, ${profile.number}` : profile.street
@@ -366,7 +384,7 @@ const Header: React.FC<HeaderProps> = ({
             return profile.address
         }
         return null
-    }, [user, profile?.street, profile?.number, profile?.address, citySlug, formatCitySlugForDisplay])
+    }, [activeDeliveryAddress, user, profile?.street, profile?.number, profile?.address, citySlug, formatCitySlugForDisplay])
 
     const savedCitySlug = useMemo(() => {
         if (profile?.citySlug && profile.citySlug !== "brasil" && !profile.citySlug.startsWith("estado-")) {
@@ -737,33 +755,24 @@ const Header: React.FC<HeaderProps> = ({
                                     </h1>
                                 </div>
                             ) : (
-                                <div
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => {
-                                        setIsMobileSearchOpen(true)
-                                        setIsSearchInputFocused(true)
-                                        void loadSuggestions()
-                                    }}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter" || e.key === " ") {
-                                            e.preventDefault()
+                                <div className="bg-white h-[36px] rounded-full flex items-center pl-3.5 pr-1.5 w-full border border-gray-200 hover:border-brand-green/40 transition-colors min-w-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
                                             setIsMobileSearchOpen(true)
                                             setIsSearchInputFocused(true)
                                             void loadSuggestions()
-                                        }
-                                    }}
-                                    className="bg-white h-[36px] rounded-full flex items-center pl-3.5 pr-1.5 w-full border border-gray-200 cursor-text hover:border-brand-green/40 transition-colors min-w-0"
-                                >
-                                    <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
-                                    <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate flex-1 text-left">Buscar na Dudit</span>
+                                        }}
+                                        className="flex-1 flex items-center min-w-0 h-full cursor-text text-left"
+                                    >
+                                        <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
+                                        <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">Buscar na Dudit</span>
+                                    </button>
                                     <SearchRegionSelector
                                         citySlug={citySlug}
                                         savedCitySlug={savedCitySlug}
                                         savedCityLabel={savedCityLabel}
                                         onSelectSlug={handleSelectCitySlug}
-                                        onRequestLocation={requestLocation}
-                                        isLocationLoading={isLocationLoading}
                                         variant="mobile-pill"
                                         formatCitySlugForDisplay={formatCitySlugForDisplay}
                                     />
@@ -943,8 +952,6 @@ const Header: React.FC<HeaderProps> = ({
                                     savedCitySlug={savedCitySlug}
                                     savedCityLabel={savedCityLabel}
                                     onSelectSlug={handleSelectCitySlug}
-                                    onRequestLocation={requestLocation}
-                                    isLocationLoading={isLocationLoading}
                                     variant="mobile-pill"
                                     formatCitySlugForDisplay={formatCitySlugForDisplay}
                                 />
@@ -1166,8 +1173,6 @@ const Header: React.FC<HeaderProps> = ({
                                 savedCitySlug={savedCitySlug}
                                 savedCityLabel={savedCityLabel}
                                 onSelectSlug={handleSelectCitySlug}
-                                onRequestLocation={requestLocation}
-                                isLocationLoading={isLocationLoading}
                                 variant="desktop-bar"
                                 formatCitySlugForDisplay={formatCitySlugForDisplay}
                                 onOpenChange={(open) => {
@@ -1377,12 +1382,8 @@ const Header: React.FC<HeaderProps> = ({
                 isOpen={isAddressModalOpen}
                 onClose={() => setIsAddressModalOpen(false)}
                 user={user}
-                onSelectVisitorCity={handleSelectCitySlug}
-                onRequestLocation={requestLocation}
-                isLocationLoading={isLocationLoading}
-                locationError={locationError}
-                formatCitySlugForDisplay={formatCitySlugForDisplay}
-                onAddressSelected={(_addr, nextCitySlug) => {
+                onAddressSelected={(addr, nextCitySlug) => {
+                    if (addr) setActiveDeliveryAddress(addr)
                     if (nextCitySlug) setCitySlug(nextCitySlug)
                     void mutateSession()
                 }}

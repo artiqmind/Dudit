@@ -79,6 +79,11 @@ interface ProximityRingsSectionProps {
   renderDistantItem: (item: any) => React.ReactNode
   fallbackSellers: any[]
   fallbackItems: any[]
+  onLoadRegional?: () => void
+  onLoadNational?: () => void
+  loadingScope?: "regional" | "national" | null
+  regionalLoaded?: boolean
+  nationalLoaded?: boolean
 }
 
 /**
@@ -92,16 +97,32 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
   renderDistantItem,
   fallbackSellers,
   fallbackItems,
+  onLoadRegional,
+  onLoadNational,
+  loadingScope = null,
+  regionalLoaded = false,
+  nationalLoaded = false,
 }) => {
   const showVitrines = currentType === "tudo" || currentType === "vitrines" || currentType === "negocios"
 
+  const loadButton = (scope: "regional" | "national", onClick: () => void, label: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loadingScope !== null}
+      className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-border px-4 py-2 text-sm font-semibold text-brand-dark transition hover:border-brand-primary hover:text-brand-primary disabled:cursor-wait disabled:opacity-60 dark:border-dark-border dark:text-dark-heading"
+    >
+      {loadingScope === scope ? "Buscando..." : label}
+    </button>
+  )
+
   if (!rings) {
-    if (fallbackSellers.length === 0 && fallbackItems.length === 0) return null
+    if (fallbackSellers.length === 0 && fallbackItems.length === 0 && !onLoadRegional) return null
     return (
       <div className="mt-12 pt-8 border-t border-brand-border dark:border-dark-border">
-        <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-4">
-          Um pouco mais distante do seu raio de busca
-        </h2>
+        {onLoadRegional && <p className="text-sm text-brand-muted dark:text-dark-muted">Mostrando primeiro opções da sua cidade.</p>}
+        {onLoadRegional && loadButton("regional", onLoadRegional, "Buscar em cidades vizinhas e na região")}
+        {!onLoadRegional && <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-4">Um pouco mais distante do seu raio de busca</h2>}
 
         {fallbackSellers.length > 0 && showVitrines && (
           <>
@@ -132,13 +153,14 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
   const hasRegional = regionalSellers.length > 0 || rings.regional.length > 0
   const hasOther = otherSellers.length > 0 || otherItems.length > 0
 
-  if (!hasRegional && !hasOther) return null
+  if (!hasRegional && !hasOther && !onLoadRegional && !onLoadNational) return null
 
   return (
     <div className="mt-12 pt-8 space-y-10">
       {/* Anel 2: Cidades vizinhas / Região */}
-      {hasRegional && (
+      {(hasRegional || onLoadRegional || regionalLoaded) && (
         <FormSection title="Em cidades vizinhas e na sua região" hasSeparator={hasRegional ? true : false}>
+          {!hasRegional && <p className="text-sm text-brand-muted dark:text-dark-muted">{regionalLoaded ? "Não encontramos outras opções nesta região para esta busca." : "Ainda não carregamos resultados fora da sua cidade."}</p>}
           {regionalSellers.length > 0 && (
             <div className="mb-5">
               <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
@@ -153,12 +175,14 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
               {rings.regional.map((item) => renderDistantItem(item))}
             </div>
           )}
+          {onLoadRegional && loadButton("regional", onLoadRegional, "Buscar em cidades vizinhas e na região")}
         </FormSection>
       )}
 
       {/* Outras opções em todo o Brasil (itens com envio nacional priorizados no topo) */}
-      {hasOther && (
+      {(hasOther || onLoadNational || nationalLoaded) && (
         <FormSection title="Outras opções em todo o Brasil" hasSeparator={hasRegional}>
+          {!hasOther && <p className="text-sm text-brand-muted dark:text-dark-muted">{nationalLoaded ? "Não encontramos outras opções no Brasil para esta busca." : "Carregue esta etapa para ampliar a busca para todo o Brasil."}</p>}
           {otherSellers.length > 0 && (
             <div className="mb-5">
               <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
@@ -173,6 +197,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
               {otherItems.map((item) => renderDistantItem(item))}
             </div>
           )}
+          {onLoadNational && loadButton("national", onLoadNational, "Buscar em todo o Brasil")}
         </FormSection>
       )}
     </div>

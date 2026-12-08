@@ -475,6 +475,7 @@ export const searchMarketplaceDirectFull = cache(async (
         userId?: string | null;
         includeDistant?: boolean;
         distantOnly?: boolean;
+        distantScope?: "regional" | "national";
     } = {}
 ) => {
     const searchStartedAt = performance.now()
@@ -572,14 +573,33 @@ export const searchMarketplaceDirectFull = cache(async (
     const distantSearchStartedAt = performance.now()
     const distantPromise = shouldFetchDistant
         ? (async () => {
-            const slot = await withDistantMarketplaceSearchSlot(() => _searchMarketplaceCore(effectiveQuery, type, {
-                vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
-                produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
-                servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
-                planos: type === 'planos' || type === 'tudo' ? 20 : 0,
-                geral: 40,
-                extraStoreTerms,
-            }))
+            const slot = await withDistantMarketplaceSearchSlot(async () => {
+                const remoteLimits: Parameters<typeof _searchMarketplaceCore>[2] = {
+                    vitrines: type === 'vitrines' || type === 'tudo' ? 20 : 0,
+                    produtos: type === 'produtos' || type === 'tudo' ? 20 : 0,
+                    servicos: type === 'servicos' || type === 'tudo' ? 20 : 0,
+                    planos: type === 'planos' || type === 'tudo' ? 20 : 0,
+                    geral: 40,
+                    extraStoreTerms,
+                    section: limits.section,
+                }
+
+                if (limits.distantScope === "regional") {
+                    const state = limits.cidade?.split("-").pop()?.toUpperCase()
+                    const { coords } = await sessionCoordsPromise
+                    if (state) {
+                        remoteLimits.cidade = `estado-${state.toLowerCase()}`
+                        if (coords) {
+                            remoteLimits.radius = limits.radius ?? 65
+                            remoteLimits.centerCoords = coords
+                        }
+                    }
+                } else if (limits.distantScope === "national") {
+                    remoteLimits.centerCoords = immediateCoords
+                }
+
+                return _searchMarketplaceCore(effectiveQuery, type, remoteLimits)
+            })
             if ("skipped" in slot) {
                 await traceRequestPhase("search.distant_skipped", distantSearchStartedAt, {
                     reason: slot.skipped,
@@ -848,6 +868,8 @@ export const searchMarketplace = async (
         longitude?: number;
         section?: string;
         distantOnly?: boolean;
+        distantScope?: "regional" | "national";
+        includeDistant?: boolean;
     } = {}
 ) => {
     // Rate limit APENAS para chamadas do client (POST / Server Actions)
@@ -877,6 +899,8 @@ export const searchMarketplace = async (
         longitude: limits.longitude,
         section: limits.section,
         distantOnly: limits.distantOnly,
+        distantScope: limits.distantScope,
+        includeDistant: limits.includeDistant,
     })
 
 

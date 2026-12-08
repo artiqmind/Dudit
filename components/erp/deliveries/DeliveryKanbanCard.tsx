@@ -4,8 +4,8 @@ import React, { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { ActionsDropdown, Badge } from "@/components/reusable"
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils"
-import { getDeliveryStatusMeta, getDeliveryStatusLabel, getDeliveryStatusIcon } from "@/lib/orders/status"
-import { ClockIcon, MoneyIcon, MotorbikeIcon } from "@/lib/icons"
+import { getDeliveryStatusMeta, getDeliveryStatusLabel } from "@/lib/orders/status"
+import { ClockIcon, MoneyIcon, MotorbikeIcon, TruckIcon } from "@/lib/icons"
 import { Tooltip } from "@/components/reusable"
 
 interface DeliveryKanbanCardProps {
@@ -101,7 +101,7 @@ export default function DeliveryKanbanCard({
           </div>
           <Badge
             variant={statusMeta.variant}
-            icon={getDeliveryStatusIcon(delivery.status)}
+            icon={<TruckIcon />}
           >
             {statusMeta.label}
           </Badge>
