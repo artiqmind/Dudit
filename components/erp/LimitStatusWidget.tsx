@@ -36,7 +36,7 @@ export function LimitStatusWidget() {
     const popupRef = useRef<HTMLDivElement>(null)
 
     const { openPlanUpgrade } = usePlanUpgrade()
-    const { partnerId } = usePermissions()
+    const { partnerId, planSlug } = usePermissions()
 
     const pageConfig = Object.entries(PAGE_LIMIT_MAP).find(([path]) =>
         pathname === path || pathname.startsWith(path + "/")
@@ -45,8 +45,8 @@ export function LimitStatusWidget() {
     const { data = null } = useQuery<LimitStatusData | null>({
         queryKey: ["erp", "limit-status", partnerId],
         queryFn: getLimitStatusAction,
-        enabled: Boolean(pageConfig && partnerId),
-        staleTime: 60_000,
+        enabled: Boolean(pageConfig && partnerId && planSlug !== "escalar"),
+        staleTime: 2 * 60_000,
         gcTime: 5 * 60_000,
         refetchOnMount: false,
         refetchOnWindowFocus: false,

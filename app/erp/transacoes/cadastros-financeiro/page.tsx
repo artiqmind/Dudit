@@ -1,4 +1,4 @@
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getCategoriesData, getAccountsData } from "@/lib/data/financial-data"
 import FinancialCategoriesPage from "@/components/erp/financial-cadastros/FinancialCategoriesPage"
 import { checkPermission } from "@/lib/permissions/access"
@@ -11,18 +11,17 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function FinancialCategoriesRoute() {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
   const partnerId = context.partnerId
 
-  const { allowed } = await checkPermission(partnerId, "financial", "view")
-  if (!allowed) return <AccessDenied />
-
-  const [catResult, accResult, plan] = await Promise.all([
+  const [{ allowed }, catResult, accResult, plan] = await Promise.all([
+    checkPermission(partnerId, "financial", "view"),
     getCategoriesData(partnerId),
     getAccountsData(partnerId),
-    getPartnerPlan(partnerId)
+    getPartnerPlan(partnerId),
   ])
+  if (!allowed) return <AccessDenied />
 
   if (!catResult.success || !catResult.data) {
     throw new Error(catResult.error || "Erro ao carregar categorias")

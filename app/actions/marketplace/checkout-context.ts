@@ -119,7 +119,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
     .select("id, zip_code, street, number, complement, neighborhood, city, state, is_default, latitude, longitude")
     .eq("user_id", user.id)
     .order("is_default", { ascending: false })
-    .then((r) => r)
+    .then((r: { data: any; error: any }) => r)
 
   const userCartProductsPromise = admin
     .from("cart_items")
@@ -127,7 +127,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
     .eq("user_id", user.id)
     .eq("item_type", "product")
     .not("product_id", "is", null)
-    .then((r) => r)
+    .then((r: { data: any; error: any }) => r)
 
   const inputPartnerId = input.partnerId
   const earlyOrderBumpPromise = checkIsAddonActive(inputPartnerId, "order_bump").catch(() => false)
@@ -138,7 +138,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
     )
     .eq("id", inputPartnerId)
     .maybeSingle()
-    .then((r) => r)
+    .then((r: { data: any; error: any }) => r)
   const earlyPlanPromise = getPartnerPlan(inputPartnerId).catch(() => null)
   const earlyPromosPromise = cachedListActivePromotionsInBatch([inputPartnerId], user.id).catch(() => ({} as Record<string, any[]>))
   const earlyBumpProductsPromise = (() => {
@@ -153,7 +153,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
       .order("created_at", { ascending: false })
       .limit(5)
     if (input.storeId) q = q.eq("store_id", input.storeId)
-    return q.then((r) => r)
+    return q.then((r: { data: any; error: any }) => r)
   })()
 
   const storeCaps = await resolveStoreFulfillmentCapabilities(input.partnerId, input.storeId || null)

@@ -133,6 +133,15 @@ export interface DeliveryTimelineStep {
     subLabel?: string
 }
 
+export interface DeliveryTimelineTimestamps {
+    preparing?: string | null
+    sent?: string | null
+    pickup?: string | null
+    delivered?: string | null
+    failed?: string | null
+    cancelled?: string | null
+}
+
 export function getDeliveryTimelineSteps(
     deliveryStatus: string,
     isPickup: boolean,
@@ -140,25 +149,30 @@ export function getDeliveryTimelineSteps(
     orderCreatedAt: string | Date,
     orderUpdatedAt?: string | Date,
     shipment?: CarrierShipment | null,
-    isCarrierOrder?: boolean
+    isCarrierOrder?: boolean,
+    timestamps?: DeliveryTimelineTimestamps | null
 ): DeliveryTimelineStep[] {
     const baseDate = formatDayMonth(orderCreatedAt || new Date())
     const baseTime = formatTime(orderCreatedAt || new Date())
 
     const isCancelled = deliveryStatus === "cancelled"
-    const cancelledAt = orderUpdatedAt || orderCreatedAt
+    const cancelledAt = timestamps?.cancelled || orderUpdatedAt || orderCreatedAt
     const cancelledDate = formatDayMonth(cancelledAt || new Date())
     const cancelledTime = formatTime(cancelledAt || new Date())
 
-    const fmtActive = (condition: boolean) => {
+    const fmtActive = (condition: boolean, iso?: string | null) => {
         if (!condition) return { date: undefined as string | undefined, time: undefined as string | undefined }
-        const when = orderUpdatedAt || orderCreatedAt
+        const when = iso || orderUpdatedAt || orderCreatedAt
         return { date: formatDayMonth(when || new Date()), time: formatTime(when || new Date()) }
     }
 
-    const preparingMeta = fmtActive(["preparing", "sent", "delivered", "pickup_available", "delivery_failed"].includes(deliveryStatus))
-    const sentMeta = fmtActive(["sent", "delivered", "delivery_failed", "pickup_available"].includes(deliveryStatus))
-    const deliveredMeta = fmtActive(["delivered", "pickup_available", "delivery_failed"].includes(deliveryStatus))
+    const isFailedDelivery = deliveryStatus === "delivery_failed"
+    const sentIso = isPickup ? timestamps?.pickup || timestamps?.sent : timestamps?.sent
+    const deliveredIso = isFailedDelivery ? timestamps?.failed : timestamps?.delivered
+
+    const preparingMeta = fmtActive(["preparing", "sent", "delivered", "pickup_available", "delivery_failed"].includes(deliveryStatus), timestamps?.preparing)
+    const sentMeta = fmtActive(["sent", "delivered", "delivery_failed", "pickup_available"].includes(deliveryStatus), sentIso)
+    const deliveredMeta = fmtActive(["delivered", "pickup_available", "delivery_failed"].includes(deliveryStatus), deliveredIso)
 
     if (isCancelled) {
         return [
@@ -292,6 +306,7 @@ interface DeliveryStatusTimelineProps {
     orderCreatedAt: string | Date
     orderUpdatedAt?: string | Date
     carrier?: CarrierInfo | null
+    timestamps?: DeliveryTimelineTimestamps | null
 }
 
 export const DeliveryStatusTimeline: React.FC<DeliveryStatusTimelineProps> = ({
@@ -301,6 +316,7 @@ export const DeliveryStatusTimeline: React.FC<DeliveryStatusTimelineProps> = ({
     orderCreatedAt,
     orderUpdatedAt,
     carrier,
+    timestamps,
 }) => {
     const [isStepsSheetOpen, setIsStepsSheetOpen] = useState(false)
 
@@ -311,7 +327,8 @@ export const DeliveryStatusTimeline: React.FC<DeliveryStatusTimelineProps> = ({
         orderCreatedAt,
         orderUpdatedAt,
         carrier?.shipment ?? null,
-        Boolean(carrier)
+        Boolean(carrier),
+        timestamps
     )
 
     const isFailed = deliveryStatus === "delivery_failed"

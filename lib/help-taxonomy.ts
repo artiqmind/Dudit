@@ -86,7 +86,6 @@ export const categoryMeta: Record<string, HelpCategoryMeta> = {
 export function getCategoryMeta(id: string): HelpCategoryMeta {
     return categoryMeta[id] ?? {
         description: "Tutoriais e guias passo a passo para usar este recurso.",
-        emoji: "📁",
     }
 }
 
@@ -163,6 +162,12 @@ export const helpAreas: HelpAreaDef[] = [
 
 export function getAreaForCategory(categoryId: string): HelpAreaDef | undefined {
     return helpAreas.find(area => area.categoryIds.includes(categoryId))
+}
+
+/** Retorna o slug da primeira categoria da área, útil para links de breadcrumb. */
+export function getAreaPrimaryCategorySlug(area: HelpAreaDef): string | null {
+    if (area.categoryIds.length === 1) return area.categoryIds[0]
+    return null
 }
 
 /** Categorias reais de uma área, na ordem definida em `helpAreas`. */

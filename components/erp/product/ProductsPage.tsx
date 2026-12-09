@@ -318,15 +318,6 @@ export default function ProductsPage({
         return () => window.removeEventListener('erp-sidebar-reset', handleReset)
     }, [closeEntity])
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     // ── UI State (non-URL) ────────────────────────────────────────────
     const [selection, setSelection] = useState({ ids: new Set<string>(), delete: null as Product | null })
     const [actionModal, setActionModal] = useState<{ open: boolean; text: string }>({ open: false, text: "" })
@@ -593,6 +584,17 @@ export default function ProductsPage({
     const paginated = useMemo(() =>
         sortedProducts.slice((page - 1) * itemsPerPage, page * itemsPerPage),
         [sortedProducts, page, itemsPerPage])
+
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
 
     const prevSortedLengthRef = useRef(0)
     useEffect(() => {

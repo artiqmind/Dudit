@@ -9,10 +9,58 @@ import { RateLimitCategory } from "@/lib/rate-limiter"
 import { sendSuspiciousReview } from "@/lib/services/discord-marketplace-webhook.service"
 import { getProductUrl, getServiceUrl, getStoreUrl } from "@/lib/utils/url-generator"
 import { moderateReviewContent } from "@/lib/moderation/product-moderation"
+import { isMarketplaceItemPubliclyAvailable } from "@/lib/commerce/item-availability"
 
 const MAX_REVIEW_EDITS = 2
 const REVIEW_EDIT_WINDOW_DAYS = 90
 const REVIEW_EDIT_WINDOW_MS = REVIEW_EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000
+
+/**
+ * Reviews are only allowed for items that are still published in the showcase.
+ * Without this check a buyer could review a product/service that was deleted,
+ * archived or hidden from the storefront after the purchase.
+ */
+async function getReviewTargetUnavailableError(
+  adminSupabase: any,
+  productId: string | null,
+  serviceId: string | null,
+): Promise<string | null> {
+  if (productId) {
+    const { data: product, error } = await adminSupabase
+      .from("products")
+      .select("id, is_active, status, deleted_at, show_in_marketplace, moderation_status")
+      .eq("id", productId)
+      .maybeSingle()
+
+    if (error) {
+      console.error(`[REVIEW CHECK] Error checking product availability: ${error.message}`)
+      return "Não foi possível verificar a disponibilidade deste produto."
+    }
+
+    if (!product || !isMarketplaceItemPubliclyAvailable(product)) {
+      return "Este produto não está mais disponível para avaliação."
+    }
+  }
+
+  if (serviceId) {
+    const { data: service, error } = await adminSupabase
+      .from("services")
+      .select("id, is_active, status, deleted_at, show_in_marketplace, moderation_status")
+      .eq("id", serviceId)
+      .maybeSingle()
+
+    if (error) {
+      console.error(`[REVIEW CHECK] Error checking service availability: ${error.message}`)
+      return "Não foi possível verificar a disponibilidade deste serviço."
+    }
+
+    if (!service || !isMarketplaceItemPubliclyAvailable(service)) {
+      return "Este serviço não está mais disponível para avaliação."
+    }
+  }
+
+  return null
+}
 
 async function checkFraudulentReview(
   adminSupabase: any,
@@ -283,6 +331,16 @@ export async function createReviewAction(data: {
   }
 
   const adminSupabase = createAdminClient()
+
+  const targetUnavailableError = await getReviewTargetUnavailableError(
+    adminSupabase,
+    data.productId,
+    data.serviceId,
+  )
+
+  if (targetUnavailableError) {
+    return { error: targetUnavailableError }
+  }
 
   const fraudCheck = await checkFraudulentReview(adminSupabase, userId, data.partnerId, data.productId, data.serviceId, data.storeId, data.orderId)
 
@@ -661,6 +719,17 @@ export async function canUserReviewProduct(productId: string): Promise<boolean> 
   const user = await requireUser()
   if (!user) return false
   const userId = user.id
+
+  // Item must still be published in the showcase to be reviewable
+  const { data: product } = await adminSupabase
+    .from("products")
+    .select("id, is_active, status, deleted_at, show_in_marketplace, moderation_status")
+    .eq("id", productId)
+    .maybeSingle()
+
+  if (!product || !isMarketplaceItemPubliclyAvailable(product)) {
+    return false
+  }
 
   // Check if user has purchased this product with paid order
   const { data: orders } = await adminSupabase

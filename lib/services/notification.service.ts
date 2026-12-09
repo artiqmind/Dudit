@@ -16,6 +16,14 @@ import { resolveAndDeliverNotification } from "./notification-resolver.service"
 import { resolveNotificationOrigin } from "./notification-origin.service"
 
 const PAGE_SIZE = 30
+const UNREAD_COUNT_TTL_MS = 20_000
+const UNREAD_COUNT_MAX = 1000
+const unreadCountCache = new Map<string, { value: number; expiresAt: number }>()
+const unreadCountInFlight = new Map<string, Promise<number>>()
+
+export function invalidateUnreadCountCache(userId: string): void {
+  unreadCountCache.delete(userId)
+}
 
 export async function createNotification(
   input: CreateNotificationInput,
@@ -141,6 +149,7 @@ export async function createNotification(
   }
 
   const notification = data as NotificationRecord
+  invalidateUnreadCountCache(input.userId)
 
   await admin.from("notification_delivery_log").insert({
     notification_id: notification.id,
@@ -439,18 +448,46 @@ export async function fetchNotificationsPage(params: {
 }
 
 export async function getUnreadCountForUser(userId: string): Promise<number> {
-  const admin = getAdminClient()
-  const { count, error } = await admin
-    .from("notifications")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("is_read", false)
-
-  if (error) {
-    console.error("[notifications] unread count error", error.message)
-    return 0
+  const useCache = process.env.VITEST !== "true"
+  if (useCache) {
+    const now = Date.now()
+    const cached = unreadCountCache.get(userId)
+    if (cached && now < cached.expiresAt) return cached.value
+    const inflight = unreadCountInFlight.get(userId)
+    if (inflight) return inflight
   }
-  return count ?? 0
+
+  const promise = (async (): Promise<number> => {
+    const admin = getAdminClient()
+    const { count, error } = await admin
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("is_read", false)
+
+    if (error) {
+      console.error("[notifications] unread count error", error.message)
+      return 0
+    }
+    const result = count ?? 0
+    if (useCache) {
+      if (unreadCountCache.size >= UNREAD_COUNT_MAX) {
+        unreadCountCache.clear()
+      }
+      unreadCountCache.set(userId, { value: result, expiresAt: Date.now() + UNREAD_COUNT_TTL_MS })
+    }
+    return result
+  })()
+
+  if (useCache) {
+    unreadCountInFlight.set(userId, promise)
+    try {
+      return await promise
+    } finally {
+      unreadCountInFlight.delete(userId)
+    }
+  }
+  return promise
 }
 
 export async function markNotificationsReadForUser(
@@ -472,6 +509,7 @@ export async function markNotificationsReadForUser(
     console.error("[notifications] mark read error", error.message)
     return 0
   }
+  invalidateUnreadCountCache(userId)
   return data?.length ?? 0
 }
 
@@ -487,6 +525,7 @@ export async function deleteAllNotificationsForUser(userId: string): Promise<num
     console.error("[notifications] delete all error", error.message)
     return 0
   }
+  invalidateUnreadCountCache(userId)
   return data?.length ?? 0
 }
 
@@ -503,6 +542,7 @@ export async function markAllNotificationsReadForUser(userId: string): Promise<n
     console.error("[notifications] mark all read error", error.message)
     return 0
   }
+  invalidateUnreadCountCache(userId)
   return data?.length ?? 0
 }
 

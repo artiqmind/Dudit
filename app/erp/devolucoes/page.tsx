@@ -1,8 +1,9 @@
 // Server component for Returns & Exchanges ERP page
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import ReturnsPage from "@/components/erp/returns/ReturnsPage"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
+import { getReturnRequestsPageAction } from "@/app/actions/erp/returns"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { can } from "@/lib/permissions/can"
@@ -11,7 +12,7 @@ import type { RbacUserLike } from "@/lib/permissions/rbac-types"
 export const dynamic = "force-dynamic"
 
 export default async function ReturnsPageServer() {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
 
   const { partnerId, roleId, activeStoreId } = context
@@ -20,9 +21,15 @@ export default async function ReturnsPageServer() {
     return <AccessDenied />
   }
 
-  const plan = await getPartnerPlan(partnerId)
+  const [plan, returnsRes] = await Promise.all([
+    getPartnerPlan(partnerId),
+    getReturnRequestsPageAction(partnerId, { cursor: null, limit: 100 }),
+  ])
   const isFreePlan = plan.slug.toLowerCase() === "free"
   const planGate = isFreePlan ? { requiredPlanSlug: "crescer" as const } : undefined
+  const initialReturns = !isFreePlan && returnsRes.success ? returnsRes.items : undefined
+  const initialNextCursor = !isFreePlan && returnsRes.success ? returnsRes.nextCursor : null
+  const initialHasMore = !isFreePlan && returnsRes.success ? returnsRes.hasMore : false
 
   return (
     <>
@@ -33,6 +40,9 @@ export default async function ReturnsPageServer() {
           roleId={roleId}
           storeId={activeStoreId || undefined}
           planGate={planGate}
+          initialReturns={initialReturns}
+          initialNextCursor={initialNextCursor}
+          initialHasMore={initialHasMore}
         />
       </FadeIn>
     </>

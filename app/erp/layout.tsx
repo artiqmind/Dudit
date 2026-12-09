@@ -44,6 +44,7 @@ import type { RoleId } from "@/lib/permissions/rbac-types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { listStoresAction } from "@/app/actions/erp/stores"
 import { createAdminClient } from "@/lib/supabase/server"
+import { getUserFullNameCached } from "@/lib/data/user"
 import { ERPOnboardingFeedbackModal } from "@/components/erp/ERPOnboardingFeedbackModal"
 
 export default async function ERPLayout({
@@ -58,25 +59,17 @@ export default async function ERPLayout({
   // reuse this result instead of running the live access/store checks again.
   const erpContextPromise = getErpRequestContext()
 
-  // Stage 1: Parallel fetch profile avatar, partner access, and active partner cookie
-  const [profileDataRes, allAccess, activePartnerId] = await Promise.all([
-    createAdminClient()
-      .from("user_profiles")
-      .select("full_name")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(
-        (res: any) => res,
-        () => ({ data: null, error: null })
-      ),
+  // Stage 1: Parallel fetch cached profile name, partner access, and active partner cookie
+  const [cachedFullName, allAccess, activePartnerId] = await Promise.all([
+    getUserFullNameCached(user.id),
     getAllUserPartnerAccess(),
     getActivePartnerId(),
   ])
 
   const userProfile = {
-    fullName: profileDataRes?.data?.full_name || user.email?.split("@")[0] || "Usuário",
+    fullName: cachedFullName || user.email?.split("@")[0] || "Usuário",
     email: user.email || "",
-    initials: (profileDataRes?.data?.full_name?.[0] || user.email?.[0] || "U").toUpperCase(),
+    initials: (cachedFullName?.[0] || user.email?.[0] || "U").toUpperCase(),
     avatarColor: "bg-brand-primary",
     imageUrl: null,
   }

@@ -95,7 +95,8 @@ export const Input = forwardRef<HTMLInputElement | HTMLTextAreaElement, FormInpu
     },
     ref
   ) => {
-    const inputId = id || name || Math.random().toString(36).substring(7)
+    const generatedId = React.useId()
+    const inputId = id || name || generatedId
 
     const isLocked = disabled || readOnly
 

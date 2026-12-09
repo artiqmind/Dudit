@@ -250,15 +250,6 @@ export default function RecurringPlansPage({
     const observerTarget = useRef<HTMLDivElement>(null)
     const itemsPerPage = 8
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     // Table Scroll indicator logic
     const tableContainerRef = useRef<HTMLDivElement>(null)
     const [scrollState, setScrollState] = useState({ left: false, right: false })
@@ -358,6 +349,17 @@ export default function RecurringPlansPage({
 
     const totalPages = Math.ceil(filteredPlans.length / itemsPerPage)
     const paginated = filteredPlans.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
 
     const selectedPlan = useMemo(() => {
         if (!entityState.entityId) return null

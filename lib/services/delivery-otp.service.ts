@@ -46,6 +46,58 @@ export interface VerifyDeliveryOtpResponse {
 const DEFAULT_INTERNAL_DELIVERY_THRESHOLD = 500.00
 const OTP_EXPIRATION_HOURS = 48
 const MAX_ATTEMPTS = 5
+const OTP_THRESHOLD_TTL_MS = 120_000
+const OTP_THRESHOLD_MAX = 1000
+const otpThresholdCache = new Map<string, { value: number | null; expiresAt: number }>()
+const otpThresholdInFlight = new Map<string, Promise<number | null>>()
+
+export function invalidatePartnerOtpThresholdCache(partnerId: string): void {
+  otpThresholdCache.delete(partnerId)
+}
+
+export async function getPartnerOtpThreshold(
+  partnerId: string,
+  adminClient?: any
+): Promise<number | null> {
+  const useCache = process.env.VITEST !== "true"
+  if (useCache) {
+    const now = Date.now()
+    const cached = otpThresholdCache.get(partnerId)
+    if (cached && now < cached.expiresAt) return cached.value
+    const inflight = otpThresholdInFlight.get(partnerId)
+    if (inflight) return inflight
+  }
+
+  const admin = adminClient || getAdminClient()
+  const promise = (async (): Promise<number | null> => {
+    const { data } = await admin
+      .from("delivery_settings")
+      .select("otp_min_order_amount")
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+
+    const val = data?.otp_min_order_amount != null ? Number(data.otp_min_order_amount) : null
+    const parsed = val != null && !Number.isNaN(val) && val >= 0 ? val : null
+
+    if (useCache) {
+      if (otpThresholdCache.size >= OTP_THRESHOLD_MAX) {
+        otpThresholdCache.clear()
+      }
+      otpThresholdCache.set(partnerId, { value: parsed, expiresAt: Date.now() + OTP_THRESHOLD_TTL_MS })
+    }
+    return parsed
+  })()
+
+  if (useCache) {
+    otpThresholdInFlight.set(partnerId, promise)
+    try {
+      return await promise
+    } finally {
+      otpThresholdInFlight.delete(partnerId)
+    }
+  }
+  return promise
+}
 
 /**
  * Evaluates whether an order strictly requires delivery confirmation OTP based on real DB records.
@@ -248,12 +300,8 @@ export async function doesOrderRequireDeliveryOtp(
             .maybeSingle()
         : Promise.resolve({ data: storeDelivery }),
       needSettingsFetch
-        ? admin
-            .from("delivery_settings")
-            .select("otp_min_order_amount")
-            .eq("partner_id", order.partner_id)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
+        ? getPartnerOtpThreshold(order.partner_id, admin)
+        : Promise.resolve(null),
     ])
 
     if (options?.hasDeliveryGroupAssignment === true) {
@@ -304,22 +352,14 @@ export async function doesOrderRequireDeliveryOtp(
         threshold = options.deliverySettingsThreshold
       }
     } else {
-      let settings = preSettingsRes?.data ?? null
+      let cachedThreshold = preSettingsRes
       const effectivePartnerId = order.partner_id || storeDelivery?.partner_id
-      if (!settings && effectivePartnerId && effectivePartnerId !== order.partner_id) {
-        const { data: fallbackSettings } = await admin
-          .from("delivery_settings")
-          .select("otp_min_order_amount")
-          .eq("partner_id", effectivePartnerId)
-          .maybeSingle()
-        settings = fallbackSettings
+      if (cachedThreshold == null && effectivePartnerId && effectivePartnerId !== order.partner_id) {
+        cachedThreshold = await getPartnerOtpThreshold(effectivePartnerId, admin)
       }
 
-      if (settings?.otp_min_order_amount != null) {
-        const customVal = Number(settings.otp_min_order_amount)
-        if (!Number.isNaN(customVal) && customVal >= 0) {
-          threshold = customVal
-        }
+      if (cachedThreshold != null && !Number.isNaN(cachedThreshold) && cachedThreshold >= 0) {
+        threshold = cachedThreshold
       }
     }
 
@@ -698,16 +738,28 @@ export async function getCustomerDeliveryOtp(params: {
   orderId: string
   userId: string
   adminClient?: any
+  orderData?: any
 }): Promise<{ success: boolean; data?: DeliveryOtpResult; error?: string }> {
   const admin = params.adminClient || getAdminClient()
 
   // 1. Verify ownership: user must be order.buyer_id or linked customer or store staff
-  // Fetch the fields also needed by doesOrderRequireDeliveryOtp so we don't query `orders` twice.
-  const { data: order } = await admin
-    .from("orders")
-    .select("id, total_amount, buyer_id, customer_id, partner_id, situation, delivery_status, delivery_type, delivery_breakdown")
-    .eq("id", params.orderId)
-    .maybeSingle()
+  // Reuse caller-provided orderData when available and sufficient, otherwise fetch once.
+  const canReuseOrderData =
+    params.orderData &&
+    params.orderData.id === params.orderId &&
+    params.orderData.buyer_id === params.userId &&
+    params.orderData.total_amount !== undefined &&
+    params.orderData.delivery_type !== undefined
+
+  let order = canReuseOrderData ? params.orderData : null
+  if (!order) {
+    const { data: fetchedOrder } = await admin
+      .from("orders")
+      .select("id, total_amount, buyer_id, customer_id, partner_id, situation, delivery_status, delivery_type, delivery_breakdown, order_source")
+      .eq("id", params.orderId)
+      .maybeSingle()
+    order = fetchedOrder
+  }
 
   if (!order) {
     return { success: false, error: "Pedido não encontrado." }
@@ -787,6 +839,7 @@ export async function getOrderDeliveryOtpStatus(
     hasDeliveryGroupAssignment?: boolean
     deliveryGroupAssignmentDriverId?: string | null
     deliverySettingsThreshold?: number | null
+    requirement?: DeliveryOtpRequirement
   }
 ): Promise<{
   requiresOtp: boolean
@@ -797,7 +850,7 @@ export async function getOrderDeliveryOtpStatus(
   isLocked: boolean
 }> {
   const admin = options?.adminClient || getAdminClient()
-  const requirement = await doesOrderRequireDeliveryOtp(orderId, {
+  const requirement = options?.requirement ?? await doesOrderRequireDeliveryOtp(orderId, {
     adminClient: admin,
     orderData: options?.orderData,
     deliveryId: options?.deliveryId,

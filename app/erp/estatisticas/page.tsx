@@ -22,7 +22,7 @@ import {
     getAppointmentsReportData,
 } from "@/lib/data/reports"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
-import { requireMinimumPlan } from "@/lib/auth/authorization"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { can } from "@/lib/permissions/can"
 import type { RbacUserLike } from "@/lib/permissions/rbac-types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
@@ -41,13 +41,10 @@ export default async function ERPEstatisticasPage(props: {
 
     const partnerId = context.partnerId
 
-    try {
-        await requireMinimumPlan(partnerId, "crescer")
-    } catch {
+    const plan = await getPartnerPlan(partnerId)
+    if (!hasMinimumPlan(plan.slug, "crescer")) {
         redirect("/erp/inicio")
     }
-
-    const plan = await getPartnerPlan(partnerId)
 
     const businessInfo = normalizeBusinessInfo(context.businessInfo)
     const activeResources = resolveActiveResources(businessInfo)

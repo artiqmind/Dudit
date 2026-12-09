@@ -130,7 +130,7 @@ export default async function VendorPage({
   const filteredProducts = (products || []).filter((p: any) => p.store_is_active !== false)
   const filteredServices = (services || []).filter((s: any) => s.store_is_active !== false)
 
-  const plans = plansRes.success ? (plansRes.data || []) : []
+  const plans = "data" in plansRes && plansRes.success ? (plansRes.data || []) : []
   const normalizedPlans = plans.map((item: any) => {
     let computedPrice = 0
     let firstImage: string | null = null

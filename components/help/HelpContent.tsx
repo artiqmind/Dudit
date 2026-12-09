@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import { HelpArticle, helpCategories } from "@/lib/help-data"
-import { getAreaForCategory } from "@/lib/help-taxonomy"
+import { getAreaForCategory, getAreaPrimaryCategorySlug } from "@/lib/help-taxonomy"
 import { ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckCircleIcon, FileIcon, TextFirstlineRightIcon, ClockIcon } from "@/lib/icons"
 import { Badge, InfoCard, Button, ListItem } from "@/components/reusable"
 import HelpFeedback from "@/components/help/HelpFeedback"
@@ -380,11 +380,19 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                 <ChevronRightIcon size={12} />
                 {area && (
                     <>
-                        <span>{area.shortTitle}</span>
+                        {getAreaPrimaryCategorySlug(area) ? (
+                            <Link href={`/ajuda/${getAreaPrimaryCategorySlug(area)}`} className="hover:text-brand-green transition-colors">
+                                {area.shortTitle}
+                            </Link>
+                        ) : (
+                            <span>{area.shortTitle}</span>
+                        )}
                         <ChevronRightIcon size={12} />
                     </>
                 )}
-                <span>{catTitle}</span>
+                <Link href={`/ajuda/${article.category}`} className="hover:text-brand-green transition-colors">
+                    {catTitle}
+                </Link>
                 <ChevronRightIcon size={12} />
                 <span className="text-brand-dark dark:text-dark-heading font-bold">{article.title}</span>
             </nav>
@@ -465,8 +473,10 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                 {renderMarkdown(article.content)}
             </article>
 
-            {/* Feedback inline (visível também no mobile) */}
-            <HelpFeedback article={article} variant="inline" />
+            {/* Feedback inline (apenas tablet/mobile, desktop usa o da sidebar) */}
+            <div className="xl:hidden">
+                <HelpFeedback article={article} variant="inline" />
+            </div>
 
             {/* Bloco de Conversão & Links Internos para Lojistas */}
             <div className="my-14 p-6 sm:p-8 rounded-2xl bg-brand-gray/60 dark:bg-dark-border/30 border border-brand-border dark:border-dark-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">

@@ -421,15 +421,6 @@ export default function OrdersPage({
         return () => window.removeEventListener("resize", checkScroll)
     }, [checkScroll, effectiveViewMode, effectiveOrders])
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     // Prefetch is handled on row hover/focus via getPrefetchProps to avoid firing 3 Server Actions on initial mount.
 
 
@@ -746,6 +737,17 @@ export default function OrdersPage({
     const totalPages = Math.ceil(filteredOrders.length / itemsPerPage)
     const paginated = filteredOrders.slice((page - 1) * itemsPerPage, page * itemsPerPage)
 
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
+
     const prevFilteredLengthRef = useRef(0)
     useEffect(() => {
         const lengthChanged = filteredOrders.length !== prevFilteredLengthRef.current
@@ -848,7 +850,7 @@ export default function OrdersPage({
                     setOrderRequiresMutualConfirmation(true)
                 }
             })
-            .catch(() => {})
+            .catch(() => { })
             .finally(() => setCheckingOtpRequirement(false))
 
         const outboundShipment = order.order_shipments?.[0]
@@ -1970,7 +1972,7 @@ export default function OrdersPage({
                         color="gray"
                     />
                     {deliveryStatusModal.order?.linkedDelivery?.id && (
-                        <div className="rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/50 dark:bg-dark-border/30 px-3.5 py-2.5 text-xs text-brand-inactive-text dark:text-dark-body flex items-center justify-between gap-2">
+                        <div className="rounded-lg border border-brand-border dark:border-dark-border bg-brand-gray/50 dark:bg-dark-border/30 px-3.5 py-2.5 text-xs text-brand-inactive-text dark:text-dark-body flex items-center justify-between gap-2">
                             <span>
                                 Este pedido está vinculado à{" "}
                                 <Link
@@ -2026,23 +2028,20 @@ export default function OrdersPage({
                                     onChange={(e) => setBypassReasonInput(e.target.value)}
                                 />
                             )}
-                            <div className="flex items-center gap-2 pt-1 border-t border-brand-border/40 dark:border-dark-border/40">
-                                <input
-                                    type="checkbox"
+                            <div className="flex items-center gap-2 pt-1 border-t border-brand-border dark:border-dark-border">
+                                <Checkbox
+                                    label="Bypassar código (Autorização de Administrador)"
                                     id="erp-bypass-otp-orders"
                                     checked={bypassDeliveryOtp}
-                                    onChange={(e) => setBypassDeliveryOtp(e.target.checked)}
-                                    className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary h-4 w-4"
+                                    onChange={(checked) => setBypassDeliveryOtp(checked)}
+                                    className="h-4 w-4"
                                 />
-                                <label htmlFor="erp-bypass-otp-orders" className="text-xs font-medium text-brand-dark dark:text-dark-heading cursor-pointer">
-                                    Bypassar código (Autorização de Administrador)
-                                </label>
                             </div>
                         </div>
                     )}
 
                     {deliveryStatusValue === "delivered" && !orderRequiresOtp && orderRequiresMutualConfirmation && (
-                        <div className="flex flex-col gap-3 p-3 bg-brand-primary/5 dark:bg-brand-primary/10 rounded-lg border border-brand-primary/20">
+                        <div className="flex flex-col gap-3 border-t border-brand-border dark:border-dark-border">
                             <div className="flex items-center gap-2 text-sm font-semibold text-brand-primary">
                                 <ShieldIcon size={18} />
                                 <span>Confirmação dupla (Loja + Cliente)</span>
@@ -2058,17 +2057,14 @@ export default function OrdersPage({
                                     onChange={(e) => setBypassReasonInput(e.target.value)}
                                 />
                             )}
-                            <div className="flex items-center gap-2 pt-1 border-t border-brand-border/40 dark:border-dark-border/40">
-                                <input
-                                    type="checkbox"
+                            <div className="flex items-center gap-2 pt-1 border-t border-brand-border dark:border-dark-border">
+                                <Checkbox
+                                    label="Forçar conclusão agora sem aguardar cliente (Autorização de Administrador)"
                                     id="erp-bypass-mutual-orders"
                                     checked={bypassDeliveryOtp}
-                                    onChange={(e) => setBypassDeliveryOtp(e.target.checked)}
-                                    className="rounded border-gray-300 text-brand-primary focus:ring-brand-primary h-4 w-4"
+                                    onChange={(checked) => setBypassDeliveryOtp(checked)}
+                                    className="h-4 w-4"
                                 />
-                                <label htmlFor="erp-bypass-mutual-orders" className="text-xs font-medium text-brand-dark dark:text-dark-heading cursor-pointer">
-                                    Forçar conclusão agora sem aguardar cliente (Autorização de Administrador)
-                                </label>
                             </div>
                         </div>
                     )}

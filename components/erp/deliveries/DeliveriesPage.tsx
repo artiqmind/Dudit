@@ -269,25 +269,7 @@ export default function DeliveriesPage({
         })
     }, [exportData, partnerId, debouncedSearch, filters.status, filters.datePeriod])
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: mode === "deliveries",
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     const carrierObserverTarget = useRef<HTMLDivElement>(null)
-
-    useInfiniteScrollObserver(carrierObserverTarget, {
-        enabled: mode === "carriers",
-        hasNextPage: !!carrierHasNextPage,
-        isFetchingNextPage: carrierFetchingNextPage,
-        fetchNextPage: () => fetchCarrierNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     const checkScroll = () => {
         if (!tableContainerRef.current) return
@@ -676,6 +658,26 @@ export default function DeliveriesPage({
     }, [carrierShipments, debouncedSearch, filters])
 
     const carrierTotalPages = Math.max(1, Math.ceil(filteredCarrierShipments.length / PAGE_SIZE))
+
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: mode === "deliveries" && page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
+
+    useInfiniteScrollObserver(carrierObserverTarget, {
+        enabled: mode === "carriers" && carrierPage > 1 && carrierPage === carrierTotalPages,
+        hasNextPage: !!carrierHasNextPage,
+        isFetchingNextPage: carrierFetchingNextPage,
+        fetchNextPage: () => fetchCarrierNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
 
     useEffect(() => {
         setPage(1)

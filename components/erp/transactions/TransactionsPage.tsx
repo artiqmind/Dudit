@@ -220,7 +220,9 @@ export default function TransactionsPage({
     const [paymentMethodId, setPaymentMethodId] = useState("Pix")
     const [financeAccountId, setFinanceAccountId] = useState<string>("")
     const [mpPaymentLocked, setMpPaymentLocked] = useState(false)
-    const [financeAccounts, setFinanceAccounts] = useState<any[]>([])
+    const [financeAccounts, setFinanceAccounts] = useState<any[]>(() =>
+        Array.isArray(accounts) ? accounts.filter((a: any) => a?.is_active !== false) : []
+    )
     const [fallbackPaymentMethods, setFallbackPaymentMethods] = useState<any[]>([])
     const [confirmRecurringPayment, setConfirmRecurringPayment] = useState<ERPTransaction | null>(null)
     const [paymentBalanceWarningOpen, setPaymentBalanceWarningOpen] = useState(false)
@@ -392,6 +394,10 @@ export default function TransactionsPage({
     }, [paymentMethods, partnerId])
 
     useEffect(() => {
+        if (Array.isArray(accounts) && accounts.length > 0) {
+            setFinanceAccounts(accounts.filter((a: any) => a?.is_active !== false))
+            return
+        }
         let active = true
             ; (async () => {
                 const res = await getFinanceAccountsAction(partnerId)
@@ -401,7 +407,7 @@ export default function TransactionsPage({
                 }
             })()
         return () => { active = false }
-    }, [partnerId])
+    }, [accounts, partnerId])
 
     const activePaymentMethodsList = useMemo(() => {
         const source = (paymentMethods && paymentMethods.length > 0) ? paymentMethods : fallbackPaymentMethods

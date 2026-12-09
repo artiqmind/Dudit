@@ -10,6 +10,7 @@ import { StarIcon } from "@/lib/icons"
 import { useCSRFToken } from "@/hooks/use-csrf-token"
 import { useNotification } from "@/hooks/use-notification"
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
+import { isOrderItemReviewable } from "@/lib/commerce/item-availability"
 
 interface ReviewButtonProps {
   orderId: string
@@ -32,9 +33,7 @@ export function ReviewButton({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const reviewableItems = (items || []).filter(
-    (item) => item.product_id || item.service_id
-  )
+  const reviewableItems = (items || []).filter(isOrderItemReviewable)
 
   const [ratings, setRatings] = useState<Record<string, number>>({})
   const [comments, setComments] = useState<Record<string, string>>({})

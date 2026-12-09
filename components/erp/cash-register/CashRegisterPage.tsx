@@ -559,7 +559,9 @@ export default function CashRegisterPage({
     }
 
     useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
         hasNextPage: !!hasNextPage,
         isFetchingNextPage,
         fetchNextPage: () => fetchNextPage(),

@@ -1,7 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { AnimatePresence } from "framer-motion"
 import { Button, IconPlaceholder, Pagination, Tabs, TabsList, TabsTrigger, ThreeDotsLoader, DefaultModal, Checkbox, SelectionBanner } from "@/components/reusable"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
@@ -31,11 +33,16 @@ type ActiveTab = "Todos" | "Pendentes" | "Analise" | "AguardandoCliente" | "Apro
 type SortKey = "id" | "order_number" | "customer" | "date" | "refund_type" | "status"
 type SortDirection = "asc" | "desc"
 
+type ReturnListCursor = { createdAt: string; id: string }
+
 interface ReturnsPageProps {
     partnerId: string
     roleId: string
     storeId?: string
     planGate?: { requiredPlanSlug: "crescer" | "escalar" }
+    initialReturns?: ReturnRequest[]
+    initialNextCursor?: ReturnListCursor | null
+    initialHasMore?: boolean
 }
 
 const ITEMS_PER_PAGE = 8
@@ -91,7 +98,15 @@ function mapLegacyReason(reason: unknown) {
     return "other"
 }
 
-export default function ReturnsPage({ partnerId, roleId, storeId, planGate }: ReturnsPageProps) {
+export default function ReturnsPage({
+    partnerId,
+    roleId,
+    storeId,
+    planGate,
+    initialReturns,
+    initialNextCursor = null,
+    initialHasMore = false,
+}: ReturnsPageProps) {
     const { toast } = useToast()
     const { openPlanUpgrade } = usePlanUpgrade()
     const { planSlug, canRbac } = usePermissions()
@@ -165,13 +180,35 @@ export default function ReturnsPage({ partnerId, roleId, storeId, planGate }: Re
         setSelection({ ids: new Set() })
     }, [])
 
-    const { data: returnsData, isLoading: isReturnsLoading } = useQuery({
+    const observerTarget = useRef<HTMLDivElement>(null)
+
+    const {
+        items: returnsData,
+        isLoading: isReturnsLoading,
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteList<ReturnRequest, ReturnListCursor>({
         queryKey: ['erp', 'returns', partnerId, storeId],
-        queryFn: async () => {
-            const res = await getReturnRequestsPageAction(partnerId, { limit: 100 })
-            if (res.success) return res.items as ReturnRequest[]
+        initialPage: initialReturns !== undefined
+            ? {
+                items: initialReturns,
+                nextCursor: initialNextCursor,
+                hasMore: initialHasMore,
+            }
+            : undefined,
+        fetchFn: async ({ cursor }) => {
+            const res = await getReturnRequestsPageAction(partnerId, { cursor, limit: 100 })
+            if (res.success) {
+                return {
+                    items: res.items as ReturnRequest[],
+                    nextCursor: res.nextCursor,
+                    hasMore: res.hasMore,
+                }
+            }
             throw new Error(res.error || "Erro ao carregar devoluções")
         },
+        dedupeKey: useCallback((r: ReturnRequest) => String(r?.id || ""), []),
         staleTime: 30000,
         refetchOnWindowFocus: false,
     })
@@ -467,6 +504,28 @@ export default function ReturnsPage({ partnerId, roleId, storeId, planGate }: Re
 
     const totalPages = Math.max(1, Math.ceil(filteredReturns.length / ITEMS_PER_PAGE))
     const paginatedReturns = filteredReturns.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
+
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
+
+    const prevFilteredLengthRef = useRef(0)
+    useEffect(() => {
+        const lengthChanged = filteredReturns.length !== prevFilteredLengthRef.current
+        prevFilteredLengthRef.current = filteredReturns.length
+        if (lengthChanged) return
+
+        if (page === totalPages && hasNextPage && !isFetchingNextPage) {
+            void fetchNextPage()
+        }
+    }, [page, totalPages, hasNextPage, isFetchingNextPage, fetchNextPage, filteredReturns.length])
     const hasActiveFilters = debouncedSearch.length > 0 || activeTab !== "Todos" ||
         filters.status.length > 0 ||
         filters.resolutionType.length > 0 ||
@@ -735,8 +794,18 @@ export default function ReturnsPage({ partnerId, roleId, storeId, planGate }: Re
                             </AnimatePresence>
 
                                 {filteredReturns.length > 0 && (
-                                    <Pagination currentPage={page} totalPages={totalPages} onPageChange={(p) => setPage(p)} />
+                                    <Pagination
+                                        currentPage={page}
+                                        totalPages={totalPages}
+                                        onPageChange={(p) => {
+                                            setPage(p)
+                                            if (p === totalPages && hasNextPage && !isFetchingNextPage) {
+                                                void fetchNextPage()
+                                            }
+                                        }}
+                                    />
                                 )}
+                                {hasNextPage ? <div ref={observerTarget} className="h-4 w-full shrink-0" aria-hidden /> : null}
                             </div>
                         </div>
                     </FadeIn>

@@ -1073,6 +1073,8 @@ export default function PaymentStatusModal({
             ? {
                 ...prev,
                 payment_method: changeRes.newMethod || prev.payment_method,
+                payment_breakdown:
+                  changeRes.paymentBreakdown || prev.payment_breakdown,
                 updated_at: changeRes.updatedAt,
               }
             : prev,
@@ -1080,7 +1082,13 @@ export default function PaymentStatusModal({
       }
 
       setShowChangeReasonModal(false);
-      await handleSubmit({ overrideUpdatedAt: changeRes.updatedAt });
+      await handleSubmit({
+        overrideUpdatedAt: changeRes.updatedAt,
+        overrideBreakdown: Array.isArray(changeRes.paymentBreakdown)
+          ? changeRes.paymentBreakdown
+          : undefined,
+        overridePaymentMethod: changeRes.newMethod,
+      });
     } catch (err: any) {
       setChangeReasonError(err?.message || "Ocorreu um erro ao registrar o motivo da alteração.");
     } finally {
@@ -1088,7 +1096,11 @@ export default function PaymentStatusModal({
     }
   };
 
-  const handleSubmit = async (options?: { overrideUpdatedAt?: string }) => {
+  const handleSubmit = async (options?: {
+    overrideUpdatedAt?: string;
+    overrideBreakdown?: any[];
+    overridePaymentMethod?: string;
+  }) => {
     const targetOrderId = targetOrder.id || targetOrder.originalId;
     if (isFullyPaid) {
       toast({
@@ -1155,7 +1167,11 @@ export default function PaymentStatusModal({
 
     setPaymentStatus("processing");
     try {
-      const updatedBreakdown = breakdown.map((leg) => {
+      // Quando o operador altera o método no meio do recebimento, o servidor já
+      // devolve o breakdown atualizado. Usar o `breakdown` do render anterior
+      // fazia o sucesso exibir o método/valor antigos.
+      const baseBreakdown = options?.overrideBreakdown ?? breakdown;
+      const updatedBreakdown = baseBreakdown.map((leg) => {
         if (isStoreCreditMethod(leg.method) && leg.amountReceived == null) {
           const applied = Math.max(0, Number(leg.effectiveAmount ?? leg.amount ?? 0));
           return { ...leg, amountReceived: applied };
@@ -1340,6 +1356,9 @@ export default function PaymentStatusModal({
       if (res.success) {
         const updated = {
           ...targetOrder,
+          ...(options?.overridePaymentMethod
+            ? { payment_method: options.overridePaymentMethod }
+            : {}),
           order_number:
             targetOrder.order_number ??
             targetOrder.orderNumber ??
@@ -1357,7 +1376,7 @@ export default function PaymentStatusModal({
           totalPaid: nextPaidAmount,
           isUnderpaid: nextSituation !== "paid",
           remainingPartial: Math.max(0, totalOrder - nextPaidAmount),
-          paymentBreakdown: updatedBreakdown,
+          paymentBreakdown: finalBreakdown,
           change: pendingChange,
         });
         setPaymentStatus("success");

@@ -599,15 +599,6 @@ export default function RecurringSubscriptionsPage({
     void loadTabDetails()
   }, [loadTabDetails])
 
-  useInfiniteScrollObserver(observerTarget, {
-    enabled: currentTab === "list" && !isDetailOpen,
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage: () => fetchNextPage(),
-    rootMargin: "320px",
-    threshold: 0,
-  })
-
   // Table Scroll indicators
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const [scrollState, setScrollState] = useState({ left: false, right: false })
@@ -814,6 +805,17 @@ export default function RecurringSubscriptionsPage({
 
   const totalPages = Math.ceil(filteredSubscriptions.length / itemsPerPage)
   const paginated = filteredSubscriptions.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+
+  useInfiniteScrollObserver(observerTarget, {
+    // Pagination already loads additional pages on demand; only allow
+    // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+    enabled: currentTab === "list" && !isDetailOpen && page > 1 && page === totalPages,
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage: () => fetchNextPage(),
+    rootMargin: "320px",
+    threshold: 0,
+  })
 
   const prevFilteredLengthRef = useRef(0)
   useEffect(() => {

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   ChevronLeftIcon,
   ThreeDotsIcon,
@@ -54,6 +54,7 @@ import { getPaymentStatusMeta } from "@/lib/orders/status";
 import { FadeIn } from "@/components/animations/FadeIn";
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label";
 import { getPromotionDisplayName } from "@/lib/utils/promotion-name";
+import { resolveOrderStatusTimestamps } from "@/lib/utils/order-status-timestamps";
 import { PaymentMethodIndicator } from "@/components/erp/transactions/PaymentMethodIndicator";
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier";
 import { useStore } from "@/lib/store-context";
@@ -332,6 +333,9 @@ export default function OrderDetailView({
     if (refreshed && "success" in refreshed && refreshed.success) {
       setOrder(refreshed.data);
     }
+    // Recarrega o histórico para manter os horários da timeline atualizados
+    // após pagamentos, mudanças de status e edições.
+    setHistoryLoaded(false);
   }, [orderId, partnerId]);
 
   const { setHeaderOverride } = useSidebar();
@@ -455,11 +459,23 @@ export default function OrderDetailView({
     setFinancialLoading(false);
   }, [orderId, partnerId, financialData, notifyError]);
 
+  // Evita reaproveitar o histórico do pedido anterior quando o mesmo
+  // componente passa a exibir outro pedido.
   useEffect(() => {
+    setHistoryEntries([]);
+    setHistoryLoaded(false);
+  }, [orderId]);
+
+  // O histórico alimenta tanto a aba "Histórico" quanto os horários reais de
+  // cada etapa da timeline, por isso é carregado assim que o detalhe abre.
+  useEffect(() => {
+    if (historyLoaded) return;
+    let cancelled = false;
+
     async function loadHistory() {
-      if (activeTab !== "history" || historyLoaded) return;
       setHistoryLoading(true);
       const res = await getOrderHistoryAction(orderId, partnerId, adminContext);
+      if (cancelled) return;
       if (res.success) {
         setHistoryEntries(res.data || []);
         setHistoryLoaded(true);
@@ -469,7 +485,11 @@ export default function OrderDetailView({
       setHistoryLoading(false);
     }
     loadHistory();
-  }, [activeTab, historyLoaded, orderId, partnerId, notifyError]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [historyLoaded, orderId, partnerId, adminContext, notifyError]);
 
   if (loading) {
     return (
@@ -983,11 +1003,15 @@ export default function OrderDetailView({
   );
   const hasMixedItems = hasAnyService && !hasOnlyServices;
 
-  const timelineDate = (isActive: boolean) => {
-    if (!isActive) return { date: "", time: "" };
-    const when = order.updated_at || order.created_at;
-    return { date: formatDayMonth(when), time: formatTime(when) };
-  };
+  const statusTimestamps = useMemo(
+    () => resolveOrderStatusTimestamps(order, historyEntries),
+    [order, historyEntries],
+  );
+
+  const timelineMeta = (iso?: string | null) =>
+    iso
+      ? { date: formatDayMonth(iso), time: formatTime(iso) }
+      : { date: undefined, time: undefined };
 
   const getTimelineSteps = (status: string) => {
     const baseDate = formatDayMonth(order.created_at);
@@ -997,7 +1021,10 @@ export default function OrderDetailView({
     const isCancelled = order.situation === "cancelled";
 
     if (isCancelled) {
-      const cancelledAt = order.updated_at || order.created_at;
+      const cancelledAt = statusTimestamps.cancelled || order.created_at;
+      const cancelledPaymentMeta = timelineMeta(
+        isPaid ? statusTimestamps.paid : null,
+      );
       return [
         {
           label: "Pedido Realizado",
@@ -1007,8 +1034,8 @@ export default function OrderDetailView({
         },
         {
           label: isPaid ? "Pago" : "Aguardando pagamento",
-          date: baseDate,
-          time: baseTime,
+          date: isPaid ? cancelledPaymentMeta.date || baseDate : baseDate,
+          time: isPaid ? cancelledPaymentMeta.time || baseTime : baseTime,
           active: true,
         },
         {
@@ -1033,21 +1060,32 @@ export default function OrderDetailView({
       "delivery_failed",
       "pickup_available",
     ].includes(status);
-    const isDelivered = [
-      "delivered",
-      "pickup_available",
-      "delivery_failed",
-    ].includes(status);
+    const isFailed = status === "delivery_failed";
+    const isDelivered = status === "delivered";
+    const finalActive = isPaid && (isDelivered || isFailed);
 
-    const preparingMeta = timelineDate(isPaid && isPreparing);
-    const sentMeta = timelineDate(isPaid && isSent);
-    const finalMeta = timelineDate(isPaid && isDelivered);
-    const paymentMeta = timelineDate(isPaid);
+    const preparingMeta = timelineMeta(
+      isPaid && isPreparing ? statusTimestamps.preparing : null,
+    );
+    const sentMeta = timelineMeta(
+      isPaid && isSent ? statusTimestamps.sent : null,
+    );
+    const pickupMeta = timelineMeta(
+      isPaid && isSent ? statusTimestamps.pickup || statusTimestamps.sent : null,
+    );
+    const finalMeta = timelineMeta(
+      finalActive
+        ? isFailed
+          ? statusTimestamps.failed
+          : statusTimestamps.delivered
+        : null,
+    );
+    const paymentMeta = timelineMeta(isPaid ? statusTimestamps.paid : null);
 
     const isPickup = isPickupOrder;
 
     let finalLabel = isPickup ? "Pedido retirado" : "Pedido entregue";
-    if (status === "delivery_failed") {
+    if (isFailed) {
       finalLabel = isPickup
         ? "Retirada não realizada"
         : "Falha na entrega";
@@ -1075,15 +1113,9 @@ export default function OrderDetailView({
         },
         {
           label: "Concluído",
-          date:
-            isPaid && isDelivered && status === "delivered"
-              ? finalMeta.date
-              : undefined,
-          time:
-            isPaid && isDelivered && status === "delivered"
-              ? finalMeta.time
-              : undefined,
-          active: isPaid && isDelivered && status === "delivered",
+          date: finalActive ? finalMeta.date : undefined,
+          time: finalActive ? finalMeta.time : undefined,
+          active: finalActive,
         },
       ];
     }
@@ -1132,12 +1164,14 @@ export default function OrderDetailView({
         },
         {
           label: "Concluído",
-          date: isPaid && isDelivered ? finalMeta.date : undefined,
-          time: isPaid && isDelivered ? finalMeta.time : undefined,
-          active: isPaid && isDelivered,
+          date: finalActive ? finalMeta.date : undefined,
+          time: finalActive ? finalMeta.time : undefined,
+          active: finalActive,
         },
       ];
     }
+
+    const pickupStepMeta = isPickup ? pickupMeta : sentMeta;
 
     return [
       {
@@ -1160,15 +1194,15 @@ export default function OrderDetailView({
       },
       {
         label: isPickup ? "Pronto para retirada" : "Enviado",
-        date: isPaid && isSent ? sentMeta.date : undefined,
-        time: isPaid && isSent ? sentMeta.time : undefined,
+        date: isPaid && isSent ? pickupStepMeta.date : undefined,
+        time: isPaid && isSent ? pickupStepMeta.time : undefined,
         active: isPaid && isSent,
       },
       {
         label: finalLabel,
-        date: isPaid && isDelivered ? finalMeta.date : undefined,
-        time: isPaid && isDelivered ? finalMeta.time : undefined,
-        active: isPaid && isDelivered,
+        date: finalActive ? finalMeta.date : undefined,
+        time: finalActive ? finalMeta.time : undefined,
+        active: finalActive,
       },
     ];
   };
@@ -2926,6 +2960,7 @@ export default function OrderDetailView({
                                 orderCreatedAt={order.created_at}
                                 orderUpdatedAt={order.updated_at}
                                 carrier={carrier}
+                                timestamps={statusTimestamps}
                               />
 
                               <OrderFiscalSection orderId={orderId} />

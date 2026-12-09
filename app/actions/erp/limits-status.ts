@@ -43,58 +43,98 @@ const LIMITS_CONFIG: LimitConfig[] = [
   { key: "active_subscriptions", label: "Assinaturas recorrentes", limitName: "active_subscriptions", isMonthly: false },
 ]
 
+const LIMIT_STATUS_CACHE_TTL_MS = 30_000
+const LIMIT_STATUS_CACHE_MAX = 500
+const limitStatusCache = new Map<string, { data: LimitStatusData | null; expiresAt: number }>()
+const limitStatusInFlight = new Map<string, Promise<LimitStatusData | null>>()
+
 export async function getLimitStatusAction(): Promise<LimitStatusData | null> {
   try {
     const context = await getCurrentPartnerContext()
     if (!context?.partnerId) return null
 
-    const [counters, plan, recurringPlans, recurringSubs] = await Promise.all([
-      getUsageCounters(context.partnerId),
-      getPartnerPlan(context.partnerId),
-      countActiveRecurringPlans(context.partnerId),
-      countActiveRecurringSubscriptions(context.partnerId),
-    ])
+    const partnerId = context.partnerId
+    const now = Date.now()
+    const cached = limitStatusCache.get(partnerId)
+    if (cached && now < cached.expiresAt) return cached.data
 
-    if (!counters) return null
+    const inflight = limitStatusInFlight.get(partnerId)
+    if (inflight) return inflight
 
-    const limits = await Promise.all(
-      LIMITS_CONFIG.map((cfg) => getLimit(context.partnerId, cfg.limitName)),
-    )
-    const items: LimitStatusItem[] = []
-
-    LIMITS_CONFIG.forEach((cfg, index) => {
-      const limit = limits[index]
-      const current = cfg.counterField
-        ? ((counters as any)[cfg.counterField] ?? 0)
-        : cfg.key === "recurring_plans"
-          ? recurringPlans
-          : recurringSubs
-
-      let percentage = 0
-      if (limit !== "unlimited") {
-        // Limite 0 = recurso bloqueado no plano atual -> barra cheia (paywall)
-        percentage = limit > 0 ? Math.min(Math.round((current / limit) * 100), 100) : 100
+    const promise = (async (): Promise<LimitStatusData | null> => {
+      // Resolve plan first (2-min cached): unlimited "escalar" plan doesn't need
+      // usage_counters or recurring_plans/recurring_subscriptions HEAD queries.
+      const plan = await getPartnerPlan(partnerId)
+      if (plan.slug === "escalar") {
+        const result: LimitStatusData = {
+          items: [],
+          planSlug: plan.slug,
+          planName: getHardcodedPlan(plan.slug).name,
+          nextPlanSlug: null,
+          nextPlanName: null,
+        }
+        if (limitStatusCache.size >= LIMIT_STATUS_CACHE_MAX) limitStatusCache.clear()
+        limitStatusCache.set(partnerId, { data: result, expiresAt: Date.now() + LIMIT_STATUS_CACHE_TTL_MS })
+        return result
       }
 
-      items.push({
-        key: cfg.key,
-        label: cfg.label,
-        current,
-        limit,
-        percentage,
-        isMonthly: cfg.isMonthly,
+      const [counters, recurringPlans, recurringSubs] = await Promise.all([
+        getUsageCounters(partnerId),
+        countActiveRecurringPlans(partnerId),
+        countActiveRecurringSubscriptions(partnerId),
+      ])
+
+      if (!counters) return null
+
+      const limits = await Promise.all(
+        LIMITS_CONFIG.map((cfg) => getLimit(partnerId, cfg.limitName)),
+      )
+      const items: LimitStatusItem[] = []
+
+      LIMITS_CONFIG.forEach((cfg, index) => {
+        const limit = limits[index]
+        const current = cfg.counterField
+          ? ((counters as any)[cfg.counterField] ?? 0)
+          : cfg.key === "recurring_plans"
+            ? recurringPlans
+            : recurringSubs
+
+        let percentage = 0
+        if (limit !== "unlimited") {
+          // Limite 0 = recurso bloqueado no plano atual -> barra cheia (paywall)
+          percentage = limit > 0 ? Math.min(Math.round((current / limit) * 100), 100) : 100
+        }
+
+        items.push({
+          key: cfg.key,
+          label: cfg.label,
+          current,
+          limit,
+          percentage,
+          isMonthly: cfg.isMonthly,
+        })
       })
-    })
 
-    const nextSlug = getNextPlanTarget(plan.slug)
-    const nextName = nextSlug ? getHardcodedPlan(nextSlug).name : null
+      const nextSlug = getNextPlanTarget(plan.slug)
+      const nextName = nextSlug ? getHardcodedPlan(nextSlug).name : null
 
-    return {
-      items,
-      planSlug: plan.slug,
-      planName: getHardcodedPlan(plan.slug).name,
-      nextPlanSlug: nextSlug,
-      nextPlanName: nextName,
+      const result: LimitStatusData = {
+        items,
+        planSlug: plan.slug,
+        planName: getHardcodedPlan(plan.slug).name,
+        nextPlanSlug: nextSlug,
+        nextPlanName: nextName,
+      }
+      if (limitStatusCache.size >= LIMIT_STATUS_CACHE_MAX) limitStatusCache.clear()
+      limitStatusCache.set(partnerId, { data: result, expiresAt: Date.now() + LIMIT_STATUS_CACHE_TTL_MS })
+      return result
+    })()
+
+    limitStatusInFlight.set(partnerId, promise)
+    try {
+      return await promise
+    } finally {
+      limitStatusInFlight.delete(partnerId)
     }
   } catch (err) {
     console.error("[LIMITS_STATUS] Error:", err)

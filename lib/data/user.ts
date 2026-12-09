@@ -8,6 +8,71 @@ const IS_PARTNER_MEM_TTL_MS = 60_000
 const IS_PARTNER_MEM_MAX = 1000
 const isPartnerMemCache = new Map<string, { value: boolean; expiresAt: number }>()
 
+const USER_FULL_NAME_MEM_TTL_MS = 60_000
+const USER_FULL_NAME_MEM_MAX = 1000
+const userFullNameMemCache = new Map<string, { value: string | null; expiresAt: number }>()
+const userFullNameInFlight = new Map<string, Promise<string | null>>()
+
+export function invalidateUserFullNameCache(userId: string): void {
+    userFullNameMemCache.delete(userId)
+}
+
+const getCachedUserFullNameStatic = (userId: string) => unstable_cache(
+    async (): Promise<string | null> => {
+        const admin = getAdminClient()
+        const { data } = await admin
+            .from("user_profiles")
+            .select("full_name")
+            .eq("user_id", userId)
+            .maybeSingle()
+        return data?.full_name ?? null
+    },
+    [`user-full-name-${userId}`],
+    {
+        tags: [`user-profile-${userId}`],
+        revalidate: 300, // 5 minutes
+    }
+)
+
+export async function getUserFullNameCached(userId: string): Promise<string | null> {
+    if (process.env.VITEST === "true") {
+        const admin = getAdminClient()
+        const { data } = await admin
+            .from("user_profiles")
+            .select("full_name")
+            .eq("user_id", userId)
+            .maybeSingle()
+        return data?.full_name ?? null
+    }
+
+    const now = Date.now()
+    const mem = userFullNameMemCache.get(userId)
+    if (mem && now < mem.expiresAt) return mem.value
+
+    const inflight = userFullNameInFlight.get(userId)
+    if (inflight) return inflight
+
+    const promise = (async (): Promise<string | null> => {
+        try {
+            const fullName = await getCachedUserFullNameStatic(userId)()
+            if (userFullNameMemCache.size >= USER_FULL_NAME_MEM_MAX) {
+                userFullNameMemCache.clear()
+            }
+            userFullNameMemCache.set(userId, { value: fullName, expiresAt: Date.now() + USER_FULL_NAME_MEM_TTL_MS })
+            return fullName
+        } catch {
+            return null
+        }
+    })()
+
+    userFullNameInFlight.set(userId, promise)
+    try {
+        return await promise
+    } finally {
+        userFullNameInFlight.delete(userId)
+    }
+}
+
 const getCachedIsUserPartnerStatic = (userId: string) => unstable_cache(
     async (): Promise<boolean> => {
         const admin = getAdminClient()

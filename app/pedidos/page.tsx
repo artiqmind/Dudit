@@ -38,8 +38,8 @@ export default async function MyOrdersPage({ searchParams }: { searchParams?: Pr
     order_shipments(id, status, tracking_number, tracking_url, kind, carrier, provider_slug, service_code, service_name, price, external_label_id, created_at, updated_at, paid_at, delivered_at, cancelled_at),
     order_items(id, product_id, product_name, product_price, quantity, subtotal, line_type, fulfillment_mode, service_id, recurring_plan_id,
       product_variants(variant_name, variant_options),
-      products(id, short_id, name, images, video_thumbnail, unit),
-      services(id, short_id, name, images),
+      products(id, short_id, name, images, video_thumbnail, unit, is_active, status, deleted_at, show_in_marketplace, moderation_status),
+      services(id, short_id, name, images, is_active, status, deleted_at, show_in_marketplace, moderation_status),
       recurring_plans(id, short_id, name))
   `
   const fallbackOrderSelect = `
@@ -54,7 +54,7 @@ export default async function MyOrdersPage({ searchParams }: { searchParams?: Pr
     return_requests!order_id(id, request_type, status, reason, desired_resolution, approved_resolution, refund_amount, refund_payment_method, store_credit_amount, customer_message, seller_notes, eligibility_status, sla_status, sla_due_at, sla_expired_at, reported_to_dudit_at, dudit_report_id, policy_snapshot, exchange_order_id, exchange_substatus, exchange_shortfall_amount, exchange_surplus_amount, exchange_balance_resolution, exchange_items_snapshot, reverse_logistics_method, reverse_logistics_status, return_freight_payer, reverse_logistics_tracking_code, reverse_logistics_notes, created_at, updated_at, deleted_at, return_items!return_items_return_request_id_fkey(id, order_item_id, product_id, variant_id, product_name_snapshot, sku_snapshot, unit_price_snapshot, net_item_value_snapshot, ordered_quantity, quantity, condition, reason), return_evidence(id, file_url, file_key, file_name, file_type, thumbnail_url)),
     order_shipments(id, status, tracking_number, tracking_url, kind, carrier, provider_slug, service_code, service_name, price, external_label_id, created_at, updated_at, paid_at, delivered_at, cancelled_at),
     order_items(id, product_id, product_name, product_price, quantity, subtotal, line_type, fulfillment_mode, service_id, recurring_plan_id,
-      services(id, short_id, name, images),
+      services(id, short_id, name, images, is_active, status, deleted_at, show_in_marketplace, moderation_status),
       recurring_plans(id, short_id, name))
   `
 
@@ -348,7 +348,7 @@ export default async function MyOrdersPage({ searchParams }: { searchParams?: Pr
         await Promise.all(
           eligibleOrders.map(async (ord: any) => {
             try {
-              const otpRes = await getCustomerDeliveryOtp({ orderId: ord.id, userId: user.id, adminClient })
+              const otpRes = await getCustomerDeliveryOtp({ orderId: ord.id, userId: user.id, adminClient, orderData: ord })
               if (otpRes.success && otpRes.data?.requiresOtp) {
                 ord.delivery_otp = otpRes.data
               }

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react"
 import Link from "next/link"
 import { HelpCategory } from "@/lib/help-data"
-import { getCategoryMeta, getCategorySubGroups, getAreaForCategory } from "@/lib/help-taxonomy"
+import { getCategoryMeta, getCategorySubGroups, getAreaForCategory, getAreaPrimaryCategorySlug } from "@/lib/help-taxonomy"
 import { Badge, Button, Input, ListItem } from "@/components/reusable"
 import { ChevronRightIcon, FileIcon, SearchIcon } from "@/lib/icons"
 import { SupportModal } from "@/components/support/SupportModal"
@@ -17,7 +17,6 @@ export default function HelpCategoryPage({ category }: { category: HelpCategory 
 
     const meta = getCategoryMeta(category.id)
     const area = getAreaForCategory(category.id)
-    const emoji = category.icon || meta.emoji
     const subGroups = useMemo(() => getCategorySubGroups(category), [category])
 
     const trimmed = query.trim()
@@ -40,7 +39,13 @@ export default function HelpCategoryPage({ category }: { category: HelpCategory 
                     <ChevronRightIcon size={12} />
                     {area && (
                         <>
-                            <span>{area.shortTitle}</span>
+                            {getAreaPrimaryCategorySlug(area) ? (
+                                <Link href={`/ajuda/${getAreaPrimaryCategorySlug(area)}`} className="hover:text-brand-green transition-colors">
+                                    {area.shortTitle}
+                                </Link>
+                            ) : (
+                                <span>{area.shortTitle}</span>
+                            )}
                             <ChevronRightIcon size={12} />
                         </>
                     )}
@@ -50,9 +55,6 @@ export default function HelpCategoryPage({ category }: { category: HelpCategory 
                 {/* Hero da categoria */}
                 <header className="mb-8">
                     <div className="flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-2xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center text-2xl shrink-0">
-                            {emoji}
-                        </div>
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-3">
                                 <h1 className="text-3xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading">

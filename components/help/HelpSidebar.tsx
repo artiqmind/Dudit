@@ -301,7 +301,7 @@ export default function HelpSidebar({
 /**
  * Grupo com uma única categoria: em vez de repetir o nome da categoria
  * (ex.: "Comprando na Dudit" dentro de "Comprando na Dudit"), mostra os
- * submenus ou os artigos diretamente.
+ * submenus ou os artigos diretamente com ícones.
  */
 function SingleCategoryMenu({
     category,
@@ -351,7 +351,10 @@ function SingleCategoryMenu({
                                 "hover:bg-brand-gray dark:hover:bg-dark-border/40 hover:text-brand-dark dark:hover:text-dark-heading"
                             )}
                         >
-                            <span>{sub.title}</span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs">{getCategoryEmoji(category.id)}</span>
+                                <span>{sub.title}</span>
+                            </div>
                             <div className="transition-transform duration-200">
                                 {isOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
                             </div>
@@ -383,7 +386,7 @@ function SingleCategoryMenu({
                 href={`/ajuda/${category.id}`}
                 className="flex items-center gap-1 px-3 py-2 text-[11px] font-semibold text-brand-green hover:underline"
             >
-                <span className="text-xs">{category.icon || getCategoryEmoji(category.id)}</span>
+                <span className="text-xs">{getCategoryEmoji(category.id)}</span>
                 Ver todos os artigos
             </Link>
         </div>

@@ -195,15 +195,6 @@ export default function SuppliersPage({
         }
     }, [checkScroll])
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     const filterSections = useMemo<FilterSectionConfig[]>(() => {
         // Only show status filter if there are suppliers with different statuses
         const statusLabels = [...new Set((rawSuppliers || []).map((s: any) => s.status === "ativo" ? "Ativo" : "Inativo"))]
@@ -281,6 +272,17 @@ export default function SuppliersPage({
 
     const totalPages = Math.ceil(filteredSuppliers.length / itemsPerPage)
     const paginated = filteredSuppliers.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+
+    useInfiniteScrollObserver(observerTarget, {
+        // Pagination already loads additional pages on demand; only allow
+        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
+        enabled: page > 1 && page === totalPages,
+        hasNextPage: !!hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage: () => fetchNextPage(),
+        rootMargin: "320px",
+        threshold: 0,
+    })
 
     const selectedSupplier = useMemo(() => {
         if (!entityState.entityId) return null

@@ -219,12 +219,12 @@ export default function HelpHeader({
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: 10 }}
-                                        className="absolute top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-100 dark:border-dark-border overflow-hidden z-[60]"
+                                        className="absolute top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-brand-border dark:border-dark-border overflow-hidden z-[60]"
                                     >
                                         <div className="p-2">
                                             {groupedDesktopResults.map(([categoryTitle, results]) => (
                                                 <div key={categoryTitle} className="mb-1 last:mb-0">
-                                                    <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400 dark:text-dark-body">
+                                                    <p className="px-4 pt-1 pb-1 text-sm font-medium text-brand-inactive-text dark:text-dark-body">
                                                         {categoryTitle}
                                                     </p>
                                                     {results.map((result) => (
@@ -237,9 +237,9 @@ export default function HelpHeader({
                                                                 <SearchIcon size={16} />
                                                             </div>
                                                             <div className="flex-1 min-w-0">
-                                                                <p className="text-sm font-bold text-gray-900 dark:text-dark-heading truncate">{result.title}</p>
+                                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">{result.title}</p>
                                                             </div>
-                                                            <ChevronRightIcon size={14} className="text-gray-300 dark:text-dark-border group-hover:text-brand-green transition-colors" />
+                                                            <ChevronRightIcon size={14} className="text-brand-inactive-text dark:text-dark-border group-hover:text-brand-green transition-colors" />
                                                         </button>
                                                     ))}
                                                 </div>

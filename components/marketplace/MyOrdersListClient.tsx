@@ -16,6 +16,7 @@ import { MyOrderDetailPage } from './MyOrderDetailPage';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-generator";
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images";
+import { isOrderItemReviewable } from "@/lib/commerce/item-availability";
 import { formatCurrency, formatFullDate, formatQuantityWithUnit, formatUnitPriceWithUnit, isStoreDeleted } from "@/lib/utils";
 import { canonicalDeliveryStatus } from "@/lib/orders/status";
 import { pushUrl, replaceUrl } from "@/lib/navigation/history";
@@ -504,7 +505,7 @@ export function MyOrdersListClient({
                                                 : "/images/Placeholder.png";
 
                                             const orderItems = order.order_items || [];
-                                            const reviewableItems = orderItems.filter((item: any) => item.product_id || item.service_id);
+                                            const reviewableItems = orderItems.filter((item: any) => isOrderItemReviewable(item));
                                             const unreviewedItems = reviewableItems.filter((item: any) => !reviewedItemsSet.has(`${order.id}:${item.product_id || item.service_id}`));
                                             const isOrderFullyReviewed = reviewableItems.length > 0 && unreviewedItems.length === 0;
 
