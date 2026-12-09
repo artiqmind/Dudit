@@ -655,7 +655,9 @@ export function ExplorarPageClient({
         if (fetchType === "servicos") return { servicos: 30 } as const
         if (fetchType === "vitrines") return { vitrines: 30 } as const
         if (fetchType === "planos") return { planos: 30 } as const
-        return { geral: 30 } as const
+        // Em "tudo", a RPC inclui vitrines (que vão pro carrossel do topo) junto no
+        // limite; pedir 36 garante ~30 cards reais (5 fileiras cheias) por página no grid.
+        return { geral: 36 } as const
     }, [fetchType])
 
     const recCat = searchParams.get("recCat") || null
@@ -804,8 +806,8 @@ export function ExplorarPageClient({
         enabled: !reachedAutoScrollCap,
         hasNextPage: !!hasNextPage && !reachedAutoScrollCap,
         isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "200px",
+        fetchNextPage,
+        rootMargin: "900px",
         threshold: 0,
     })
 
@@ -2317,12 +2319,10 @@ export function ExplorarPageClient({
                                             {hasNextPage && (
                                                 <div
                                                     ref={observerTarget}
-                                                    className="col-span-full py-10 flex flex-col items-center justify-center min-h-[100px] gap-3"
+                                                    className="col-span-full h-20 flex items-center justify-center"
                                                 >
                                                     {isFetchingNextPage ? (
-                                                        <div className="flex flex-col items-center gap-2">
-                                                            <ThreeDotsLoader />
-                                                        </div>
+                                                        <ThreeDotsLoader />
                                                     ) : reachedAutoScrollCap ? (
                                                         <Button
                                                             type="button"

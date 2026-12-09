@@ -351,6 +351,28 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         loadVariants()
     }, [loadVariants])
 
+    // Atualiza tabela instantaneamente a partir do retorno do batch save (sem refetch redundante)
+    const handleVariantsSaved = useCallback((savedDbVariants?: any[]) => {
+        if (Array.isArray(savedDbVariants)) {
+            setVariations(savedDbVariants.map((v: any) => ({
+                id: v.id,
+                name: v.variant_name ?? v.name,
+                type: v.variant_type ?? v.type,
+                value: v.variant_value ?? v.value,
+                sku: v.sku,
+                price: v.price_adjustment ?? v.price ?? 0,
+                stock: v.stock_quantity ?? v.stock ?? 0,
+                stock_reserved: Math.max(0, Number(v.stock_reserved) || 0),
+                stock_available: Number(v.stock_available ?? ((Number(v.stock_quantity ?? v.stock) || 0) - Math.max(0, Number(v.stock_reserved) || 0))),
+                image: v.variant_options?.image ?? v.image ?? null,
+                status: v.is_active !== undefined ? v.is_active : (v.status !== false),
+                unit: v.unit,
+            })))
+            return
+        }
+        loadVariants()
+    }, [loadVariants])
+
     // --- Search & Filtering ---
     useEffect(() => {
         const handler = setTimeout(() => setDebouncedSearch(search), 300)
@@ -1007,7 +1029,8 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                 onClose={() => setIsSheetOpen(false)}
                 product={productData}
                 isPersistedProduct={isPersisted}
-                onSaveSuccess={loadVariants}
+                initialVariants={isLoading ? undefined : variations}
+                onSaveSuccess={handleVariantsSaved}
                 onSavePendingVariants={onSavePendingVariants}
             />
             <FilterSheet isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} sections={filterConfig} filters={filters} setFilters={setFilters} onClear={() => setFilters(INITIAL_FILTERS)} />

@@ -45,6 +45,34 @@ interface Store {
     zip_code?: string | null
   /** User's effective role for this specific store (from store_members or partner_users) */
   user_role?: string | null
+  /** Showcase suspension fields (store-level and partner-level) */
+  showcase_suspended_at?: string | null
+  showcase_suspended_until?: string | null
+  showcase_suspended_reason?: string | null
+  partner_showcase_suspended_at?: string | null
+  partner_showcase_suspended_until?: string | null
+  partner_showcase_suspended_reason?: string | null
+}
+
+export function isStoreShowcaseSuspended(store?: Pick<
+  Store,
+  | "showcase_suspended_at"
+  | "showcase_suspended_until"
+  | "partner_showcase_suspended_at"
+  | "partner_showcase_suspended_until"
+> | null): boolean {
+  if (!store) return false
+  const nowMs = Date.now()
+  const isSuspended = (at?: string | null, until?: string | null) => {
+    if (!at) return false
+    if (!until) return true
+    const untilMs = Date.parse(until)
+    return Number.isNaN(untilMs) ? true : untilMs > nowMs
+  }
+  return (
+    isSuspended(store.showcase_suspended_at, store.showcase_suspended_until) ||
+    isSuspended(store.partner_showcase_suspended_at, store.partner_showcase_suspended_until)
+  )
 }
 
 interface StoreContextType {

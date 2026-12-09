@@ -23,12 +23,13 @@ export function useInfiniteScrollObserver(
   options: UseInfiniteScrollObserverOptions,
 ) {
   const inFlightRef = useRef(false)
+  const fetchNextPageRef = useRef(options.fetchNextPage)
+  fetchNextPageRef.current = options.fetchNextPage
 
   const {
     enabled = true,
     hasNextPage = false,
     isFetchingNextPage = false,
-    fetchNextPage,
     rootMargin = "320px",
     threshold = 0,
   } = options
@@ -50,7 +51,7 @@ export function useInfiniteScrollObserver(
         if (isFetchingNextPage) return
 
         inFlightRef.current = true
-        void Promise.resolve(fetchNextPage()).finally(() => {
+        void Promise.resolve(fetchNextPageRef.current()).finally(() => {
           inFlightRef.current = false
         })
       },
@@ -59,6 +60,6 @@ export function useInfiniteScrollObserver(
 
     observer.observe(el)
     return () => observer.disconnect()
-  }, [enabled, hasNextPage, isFetchingNextPage, fetchNextPage, rootMargin, threshold, targetRef])
+  }, [enabled, hasNextPage, isFetchingNextPage, rootMargin, threshold, targetRef])
 }
 

@@ -1212,7 +1212,7 @@ export function ServiceDetailsPageClient({
                 </div>
             )}
 
-            <h1 className="text-lg md:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
+            <h1 className="text-sm md:text-xl lg:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
                 {service.name}
             </h1>
 

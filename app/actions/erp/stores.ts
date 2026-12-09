@@ -43,7 +43,7 @@ export async function listStoresAction(partnerId: string) {
             // as lojas; membros convidados veem APENAS as lojas em que têm store_member.
             const admin = createAdminClient()
             const [partnerRes, puRes] = await Promise.all([
-                admin.from("partners").select("user_id").eq("id", partnerId).maybeSingle(),
+                admin.from("partners").select("user_id, showcase_suspended_at, showcase_suspended_until, showcase_suspended_reason").eq("id", partnerId).maybeSingle(),
                 admin.from("partner_users").select("id, role_id").eq("partner_id", partnerId).eq("user_id", user.id).maybeSingle(),
             ])
 
@@ -97,6 +97,10 @@ export async function listStoresAction(partnerId: string) {
                         merged.cpf = await decryptCPF(merged.cpf as string)
                     } catch { /* keep encrypted */ }
                 }
+                // Attach partner-level showcase suspension fields so ERP UI can display alerts
+                merged.partner_showcase_suspended_at = partnerRes.data?.showcase_suspended_at ?? null
+                merged.partner_showcase_suspended_until = partnerRes.data?.showcase_suspended_until ?? null
+                merged.partner_showcase_suspended_reason = partnerRes.data?.showcase_suspended_reason ?? null
                 // Attach user's effective role for this store
                 if (isPartnerOwner || roleId === "owner") {
                     merged.user_role = "owner"

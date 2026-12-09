@@ -29,7 +29,8 @@ interface AddVariantSheetProps {
     onClose: () => void
     product: any
     isPersistedProduct?: boolean
-    onSaveSuccess?: () => void
+    initialVariants?: any[]
+    onSaveSuccess?: (savedVariants?: any[]) => void
     onSavePendingVariants?: (variants: any[]) => void
 }
 
@@ -156,7 +157,7 @@ const VariantImageUpload = React.memo(({
 })
 VariantImageUpload.displayName = "VariantImageUpload"
 
-const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, product, isPersistedProduct, onSaveSuccess, onSavePendingVariants }) => {
+const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, product, isPersistedProduct, initialVariants, onSaveSuccess, onSavePendingVariants }) => {
     const isPersisted = isPersistedProduct ?? Boolean(product?.id)
     const isMobile = useMediaQuery("(max-width: 1023px)")
     const { success: notifySuccess, error: notifyError } = useNotification()
@@ -331,13 +332,21 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
         setExistingVariants(normalizedVariants)
     }, [])
 
-    // --- CARREGAR VARIANTES (DO BANCO OU PENDENTES) QUANDO ABRIR ---
+    // --- CARREGAR VARIANTES (DO CACHE LOCAL, PENDENTES OU BANCO) QUANDO ABRIR ---
     useEffect(() => {
         if (!isOpen) return
 
         if (!isPersisted || !product?.id) {
             if (Array.isArray(product?.pending_variants) && product.pending_variants.length > 0) {
                 hydrateVariantsState(product.pending_variants)
+            }
+            return
+        }
+
+        // Usa os dados já carregados pela aba de variações (0ms, sem refetch redundante)
+        if (initialVariants !== undefined) {
+            if (initialVariants.length > 0) {
+                hydrateVariantsState(initialVariants)
             }
             return
         }
@@ -357,7 +366,26 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
         }
 
         loadVariantsFromDB()
-    }, [isOpen, isPersisted, product?.id, product?.pending_variants, hydrateVariantsState])
+    }, [isOpen, isPersisted, product?.id, product?.pending_variants, initialVariants, hydrateVariantsState])
+
+    // Lookup O(1) para variantes existentes por rowId e por "type::value"
+    const existingVariantsByRowId = useMemo(() => {
+        const map = new Map<string, any>()
+        existingVariants.forEach((ev) => {
+            if (!ev.value) return
+            const evRowId = ev.value.split(" / ").map((val: string) => val.trim()).join("-")
+            map.set(evRowId, ev)
+        })
+        return map
+    }, [existingVariants])
+
+    const existingVariantsByTypeValue = useMemo(() => {
+        const map = new Map<string, any>()
+        existingVariants.forEach((ev) => {
+            map.set(`${ev.type || ""}::${ev.value || ""}`, ev)
+        })
+        return map
+    }, [existingVariants])
 
     // --- RESETAR ESTADOS AO FECHAR ---
     useEffect(() => {
@@ -724,6 +752,13 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 }
             })
 
+            // Dispara busca do CSRF em paralelo com o upload das imagens (quando persistido)
+            const csrfTokenPromise = isPersisted && product?.id
+                ? fetchWithCSRF("/api/csrf-token", { method: "GET" })
+                    .then((res) => res.json())
+                    .then((json) => json.token as string)
+                : Promise.resolve(undefined)
+
             // 2. Comprimir e fazer upload paralelo apenas das imagens distintas
             const fileUploadMap = new Map<File, string | null>()
             if (uniqueFiles.size > 0) {
@@ -747,6 +782,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
 
             // 3. Montar variações vinculando a chave de imagem correspondente sem repetições
             const usedSkusInBatch = new Set<string>()
+            const joinedVariantType = variants.map(v => v.type).join(" / ")
 
             const variantsToSave = tableRows.map((rawRow) => {
                 const row = getDisplayData(rawRow)
@@ -759,10 +795,9 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                     imagePublicId = activeImage.trim()
                 }
 
-                // SKU UNIQUENESS LOGIC
-                const rowVariantType = variants.map(v => v.type).join(" / ")
-                const rowVariantValue = row.values.join(" / ")
-                const matchingExisting = existingVariants.find(ev => ev.value === rowVariantValue && ev.type === rowVariantType)
+                // SKU UNIQUENESS LOGIC (O(1) Map lookup)
+                const rowVariantValue = (row.values as string[]).join(" / ")
+                const matchingExisting = existingVariantsByTypeValue.get(`${joinedVariantType}::${rowVariantValue}`)
 
                 let finalSku: string
                 if (matchingExisting) {
@@ -777,14 +812,10 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 }
                 usedSkusInBatch.add(finalSku.toLowerCase())
 
-                const variantParts = row.values as string[]
-                const variantType = variants.map(v => v.type).join(" / ")
-                const variantValue = variantParts.join(" / ")
-
                 return {
                     variantName: row.name,
-                    variantType: variantType,
-                    variantValue: variantValue,
+                    variantType: joinedVariantType,
+                    variantValue: rowVariantValue,
                     sku: finalSku, // Use the unique SKU
                     price: Number(row.price) || 0,
                     stockQuantity: row.stock || 0,
@@ -804,9 +835,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 return
             }
 
-            // Get CSRF token
-            const csrfResponse = await fetchWithCSRF("/api/csrf-token", { method: "GET" })
-            const { token: csrfToken } = await csrfResponse.json()
+            const csrfToken = await csrfTokenPromise
 
             const activeImageKeys = new Set(variantsToSave.map(v => v.image).filter(Boolean) as string[])
             const safeDeletedImages = Array.from(deletedImageKeys).filter(img => img && !activeImageKeys.has(img))
@@ -820,7 +849,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
 
             if (result.success) {
                 notifySuccess(`${variantsToSave.length} variações salvas com sucesso!`)
-                onSaveSuccess?.()
+                onSaveSuccess?.(Array.isArray(result.data) ? result.data : undefined)
                 onClose()
             } else {
                 notifyError(result.error || "Erro ao salvar variações")
@@ -1020,26 +1049,16 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                                                 </tr>
                                             </thead>
                                             <tbody className="bg-white dark:bg-dark-surface">
-                                                <AnimatePresence mode="popLayout">
-                                                    {tableRows.map((rawRow, idx) => {
-                                                        const row = getDisplayData(rawRow)
-                                                        const activeImage = getRowImage(row.values, row.id)
-                                                        const matchingExisting = existingVariants.find(ev => {
-                                                            if (!ev.value) return false
-                                                            const evRowId = ev.value.split(" / ").map((val: string) => val.trim()).join("-")
-                                                            return evRowId === row.id
-                                                        })
+                                                {tableRows.map((rawRow, idx) => {
+                                                    const row = getDisplayData(rawRow)
+                                                    const activeImage = getRowImage(row.values, row.id)
+                                                    const matchingExisting = existingVariantsByRowId.get(row.id)
 
-                                                        return (
-                                                            <motion.tr
-                                                                key={row.id}
-                                                                layout
-                                                                initial={{ opacity: 0 }}
-                                                                animate={{ opacity: 1 }}
-                                                                exit={{ opacity: 0 }}
-                                                                transition={{ duration: 0.2 }}
-                                                                className="border-b border-brand-border dark:border-dark-border last:border-0 group hover:bg-brand-gray dark:hover:bg-dark-border/20 transition-colors"
-                                                            >
+                                                    return (
+                                                        <tr
+                                                            key={row.id}
+                                                            className="border-b border-brand-border dark:border-dark-border last:border-0 group hover:bg-brand-gray dark:hover:bg-dark-border/20 transition-colors"
+                                                        >
                                                                 {showImageColumn && (
                                                                     <td className="p-2 pl-4 border-b border-brand-border dark:border-dark-border align-middle">
                                                                         <VariantImageUpload
@@ -1117,10 +1136,9 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                                                                         leftIcon={<TrashIcon size={18} />}
                                                                     />
                                                                 </td>
-                                                            </motion.tr>
+                                                            </tr>
                                                         )
                                                     })}
-                                                </AnimatePresence>
                                             </tbody>
                                         </table>
                                     </div>

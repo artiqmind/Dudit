@@ -1,4 +1,5 @@
 import React from "react"
+import { cn } from "@/lib/utils"
 import {
     CheckCircleIcon,
     CancelCircleIcon,
@@ -79,7 +80,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
             if (icon) {
                 if (React.isValidElement(icon)) {
                     return React.cloneElement(icon, {
-                        className: `${iconBaseClass} ${icon.props.className ?? ""}`,
+                        className: cn(iconBaseClass, icon.props.className),
                     })
                 }
                 return icon
@@ -96,7 +97,12 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
         return (
             <span
                 ref={ref}
-                className={`inline-flex items-center gap-1.5 ${paddingClass} rounded-full text-[11px] font-bold ${variantStyles[variant]} ${className}`}
+                className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold",
+                    paddingClass,
+                    variantStyles[variant],
+                    className
+                )}
                 {...props}
             >
                 {renderIcon()}

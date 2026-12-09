@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useStore } from "@/lib/store-context"
+import { useStore, isStoreShowcaseSuspended } from "@/lib/store-context"
 import Dropdown, { DropdownItem } from "@/components/reusable/Dropdown"
 import { StoreModal } from "@/components/erp/stores/StoreModal"
 import { useRouter } from "next/navigation"
@@ -59,6 +59,8 @@ export function StoreSwitcher({
     }
 
     const storeLogo = getR2ImageUrl(selectedStore.logo_url || selectedStore.image_url)
+    const isSelectedSuspended = isStoreShowcaseSuspended(selectedStore)
+    const hasAnyStoreSuspended = isSelectedSuspended || stores.some((s) => isStoreShowcaseSuspended(s))
 
     const isSidebar = variant === "sidebar"
 
@@ -67,25 +69,39 @@ export function StoreSwitcher({
         if (isSidebar) {
             return (
                 <div
+                    title={isSelectedSuspended ? "Vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
                     className={cn(
                         "flex items-center gap-2.5 w-full p-2.5 rounded-xl bg-white/5 border border-dark-border select-none",
+                        isSelectedSuspended && "border-amber-500/50",
                         className,
                     )}
                 >
-                    <img
-                        src={storeLogo || "/images/Placeholder.png"}
-                        alt={selectedStore.name}
-                        className="w-8 h-8 rounded-lg object-cover border border-dark-border shrink-0"
-                    />
+                    <div className="relative shrink-0">
+                        <img
+                            src={storeLogo || "/images/Placeholder.png"}
+                            alt={selectedStore.name}
+                            className="w-8 h-8 rounded-lg object-cover border border-dark-border shrink-0"
+                        />
+                        {isSelectedSuspended && (
+                            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-2 ring-[#111827]" />
+                            </span>
+                        )}
+                    </div>
                     <div className="flex flex-col min-w-0 flex-1 text-left">
                         <span className="text-sm font-semibold text-white truncate line-clamp-1">
                             {selectedStore.name}
                         </span>
-                        {selectedStore.user_role && (
+                        {isSelectedSuspended ? (
+                            <span className="text-[11px] text-amber-400 font-medium truncate">
+                                Vitrine pausada
+                            </span>
+                        ) : selectedStore.user_role ? (
                             <span className="text-[11px] text-green-400 truncate">
                                 {formatUserRole(selectedStore.user_role)}
                             </span>
-                        )}
+                        ) : null}
                     </div>
                 </div>
             )
@@ -93,25 +109,38 @@ export function StoreSwitcher({
 
         return (
             <div
+                title={isSelectedSuspended ? "Vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
                 className={cn(
                     "flex items-center space-x-2 select-none",
                     className,
                 )}
             >
-                <img
-                    src={storeLogo || "/images/Placeholder.png"}
-                    alt={selectedStore.name}
-                    className="w-8 h-8 rounded-full object-cover"
-                />
+                <div className="relative shrink-0">
+                    <img
+                        src={storeLogo || "/images/Placeholder.png"}
+                        alt={selectedStore.name}
+                        className="w-8 h-8 rounded-full object-cover"
+                    />
+                    {isSelectedSuspended && (
+                        <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-2 ring-white dark:ring-dark-surface" />
+                        </span>
+                    )}
+                </div>
                 <div className={showNameAlways ? "flex flex-col" : "hidden sm:flex flex-col"}>
                     <span className="text-md font-semibold text-brand-dark dark:text-dark-heading line-clamp-1">
                         {selectedStore.name}
                     </span>
-                    {selectedStore.user_role && (
+                    {isSelectedSuspended ? (
+                        <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                            Vitrine pausada
+                        </span>
+                    ) : selectedStore.user_role ? (
                         <span className="text-xs text-brand-green">
                             {formatUserRole(selectedStore.user_role)}
                         </span>
-                    )}
+                    ) : null}
                 </div>
             </div>
         )
@@ -140,26 +169,40 @@ export function StoreSwitcher({
                 trigger={
                     isSidebar ? (
                         <div
+                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
                             className={cn(
                                 "flex items-center justify-between w-full p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-dark-border transition-colors cursor-pointer group",
+                                hasAnyStoreSuspended && "border-amber-500/50",
                                 className,
                             )}
                         >
                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                <img
-                                    src={storeLogo || "/images/Placeholder.png"}
-                                    alt={selectedStore.name}
-                                    className="w-8 h-8 rounded-lg object-cover border border-dark-border shrink-0"
-                                />
+                                <div className="relative shrink-0">
+                                    <img
+                                        src={storeLogo || "/images/Placeholder.png"}
+                                        alt={selectedStore.name}
+                                        className="w-8 h-8 rounded-lg object-cover border border-dark-border shrink-0"
+                                    />
+                                    {hasAnyStoreSuspended && (
+                                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-2 ring-[#111827]" />
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="flex flex-col min-w-0 flex-1 text-left">
                                     <span className="text-sm font-semibold text-white truncate line-clamp-1">
                                         {selectedStore.name}
                                     </span>
-                                    {selectedStore.user_role && (
+                                    {isSelectedSuspended ? (
+                                        <span className="text-[11px] text-amber-400 font-medium truncate">
+                                            Vitrine pausada
+                                        </span>
+                                    ) : selectedStore.user_role ? (
                                         <span className="text-[11px] text-green-400 truncate">
                                             {formatUserRole(selectedStore.user_role)}
                                         </span>
-                                    )}
+                                    ) : null}
                                     <span className="text-[11px] text-brand-inactive-text truncate">
                                         Trocar filial / loja
                                     </span>
@@ -169,25 +212,38 @@ export function StoreSwitcher({
                         </div>
                     ) : (
                         <div
+                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
                             className={cn(
                                 "flex items-center space-x-2 cursor-pointer dark:hover:bg-dark-border transition-colors",
                                 className,
                             )}
                         >
-                            <img
-                                src={storeLogo || "/images/Placeholder.png"}
-                                alt={selectedStore.name}
-                                className="w-8 h-8 rounded-full object-cover"
-                            />
+                            <div className="relative shrink-0">
+                                <img
+                                    src={storeLogo || "/images/Placeholder.png"}
+                                    alt={selectedStore.name}
+                                    className="w-8 h-8 rounded-full object-cover"
+                                />
+                                {hasAnyStoreSuspended && (
+                                    <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-2 ring-white dark:ring-dark-surface" />
+                                    </span>
+                                )}
+                            </div>
                             <div className={showNameAlways ? "flex flex-col" : "hidden sm:flex flex-col"}>
                                 <span className="text-md font-semibold text-brand-dark dark:text-dark-heading line-clamp-1">
                                     {selectedStore.name}
                                 </span>
-                                {selectedStore.user_role && (
+                                {isSelectedSuspended ? (
+                                    <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                                        Vitrine pausada
+                                    </span>
+                                ) : selectedStore.user_role ? (
                                     <span className="text-xs text-brand-green">
                                         {formatUserRole(selectedStore.user_role)}
                                     </span>
-                                )}
+                                ) : null}
                             </div>
                         </div>
                     )
@@ -198,6 +254,7 @@ export function StoreSwitcher({
             >
                 {stores.map((store) => {
                     const storeImage = getR2ImageUrl(store.logo_url) || "/images/Placeholder.png"
+                    const storePaused = isStoreShowcaseSuspended(store)
 
                     return (
                         <DropdownItem
@@ -209,18 +266,30 @@ export function StoreSwitcher({
                             className={selectedStore.id === store.id ? "bg-brand-primary/10" : ""}
                         >
                             <div className="flex items-center gap-3 w-full">
-                                <img
-                                    src={storeImage || "/images/Placeholder.png"}
-                                    alt={store.name}
-                                    className="w-6 h-6 rounded-full object-cover shrink-0"
-                                />
+                                <div className="relative shrink-0">
+                                    <img
+                                        src={storeImage || "/images/Placeholder.png"}
+                                        alt={store.name}
+                                        className="w-6 h-6 rounded-full object-cover shrink-0"
+                                    />
+                                    {storePaused && (
+                                        <span
+                                            title="Vitrine pausada"
+                                            className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-dark-surface"
+                                        />
+                                    )}
+                                </div>
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium truncate">{store.name}</p>
-                                    {store.user_role && (
+                                    {storePaused ? (
+                                        <p className="text-xs text-amber-600 dark:text-amber-400 font-medium truncate">
+                                            Vitrine pausada
+                                        </p>
+                                    ) : store.user_role ? (
                                         <p className="text-xs text-brand-green truncate">
                                             {formatUserRole(store.user_role)}
                                         </p>
-                                    )}
+                                    ) : null}
                                 </div>
                                 {selectedStore.id === store.id && (
                                     <div className="w-2 h-2 rounded-full bg-brand-primary shrink-0" />

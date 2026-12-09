@@ -6,6 +6,7 @@ import {
   releaseExecutionLock,
   cronLogger,
 } from "@/lib/internal-cron"
+import { notifyShowcaseSlaChanges } from "@/lib/services/showcase-sla-notifications.service"
 
 const JOB_NAME = "process-return-slas"
 export const maxDuration = 120
@@ -39,13 +40,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
     }
 
+    const rpcResult = (data as any) ?? {}
+    const suspendedStores = Array.isArray(rpcResult.suspended_stores) ? rpcResult.suspended_stores : []
+    const restoredStores = Array.isArray(rpcResult.restored_stores) ? rpcResult.restored_stores : []
+
+    let notificationStats = { notificationsSent: 0, emailsSent: 0 }
+    if (suspendedStores.length > 0 || restoredStores.length > 0) {
+      notificationStats = await notifyShowcaseSlaChanges({
+        suspendedStores,
+        restoredStores,
+        processedAt: rpcResult.processed_at,
+      })
+    }
+
     cronLogger.info(JOB_NAME, "Processed return SLAs and sanctions", {
-      expiredCount: (data as any)?.expired_count ?? 0,
-      suspendedCount: (data as any)?.suspended_count ?? 0,
-      restoredCount: (data as any)?.restored_count ?? 0,
+      expiredCount: rpcResult.expired_count ?? 0,
+      suspendedCount: rpcResult.suspended_count ?? 0,
+      restoredCount: rpcResult.restored_count ?? 0,
+      notificationsSent: notificationStats.notificationsSent,
+      emailsSent: notificationStats.emailsSent,
     })
 
-    return NextResponse.json({ ok: true, result: data })
+    return NextResponse.json({ ok: true, result: data, notifications: notificationStats })
   } catch (err: any) {
     cronLogger.error(JOB_NAME, "Unexpected error in process-return-slas", {
       error: err?.message || String(err),

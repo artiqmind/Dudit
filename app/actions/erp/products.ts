@@ -1565,21 +1565,21 @@ export async function createProductVariantsBatchAction(data: {
     }
 
     try {
-        const [csrf, product] = await Promise.all([
+        const [csrf, user] = await Promise.all([
             validateCSRF(data as Record<string, unknown>),
-            fetchProductAndVerifyOwnership(data.productId, "edit", "id, partner_id, images, sku, name, promotional_price, external_provider")
+            verifyAuth(),
         ])
         if (!csrf.valid) return errorResponse(csrf.error || "CSRF inválido")
+
+        const product = await fetchProductAndVerifyOwnership(
+            data.productId,
+            "edit",
+            "id, partner_id, images, sku, name, promotional_price, external_provider",
+            user
+        )
         const erpLabel = getExternalErpLabel((product as any).external_provider)
         if (erpLabel) {
             return errorResponse(`Este produto está sincronizado com o ${erpLabel}. Gerencie as variações diretamente no ${erpLabel} ou desvincule o produto primeiro.`)
-        }
-        const cleanupUser = await requireUser()
-
-        if (data.variants.some((variant) => Number(variant.stockQuantity || 0) !== 0)) {
-            const user = await requireUser()
-            await requirePermission(product.partner_id, "stock_movements", "create", user)
-            if (product.store_id) await requireStorePermission(product.store_id, product.partner_id, "stock_movements", "create")
         }
 
         const requestedSkus = data.variants.map((variant) => String(variant.sku || "").trim()).filter(Boolean)
@@ -1587,12 +1587,15 @@ export async function createProductVariantsBatchAction(data: {
             return errorResponse("Cada variante precisa ter um SKU exclusivo.")
         }
 
+        const hasStockWrite = data.variants.some((variant) => Number(variant.stockQuantity || 0) !== 0)
         const supabase = await getSupabaseServerClient()
 
-        // 1. Validar plano e buscar variantes existentes em paralelo
+        // 1. Validar plano, permissões de estoque (se necessário) e buscar variantes existentes em paralelo
         const [isVariantsAllowed, existingVariantsRes] = await Promise.all([
             canUseFeature(product.partner_id, "product_variants"),
-            supabase.from("product_variants").select("*").eq("product_id", data.productId)
+            supabase.from("product_variants").select("id, sku, stock_quantity, variant_options").eq("product_id", data.productId),
+            hasStockWrite ? requirePermission(product.partner_id, "stock_movements", "create", user) : Promise.resolve(),
+            hasStockWrite && product.store_id ? requireStorePermission(product.store_id, product.partner_id, "stock_movements", "create") : Promise.resolve(),
         ])
 
         if (!isVariantsAllowed) {
@@ -1635,13 +1638,6 @@ export async function createProductVariantsBatchAction(data: {
 
         if (error) return errorResponse(error.message)
 
-        if (product.promotional_price && Number(product.promotional_price) !== 0) {
-            await supabase.from("products").update({
-                promotional_price: null,
-                is_on_promotion: false
-            }).eq("id", data.productId)
-        }
-
         // 4+5. Deletar imagens removidas com segurança máxima (NUNCA deletar imagens que ainda estejam em uso)
         const currentInUseImages = new Set<string>()
         data.variants.forEach(v => {
@@ -1657,12 +1653,17 @@ export async function createProductVariantsBatchAction(data: {
             })
         }
 
+        const existingImageSet = new Set<string>()
         const imagesToCleanup = new Set<string>()
         if (existingVariants && Array.isArray(existingVariants)) {
             for (const v of existingVariants) {
                 const img = v.variant_options?.image
-                if (img && typeof img === 'string' && img.trim() && !currentInUseImages.has(img.trim())) {
-                    imagesToCleanup.add(img.trim())
+                if (img && typeof img === 'string' && img.trim()) {
+                    const trimmed = img.trim()
+                    existingImageSet.add(trimmed)
+                    if (!currentInUseImages.has(trimmed)) {
+                        imagesToCleanup.add(trimmed)
+                    }
                 }
             }
         }
@@ -1676,22 +1677,28 @@ export async function createProductVariantsBatchAction(data: {
 
         const uniqueNewImages = new Set<string>()
         data.variants.forEach(v => {
-            if (v.image && (!existingVariants?.some((ev: any) => ev.variant_options?.image === v.image))) {
-                uniqueNewImages.add(v.image)
+            if (v.image && !existingImageSet.has(v.image.trim())) {
+                uniqueNewImages.add(v.image.trim())
             }
         })
         const newImagesCount = uniqueNewImages.size
 
         if (imagesToCleanup.size > 0) {
-            Promise.all(Array.from(imagesToCleanup).map(img => _deleteOwnedProductMediaFromR2(img, cleanupUser.id))).catch(console.error)
-            await decrement_usage_counter(product.partner_id, "images_count", imagesToCleanup.size)
+            Promise.all(Array.from(imagesToCleanup).map(img => _deleteOwnedProductMediaFromR2(img, user.id))).catch(console.error)
         }
 
-        if (newImagesCount > 0) {
-            await increment_usage_counter(product.partner_id, "images_count", newImagesCount)
-        }
-
-        await invalidateProductCache(data.productId, product.partner_id, 'update')
+        await Promise.all([
+            product.promotional_price && Number(product.promotional_price) !== 0
+                ? supabase.from("products").update({ promotional_price: null, is_on_promotion: false }).eq("id", data.productId)
+                : Promise.resolve(),
+            imagesToCleanup.size > 0
+                ? decrement_usage_counter(product.partner_id, "images_count", imagesToCleanup.size)
+                : Promise.resolve(),
+            newImagesCount > 0
+                ? increment_usage_counter(product.partner_id, "images_count", newImagesCount)
+                : Promise.resolve(),
+            invalidateProductCache(data.productId, product.partner_id, 'update'),
+        ])
 
         // Sincroniza estoque das variações alteradas/criadas com ERPs conectados (Tiny / Bling)
         if (Array.isArray(inserted) && inserted.length > 0) {
@@ -1731,16 +1738,16 @@ export async function createProductVariantsBatchAction(data: {
 
 export async function getProductVariantsAction(productId: string): Promise<ActionResponse<any>> {
     try {
-        await verifyAuth()
+        const user = await verifyAuth()
         // LOW-02: Ensure ownership logic restricts who can list variants
-        await fetchProductAndVerifyOwnership(productId, "view")
+        await fetchProductAndVerifyOwnership(productId, "view", "id, partner_id, store_id", user)
 
         const getCachedVariants = unstable_cache(
             async () => {
                 const supabase = getAdminClient()
                 const { data, error } = await supabase
                     .from("product_variants")
-                    .select("*")
+                    .select("id, variant_name, variant_type, variant_value, sku, price_adjustment, stock_quantity, stock_reserved, stock_available, variant_options, is_active, created_at")
                     .eq("product_id", productId)
                     .order("created_at", { ascending: true })
                 if (error) throw error
@@ -1778,7 +1785,7 @@ export async function deleteProductVariantAction(variantId: string): Promise<Act
         const { data: variant } = await supabase.from("product_variants").select("product_id, variant_options").eq("id", variantId).single()
         if (!variant) return errorResponse("Variante não encontrada")
 
-        const product = await fetchProductAndVerifyOwnership(variant.product_id, "edit", "id, partner_id, store_id, images, external_provider")
+        const product = await fetchProductAndVerifyOwnership(variant.product_id, "edit", "id, partner_id, store_id, images, external_provider", user)
         const erpLabel = getExternalErpLabel((product as any).external_provider)
         if (erpLabel) {
             return errorResponse(`Este produto está sincronizado com o ${erpLabel}. Remova a variação no ${erpLabel} ou desvincule o produto primeiro.`)
@@ -1787,22 +1794,21 @@ export async function deleteProductVariantAction(variantId: string): Promise<Act
         if (error) return errorResponse(error.message)
 
         const variantImage = variant.variant_options?.image
-        if (variantImage) {
-            // Verificar se outras variantes do mesmo produto ou o produto ainda usam esta imagem antes de apagar
-            const { data: siblingVariants } = await supabase
-                .from("product_variants")
-                .select("variant_options")
-                .eq("product_id", variant.product_id)
+        Promise.resolve().then(async () => {
+            if (variantImage) {
+                const admin = getAdminClient()
+                const { data: siblingVariants } = await admin
+                    .from("product_variants")
+                    .select("variant_options")
+                    .eq("product_id", variant.product_id)
 
-            const isImageStillInUse = siblingVariants?.some(sv => sv.variant_options?.image === variantImage) ||
-                (Array.isArray(product.images) && product.images.includes(variantImage))
+                const isImageStillInUse = siblingVariants?.some((sv: any) => sv.variant_options?.image === variantImage) ||
+                    (Array.isArray(product.images) && product.images.includes(variantImage))
 
-            if (!isImageStillInUse) {
-                Promise.resolve().then(() => _deleteOwnedProductMediaFromR2(variantImage, user.id)).catch(console.error)
+                if (!isImageStillInUse) {
+                    await _deleteOwnedProductMediaFromR2(variantImage, user.id).catch(console.error)
+                }
             }
-        }
-
-        Promise.resolve().then(() => {
             revalidateProducts(product.partner_id, variant.product_id)
             syncToExploreRedis({ id: variant.product_id, type: "produto", data: {} })
         }).catch(console.error)
@@ -1828,7 +1834,7 @@ export async function updateProductVariantAction(variantId: string, data: {
         const { data: variant } = await supabase.from("product_variants").select("product_id, variant_options").eq("id", variantId).single()
         if (!variant) return errorResponse("Variante não encontrada")
 
-        const product = await fetchProductAndVerifyOwnership(variant.product_id, "edit", "id, partner_id, store_id, images, external_provider")
+        const product = await fetchProductAndVerifyOwnership(variant.product_id, "edit", "id, partner_id, store_id, images, external_provider", user)
         const erpLabel = getExternalErpLabel((product as any).external_provider)
         if (
             erpLabel &&
@@ -1837,9 +1843,10 @@ export async function updateProductVariantAction(variantId: string, data: {
             return errorResponse(`SKU, nome e estoque de variações são gerenciados pelo ${erpLabel}. Altere no ${erpLabel} ou desvincule o produto primeiro.`)
         }
         if (data.stockQuantity !== undefined) {
-            const user = await requireUser()
-            await requirePermission(product.partner_id, "stock_movements", "create", user)
-            if (product.store_id) await requireStorePermission(product.store_id, product.partner_id, "stock_movements", "create")
+            await Promise.all([
+                requirePermission(product.partner_id, "stock_movements", "create", user),
+                product.store_id ? requireStorePermission(product.store_id, product.partner_id, "stock_movements", "create") : Promise.resolve(),
+            ])
         }
 
         const payload: any = { updated_at: new Date().toISOString() }
@@ -1848,29 +1855,38 @@ export async function updateProductVariantAction(variantId: string, data: {
         if (data.price !== undefined) payload.price_adjustment = data.price
         if (data.stockQuantity !== undefined) payload.stock_quantity = data.stockQuantity
         if (data.isActive !== undefined) payload.is_active = data.isActive
+        const oldImageToCheck =
+            data.image !== undefined &&
+            data.image !== null &&
+            variant.variant_options?.image &&
+            variant.variant_options.image !== data.image
+                ? variant.variant_options.image
+                : null
         if (data.image !== undefined) {
-            if (data.image !== null && variant.variant_options?.image && variant.variant_options.image !== data.image) {
-                const oldImage = variant.variant_options.image
-                const { data: siblingVariants } = await supabase
-                    .from("product_variants")
-                    .select("variant_options")
-                    .eq("product_id", variant.product_id)
-                    .neq("id", variantId)
-
-                const isOldImageStillInUse = siblingVariants?.some(sv => sv.variant_options?.image === oldImage) ||
-                    (Array.isArray(product.images) && product.images.includes(oldImage))
-
-                if (!isOldImageStillInUse) {
-                    await _deleteOwnedProductMediaFromR2(oldImage, user.id).catch(console.error)
-                }
-            }
             payload.variant_options = { ...(variant.variant_options || {}), image: data.image }
         }
 
         const { data: updated, error } = await supabase.from("product_variants").update(payload).eq("id", variantId).eq("product_id", variant.product_id).select().single()
         if (error) return errorResponse(error.message)
 
-        Promise.resolve().then(() => revalidateProducts(product.partner_id, variant.product_id)).catch(console.error)
+        Promise.resolve().then(async () => {
+            if (oldImageToCheck) {
+                const admin = getAdminClient()
+                const { data: siblingVariants } = await admin
+                    .from("product_variants")
+                    .select("variant_options")
+                    .eq("product_id", variant.product_id)
+                    .neq("id", variantId)
+
+                const isOldImageStillInUse = siblingVariants?.some((sv: any) => sv.variant_options?.image === oldImageToCheck) ||
+                    (Array.isArray(product.images) && product.images.includes(oldImageToCheck))
+
+                if (!isOldImageStillInUse) {
+                    await _deleteOwnedProductMediaFromR2(oldImageToCheck, user.id).catch(console.error)
+                }
+            }
+            revalidateProducts(product.partner_id, variant.product_id)
+        }).catch(console.error)
 
         if (data.stockQuantity !== undefined) {
             import("@/lib/services/integrations/erp-sync")
@@ -1931,28 +1947,32 @@ export async function batchDeleteVariantsAction(variantIds: string[]): Promise<A
         const { error } = await supabase.from("product_variants").delete().in("id", variantIds)
         if (error) return errorResponse(error.message)
 
-        if (candidateImages.length > 0) {
-            const productIds = Array.from(new Set(variants.map(v => v.product_id)))
-            const { data: remainingVariants } = await supabase
-                .from("product_variants")
-                .select("variant_options")
-                .in("product_id", productIds)
-
-            const remainingImages = new Set<string>()
-            remainingVariants?.forEach(rv => {
-                if (rv.variant_options?.image) remainingImages.add(rv.variant_options.image)
-            })
-
-            const imagesToDelete = Array.from(new Set(candidateImages)).filter(img => !remainingImages.has(img))
-            if (imagesToDelete.length > 0) {
-                Promise.all(imagesToDelete.map((img: string) => _deleteOwnedProductMediaFromR2(img, user.id))).catch(() => null)
-            }
-        }
-
         const firstProd = Array.isArray(variants[0]?.products) ? variants[0].products[0] : variants[0]?.products
-        if (firstProd?.partner_id) {
-            await invalidateProductCache(variants[0].product_id, firstProd.partner_id, 'update')
-        }
+
+        await Promise.all([
+            candidateImages.length > 0
+                ? (async () => {
+                    const productIds = Array.from(new Set(variants.map(v => v.product_id)))
+                    const { data: remainingVariants } = await supabase
+                        .from("product_variants")
+                        .select("variant_options")
+                        .in("product_id", productIds)
+
+                    const remainingImages = new Set<string>()
+                    remainingVariants?.forEach(rv => {
+                        if (rv.variant_options?.image) remainingImages.add(rv.variant_options.image)
+                    })
+
+                    const imagesToDelete = Array.from(new Set(candidateImages)).filter(img => !remainingImages.has(img))
+                    if (imagesToDelete.length > 0) {
+                        Promise.all(imagesToDelete.map((img: string) => _deleteOwnedProductMediaFromR2(img, user.id))).catch(() => null)
+                    }
+                })()
+                : Promise.resolve(),
+            firstProd?.partner_id
+                ? invalidateProductCache(variants[0].product_id, firstProd.partner_id, 'update')
+                : Promise.resolve(),
+        ])
         return successResponse({ deletedCount: variantIds.length })
     } catch (error: any) {
         return errorResponse(error.message)
@@ -2002,28 +2022,58 @@ export async function batchUpdateVariantsAction(updates: Array<{ id: string; pri
         }
 
         if (updates.some((update) => update.stock !== undefined)) {
-            await requirePermission(productPartnerId, "stock_movements", "create", user)
             const storeIds = Array.from(new Set(variants
                 .map((variant: any) => (Array.isArray(variant.products) ? variant.products[0] : variant.products)?.store_id)
                 .filter((id: unknown): id is string => typeof id === "string" && id.length > 0)))
-            await Promise.all(storeIds.map((storeId) => requireStorePermission(storeId, productPartnerId, "stock_movements", "create")))
+            await Promise.all([
+                requirePermission(productPartnerId, "stock_movements", "create", user),
+                ...storeIds.map((storeId) => requireStorePermission(storeId, productPartnerId, "stock_movements", "create")),
+            ])
         }
 
-        const results = await Promise.all(updates.map(update => {
-            const current = variants.find((v: any) => v.id === update.id)
-            if (!current) return Promise.resolve({ error: { message: "Variante não encontrada" } })
+        const variantsById = new Map<string, any>(variants.map((v: any) => [v.id, v]))
+        const nowIso = new Date().toISOString()
 
-            const payload: any = { updated_at: new Date().toISOString() }
-            if (update.price !== undefined) payload.price_adjustment = update.price
-            if (update.stock !== undefined) payload.stock_quantity = update.stock
-            if (update.active !== undefined) payload.is_active = update.active
-            if (update.image !== undefined) {
-                payload.variant_options = { ...(current.variant_options || {}), image: update.image }
-            }
-            return supabase.from("product_variants").update(payload).eq("id", update.id).eq("product_id", current.product_id)
-        }))
-        const firstError = results.find((result: any) => result?.error)
-        if (firstError) return errorResponse(firstError.error?.message || "Falha ao atualizar variantes.")
+        // Fast-path: se todos os updates alteram exatamente os mesmos campos/valores (ex: ativar/desativar, preço fixo, estoque fixo/zerar), executa 1 única query SQL em lote
+        const firstUpdate = updates[0]
+        const isUniformNonImageUpdate =
+            updates.length > 1 &&
+            updates.every(
+                (u) =>
+                    u.image === undefined &&
+                    u.price === firstUpdate.price &&
+                    u.stock === firstUpdate.stock &&
+                    u.active === firstUpdate.active
+            )
+
+        if (isUniformNonImageUpdate) {
+            const uniformPayload: any = { updated_at: nowIso }
+            if (firstUpdate.price !== undefined) uniformPayload.price_adjustment = firstUpdate.price
+            if (firstUpdate.stock !== undefined) uniformPayload.stock_quantity = firstUpdate.stock
+            if (firstUpdate.active !== undefined) uniformPayload.is_active = firstUpdate.active
+
+            const { error: batchErr } = await supabase
+                .from("product_variants")
+                .update(uniformPayload)
+                .in("id", variantIds)
+            if (batchErr) return errorResponse(batchErr.message || "Falha ao atualizar variantes.")
+        } else {
+            const results = await Promise.all(updates.map(update => {
+                const current = variantsById.get(update.id)
+                if (!current) return Promise.resolve({ error: { message: "Variante não encontrada" } })
+
+                const payload: any = { updated_at: nowIso }
+                if (update.price !== undefined) payload.price_adjustment = update.price
+                if (update.stock !== undefined) payload.stock_quantity = update.stock
+                if (update.active !== undefined) payload.is_active = update.active
+                if (update.image !== undefined) {
+                    payload.variant_options = { ...(current.variant_options || {}), image: update.image }
+                }
+                return supabase.from("product_variants").update(payload).eq("id", update.id).eq("product_id", current.product_id)
+            }))
+            const firstError = results.find((result: any) => result?.error)
+            if (firstError) return errorResponse(firstError.error?.message || "Falha ao atualizar variantes.")
+        }
 
         const firstProd = Array.isArray(variants[0]?.products) ? variants[0].products[0] : variants[0]?.products
         if (firstProd?.partner_id) {
@@ -2036,7 +2086,7 @@ export async function batchUpdateVariantsAction(updates: Array<{ id: string; pri
                         syncItemsStockToConnectedErps({
                             partnerId: firstProd.partner_id,
                             items: stockUpdates.map((u) => {
-                                const current = variants.find((v: any) => v.id === u.id)
+                                const current = variantsById.get(u.id)
                                 return {
                                     productId: current?.product_id || variants[0].product_id,
                                     variantId: u.id,

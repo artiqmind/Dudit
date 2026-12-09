@@ -704,48 +704,48 @@ export function ProductDetailsPageClient({
         if (!selectedAddress || !targetPartnerId) return
         let active = true
 
-        ;(async () => {
-            setDeliveryLoading(true)
-            setDeliveryError(null)
-            try {
-                const addressStr = buildAddressString(selectedAddress)
-                setCalculatedAddress(`${selectedAddress.city} - ${selectedAddress.state}`)
-                setShippingState("calculated")
-                setCep(selectedAddress.zip_code || "")
+            ; (async () => {
+                setDeliveryLoading(true)
+                setDeliveryError(null)
+                try {
+                    const addressStr = buildAddressString(selectedAddress)
+                    setCalculatedAddress(`${selectedAddress.city} - ${selectedAddress.state}`)
+                    setShippingState("calculated")
+                    setCep(selectedAddress.zip_code || "")
 
-                const destinationCoords = (selectedAddress?.latitude != null && selectedAddress?.longitude != null)
-                    ? { lat: Number(selectedAddress.latitude), lng: Number(selectedAddress.longitude) }
-                    : null
+                    const destinationCoords = (selectedAddress?.latitude != null && selectedAddress?.longitude != null)
+                        ? { lat: Number(selectedAddress.latitude), lng: Number(selectedAddress.longitude) }
+                        : null
 
-                const quote = await quoteDeliveryFeeAction({
-                    partnerId: targetPartnerId,
-                    storeId: partner.store_id || (product as any)?.store_id || (product as any)?.stores?.id || null,
-                    destinationAddress: addressStr,
-                    destinationCoords,
-                    orderSubtotal: pricing.total,
-                })
-                if (!active) return
-                if (quote.success) {
-                    setDeliveryFee(Number(quote.fee || 0))
-                    setDeliveryBreakdown((quote.breakdown as Record<string, any>) || null)
-                    setDeliveryError(null)
-                    setDeliveryOutsideRadius(false)
-                } else {
-                    setDeliveryFee(null)
-                    setDeliveryBreakdown(null)
-                    setDeliveryError(quote.error || "Não realizamos entrega para este endereço.")
-                    setDeliveryOutsideRadius(Boolean(quote.isOutsideRadius))
+                    const quote = await quoteDeliveryFeeAction({
+                        partnerId: targetPartnerId,
+                        storeId: partner.store_id || (product as any)?.store_id || (product as any)?.stores?.id || null,
+                        destinationAddress: addressStr,
+                        destinationCoords,
+                        orderSubtotal: pricing.total,
+                    })
+                    if (!active) return
+                    if (quote.success) {
+                        setDeliveryFee(Number(quote.fee || 0))
+                        setDeliveryBreakdown((quote.breakdown as Record<string, any>) || null)
+                        setDeliveryError(null)
+                        setDeliveryOutsideRadius(false)
+                    } else {
+                        setDeliveryFee(null)
+                        setDeliveryBreakdown(null)
+                        setDeliveryError(quote.error || "Não realizamos entrega para este endereço.")
+                        setDeliveryOutsideRadius(Boolean(quote.isOutsideRadius))
+                    }
+                } catch (err) {
+                    if (active) {
+                        setDeliveryError("Erro ao calcular a entrega.")
+                        setDeliveryFee(null)
+                        setCalculatedAddress(null)
+                    }
+                } finally {
+                    if (active) setDeliveryLoading(false)
                 }
-            } catch (err) {
-                if (active) {
-                    setDeliveryError("Erro ao calcular a entrega.")
-                    setDeliveryFee(null)
-                    setCalculatedAddress(null)
-                }
-            } finally {
-                if (active) setDeliveryLoading(false)
-            }
-        })()
+            })()
 
         return () => {
             active = false
@@ -1471,12 +1471,17 @@ export function ProductDetailsPageClient({
                         <>
                             <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading bg-gray-100 dark:bg-dark-border/50 px-2 py-0.5 rounded uppercase tracking-wider">
                                 {soldCount} {soldCount === 1 ? "vendido" : "vendidos"}
-                            </span><span className="text-brand-inactive-text dark:text-dark-body text-xs">|</span>
+                            </span>
+                            {product.product_type?.toLowerCase() === "digital" && (
+                                <span className="text-brand-inactive-text dark:text-dark-body text-xs">|</span>
+                            )}
                         </>
                     )}
-                    <span className="text-[13px] font-semibold text-brand-inactive-text dark:text-dark-body">
-                        {product.product_type?.toLowerCase() === "digital" ? "Produto Digital" : (product.product_type?.toLowerCase() === "service" || product.product_type?.toLowerCase() === "serviço" || product.product_type?.toLowerCase() === "servico") ? "Serviço" : "Produto Físico"}
-                    </span>
+                    {product.product_type?.toLowerCase() === "digital" && (
+                        <span className="text-[13px] font-semibold text-brand-inactive-text dark:text-dark-body">
+                            Produto Digital
+                        </span>
+                    )}
                 </div>
                 {reviews.length > 0 && (
                     <div className="flex items-center gap-1.5 cursor-pointer hover:opacity-80 transition-opacity"
@@ -1489,7 +1494,7 @@ export function ProductDetailsPageClient({
                 )}
             </div>
 
-            <h1 className="text-lg md:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
+            <h1 className="text-sm md:text-xl lg:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
                 {product.name}
             </h1>
 

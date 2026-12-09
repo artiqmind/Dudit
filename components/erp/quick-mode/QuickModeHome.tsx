@@ -33,6 +33,7 @@ import { ERPOnboardingWizard } from "@/components/erp/onboarding/ERPOnboardingWi
 import { StorePlaqueModal } from "@/components/erp/shared/StorePlaqueModal";
 import { usePermissions } from "@/lib/permission-context";
 import { ReferralHomeBanner } from "./ReferralHomeBanner";
+import { ShowcaseSuspendedBanner } from "./ShowcaseSuspendedBanner";
 import { ModeUpgradeModal, type UpgradeTargetMode } from "@/components/erp/quick-mode/ModeUpgradeModal";
 import { MessageSquare } from "lucide-react";
 
@@ -895,6 +896,9 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                         </div>
                     )}
                 </header>
+
+                {/* Aviso amigável de vitrine pausada (ex: SLA de devoluções vencido) */}
+                <ShowcaseSuspendedBanner />
 
                 {/* Banner Indique e Ganhe */}
                 <ReferralHomeBanner />

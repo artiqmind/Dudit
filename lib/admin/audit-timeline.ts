@@ -11,6 +11,8 @@ const ACTION_TITLES: Record<string, string> = {
     "partner.enable_erp": "Reativação de Acesso ao ERP",
     "partner.disable_showcase": "Desativação de Vitrine Online",
     "partner.enable_showcase": "Reativação de Vitrine Online",
+    "partner.auto_disable_showcase": "Pausa Automática de Vitrine (SLA de Devoluções)",
+    "partner.auto_enable_showcase": "Reativação Automática de Vitrine (SLA Regularizado)",
     "partner.disable_all_showcases": "Desativação de Vitrine Online (ERP Inteiro)",
     "partner.enable_all_showcases": "Reativação de Vitrine Online (ERP Inteiro)",
     "moderation.risk_score": "Ajuste de Score de Risco",

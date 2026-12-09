@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from "react"
-import { HeartIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ShieldIcon, InfoIcon, EditIcon, ClockIcon, EnergyIcon } from "@/lib/icons"
+import { HeartIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ShieldIcon, InfoIcon, EditIcon, ClockIcon, EnergyIcon, TagIcon } from "@/lib/icons"
 import Link from "next/link"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { useRouter } from "next/navigation"
@@ -21,7 +21,7 @@ import { calculateDistance, formatDistanceLabel, estimateAverageDeliveryTime, fo
 import { getEffectiveDeliveryRadiusLimit } from "@/lib/delivery/fee"
 import { trackEvent } from "@/lib/analytics"
 import Button from "../reusable/Button"
-import { FormSection } from "../reusable"
+import { Badge, FormSection } from "../reusable"
 
 const HOME_CATEGORIES = [
     { name: 'Decoração', image: '/images/Placeholder.png' },
@@ -829,6 +829,14 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
     const showShippingBadge =
         supportsNationalShipping &&
         (locationOnly || isBroadScope || (product as any)._proximityRing === "national_shipping")
+    const showDiscountBadge = !hidePromoBadge && showPrice && Boolean(pricing.badgeVariant)
+    const showBuyXPayYBadge = !hidePromoBadge && showPrice && Boolean(buyXPayYPromo)
+    const showAvailabilityBadge = itemType === "servico" && Boolean((product as any)._availability)
+    const hasTopBadges = showDiscountBadge || showBuyXPayYBadge || showAvailabilityBadge || showShippingBadge
+    const hasImageBadges = Boolean(
+        timeLeft ||
+        (badgeLabel && (badgeVariant === "green" || badgeVariant === "purple" || badgeVariant === "blue" || badgeVariant === "red"))
+    )
 
     return (
         <div className={`relative group/card h-full shrink-0 ${className}`}>
@@ -845,77 +853,92 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                         decoding={priority ? "sync" : "async"}
                         fetchPriority={priority ? "high" : "auto"}
                     />
-                    <div className="absolute top-2 left-2 z-10 flex gap-1.5 flex-wrap max-w-[80%]">
-                        {!hidePromoBadge && showPrice && pricing.badgeVariant && (
-                            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
-                                <span>{pricing.discountPercent}% OFF</span>
-                            </div>
-                        )}
-                        {!hidePromoBadge && showPrice && buyXPayYPromo && (
-                            <div className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-orange">
-                                <span>{buyXPayYPromo.label}</span>
-                            </div>
-                        )}
-                        {timeLeft && (
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#ffa503]`}>
-                                <EnergyIcon className="w-3 h-3 shrink-0" />
-                                {timeLeft}
-                            </div>
-                        )}
-                        {badgeLabel && badgeVariant === "green" && (
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-brand-dark`}>
-                                {badgeLabel}
-                            </div>
-                        )}
-                        {badgeLabel && badgeVariant === "purple" && (
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-purple-600`}>
-                                {badgeLabel}
-                            </div>
-                        )}
-                        {badgeLabel && badgeVariant === "blue" && (
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#2968c8]`}>
-                                {badgeLabel}
-                            </div>
-                        )}
-                        {badgeLabel && badgeVariant === "red" && (
-                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#e11d48]`}>
-                                <ClockIcon className="w-3 h-3 shrink-0" />
-                                {badgeLabel}
-                            </div>
-                        )}
-                    </div>
+                    {hasImageBadges && (
+                        <div className="absolute top-2 left-2 z-10 flex gap-1.5 flex-wrap max-w-[80%]">
+                            {timeLeft && (
+                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#ffa503]`}>
+                                    <EnergyIcon className="w-3 h-3 shrink-0" />
+                                    {timeLeft}
+                                </div>
+                            )}
+                            {badgeLabel && badgeVariant === "green" && (
+                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-brand-dark`}>
+                                    {badgeLabel}
+                                </div>
+                            )}
+                            {badgeLabel && badgeVariant === "purple" && (
+                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-purple-600`}>
+                                    {badgeLabel}
+                                </div>
+                            )}
+                            {badgeLabel && badgeVariant === "blue" && (
+                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#2968c8]`}>
+                                    {badgeLabel}
+                                </div>
+                            )}
+                            {badgeLabel && badgeVariant === "red" && (
+                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#e11d48]`}>
+                                    <ClockIcon className="w-3 h-3 shrink-0" />
+                                    {badgeLabel}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     {itemType !== "plano" && (
                         <CardFavoriteButton productId={product.id} itemType={itemType} partnerUserId={partnerUserId} />
                     )}
                 </div>
 
                 <div className="px-1">
-                    {/* Availability info for services - moved above title */}
-                    {itemType === "servico" && (product as any)._availability && (
-                        <div className="mb-2">
-                            <div
-                                className={`inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm ${(product as any)._availability.status === "available"
-                                        ? "bg-brand-green"
-                                        : (product as any)._availability.status === "closed"
-                                            ? "bg-brand-orange"
-                                            : "bg-brand-dark/80 dark:bg-dark-border"
-                                    }`}
-                            >
-                                <span className="truncate">
-                                    {(product as any)._availability.availableSlots?.length > 0
-                                        ? `${(product as any)._availability.label} · ${(product as any)._availability.availableSlots.slice(0, 2).join(", ")}`
-                                        : (product as any)._availability.label}
-                                </span>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Shipping info badge for distant/broad items that deliver to user's CEP */}
-                    {showShippingBadge && (
-                        <div className="mb-2">
-                            <div className="inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm bg-purple-600">
-                                <span className="truncate">Envia para todo o Brasil</span>
-                            </div>
+                    {/* Badges above title: promo, availability & shipping */}
+                    {hasTopBadges && (
+                        <div className="flex flex-wrap items-center gap-1 mb-1.5">
+                            {showDiscountBadge && (
+                                <Badge
+                                    variant="green"
+                                    icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
+                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
+                                >
+                                    {pricing.discountPercent}% OFF
+                                </Badge>
+                            )}
+                            {showBuyXPayYBadge && buyXPayYPromo && (
+                                <Badge
+                                    variant="orange"
+                                    icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
+                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
+                                >
+                                    {buyXPayYPromo.label}
+                                </Badge>
+                            )}
+                            {showAvailabilityBadge && (
+                                <Badge
+                                    variant={
+                                        (product as any)._availability.status === "available"
+                                            ? "green"
+                                            : (product as any)._availability.status === "closed"
+                                                ? "orange"
+                                                : "gray"
+                                    }
+                                    icon={null}
+                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight max-w-full"
+                                >
+                                    <span className="truncate">
+                                        {(product as any)._availability.availableSlots?.length > 0
+                                            ? `${(product as any)._availability.label} · ${(product as any)._availability.availableSlots.slice(0, 2).join(", ")}`
+                                            : (product as any)._availability.label}
+                                    </span>
+                                </Badge>
+                            )}
+                            {showShippingBadge && (
+                                <Badge
+                                    variant="purple"
+                                    icon={null}
+                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight whitespace-nowrap"
+                                >
+                                    Envio fácil
+                                </Badge>
+                            )}
                         </div>
                     )}
 
