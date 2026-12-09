@@ -247,7 +247,7 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
     }
 
     const renderBrandAvatar = (brand: (typeof AVAILABLE_BRANDS)[number]) => (
-        <div className="w-10 h-10 rounded-full bg-brand-gray dark:bg-dark-border/40 flex items-center justify-center border border-brand-border dark:border-dark-border overflow-hidden">
+        <div className="w-10 h-10 rounded-full bg-brand-gray dark:bg-dark-border/50 flex items-center justify-center border border-brand-border dark:border-dark-border overflow-hidden">
             <img
                 src={brand.image}
                 alt={brand.label}

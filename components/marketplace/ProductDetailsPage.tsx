@@ -704,7 +704,7 @@ export function ProductDetailsPageClient({
         if (!selectedAddress || !targetPartnerId) return
         let active = true
 
-        const timer = setTimeout(async () => {
+        ;(async () => {
             setDeliveryLoading(true)
             setDeliveryError(null)
             try {
@@ -745,11 +745,10 @@ export function ProductDetailsPageClient({
             } finally {
                 if (active) setDeliveryLoading(false)
             }
-        }, 300)
+        })()
 
         return () => {
             active = false
-            clearTimeout(timer)
         }
     }, [selectedAddress, partner.partner_id, partner.id, partner.store_id, product.store_id, pricing.total])
 

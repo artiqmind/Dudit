@@ -128,7 +128,7 @@ export default function ConfeitariasEAlimentacaoSegmentPage() {
                                     <ShoppingBagIcon size={12} className="text-brand-inactive-text" />
                                 </div>
                                 <div className="flex gap-3 mb-3">
-                                    <div className="w-12 h-12 bg-brand-gray dark:bg-dark-border/40 rounded-lg"></div>
+                                    <div className="w-12 h-12 bg-brand-gray dark:bg-dark-border/50 rounded-lg"></div>
                                     <div className="flex-1">
                                         <div className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Bolo de Pote</div>
                                         <div className="text-[12px] font-bold text-brand-green">R$ 15,00</div>
@@ -161,7 +161,7 @@ export default function ConfeitariasEAlimentacaoSegmentPage() {
                                         <span className="text-[10px] font-bold text-brand-green">Comissão Dudit</span>
                                         <span className="text-[10px] font-bold text-brand-green">0%</span>
                                     </div>
-                                    <div className="flex justify-between items-center bg-brand-gray dark:bg-dark-border/40 p-2 rounded">
+                                    <div className="flex justify-between items-center bg-brand-gray dark:bg-dark-border/50 p-2 rounded">
                                         <span className="text-[10px] text-brand-dark dark:text-dark-heading">Plano inicial</span>
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">R$ 0/mês</span>
                                     </div>
@@ -184,15 +184,15 @@ export default function ConfeitariasEAlimentacaoSegmentPage() {
                                     <MoneyIcon size={12} className="text-brand-inactive-text" />
                                 </div>
                                 <div className="space-y-1.5 mb-3">
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Bolo de Pote</span>
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">R$ 15,00</span>
                                     </div>
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Marmita Fitness</span>
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">R$ 22,00</span>
                                     </div>
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Salgado (6 un.)</span>
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">R$ 18,00</span>
                                     </div>

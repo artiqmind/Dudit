@@ -428,7 +428,7 @@ export function AdminRefundsPage() {
                                                                     href={`/ddt-admin/partners?view=${r.partner_id}`}
                                                                     className="flex items-center gap-3 group cursor-pointer"
                                                                 >
-                                                                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
+                                                                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
                                                                         {hq.logo_url ? (
                                                                             <img src={hq.logo_url} alt="" className="w-full h-full object-cover rounded-xl" />
                                                                         ) : (
@@ -525,7 +525,7 @@ export function AdminRefundsPage() {
                                             >
                                                 <div className="flex justify-between items-start gap-2">
                                                     <div className="flex items-center gap-3 min-w-0">
-                                                        <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
+                                                        <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
                                                             <StoreIcon className="w-5 h-5 text-brand-inactive-text" />
                                                         </div>
                                                         <div className="flex flex-col min-w-0">

@@ -308,7 +308,7 @@ export function AdminQuickModerationModal({
             >
                 <div className="space-y-4 pt-1">
                     {/* Resumo do Item */}
-                    <div className="p-3.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/40 flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/50 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-9 h-9 rounded-lg bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
                                 {item.type === "service" ? (
@@ -416,20 +416,18 @@ export function AdminQuickModerationModal({
                                         <div
                                             key={`${imgUrl}-${index}`}
                                             onClick={() => toggleImageSelection(imgUrl)}
-                                            className={`relative aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all duration-200 select-none group ${
-                                                isSelected
+                                            className={`relative aspect-square rounded-xl overflow-hidden border-2 cursor-pointer transition-all duration-200 select-none group ${isSelected
                                                     ? "border-brand-red ring-2 ring-brand-red/30 bg-brand-red/10"
                                                     : isAiFlagged
                                                         ? "border-amber-400 dark:border-amber-500 shadow-xs"
                                                         : "border-brand-border dark:border-dark-border hover:border-brand-dark/40"
-                                            }`}
+                                                }`}
                                         >
                                             <img
                                                 src={fullUrl}
                                                 alt={`Foto ${index + 1}`}
-                                                className={`w-full h-full object-cover transition-transform duration-200 ${
-                                                    isSelected ? "opacity-60 scale-95" : "group-hover:scale-105"
-                                                }`}
+                                                className={`w-full h-full object-cover transition-transform duration-200 ${isSelected ? "opacity-60 scale-95" : "group-hover:scale-105"
+                                                    }`}
                                                 loading="lazy"
                                             />
 

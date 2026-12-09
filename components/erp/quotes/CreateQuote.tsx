@@ -18,6 +18,7 @@ import { usePermissions } from "@/lib/permission-context";
 import { useSupabase } from "@/providers/supabase-provider";
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal";
 import { getNextPlanTarget, isPlanLimitReachedError } from "@/lib/subscription/limit-upgrade";
+import { getCreateQuoteBootstrapAction } from '@/app/actions/erp/order-bootstrap';
 import {
     createQuoteAction,
     getQuoteDetailsAction,
@@ -87,62 +88,105 @@ const CreateQuote = ({ partnerId, onBack, existingQuote, mode, onSaveOverride }:
         if (logo) {
             setPartnerImage(logo);
         }
-    }, [selectedStore?.logo_url, selectedStore?.image_url]);
-
-    useEffect(() => {
-        if (!partnerImage && partnerId) {
-            const fetchPartnerImage = async () => {
-                const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
-                const storeId = selectedStore?.id || existingQuote?.store_id;
-                const storeQuery = storeId
-                    ? supabase.from("stores").select("logo_url").eq("id", storeId).maybeSingle()
-                    : supabase.from("stores").select("logo_url").eq("partner_id", partnerId).limit(1).maybeSingle();
-                const { data } = await storeQuery;
-                const foundLogo = data?.logo_url;
-                if (foundLogo) setPartnerImage(foundLogo);
-            };
-            fetchPartnerImage();
+        if (selectedStore?.phone) {
+            setPartnerPhone(selectedStore.phone);
         }
-    }, [partnerImage, partnerId, selectedStore?.id, existingQuote?.store_id]);
+        const addrParts = [
+            selectedStore?.street ? `${selectedStore.street}${selectedStore.number ? `, ${selectedStore.number}` : ""}` : "",
+            selectedStore?.neighborhood || "",
+            selectedStore?.city && selectedStore?.state ? `${selectedStore.city} - ${selectedStore.state}` : (selectedStore?.city || ""),
+        ].filter(Boolean);
+        if (addrParts.length > 0) {
+            setPartnerAddress(addrParts.join(" - "));
+        }
+    }, [
+        selectedStore?.logo_url,
+        selectedStore?.image_url,
+        selectedStore?.phone,
+        selectedStore?.street,
+        selectedStore?.number,
+        selectedStore?.neighborhood,
+        selectedStore?.city,
+        selectedStore?.state,
+    ]);
+
+    // Only hit Supabase/Server Action if selectedStore from StoreProvider lacks logo, phone, or address
+    useEffect(() => {
+        if (!partnerId) return;
+        const storeId = selectedStore?.id || existingQuote?.store_id;
+        const hasLogo = Boolean(selectedStore?.logo_url || selectedStore?.image_url || partnerImage);
+        const hasPhone = Boolean(selectedStore?.phone);
+        const hasAddress = Boolean(selectedStore?.street || selectedStore?.city);
+        if (hasLogo && hasPhone && hasAddress) return;
+
+        let active = true;
+        (async () => {
+            const tasks: Promise<void>[] = [];
+            if (!hasAddress) {
+                tasks.push(
+                    getPartnerAddressAction(partnerId, storeId).then((res) => {
+                        if (active && res.success && res.data?.formatted) {
+                            setPartnerAddress(res.data.formatted);
+                        }
+                    }).catch(() => { }),
+                );
+            }
+            if (!hasLogo || !hasPhone) {
+                tasks.push(
+                    (async () => {
+                        const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
+                        const storeQuery = storeId
+                            ? supabase.from("stores").select("logo_url, phone").eq("id", storeId).maybeSingle()
+                            : supabase.from("stores").select("logo_url, phone").eq("partner_id", partnerId).limit(1).maybeSingle();
+                        const { data } = await storeQuery;
+                        if (!active || !data) return;
+                        if (!hasLogo && data.logo_url) setPartnerImage(data.logo_url);
+                        if (!hasPhone && data.phone) setPartnerPhone(data.phone);
+                    })().catch(() => { }),
+                );
+            }
+            await Promise.all(tasks);
+        })();
+        return () => { active = false; };
+    }, [
+        partnerId,
+        selectedStore?.id,
+        selectedStore?.logo_url,
+        selectedStore?.image_url,
+        selectedStore?.phone,
+        selectedStore?.street,
+        selectedStore?.city,
+        existingQuote?.store_id,
+    ]);
 
     const partnerAvatar = partnerImage ? getR2ImageUrl(partnerImage) : '';
-
-    // Fetch Partner Address and Phone
-    useEffect(() => {
-        const fetchAddress = async () => {
-            if (!partnerId) return;
-            const storeId = selectedStore?.id || existingQuote?.store_id;
-            const res = await getPartnerAddressAction(partnerId, storeId);
-            if (res.success && res.data?.formatted) {
-                setPartnerAddress(res.data.formatted);
-            }
-            // Also fetch phone from store
-            const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
-            const storeQuery = storeId
-                ? supabase.from("stores").select("phone").eq("id", storeId).maybeSingle()
-                : supabase.from("stores").select("phone").eq("partner_id", partnerId).limit(1).maybeSingle();
-            const { data: store } = await storeQuery;
-            if (store?.phone) setPartnerPhone(store.phone);
-        };
-        fetchAddress();
-    }, [partnerId, selectedStore?.id, existingQuote?.store_id]);
 
     // Salesperson State
     const [salespersonId, setSalespersonId] = useState<string>('');
     const [salespeople, setSalespeople] = useState<{ id: string; name: string }[]>([]);
     const [isSalespeopleLoaded, setIsSalespeopleLoaded] = useState(false);
 
-    // Fetch salespeople list on mount
+    // Batched mount bootstrap: salespeople + promotions (+ next quote number when creating/duplicating) in 1 Server Action
     useEffect(() => {
-        const fetchSalespeople = async () => {
-            const res = await getSalespeopleAction(partnerId);
-            if (res.success && res.sellers) {
-                setSalespeople(res.sellers);
-            }
+        if (!partnerId) return;
+        let active = true;
+        const includeNextNumber = mode === 'create' || mode === 'duplicate';
+        getCreateQuoteBootstrapAction(partnerId, {
+            storeId: selectedStore?.id || null,
+            includeNextNumber,
+        }).then((res) => {
+            if (!active) return;
+            setSalespeople(res.sellers);
             setIsSalespeopleLoaded(true);
-        };
-        fetchSalespeople();
-    }, [partnerId]);
+            setQuotePromotions(res.promotions);
+            if (includeNextNumber && res.nextQuoteNumber) {
+                setRealQuoteNumber(res.nextQuoteNumber);
+            }
+        }).catch(() => {
+            if (active) setIsSalespeopleLoaded(true);
+        });
+        return () => { active = false; };
+    }, [partnerId, selectedStore?.id, mode]);
 
     // Default salesperson to current user on creation
     useEffect(() => {
@@ -219,13 +263,6 @@ const CreateQuote = ({ partnerId, onBack, existingQuote, mode, onSaveOverride }:
 
     const [quotePromotions, setQuotePromotions] = useState<any[]>([])
 
-    useEffect(() => {
-        if (!partnerId) return
-        listActivePromotionsForMarketplaceAction(partnerId).then(res => {
-            if (Array.isArray(res)) setQuotePromotions(res)
-        }).catch(() => { })
-    }, [partnerId])
-
     // Pre-populate immediately from existingQuote (basic data from list) before background fetch
     const prePopulatedRef = useRef(false);
     useEffect(() => {
@@ -247,12 +284,7 @@ const CreateQuote = ({ partnerId, onBack, existingQuote, mode, onSaveOverride }:
     // 1. Fetch Full Quote Details if existingQuote is provided
     useEffect(() => {
         const fetchDetails = async () => {
-            if (mode === 'create' || mode === 'duplicate') {
-                const res = await getNextQuoteNumberAction(partnerId, selectedStore?.id);
-                if (res.success) setRealQuoteNumber(res.data);
-                if (mode === 'create') return;
-            }
-            if (!existingQuote?.id) return;
+            if (mode === 'create' || !existingQuote?.id) return;
 
             setIsLoadingDetails(true);
             try {

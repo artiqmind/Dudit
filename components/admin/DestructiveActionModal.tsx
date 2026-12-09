@@ -71,7 +71,7 @@ const DestructiveActionModal = ({
                         <h3 className="text-xs font-bold text-brand-inactive-text dark:text-dark-body uppercase tracking-wider mb-1.5">
                             Entidade Afetada
                         </h3>
-                        <div className="p-3 bg-brand-gray dark:bg-dark-border/40 rounded-xl border border-brand-border dark:border-dark-border font-mono text-sm text-brand-dark dark:text-dark-heading break-all">
+                        <div className="p-3 bg-brand-gray dark:bg-dark-border/50 rounded-xl border border-brand-border dark:border-dark-border font-mono text-sm text-brand-dark dark:text-dark-heading break-all">
                             {entityName}
                         </div>
                     </div>

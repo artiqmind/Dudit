@@ -147,23 +147,23 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
     useEffect(() => {
         const logo = selectedStore?.logo_url || selectedStore?.image_url;
         if (logo) setPartnerImage(logo);
-    }, [selectedStore?.logo_url, selectedStore?.image_url]);
-
-    useEffect(() => {
-        if (!partnerImage && partnerId) {
-            const fetchPartnerImage = async () => {
-                const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
-                const storeId = selectedStore?.id || quote?.store_id;
-                const storeQuery = storeId
-                    ? supabase.from("stores").select("logo_url").eq("id", storeId).maybeSingle()
-                    : supabase.from("stores").select("logo_url").eq("partner_id", partnerId).limit(1).maybeSingle();
-                const { data } = await storeQuery;
-                const foundLogo = data?.logo_url;
-                if (foundLogo) setPartnerImage(foundLogo);
-            };
-            fetchPartnerImage();
-        }
-    }, [partnerImage, partnerId, selectedStore?.id, quote?.store_id]);
+        if (selectedStore?.phone) setPartnerPhone(selectedStore.phone);
+        const addrParts = [
+            selectedStore?.street ? `${selectedStore.street}${selectedStore.number ? `, ${selectedStore.number}` : ""}` : "",
+            selectedStore?.neighborhood || "",
+            selectedStore?.city && selectedStore?.state ? `${selectedStore.city} - ${selectedStore.state}` : (selectedStore?.city || ""),
+        ].filter(Boolean);
+        if (addrParts.length > 0) setPartnerAddress(addrParts.join(" - "));
+    }, [
+        selectedStore?.logo_url,
+        selectedStore?.image_url,
+        selectedStore?.phone,
+        selectedStore?.street,
+        selectedStore?.number,
+        selectedStore?.neighborhood,
+        selectedStore?.city,
+        selectedStore?.state,
+    ]);
 
     const partnerAvatar = partnerImage ? getR2ImageUrl(partnerImage) : '';
 
@@ -182,24 +182,50 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
     const storeId = selectedStore?.id || quote?.store_id;
 
     useEffect(() => {
-        const fetchAddress = async () => {
-            if (!partnerId) return;
-            const res = await getPartnerAddressAction(partnerId, storeId);
-            if (res.success && res.data?.formatted) {
-                setPartnerAddress(res.data.formatted);
+        if (!partnerId) return;
+        const hasLogo = Boolean(selectedStore?.logo_url || selectedStore?.image_url || partnerImage);
+        const hasPhone = Boolean(selectedStore?.phone);
+        const hasAddress = Boolean(selectedStore?.street || selectedStore?.city);
+        if (hasLogo && hasPhone && hasAddress) return;
+
+        let active = true;
+        (async () => {
+            const tasks: Promise<void>[] = [];
+            if (!hasAddress) {
+                tasks.push(
+                    getPartnerAddressAction(partnerId, storeId).then((res) => {
+                        if (active && res.success && res.data?.formatted) {
+                            setPartnerAddress(res.data.formatted);
+                        }
+                    }).catch(() => { }),
+                );
             }
-            // Fetch phone separately
-            const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
-            const storeQuery = storeId
-                ? supabase.from("stores").select("phone").eq("id", storeId).maybeSingle()
-                : supabase.from("stores").select("phone").eq("partner_id", partnerId).limit(1).maybeSingle();
-            const { data: store } = await storeQuery;
-            if (store?.phone) {
-                setPartnerPhone(store.phone);
+            if (!hasLogo || !hasPhone) {
+                tasks.push(
+                    (async () => {
+                        const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
+                        const storeQuery = storeId
+                            ? supabase.from("stores").select("logo_url, phone").eq("id", storeId).maybeSingle()
+                            : supabase.from("stores").select("logo_url, phone").eq("partner_id", partnerId).limit(1).maybeSingle();
+                        const { data: store } = await storeQuery;
+                        if (!active || !store) return;
+                        if (!hasLogo && store.logo_url) setPartnerImage(store.logo_url);
+                        if (!hasPhone && store.phone) setPartnerPhone(store.phone);
+                    })().catch(() => { }),
+                );
             }
-        };
-        fetchAddress();
-    }, [partnerId, storeId]);
+            await Promise.all(tasks);
+        })();
+        return () => { active = false; };
+    }, [
+        partnerId,
+        storeId,
+        selectedStore?.logo_url,
+        selectedStore?.image_url,
+        selectedStore?.phone,
+        selectedStore?.street,
+        selectedStore?.city,
+    ]);
 
     const [activeTab, setActiveTab] = useState('Dados Gerais');
     const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);

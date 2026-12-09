@@ -38,13 +38,13 @@ export const TagsListItem: React.FC<TagsListItemProps> = ({
                     {previewTags.map((tag: string, i: number) => (
                         <span
                             key={`${tag}-${i}`}
-                            className="inline-flex h-6 max-w-[96px] items-center rounded-full bg-brand-gray dark:bg-dark-border/40 px-2.5 text-[11px] font-medium text-brand-dark dark:text-dark-heading"
+                            className="inline-flex h-6 max-w-[96px] items-center rounded-full bg-brand-gray dark:bg-dark-border/50 px-2.5 text-[11px] font-medium text-brand-dark dark:text-dark-heading"
                         >
                             <span className="truncate">{tag}</span>
                         </span>
                     ))}
                     {remaining > 0 && (
-                        <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-brand-gray dark:bg-dark-border/40 px-2 text-[11px] font-medium text-brand-inactive-text dark:text-dark-body whitespace-nowrap">
+                        <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-brand-gray dark:bg-dark-border/50 px-2 text-[11px] font-medium text-brand-inactive-text dark:text-dark-body whitespace-nowrap">
                             +{remaining}
                         </span>
                     )}

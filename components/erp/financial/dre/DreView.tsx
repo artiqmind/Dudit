@@ -329,7 +329,7 @@ export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps)
                     </p>
                   </div>
 
-                  <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body bg-brand-gray dark:bg-dark-border/40 px-3 py-1.5 rounded-full border border-brand-border dark:border-dark-border">
+                  <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 px-3 py-1.5 rounded-full border border-brand-border dark:border-dark-border">
                     Base 100% (Rec. Bruta): {formatCurrency(kpis?.grossRevenue || 0)}
                   </span>
                 </div>
@@ -337,7 +337,7 @@ export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps)
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="bg-brand-gray dark:bg-dark-border/40 border-b border-brand-border dark:border-dark-border text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                      <tr className="bg-brand-gray dark:bg-dark-border/50 border-b border-brand-border dark:border-dark-border text-xs font-semibold text-brand-dark dark:text-dark-heading">
                         <th className="py-3 px-4 w-1/2">Estrutura Contábil / Descrição da Conta</th>
                         <th className="py-3 px-4 text-right">Período Atual (R$)</th>
                         <th className="py-3 px-4 text-right">AV (%)</th>
@@ -519,7 +519,7 @@ function BreakdownBar({
           {formatCurrency(amount)} ({safePercent}%)
         </span>
       </div>
-      <div className="w-full bg-brand-gray dark:bg-dark-border/40 rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-brand-gray dark:bg-dark-border/50 rounded-full h-2 overflow-hidden">
         <div className={`h-2 rounded-full ${barColor}`} style={{ width: `${safePercent}%` }} />
       </div>
     </div>

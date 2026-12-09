@@ -64,7 +64,7 @@ export function SummaryCards({ metrics, variant = "grid", showTrend = true }: { 
             <div key={i} className="p-6 flex flex-col justify-between">
               <div className="flex justify-between items-start mb-4">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                     <CardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                   </div>
                   <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">{metric.title}</span>
@@ -101,7 +101,7 @@ export function SummaryCards({ metrics, variant = "grid", showTrend = true }: { 
           <div key={i} className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col justify-between">
             <div className="flex justify-between items-start mb-4">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                   <CardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                 </div>
                 <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">{metric.title}</span>
@@ -173,7 +173,7 @@ export function Cashflow({ revenueData, totalRevenue, compareLabel }: { revenueD
   return (
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1">
       <div className="flex items-center space-x-3 mb-6">
-        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
           <MoneyIcon size={18} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Receita Total</h3>
@@ -279,7 +279,7 @@ export function NeedsAttention({ alerts }: { alerts: any[] }) {
     return (
       <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1 flex flex-col justify-center min-h-[340px]">
         <div className="flex items-center space-x-3 mb-6">
-          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
             <AlertCircleIcon size={18} className="text-brand-dark dark:text-dark-heading" />
           </div>
           <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Precisa de Atenção</h3>
@@ -297,7 +297,7 @@ export function NeedsAttention({ alerts }: { alerts: any[] }) {
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1 min-h-[340px] h-full flex flex-col">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
             <AlertCircleIcon size={18} className="text-brand-dark dark:text-dark-heading" />
           </div>
           <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">
@@ -333,7 +333,7 @@ export function NeedsAttention({ alerts }: { alerts: any[] }) {
                 >
                   <td className="pl-2 align-top pt-3">
                     <div className="flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                      <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                         <Icon size={18} className="text-brand-dark dark:text-dark-heading" />
                       </div>
                       <div>

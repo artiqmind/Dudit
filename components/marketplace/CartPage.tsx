@@ -821,6 +821,8 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         }
         const addressStr = `${selectedAddress.street}, ${selectedAddress.number}${selectedAddress.complement ? `, ${selectedAddress.complement}` : ""} - ${selectedAddress.neighborhood}, ${selectedAddress.city} - ${selectedAddress.state}, ${selectedAddress.zip_code}`
 
+        const isInitialQuote = Object.keys(deliveryQuoteSeqRef.current).length === 0
+        const debounceMs = isInitialQuote ? 0 : 150
         const timer = setTimeout(() => {
             Object.entries(itemsByPartner).forEach(([storeKey, data]: [string, any]) => {
                 const partnerItemsTotal = getPartnerSelectedTotal(data.items, storeKey)
@@ -1048,7 +1050,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                     }))
                 })
             })
-        }, 300)
+        }, debounceMs)
 
         return () => clearTimeout(timer)
     }, [selectedAddress, optimisticItems, itemsByPartner])

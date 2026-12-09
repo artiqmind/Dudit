@@ -259,28 +259,26 @@ export default function DriverLocationBeacon({ isOnline, className = "" }: Drive
                     ? "Localização atualizada. Clique para atualizar novamente (intervalo mínimo de 5 min)."
                     : state.error || "Usando endereço de cadastro. Clique para atualizar pelo GPS."
             }
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
-                isLive
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${isLive
                     ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 hover:opacity-90"
                     : isDenied
-                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 hover:opacity-90"
-                    : "border-brand-border bg-brand-gray text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/40 dark:text-dark-body hover:opacity-90"
-            } ${className}`}
+                        ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 hover:opacity-90"
+                        : "border-brand-border bg-brand-gray text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/50 dark:text-dark-body hover:opacity-90"
+                } ${className}`}
         >
             <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                    isLive ? "bg-emerald-500" : isDenied ? "bg-orange-500" : "bg-gray-400"
-                }`}
+                className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-emerald-500" : isDenied ? "bg-orange-500" : "bg-gray-400"
+                    }`}
             />
             <MapPinIcon size={12} />
             <span className="hidden sm:inline">
                 {isCapturing
                     ? "Atualizando..."
                     : isLive
-                    ? "GPS ativo"
-                    : isDenied
-                    ? "GPS negado (endereço)"
-                    : "Posição por endereço"}
+                        ? "GPS ativo"
+                        : isDenied
+                            ? "GPS negado (endereço)"
+                            : "Posição por endereço"}
             </span>
         </button>
     )

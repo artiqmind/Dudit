@@ -568,7 +568,7 @@ export default function VideoFormPage({ video, onSave, onBack, onEdit, onDelete,
                                                                                 className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border object-cover shrink-0"
                                                                             />
                                                                         ) : (
-                                                                            <div className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/40 shrink-0 flex items-center justify-center text-xs font-bold text-brand-inactive-text">
+                                                                            <div className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 shrink-0 flex items-center justify-center text-xs font-bold text-brand-inactive-text">
                                                                                 IMG
                                                                             </div>
                                                                         )}
@@ -609,7 +609,7 @@ export default function VideoFormPage({ video, onSave, onBack, onEdit, onDelete,
                                                                                 className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border object-cover shrink-0"
                                                                             />
                                                                         ) : (
-                                                                            <div className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/40 shrink-0 flex items-center justify-center text-xs font-bold text-brand-inactive-text">
+                                                                            <div className="w-11 h-11 rounded-full border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 shrink-0 flex items-center justify-center text-xs font-bold text-brand-inactive-text">
                                                                                 IMG
                                                                             </div>
                                                                         )}

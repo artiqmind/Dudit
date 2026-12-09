@@ -41,9 +41,15 @@ export default async function AdminIndicacoesPage() {
                   stats: {
                       totalReferrers: 0,
                       totalReferrals: 0,
+                      totalAvailablePendingAmount: 0,
+                      totalMaturingPendingAmount: 0,
                       totalPendingAmount: 0,
                       totalPaidAmount: 0,
                       pendingCommissionsCount: 0,
+                      flaggedCount: 0,
+                      minPayoutAmount: 25,
+                      payoutDayOfMonth: 10,
+                      nextPayoutDate: new Date().toISOString(),
                   },
                   referrers: [],
               }

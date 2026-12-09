@@ -42,7 +42,7 @@ export function UserGrowthTab({ data }: UserGrowthTabProps) {
             trend: `${totalUsers > 0 ? ((newSignups / totalUsers) * 100).toFixed(1) : 0}% novos`,
             subtext: "Perfis cadastrados na plataforma",
             icon: Users,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -51,7 +51,7 @@ export function UserGrowthTab({ data }: UserGrowthTabProps) {
             trend: `${newSignupsChange >= 0 ? "+" : ""}${newSignupsChange}% vs anterior`,
             subtext: "Contas criadas no período selecionado",
             icon: TrendingUpIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -60,7 +60,7 @@ export function UserGrowthTab({ data }: UserGrowthTabProps) {
             trend: `${totalUsers > 0 ? ((activeUsers / totalUsers) * 100).toFixed(1) : 0}% da base`,
             subtext: "Interagiram com lojas, pedidos ou perfil",
             icon: UserIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -69,7 +69,7 @@ export function UserGrowthTab({ data }: UserGrowthTabProps) {
             trend: `${retentionRate}%`,
             subtext: `${retainedUsers.toLocaleString("pt-BR")} usuários recorrentes`,
             icon: RepeatIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
     ]

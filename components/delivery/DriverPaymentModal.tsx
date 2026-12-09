@@ -947,7 +947,7 @@ export default function DriverPaymentModal({
                               />
                             )}
 
-                            <div className="p-4 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center">
+                            <div className="p-4 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center">
                               <span className="text-xs text-brand-inactive-text dark:text-dark-body block">Valor a receber</span>
                               <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block mt-0.5">
                                 {formatCurrency(totalRemaining)}
@@ -970,7 +970,7 @@ export default function DriverPaymentModal({
                                     key={amt}
                                     type="button"
                                     onClick={() => handleQuickBill(amt)}
-                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 dark:bg-dark-border/40 hover:bg-gray-200 dark:hover:bg-dark-border/70 text-brand-dark dark:text-dark-heading transition-colors"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 dark:bg-dark-border/50 hover:bg-gray-200 dark:hover:bg-dark-border/70 text-brand-dark dark:text-dark-heading transition-colors"
                                   >
                                     + R$ {amt}
                                   </button>
@@ -1031,7 +1031,7 @@ export default function DriverPaymentModal({
                               </div>
                             </div>
 
-                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center my-1">
+                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center my-1">
                               <span className="text-xs text-brand-inactive-text dark:text-dark-body block mb-1">Valor a cobrar na maquininha</span>
                               <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block">
                                 {formatCurrency(totalRemaining)}
@@ -1078,7 +1078,7 @@ export default function DriverPaymentModal({
                               </div>
                             </div>
 
-                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center my-1">
+                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center my-1">
                               <span className="text-xs text-brand-inactive-text dark:text-dark-body block mb-1">Valor a cobrar na maquininha</span>
                               <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block">
                                 {formatCurrency(totalRemaining)}
@@ -1130,7 +1130,7 @@ export default function DriverPaymentModal({
                               </div>
                             </div>
 
-                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center my-1">
+                            <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center my-1">
                               <span className="text-xs text-brand-inactive-text dark:text-dark-body block mb-1">Valor a passar na maquininha</span>
                               <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block">
                                 {formatCurrency(totalRemaining)}
@@ -1178,7 +1178,7 @@ export default function DriverPaymentModal({
                                 </div>
                               ))}
                             </div>
-                            <div className="p-3 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center mt-1">
+                            <div className="p-3 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center mt-1">
                               <span className="text-xs text-brand-inactive-text block">Saldo restante a receber</span>
                               <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">
                                 {formatCurrency(totalRemaining)}
@@ -1219,7 +1219,7 @@ export default function DriverPaymentModal({
                                 </button>
                               ))}
                             </div>
-                            <div className="p-3 rounded-xl bg-brand-gray dark:bg-dark-border/40 text-center">
+                            <div className="p-3 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center">
                               <span className="text-xs text-brand-inactive-text block">Valor a confirmar</span>
                               <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">
                                 {formatCurrency(totalRemaining)}

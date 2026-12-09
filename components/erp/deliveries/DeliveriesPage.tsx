@@ -1347,7 +1347,7 @@ export default function DeliveriesPage({
                                         className="rounded-2xl border border-brand-border dark:border-dark-border p-4 bg-white dark:bg-dark-surface shadow-xs flex flex-col justify-between hover:border-brand-primary/40 transition-all duration-200"
                                     >
                                         <div>
-                                            <div className="w-full h-[84px] bg-brand-gray dark:bg-dark-border/40 rounded-xl relative overflow-hidden mb-3.5 flex items-center justify-center group">
+                                            <div className="w-full h-[84px] bg-brand-gray dark:bg-dark-border/50 rounded-xl relative overflow-hidden mb-3.5 flex items-center justify-center group">
                                                 <img
                                                     src="/images/MapLarge.png"
                                                     className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-300"

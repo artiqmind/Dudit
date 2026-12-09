@@ -169,7 +169,7 @@ export default function LojasDeRoupasSegmentPage() {
                         mockup: (
                             <div className="bg-white dark:bg-dark-surface rounded-xl p-5 border border-gray-100 dark:border-dark-border shadow-sm space-y-2 text-center">
                                 <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading block">Moda Exemplo</span>
-                                <div className="bg-gray-100 dark:bg-dark-border/40 p-2 rounded flex justify-center items-center">
+                                <div className="bg-gray-100 dark:bg-dark-border/50 p-2 rounded flex justify-center items-center">
                                     <Barcode className="w-28 h-8 text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <span className="text-xs font-extrabold text-brand-dark dark:text-dark-heading block">R$ 89,90</span>

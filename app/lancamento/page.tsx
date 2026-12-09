@@ -382,7 +382,7 @@ const ComoAjudaPorNegocio = () => {
                         viewport={{ once: true }}
                         transition={{ duration: 0.5 }}
                     >
-                        <div className="bg-[#eaf7f0] dark:bg-dark-border/40 rounded-3xl p-6 md:p-10">
+                        <div className="bg-[#eaf7f0] dark:bg-dark-border/50 rounded-3xl p-6 md:p-10">
                             <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl">
                                 <img
                                     src="/images/mascots/MaisUmaVitrine.png"
@@ -416,9 +416,8 @@ const ComoAjudaPorNegocio = () => {
                                 return (
                                     <div
                                         key={item.num}
-                                        className={`border-t border-gray-200 dark:border-dark-border ${
-                                            idx === items.length - 1 ? "border-b" : ""
-                                        }`}
+                                        className={`border-t border-gray-200 dark:border-dark-border ${idx === items.length - 1 ? "border-b" : ""
+                                            }`}
                                     >
                                         <button
                                             type="button"
@@ -434,16 +433,14 @@ const ComoAjudaPorNegocio = () => {
                                                 {item.title}
                                             </span>
                                             <ChevronDownIcon
-                                                className={`w-5 h-5 text-brand-inactive-text transition-transform duration-300 shrink-0 ${
-                                                    isOpen ? "rotate-180" : ""
-                                                }`}
+                                                className={`w-5 h-5 text-brand-inactive-text transition-transform duration-300 shrink-0 ${isOpen ? "rotate-180" : ""
+                                                    }`}
                                             />
                                         </button>
                                         <div
                                             id={`lancamento-niche-panel-${idx}`}
-                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-                                                isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                            }`}
+                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                                                }`}
                                         >
                                             <div className="overflow-hidden">
                                                 <div className="pb-5 pl-12 pr-8 space-y-2">
@@ -625,13 +622,12 @@ const PlanosLancamento = () => {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: index * 0.1 }}
-                            className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-all duration-300 ${
-                                plan.isDark
+                            className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-all duration-300 ${plan.isDark
                                     ? "bg-brand-dark border-brand-dark md:-translate-y-4 shadow-xl"
                                     : plan.popular
-                                      ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg"
-                                      : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30"
-                            }`}
+                                        ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg"
+                                        : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30"
+                                }`}
                         >
                             {plan.popular && (
                                 <div className="absolute top-6 -right-12 bg-brand-green text-white text-xs font-bold py-1 w-40 text-center transform rotate-45">
@@ -641,11 +637,10 @@ const PlanosLancamento = () => {
 
                             <div className="mb-8">
                                 <h3
-                                    className={`text-xl font-bold mb-1 ${
-                                        plan.isDark
+                                    className={`text-xl font-bold mb-1 ${plan.isDark
                                             ? "text-white"
                                             : "text-brand-dark dark:text-dark-heading"
-                                    }`}
+                                        }`}
                                 >
                                     {plan.name}
                                 </h3>
@@ -654,29 +649,26 @@ const PlanosLancamento = () => {
                                 </p>
                                 <div className="flex items-baseline gap-1">
                                     <span
-                                        className={`text-sm ${
-                                            plan.isDark
+                                        className={`text-sm ${plan.isDark
                                                 ? "text-brand-inactive-text/80"
                                                 : "text-gray-300"
-                                        }`}
+                                            }`}
                                     >
                                         R$
                                     </span>
                                     <span
-                                        className={`text-5xl font-bold ${
-                                            plan.isDark
+                                        className={`text-5xl font-bold ${plan.isDark
                                                 ? "text-white"
                                                 : "text-brand-dark dark:text-dark-heading"
-                                        }`}
+                                            }`}
                                     >
                                         {plan.price}
                                     </span>
                                     <span
-                                        className={`text-sm ${
-                                            plan.isDark
+                                        className={`text-sm ${plan.isDark
                                                 ? "text-brand-inactive-text/80"
                                                 : "text-gray-300"
-                                        }`}
+                                            }`}
                                     >
                                         /mês
                                     </span>
@@ -713,11 +705,10 @@ const PlanosLancamento = () => {
                             <Button
                                 asChild
                                 variant={plan.isDark ? "default" : "outline"}
-                                className={`w-full mt-10 h-11 ${
-                                    plan.isDark
+                                className={`w-full mt-10 h-11 ${plan.isDark
                                         ? "bg-brand-green text-white hover:bg-brand-green/90 border-0"
                                         : ""
-                                }`}
+                                    }`}
                             >
                                 <Link
                                     href={`/auth/login?mode=partner&plan=${plan.slug}`}
@@ -735,9 +726,8 @@ const PlanosLancamento = () => {
                                 </Link>
                             </Button>
                             <p
-                                className={`text-[11px] text-center mt-3 ${
-                                    plan.isDark ? "text-gray-400" : "text-brand-inactive-text"
-                                }`}
+                                className={`text-[11px] text-center mt-3 ${plan.isDark ? "text-gray-400" : "text-brand-inactive-text"
+                                    }`}
                             >
                                 Sem fidelidade · Cancele quando quiser
                             </p>

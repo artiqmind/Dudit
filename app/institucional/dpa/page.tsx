@@ -33,7 +33,7 @@ export default function DpaPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6 }}
                         >
-                            <div className="inline-flex items-center gap-2 border border-brand-border rounded-full px-4 py-1.5 text-xs text-brand-dark dark:text-dark-heading mb-8 bg-brand-gray dark:bg-dark-border/40 tracking-wider font-bold uppercase">
+                            <div className="inline-flex items-center gap-2 border border-brand-border rounded-full px-4 py-1.5 text-xs text-brand-dark dark:text-dark-heading mb-8 bg-brand-gray dark:bg-dark-border/50 tracking-wider font-bold uppercase">
                                 Documentos Legais — ERP
                             </div>
                             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-brand-dark dark:text-dark-heading mb-6">
@@ -48,7 +48,7 @@ export default function DpaPage() {
 
                 <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                     <div className="prose prose-lg max-w-none text-brand-dark dark:text-dark-heading leading-relaxed space-y-12">
-                        <p className="font-medium text-xl border-l-4 border-brand-green pl-6 py-2 bg-brand-gray dark:bg-dark-border/40 rounded-r-xl">
+                        <p className="font-medium text-xl border-l-4 border-brand-green pl-6 py-2 bg-brand-gray dark:bg-dark-border/50 rounded-r-xl">
                             Este Acordo de Tratamento de Dados Pessoais (&quot;DPA&quot; ou &quot;Acordo&quot;) integra e complementa os{" "}
                             <Link href="/institucional/termos" className="text-brand-dark dark:text-dark-heading font-bold underline">Termos de Uso</Link>{" "}
                             e a{" "}
@@ -56,7 +56,7 @@ export default function DpaPage() {
                             da DUDIT, disciplinando as regras e salvaguardas aplicáveis ao tratamento de dados pessoais no âmbito dos módulos de gestão empresarial (ERP) disponibilizados aos Parceiros.
                         </p>
 
-                        <div className="bg-brand-gray dark:bg-dark-border/40 p-8 rounded-2xl border border-brand-border shadow-sm">
+                        <div className="bg-brand-gray dark:bg-dark-border/50 p-8 rounded-2xl border border-brand-border shadow-sm">
                             <h3 className="text-brand-dark dark:text-dark-heading text-lg font-bold mb-4 uppercase tracking-wide">Qualificação das Partes</h3>
                             <div className="space-y-4 text-brand-inactive-text">
                                 <div>
@@ -165,7 +165,7 @@ export default function DpaPage() {
                                 <li><strong>Sanitização de Registros Técnicos:</strong> Rotinas de mascaramento preventivo em código para substituição de dados confidenciais (senhas, tokens, chaves e dados bancários) pelo marcador <code>[REDACTED]</code> nos logs tratados pela aplicação;</li>
                                 <li><strong>Proteção de Borda e Perímetro:</strong> Uso de rede de distribuição de conteúdo (CDN) e proteção contra ataques DDoS via Cloudflare, com desafios anti-bot no frontend por meio do Cloudflare Turnstile.</li>
                             </ul>
-                            <div className="bg-brand-gray dark:bg-dark-border/40 p-6 rounded-xl border border-brand-border">
+                            <div className="bg-brand-gray dark:bg-dark-border/50 p-6 rounded-xl border border-brand-border">
                                 <p className="text-sm text-brand-dark dark:text-dark-heading font-medium mb-0 leading-relaxed">
                                     <strong>4.3. Regime de Responsabilidade da DUDIT:</strong> Sem prejuízo das salvaguardas técnicas adotadas, a responsabilidade civil da DUDIT e as hipóteses de reparação por eventuais danos causados a titulares de dados ou terceiros em decorrência do tratamento observarão estritamente o regime legal estabelecido na LGPD, em especial o art. 42 e seus parágrafos, bem como as causas de exclusão de responsabilidade previstas no art. 43 da referida Lei, não se limitando esta responsabilidade à comprovação exclusiva de culpa caso configurada a responsabilidade legal objetiva ou solidária nos termos da legislação aplicável.
                                 </p>
@@ -193,7 +193,7 @@ export default function DpaPage() {
 
                             <div className="overflow-x-auto my-6 border border-brand-border rounded-xl">
                                 <table className="w-full text-left text-sm border-collapse">
-                                    <thead className="bg-brand-gray dark:bg-dark-border/40 border-b border-brand-border">
+                                    <thead className="bg-brand-gray dark:bg-dark-border/50 border-b border-brand-border">
                                         <tr>
                                             <th className="p-3 font-semibold text-brand-dark dark:text-dark-heading">Fornecedor</th>
                                             <th className="p-3 font-semibold text-brand-dark dark:text-dark-heading">Função / Escopo</th>
@@ -352,7 +352,7 @@ export default function DpaPage() {
                             <p>
                                 <strong>10.2. Auditorias e Verificações:</strong> A verificação de conformidade da DUDIT poderá ser realizada mediante o fornecimento de declarações técnicas, relatórios de segurança e respostas a questionários de privacidade razoáveis. Caso auditoria adicional seja expressamente exigida por autoridade competente ou legalmente cabível, as Partes acordarão previamente cronograma, escopo e salvaguardas de confidencialidade, de modo a preservar a segurança e o sigilo de dados de outros clientes e parceiros da plataforma.
                             </p>
-                            <div className="bg-brand-gray dark:bg-dark-border/40 p-6 rounded-xl border border-brand-border">
+                            <div className="bg-brand-gray dark:bg-dark-border/50 p-6 rounded-xl border border-brand-border">
                                 <p className="text-sm text-brand-dark dark:text-dark-heading font-medium mb-0 leading-relaxed">
                                     <strong>10.3. Poderes de Fiscalização da ANPD:</strong> Nenhuma disposição deste Acordo restringe, limita ou prejudica os poderes legais de fiscalização, requisição de informações, auditoria, monitoramento e aplicação de sanções administrativas atribuídos à Autoridade Nacional de Proteção de Dados (ANPD) nos termos da LGPD e de suas regulamentações, comprometendo-se as Partes a cumprir prontamente as determinações e solicitações expedidas pela autoridade.
                                 </p>
@@ -442,7 +442,7 @@ export default function DpaPage() {
 
                             <div className="overflow-x-auto my-6 border border-brand-border rounded-xl">
                                 <table className="w-full text-left text-sm border-collapse">
-                                    <thead className="bg-brand-gray dark:bg-dark-border/40 border-b border-brand-border">
+                                    <thead className="bg-brand-gray dark:bg-dark-border/50 border-b border-brand-border">
                                         <tr>
                                             <th className="p-3 font-semibold text-brand-dark dark:text-dark-heading w-1/4">Parâmetro</th>
                                             <th className="p-3 font-semibold text-brand-dark dark:text-dark-heading">Detalhamento Técnico e Operacional</th>

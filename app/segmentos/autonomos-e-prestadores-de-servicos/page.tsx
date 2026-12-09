@@ -153,11 +153,11 @@ export default function AutonomosEPrestadoresSegmentPage() {
                                     </div>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Pintura residencial</span>
                                         <span className="text-[9px] font-bold text-brand-green">A partir de R$ 800</span>
                                     </div>
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Pequenos reparos</span>
                                         <span className="text-[9px] font-bold text-brand-green">Sob orçamento</span>
                                     </div>
@@ -180,9 +180,9 @@ export default function AutonomosEPrestadoresSegmentPage() {
                                     <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Proposta Comercial</span>
                                 </div>
                                 <div className="space-y-1 mb-3">
-                                    <div className="h-1.5 w-full bg-brand-gray dark:bg-dark-border/40 rounded-full"></div>
-                                    <div className="h-1.5 w-3/4 bg-brand-gray dark:bg-dark-border/40 rounded-full"></div>
-                                    <div className="h-1.5 w-1/2 bg-brand-gray dark:bg-dark-border/40 rounded-full"></div>
+                                    <div className="h-1.5 w-full bg-brand-gray dark:bg-dark-border/50 rounded-full"></div>
+                                    <div className="h-1.5 w-3/4 bg-brand-gray dark:bg-dark-border/50 rounded-full"></div>
+                                    <div className="h-1.5 w-1/2 bg-brand-gray dark:bg-dark-border/50 rounded-full"></div>
                                 </div>
                                 <div className="bg-brand-green text-white text-[9px] font-bold py-1.5 rounded text-center">
                                     Enviar por WhatsApp
@@ -209,7 +209,7 @@ export default function AutonomosEPrestadoresSegmentPage() {
                                             <div className="text-[8px] text-gray-500 dark:text-dark-body">Cliente: Mariana</div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-3 bg-brand-gray dark:bg-dark-border/40 p-2 rounded-lg border border-brand-border">
+                                    <div className="flex items-center gap-3 bg-brand-gray dark:bg-dark-border/50 p-2 rounded-lg border border-brand-border">
                                         <div className="text-[10px] font-bold text-brand-inactive-text">14:00</div>
                                         <div className="flex-1">
                                             <div className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Reparo hidráulico</div>

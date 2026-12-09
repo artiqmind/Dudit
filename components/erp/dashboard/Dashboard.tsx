@@ -97,7 +97,7 @@ function CardHeader({
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
       <div className="flex items-center space-x-3">
         {Icon && (
-          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
             <Icon size={18} className="text-brand-dark dark:text-dark-heading" />
           </div>
         )}
@@ -164,9 +164,9 @@ export async function Dashboard({
     : metricsData.metrics.map((m) => ({ ...m, trend: "" }))
   let revenueData = showComparison
     ? revenueChartData.revenue.map((point: any, i: number) => ({
-        ...point,
-        secondary: compareRevenueData?.revenue[i]?.value || 0,
-      }))
+      ...point,
+      secondary: compareRevenueData?.revenue[i]?.value || 0,
+    }))
     : revenueChartData.revenue.map(({ secondary: _secondary, ...point }: any) => point)
   let compareLabel: string | undefined
 

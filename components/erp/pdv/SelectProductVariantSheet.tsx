@@ -555,7 +555,7 @@ export default function SelectProductVariantSheet({ isOpen, product, initialSele
             {/* Product Summary Header Card */}
             <div className="border-b border-brand-border px-6 py-4 dark:border-dark-border bg-gray-50/50 dark:bg-dark-border/10 shrink-0">
                 <div className="flex items-center gap-3">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/40">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/50">
                         <img
                             src={getPrimaryProductDisplayImage(activeProduct, "thumbnail")}
                             alt={activeProduct.name}
@@ -692,7 +692,7 @@ export default function SelectProductVariantSheet({ isOpen, product, initialSele
                                             key={variant.id}
                                             className={`group flex items-center gap-4 border-b border-brand-border p-3.5 last:border-0 dark:border-dark-border transition-colors ${isSelected ? "bg-brand-primary/5 dark:bg-brand-primary/10" : "hover:bg-gray-50 dark:hover:bg-dark-border/40"}`}
                                         >
-                                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/40">
+                                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/50">
                                                 <img
                                                     src={getR2ImageUrl(variantImage, "thumbnail") || PLACEHOLDER_IMAGE}
                                                     alt={variant.name}
@@ -902,13 +902,12 @@ export default function SelectProductVariantSheet({ isOpen, product, initialSele
                     onClick={onClose}
                 >
                     <div
-                        className={`fixed right-4 top-4 bottom-4 w-[450px] overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-300 dark:bg-dark-surface ${
-                            isOpen
+                        className={`fixed right-4 top-4 bottom-4 w-[450px] overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-300 dark:bg-dark-surface ${isOpen
                                 ? isFilterOpen
                                     ? "-translate-x-10 scale-[0.97] opacity-70"
                                     : "translate-x-0 opacity-100"
                                 : "translate-x-[120%] opacity-100"
-                        }`}
+                            }`}
                         onClick={(e) => e.stopPropagation()}
                     >
                         {content}

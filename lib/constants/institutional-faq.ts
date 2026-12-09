@@ -123,7 +123,7 @@ export const REFERRAL_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Como e quando a comissão é paga?",
-        answer: "As comissões aparecem como pendentes enquanto são conferidas. Depois da validação, o pagamento é feito por Pix para a chave cadastrada. O programa não define um valor mínimo nem um calendário fixo de pagamento; o status de cada comissão fica disponível no painel.",
+        answer: "Cada comissão passa por um prazo de carência de 15 dias após a confirmação do pagamento do indicado. Quando seu saldo disponível atingir o mínimo de R$ 25,00, o pagamento é enviado via Pix todo dia 10 do mês (ou próximo dia útil). Saldos abaixo de R$ 25,00 acumulam automaticamente para o ciclo seguinte.",
     },
     {
         question: "Posso indicar minha própria loja ou criar outra conta?",

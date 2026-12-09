@@ -180,7 +180,7 @@ export function PixPaymentView({
                             <img src={qrData.qrDataUrl} alt="QR Code Pix" className="w-48 h-48" />
                         </div>
                         <div className="w-full flex gap-2">
-                            <input type="text" readOnly value={qrData.payload} className="flex-1 px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-dark-border/40 text-xs border border-brand-border truncate outline-none" />
+                            <input type="text" readOnly value={qrData.payload} className="flex-1 px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-dark-border/50 text-xs border border-brand-border truncate outline-none" />
                             <Button variant="outline" size="icon" onClick={() => navigator.clipboard.writeText(qrData.payload)} className="w-10 h-10 shrink-0">
                                 <CopyIcon size={16} />
                             </Button>

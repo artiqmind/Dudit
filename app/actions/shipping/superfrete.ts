@@ -1666,18 +1666,22 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
   if (!ctx) return { success: false, error: "Contexto de ERP não encontrado" }
   await requirePartnerAccessWithPermission(ctx.partnerId, "orders", "view", user)
 
-  const plan = await getPartnerPlan(ctx.partnerId)
+  const [plan, context] = await Promise.all([
+    getPartnerPlan(ctx.partnerId),
+    loadShippingOrderContext(payload.orderId, ctx.partnerId),
+  ])
   if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
     return { success: false, error: "Entrega nacional exige o plano Escalar." }
   }
 
   try {
-    const context = await loadShippingOrderContext(payload.orderId, ctx.partnerId)
     if ("error" in context && context.error) return { success: false, error: context.error }
     const { integration, partner, order, config, supabase } = context as any
 
-    const origin = await resolveOriginAddress(supabase, order, partner, ctx.partnerId)
-    const destination = await resolveDestinationAddress(supabase, order)
+    const [origin, destination] = await Promise.all([
+      resolveOriginAddress(supabase, order, partner, ctx.partnerId),
+      resolveDestinationAddress(supabase, order),
+    ])
     const originPostalCode = (origin?.postal_code || config.originCep || "").replace(/\D/g, "")
     const destinationPostalCode = destination?.postal_code || ""
 

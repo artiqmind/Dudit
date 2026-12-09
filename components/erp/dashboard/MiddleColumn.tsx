@@ -11,7 +11,7 @@ export function ExpenseBreakdown({ originData, revenueChartTrend }: { originData
     return (
         <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col h-full">
             <div className="flex items-center space-x-3 mb-8">
-                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                     <CreditCardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                 </div>
                 <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Origem da Receita</h3>
@@ -45,7 +45,7 @@ export function ExpenseBreakdown({ originData, revenueChartTrend }: { originData
                                             {item.label} <span className="text-brand-inactive-text dark:text-dark-body font-medium mx-1.5">•</span> {brl(item.value)}
                                         </span>
                                     </div>
-                                    <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/40 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
+                                    <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/50 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
                                         {percent}%
                                     </div>
                                 </div>

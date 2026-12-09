@@ -474,7 +474,7 @@ export default function AvailableDeliveryDetail({
                                                                         )}
                                                                     </h3>
                                                                     <p className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-1.5 mt-0.5">
-                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-gray dark:bg-dark-border/40 text-brand-dark dark:text-dark-heading">
+                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-gray dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading">
                                                                             🔒 Rua, número e contato liberados após aceite
                                                                         </span>
                                                                     </p>
@@ -615,7 +615,7 @@ export default function AvailableDeliveryDetail({
                                                                         return (
                                                                             <div key={item.id || idx} className="py-3 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
                                                                                 <div className="flex items-center gap-4 min-w-0">
-                                                                                    <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                                    <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                         <img
                                                                                             src={itemImg}
                                                                                             alt={item.name || item.product_name || "Produto"}
@@ -669,7 +669,7 @@ export default function AvailableDeliveryDetail({
                                                             return (
                                                                 <div key={item.id || idx} className="py-4 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
                                                                     <div className="flex items-center gap-4 min-w-0">
-                                                                        <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                        <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                             <img
                                                                                 src={itemImg}
                                                                                 alt={item.name || item.product_name || "Produto"}

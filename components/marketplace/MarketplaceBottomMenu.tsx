@@ -37,7 +37,7 @@ function MenuItem({
     const content = (
         <div className="flex items-center justify-between px-3 py-3.5 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/20 cursor-pointer transition-all duration-200 group">
             <div className="flex items-center">
-                <div className="w-9 h-9 rounded-xl bg-gray-50 dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-white mr-3 shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <div className="w-9 h-9 rounded-xl bg-gray-50 dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-white mr-3 shrink-0 group-hover:scale-105 transition-transform duration-200">
                     <Icon size={20} className="text-brand-dark dark:text-gray-200" />
                 </div>
                 <span className="text-[14px] font-semibold text-gray-700 dark:text-gray-200 group-hover:text-brand-green dark:group-hover:text-brand-green transition-colors">

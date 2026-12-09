@@ -514,7 +514,7 @@ export function AppointmentsSuggestionsSheet({
                             </div>
 
                             {r.notes && (
-                                <p className="mt-2.5 text-xs text-brand-inactive-text bg-brand-gray/50 dark:bg-dark-border/40 rounded-xl px-3 py-2 italic line-clamp-2">
+                                <p className="mt-2.5 text-xs text-brand-inactive-text bg-brand-gray/50 dark:bg-dark-border/50 rounded-xl px-3 py-2 italic line-clamp-2">
                                     &ldquo;{r.notes}&rdquo;
                                 </p>
                             )}

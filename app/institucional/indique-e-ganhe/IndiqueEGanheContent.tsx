@@ -39,8 +39,8 @@ const details = [
         description: "O novo parceiro recebe 15 dias grátis uma única vez, na primeira assinatura paga elegível. A indicação precisa estar registrada antes da primeira compra paga na Dudit.",
     },
     {
-        title: "Pagamento por Pix",
-        description: "As comissões aparecem como pendentes enquanto são conferidas. Depois de validadas, são pagas à chave Pix cadastrada. Não há valor mínimo nem calendário fixo de pagamento.",
+        title: "Pagamento por Pix todo dia 10",
+        description: "Cada comissão passa por 15 dias de carência após o pagamento do indicado. Atingindo o mínimo de R$ 25,00 em saldo disponível, o repasse cai via Pix todo dia 10 (ou próximo dia útil); saldos menores acumulam automaticamente.",
     },
     {
         title: "Indicação de verdade",
@@ -98,7 +98,7 @@ export default function IndiqueEGanhePage() {
                             transition={{ duration: 0.7, delay: 0.15 }}
                             className="relative mx-auto w-full max-w-lg"
                         >
-                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/40 md:p-6">
+                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/50 md:p-6">
                                 <img
                                     src="/images/mascots/IndiqueEGanhe.png"
                                     alt="Mascote da Dudit apresentando o programa Indique e Ganhe"
@@ -147,7 +147,7 @@ export default function IndiqueEGanhePage() {
                             viewport={{ once: true }}
                             transition={{ duration: 0.5 }}
                         >
-                            <div className="rounded-3xl bg-[#eaf7f0] p-6 dark:bg-dark-border/40 md:p-10">
+                            <div className="rounded-3xl bg-[#eaf7f0] p-6 dark:bg-dark-border/50 md:p-10">
                                 <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl">
                                     <img
                                         src="/images/mascots/Convites.png"

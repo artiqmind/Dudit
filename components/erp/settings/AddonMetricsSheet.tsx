@@ -211,7 +211,7 @@ export function AddonMetricsSheet({
                   {formatCurrency(metrics?.revenueGenerated ?? 0)}
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0">
                 <TrendingUpIcon className="w-6 h-6 text-brand-green" />
               </div>
             </div>
@@ -290,16 +290,14 @@ export function AddonMetricsSheet({
   return (
     <Portal>
       <div
-        className={`fixed inset-0 z-50 bg-black/50 transition-opacity duration-300 ${
-          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        className={`fixed inset-0 z-50 bg-black/50 transition-opacity duration-300 ${isOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
         style={{ zIndex }}
         onClick={onClose}
       >
         <div
-          className={`fixed right-4 top-4 bottom-4 w-[620px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-300 dark:bg-dark-surface ${
-            isOpen ? "translate-x-0 opacity-100" : "translate-x-[120%] opacity-100"
-          }`}
+          className={`fixed right-4 top-4 bottom-4 w-[620px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-300 dark:bg-dark-surface ${isOpen ? "translate-x-0 opacity-100" : "translate-x-[120%] opacity-100"
+            }`}
           onClick={(e) => e.stopPropagation()}
         >
           {mainContent}

@@ -46,6 +46,10 @@ interface ERPHeaderProps {
 
 export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHref, onBack, isSubPage, subscription, userProfile }: ERPHeaderProps) {
     const { theme, setTheme } = useTheme()
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => {
+        setMounted(true)
+    }, [])
     const router = useRouter()
     const pathname = usePathname()
     const [isTransitioning, setIsTransitioning] = useState(false)
@@ -355,7 +359,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                                             <MoonIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
                                             <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body">Modo escuro</span>
                                         </span>
-                                        <Switch checked={theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
+                                        <Switch checked={mounted && theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
                                     </div>
                                 </div>
 
@@ -394,7 +398,8 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                     </div>
                 </div>
             </div>
-            <BottomSheet isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)}>
+            {isProfileOpen && (
+                <BottomSheet isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)}>
                 <div className="pt-3 px-3 py-3">
                     <div className="flex items-center space-x-3 pb-4 border-b border-brand-border dark:border-dark-border">
                         <UserProfileImage
@@ -421,7 +426,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                                 <MoonIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
                                 <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body">Modo escuro</span>
                             </span>
-                            <Switch checked={theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
+                            <Switch checked={mounted && theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
                         </div>
                     </div>
 
@@ -456,7 +461,8 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                         })}
                     </div>
                 </div>
-            </BottomSheet>
+                </BottomSheet>
+            )}
 
             <NotificationsSheet
                 isOpen={notifications.panelOpen}
@@ -464,13 +470,15 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                 notifications={notifications}
             />
 
-            <GeneralFeedbackModal
-                isOpen={isFeedbackOpen}
-                onClose={() => setIsFeedbackOpen(false)}
-                partnerId={partnerId}
-                partnerPlan={planSlug}
-                userRole={role}
-            />
+            {isFeedbackOpen && (
+                <GeneralFeedbackModal
+                    isOpen={isFeedbackOpen}
+                    onClose={() => setIsFeedbackOpen(false)}
+                    partnerId={partnerId}
+                    partnerPlan={planSlug}
+                    userRole={role}
+                />
+            )}
 
         </header>
     )

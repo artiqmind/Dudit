@@ -349,8 +349,8 @@ export async function createSubscriptionAction(
       return errorResponse("Email de faturamento inválido")
     }
 
-    // Fallback: se o parceiro já tinha conta grátis e clicou no link ?ref=CODIGO antes de assinar,
-    // vincula a indicação agora (se ainda não tiver vínculo e nunca teve assinatura paga).
+    // Fallback: se o parceiro criou conta grátis nos últimos 7 dias e clicou no link ?ref=CODIGO
+    // antes de assinar, vincula a indicação agora (se ainda não tiver vínculo e nunca teve assinatura paga).
     try {
       const { cookies } = await import("next/headers")
       const cookieStore = await cookies()
@@ -361,6 +361,7 @@ export async function createSubscriptionAction(
           referredPartnerId: partner.id,
           referredUserId: user.id,
           referralCode: refCode,
+          isFallback: true,
         })
       }
     } catch (refErr) {
@@ -497,6 +498,26 @@ export async function upgradeSubscriptionAction(
 
     // Get current plan before change
     const currentPlan = await getPartnerPlan(partner.id)
+
+    // Fallback (até 7 dias da criação da conta) também no primeiro upgrade saindo do plano Grátis
+    if (!currentPlan || String(currentPlan.slug || "").toLowerCase() === "free" || Number(currentPlan.price || 0) <= 0) {
+      try {
+        const { cookies } = await import("next/headers")
+        const cookieStore = await cookies()
+        const refCode = cookieStore.get("dudit_ref")?.value
+        if (refCode) {
+          const { attachReferralToNewPartner } = await import("@/lib/services/referral.service")
+          await attachReferralToNewPartner({
+            referredPartnerId: partner.id,
+            referredUserId: user.id,
+            referralCode: refCode,
+            isFallback: true,
+          })
+        }
+      } catch (refErr) {
+        console.warn("[upgradeSubscriptionAction] Referral attach skipped:", refErr)
+      }
+    }
 
     const result = await updateMpSubscription(partner.id, newPlanId, user.id)
 

@@ -158,15 +158,15 @@ export default function OficinasETecnicosSegmentPage() {
                                     <ServiceIcon size={12} className="text-brand-inactive-text" />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">OS #1284</span>
                                         <span className="text-[8px] font-bold text-brand-orange bg-brand-orange-light dark:bg-brand-orange/20 px-1.5 py-0.5 rounded">EM ANDAMENTO</span>
                                     </div>
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">OS #1283</span>
                                         <span className="text-[8px] font-bold text-brand-green">CONCLUÍDA</span>
                                     </div>
-                                    <div className="bg-brand-gray dark:bg-dark-border/40 p-2 rounded flex justify-between items-center">
+                                    <div className="bg-brand-gray dark:bg-dark-border/50 p-2 rounded flex justify-between items-center">
                                         <span className="text-[10px] font-bold text-brand-inactive-text">OS #1282</span>
                                         <span className="text-[8px] font-bold text-brand-inactive-text">AGUARD. PEÇAS</span>
                                     </div>

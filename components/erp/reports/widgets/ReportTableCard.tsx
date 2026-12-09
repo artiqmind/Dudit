@@ -56,7 +56,7 @@ export function ReportTableCard({
           {title &&
             (Icon ? (
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                   <Icon size={18} className="text-brand-dark dark:text-dark-heading" />
                 </div>
                 <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">{title}</h3>

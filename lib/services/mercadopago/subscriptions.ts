@@ -237,7 +237,7 @@ export async function createMpSubscription(
 
     const backUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br"}/erp/configuracoes?tab=assinatura`
 
-    const { getEligibleReferralTrialDays, markReferralTrialApplied } = await import("@/lib/services/referral.service")
+    const { getEligibleReferralTrialDays } = await import("@/lib/services/referral.service")
     const referralTrialDays = await getEligibleReferralTrialDays(partnerId)
 
     const mpPayload: Record<string, any> = {
@@ -308,9 +308,9 @@ export async function createMpSubscription(
       return { success: false, error: insertError.message }
     }
 
-    if (referralTrialDays > 0) {
-      await markReferralTrialApplied(partnerId)
-    }
+    // Nota: markReferralTrialApplied é chamado somente em syncSubscriptionToBilling
+    // quando a assinatura realmente transiciona para active/trialing, evitando queimar
+    // os 15 dias grátis caso o usuário abandone o checkout no Mercado Pago.
 
     await logBillingEvent(admin, partnerId, "subscription_created", plan.price, {
       plan_slug: plan.slug,

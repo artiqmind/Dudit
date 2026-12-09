@@ -122,14 +122,14 @@ export default function BlogPostsList({ initialData, initialStats }: BlogPostsLi
             const nextPosts = posts.map((item) =>
                 item.id === post.id
                     ? {
-                          ...item,
-                          status: nextStatus,
-                          display_status: displayStatus,
-                          published_at:
-                              nextStatus === "published"
-                                  ? item.published_at || new Date().toISOString()
-                                  : null,
-                      }
+                        ...item,
+                        status: nextStatus,
+                        display_status: displayStatus,
+                        published_at:
+                            nextStatus === "published"
+                                ? item.published_at || new Date().toISOString()
+                                : null,
+                    }
                     : item,
             )
             setPosts(nextPosts)
@@ -194,19 +194,17 @@ export default function BlogPostsList({ initialData, initialStats }: BlogPostsLi
                                 key={item.id}
                                 type="button"
                                 onClick={() => setTab(item.id)}
-                                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-all ${
-                                    active
+                                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-all ${active
                                         ? "bg-brand-dark text-white shadow-sm dark:bg-white dark:text-brand-dark"
                                         : "text-brand-inactive-text hover:bg-brand-gray dark:text-dark-body dark:hover:bg-dark-border/40"
-                                }`}
+                                    }`}
                             >
                                 {item.label}
                                 <span
-                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                                        active
+                                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${active
                                             ? "bg-white/20 text-white dark:bg-brand-dark/10 dark:text-brand-dark"
-                                            : "bg-brand-gray text-brand-inactive-text dark:bg-dark-border/40 dark:text-dark-body"
-                                    }`}
+                                            : "bg-brand-gray text-brand-inactive-text dark:bg-dark-border/50 dark:text-dark-body"
+                                        }`}
                                 >
                                     {tabCounts[item.id]}
                                 </span>
@@ -235,11 +233,10 @@ export default function BlogPostsList({ initialData, initialStats }: BlogPostsLi
                             type="button"
                             onClick={() => setViewMode("list")}
                             aria-label="Visualizar em lista"
-                            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                                viewMode === "list"
+                            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${viewMode === "list"
                                     ? "bg-brand-dark text-white dark:bg-white dark:text-brand-dark"
                                     : "text-brand-inactive-text hover:bg-brand-gray dark:text-dark-body dark:hover:bg-dark-border/40"
-                            }`}
+                                }`}
                         >
                             <ListIcon size={16} />
                         </button>
@@ -247,11 +244,10 @@ export default function BlogPostsList({ initialData, initialStats }: BlogPostsLi
                             type="button"
                             onClick={() => setViewMode("grid")}
                             aria-label="Visualizar em grade"
-                            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                                viewMode === "grid"
+                            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${viewMode === "grid"
                                     ? "bg-brand-dark text-white dark:bg-white dark:text-brand-dark"
                                     : "text-brand-inactive-text hover:bg-brand-gray dark:text-dark-body dark:hover:bg-dark-border/40"
-                            }`}
+                                }`}
                         >
                             <GridIcon size={16} />
                         </button>

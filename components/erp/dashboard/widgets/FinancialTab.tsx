@@ -25,7 +25,7 @@ export function FinancialTab({ data }: { data: FinancialDashboardData }) {
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mx-auto">
-        
+
         {/* Row 1 Left: Metrics (SummaryCards style) */}
         <div className="lg:col-span-6 flex flex-col gap-6">
           <SummaryCards metrics={data.metrics} />
@@ -81,7 +81,7 @@ export function FinancialTab({ data }: { data: FinancialDashboardData }) {
                             {item.label} <span className="text-brand-inactive-text dark:text-dark-body font-medium mx-1.5">•</span> {brl(item.value)}
                           </span>
                         </div>
-                        <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/40 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
+                        <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/50 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
                           {percent}%
                         </div>
                       </div>
@@ -181,7 +181,7 @@ export function FinancialTab({ data }: { data: FinancialDashboardData }) {
                         <tr key={item.id} className="border-b border-brand-border dark:border-dark-border last:border-b-0 h-[80px]">
                           <td className="pl-2">
                             <div className="flex items-center gap-4">
-                              <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                              <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                                 <CreditCardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                               </div>
                               <div>
@@ -230,11 +230,11 @@ export function FinancialTab({ data }: { data: FinancialDashboardData }) {
             <div className="space-y-8">
               <div>
                 <div className="space-y-6 relative">
-                  <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
-                  
+                  <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
+
                   {data.latestMovements.slice(0, 5).map((item) => (
                     <div key={item.id} className="flex relative z-10 w-full">
-                      <div className="w-8 h-8 rounded-full bg-brand-green-second dark:bg-dark-border/40 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
+                      <div className="w-8 h-8 rounded-full bg-brand-green-second dark:bg-dark-border/50 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
                         <MoneyIcon size={14} className={item.tone === "red" ? "text-[#cc4745]" : "text-brand-green"} />
                       </div>
                       <div className="flex flex-col justify-start -mt-0.5">

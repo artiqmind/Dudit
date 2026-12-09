@@ -470,14 +470,48 @@ export async function quoteDeliveryFeeAction(input: {
 }) {
   const supabase = getAdminClient()
 
-  const plan = await getPartnerPlan(input.partnerId)
+  // Paraleliza plano, contexto de entrega e lookup de coordenadas por CEP no DB
+  // (quando o caller ainda não tem destinationCoords), cortando roundtrips em série.
+  const cleanAddr = !input.destinationCoords && input.destinationAddress
+    ? input.destinationAddress.trim()
+    : ""
+  const cepMatch = cleanAddr ? cleanAddr.match(/\b\d{5}-?\d{3}\b/) : null
+
+  const dbDestCoordsPromise: Promise<{ lat: number; lng: number } | null> = cepMatch
+    ? (async () => {
+        const cleanCep = cepMatch[0].replace(/\D/g, "")
+        const formattedCep = cleanCep.length === 8 ? `${cleanCep.slice(0, 5)}-${cleanCep.slice(5)}` : cleanCep
+        const { data: matchedDbAddr } = await supabase
+          .from("addresses")
+          .select("latitude, longitude")
+          .in("zip_code", cleanCep === formattedCep ? [cleanCep] : [cleanCep, formattedCep])
+          .not("latitude", "is", null)
+          .not("longitude", "is", null)
+          .limit(1)
+          .maybeSingle()
+
+        if (matchedDbAddr?.latitude != null && matchedDbAddr?.longitude != null) {
+          return {
+            lat: Number(matchedDbAddr.latitude),
+            lng: Number(matchedDbAddr.longitude),
+          }
+        }
+        return null
+      })()
+    : Promise.resolve(null)
+
+  const [plan, deliveryCtx, dbDestCoords] = await Promise.all([
+    getPartnerPlan(input.partnerId),
+    resolveDeliveryContext(supabase, input.partnerId, input.storeId),
+    dbDestCoordsPromise,
+  ])
+
   const capability = resolveDeliveryPlanCapability(plan.slug)
   if (!capability.deliveryEnabled) {
     return { success: false as const, error: "Entrega não disponível no plano atual." }
   }
 
-  const { settings, rules, effectiveMaxKm, shouldCalculateDistance, originCoords } =
-    await resolveDeliveryContext(supabase, input.partnerId, input.storeId)
+  const { settings, rules, effectiveMaxKm, shouldCalculateDistance, originCoords } = deliveryCtx
 
   if (!settings.isDeliveryEnabled) {
     return { success: false as const, error: "Entrega desativada para esta loja." }
@@ -514,35 +548,10 @@ export async function quoteDeliveryFeeAction(input: {
       }
     }
 
-    let destinationCoords = input.destinationCoords;
+    let destinationCoords = input.destinationCoords || dbDestCoords
     if (!destinationCoords && input.destinationAddress) {
-      // 1. Fast local DB lookup: check if this address string matches an existing saved address with coordinates
-      const cleanAddr = input.destinationAddress.trim()
-      const cepMatch = cleanAddr.match(/\b\d{5}-?\d{3}\b/)
-      if (cepMatch) {
-        const cleanCep = cepMatch[0].replace(/\D/g, "")
-        const formattedCep = cleanCep.length === 8 ? `${cleanCep.slice(0, 5)}-${cleanCep.slice(5)}` : cleanCep
-        const { data: matchedDbAddr } = await supabase
-          .from("addresses")
-          .select("latitude, longitude")
-          .in("zip_code", cleanCep === formattedCep ? [cleanCep] : [cleanCep, formattedCep])
-          .not("latitude", "is", null)
-          .not("longitude", "is", null)
-          .limit(1)
-          .maybeSingle()
-
-        if (matchedDbAddr?.latitude != null && matchedDbAddr?.longitude != null) {
-          destinationCoords = {
-            lat: Number(matchedDbAddr.latitude),
-            lng: Number(matchedDbAddr.longitude),
-          }
-        }
-      }
-
-      // 2. Fallback to cached geocoding
-      if (!destinationCoords) {
-        destinationCoords = await geocodeAddress(input.destinationAddress)
-      }
+      // Fallback to cached geocoding
+      destinationCoords = await geocodeAddress(input.destinationAddress)
     }
 
     if (!destinationCoords) {

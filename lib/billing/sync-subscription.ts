@@ -320,6 +320,17 @@ export async function syncSubscriptionToBilling(
     !["active", "trialing"].includes(String(previousStatus))
   ) {
     await supersedeOtherSubscriptions(sub.partner_id, sub.id)
+
+    // Consome o trial de 15 dias da indicação somente quando um plano pago
+    // realmente é autorizado/ativado (não no checkout pendente/abandonado).
+    if (Number(sub.plan?.price || 0) > 0) {
+      try {
+        const { markReferralTrialApplied } = await import("@/lib/services/referral.service")
+        await markReferralTrialApplied(sub.partner_id)
+      } catch (trialErr: any) {
+        console.warn("[BillingSync] Failed to mark referral trial applied:", trialErr?.message)
+      }
+    }
   }
 
   // The Escalar plan natively includes all add-ons: immediately stop any

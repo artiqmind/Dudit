@@ -67,6 +67,11 @@ export type AuditAction =
     | "store.deletion_code_failed"
     | "store.deletion_confirmed"
     | "store.deleted"
+    // Referral program lifecycle
+    | "referral.commission_paid"
+    | "referral.commission_cancelled"
+    | "referral.referrer_status_changed"
+    | "referral.link_revoked"
 
 interface AuditLogEntry {
     /** The action being logged */

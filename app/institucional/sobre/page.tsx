@@ -77,7 +77,7 @@ export default function SobrePage() {
                             transition={{ duration: 0.7, delay: 0.15 }}
                             className="relative mx-auto w-full max-w-lg"
                         >
-                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/40 md:p-6">
+                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/50 md:p-6">
                                 <img
                                     src="/images/mascots/OndeVoceEsta.png"
                                     alt="Dudit - Marketplace local e nacional com 0% de comissão"
@@ -110,7 +110,7 @@ export default function SobrePage() {
                                 >
                                     <div>
                                         <div className="mb-4 flex items-center gap-3">
-                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/50">
                                                 <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
                                             </div>
                                             <h3 className="text-lg font-bold leading-tight text-brand-dark transition-colors group-hover:text-brand-green dark:text-dark-heading">

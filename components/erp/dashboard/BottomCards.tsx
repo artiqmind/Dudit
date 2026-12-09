@@ -25,7 +25,7 @@ export function LatestOrdersCard({ items }: CardProps) {
   return (
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col h-full min-h-[340px]">
       <div className="flex items-center space-x-3 mb-6">
-        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
           <ShoppingCartIcon size={18} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Últimos Pedidos</h3>
@@ -39,14 +39,14 @@ export function LatestOrdersCard({ items }: CardProps) {
         <div className="flex-1 flex flex-col justify-between">
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
             {items.slice(0, 5).map((item) => {
-              const toneClasses = 
-                item.tone === "green" ? "text-brand-green" : 
-                item.tone === "orange" ? "text-orange-500" : 
-                "text-brand-dark dark:text-dark-heading";
+              const toneClasses =
+                item.tone === "green" ? "text-brand-green" :
+                  item.tone === "orange" ? "text-orange-500" :
+                    "text-brand-dark dark:text-dark-heading";
 
               return (
-                <div 
-                  key={item.id} 
+                <div
+                  key={item.id}
                   onClick={() => router.push(`/erp/pedidos/${item.id}`)}
                   className="py-3 flex items-center justify-between cursor-pointer hover:bg-brand-gray/20 dark:hover:bg-dark-border/10 rounded-lg px-2 -mx-2 transition-colors"
                 >
@@ -90,7 +90,7 @@ export function CriticalStockCard({ items }: CardProps) {
   return (
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col h-full min-h-[340px]">
       <div className="flex items-center space-x-3 mb-6">
-        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
           <PackageIcon size={18} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Estoque Crítico</h3>
@@ -104,13 +104,13 @@ export function CriticalStockCard({ items }: CardProps) {
         <div className="flex-1 flex flex-col justify-between">
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
             {items.slice(0, 5).map((item) => {
-              const toneClasses = 
-                item.tone === "red" ? "text-red-500 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded-full" : 
-                "text-orange-500 bg-orange-50 dark:bg-orange-950/20 px-2 py-0.5 rounded-full";
+              const toneClasses =
+                item.tone === "red" ? "text-red-500 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded-full" :
+                  "text-orange-500 bg-orange-50 dark:bg-orange-950/20 px-2 py-0.5 rounded-full";
 
               return (
-                <div 
-                  key={item.id} 
+                <div
+                  key={item.id}
                   onClick={() => router.push(`/erp/produtos`)}
                   className="py-3 flex items-center justify-between cursor-pointer hover:bg-brand-gray/20 dark:hover:bg-dark-border/10 rounded-lg px-2 -mx-2 transition-colors"
                 >
@@ -154,7 +154,7 @@ export function NextAppointmentsCard({ items }: CardProps) {
   return (
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col h-full min-h-[340px]">
       <div className="flex items-center space-x-3 mb-6">
-        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
           <CalendarIcon size={18} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Próximos Agendamentos</h3>
@@ -169,8 +169,8 @@ export function NextAppointmentsCard({ items }: CardProps) {
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
             {items.slice(0, 5).map((item) => {
               return (
-                <div 
-                  key={item.id} 
+                <div
+                  key={item.id}
                   onClick={() => router.push(`/erp/agendamentos`)}
                   className="py-3 flex items-center justify-between cursor-pointer hover:bg-brand-gray/20 dark:hover:bg-dark-border/10 rounded-lg px-2 -mx-2 transition-colors"
                 >
@@ -183,7 +183,7 @@ export function NextAppointmentsCard({ items }: CardProps) {
                     </span>
                   </div>
                   <div className="flex items-center space-x-2 shrink-0">
-                    <span className="text-[12px] font-bold text-brand-inactive-text bg-brand-gray/40 dark:bg-dark-border/40 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-[12px] font-bold text-brand-inactive-text bg-brand-gray/40 dark:bg-dark-border/50 px-2 py-0.5 rounded-full shrink-0">
                       {item.meta}
                     </span>
                     <ChevronRight size={14} className="text-brand-inactive-text/60" />

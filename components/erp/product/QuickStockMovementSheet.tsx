@@ -228,7 +228,7 @@ export default function QuickStockMovementSheet({ isOpen, product, variant, onCl
             {/* Product details */}
             <div className="border-b border-brand-border px-6 py-5 dark:border-dark-border">
                 <div className="flex gap-3">
-                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/40">
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/50">
                         <img
                             src={getR2ImageUrl(displayImage, "thumbnail") || PLACEHOLDER_IMAGE}
                             alt={displayName}

@@ -56,7 +56,7 @@ export function HorizontalKPICard({ items, className }: HorizontalKPICardProps) 
             {items.slice(0, 5).map((item, i) => {
                 const CardIcon = item.icon || defaultIcons[i % defaultIcons.length]
                 const { percent, isPositive } = parseTrend(item.trend)
-                const iconBg = item.iconBg || "bg-brand-green-light dark:bg-dark-border/40"
+                const iconBg = item.iconBg || "bg-brand-green-light dark:bg-dark-border/50"
                 const iconColor = item.iconColor || "text-brand-dark dark:text-dark-heading"
 
                 const cardContent = (

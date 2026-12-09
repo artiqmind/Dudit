@@ -140,7 +140,7 @@ export default function SaloesEBarbeariasSegmentPage() {
                                             <div className="text-[8px] text-gray-500 dark:text-dark-body">Cliente: Tiago</div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-3 bg-brand-gray dark:bg-dark-border/40 p-2 rounded-lg border border-brand-border">
+                                    <div className="flex items-center gap-3 bg-brand-gray dark:bg-dark-border/50 p-2 rounded-lg border border-brand-border">
                                         <div className="text-[10px] font-bold text-brand-inactive-text">17:00</div>
                                         <div className="flex-1">
                                             <div className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Barba completa</div>
@@ -163,7 +163,7 @@ export default function SaloesEBarbeariasSegmentPage() {
                                     <ShoppingBagIcon size={12} className="text-brand-inactive-text" />
                                 </div>
                                 <div className="flex gap-3 mb-3">
-                                    <div className="w-10 h-10 bg-brand-gray dark:bg-dark-border/40 rounded-lg"></div>
+                                    <div className="w-10 h-10 bg-brand-gray dark:bg-dark-border/50 rounded-lg"></div>
                                     <div className="flex-1">
                                         <div className="text-[10px] font-bold text-brand-dark dark:text-dark-heading">Pomada Modeladora</div>
                                         <div className="text-[12px] font-bold text-brand-green">R$ 45,00</div>

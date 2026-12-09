@@ -292,7 +292,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1 min-h-[260px] flex flex-col">
                         <div className="flex items-center justify-between mb-6">
                             <div className="flex items-center space-x-3">
-                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                     <AlertCircleIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">
@@ -323,7 +323,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                                             >
                                                 <td className="pl-2 align-top pt-3">
                                                     <div className="flex items-start gap-4">
-                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                                             <ShieldIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                                         </div>
                                                         <div className="flex-1 min-w-0">
@@ -350,7 +350,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                                             >
                                                 <td className="pl-2 align-top pt-3">
                                                     <div className="flex items-start gap-4">
-                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                                             <AlertCircleIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                                         </div>
                                                         <div className="flex-1 min-w-0">
@@ -377,7 +377,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                                             >
                                                 <td className="pl-2 align-top pt-3">
                                                     <div className="flex items-start gap-4">
-                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                                                        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                                             <ReturnIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                                         </div>
                                                         <div className="flex-1 min-w-0">
@@ -406,7 +406,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                     {/* Operações do Ecossistema */}
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border">
                         <div className="flex items-center space-x-3 mb-6">
-                            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                 <GridIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                             </div>
                             <div>
@@ -429,7 +429,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                                         className="p-4 rounded-[18px] border border-brand-border dark:border-dark-border hover:bg-brand-green-light/10 dark:hover:bg-dark-border/20 transition-all flex flex-col justify-between group"
                                     >
                                         <div>
-                                            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0 mb-3 group-hover:scale-105 transition-transform">
+                                            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0 mb-3 group-hover:scale-105 transition-transform">
                                                 <Icon size={18} className="text-brand-dark dark:text-dark-heading" />
                                             </div>
                                             <h4 className="font-bold text-[14px] text-brand-dark dark:text-dark-heading group-hover:text-brand-green transition-colors">
@@ -453,7 +453,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                             <div className="flex items-center space-x-3">
-                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                     <Activity size={18} className="text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <div>

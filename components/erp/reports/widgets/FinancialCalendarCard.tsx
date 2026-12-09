@@ -128,7 +128,7 @@ export function FinancialCalendarCard({ dailyMovements = {}, className = "" }: F
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0">
                         <CalendarIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                     </div>
                     <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading tracking-tight">
@@ -198,7 +198,7 @@ export function FinancialCalendarCard({ dailyMovements = {}, className = "" }: F
                                     : `Data: ${cell.dayNum}/${month + 1}/${year}`
                             }
                             className={`p-1.5 flex flex-col items-center justify-start min-h-[56px] rounded-[14px] transition-colors relative cursor-default ${isToday
-                                ? "bg-brand-green-light/40 dark:bg-dark-border/40 ring-1 ring-brand-green/30"
+                                ? "bg-brand-green-light/40 dark:bg-dark-border/50 ring-1 ring-brand-green/30"
                                 : "hover:bg-brand-gray/30 dark:hover:bg-dark-border/30"
                                 }`}
                         >

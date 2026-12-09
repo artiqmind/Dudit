@@ -213,7 +213,7 @@ export function AdminRefundReviewModal({ isOpen, onClose, refund, onSuccess }: A
         >
             <div className="space-y-4 pt-1 pb-1">
                 {/* Header com dados do parceiro e CDC */}
-                <div className="p-4 bg-brand-gray dark:bg-dark-border/40 rounded-2xl border border-brand-border dark:border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 bg-brand-gray dark:bg-dark-border/50 rounded-2xl border border-brand-border dark:border-dark-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl bg-brand-green/10 flex items-center justify-center text-brand-green shrink-0">
                             {hqStore.logo_url ? (

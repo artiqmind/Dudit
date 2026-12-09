@@ -109,7 +109,7 @@ export default function FerramentasHubPage() {
                                         >
                                             <div>
                                                 <div className="flex items-center gap-3 mb-6">
-                                                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0">
+                                                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0">
                                                         <IconComponent className="w-[18px] h-[18px] text-brand-dark dark:text-dark-heading" />
                                                     </div>
                                                     <h2 className="text-xl font-bold text-brand-dark dark:text-dark-heading leading-tight group-hover:text-brand-green transition-colors">

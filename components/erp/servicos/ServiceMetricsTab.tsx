@@ -205,7 +205,7 @@ export function ServiceMetricsTab({ serviceData }: ServiceMetricsTabProps) {
                     {serviceData.last_booking_at ? (
                         <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col">
                             <div className="flex items-center gap-3 mb-6">
-                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0 text-brand-dark dark:text-dark-heading">
+                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0 text-brand-dark dark:text-dark-heading">
                                     <CalendarIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <div>
@@ -233,7 +233,7 @@ export function ServiceMetricsTab({ serviceData }: ServiceMetricsTabProps) {
                     ) : (
                         <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col">
                             <div className="flex items-center gap-3 mb-4">
-                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0 text-brand-dark dark:text-dark-heading">
+                                <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0 text-brand-dark dark:text-dark-heading">
                                     <CalendarIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <div>

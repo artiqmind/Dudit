@@ -163,7 +163,7 @@ export default function InstitucionalVenderPage() {
                             transition={{ duration: 0.7, delay: 0.15 }}
                             className="relative mx-auto w-full max-w-lg"
                         >
-                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/40 md:p-6">
+                            <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/50 md:p-6">
                                 <img
                                     src="/images/mascots/MaisUmaVitrine.png"
                                     alt="Anuncie sua loja ou serviço na Dudit"
@@ -189,10 +189,10 @@ export default function InstitucionalVenderPage() {
                             {pains.map(({ title, description, icon: Icon }) => (
                                 <article
                                     key={title}
-                                    className="flex flex-col rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
+                                    className="flex flex-col rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green dark:border-dark-border dark:bg-dark-surface"
                                 >
                                     <div className="mb-4 flex items-center gap-3">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/50">
                                             <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
                                         </div>
                                         <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
@@ -216,7 +216,7 @@ export default function InstitucionalVenderPage() {
                             viewport={{ once: true }}
                             transition={{ duration: 0.5 }}
                         >
-                            <div className="rounded-3xl bg-[#eaf7f0] p-6 dark:bg-dark-border/40 md:p-10">
+                            <div className="rounded-3xl bg-[#eaf7f0] p-6 dark:bg-dark-border/50 md:p-10">
                                 <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl">
                                     <img
                                         src="/images/mascots/OndeVoceEsta.png"
@@ -368,11 +368,10 @@ export default function InstitucionalVenderPage() {
                                                 </div>
 
                                                 <div
-                                                    className={`mt-3 flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs ${
-                                                        card.isNegative
-                                                            ? "bg-brand-red-secondary text-brand-red-dark"
-                                                            : "bg-brand-green-secondary text-brand-dark"
-                                                    }`}
+                                                    className={`mt-3 flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs ${card.isNegative
+                                                        ? "bg-brand-red-secondary text-brand-red-dark"
+                                                        : "bg-brand-green-secondary text-brand-dark"
+                                                        }`}
                                                 >
                                                     <span className="font-medium opacity-80">Lucro</span>
                                                     <div className="flex items-center gap-1">

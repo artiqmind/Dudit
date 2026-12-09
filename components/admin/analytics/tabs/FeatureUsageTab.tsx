@@ -52,7 +52,7 @@ export function FeatureUsageTab({ data }: FeatureUsageTabProps) {
         trend: `${item.changePercent > 0 ? "+" : ""}${item.changePercent}%`,
         subtext: `${item.activeBusinessesCount} lojas ativas`,
         icon: getIconComponent(item.iconName),
-        iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+        iconBg: "bg-brand-green-light dark:bg-dark-border/50",
         iconColor: "text-brand-dark dark:text-dark-heading",
     }))
 

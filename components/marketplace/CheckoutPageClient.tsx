@@ -691,11 +691,21 @@ export function CheckoutPageClient() {
         [products],
     )
 
-    // Quote carrier options ONLY when carrierSectionVisible is true (own delivery
-    // unavailable or outside radius). Avoids unnecessary SuperFrete API calls
-    // for local deliveries inside the seller's radius.
+    // Pré-cota transportadora em PARALELO com o frete próprio assim que o
+    // checkout sabe que entrega nacional é permitida (mesmo padrão da Sacola e
+    // do Produto). Antes esperava carrierSectionVisible (ownDeliveryBlocked),
+    // serializando geocode + amounts + SuperFrete. A UI continua exibindo a
+    // seção de transportadora apenas quando carrierSectionVisible for true.
+    const shouldPrefetchCarrier =
+        formData.deliveryType === "delivery" &&
+        carrierAllowed &&
+        Boolean(partnerId) &&
+        Boolean(destinationCep) &&
+        Boolean(mpAvailable) &&
+        Boolean(carrierItemsKey)
+
     useEffect(() => {
-        if (!carrierSectionVisible || !partnerId || !destinationCep || !mpAvailable || !carrierItemsKey) return
+        if (!shouldPrefetchCarrier || !partnerId || !destinationCep || !carrierItemsKey) return
         const productItems = products.map((p: any) => ({
             productId: p.product_id || p.id,
             quantity: Math.max(1, Number(p.quantity || 1)),
@@ -743,7 +753,7 @@ export function CheckoutPageClient() {
             }
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [carrierSectionVisible, destinationCep, partnerId, storeId, mpAvailable, carrierItemsKey, carrierProductsSubtotal])
+    }, [shouldPrefetchCarrier, destinationCep, partnerId, storeId, mpAvailable, carrierItemsKey, carrierProductsSubtotal])
 
     const handleCarrierSelect = (opt: CarrierFreightOption) => {
         setSelectedCarrierServiceId(opt.serviceId)
@@ -1922,7 +1932,7 @@ export function CheckoutPageClient() {
                 setCheckoutAmountsLoading(false)
                 setOwnDeliveryBlocked(false)
             }
-        }, 120)
+        }, !checkoutAmounts && !deliveryError ? 0 : 120)
 
         return () => {
             active = false

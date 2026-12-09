@@ -36,7 +36,7 @@ export function OverviewTab({ data, onNavigateTab }: OverviewTabProps) {
             trend: `+${userStats.newPeriod} no período`,
             subtext: `${userStats.activePeriod} ativos | ${userStats.retentionRate}% retenção`,
             icon: Users,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -45,7 +45,7 @@ export function OverviewTab({ data, onNavigateTab }: OverviewTabProps) {
             trend: `+${partnerStats.newPeriod} novos`,
             subtext: `${partnerStats.totalStores} lojas ativas | ${partnerStats.withDemand} c/ demanda`,
             icon: BriefcaseIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -54,7 +54,7 @@ export function OverviewTab({ data, onNavigateTab }: OverviewTabProps) {
             trend: `${marketplaceStats.zeroResultsRate}% sem resultado`,
             subtext: `${marketplaceStats.searchesWithResults} atendidas | ${marketplaceStats.searchesWithoutResults} s/ resultado`,
             icon: SearchIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -63,7 +63,7 @@ export function OverviewTab({ data, onNavigateTab }: OverviewTabProps) {
             trend: `${plansStats.cancellations} cancelamentos`,
             subtext: "Planos SaaS",
             icon: CrownIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
     ]

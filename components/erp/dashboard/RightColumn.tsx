@@ -57,7 +57,7 @@ export function TopCategories({ categoriesData }: { categoriesData: any[] }) {
   return (
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1">
       <div className="flex items-center space-x-3 mb-8">
-        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+        <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
           <TagIcon size={18} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Principais Categorias</h3>
@@ -110,7 +110,7 @@ export function RecentActivities({ activities, moreHref, limit = 4 }: { activiti
       <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1 flex flex-col justify-center min-h-[340px]">
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
               <Activity size={18} className="text-brand-dark dark:text-dark-heading" />
             </div>
             <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Atividades Recentes</h3>
@@ -191,7 +191,7 @@ export function RecentActivities({ activities, moreHref, limit = 4 }: { activiti
     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex-1">
       <div className="flex justify-between items-center mb-8">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
             <Activity size={18} className="text-brand-dark dark:text-dark-heading" />
           </div>
           <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Atividades Recentes</h3>
@@ -214,14 +214,14 @@ export function RecentActivities({ activities, moreHref, limit = 4 }: { activiti
             <div className="space-y-6 relative">
               {/* Timeline Line */}
               {group.items.length > 1 && (
-                <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
+                <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
               )}
 
               {group.items.map((item) => {
                 const ItemIcon = item.icon;
                 return (
                   <div key={item.id} className="flex relative z-10 w-full">
-                    <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
+                    <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
                       <ItemIcon size={14} className="text-brand-dark dark:text-dark-heading" />
                     </div>
                     <div className="flex flex-col justify-start -mt-0.5">

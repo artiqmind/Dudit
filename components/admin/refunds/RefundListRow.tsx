@@ -65,7 +65,7 @@ const RefundListRow = React.memo(({ refund, isPending, onDetail }: RefundListRow
             {/* 1. Loja / Parceiro */}
             <td className="p-2 pl-6 border-b border-brand-border dark:border-dark-border text-left">
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center overflow-hidden shrink-0">
                         {logoUrl ? (
                             <img src={getR2ImageUrl(logoUrl)} alt="" className="w-full h-full object-cover" />
                         ) : (

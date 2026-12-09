@@ -377,10 +377,10 @@ export default function PurchasesList({ initialData, initialStats, initialTotalC
                                         const stores = p.partner?.stores || []
                                         const hq = stores.find((s: any) => s.is_headquarters) || stores[0] || {}
                                         const logoUrl = hq.logo_url
-                                        const typeLabel = p.purchase_type === "subscription" ? "Assinatura" : 
-                                                          p.purchase_type === "addon" ? "Aplicativos" :
-                                                          p.purchase_type === "credit_pack" ? "Créditos" :
-                                                          p.purchase_type === "order_payment" ? "Pedido" : p.purchase_type
+                                        const typeLabel = p.purchase_type === "subscription" ? "Assinatura" :
+                                            p.purchase_type === "addon" ? "Aplicativos" :
+                                                p.purchase_type === "credit_pack" ? "Créditos" :
+                                                    p.purchase_type === "order_payment" ? "Pedido" : p.purchase_type
 
                                         return (
                                             <div
@@ -390,7 +390,7 @@ export default function PurchasesList({ initialData, initialStats, initialTotalC
                                             >
                                                 <div className="flex justify-between items-start gap-2">
                                                     <div className="flex items-center gap-3 min-w-0">
-                                                        <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center overflow-hidden shrink-0">
+                                                        <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center overflow-hidden shrink-0">
                                                             {logoUrl ? (
                                                                 <img src={getR2ImageUrl(logoUrl)} alt="" className="w-full h-full object-cover" />
                                                             ) : (

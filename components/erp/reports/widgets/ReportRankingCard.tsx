@@ -38,7 +38,7 @@ function RankBadge({ position }: { position: number }) {
     )
   }
   return (
-    <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0 text-xs font-bold text-brand-inactive-text dark:text-dark-body">
+    <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0 text-xs font-bold text-brand-inactive-text dark:text-dark-body">
       {position}
     </div>
   )
@@ -62,7 +62,7 @@ export function ReportRankingCard({
     )}>
       {Icon ? (
         <div className="flex items-center space-x-3 mb-6">
-          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
             <Icon size={18} className="text-brand-dark dark:text-dark-heading" />
           </div>
           <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">{title}</h3>

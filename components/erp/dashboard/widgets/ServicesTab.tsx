@@ -37,7 +37,7 @@ export function ServicesTab({ data }: { data: ServicesDashboardData }) {
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mx-auto">
-        
+
         {/* Row 1 Left: Metrics (SummaryCards style) */}
         <div className="lg:col-span-6 flex flex-col gap-6">
           <SummaryCards metrics={data.metrics} />
@@ -93,7 +93,7 @@ export function ServicesTab({ data }: { data: ServicesDashboardData }) {
                             {item.title} <span className="text-brand-inactive-text dark:text-dark-body font-medium mx-1.5">•</span> {item.value} ativos
                           </span>
                         </div>
-                        <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/40 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
+                        <div className="text-xs font-bold text-brand-dark dark:text-dark-heading bg-brand-green-light dark:bg-dark-border/50 px-2 py-1 rounded-full border border-brand-border dark:border-dark-border">
                           {percent}%
                         </div>
                       </div>
@@ -193,7 +193,7 @@ export function ServicesTab({ data }: { data: ServicesDashboardData }) {
                         <tr key={item.id} className="border-b border-brand-border dark:border-dark-border last:border-b-0 h-[80px]">
                           <td className="pl-2">
                             <div className="flex items-center gap-4">
-                              <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                              <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                                 <CalendarIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                               </div>
                               <div>
@@ -243,11 +243,11 @@ export function ServicesTab({ data }: { data: ServicesDashboardData }) {
               <div>
                 <div className="text-[15px] font-bold text-brand-dark dark:text-dark-heading mb-5">Atendimento por Profissional</div>
                 <div className="space-y-6 relative">
-                  <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
-                  
+                  <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
+
                   {data.staffRows.slice(0, 4).map((item) => (
                     <div key={item.id} className="flex relative z-10 w-full">
-                      <div className="w-8 h-8 rounded-full bg-brand-green-second dark:bg-dark-border/40 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
+                      <div className="w-8 h-8 rounded-full bg-brand-green-second dark:bg-dark-border/50 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
                         <Users size={14} className="text-brand-green" />
                       </div>
                       <div className="flex flex-col justify-start -mt-0.5">

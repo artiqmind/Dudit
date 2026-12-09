@@ -332,10 +332,10 @@ const ComparisonTable = () => {
                         <th className="py-6 px-4 text-left bg-transparent w-1/3">
                            <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Recurso</span>
                         </th>
-                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/40 rounded-t-2xl">
+                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/50 rounded-t-2xl">
                            <span className="text-base font-bold text-brand-dark dark:text-dark-heading">Grátis</span>
                         </th>
-                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/40 rounded-t-2xl">
+                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/50 rounded-t-2xl">
                            <span className="text-base font-bold text-brand-dark dark:text-dark-heading">Crescer</span>
                         </th>
                         <th className="py-6 px-4 text-center bg-brand-dark rounded-t-2xl">

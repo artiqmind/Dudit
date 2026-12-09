@@ -29,7 +29,7 @@ const TimelineItem = React.memo(({
     subtitle?: string
 }) => (
     <div className="flex relative z-10 w-full">
-        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
+        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex-shrink-0 flex items-center justify-center mr-4 border-[3px] border-white dark:border-dark-surface shadow-[0_0_0_2px_#ffffff] dark:shadow-[0_0_0_2px_rgba(28,28,30,0.5)]">
             <Icon size={14} className="text-brand-dark dark:text-dark-heading" />
         </div>
         <div className="flex flex-col justify-start -mt-0.5 min-w-0 flex-1">
@@ -209,7 +209,7 @@ export const SupplierDetailSheet: React.FC<SupplierDetailSheetProps> = ({
                         <>
                             <div className="space-y-6 relative">
                                 {costHistory.length > 1 && (
-                                    <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
+                                    <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
                                 )}
                                 {costHistory.map((h: any) => (
                                     <TimelineItem
@@ -254,7 +254,7 @@ export const SupplierDetailSheet: React.FC<SupplierDetailSheetProps> = ({
                         <>
                             <div className="space-y-6 relative">
                                 {purchases.length > 1 && (
-                                    <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
+                                    <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
                                 )}
                                 {purchases.map((p: any) => (
                                     <TimelineItem
@@ -494,7 +494,7 @@ const SeeAllSheet: React.FC<SeeAllSheetProps> = ({
                     <div className="p-4 lg:p-6">
                         <div className="space-y-6 relative">
                             {items.length > 1 && (
-                                <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/40 z-0" />
+                                <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
                             )}
                             {kind === "costHistory"
                                 ? items.map((h: any) => (

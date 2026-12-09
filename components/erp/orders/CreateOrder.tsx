@@ -12,6 +12,7 @@ import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { getNextPlanTarget, isPlanLimitReachedError } from "@/lib/subscription/limit-upgrade"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { createERPOrderAction, getOrderDetailsAction, updateERPOrderAction } from "@/app/actions/erp/orders"
+import { getCreateOrderBootstrapAction } from "@/app/actions/erp/order-bootstrap"
 import { validateCouponAction } from "@/app/actions/shared/coupons"
 import { getPOSCustomerDetailsAction, createPOSCustomerAddressAction } from "@/app/actions/erp/pdv"
 import SelectCustomerSheet from "../clientes/SelectCustomerSheet"
@@ -240,15 +241,7 @@ export default function CreateOrder({
     const [isProductSearchOpen, setIsProductSearchOpen] = useState(false)
 
     const [orderPromotions, setOrderPromotions] = useState<any[]>([])
-    const promotionsLoadedRef = useRef(false)
-
-    useEffect(() => {
-        if (!partnerId || promotionsLoadedRef.current) return
-        promotionsLoadedRef.current = true
-        listActivePromotionsForMarketplaceAction(partnerId).then(res => {
-            if (Array.isArray(res)) setOrderPromotions(res)
-        }).catch(() => { })
-    }, [partnerId])
+    const bootstrapLoadedRef = useRef<string | null>(null)
 
     // Financial
     const [shippingFee, setShippingFee] = useState("0")
@@ -318,8 +311,16 @@ export default function CreateOrder({
         depositPercentage: 50,
     })
 
+    const depositSettingsLoadedRef = useRef(false)
+
+    const serviceSubtotal = useMemo(
+        () => items.filter((item) => item.isService).reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+        [items],
+    )
+
     useEffect(() => {
-        if (!partnerId) return
+        if (!partnerId || serviceSubtotal <= 0 || depositSettingsLoadedRef.current) return
+        depositSettingsLoadedRef.current = true
         let active = true
         getServiceCheckoutSettingsAction(partnerId).then((res) => {
             if (active && res?.success && res?.settings) {
@@ -330,12 +331,7 @@ export default function CreateOrder({
             }
         })
         return () => { active = false }
-    }, [partnerId])
-
-    const serviceSubtotal = useMemo(
-        () => items.filter((item) => item.isService).reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
-        [items],
-    )
+    }, [partnerId, serviceSubtotal])
     const depositChargeAmount = useMemo(() => {
         if (!depositSettings.depositEnabled) return 0
         if (serviceSubtotal <= 0) return 0
@@ -682,30 +678,15 @@ export default function CreateOrder({
     usePaymentMethods(partnerId, selectedStore?.id)
 
     useEffect(() => {
-        async function loadAccounts() {
-            const res = await getFinanceAccountsAction(partnerId)
-            if (!res.success || !res.data) return
-            const active = (res.data.accounts || []).filter((acc: FinanceAccountOption) => acc.is_active)
-            setFinanceAccounts(active)
-        }
-        loadAccounts()
-    }, [partnerId])
-
-    useEffect(() => {
-        if (deliveryMethod !== "delivery" || deliveryPeople.length > 0) return
-        async function loadDeliveryPeople() {
-            const list = await fetchDeliveryPeopleBucketAction(partnerId).catch(() => [])
-            setDeliveryPeople(list as any[])
-        }
-        void loadDeliveryPeople()
-    }, [deliveryMethod, deliveryPeople.length, partnerId])
-
-    useEffect(() => {
+        if (!partnerId || bootstrapLoadedRef.current === partnerId) return
+        bootstrapLoadedRef.current = partnerId
         let isMounted = true
-        async function loadResponsibles() {
-            try {
-                const res = await getOrderResponsiblesAction()
+        getCreateOrderBootstrapAction(partnerId)
+            .then((res) => {
                 if (!isMounted) return
+                setOrderPromotions(res.promotions)
+                const active = (res.accounts || []).filter((acc: FinanceAccountOption) => acc.is_active)
+                setFinanceAccounts(active)
                 if (res.members) {
                     setTeamMembers(res.members)
                 }
@@ -715,15 +696,23 @@ export default function CreateOrder({
                         setSellerPartnerUserId((prev) => prev || res.currentPartnerUserId || "")
                     }
                 }
-            } catch (err) {
-                console.error("Erro ao carregar equipe:", err)
-            }
-        }
-        void loadResponsibles()
+            })
+            .catch((err) => {
+                console.error("Erro ao carregar dados iniciais do pedido:", err)
+            })
         return () => {
             isMounted = false
         }
-    }, [editOrderId])
+    }, [partnerId, editOrderId])
+
+    useEffect(() => {
+        if (deliveryMethod !== "delivery" || deliveryPeople.length > 0) return
+        async function loadDeliveryPeople() {
+            const list = await fetchDeliveryPeopleBucketAction(partnerId).catch(() => [])
+            setDeliveryPeople(list as any[])
+        }
+        void loadDeliveryPeople()
+    }, [deliveryMethod, deliveryPeople.length, partnerId])
 
     useEffect(() => {
         if (editOrderId && loadedOrderRef.current && !sellerPartnerUserId && teamMembers.length > 0) {
@@ -812,6 +801,11 @@ export default function CreateOrder({
         }
     }, [deliveryMethod, selectedCustomer?.id, partnerId])
 
+    const allItemsAreServices = useMemo(
+        () => items.length > 0 && items.every((item) => Boolean(item.isService)),
+        [items],
+    )
+
     useEffect(() => {
         if (deliveryMethod === "pickup") {
             setShippingFee("0")
@@ -824,7 +818,6 @@ export default function CreateOrder({
             return
         }
         let active = true
-        const allItemsAreServices = items.length > 0 && items.every((item) => Boolean(item.isService))
         if (allItemsAreServices) {
             setShippingFee("0")
             setDeliveryBreakdown(null)
@@ -847,11 +840,25 @@ export default function CreateOrder({
 
         const destinationAddress = `${street}, ${number || "S/N"} - ${neighborhood}, ${city} - ${uf}, ${cep}`
 
+        // Reaproveita lat/lng do endereço do cliente quando o CEP coincide,
+        // evitando lookup no banco / geocoding externo no servidor.
+        const cleanCurrentCep = String(cep || "").replace(/\D/g, "")
+        const customerAddr = (selectedCustomer as any)?.address || (selectedCustomer as any)?.addresses?.[0] || null
+        const customerAddrCep = String(customerAddr?.zipCode || customerAddr?.zip_code || "").replace(/\D/g, "")
+        const destinationCoords =
+            customerAddr &&
+            customerAddr.latitude != null &&
+            customerAddr.longitude != null &&
+            (!cleanCurrentCep || !customerAddrCep || cleanCurrentCep === customerAddrCep)
+                ? { lat: Number(customerAddr.latitude), lng: Number(customerAddr.longitude) }
+                : null
+
         const timer = setTimeout(async () => {
             const quote = await quoteDeliveryFeeAction({
                 partnerId,
                 storeId: selectedStore?.id || null,
                 destinationAddress,
+                destinationCoords,
                 orderSubtotal: subtotal,
                 allowOutsideRadius: true,
             })
@@ -875,13 +882,13 @@ export default function CreateOrder({
                 setShippingFee("0")
                 setDeliveryBreakdown(null)
             }
-        }, 300)
+        }, 250)
 
         return () => {
             active = false
             clearTimeout(timer)
         }
-    }, [deliveryMethod, cep, street, number, neighborhood, city, uf, partnerId, isCustomShipping, selectedStore?.id, editOrderId, items])
+    }, [deliveryMethod, cep, street, number, neighborhood, city, uf, partnerId, isCustomShipping, selectedStore?.id, editOrderId, allItemsAreServices, subtotal, selectedCustomer])
 
     // --- Handlers ---
     const handleScroll = useCallback(() => {

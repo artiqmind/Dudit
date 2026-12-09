@@ -2526,7 +2526,7 @@ export const AppointmentSheet = ({
                                                                     {usageTypeLabel}
                                                                 </span>
                                                                 {!item.productId && (
-                                                                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full border text-brand-inactive-text bg-brand-gray/50 dark:bg-dark-border/40 border-brand-border dark:border-dark-border">
+                                                                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full border text-brand-inactive-text bg-brand-gray/50 dark:bg-dark-border/50 border-brand-border dark:border-dark-border">
                                                                         Item manual
                                                                     </span>
                                                                 )}

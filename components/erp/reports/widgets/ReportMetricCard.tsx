@@ -24,15 +24,15 @@ interface ReportMetricCardProps {
 export function ReportMetricCard({ data, className }: ReportMetricCardProps) {
   const TrendIcon = data.trendDirection === "up" ? ArrowUpIcon
     : data.trendDirection === "down" ? ArrowDownIcon
-    : data.trendDirection === "stable" ? MinusIcon
-    : null
+      : data.trendDirection === "stable" ? MinusIcon
+        : null
 
   const badgeVariant = data.trendDirection === "up" ? "green"
     : data.trendDirection === "down" ? "red"
-    : data.tone === "red" ? "red"
-    : data.tone === "orange" ? "orange"
-    : data.tone === "blue" ? "blue"
-    : "gray"
+      : data.tone === "red" ? "red"
+        : data.tone === "orange" ? "orange"
+          : data.tone === "blue" ? "blue"
+            : "gray"
 
   return (
     <div className={cn(
@@ -42,7 +42,7 @@ export function ReportMetricCard({ data, className }: ReportMetricCardProps) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           {data.icon && (
-            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0">
               <data.icon size={18} className="text-brand-dark dark:text-dark-heading" />
             </div>
           )}

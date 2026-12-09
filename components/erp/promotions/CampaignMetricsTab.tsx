@@ -429,7 +429,7 @@ export default function CampaignMetricsTab({
                             <div>
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center gap-2.5">
-                                        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                                        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                                             <Users size={16} />
                                         </div>
                                         <h4 className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">
@@ -447,7 +447,7 @@ export default function CampaignMetricsTab({
 
                                 {/* Segmented Progress Bar */}
                                 <div className="space-y-2 mb-4">
-                                    <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-dark-border/40 overflow-hidden flex">
+                                    <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-dark-border/50 overflow-hidden flex">
                                         <div
                                             className="h-full bg-brand-green transition-all duration-700"
                                             style={{ width: `${metrics.returningCustomersPercentage}%` }}
@@ -482,7 +482,7 @@ export default function CampaignMetricsTab({
                             <div>
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center gap-2.5">
-                                        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                                        <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                                             <AwardIcon size={16} />
                                         </div>
                                         <h4 className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">
@@ -589,10 +589,10 @@ export default function CampaignMetricsTab({
                             {metrics.efficiencyScore >= 8.5
                                 ? "Excelente Rentabilidade"
                                 : metrics.efficiencyScore >= 7.0
-                                ? "Alto Desempenho"
-                                : metrics.efficiencyScore >= 5.0
-                                ? "Desempenho Estável"
-                                : "Em Aquecimento"}
+                                    ? "Alto Desempenho"
+                                    : metrics.efficiencyScore >= 5.0
+                                        ? "Desempenho Estável"
+                                        : "Em Aquecimento"}
                         </Badge>
 
                         <div className="text-center w-full border-t border-brand-border dark:border-dark-border pt-4">
@@ -606,7 +606,7 @@ export default function CampaignMetricsTab({
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col">
                         <div className="flex items-center justify-between mb-4">
                             <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading">
+                                <div className="w-8 h-8 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading">
                                     <TargetIcon size={16} />
                                 </div>
                                 <h4 className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">
@@ -626,7 +626,7 @@ export default function CampaignMetricsTab({
                                         Teto: {metrics.usageLimit}
                                     </span>
                                 </div>
-                                <div className="w-full h-2.5 rounded-full bg-gray-100 dark:bg-dark-border/40 overflow-hidden">
+                                <div className="w-full h-2.5 rounded-full bg-gray-100 dark:bg-dark-border/50 overflow-hidden">
                                     <div
                                         className="h-full bg-brand-green transition-all duration-700"
                                         style={{ width: `${metrics.usagePercentage ?? 0}%` }}
@@ -648,7 +648,7 @@ export default function CampaignMetricsTab({
                     {/* Validity & Activity Info Card */}
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col gap-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-brand-green-light dark:bg-dark-border/40 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                                 <CalendarIcon size={18} />
                             </div>
                             <div>

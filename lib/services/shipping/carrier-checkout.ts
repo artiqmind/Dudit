@@ -1,5 +1,7 @@
+import { createHash } from "crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { captureError } from "@/lib/monitoring/sentry"
+import { redis } from "@/lib/redis"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import {
@@ -83,14 +85,47 @@ export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
   }
 }
 
-// Cotação SuperFrete: cache em memória curto (3min) por parceiro + CEPs + itens
-// torna instantâneas as repetições (troca de modalidade, recálculo de totais, reabertura
-// do checkout). Se a API falhar depois, servimos o último resultado de até 15min.
+// Cotação SuperFrete: cache em memória curto (3min) + Redis compartilhado (15min)
+// por parceiro + CEPs + serviços + pacote + opções torna instantâneas as repetições
+// (Produto → Sacola → Checkout → ERP, troca de modalidade, recálculo de totais).
+// Se a API falhar depois, servimos o último resultado de até 15min.
 const CARRIER_QUOTE_TTL_MS = 3 * 60 * 1000
 const CARRIER_QUOTE_STALE_MS = 15 * 60 * 1000
-const CARRIER_QUOTE_CACHE_MAX = 100
+const CARRIER_QUOTE_REDIS_TTL_SECONDS = 15 * 60
+const CARRIER_QUOTE_CACHE_MAX = 200
 const carrierQuoteCache = new Map<string, { at: number; result: CarrierQuoteResult }>()
 const carrierQuoteInflight = new Map<string, Promise<CarrierQuoteResult>>()
+
+function isRedisAvailable(): boolean {
+  return Boolean(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)
+}
+
+function buildRedisQuoteKey(cacheKey: string): string {
+  const digest = createHash("sha256").update(cacheKey).digest("hex").slice(0, 24)
+  return `sf:quote:v1:${digest}`
+}
+
+async function readCarrierQuoteFromRedis(cacheKey: string): Promise<CarrierQuoteResult | null> {
+  if (!isRedisAvailable()) return null
+  try {
+    const cached = await redis.get<CarrierQuoteResult>(buildRedisQuoteKey(cacheKey))
+    if (cached && typeof cached === "object" && "available" in cached) {
+      return cached
+    }
+  } catch {
+    // Fallback silencioso: Redis nunca pode derrubar a cotação de frete
+  }
+  return null
+}
+
+function writeCarrierQuoteToRedis(cacheKey: string, result: CarrierQuoteResult): void {
+  if (!isRedisAvailable()) return
+  const cacheable = result.available === true || result.reason === "no_options"
+  if (!cacheable) return
+  void redis
+    .set(buildRedisQuoteKey(cacheKey), result, { ex: CARRIER_QUOTE_REDIS_TTL_SECONDS })
+    .catch(() => {})
+}
 
 export function clearCarrierQuoteCache(partnerId?: string): void {
   if (partnerId) {
@@ -162,12 +197,13 @@ async function loadCarrierContext(
     return { ok: false, reason: "invalid_destination" }
   }
 
-  const plan = await getPartnerPlan(partnerId)
+  const [plan, integration] = await Promise.all([
+    getPartnerPlan(partnerId),
+    findSuperFreteIntegration(supabase, partnerId),
+  ])
   if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
     return { ok: false, reason: "plan" }
   }
-
-  const integration = await findSuperFreteIntegration(supabase, partnerId)
   if (!integration || integration.status !== "connected" || !integration.access_token_encrypted) {
     return { ok: false, reason: "not_connected" }
   }
@@ -313,7 +349,24 @@ export async function quoteCarrierFreightOptions(
   }
 
   const run = (async (): Promise<CarrierQuoteResult> => {
-    const ctx = await loadCarrierContext(supabase, input.partnerId, toPostalCode)
+    const missingProductIds =
+      input.items && input.items.length > 0
+        ? input.items
+            .filter((i) => i.productId && i.weight_gross == null && i.width == null)
+            .map((i) => i.productId!)
+        : []
+
+    // Paraleliza contexto do parceiro (plano + integração + CEP origem) com a busca
+    // de dimensões em product_logistics para economizar um roundtrip completo ao DB.
+    const [ctx, dbLogisticsResult] = await Promise.all([
+      loadCarrierContext(supabase, input.partnerId, toPostalCode),
+      missingProductIds.length > 0
+        ? supabase
+            .from("product_logistics")
+            .select("product_id, weight_gross, weight_net, width, height, length, packaging_type, preparation_days")
+            .in("product_id", missingProductIds)
+        : Promise.resolve({ data: null as any[] | null }),
+    ])
     if (!ctx.ok) return { available: false, reason: ctx.reason }
 
     const { client, config, fromPostalCode } = ctx
@@ -325,21 +378,10 @@ export async function quoteCarrierFreightOptions(
     // Resolve dimensões e peso da tabela product_logistics se houver itens
     let resolvedItems: ShippingItemLogistics[] | undefined = undefined
     if (input.items && input.items.length > 0) {
-      const missingProductIds = input.items
-        .filter((i) => i.productId && i.weight_gross == null && i.width == null)
-        .map((i) => i.productId!)
-
       const dbMap = new Map<string, any>()
-      if (missingProductIds.length > 0) {
-        const { data: dbLogistics } = await supabase
-          .from("product_logistics")
-          .select("product_id, weight_gross, weight_net, width, height, length, packaging_type, preparation_days")
-          .in("product_id", missingProductIds)
-
-        if (dbLogistics) {
-          for (const row of dbLogistics) {
-            dbMap.set(row.product_id, row)
-          }
+      if (dbLogisticsResult?.data) {
+        for (const row of dbLogisticsResult.data) {
+          dbMap.set(row.product_id, row)
         }
       }
 
@@ -390,6 +432,15 @@ export async function quoteCarrierFreightOptions(
 
     const pending = (async (): Promise<CarrierQuoteResult> => {
       try {
+        const redisCached = await readCarrierQuoteFromRedis(cacheKey)
+        if (redisCached) {
+          pruneCarrierQuoteCache(Date.now())
+          carrierQuoteCache.delete(cacheKey)
+          carrierQuoteCache.set(cacheKey, { at: Date.now(), result: redisCached })
+          storeCarrierFastResult(fastKey, redisCached)
+          return redisCached
+        }
+
         const quotes = await client.calculateFreight(requestParams)
         const prepDays = packageVolumes.preparationDays || 0
 
@@ -418,6 +469,7 @@ export async function quoteCarrierFreightOptions(
         carrierQuoteCache.delete(cacheKey)
         carrierQuoteCache.set(cacheKey, { at: Date.now(), result })
         storeCarrierFastResult(fastKey, result)
+        writeCarrierQuoteToRedis(cacheKey, result)
         return result
       } catch (err) {
         const stale = carrierQuoteCache.get(cacheKey)

@@ -8,12 +8,14 @@ export async function proxy(request: NextRequest) {
   const validRef = rawRef && /^[A-Za-z0-9_-]{4,24}$/.test(rawRef.trim()) ? rawRef.trim().toUpperCase() : null
 
   const attachRefCookie = (res: NextResponse) => {
-    if (validRef) {
+    const existingRef = request.cookies.get("dudit_ref")?.value
+    if (validRef && !existingRef) {
       res.cookies.set("dudit_ref", validRef, {
         path: "/",
         maxAge: 60 * 60 * 24 * 30, // 30 dias
         sameSite: "lax",
-        httpOnly: false,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
       })
     }
     return res

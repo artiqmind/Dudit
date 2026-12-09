@@ -40,10 +40,19 @@ const getReferralPlanBadge = (planName: string, status: string) => {
     return <Badge variant="gray">{planName}</Badge>
 }
 
-const getCommissionBadge = (status: "pending" | "paid" | "cancelled") => {
-    if (status === "paid") return <Badge variant="green">Pago</Badge>
-    if (status === "cancelled") return <Badge variant="red">Cancelado</Badge>
-    return <Badge variant="orange">Pendente</Badge>
+const getCommissionBadge = (comm: {
+    status: "pending" | "paid" | "cancelled"
+    isAvailable: boolean
+    fraudFlag: boolean
+    availableAt: string
+}) => {
+    if (comm.status === "paid") return <Badge variant="green">Pago</Badge>
+    if (comm.status === "cancelled") return <Badge variant="red">Cancelado</Badge>
+    if (comm.fraudFlag) return <Badge variant="orange">Em análise</Badge>
+    if (!comm.isAvailable) {
+        return <Badge variant="blue">Em carência · {formatDate(comm.availableAt)}</Badge>
+    }
+    return <Badge variant="orange">Disponível</Badge>
 }
 
 export function ReferralProgramCard() {
@@ -173,6 +182,16 @@ export function ReferralProgramCard() {
 
     return (
         <div>
+            {!data.isActive && (
+                <div className="mb-6">
+                    <InfoCard
+                        color="orange"
+                        title="Participação no programa suspensa"
+                        message="Seu perfil de indicação está temporariamente suspenso para novas comissões. Em caso de dúvida, fale com o suporte."
+                    />
+                </div>
+            )}
+
             {/* Top 2 Cards: Seu Link + Pix & Resumo de Comissões */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10 items-stretch">
                 {/* Card 1: Link de Indicação + Chave Pix */}
@@ -189,7 +208,15 @@ export function ReferralProgramCard() {
                             Indique e Ganhe
                         </h2>
                         <p className="text-xs md:text-sm text-brand-inactive-text dark:text-dark-body mb-5">
-                            Quem entra pelo seu link ganha <strong>15 dias grátis</strong> no primeiro plano pago e você recebe <strong>{percentLabel}</strong> de cada mensalidade paga enquanto o plano estiver ativo.
+                            Quem entra pelo seu link ganha <strong>15 dias grátis</strong> no primeiro plano pago e você recebe <strong>{percentLabel}</strong> de cada mensalidade paga enquanto o plano estiver ativo.{" "}
+                            <a
+                                href="/institucional/indique-e-ganhe/termos"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-brand-green font-semibold hover:underline"
+                            >
+                                Ver termos
+                            </a>
                         </p>
 
                         {/* Input do link + botões redondos outline (Copiar e WhatsApp) */}
@@ -260,10 +287,33 @@ export function ReferralProgramCard() {
 
                         <div className="mb-6">
                             <p className="text-xs text-brand-inactive-text dark:text-dark-body font-medium">
-                                Saldo a receber (pendente)
+                                Disponível para repasse
                             </p>
                             <p className="text-3xl font-bold text-brand-dark dark:text-dark-heading mt-1">
-                                {formatCurrency(data.summary.pendingAmount)}
+                                {formatCurrency(data.summary.availablePendingAmount)}
+                            </p>
+                            {data.summary.maturingPendingAmount > 0 && (
+                                <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-1.5">
+                                    + <strong>{formatCurrency(data.summary.maturingPendingAmount)}</strong> em carência ({data.holdingDays} dias após o pagamento)
+                                </p>
+                            )}
+                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-2">
+                                {data.summary.availablePendingAmount >= data.minPayoutAmount ? (
+                                    data.pixKey ? (
+                                        <>
+                                            Próximo repasse previsto:{" "}
+                                            <strong className="text-brand-green">{formatDate(data.nextPayoutDate)}</strong> (todo dia {data.payoutDayOfMonth})
+                                        </>
+                                    ) : (
+                                        <span className="text-orange-600 dark:text-orange-400 font-medium">
+                                            Cadastre sua chave Pix ao lado para receber no dia {data.payoutDayOfMonth}.
+                                        </span>
+                                    )
+                                ) : (
+                                    <>
+                                        Mínimo para repasse: <strong>{formatCurrency(data.minPayoutAmount)}</strong> · Repasses todo dia {data.payoutDayOfMonth} (saldo acumula automaticamente)
+                                    </>
+                                )}
                             </p>
                         </div>
                     </div>
@@ -333,7 +383,11 @@ export function ReferralProgramCard() {
                                             {formatDate(ref.createdAt)}
                                         </td>
                                         <td className="py-3 px-4 border-b border-brand-border dark:border-dark-border text-right">
-                                            {getReferralPlanBadge(ref.planName, ref.subscriptionStatus)}
+                                            {ref.referralStatus === "revoked" ? (
+                                                <Badge variant="red">Vínculo revogado</Badge>
+                                            ) : (
+                                                getReferralPlanBadge(ref.planName, ref.subscriptionStatus)
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
@@ -389,7 +443,7 @@ export function ReferralProgramCard() {
                                             {formatCurrency(comm.commissionAmount)}
                                         </td>
                                         <td className="py-3 px-4 border-b border-brand-border dark:border-dark-border text-center">
-                                            {getCommissionBadge(comm.status)}
+                                            {getCommissionBadge(comm)}
                                         </td>
                                         <td className="py-3 px-4 border-b border-brand-border dark:border-dark-border text-[13px] text-brand-inactive-text dark:text-dark-body text-right">
                                             {formatDate(comm.paidAt || comm.createdAt)}

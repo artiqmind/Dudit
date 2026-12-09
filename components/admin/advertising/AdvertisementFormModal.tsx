@@ -161,11 +161,10 @@ export default function AdvertisementFormModal({
                                 key={mode}
                                 type="button"
                                 onClick={() => update({ target_mode: mode })}
-                                className={`px-3 py-2 rounded-lg text-sm border transition-colors ${
-                                    form.target_mode === mode
+                                className={`px-3 py-2 rounded-lg text-sm border transition-colors ${form.target_mode === mode
                                         ? "border-brand-green bg-brand-green/10 text-brand-green font-semibold"
                                         : "border-brand-border dark:border-dark-border"
-                                }`}
+                                    }`}
                             >
                                 {mode === "cities" ? "Cidades" : mode === "radius" ? "Raio" : mode === "state" ? "Estado" : "País"}
                             </button>
@@ -191,9 +190,8 @@ export default function AdvertisementFormModal({
                                         key={slug}
                                         type="button"
                                         onClick={() => toggleCity(slug)}
-                                        className={`w-full text-left px-3 py-2 text-sm hover:bg-brand-gray dark:hover:bg-dark-border/30 ${
-                                            form.cities.includes(slug) ? "bg-brand-green/10 text-brand-green" : ""
-                                        }`}
+                                        className={`w-full text-left px-3 py-2 text-sm hover:bg-brand-gray dark:hover:bg-dark-border/30 ${form.cities.includes(slug) ? "bg-brand-green/10 text-brand-green" : ""
+                                            }`}
                                     >
                                         {slug}
                                     </button>
@@ -203,7 +201,7 @@ export default function AdvertisementFormModal({
                         {form.cities.length > 0 && (
                             <div className="flex flex-wrap gap-2 mt-2">
                                 {form.cities.map((slug) => (
-                                    <span key={slug} className="text-xs bg-brand-gray dark:bg-dark-border/40 px-2 py-1 rounded-full">
+                                    <span key={slug} className="text-xs bg-brand-gray dark:bg-dark-border/50 px-2 py-1 rounded-full">
                                         {slug}
                                         <button type="button" className="ml-1" onClick={() => toggleCity(slug)}>×</button>
                                     </span>

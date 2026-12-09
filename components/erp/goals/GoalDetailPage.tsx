@@ -251,7 +251,7 @@ export default function GoalDetailPage({
                                             title: "Valor Meta",
                                             value: formatCurrency(targetAmount),
                                             icon: TargetIcon,
-                                            iconBg: "bg-brand-slate dark:bg-dark-border/40",
+                                            iconBg: "bg-brand-slate dark:bg-dark-border/50",
                                             iconColor: "text-brand-dark dark:text-dark-heading",
                                         },
                                         {
@@ -284,7 +284,7 @@ export default function GoalDetailPage({
                                 <FormSection
                                     title="Desempenho dos Vendedores"
                                     titleRight={
-                                        <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body bg-brand-slate dark:bg-dark-border/40 px-2.5 py-1 rounded-lg">
+                                        <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body bg-brand-slate dark:bg-dark-border/50 px-2.5 py-1 rounded-lg">
                                             {progressDetail.length > 0
                                                 ? `${progressDetail.length} participante(s)`
                                                 : "Sem vendedores registrados"}

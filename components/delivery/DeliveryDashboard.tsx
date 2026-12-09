@@ -114,13 +114,12 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
                         <div className="flex items-center gap-2 rounded-2xl border border-brand-border bg-white p-1.5 shadow-xs dark:border-dark-border dark:bg-dark-surface">
                             <div className="flex items-center gap-2 pl-2.5 pr-1">
                                 <span
-                                    className={`h-2.5 w-2.5 rounded-full ${
-                                        isOccupied
+                                    className={`h-2.5 w-2.5 rounded-full ${isOccupied
                                             ? "bg-amber-500 animate-pulse"
                                             : isAvailable
-                                            ? "bg-emerald-500 animate-pulse"
-                                            : "bg-gray-400"
-                                    }`}
+                                                ? "bg-emerald-500 animate-pulse"
+                                                : "bg-gray-400"
+                                        }`}
                                 />
                                 <span className="text-xs font-bold text-brand-dark dark:text-dark-heading">
                                     {isOccupied ? "Ocupado" : isAvailable ? "Disponível" : "Offline"}
@@ -223,8 +222,8 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
                                 {isAvailable
                                     ? "Pronto para novos pedidos"
                                     : isOccupied
-                                    ? "Realizando rota ativa"
-                                    : "Indisponível para rotas"}
+                                        ? "Realizando rota ativa"
+                                        : "Indisponível para rotas"}
                             </p>
                             <div className="mt-2">
                                 <Badge
@@ -232,15 +231,15 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
                                         positionQuality === "live"
                                             ? "green"
                                             : positionQuality === "address"
-                                            ? "orange"
-                                            : "gray"
+                                                ? "orange"
+                                                : "gray"
                                     }
                                 >
                                     {positionQuality === "live"
                                         ? "GPS ao vivo"
                                         : positionQuality === "address"
-                                        ? "Posição por endereço"
-                                        : "Sem sinal de GPS"}
+                                            ? "Posição por endereço"
+                                            : "Sem sinal de GPS"}
                                 </Badge>
                             </div>
                         </div>
@@ -261,44 +260,40 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
 
                         <div className="flex items-center gap-3">
                             {/* MINI TABS */}
-                            <div className="flex items-center bg-brand-gray dark:bg-dark-border/40 p-1 rounded-xl text-xs font-semibold">
+                            <div className="flex items-center bg-brand-gray dark:bg-dark-border/50 p-1 rounded-xl text-xs font-semibold">
                                 <button
                                     onClick={() => setRecentTab("all")}
-                                    className={`px-3 py-1 rounded-lg transition-colors ${
-                                        recentTab === "all"
+                                    className={`px-3 py-1 rounded-lg transition-colors ${recentTab === "all"
                                             ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-xs"
                                             : "text-brand-inactive-text hover:text-brand-dark"
-                                    }`}
+                                        }`}
                                 >
                                     Todas
                                 </button>
                                 <button
                                     onClick={() => setRecentTab("pending")}
-                                    className={`px-3 py-1 rounded-lg transition-colors ${
-                                        recentTab === "pending"
+                                    className={`px-3 py-1 rounded-lg transition-colors ${recentTab === "pending"
                                             ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-xs"
                                             : "text-brand-inactive-text hover:text-brand-dark"
-                                    }`}
+                                        }`}
                                 >
                                     Pendentes
                                 </button>
                                 <button
                                     onClick={() => setRecentTab("in_progress")}
-                                    className={`px-3 py-1 rounded-lg transition-colors ${
-                                        recentTab === "in_progress"
+                                    className={`px-3 py-1 rounded-lg transition-colors ${recentTab === "in_progress"
                                             ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-xs"
                                             : "text-brand-inactive-text hover:text-brand-dark"
-                                    }`}
+                                        }`}
                                 >
                                     Em Rota
                                 </button>
                                 <button
                                     onClick={() => setRecentTab("completed")}
-                                    className={`px-3 py-1 rounded-lg transition-colors ${
-                                        recentTab === "completed"
+                                    className={`px-3 py-1 rounded-lg transition-colors ${recentTab === "completed"
                                             ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-xs"
                                             : "text-brand-inactive-text hover:text-brand-dark"
-                                    }`}
+                                        }`}
                                 >
                                     Concluídas
                                 </button>

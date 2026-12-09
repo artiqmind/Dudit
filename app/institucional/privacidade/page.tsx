@@ -30,7 +30,7 @@ export default function PrivacyPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6 }}
                         >
-                            <div className="inline-flex items-center gap-2 border border-brand-border rounded-full px-4 py-1.5 text-xs text-brand-dark dark:text-dark-heading mb-8 bg-brand-gray dark:bg-dark-border/40 tracking-wider font-bold uppercase">
+                            <div className="inline-flex items-center gap-2 border border-brand-border rounded-full px-4 py-1.5 text-xs text-brand-dark dark:text-dark-heading mb-8 bg-brand-gray dark:bg-dark-border/50 tracking-wider font-bold uppercase">
                                 Privacidade e Segurança
                             </div>
                             <h1 className="text-5xl md:text-6xl font-bold text-brand-dark dark:text-dark-heading mb-6">
@@ -45,11 +45,11 @@ export default function PrivacyPage() {
 
                 <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                     <div className="prose prose-lg max-w-none text-brand-dark dark:text-dark-heading leading-relaxed space-y-12">
-                        <p className="font-medium text-xl border-l-4 border-brand-green pl-6 py-2 bg-brand-gray dark:bg-dark-border/40 rounded-r-xl">
+                        <p className="font-medium text-xl border-l-4 border-brand-green pl-6 py-2 bg-brand-gray dark:bg-dark-border/50 rounded-r-xl">
                             Esta Política de Privacidade descreve como a DUDIT coleta, usa, armazena e protege os dados pessoais de seus usuários, em conformidade com a <strong>Lei Geral de Proteção de Dados (LGPD - Lei 13.709/2018)</strong> e o <strong>Marco Civil da Internet (Lei 12.965/2014)</strong>.
                         </p>
 
-                        <div className="bg-brand-gray dark:bg-dark-border/40 p-8 rounded-2xl border border-brand-border shadow-sm">
+                        <div className="bg-brand-gray dark:bg-dark-border/50 p-8 rounded-2xl border border-brand-border shadow-sm">
                             <h3 className="text-brand-dark dark:text-dark-heading text-lg font-bold mb-4 uppercase tracking-wide">Controlador dos Dados</h3>
                             <p className="mb-0 font-bold text-brand-dark dark:text-dark-heading text-xl">[NOME CIVIL COMPLETO DA OPERADORA]</p>
                             <div className="mt-4 space-y-1 text-brand-inactive-text">
@@ -189,7 +189,7 @@ export default function PrivacyPage() {
                                     <li><strong className="text-brand-dark dark:text-dark-heading">Melhoria da plataforma:</strong> análise de comportamento pelo PostHog somente após aceite, de forma agregada e não identificável sempre que possível.</li>
                                     <li><strong className="text-brand-dark dark:text-dark-heading">Obrigações legais:</strong> manutenção de registros de acesso (Marco Civil da Internet) e de transações financeiras (legislação fiscal), pelo prazo exigido por lei.</li>
                                 </ul>
-                                <p className="bg-brand-gray dark:bg-dark-border/40 p-4 rounded-xl font-medium text-brand-dark dark:text-dark-heading">A DUDIT <strong>não utiliza dados pessoais para fins publicitários</strong> e <strong>não vende dados a terceiros</strong>.</p>
+                                <p className="bg-brand-gray dark:bg-dark-border/50 p-4 rounded-xl font-medium text-brand-dark dark:text-dark-heading">A DUDIT <strong>não utiliza dados pessoais para fins publicitários</strong> e <strong>não vende dados a terceiros</strong>.</p>
                             </div>
                         </div>
 
@@ -294,7 +294,7 @@ export default function PrivacyPage() {
                                     <li><strong>Oposição:</strong> opor-se a tratamentos baseados em legítimo interesse;</li>
                                     <li><strong>Informação:</strong> ser informado sobre com quem seus dados são compartilhados.</li>
                                 </ul>
-                                <p className="mt-8 p-6 bg-brand-gray dark:bg-dark-border/40 rounded-2xl border border-brand-border">
+                                <p className="mt-8 p-6 bg-brand-gray dark:bg-dark-border/50 rounded-2xl border border-brand-border">
                                     Para exercer qualquer um desses direitos, entre em contato pelo e-mail: <br />
                                     <strong className="text-brand-dark dark:text-dark-heading text-lg">[contato@dudit.com.br]</strong><br />
                                     <span className="text-sm text-brand-inactive-text italic">As solicitações serão respondidas nos prazos legais. A declaração completa prevista no art. 19, II, da LGPD pode levar até 15 dias.</span>

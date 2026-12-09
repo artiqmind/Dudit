@@ -446,14 +446,14 @@ export function CheckoutFulfillmentPanel({
               )}
               {!ownDeliveryQuoteLoading && (
                 <ListItem
-                  icon={<TruckIcon className="w-6 h-6 text-brand-green" />}
+                  icon={<TruckIcon />}
                   title="Entrega própria"
                   description={
                     ownDeliveryDistanceKm != null && ownDeliveryDistanceKm >= 0 && !ownDeliveryBreakdown?.isEstimate
                       ? estimateAverageDeliveryTime(Math.max(0.5, ownDeliveryDistanceKm)) || "Tempo estimado indisponível"
                       : "Tempo estimado indisponível"
                   }
-                  className="px-4 py-3"
+                  className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
                   right={
                     <div className="flex items-center gap-3 shrink-0">
                       {deliveryFree || (ownDeliveryBreakdown?.deliveryPayer === "seller") || (ownDeliveryFee === 0 && ownDeliveryBreakdown?.isFreeByThreshold) ? (
@@ -494,7 +494,7 @@ export function CheckoutFulfillmentPanel({
                   title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
                   description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
                   onClick={() => onSelectCarrier?.(opt)}
-                  className="px-4 py-3"
+                  className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
                   right={
                     <div className="flex items-center gap-3 shrink-0">
                       {deliveryFree || opt.isFreeShipping || Number(opt.price) === 0 ? (

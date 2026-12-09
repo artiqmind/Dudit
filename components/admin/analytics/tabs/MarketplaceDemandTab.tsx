@@ -66,7 +66,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: `${successRate}% atendidas`,
             subtext: "Pesquisas realizadas no marketplace",
             icon: SearchIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -75,7 +75,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: `${successRate}% atendidas`,
             subtext: "Encontraram produtos, serviços ou lojas",
             icon: CheckCircleIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -84,7 +84,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: `${zeroRate}% sem resultado`,
             subtext: "Demanda não atendida pelo comércio atual",
             icon: AlertCircleIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -93,7 +93,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: totalSearches > 0 ? `${((contactClicks / totalSearches) * 100).toFixed(1)}% das buscas` : undefined,
             subtext: "Cliques em WhatsApp ou telefone da loja",
             icon: PhoneIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
     ]
@@ -105,7 +105,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: totalSearches > 0 ? `${((appointmentsCount / totalSearches) * 100).toFixed(1)}% das buscas` : undefined,
             subtext: "Horários agendados em prestadores",
             icon: CalendarIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -114,7 +114,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: totalSearches > 0 ? `${((ordersCount / totalSearches) * 100).toFixed(1)}% das buscas` : undefined,
             subtext: "Pedidos concluídos no marketplace",
             icon: ShoppingCartIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -122,7 +122,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             value: activeBusinessesCount.toLocaleString("pt-BR"),
             subtext: "Lojas e prestadores com vitrine ativa",
             icon: StoreIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -131,7 +131,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
             trend: `${demandBusinessRate}% do total`,
             subtext: "Receberam pedidos, contatos ou agendamentos",
             icon: BriefcaseIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
     ]

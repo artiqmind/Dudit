@@ -103,7 +103,7 @@ export default function AdminActionModal({
         >
             <div className="space-y-4 pt-2">
                 {changedFields && changedFields.length > 0 && (
-                    <div className="p-3 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/40">
+                    <div className="p-3 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/50">
                         <p className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
                             Alterações que serão salvas
                         </p>

@@ -185,7 +185,7 @@ export function RequestQuoteModal({
                             O prestador <strong className="text-brand-dark dark:text-dark-heading">{partner.store_name || "responsável"}</strong> recebeu seu pedido e preparará uma proposta personalizada.
                         </p>
                     </div>
-                    <div className="bg-brand-gray/40 dark:bg-dark-border/40 rounded-xl p-3.5 text-xs text-brand-inactive-text dark:text-dark-body max-w-sm text-left">
+                    <div className="bg-brand-gray/40 dark:bg-dark-border/50 rounded-xl p-3.5 text-xs text-brand-inactive-text dark:text-dark-body max-w-sm text-left">
                         <span className="font-semibold text-brand-dark dark:text-dark-heading block mb-1">
                             🔔 O que acontece agora?
                         </span>

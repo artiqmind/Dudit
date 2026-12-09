@@ -947,7 +947,7 @@ export default function DeliveryAssignmentDetail({
                                                                             return (
                                                                                 <div key={it.id || idx} className="py-3 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
                                                                                     <div className="flex items-center gap-4 min-w-0">
-                                                                                        <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                                        <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                             <img
                                                                                                 src={itemImg}
                                                                                                 alt={it.name || it.product_name || "Produto"}
@@ -1001,7 +1001,7 @@ export default function DeliveryAssignmentDetail({
                                                                 return (
                                                                     <div key={it.id || idx} className="py-4 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
                                                                         <div className="flex items-center gap-4 min-w-0">
-                                                                            <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                            <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                 <img
                                                                                     src={itemImg}
                                                                                     alt={it.name || it.product_name || "Produto"}
@@ -1119,7 +1119,7 @@ export default function DeliveryAssignmentDetail({
                             <div className="space-y-4">
                                 {timelineSteps.map((step, idx) => (
                                     <div key={idx} className="flex items-start gap-4">
-                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${step.active ? (step.failed ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-700") : "bg-gray-100 dark:bg-dark-border/40 text-gray-400"}`}>
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${step.active ? (step.failed ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-700") : "bg-gray-100 dark:bg-dark-border/50 text-gray-400"}`}>
                                             {step.active ? "✓" : idx + 1}
                                         </div>
                                         <div className="flex-1">

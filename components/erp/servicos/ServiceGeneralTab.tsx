@@ -184,12 +184,12 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                     <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium block mb-2">Formas de Atendimento</span>
                                     <div className="flex flex-wrap gap-2">
                                         {modes.includes("on_site") && (
-                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/40 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
                                                 No estabelecimento
                                             </span>
                                         )}
                                         {modes.includes("customer_location") && (
-                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/40 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
                                                 No endereço do cliente
                                             </span>
                                         )}

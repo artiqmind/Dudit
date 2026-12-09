@@ -584,9 +584,20 @@ export async function recordSubscriptionCharge(input: RecordChargeInput): Promis
     // non-critical
   }
 
-  // ── 5. Referral commission (20% recorrente, idempotente por purchase.id) ──
+  // ── 5. Referral commission (20% recorrente, idempotente por purchase.id, carência 15d) ──
   try {
     const { syncReferralCommissionForPurchase } = await import("@/lib/services/referral.service")
+    const gwResp = input.charge.gatewayResponse as Record<string, any> | null | undefined
+    const payerEmail =
+      gwResp?.payer?.email ||
+      gwResp?.payment?.payer?.email ||
+      sub.billing_email ||
+      null
+    const payerIdentification =
+      gwResp?.payer?.identification?.number ||
+      gwResp?.payment?.payer?.identification?.number ||
+      null
+
     await syncReferralCommissionForPurchase({
       billingPurchaseId: purchase.id,
       partnerId: sub.partner_id,
@@ -596,6 +607,9 @@ export async function recordSubscriptionCharge(input: RecordChargeInput): Promis
       cycleKey: key,
       amount,
       purchaseStatus,
+      context: input.context,
+      payerEmail,
+      payerIdentification,
     })
   } catch (refErr) {
     console.error("[BillingCharge] Referral commission sync failed:", refErr)

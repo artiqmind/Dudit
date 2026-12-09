@@ -241,7 +241,7 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
             trend: `+${newPartners} criados no período`,
             subtext: `${newPartnersChange >= 0 ? `+${newPartnersChange}%` : `${newPartnersChange}%`} vs período anterior`,
             icon: BriefcaseIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -250,7 +250,7 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
             trend: `${partnerRetentionRate}% retenção`,
             subtext: "Com vitrine, catálogo e operação ativa",
             icon: StoreIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -259,7 +259,7 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
             trend: `${businessesWithDemandRate}% dos ativos`,
             subtext: "Receberam pedidos, agendamentos ou contatos",
             icon: TrendingUpIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
@@ -268,7 +268,7 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
             trend: "Movimentação",
             subtext: "Upgrades / Downgrades / Cancelamentos",
             icon: CrownIcon,
-            iconBg: "bg-brand-green-light dark:bg-dark-border/40",
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
     ]

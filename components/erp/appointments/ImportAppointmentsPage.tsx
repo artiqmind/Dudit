@@ -938,7 +938,7 @@ export function ImportAppointmentsPage({ partnerId }: ImportAppointmentsPageProp
                                         >
                                             <table className="w-full text-left border-collapse min-w-[900px]">
                                                 <thead>
-                                                    <tr className="bg-brand-gray/60 dark:bg-dark-border/40 border-b border-brand-border dark:border-dark-border">
+                                                    <tr className="bg-brand-gray/60 dark:bg-dark-border/50 border-b border-brand-border dark:border-dark-border">
                                                         <th className="py-3 pl-6 pr-3 w-12">
                                                             <Checkbox
                                                                 checked={selection.size === paginated.length && paginated.length > 0}

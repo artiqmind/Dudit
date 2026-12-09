@@ -28,8 +28,11 @@ import {
     adminGetReferralsOverviewAction,
     adminMarkReferralCommissionsPaidAction,
     adminCancelReferralCommissionAction,
+    adminToggleReferrerActiveAction,
+    adminRevokeReferralLinkAction,
     type AdminReferralsOverview,
     type AdminReferrerSummary,
+    type AdminReferralCommissionDetail,
 } from "@/app/actions/admin/referrals"
 import { useNotification } from "@/hooks/use-notification"
 import { formatCurrency, formatDate } from "@/lib/utils"
@@ -43,23 +46,36 @@ type SortDirection = "asc" | "desc"
 
 const ITEMS_PER_PAGE = 10
 
-const getReferrerStatus = (ref: AdminReferrerSummary): "pending" | "paid" | "empty" => {
-    if (ref.pendingAmount > 0) return "pending"
+const getReferrerStatus = (ref: AdminReferrerSummary): "suspended" | "pending" | "maturing" | "paid" | "empty" => {
+    if (!ref.isActive) return "suspended"
+    if (ref.availablePendingAmount > 0) return "pending"
+    if (ref.maturingPendingAmount > 0) return "maturing"
     if (ref.paidAmount > 0) return "paid"
     return "empty"
 }
 
 const getReferrerStatusBadge = (ref: AdminReferrerSummary) => {
     const st = getReferrerStatus(ref)
-    if (st === "pending") return <Badge variant="orange">A pagar</Badge>
+    if (st === "suspended") return <Badge variant="red">Suspenso</Badge>
+    if (st === "pending") {
+        return ref.meetsMinPayout ? (
+            <Badge variant="orange">A pagar (≥ R$ 25)</Badge>
+        ) : (
+            <Badge variant="gray">Abaixo do mín.</Badge>
+        )
+    }
+    if (st === "maturing") return <Badge variant="blue">Em carência</Badge>
     if (st === "paid") return <Badge variant="green">Quitado</Badge>
     return <Badge variant="gray">Sem saldo</Badge>
 }
 
-const getCommissionStatusBadge = (status: "pending" | "paid" | "cancelled") => {
-    if (status === "paid") return <Badge variant="green">Pago</Badge>
-    if (status === "cancelled") return <Badge variant="red">Cancelado</Badge>
-    return <Badge variant="orange">Pendente</Badge>
+const getCommissionStatusBadge = (comm: AdminReferralCommissionDetail) => {
+    if (comm.clawbackAt) return <Badge variant="red">Estorno pós-pago</Badge>
+    if (comm.status === "paid") return <Badge variant="green">Pago</Badge>
+    if (comm.status === "cancelled") return <Badge variant="red">Cancelado</Badge>
+    if (comm.fraudFlag) return <Badge variant="red">Suspeita</Badge>
+    if (!comm.isMature) return <Badge variant="blue">Carência · {formatDate(comm.availableAt)}</Badge>
+    return <Badge variant="orange">Disponível</Badge>
 }
 
 const getSubscriptionStatusBadge = (planName: string, status: string) => {
@@ -112,17 +128,20 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
 
     const tabCounts = useMemo(() => {
         let pending = 0
+        let flagged = 0
         let paid = 0
         let empty = 0
         for (const r of overview.referrers) {
             const st = getReferrerStatus(r)
-            if (st === "pending") pending++
+            if (r.flaggedCount > 0 || !r.isActive) flagged++
+            if (st === "pending" || st === "maturing") pending++
             else if (st === "paid") paid++
-            else empty++
+            else if (st === "empty") empty++
         }
         return {
             all: overview.referrers.length,
             pending,
+            flagged,
             paid,
             empty,
         }
@@ -140,7 +159,8 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
         const term = search.trim().toLowerCase()
         let result = overview.referrers.filter((r) => {
             const st = getReferrerStatus(r)
-            if (activeTab === "pending" && st !== "pending") return false
+            if (activeTab === "pending" && st !== "pending" && st !== "maturing") return false
+            if (activeTab === "flagged" && r.flaggedCount === 0 && r.isActive) return false
             if (activeTab === "paid" && st !== "paid") return false
             if (activeTab === "empty" && st !== "empty") return false
 
@@ -235,6 +255,32 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
         }
     }
 
+    const handleToggleReferrerActive = async (ref: AdminReferrerSummary) => {
+        const nextActive = !ref.isActive
+        const res = await adminToggleReferrerActiveAction(ref.userId, nextActive)
+        if (res.success) {
+            notifySuccess(
+                nextActive ? "Indicador reativado" : "Indicador suspenso",
+                nextActive
+                    ? "Este usuário voltou a gerar novas comissões."
+                    : "Este usuário não receberá novas comissões até ser reativado."
+            )
+            refreshData()
+        } else {
+            notifyError("Erro", res.error || "Não foi possível atualizar status do indicador.")
+        }
+    }
+
+    const handleRevokeReferralLink = async (referralId: string) => {
+        const res = await adminRevokeReferralLinkAction(referralId)
+        if (res.success) {
+            notifySuccess("Vínculo revogado", "O vínculo foi revogado e comissões pendentes ligadas a ele foram canceladas.")
+            refreshData()
+        } else {
+            notifyError("Erro", res.error || "Não foi possível revogar o vínculo.")
+        }
+    }
+
     return (
         <FadeIn className="flex flex-col h-full bg-white dark:bg-dark-background transition-colors duration-300">
             <style>{`
@@ -294,6 +340,12 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                 A pagar
                             </TabsTrigger>
                             <TabsTrigger
+                                value="flagged"
+                                badge={<TabCountBadge count={tabCounts.flagged} variant="red" />}
+                            >
+                                Alertas
+                            </TabsTrigger>
+                            <TabsTrigger
                                 value="paid"
                                 badge={<TabCountBadge count={tabCounts.paid} variant="green" />}
                             >
@@ -326,9 +378,22 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end">
-                        <Badge variant="orange" className="px-3 py-1.5 text-xs">
-                            A pagar: {formatCurrency(overview.stats.totalPendingAmount)}
+                        <Badge variant="gray" className="px-3 py-1.5 text-xs">
+                            Repasse: {formatDate(overview.stats.nextPayoutDate)} (dia {overview.stats.payoutDayOfMonth} · mín. {formatCurrency(overview.stats.minPayoutAmount)})
                         </Badge>
+                        <Badge variant="orange" className="px-3 py-1.5 text-xs">
+                            Disponível: {formatCurrency(overview.stats.totalAvailablePendingAmount)}
+                        </Badge>
+                        {overview.stats.totalMaturingPendingAmount > 0 && (
+                            <Badge variant="blue" className="px-3 py-1.5 text-xs">
+                                Carência 15d: {formatCurrency(overview.stats.totalMaturingPendingAmount)}
+                            </Badge>
+                        )}
+                        {overview.stats.flaggedCount > 0 && (
+                            <Badge variant="red" className="px-3 py-1.5 text-xs">
+                                Alertas: {overview.stats.flaggedCount}
+                            </Badge>
+                        )}
                         <Badge variant="green" className="px-3 py-1.5 text-xs">
                             Já pago: {formatCurrency(overview.stats.totalPaidAmount)}
                         </Badge>
@@ -356,14 +421,14 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                     itemButton={
                                         hasActiveFilters
                                             ? {
-                                                  text: "Limpar Filtros",
-                                                  action: () => {
-                                                      setSearch("")
-                                                      setActiveTab("all")
-                                                      setPage(1)
-                                                  },
-                                                  variant: "outline",
-                                              }
+                                                text: "Limpar Filtros",
+                                                action: () => {
+                                                    setSearch("")
+                                                    setActiveTab("all")
+                                                    setPage(1)
+                                                },
+                                                variant: "outline",
+                                            }
                                             : undefined
                                     }
                                 />
@@ -380,7 +445,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                         >
                                             <div className="flex justify-between items-start gap-2">
                                                 <div className="flex items-center gap-3 min-w-0">
-                                                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0 text-xs font-bold text-brand-dark dark:text-dark-heading">
+                                                    <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0 text-xs font-bold text-brand-dark dark:text-dark-heading">
                                                         {getInitials(ref.fullName)}
                                                     </div>
                                                     <div className="flex flex-col min-w-0">
@@ -468,7 +533,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                         {/* Indicador */}
                                                         <td className="p-2 pl-6 border-b border-brand-border dark:border-dark-border text-left">
                                                             <div className="flex items-center gap-3">
-                                                                <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/40 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0 text-xs font-bold text-brand-dark dark:text-dark-heading">
+                                                                <div className="w-10 h-10 rounded-xl bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0 text-xs font-bold text-brand-dark dark:text-dark-heading">
                                                                     {getInitials(ref.fullName)}
                                                                 </div>
                                                                 <div className="flex flex-col min-w-0">
@@ -518,9 +583,16 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
 
                                                         {/* A pagar */}
                                                         <td className="p-2 border-b border-brand-border dark:border-dark-border text-left">
-                                                            <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">
-                                                                {formatCurrency(ref.pendingAmount)}
-                                                            </span>
+                                                            <div className="flex flex-col">
+                                                                <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">
+                                                                    {formatCurrency(ref.availablePendingAmount)}
+                                                                </span>
+                                                                {ref.maturingPendingAmount > 0 && (
+                                                                    <span className="text-[11px] text-brand-inactive-text">
+                                                                        +{formatCurrency(ref.maturingPendingAmount)} carência
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </td>
 
                                                         {/* Já pago */}
@@ -532,7 +604,12 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
 
                                                         {/* Status */}
                                                         <td className="p-2 border-b border-brand-border dark:border-dark-border text-center">
-                                                            {getReferrerStatusBadge(ref)}
+                                                            <div className="inline-flex flex-col items-center gap-1">
+                                                                {getReferrerStatusBadge(ref)}
+                                                                {ref.flaggedCount > 0 && (
+                                                                    <Badge variant="red">{ref.flaggedCount} alerta(s)</Badge>
+                                                                )}
+                                                            </div>
                                                         </td>
 
                                                         {/* Ações */}
@@ -541,7 +618,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                             onClick={(e) => e.stopPropagation()}
                                                         >
                                                             <div className="flex items-center justify-center gap-2">
-                                                                {ref.pendingAmount > 0 && (
+                                                                {ref.availablePendingAmount > 0 && (
                                                                     <Button
                                                                         size="sm"
                                                                         className="action-btn h-8 px-3 text-xs"
@@ -549,7 +626,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                                             setPayoutModal({
                                                                                 open: true,
                                                                                 referrer: ref,
-                                                                                amount: ref.pendingAmount,
+                                                                                amount: ref.availablePendingAmount,
                                                                             })
                                                                         }
                                                                     >
@@ -598,21 +675,27 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                 footer={
                     detailReferrer ? (
                         <>
+                            <Button
+                                variant="outline"
+                                onClick={() => handleToggleReferrerActive(detailReferrer)}
+                            >
+                                {detailReferrer.isActive ? "Suspender indicador" : "Reativar indicador"}
+                            </Button>
                             <Button variant="outline" onClick={() => setDetailUserId(null)}>
                                 Fechar
                             </Button>
-                            {detailReferrer.pendingAmount > 0 && (
+                            {detailReferrer.availablePendingAmount > 0 && (
                                 <Button
                                     onClick={() =>
                                         setPayoutModal({
                                             open: true,
                                             referrer: detailReferrer,
-                                            amount: detailReferrer.pendingAmount,
+                                            amount: detailReferrer.availablePendingAmount,
                                         })
                                     }
                                     leftIcon={<MoneyIcon size={16} />}
                                 >
-                                    Marcar {formatCurrency(detailReferrer.pendingAmount)} como pago
+                                    Marcar {formatCurrency(detailReferrer.availablePendingAmount)} como pago
                                 </Button>
                             )}
                         </>
@@ -632,11 +715,16 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                             </div>
                             <div className="rounded-xl p-4 bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border">
                                 <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
-                                    Saldo a pagar
+                                    Disponível p/ pagar
                                 </span>
                                 <p className="text-base font-bold text-brand-dark dark:text-dark-heading mt-1">
-                                    {formatCurrency(detailReferrer.pendingAmount)}
+                                    {formatCurrency(detailReferrer.availablePendingAmount)}
                                 </p>
+                                {detailReferrer.maturingPendingAmount > 0 && (
+                                    <p className="text-[11px] text-brand-inactive-text mt-0.5">
+                                        +{formatCurrency(detailReferrer.maturingPendingAmount)} em carência/análise
+                                    </p>
+                                )}
                             </div>
                             <div className="rounded-xl p-4 bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border">
                                 <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
@@ -681,13 +769,39 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                 <tr key={item.referralId} className="bg-white dark:bg-dark-background">
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-[13px] font-semibold text-brand-dark dark:text-dark-heading">
                                                         {item.storeName}
+                                                        {item.fraudReason && (
+                                                            <p className="text-[11px] font-normal text-red-500 mt-0.5">
+                                                                Alerta: {item.fraudReason}
+                                                            </p>
+                                                        )}
+                                                        {item.revokedReason && (
+                                                            <p className="text-[11px] font-normal text-brand-inactive-text mt-0.5">
+                                                                Revogado: {item.revokedReason}
+                                                            </p>
+                                                        )}
                                                     </td>
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-[12px] text-brand-inactive-text">
                                                         {formatDate(item.createdAt)}
                                                         {item.trialAppliedAt ? " · Trial 15d" : ""}
                                                     </td>
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-right">
-                                                        {getSubscriptionStatusBadge(item.planName, item.subscriptionStatus)}
+                                                        <div className="inline-flex items-center gap-2">
+                                                            {item.referralStatus === "revoked" ? (
+                                                                <Badge variant="red">Revogado</Badge>
+                                                            ) : (
+                                                                <>
+                                                                    {getSubscriptionStatusBadge(item.planName, item.subscriptionStatus)}
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        className="h-7 px-2 text-[11px]"
+                                                                        onClick={() => handleRevokeReferralLink(item.referralId)}
+                                                                    >
+                                                                        Revogar
+                                                                    </Button>
+                                                                </>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -732,12 +846,22 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                             {formatDate(comm.createdAt)} · Base {formatCurrency(comm.grossAmount)} ({Math.round(comm.commissionRate * 100)}%)
                                                             {comm.payoutNote ? ` · ${comm.payoutNote}` : ""}
                                                         </p>
+                                                        {comm.fraudReason && (
+                                                            <p className="text-[11px] text-red-500 mt-0.5">
+                                                                Suspeita anti-fraude: {comm.fraudReason}
+                                                            </p>
+                                                        )}
+                                                        {comm.clawbackReason && (
+                                                            <p className="text-[11px] text-red-500 mt-0.5">
+                                                                Clawback ({comm.clawbackAt ? formatDate(comm.clawbackAt) : ""}): {comm.clawbackReason}
+                                                            </p>
+                                                        )}
                                                     </td>
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-[13px] font-bold text-brand-dark dark:text-dark-heading">
                                                         {formatCurrency(comm.commissionAmount)}
                                                     </td>
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-center">
-                                                        {getCommissionStatusBadge(comm.status)}
+                                                        {getCommissionStatusBadge(comm)}
                                                     </td>
                                                     <td className="py-2.5 px-4 border-t border-brand-border dark:border-dark-border text-right">
                                                         {comm.status === "pending" ? (
