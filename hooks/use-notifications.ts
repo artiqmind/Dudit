@@ -188,6 +188,7 @@ export function useNotifications() {
     const unread = new Map<string, number>()
 
     for (const n of allItems) {
+      if (n.type === "cart_abandoned") continue
       const d = (n.data as Record<string, unknown> | null) || {}
       const storeId = (d.store_id as string | undefined) || (d.storeId as string | undefined)
 
@@ -237,6 +238,7 @@ export function useNotifications() {
     const info = accessByStore.get(erpFilter)
     if (!info) return allItems
     return allItems.filter((n) => {
+      if (n.type === "cart_abandoned") return false
       const d = (n.data as Record<string, unknown> | null) || {}
       const storeId = (d.store_id as string | undefined) || (d.storeId as string | undefined)
       if (storeId === erpFilter) return true

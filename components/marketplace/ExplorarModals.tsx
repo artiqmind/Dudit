@@ -4,7 +4,7 @@ import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from "
 import { DefaultModal, ListItem, Input, RadioButton, Button, IconPlaceholder, InfoCard } from "@/components/reusable"
 import { MapPin, Check, ChevronDown, Globe } from "lucide-react"
 import { SearchIcon, XIcon } from "@/lib/icons"
-import { getCitiesData } from "@/lib/data/cities-loader"
+import { formatCitySlugWithAccents, getCitiesData } from "@/lib/data/cities-loader"
 import { resolveCityAccentBatch } from "@/app/actions/marketplace/search"
 import { ESTADO_MAP, COMMON_CITY_ACCENTS } from "./explorar-constants"
 import { trackExplicitDemandAction } from "@/app/actions/admin/analytics"
@@ -131,31 +131,8 @@ export const ExplorarCityModal = memo(function ExplorarCityModal({
         }
     }, [onRequestLocation])
 
-    // Format city slug for display - mirrors MarketplaceHeader's formatCitySlugForDisplay
-    const formatCitySlugForDisplay = (slug: string): string => {
-        if (!slug) return ""
-        if (slug === "brasil") return "Brasil"
-        if (slug.startsWith("estado-")) {
-            const uf = slug.replace("estado-", "").toLowerCase()
-            return ESTADO_MAP[uf] || uf.toUpperCase()
-        }
-        const parts = slug.split("-")
-        const state = parts.pop()?.toUpperCase() || ""
-        const cityKey = parts.join("-")
-
-        let city = COMMON_CITY_ACCENTS[cityKey]
-        if (!city) {
-            city = parts
-                .map((p) => {
-                    if (p === "sao") return "São"
-                    if (p === "joao") return "João"
-                    if (p === "rio") return "Rio"
-                    return p.charAt(0).toUpperCase() + p.slice(1)
-                })
-                .join(" ")
-        }
-        return state ? `${city} - ${state}` : city
-    }
+    // Format city slug for display with official IBGE accents
+    const formatCitySlugForDisplay = (slug: string): string => formatCitySlugWithAccents(slug)
 
     if (!isOpen) return null
 

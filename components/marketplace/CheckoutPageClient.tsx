@@ -36,6 +36,7 @@ import { validateMarketplaceCheckoutPayment } from "@/lib/commerce/validate-mark
 import { CheckoutFulfillmentPanel } from "@/components/marketplace/checkout/CheckoutFulfillmentPanel"
 import { CheckoutErrorScreen } from "@/components/marketplace/checkout/CheckoutErrorScreen"
 import { OrderBumpProductModal, type OrderBumpProduct } from "@/components/marketplace/checkout/OrderBumpProductModal"
+import { CheckoutSellerTransparencyCard } from "@/components/marketplace/checkout/CheckoutSellerTransparencyCard"
 import BottomSheet from "@/components/BottomSheet"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
 import type { CheckoutRequirements } from "@/lib/commerce/checkout-requirements"
@@ -4183,6 +4184,23 @@ export function CheckoutPageClient() {
                         <div className="col-span-4 pl-12 border-l border-brand-border dark:border-dark-border space-y-6">
                             {renderFreeDeliveryProgressCard()}
                             {renderStoreCreditCard()}
+                            {checkoutContext?.partner?.id && (
+                                <CheckoutSellerTransparencyCard
+                                    partnerId={checkoutContext.partner.id}
+                                    storeName={checkoutContext.partner.storeName || checkoutContext.partner.name || partnerInfo.name || "Loja parceira"}
+                                    documentLabel={checkoutContext.partner.documentLabel}
+                                    documentType={checkoutContext.partner.documentType}
+                                    cityState={(() => {
+                                        const addr = (checkoutContext.partner.address || partnerInfo.address) as Record<string, any> | null
+                                        if (!addr) return null
+                                        const city = addr.city || ""
+                                        const state = addr.state || ""
+                                        return [city, state].filter(Boolean).join(" - ") || null
+                                    })()}
+                                    verificationStatus={checkoutContext.partner.verificationStatus}
+                                    isOnlinePayment={checkoutViaDudit && Boolean(checkoutContext.partner.mpConnected)}
+                                />
+                            )}
                             <div className="border border-brand-border dark:border-dark-border rounded-xl overflow-hidden bg-white dark:bg-dark-surface">
                                 <div className="text-md bg-brand-gray dark:bg-dark-border/50 px-6 py-4 border-b border-brand-border dark:border-dark-border font-bold text-brand-dark dark:text-dark-heading">
                                     Resumo do Pedido
@@ -4199,6 +4217,23 @@ export function CheckoutPageClient() {
 
                     {/* Mobile/Tablet Stage Flow Layout */}
                     <div className="block lg:hidden space-y-6">
+                        {checkoutContext?.partner?.id && (
+                            <CheckoutSellerTransparencyCard
+                                partnerId={checkoutContext.partner.id}
+                                storeName={checkoutContext.partner.storeName || checkoutContext.partner.name || partnerInfo.name || "Loja parceira"}
+                                documentLabel={checkoutContext.partner.documentLabel}
+                                documentType={checkoutContext.partner.documentType}
+                                cityState={(() => {
+                                    const addr = (checkoutContext.partner.address || partnerInfo.address) as Record<string, any> | null
+                                    if (!addr) return null
+                                    const city = addr.city || ""
+                                    const state = addr.state || ""
+                                    return [city, state].filter(Boolean).join(" - ") || null
+                                })()}
+                                verificationStatus={checkoutContext.partner.verificationStatus}
+                                isOnlinePayment={checkoutViaDudit && Boolean(checkoutContext.partner.mpConnected)}
+                            />
+                        )}
                         {renderItemsShortcutButton()}
                         {mobileStep === 1 && showMobileFulfillmentStep && (
                             <div className="space-y-6 pb-24">

@@ -7,6 +7,8 @@ import { checkIsAddonActive, recordAddonEvent } from "@/lib/services/addon.servi
 
 const ABANDONMENT_THRESHOLD_MINUTES = 4 * 60
 const NOTIFICATION_COOLDOWN_MS = 24 * 60 * 60 * 1000
+const MAX_ABANDONMENT_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const MAX_REMINDERS_PER_CYCLE = 2
 const ATTRIBUTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 const CLICK_FALLBACK_DEDUP_MS = 24 * 60 * 60 * 1000
 const MAX_PRODUCT_NAMES = 3
@@ -15,6 +17,7 @@ interface SweepResult {
   processed: number
   notified: number
   skippedCooldown: number
+  skippedMaxReminders: number
   skippedNoToken: number
   errors: number
 }
@@ -29,20 +32,25 @@ interface CartItemAgg {
   service_id: string | null
   variant_id: string | null
   productName: string | null
+  updatedAt: string | null
 }
 
 export async function sweepAbandonedCarts(
   client: ReturnType<typeof getAdminClient> = getAdminClient(),
 ): Promise<SweepResult> {
+  const nowMs = Date.now()
   const threshold = new Date(
-    Date.now() - ABANDONMENT_THRESHOLD_MINUTES * 60 * 1000,
+    nowMs - ABANDONMENT_THRESHOLD_MINUTES * 60 * 1000,
   ).toISOString()
-  const now = new Date().toISOString()
+  const maxAgeCutoff = new Date(nowMs - MAX_ABANDONMENT_AGE_MS).toISOString()
+  const cooldownCutoffMs = nowMs - NOTIFICATION_COOLDOWN_MS
+  const now = new Date(nowMs).toISOString()
 
   const result: SweepResult = {
     processed: 0,
     notified: 0,
     skippedCooldown: 0,
+    skippedMaxReminders: 0,
     skippedNoToken: 0,
     errors: 0,
   }
@@ -58,10 +66,12 @@ export async function sweepAbandonedCarts(
       product_id,
       service_id,
       variant_id,
+      updated_at,
       products!left(id, name),
       services!left(id, name)
     `)
     .lt("updated_at", threshold)
+    .gte("updated_at", maxAgeCutoff)
     .eq("selected", true)
 
   if (error) {
@@ -75,35 +85,69 @@ export async function sweepAbandonedCarts(
 
   const cartsByUser = groupCartItemsByUser(cartItems as any[])
   const userIds = Object.keys(cartsByUser)
-  const [cooldowns, profiles] = await Promise.all([
-    fetchCooldowns(client, userIds),
+  const [recentNotificationsByUser, profiles] = await Promise.all([
+    fetchRecentAbandonmentNotifications(client, userIds, maxAgeCutoff),
     fetchUserProfiles(client, userIds),
   ])
+
+  const addonActiveCache = new Map<string, boolean>()
+  const isAddonActiveForPartner = async (partnerId: string): Promise<boolean> => {
+    const cached = addonActiveCache.get(partnerId)
+    if (cached !== undefined) return cached
+    const active = await checkIsAddonActive(partnerId, "cart_abandonment")
+    addonActiveCache.set(partnerId, active)
+    return active
+  }
 
   const entries = Object.entries(cartsByUser)
   for (const [userId, items] of entries) {
     result.processed++
 
-    if (cooldowns.has(userId)) {
+    const recentNotifs = recentNotificationsByUser.get(userId) || []
+
+    if (recentNotifs.some((ts) => ts >= cooldownCutoffMs)) {
       result.skippedCooldown++
       continue
     }
 
-    const firstItem = items[0]
-    const partnerId = firstItem.partner_id
+    // Agrupa os itens da sacola por parceiro e escolhe o primeiro parceiro elegível
+    // (com o aplicativo ativo), ordenado pela atividade mais recente.
+    const itemsByPartner = groupItemsByPartner(items)
+    let eligiblePartnerId: string | null = null
+    let eligibleItems: CartItemAgg[] = []
 
-    // Só envia notificação de carrinho se o parceiro tiver o aplicativo ativo ou for Escalar
-    const isAddonActive = await checkIsAddonActive(partnerId, "cart_abandonment")
-    if (!isAddonActive) {
+    for (const [candidatePartnerId, partnerItems] of itemsByPartner) {
+      if (await isAddonActiveForPartner(candidatePartnerId)) {
+        eligiblePartnerId = candidatePartnerId
+        eligibleItems = partnerItems
+        break
+      }
+    }
+
+    if (!eligiblePartnerId || eligibleItems.length === 0) {
       continue
     }
 
+    // Limita a quantidade total de lembretes por ciclo de abandono (desde a última atualização da sacola)
+    const lastActivityMs = getLatestActivityMs(eligibleItems)
+    const remindersInCurrentCycle =
+      lastActivityMs !== null
+        ? recentNotifs.filter((ts) => ts >= lastActivityMs).length
+        : recentNotifs.length
+
+    if (remindersInCurrentCycle >= MAX_REMINDERS_PER_CYCLE) {
+      result.skippedMaxReminders++
+      continue
+    }
+
+    const firstItem = eligibleItems[0]
+    const partnerId = eligiblePartnerId
     const storeId = firstItem.store_id ? String(firstItem.store_id) : null
     const storeName = await resolveStoreName(client, partnerId, firstItem.store_id)
 
-    const productNames = buildProductNames(items)
-    const itemCount = items.length
-    const totalQuantity = items.reduce((sum, i) => sum + (i.quantity || 1), 0)
+    const productNames = buildProductNames(eligibleItems)
+    const itemCount = eligibleItems.length
+    const totalQuantity = eligibleItems.reduce((sum, i) => sum + (i.quantity || 1), 0)
 
     const profile = profiles.get(userId)
     const customerName = profile?.fullName?.trim() || undefined
@@ -200,11 +244,41 @@ function groupCartItemsByUser(cartItems: any[]): Record<string, CartItemAgg[]> {
       service_id: item.service_id || null,
       variant_id: item.variant_id || null,
       productName: product?.name || service?.name || null,
+      updatedAt: typeof item.updated_at === "string" ? item.updated_at : null,
     }
     result[userId].push(agg)
   }
 
   return result
+}
+
+function groupItemsByPartner(items: CartItemAgg[]): Array<[string, CartItemAgg[]]> {
+  const byPartner = new Map<string, CartItemAgg[]>()
+  for (const item of items) {
+    const list = byPartner.get(item.partner_id)
+    if (list) {
+      list.push(item)
+    } else {
+      byPartner.set(item.partner_id, [item])
+    }
+  }
+  return Array.from(byPartner.entries()).sort((a, b) => {
+    const aLatest = getLatestActivityMs(a[1]) ?? 0
+    const bLatest = getLatestActivityMs(b[1]) ?? 0
+    return bLatest - aLatest
+  })
+}
+
+function getLatestActivityMs(items: CartItemAgg[]): number | null {
+  let latest: number | null = null
+  for (const item of items) {
+    if (!item.updatedAt) continue
+    const ms = Date.parse(item.updatedAt)
+    if (!Number.isNaN(ms) && (latest === null || ms > latest)) {
+      latest = ms
+    }
+  }
+  return latest
 }
 
 function buildProductNames(items: CartItemAgg[]): string[] {
@@ -245,27 +319,38 @@ async function resolveStoreName(
   return hqStore?.name || undefined
 }
 
-async function fetchCooldowns(
+async function fetchRecentAbandonmentNotifications(
   client: ReturnType<typeof getAdminClient>,
   userIds: string[],
-): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set()
-
-  const cutoff = new Date(Date.now() - NOTIFICATION_COOLDOWN_MS).toISOString()
+  sinceIso: string,
+): Promise<Map<string, number[]>> {
+  if (userIds.length === 0) return new Map()
 
   const { data, error } = await client
     .from("notifications")
-    .select("user_id")
+    .select("user_id, created_at")
     .eq("type", "cart_abandoned")
     .in("user_id", userIds)
-    .gte("created_at", cutoff)
+    .gte("created_at", sinceIso)
 
   if (error) {
-    console.error("[cart-abandonment] Error fetching cooldown notifications:", error.message)
-    return new Set()
+    console.error("[cart-abandonment] Error fetching recent notifications:", error.message)
+    return new Map()
   }
 
-  return new Set((data || []).map((row: { user_id: string }) => row.user_id))
+  const map = new Map<string, number[]>()
+  for (const row of (data || []) as Array<{ user_id: string; created_at: string }>) {
+    const ms = Date.parse(row.created_at)
+    if (Number.isNaN(ms)) continue
+    const list = map.get(row.user_id)
+    if (list) {
+      list.push(ms)
+    } else {
+      map.set(row.user_id, [ms])
+    }
+  }
+
+  return map
 }
 
 async function fetchUserProfiles(

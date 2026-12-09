@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRightIcon, ChevronDownIcon, GiftIcon, LinkIcon, DigitalWalletIcon } from "@/lib/icons";
 import { Button } from "@/components/reusable/Button";
-import { FaqSection, Footer, GridLines, Navbar, SectionHeader } from "@/components/InstitucionalShared";
+import { CTA, FaqSection, Footer, GridLines, Navbar, SectionHeader } from "@/components/InstitucionalShared";
 import { REFERRAL_FAQ } from "@/lib/constants/institutional-faq";
 
 const steps = [
@@ -63,13 +63,6 @@ export default function IndiqueEGanhePage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6 }}
                         >
-                            <nav aria-label="Você está aqui" className="mb-6 text-sm text-brand-inactive-text">
-                                <Link href="/" className="hover:text-brand-green">Início</Link>
-                                <span aria-hidden="true" className="px-2">/</span>
-                                <Link href="/institucional/vender" className="hover:text-brand-green">Para quem vende</Link>
-                                <span aria-hidden="true" className="px-2">/</span>
-                                <span aria-current="page" className="text-brand-dark dark:text-dark-heading">Indique e Ganhe</span>
-                            </nav>
                             <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
                                 Programa de afiliados por indicação
                             </span>
@@ -112,27 +105,26 @@ export default function IndiqueEGanhePage() {
                     </div>
                 </section>
 
-                <section id="como-funciona" className="relative border-t border-brand-border bg-brand-gray py-24 dark:border-dark-border dark:bg-dark-background">
+                <section id="como-funciona" className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
                     <GridLines />
                     <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
                         <SectionHeader subtitle="Simples assim" title="Indique, ajude e ganhe junto" />
                         <div className="grid gap-6 md:grid-cols-3">
-                            {steps.map(({ number, title, description, icon: Icon }, idx) => (
-                                <motion.article
-                                    key={number}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: idx * 0.08 }}
-                                    viewport={{ once: true }}
-                                    className="flex min-h-60 flex-col rounded-xl border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface md:p-8"
+                            {steps.map(({ title, description, icon: Icon }) => (
+                                <article
+                                    key={title}
+                                    className="flex flex-col rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
                                 >
-                                    <div className="mb-6 flex items-center justify-between">
-                                        <span className="text-sm font-bold tracking-widest text-brand-green">{number}</span>
-                                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green"><Icon className="h-5 w-5" /></span>
+                                    <div className="mb-4 flex items-center gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                            <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                                        </div>
+                                        <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                                            {title}
+                                        </h3>
                                     </div>
-                                    <h3 className="mb-3 text-xl font-bold text-brand-dark dark:text-dark-heading">{title}</h3>
                                     <p className="text-sm leading-relaxed text-brand-inactive-text">{description}</p>
-                                </motion.article>
+                                </article>
                             ))}
                         </div>
                     </div>
@@ -213,26 +205,12 @@ export default function IndiqueEGanhePage() {
                     items={REFERRAL_FAQ}
                 />
 
-                <section className="relative bg-white py-10 dark:bg-dark-background">
-                    <div className="relative mx-auto max-w-[1400px] px-4">
-                        <div className="relative flex flex-col items-center gap-8 overflow-hidden rounded-3xl bg-brand-dark p-8 md:flex-row md:gap-12 md:p-10">
-                            <div className="relative z-10 flex-1 text-center md:text-left">
-                                <h2 className="mb-3 text-2xl font-bold leading-tight text-white md:text-[32px]">
-                                    Conhece alguém que pode aproveitar a Dudit?
-                                </h2>
-                                <p className="mb-6 text-base leading-relaxed text-white/70 md:text-lg">
-                                    Pegue seu link de indicação e compartilhe com quem empreende.
-                                </p>
-                                <Button asChild size="lg">
-                                    <Link href="/auth/login?mode=partner" prefetch={false}>Acessar meu programa <ArrowRightIcon className="h-4 w-4" /></Link>
-                                </Button>
-                            </div>
-                            <div className="relative z-10 flex w-[160px] shrink-0 items-center justify-center md:w-[220px]">
-                                <img src="/images/mascots/Carousel2.png" alt="Compartilhe a Dudit com outros negócios" className="h-auto w-full select-none object-contain" loading="lazy" />
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <CTA
+                    title="Conhece alguém que pode aproveitar a Dudit?"
+                    description="Pegue seu link de indicação e compartilhe com quem empreende."
+                    buttonLabel="Acessar meu programa"
+                    buttonHref="/auth/login?mode=partner"
+                />
             </main>
             <Footer />
         </div>

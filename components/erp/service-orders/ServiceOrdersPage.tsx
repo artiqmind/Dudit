@@ -1,12 +1,11 @@
 "use client"
 
-import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import React, { useState, useMemo, useCallback, useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { useEntityPage } from "@/hooks/use-entity-page"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { Button, Checkbox, DefaultModal, FormDropdown, IconPlaceholder, Input, SelectionBanner, ThreeDotsLoader } from "@/components/reusable"
 import FilterChip from "@/components/reusable/FilterChip"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
@@ -475,16 +474,6 @@ export default function ServiceOrdersPage({
     }
   }
 
-  const observerRef = useRef<HTMLDivElement>(null)
-  useInfiniteScrollObserver(observerRef, {
-    fetchNextPage: () => fetchNextPage(),
-    // Pagination already loads additional pages on demand; only allow
-    // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-    enabled: page > 1 && page === totalPages,
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-  })
-
   const filterSections: FilterSectionConfig[] = useMemo(() => {
     // Only show status filter if there are orders with different statuses
     const statusLabels = [...new Set((effectiveOrders || []).map((o: any) => {
@@ -899,7 +888,6 @@ export default function ServiceOrdersPage({
                         </div>
                       )}
 
-                      <div ref={observerRef} className="h-4" />
                     </FadeIn>
                   </AnimatePresence>
                 )}

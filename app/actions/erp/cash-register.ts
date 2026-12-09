@@ -1079,24 +1079,42 @@ const ERP_CASH_SESSIONS_PAGE_SIZE = 100
 
 export async function getCashSessionsHistoryPageAction(
   partnerId: string,
-  options?: { cursor?: ERPCashSessionListCursor | null; limit?: number; storeId?: string | null },
+  options?: { cursor?: ERPCashSessionListCursor | null; limit?: number; storeId?: string | null; search?: string },
 ) {
   const requestedStoreId = options?.storeId
   const storeId = await resolveCashReadStoreId(partnerId, requestedStoreId)
   // Read with admin client after authz so invited users can load history.
   const cursor = options?.cursor ?? null
+  const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
   const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_CASH_SESSIONS_PAGE_SIZE))))
   const fetchLimit = limit + 1
   const { data: sessions, error: sessionError } = await getCachedErpPage(
-    ["erp-cash-sessions-page", partnerId, storeId || "all-stores", cursor ? `${cursor.openedAt}:${cursor.id}` : "first", String(limit)],
+    ["erp-cash-sessions-page", partnerId, storeId || "all-stores", cursor ? `${cursor.openedAt}:${cursor.id}` : "first", String(limit), search || "no-search"],
     [TAGS.cashSessions(partnerId)],
     async () => {
       const cachedSupabase = createAdminClient()
+      let matchedUserIds: string[] = []
+      if (search) {
+        const { data: userRows } = await cachedSupabase
+          .from("user_profiles")
+          .select("user_id")
+          .ilike("full_name", `%${search}%`)
+          .limit(50)
+        matchedUserIds = (userRows || []).map((u: any) => String(u.user_id)).filter(Boolean)
+      }
       let q = cachedSupabase
         .from("cash_sessions")
         .select("id, opened_by_user_id, closed_by_user_id, opened_at, closed_at, initial_amount, closing_amount, calculated_amount, difference_amount, status, notes, created_at")
         .eq("partner_id", partnerId)
       if (storeId) q = q.eq("store_id", storeId)
+      if (search) {
+        const orParts = [`notes.ilike.%${search}%`]
+        if (matchedUserIds.length > 0) {
+          orParts.push(`opened_by_user_id.in.(${matchedUserIds.join(",")})`)
+          orParts.push(`closed_by_user_id.in.(${matchedUserIds.join(",")})`)
+        }
+        q = q.or(orParts.join(","))
+      }
       if (cursor) q = q.or(buildCashSessionsKeysetOrFilter(cursor))
       return q.order("opened_at", { ascending: false }).order("id", { ascending: false }).limit(fetchLimit)
     },

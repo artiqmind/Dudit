@@ -81,7 +81,7 @@ const ERP_SERVICES_PAGE_SIZE = 100
 
 export async function getERPServicesPageAction(
     partnerId: string,
-    options?: { cursor?: ERPServiceListCursor | null; limit?: number; filters?: any; storeId?: string },
+    options?: { cursor?: ERPServiceListCursor | null; limit?: number; filters?: any; storeId?: string; search?: string },
 ): Promise<
     | { success: true; items: any[]; nextCursor: ERPServiceListCursor | null; hasMore: boolean }
     | { success: false; error: string }
@@ -94,12 +94,13 @@ export async function getERPServicesPageAction(
         }
 
         const cursor = options?.cursor ?? null
+        const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
         const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_SERVICES_PAGE_SIZE))))
         const fetchLimit = limit + 1
 
         const filterKey = options?.filters?.status || options?.filters?.tab || (options?.filters?.includeArchived ? "all" : "active")
         const rows = await getCachedErpPage(
-            ["erp-services-page", partnerId, options?.storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit), String(filterKey)],
+            ["erp-services-page", partnerId, options?.storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit), String(filterKey), search || "no-search"],
             [TAGS.services(partnerId)],
             async () => {
                 const supabase = getAdminClient()
@@ -115,6 +116,7 @@ export async function getERPServicesPageAction(
                 } else {
                     q = scopeWithArchived(q)
                 }
+                if (search) q = q.or(`name.ilike.%${search}%,sku.ilike.%${search}%,description.ilike.%${search}%,short_id.ilike.%${search}%`)
                 if (cursor) q = q.or(buildServicesKeysetOrFilter(cursor))
                 const { data, error } = await q
                     .order("created_at", { ascending: false })

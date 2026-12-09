@@ -7876,6 +7876,7 @@ export async function getERPOrdersPageAction(
     cursor?: ERPOrderListCursor | null;
     limit?: number;
     storeId?: string;
+    search?: string;
   },
 ): Promise<
   | {
@@ -7904,6 +7905,7 @@ export async function getERPOrdersPageAction(
     if (storeId) await requireStorePermission(storeId, partnerId, "orders", "view");
 
     const cursor = options?.cursor ?? null;
+    const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80);
     const limit = Math.max(
       1,
       Math.min(250, Math.floor(Number(options?.limit || ERP_ORDERS_PAGE_SIZE))),
@@ -7916,10 +7918,21 @@ export async function getERPOrdersPageAction(
         storeId || "all-stores",
         cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
         String(limit),
+        search || "no-search",
       ],
       [TAGS.orders(partnerId)],
       async () => {
         const supabase = createAdminClient();
+        let matchedCustomerIds: string[] = [];
+        if (search) {
+          const { data: custMatches } = await supabase
+            .from("customers")
+            .select("id")
+            .eq("partner_id", partnerId)
+            .or(`name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`)
+            .limit(50);
+          matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean);
+        }
         const baseSelect = `
                         id, order_number, mp_payment_id, customer_name, buyer_id, customer_id,
                         total_amount, paid_amount, situation, previous_situation_before_cancel,
@@ -7941,6 +7954,17 @@ export async function getERPOrdersPageAction(
             .select(selectClause)
             .eq("partner_id", partnerId);
           if (storeId) query = query.eq("store_id", storeId);
+          if (search) {
+            const orParts = [
+              `order_number.ilike.%${search}%`,
+              `customer_name.ilike.%${search}%`,
+              `mp_payment_id.ilike.%${search}%`,
+            ];
+            if (matchedCustomerIds.length > 0) {
+              orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`);
+            }
+            query = query.or(orParts.join(","));
+          }
           if (cursor) query = query.or(buildOrdersKeysetOrFilter(cursor));
           return query
             .order("created_at", { ascending: false })

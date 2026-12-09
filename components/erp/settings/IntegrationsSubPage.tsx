@@ -1652,16 +1652,16 @@ export const IntegrationsSubPage = ({
     > = {
         cart_abandonment: [
             {
-                title: "O que é o Recuperador de Carrinho?",
-                description: "O Recuperador de Carrinho detecta clientes que adicionaram produtos ou serviços na sacola, preencheram suas informações e saíram sem pagar.\n\nApós 1 hora da desistência, o sistema envia uma mensagem personalizada no WhatsApp do cliente com o link direto para concluir o pedido.",
+                title: "O que é o Lembrete de Sacola?",
+                description: "O Lembrete de Sacola avisa automaticamente clientes que adicionaram produtos ou serviços na sacola e saíram sem concluir a compra.\n\nApós 4 horas sem atividade, o sistema envia lembretes amigáveis (até 2 disparos com intervalo de 24h) com o link direto para finalizar o pedido.",
             },
             {
                 title: "Como ele ajuda o seu negócio?",
                 list: [
-                    "🤖 Disparo automático via WhatsApp sem esforço manual da sua equipe",
+                    "🤖 Disparo automático de lembretes sem esforço manual da sua equipe",
                     "🔗 Link inteligente que restaura a sacola com todos os itens salvos",
                     "💰 Resgate comprovado de até 30% das vendas perdidas por distração",
-                    "📊 Métricas em tempo real de mensagens enviadas, cliques e faturamento recuperado",
+                    "📊 Métricas em tempo real de lembretes enviados, cliques e faturamento recuperado",
                 ],
             },
             {
@@ -4077,7 +4077,7 @@ export const IntegrationsSubPage = ({
                         onClose={() => setActiveModal(null)}
                         title={
                             selectedAddonForModal?.slug === "cart_abandonment"
-                                ? "O que é o Recuperador de Carrinho?"
+                                ? "O que é o Lembrete de Sacola?"
                                 : selectedAddonForModal?.slug === "order_bump"
                                     ? "O que é o Aproveite e Leve Junto?"
                                     : selectedAddonForModal?.slug === "service_return"

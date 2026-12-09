@@ -35,21 +35,21 @@ export interface AddonDefinition {
 export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
   cart_abandonment: {
     slug: "cart_abandonment",
-    name: "Recuperador de Carrinho",
-    shortDescription: "Recupere até 25% dos carrinhos abandonados com lembretes inteligentes automáticos.",
+    name: "Lembrete de Sacola",
+    shortDescription: "Recupere até 25% das vendas perdidas lembrando clientes que deixaram itens na sacola.",
     fullDescription:
-      "Quando um cliente adiciona produtos na sacola mas não conclui a compra em até 4 horas, o robô da Dudit envia uma notificação personalizada relembrando os itens e facilitando a finalização em 1 clique.",
+      "Quando um cliente adiciona produtos na sacola mas não conclui a compra em até 4 horas, a Dudit envia lembretes amigáveis relembrando os itens e facilitando a finalização em 1 clique.",
     price: 4.99,
     imageSrc: "/images/addons/RecoverCart.png",
     category: "vendas",
     features: [
       "Detecção automática de sacolas paradas após 4 horas",
-      "Disparo inteligente com cooldown de 24h para não incomodar o cliente",
+      "Disparo inteligente com limite de até 2 lembretes por abandono e intervalo de 24h",
       "Link direto para finalizar a compra com os itens já salvos",
       "Métricas de vendas recuperadas e conversão em tempo real",
     ],
     metricsLabels: {
-      sentLabel: "Carrinhos Notificados",
+      sentLabel: "Lembretes Enviados",
       clickedLabel: "Cliques no Link",
       conversionLabel: "Vendas Concluídas",
       revenueLabel: "Faturamento Recuperado",
@@ -1291,7 +1291,7 @@ export async function getAddonMetrics(
         let description = "Evento registrado pelo sistema"
 
         if (addonSlug === "cart_abandonment") {
-          label = ev.event_type === "sent" ? "Lembrete enviado" : ev.event_type === "converted" ? "Venda recuperada" : "Cliente acessou carrinho"
+          label = ev.event_type === "sent" ? "Lembrete enviado" : ev.event_type === "converted" ? "Venda recuperada" : "Cliente acessou a sacola"
           description = meta.customerName ? `Cliente: ${meta.customerName} (${meta.itemCount || 1} itens)` : `Sacola com ${meta.itemCount || 1} itens`
         } else if (addonSlug === "order_bump") {
           label = ev.event_type === "clicked" ? "Item adicionado" : ev.event_type === "converted" ? "Venda com item extra" : "Oferta exibida"

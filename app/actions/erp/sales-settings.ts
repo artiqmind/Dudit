@@ -302,7 +302,6 @@ export async function updateReceiptSettingsAction(
           receipt_message: data.receiptMessage || null,
           receipt_show_policy_block: data.receiptShowPolicyBlock ?? true,
           receipt_show_acknowledgment: data.receiptShowAcknowledgment ?? true,
-          sla_response_days: DEFAULT_POLICY.slaResponseDays,
           updated_at: new Date().toISOString(),
         })
 

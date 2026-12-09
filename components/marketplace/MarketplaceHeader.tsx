@@ -20,6 +20,7 @@ import { NotificationBell } from "@/components/notifications/NotificationBell"
 import { NotificationsSheet } from "@/components/notifications/NotificationsSheet"
 import { useNotifications } from "@/hooks/use-notifications"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
+import { formatCitySlugWithAccents, getCachedCityNamesMap, getCityNamesMap } from "@/lib/data/cities-loader"
 import { IconPlaceholder } from "../reusable"
 import { GeneralFeedbackModal } from "@/components/feedback/GeneralFeedbackModal"
 import { QuickAnnounceModal } from "@/components/marketplace/QuickAnnounceModal"
@@ -232,6 +233,20 @@ const Header: React.FC<HeaderProps> = ({
     const [isRegionDropdownOpen, setIsRegionDropdownOpen] = useState(false)
     const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false)
     const [citySlug, setCitySlug] = useState<string | null>(null)
+    const [cityNamesMap, setCityNamesMap] = useState<Record<string, string> | null>(() => getCachedCityNamesMap())
+
+    useEffect(() => {
+        if (!citySlug || citySlug === "brasil" || citySlug.startsWith("estado-") || cityNamesMap) return
+        let cancelled = false
+        getCityNamesMap()
+            .then((map) => {
+                if (!cancelled) setCityNamesMap(map)
+            })
+            .catch(() => {})
+        return () => {
+            cancelled = true
+        }
+    }, [citySlug, cityNamesMap])
 
     useEffect(() => {
         if (typeof window === "undefined") return
@@ -297,53 +312,38 @@ const Header: React.FC<HeaderProps> = ({
 
     const formatCitySlugForDisplay = useCallback((slug: string): string => {
         if (!slug) return ""
-        if (slug === "brasil") return "Brasil"
-        if (slug.startsWith("estado-")) {
-            const uf = slug.replace("estado-", "").toLowerCase()
-            return ESTADO_MAP[uf] || uf.toUpperCase()
+        const normalized = slug.trim().toLowerCase()
+        if (profile?.city && profile?.state && profile?.citySlug?.toLowerCase() === normalized) {
+            return `${profile.city} - ${profile.state.toUpperCase()}`
         }
-        const parts = slug.split("-")
-        const state = parts.pop()?.toUpperCase() || ""
-        const cityKey = parts.join("-")
-
-        let city = COMMON_CITY_ACCENTS[cityKey]
-        if (!city) {
-            city = parts
-                .map(p => {
-                    if (p === "sao") return "São"
-                    if (p === "joao") return "João"
-                    if (p === "jose") return "José"
-                    if (p === "conceicao") return "Conceição"
-                    if (p === "ribeirao") return "Ribeirão"
-                    if (p === "uniao") return "União"
-                    if (p === "cristovao") return "Cristóvão"
-                    if (p === "sebastiao") return "Sebastião"
-                    if (p === "cambe") return "Cambé"
-                    if (p === "e") return "e"
-                    if (p === "do" || p === "da" || p === "dos" || p === "das" || p === "de") return p
-                    return p.charAt(0).toUpperCase() + p.slice(1)
-                })
-                .join(" ")
+        if (serverUserProfile?.city && serverUserProfile?.state && serverUserProfile?.citySlug?.toLowerCase() === normalized) {
+            return `${serverUserProfile.city} - ${serverUserProfile.state.toUpperCase()}`
         }
-        return `${city} - ${state}`
-    }, [])
+        return formatCitySlugWithAccents(slug, cityNamesMap)
+    }, [profile?.city, profile?.state, profile?.citySlug, serverUserProfile?.city, serverUserProfile?.state, serverUserProfile?.citySlug, cityNamesMap])
 
     const handleSelectCitySlug = useCallback((slug: string) => {
-        document.cookie = `dudit_city=${slug}; path=/; max-age=${60 * 60 * 24 * 30}`
+        const normalizedNext = slug.trim().toLowerCase()
+        const currentEffective = (citySlug || "brasil").trim().toLowerCase()
+        if (normalizedNext === currentEffective) return
+
+        document.cookie = `dudit_city=${normalizedNext}; path=/; max-age=${60 * 60 * 24 * 30}`
         document.cookie = "dudit_coords=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 UTC;"
         try {
-            localStorage.setItem('dudit_city', slug)
+            localStorage.setItem('dudit_city', normalizedNext)
         } catch { }
-        setCitySlug(slug)
+        setCitySlug(normalizedNext)
 
         if (typeof window === "undefined") return
         if (currentView === 'home' || window.location.pathname === '/') {
             window.location.reload()
         } else if (window.location.pathname.startsWith('/explorar')) {
+            const parts = window.location.pathname.split('/').filter(Boolean)
+            if (parts[0] === 'explorar' && parts[1]?.toLowerCase() === normalizedNext) return
             const search = window.location.search || ""
-            window.location.href = `/explorar/${slug}${search}`
+            window.location.href = `/explorar/${normalizedNext}${search}`
         }
-    }, [currentView])
+    }, [citySlug, currentView])
 
     // DERIVED VALUES - useMemo instead of useState+useEffect to avoid extra re-render
     const { userName, fullName } = useMemo(() => {

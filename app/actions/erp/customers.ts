@@ -1205,7 +1205,7 @@ const ERP_CUSTOMERS_PAGE_SIZE = 100
 
 export async function getERPCustomersPageAction(
   partnerId: string,
-  options?: { cursor?: ERPCustomerListCursor | null; storeId?: string | null; limit?: number; filters?: any },
+  options?: { cursor?: ERPCustomerListCursor | null; storeId?: string | null; limit?: number; filters?: any; search?: string },
 ): Promise<
   | { success: true; items: any[]; nextCursor: ERPCustomerListCursor | null; hasMore: boolean }
   | { success: false; error: string }
@@ -1226,6 +1226,7 @@ export async function getERPCustomersPageAction(
     }
 
     const cursor = options?.cursor ?? null
+    const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
     const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_CUSTOMERS_PAGE_SIZE))))
     const fetchLimit = limit + 1
 
@@ -1238,6 +1239,7 @@ export async function getERPCustomersPageAction(
         cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
         String(limit),
         String(filterKey),
+        search || "no-search",
       ],
       [TAGS.customers(partnerId)],
       async () => {
@@ -1253,6 +1255,12 @@ export async function getERPCustomersPageAction(
           q = scopeActiveOnly(q)
         } else {
           q = scopeWithArchived(q)
+        }
+
+        if (search) {
+          q = q.or(
+            `name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,phone_fixed.ilike.%${search}%,cnpj.ilike.%${search}%,nome_fantasia.ilike.%${search}%,razao_social.ilike.%${search}%,notes.ilike.%${search}%`,
+          )
         }
 
         if (cursor) q = q.or(buildCustomersKeysetOrFilter(cursor))

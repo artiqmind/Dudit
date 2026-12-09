@@ -39,7 +39,6 @@ import { STANDARD_PAYMENT_METHODS, resolveStandardPaymentMethod, pickBankThenCas
 import { sanitizeUUID } from "@/lib/security/input-sanitizer"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { useNotification } from "@/hooks/use-notification"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { usePermissions } from "@/lib/permission-context"
 import {
@@ -239,7 +238,6 @@ export default function TransactionsPage({
     const [cancellingTransaction, setCancellingTransaction] = useState(false)
     const [settlingGroup, setSettlingGroup] = useState(false)
     const { exportData, isExporting, columnSelectionModal, closeColumnSelectionModal, handleColumnConfirm, selectionModal, closeSelectionModal, handleExportSelected, handleExportAll } = useErpExport(planSlug)
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     const [storeId] = useState<string | null>(storeIdProp || null)
 
@@ -254,6 +252,10 @@ export default function TransactionsPage({
             const res = await getFinancialTransactionsAction(partnerId, { cursor, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar transações.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
+        },
+        searchPageFn: async (term) => {
+            const res = await getFinancialTransactionsAction(partnerId, { storeId, search: term })
+            return res.success ? res.items : []
         },
         dedupeKey: useCallback((t: any) => t.id, []),
         getDetailFn: async (id) => {
@@ -1060,17 +1062,6 @@ export default function TransactionsPage({
         setPage(1)
         return true
     }, [afterMutation])
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
 
     const handleSelectRow = useCallback((id: string) => {
@@ -2535,7 +2526,6 @@ export default function TransactionsPage({
                             </FadeIn>
                         )}
                     </AnimatePresence>
-                    {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                 </div>
 
                 {paginatedTransactions.length > 0 && (

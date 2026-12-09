@@ -456,12 +456,12 @@ export function buildWhatsappMessage(
         case "cart_abandoned": {
             const storeText = ctx.store_name ? `em ${ctx.store_name}` : "na nossa loja"
             return [
-                `🛒 *Seu carrinho está te esperando!*`,
+                `🛍️ *Esqueceu algo na sacola?*`,
                 ``,
                 ``,
-                `Olá, ${customer}! Seu carrinho ${storeText} ainda está te esperando.`,
+                `Olá, ${customer}! Você deixou itens na sua sacola ${storeText}.`,
                 ``,
-                `Volte e finalize sua compra enquanto os itens ainda estão disponíveis! ✨`,
+                `Volte e finalize sua compra enquanto ainda estão disponíveis! ✨`,
             ].filter(Boolean).join("\n")
         }
 
@@ -796,30 +796,30 @@ export function buildNotificationContent(
                         : names.slice(0, -1).join(", ") + " e " + names[names.length - 1]
 
                     return {
-                        title: "🛒 Carrinho te esperando!",
-                        message: `Seu carrinho ${storeText} com ${namesStr} está te esperando. Volte e finalize sua compra!`,
+                        title: "🛍️ Esqueceu algo na sacola?",
+                        message: `Você deixou ${namesStr} na sua sacola ${storeText}. Volte para finalizar sua compra!`,
                     }
                 }
 
                 const remaining = itemCount > names.length ? itemCount - 1 : names.length - 1
                 return {
-                    title: "🛒 Carrinho te esperando!",
+                    title: "🛍️ Esqueceu algo na sacola?",
                     message: remaining > 0
-                        ? `Seu carrinho ${storeText} com ${names[0]} e mais ${remaining} ${remaining === 1 ? "item" : "itens"} está te esperando. Volte e finalize sua compra!`
-                        : `Seu carrinho ${storeText} com ${names[0]} está te esperando. Volte e finalize sua compra!`,
+                        ? `Você deixou ${names[0]} e mais ${remaining} ${remaining === 1 ? "item" : "itens"} na sua sacola ${storeText}. Volte para finalizar sua compra!`
+                        : `Você deixou ${names[0]} na sua sacola ${storeText}. Volte para finalizar sua compra!`,
                 }
             }
 
             if (itemCount > 0) {
                 return {
-                    title: "🛒 Carrinho te esperando!",
-                    message: `Seu carrinho ${storeText} com ${itemCount} ${itemCount === 1 ? "item" : "itens"} está te esperando. Volte e finalize sua compra!`,
+                    title: "🛍️ Esqueceu algo na sacola?",
+                    message: `Você deixou ${itemCount} ${itemCount === 1 ? "item" : "itens"} na sua sacola ${storeText}. Volte para finalizar sua compra!`,
                 }
             }
 
             return {
-                title: "🛒 Carrinho te esperando!",
-                message: `Seu carrinho ${storeText} está te esperando. Volte e finalize sua compra!`,
+                title: "🛍️ Esqueceu algo na sacola?",
+                message: `Você deixou itens na sua sacola ${storeText}. Volte para finalizar sua compra!`,
             }
         }
         default:

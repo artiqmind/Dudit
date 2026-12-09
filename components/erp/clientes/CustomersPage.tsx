@@ -7,7 +7,6 @@ import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { useStore } from "@/lib/store-context"
 import { getERPCustomersPageAction, getCustomerByIdAction, type ERPCustomerListCursor } from "@/app/actions/erp/customers"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { usePermissions } from "@/lib/permission-context"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
@@ -135,6 +134,10 @@ export default function CustomersPage({
             if (!res.success) throw new Error(res.error || "Erro ao carregar clientes.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPCustomersPageAction(partnerId, { limit: 100, filters: { includeArchived: true }, search: term })
+            return res.success ? res.items : []
+        },
         dedupeKey: useCallback((c: any) => String(c?.id || ""), []),
         getDetailFn: async (id: string) => {
             const res = await getCustomerByIdAction(id)
@@ -176,7 +179,6 @@ export default function CustomersPage({
     const [isDeletingCustomer, setIsDeletingCustomer] = useState(false)
     const [isArchivingCustomer, setIsArchivingCustomer] = useState(false)
 
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     const isLoading = storeLoading || isQueryLoading
     const itemsPerPage = 8
@@ -357,17 +359,6 @@ export default function CustomersPage({
 
     const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage)
     const paginated = filteredCustomers.slice((page - 1) * itemsPerPage, page * itemsPerPage)
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     // selectedCustomer derived from entityPage.currentEntity or list fallback
     const selectedCustomer = useMemo(() => {
@@ -801,7 +792,6 @@ export default function CustomersPage({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {hasCustomers && paginated.length > 0 && (

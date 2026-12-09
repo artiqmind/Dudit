@@ -71,7 +71,7 @@ export function NotificationItem({
     return null
   }
 
-  const origin = originLabel()
+  const origin = notification.type === "cart_abandoned" ? null : originLabel()
 
   useEffect(() => {
     const el = ref.current
@@ -153,7 +153,7 @@ export function NotificationItem({
             </p>
           ) : notification.type === "cart_abandoned" ? (
             <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 line-clamp-2">
-              Seu carrinho está te esperando. Volte e finalize sua compra!
+              Você deixou itens na sua sacola. Volte para finalizar sua compra!
             </p>
           ) : null}
         </div>

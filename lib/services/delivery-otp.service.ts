@@ -43,8 +43,9 @@ export interface VerifyDeliveryOtpResponse {
   remainingAttempts?: number
 }
 
-const DEFAULT_INTERNAL_DELIVERY_THRESHOLD = 500.00
+const DEFAULT_INTERNAL_DELIVERY_THRESHOLD = 200.00
 const OTP_EXPIRATION_HOURS = 48
+const PICKUP_OTP_EXPIRATION_HOURS = 24 * 30 // 30 dias para retirada na loja
 const MAX_ATTEMPTS = 5
 const OTP_THRESHOLD_TTL_MS = 120_000
 const OTP_THRESHOLD_MAX = 1000
@@ -103,9 +104,9 @@ export async function getPartnerOtpThreshold(
  * Evaluates whether an order strictly requires delivery confirmation OTP based on real DB records.
  * Rules:
  * A. Rede Dudit: ALWAYS requires OTP, regardless of order amount.
- * B. Store internal driver: REQUIRES OTP if total_amount > R$ 500.00 (or custom threshold). If <= R$ 500.00, does not require OTP.
+ * B. Store internal driver: REQUIRES OTP if total_amount > R$ 200.00 (or custom threshold). If <= R$ 200.00, does not require OTP.
  * C. Carrier: NEVER requires OTP.
- * D. Other/Unknown/Pickup: NEVER requires OTP (does not presume unknown is store internal).
+ * D. Pickup: REQUIRES OTP for online-paid marketplace orders if total_amount > R$ 200.00 (or custom threshold). Otherwise does not require OTP.
  */
 export async function doesOrderRequireDeliveryOtp(
   orderId: string,
@@ -203,12 +204,42 @@ export async function doesOrderRequireDeliveryOtp(
     }
   }
 
-  // 1. Pickup modality: Never requires OTP
+  // 1. Pickup modality: Requires OTP for online-paid marketplace orders above threshold (default R$ 200.00)
   if (order.delivery_type === "pickup") {
+    const isMarketplace = !order.order_source || isOnlineMarketplaceOrder(order.order_source)
+    const normalizedSituation = String(order.situation || "").toLowerCase()
+    const isPaidOnline = ["paid", "approved", "completed"].includes(normalizedSituation)
+
+    if (isMarketplace && isPaidOnline) {
+      let threshold = DEFAULT_INTERNAL_DELIVERY_THRESHOLD
+      if (options?.deliverySettingsThreshold !== undefined) {
+        if (options.deliverySettingsThreshold != null && !Number.isNaN(options.deliverySettingsThreshold) && options.deliverySettingsThreshold >= 0) {
+          threshold = options.deliverySettingsThreshold
+        }
+      } else if (order.partner_id) {
+        const cachedThreshold = await getPartnerOtpThreshold(order.partner_id, admin)
+        if (cachedThreshold != null && !Number.isNaN(cachedThreshold) && cachedThreshold >= 0) {
+          threshold = cachedThreshold
+        }
+      }
+
+      const exceedsThreshold = eligibleAmount > threshold
+      return {
+        requiresOtp: exceedsThreshold,
+        modality: "pickup",
+        thresholdAmount: threshold,
+        reason: exceedsThreshold
+          ? `Retirada de pedido pago online com valor (${eligibleAmount.toFixed(2)}) superior a R$ ${threshold.toFixed(2)} exige código de confirmação.`
+          : `Retirada de pedido pago online com valor (${eligibleAmount.toFixed(2)}) não superior a R$ ${threshold.toFixed(2)} não exige código.`,
+        eligibleAmount,
+        hasActiveDriver: false,
+      }
+    }
+
     return {
       requiresOtp: false,
       modality: "pickup",
-      reason: "Retirada no estabelecimento não exige código de entrega.",
+      reason: "Retirada sem pagamento online prévio não exige código de confirmação.",
       eligibleAmount,
       hasActiveDriver: false,
     }
@@ -460,10 +491,19 @@ export async function getOrGenerateDeliveryOtp(
   const codeHash = createHmac("sha256", salt).update(code).digest("hex")
   const encryptedCode = await encrypt(code, "delivery_otp")
 
-  const expiresAt = new Date(now.getTime() + OTP_EXPIRATION_HOURS * 60 * 60 * 1000).toISOString()
+  const expirationHours =
+    requirement.modality === "pickup" ? PICKUP_OTP_EXPIRATION_HOURS : OTP_EXPIRATION_HOURS
+  const expiresAt = new Date(now.getTime() + expirationHours * 60 * 60 * 1000).toISOString()
 
   // Resolve partner_id for tenant grouping
   const { data: ord } = await admin.from("orders").select("partner_id").eq("id", orderId).maybeSingle()
+
+  const deliveryMode =
+    requirement.modality === "dudit_platform"
+      ? "dudit_platform"
+      : requirement.modality === "pickup"
+        ? "pickup"
+        : "store_internal"
 
   const { error: insertError } = await admin.from("order_delivery_otps").insert({
     order_id: orderId,
@@ -471,7 +511,7 @@ export async function getOrGenerateDeliveryOtp(
     code_hash: codeHash,
     salt,
     encrypted_code: encryptedCode,
-    delivery_mode: requirement.modality === "dudit_platform" ? "dudit_platform" : "store_internal",
+    delivery_mode: deliveryMode,
     attempts: 0,
     max_attempts: MAX_ATTEMPTS,
     expires_at: expiresAt,

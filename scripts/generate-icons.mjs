@@ -3,7 +3,9 @@ import path from "node:path"
 import sharp from "sharp"
 
 const ICONS_DIR = path.resolve("public/icons")
+const PUBLIC_DIR = path.resolve("public")
 const SOURCE = path.join(ICONS_DIR, "Favicon.png")
+const FAVICON_PATH = path.join(PUBLIC_DIR, "favicon.ico")
 const BACKGROUND = "#004337"
 
 const ANY_SIZES = [72, 96, 128, 144, 152, 192, 384, 512]
@@ -11,7 +13,7 @@ const MASKABLE_SIZES = [192, 512]
 const APPLE_TOUCH_SIZE = 180
 
 // The maskable safe zone is the inner 80% circle. Rendering the artwork at
-// ~66% of the canvas keeps it fully visible after the launcher applies its mask.
+// 80% of the canvas keeps it fully visible after the launcher applies its mask.
 const MASKABLE_CONTENT_RATIO = 0.80
 
 async function renderAny(source, size) {
@@ -38,6 +40,47 @@ async function renderMaskable(source, size) {
     .composite([{ input: inner, top: offset, left: offset }])
     .png({ compressionLevel: 9 })
     .toBuffer()
+}
+
+// O ICO aceita PNGs embutidos (Windows Vista+ e todos os navegadores atuais).
+// Montamos o diretório ICONDIR + um ICONDIRENTRY por tamanho, sem dependência
+// externa (o sharp não escreve .ico).
+function buildIco(images) {
+  const header = Buffer.alloc(6)
+  header.writeUInt16LE(0, 0) // reservado
+  header.writeUInt16LE(1, 2) // tipo 1 = ICO
+  header.writeUInt16LE(images.length, 4) // quantidade
+
+  const entries = []
+  let offset = 6 + images.length * 16
+
+  for (const { size, data } of images) {
+    const entry = Buffer.alloc(16)
+    entry.writeUInt8(size >= 256 ? 0 : size, 0) // largura (0 = 256)
+    entry.writeUInt8(size >= 256 ? 0 : size, 1) // altura
+    entry.writeUInt8(0, 2) // paleta
+    entry.writeUInt8(0, 3) // reservado
+    entry.writeUInt16LE(1, 4) // planos
+    entry.writeUInt16LE(32, 6) // bits por pixel
+    entry.writeUInt32LE(data.length, 8)
+    entry.writeUInt32LE(offset, 12)
+    entries.push(entry)
+    offset += data.length
+  }
+
+  return Buffer.concat([header, ...entries, ...images.map((image) => image.data)])
+}
+
+async function writeFavicon(source) {
+  const sizes = [16, 32, 48]
+  const images = []
+  for (const size of sizes) {
+    images.push({ size, data: await renderAny(source, size) })
+  }
+  const ico = buildIco(images)
+  await fs.writeFile(FAVICON_PATH, ico)
+  const { size } = await fs.stat(FAVICON_PATH)
+  console.log(`favicon.ico -> ${sizes.join("/")} (${size} bytes)`)
 }
 
 async function writeIcon(fileName, buffer, expectedSize) {
@@ -70,5 +113,7 @@ for (const size of MASKABLE_SIZES) {
 
 const appleTouch = await renderAny(SOURCE, APPLE_TOUCH_SIZE)
 await writeIcon("apple-touch-icon.png", appleTouch, APPLE_TOUCH_SIZE)
+
+await writeFavicon(SOURCE)
 
 console.log("Icons generated from", path.relative(process.cwd(), SOURCE))

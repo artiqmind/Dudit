@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { usePermissions } from "@/lib/permission-context"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useNotification } from "@/hooks/use-notification"
 
@@ -193,6 +192,10 @@ export default function RecurringPlansPage({
             if (!res.success || !res.data) throw new Error(res.error || "Erro ao carregar planos.")
             return { items: res.data.items, nextCursor: res.data.nextCursor, hasMore: res.data.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await listRecurringPlansAction(partnerId, { storeId: selectedStore?.id || undefined, search: term })
+            return res.success && res.data ? res.data.items : []
+        },
         dedupeKey: useCallback((p: any) => String(p?.id || ""), []),
         getDetailFn: async (_id: string) => null,
         listToDetail: (item: any) => item,
@@ -247,7 +250,6 @@ export default function RecurringPlansPage({
     const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
 
-    const observerTarget = useRef<HTMLDivElement>(null)
     const itemsPerPage = 8
 
     // Table Scroll indicator logic
@@ -349,17 +351,6 @@ export default function RecurringPlansPage({
 
     const totalPages = Math.ceil(filteredPlans.length / itemsPerPage)
     const paginated = filteredPlans.slice((page - 1) * itemsPerPage, page * itemsPerPage)
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     const selectedPlan = useMemo(() => {
         if (!entityState.entityId) return null
@@ -730,7 +721,6 @@ export default function RecurringPlansPage({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {hasPlans && paginated.length > 0 && (

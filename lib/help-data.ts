@@ -7923,7 +7923,7 @@ Conectando o **WhatsApp** do seu negócio, a Dudit envia mensagens automáticas 
 - Confirmar e lembrar agendamentos.
 - Avisar quando o pedido é aprovado, enviado ou entregue.
 - Enviar orçamentos para o cliente aprovar.
-- Avisos de carrinho abandonado e de aniversário, quando esses recursos estão ativos.
+- Lembretes da sacola e de aniversário, quando esses recursos estão ativos.
 
 ## Problemas comuns
 

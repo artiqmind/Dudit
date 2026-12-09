@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Button, Input, FormSection, Checkbox, FormDropdown, FormTextarea, ThreeDotsLoader, SidebarCard, SavingStatusModal } from "@/components/reusable"
+import { Button, Input, FormSection, Checkbox, FormDropdown, FormTextarea, ThreeDotsLoader, SidebarCard, SavingStatusModal, InfoCard } from "@/components/reusable"
 import { ChevronLeftIcon, SaveIcon } from "@/lib/icons"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { useNotification } from "@/hooks/use-notification"
@@ -93,7 +93,6 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
             fullPolicyText: policy.fullPolicyText,
             receiptMessage: policy.receiptMessage || null,
             receiptShowPolicyBlock: policy.receiptShowPolicyBlock,
-            slaResponseDays: policy.slaResponseDays,
         })
         setSaving(false)
         if (res.success) {
@@ -197,11 +196,13 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
                                                 value={String(policy.additionalWarrantyDays)}
                                                 onChange={(e) => update("additionalWarrantyDays", Number(e.target.value) || 0)}
                                             />
-                                            <Input
-                                                label="SLA resposta vendedor (dias)"
-                                                type="number"
-                                                value={String(policy.slaResponseDays)}
-                                                onChange={(e) => update("slaResponseDays", Math.min(90, Math.max(1, Number(e.target.value) || 5)))}
+                                        </div>
+
+                                        <div className="mt-4">
+                                            <InfoCard
+                                                color="gray"
+                                                title="Prazo de resposta padrão da Dudit"
+                                                message="Todas as solicitações de troca, devolução ou ocorrência devem ser respondidas em até 2 dias úteis. Esse prazo é padronizado pela plataforma."
                                             />
                                         </div>
 

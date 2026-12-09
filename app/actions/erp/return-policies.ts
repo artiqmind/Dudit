@@ -35,7 +35,6 @@ const policySchema = z.object({
   receiptMessage: z.string().max(1000).nullable().optional(),
   receiptShowPolicyBlock: z.boolean(),
   receiptShowAcknowledgment: z.boolean().optional(),
-  slaResponseDays: z.number().int().min(1).max(90),
 })
 
 function assertManageRole(access: { roleId: string; permissions: any }) {
@@ -101,7 +100,6 @@ export async function upsertPartnerReturnPolicyAction(input: z.infer<typeof poli
       receipt_message: parsed.receiptMessage || null,
       receipt_show_policy_block: parsed.receiptShowPolicyBlock,
       receipt_show_acknowledgment: parsed.receiptShowAcknowledgment ?? true,
-      sla_response_days: parsed.slaResponseDays,
       updated_at: new Date().toISOString(),
     }
 

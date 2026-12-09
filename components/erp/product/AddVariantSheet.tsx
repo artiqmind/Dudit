@@ -28,6 +28,7 @@ interface AddVariantSheetProps {
     isOpen: boolean
     onClose: () => void
     product: any
+    isPersistedProduct?: boolean
     onSaveSuccess?: () => void
     onSavePendingVariants?: (variants: any[]) => void
 }
@@ -155,7 +156,8 @@ const VariantImageUpload = React.memo(({
 })
 VariantImageUpload.displayName = "VariantImageUpload"
 
-const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, product, onSaveSuccess, onSavePendingVariants }) => {
+const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, product, isPersistedProduct, onSaveSuccess, onSavePendingVariants }) => {
+    const isPersisted = isPersistedProduct ?? Boolean(product?.id)
     const isMobile = useMediaQuery("(max-width: 1023px)")
     const { success: notifySuccess, error: notifyError } = useNotification()
 
@@ -219,107 +221,133 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
         return () => window.removeEventListener("resize", checkScroll)
     }, [checkScroll, variants, excludedRowIds])
 
-    // --- SEMPRE PUXAR DADOS DO BANCO QUANDO ABRIR ---
+    const hydrateVariantsState = useCallback((rawList: any[]) => {
+        if (!Array.isArray(rawList) || rawList.length === 0) return
+
+        const normalizedVariants = rawList.map((v: any) => ({
+            id: v.id,
+            name: v.variantName || v.variant_name || v.name || "",
+            type: v.variantType || v.variant_type || v.type || "",
+            value: v.variantValue || v.variant_value || v.value || "",
+            sku: v.sku || "",
+            price: v.price !== undefined ? v.price : (v.price_adjustment ?? 0),
+            stock: v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity ?? v.stock ?? 0),
+            stock_reserved: v.stock_reserved ?? 0,
+            stock_available: v.stock_available,
+            image: v.image || v.variant_options?.image || null,
+            status: v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : (v.status !== false)),
+        }))
+
+        // Agrupar variantes por tipo (ex: "Cor", "Tamanho", "Material")
+        const variantsByType: Record<string, Set<string>> = {}
+        const typesOrder: string[] = []
+
+        normalizedVariants.forEach((v: any) => {
+            if (!v.type || !v.value) return
+            const types = v.type.split(" / ").map((t: string) => t.trim())
+            const values = v.value.split(" / ").map((val: string) => val.trim())
+            types.forEach((trimmedType: string, idx: number) => {
+                const trimmedValue = values[idx]
+                if (!trimmedType || !trimmedValue) return
+                if (!variantsByType[trimmedType]) {
+                    variantsByType[trimmedType] = new Set()
+                    typesOrder.push(trimmedType)
+                }
+                variantsByType[trimmedType].add(trimmedValue)
+            })
+        })
+
+        if (typesOrder.length === 0) return
+
+        const typeIdMap = new Map<string, number>()
+        const newVariants: VariantCard[] = typesOrder.map((type, idx) => {
+            const variantId = Date.now() + idx
+            typeIdMap.set(type, variantId)
+            return {
+                id: variantId,
+                type,
+                values: Array.from(variantsByType[type]),
+                useImage: false,
+            }
+        })
+
+        // Identificar qual tipo de variação usa imagem e mapear para configImages
+        const configImgs: Record<string, any> = {}
+        const variantTypeImagesCount: Record<string, number> = {}
+
+        typesOrder.forEach((type, typeIdx) => {
+            normalizedVariants.forEach((v: any) => {
+                if (v.image && v.value) {
+                    const values = v.value.split(" / ").map((val: string) => val.trim())
+                    const valForType = values[typeIdx]
+                    if (valForType) {
+                        const variantId = typeIdMap.get(type)!
+                        const configKey = `${variantId}_${valForType}`
+                        if (!configImgs[configKey]) {
+                            configImgs[configKey] = v.image
+                            variantTypeImagesCount[type] = (variantTypeImagesCount[type] || 0) + 1
+                        }
+                    }
+                }
+            })
+        })
+
+        // Encontrar o tipo que possui imagens (ex: "Cor") e marcar useImage = true
+        let hasImageOption = false
+        newVariants.forEach((v) => {
+            if ((variantTypeImagesCount[v.type] || 0) > 0 && !hasImageOption) {
+                v.useImage = true
+                hasImageOption = true
+            }
+        })
+
+        // Preencher overrides (sku, price, stock, active) para as linhas da tabela
+        const overrides: Record<string, any> = {}
+        const images: Record<string, string | File> = {}
+
+        normalizedVariants.forEach((v: any) => {
+            if (!v.value) return
+            const rowId = v.value.split(" / ").map((val: string) => val.trim()).join("-")
+
+            overrides[rowId] = {
+                sku: v.sku,
+                price: v.price != null ? String(v.price) : "0",
+                stock: v.stock != null ? Number(v.stock) : 0,
+                active: v.status !== false,
+            }
+
+            // Se não tem imagem na config (nenhum tipo com useImage), coloca na row
+            if (!hasImageOption && v.image) {
+                images[rowId] = v.image
+            }
+        })
+
+        setVariants(newVariants)
+        setRowOverrides(overrides)
+        setRowImages(images)
+        setConfigImages(configImgs)
+        setDeletedImageKeys(new Set())
+        setExcludedRowIds(new Set())
+        setExistingVariants(normalizedVariants)
+    }, [])
+
+    // --- CARREGAR VARIANTES (DO BANCO OU PENDENTES) QUANDO ABRIR ---
     useEffect(() => {
-        if (!isOpen || !product?.id) return
+        if (!isOpen) return
+
+        if (!isPersisted || !product?.id) {
+            if (Array.isArray(product?.pending_variants) && product.pending_variants.length > 0) {
+                hydrateVariantsState(product.pending_variants)
+            }
+            return
+        }
 
         const loadVariantsFromDB = async () => {
             setIsLoadingVariants(true)
             try {
                 const result = await getProductVariantsAction(product.id)
                 if (result.success && Array.isArray(result.data) && result.data.length > 0) {
-                    const dbVariants = result.data
-                    // dbVariants shape: { id, name, type, value, sku, price, stock, image, status, color, size }
-
-                    // Agrupar variantes por tipo (ex: "Cor", "Tamanho", "Material")
-                    const variantsByType: Record<string, Set<string>> = {}
-                    const typesOrder: string[] = []
-
-                    dbVariants.forEach((v: any) => {
-                        if (!v.type || !v.value) return
-                        const types = v.type.split(" / ").map((t: string) => t.trim())
-                        const values = v.value.split(" / ").map((val: string) => val.trim())
-                        types.forEach((trimmedType: string, idx: number) => {
-                            const trimmedValue = values[idx]
-                            if (!trimmedType || !trimmedValue) return
-                            if (!variantsByType[trimmedType]) {
-                                variantsByType[trimmedType] = new Set()
-                                typesOrder.push(trimmedType)
-                            }
-                            variantsByType[trimmedType].add(trimmedValue)
-                        })
-                    })
-
-                    const typeIdMap = new Map<string, number>()
-                    const newVariants: VariantCard[] = typesOrder.map((type, idx) => {
-                        const variantId = Date.now() + idx
-                        typeIdMap.set(type, variantId)
-                        return {
-                            id: variantId,
-                            type,
-                            values: Array.from(variantsByType[type]),
-                            useImage: false,
-                        }
-                    })
-
-                    // Identificar qual tipo de variação usa imagem e mapear para configImages
-                    const configImgs: Record<string, any> = {}
-                    const variantTypeImagesCount: Record<string, number> = {}
-
-                    typesOrder.forEach((type, typeIdx) => {
-                        dbVariants.forEach((v: any) => {
-                            if (v.image && v.value) {
-                                const values = v.value.split(" / ").map((val: string) => val.trim())
-                                const valForType = values[typeIdx]
-                                if (valForType) {
-                                    const variantId = typeIdMap.get(type)!
-                                    const configKey = `${variantId}_${valForType}`
-                                    if (!configImgs[configKey]) {
-                                        configImgs[configKey] = v.image
-                                        variantTypeImagesCount[type] = (variantTypeImagesCount[type] || 0) + 1
-                                    }
-                                }
-                            }
-                        })
-                    })
-
-                    // Encontrar o tipo que possui imagens (ex: "Cor") e marcar useImage = true
-                    let hasImageOption = false
-                    newVariants.forEach((v) => {
-                        if ((variantTypeImagesCount[v.type] || 0) > 0 && !hasImageOption) {
-                            v.useImage = true
-                            hasImageOption = true
-                        }
-                    })
-
-                    // Preencher overrides (sku, price, stock, active) para as linhas da tabela
-                    const overrides: Record<string, any> = {}
-                    const images: Record<string, string | File> = {}
-
-                    dbVariants.forEach((v: any) => {
-                        if (!v.value) return
-                        const rowId = v.value.split(" / ").map((val: string) => val.trim()).join("-")
-
-                        overrides[rowId] = {
-                            sku: v.sku,
-                            price: v.price != null ? String(v.price) : "0",
-                            stock: v.stock != null ? Number(v.stock) : 0,
-                            active: v.status !== false,
-                        }
-
-                        // Se não tem imagem na config (nenhum tipo com useImage), coloca na row
-                        if (!hasImageOption && v.image) {
-                            images[rowId] = v.image
-                        }
-                    })
-
-                    setVariants(newVariants)
-                    setRowOverrides(overrides)
-                    setRowImages(images)
-                    setConfigImages(configImgs)
-                    setDeletedImageKeys(new Set())
-                    setExcludedRowIds(new Set())
-                    setExistingVariants(dbVariants)
+                    hydrateVariantsState(result.data)
                 }
             } catch (error) {
                 console.error("Erro ao carregar variações:", error)
@@ -329,7 +357,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
         }
 
         loadVariantsFromDB()
-    }, [isOpen, product?.id])
+    }, [isOpen, isPersisted, product?.id, product?.pending_variants, hydrateVariantsState])
 
     // --- RESETAR ESTADOS AO FECHAR ---
     useEffect(() => {
@@ -717,10 +745,6 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
 
             setSavingStatusText("Salvando variações...")
 
-            // Get CSRF token
-            const csrfResponse = await fetchWithCSRF("/api/csrf-token", { method: "GET" })
-            const { token: csrfToken } = await csrfResponse.json()
-
             // 3. Montar variações vinculando a chave de imagem correspondente sem repetições
             const usedSkusInBatch = new Set<string>()
 
@@ -769,7 +793,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 }
             })
 
-            if (!product?.id) {
+            if (!isPersisted || !product?.id) {
                 if (onSavePendingVariants) {
                     onSavePendingVariants(variantsToSave)
                     notifySuccess(`${variantsToSave.length} variações preparadas para salvar!`)
@@ -779,6 +803,10 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 }
                 return
             }
+
+            // Get CSRF token
+            const csrfResponse = await fetchWithCSRF("/api/csrf-token", { method: "GET" })
+            const { token: csrfToken } = await csrfResponse.json()
 
             const activeImageKeys = new Set(variantsToSave.map(v => v.image).filter(Boolean) as string[])
             const safeDeletedImages = Array.from(deletedImageKeys).filter(img => img && !activeImageKeys.has(img))
@@ -1031,7 +1059,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                                                                     </div>
                                                                 </td>
                                                                 <td className="p-2 border-b border-brand-border dark:border-dark-border align-middle">
-                                                                    {product?.id && matchingExisting ? (
+                                                                    {isPersisted && matchingExisting ? (
                                                                         <div className="flex items-center gap-1.5 min-w-[120px]">
                                                                             <div className="flex-1 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-lg h-[34px] px-2.5 flex items-center justify-between text-xs text-brand-dark dark:text-dark-heading font-medium">
                                                                                 <span>{row.stock}</span>

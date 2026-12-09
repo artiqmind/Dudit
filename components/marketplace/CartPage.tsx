@@ -2092,70 +2092,75 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                 <div className="space-y-4">
                     {userAddresses.length === 0 ? (
                         <div className="text-center py-6 space-y-3">
-                            <MapPinIcon size={32} className="mx-auto text-brand-inactive-text" />
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body">Nenhum endereço cadastrado</p>
-                            <Button
-                                onClick={() => {
-                                    setShowAddressModal(false)
-                                    setShowAddressForm(true)
+                            <IconPlaceholder
+                                icon={MapPinIcon}
+                                title="Nenhum endereço cadastrado"
+                                itemButton={{
+                                    text: "Cadastrar endereço",
+                                    action: () => {
+                                        setShowAddressModal(false)
+                                        setShowAddressForm(true)
+                                    },
                                 }}
-                                className="w-full"
-                            >
-                                Cadastrar endereço
-                            </Button>
+                            />
                         </div>
                     ) : (
                         <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
                             {userAddresses.map((addr: any) => {
                                 const isSelected = addr.id === selectedAddressId
                                 return (
-                                    <button
+                                    <ListItem
                                         key={addr.id}
-                                        type="button"
                                         onClick={() => handleSelectAddress(addr.id)}
-                                        className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-start gap-3 ${isSelected
-                                            ? "border-brand-green bg-brand-green/5 shadow-sm ring-1 ring-brand-green"
-                                            : "border-brand-border dark:border-dark-border hover:border-brand-dark/40 dark:hover:border-dark-heading/40 bg-white dark:bg-dark-surface"
-                                            }`}
-                                    >
-                                        <div className="mt-0.5">
-                                            <RadioButton
-                                                name="cart_address_selection"
-                                                value={addr.id}
-                                                checked={isSelected}
-                                                onChange={() => handleSelectAddress(addr.id)}
-                                            />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-semibold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                        wrapRight={false}
+                                        className="px-4 py-3"
+                                        title={
+                                            <span className="flex items-center gap-2 min-w-0">
+                                                <span className="truncate">
                                                     {addr.street}, {addr.number}
                                                 </span>
-                                                {addr.is_default ? (
+                                                {addr.is_default && (
                                                     <span className="text-[10px] uppercase font-bold text-brand-green bg-brand-green/10 px-1.5 py-0.5 rounded shrink-0">
                                                         Padrão
                                                     </span>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        title="Definir como endereço padrão"
-                                                        onClick={(e) => handleSetDefaultInCart(e, addr.id)}
-                                                        className="text-[11px] font-medium text-brand-green hover:underline ml-auto shrink-0"
-                                                    >
-                                                        Tornar padrão
-                                                    </button>
                                                 )}
+                                            </span>
+                                        }
+                                        description={
+                                            <span className="block">
+                                                <span className="block truncate">
+                                                    {addr.neighborhood}, {addr.city} - {addr.state}
+                                                </span>
+                                                {addr.zip_code && (
+                                                    <span className="block text-[11px] text-brand-inactive-text/80 dark:text-dark-body/80 mt-0.5">
+                                                        CEP: {addr.zip_code}
+                                                    </span>
+                                                )}
+                                                {!addr.is_default && (
+                                                    <span className="block mt-1">
+                                                        <button
+                                                            type="button"
+                                                            title="Definir como endereço padrão"
+                                                            onClick={(e) => handleSetDefaultInCart(e, addr.id)}
+                                                            className="text-[11px] font-medium text-brand-green hover:underline"
+                                                        >
+                                                            Tornar padrão
+                                                        </button>
+                                                    </span>
+                                                )}
+                                            </span>
+                                        }
+                                        right={
+                                            <div onClick={(e) => e.stopPropagation()}>
+                                                <RadioButton
+                                                    name="cart_address_selection"
+                                                    value={addr.id}
+                                                    checked={isSelected}
+                                                    onChange={() => handleSelectAddress(addr.id)}
+                                                />
                                             </div>
-                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate mt-0.5">
-                                                {addr.neighborhood}, {addr.city} - {addr.state}
-                                            </p>
-                                            {addr.zip_code && (
-                                                <p className="text-[11px] text-brand-inactive-text/80 dark:text-dark-body/80 mt-0.5">
-                                                    CEP: {addr.zip_code}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </button>
+                                        }
+                                    />
                                 )
                             })}
                             <Button

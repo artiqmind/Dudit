@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useInfiniteList } from "@/hooks/use-infinite-list"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
+import { useInfiniteList, useServerSearchMerge } from "@/hooks/use-infinite-list"
 import { AnimatePresence } from "framer-motion"
 import { Button, IconPlaceholder, Pagination, Tabs, TabsList, TabsTrigger, ThreeDotsLoader, DefaultModal, Checkbox, SelectionBanner } from "@/components/reusable"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
@@ -180,16 +179,17 @@ export default function ReturnsPage({
         setSelection({ ids: new Set() })
     }, [])
 
-    const observerTarget = useRef<HTMLDivElement>(null)
+
+    const returnsQueryKey = useMemo(() => ['erp', 'returns', partnerId, storeId] as const, [partnerId, storeId])
 
     const {
-        items: returnsData,
+        items: loadedReturnsData,
         isLoading: isReturnsLoading,
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteList<ReturnRequest, ReturnListCursor>({
-        queryKey: ['erp', 'returns', partnerId, storeId],
+        queryKey: returnsQueryKey,
         initialPage: initialReturns !== undefined
             ? {
                 items: initialReturns,
@@ -211,6 +211,19 @@ export default function ReturnsPage({
         dedupeKey: useCallback((r: ReturnRequest) => String(r?.id || ""), []),
         staleTime: 30000,
         refetchOnWindowFocus: false,
+    })
+
+    const { items: returnsData } = useServerSearchMerge<ReturnRequest>({
+        queryKey: returnsQueryKey,
+        loadedItems: loadedReturnsData,
+        search: debouncedSearch,
+        hasNextPage: Boolean(hasNextPage),
+        searchFn: async (term) => {
+            const res = await getReturnRequestsPageAction(partnerId, { limit: 100, search: term })
+            return res.success ? (res.items as ReturnRequest[]) : []
+        },
+        dedupeKey: useCallback((r: ReturnRequest) => String(r?.id || ""), []),
+        staleTime: 30000,
     })
 
     useEffect(() => {
@@ -505,17 +518,6 @@ export default function ReturnsPage({
     const totalPages = Math.max(1, Math.ceil(filteredReturns.length / ITEMS_PER_PAGE))
     const paginatedReturns = filteredReturns.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
 
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     const prevFilteredLengthRef = useRef(0)
     useEffect(() => {
         const lengthChanged = filteredReturns.length !== prevFilteredLengthRef.current
@@ -805,7 +807,6 @@ export default function ReturnsPage({
                                         }}
                                     />
                                 )}
-                                {hasNextPage ? <div ref={observerTarget} className="h-4 w-full shrink-0" aria-hidden /> : null}
                             </div>
                         </div>
                     </FadeIn>

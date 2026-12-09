@@ -71,9 +71,17 @@ type ReturnReasonCategory =
     | "not_as_described"
     | "missing_parts"
     | "arrived_late"
+    | "not_shipped"
+    | "not_delivered"
+    | "service_not_performed"
+    | "subscription_not_delivered"
     | "other";
 
 const RETURN_REASON_OPTIONS = [
+    { value: "not_shipped", label: "Pedido não enviado no prazo" },
+    { value: "not_delivered", label: "Não recebi o pedido" },
+    { value: "service_not_performed", label: "Serviço não realizado" },
+    { value: "subscription_not_delivered", label: "Assinatura / benefício não entregue" },
     { value: "wrong_item", label: "Item errado" },
     { value: "defective", label: "Item com defeito" },
     { value: "damaged", label: "Item danificado" },
@@ -85,6 +93,10 @@ const RETURN_REASON_OPTIONS = [
 ];
 
 const RETURN_REASON_CATEGORY_MAP: Record<string, ReturnReasonCategory> = {
+    not_shipped: "not_shipped",
+    not_delivered: "not_delivered",
+    service_not_performed: "service_not_performed",
+    subscription_not_delivered: "subscription_not_delivered",
     wrong_item: "wrong_item",
     defective: "defective",
     damaged: "damaged",
@@ -562,7 +574,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             setDeliveryOtp(order.delivery_otp);
             return;
         }
-        if (order?.id && order.delivery_type !== "pickup" && order.situation !== "cancelled") {
+        if (order?.id && order.situation !== "cancelled") {
             import("@/app/actions/delivery-otp").then(({ getCustomerOrderDeliveryOtpAction }) => {
                 getCustomerOrderDeliveryOtpAction({ orderId: order.id }).then((res) => {
                     if (res.success && res.data?.requiresOtp) {
@@ -972,11 +984,37 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
     const canCancelOrder = canRequestOrderCancellation(order) && !hasActiveReturn;
     const canRequestResolution = canRequestPostFulfillmentResolution(order);
     const isPaidOrPartiallyPaid = ["paid", "partially_paid"].includes(order.situation);
-    const showReturnRequestButton = isPaidOrPartiallyPaid && !canRequestOrderCancellation(order) && !isCancelled && hasReturnableItems && !storeDeleted;
+    const hasTrackingOrShipped =
+        ["sent", "shipped", "out_for_delivery", "delivered", "picked_up", "completed"].includes(order.delivery_status || "") ||
+        (Array.isArray(order.order_shipments) && order.order_shipments.some((s: any) => s?.kind !== "return" && Boolean(s?.tracking_code)));
+    const postingDeadlineMs = order.posting_deadline_at
+        ? new Date(order.posting_deadline_at).getTime()
+        : order.created_at
+            ? new Date(order.created_at).getTime() + 3 * 24 * 60 * 60 * 1000
+            : null;
+    const isPostingOverdue = Boolean(
+        isPaidOrPartiallyPaid &&
+        !isCancelled &&
+        hasProducts &&
+        order.delivery_type !== "pickup" &&
+        !hasTrackingOrShipped &&
+        postingDeadlineMs !== null &&
+        Date.now() > postingDeadlineMs
+    );
+    const showReturnRequestButton =
+        isPaidOrPartiallyPaid &&
+        (!canRequestOrderCancellation(order) || isPostingOverdue) &&
+        !isCancelled &&
+        hasReturnableItems &&
+        !storeDeleted;
 
-    const returnButtonLabel = order.delivery_status === "delivered"
-        ? (showExchangeOption ? "Solicitar troca ou devolução" : "Solicitar devolução")
-        : (showStoreCreditOption ? "Solicitar reembolso ou vale-compra" : "Solicitar reembolso");
+    const returnButtonLabel = isPostingOverdue
+        ? "Não recebi / Pedido não enviado"
+        : hasAnyService && !hasProducts
+            ? "Relatar problema no serviço"
+            : order.delivery_status === "delivered"
+                ? (showExchangeOption ? "Solicitar troca ou devolução" : "Solicitar devolução")
+                : (showStoreCreditOption ? "Solicitar reembolso ou vale-compra" : "Solicitar reembolso");
     const returnHistoryCount = Array.isArray(order.return_requests) ? order.return_requests.length : 0;
 
     const buyerConfirmedDelivery = Boolean(order.buyer_confirmed_delivery_at);
@@ -1797,6 +1835,10 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             const phoneWithCountry = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
             const resolutionLabel = returnResolution === "exchange" ? "Troca" : returnResolution === "store_credit" ? "Vale-compra" : "Devolução / Reembolso";
             const reasonLabels: Record<string, string> = {
+                not_shipped: "Pedido não enviado no prazo",
+                not_delivered: "Não recebi o pedido",
+                service_not_performed: "Serviço não realizado",
+                subscription_not_delivered: "Assinatura / benefício não entregue",
                 wrong_item: "Item errado",
                 defective: "Item com defeito",
                 damaged: "Item danificado",
@@ -3669,6 +3711,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                         open={reportReturnOpen}
                         onClose={() => setReportReturnOpen(false)}
                         returnRequestId={activeReturnRequest.id}
+                        orderId={order.id}
+                        mpPaymentId={order.mp_payment_id || null}
                         onReported={() => router.refresh()}
                     />
                 )}

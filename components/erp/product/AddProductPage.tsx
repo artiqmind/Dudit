@@ -158,6 +158,10 @@ const AddProductPage: FC<AddProductPageProps> = ({
     useEffect(() => { setInternalMode(initialModeProp) }, [initialModeProp])
 
     const isEditing = useMemo(() => ["add", "edit", "duplicate"].includes(internalMode), [internalMode])
+    const isPersistedProduct = useMemo(
+        () => internalMode !== "add" && internalMode !== "duplicate" && Boolean(initialProduct?.id || productId),
+        [internalMode, initialProduct?.id, productId]
+    )
 
     const { error: notifyError, success: notifySuccess, info: notifyInfo, warning: notifyWarning } = useNotification()
     const { selectedStore } = useStore()
@@ -1287,7 +1291,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                                 <ThreeDotsLoader />
                                             </div>
                                         ) : (
-                                            <ProductVariationsTab isEditing={isEditing && !isExternalErpLocked} productData={productData} onSavePendingVariants={handleSavePendingVariants} />
+                                            <ProductVariationsTab isEditing={isEditing && !isExternalErpLocked} productData={productData} isPersistedProduct={isPersistedProduct} onSavePendingVariants={handleSavePendingVariants} />
                                         )}
                                     </FadeIn>
                                 )}
@@ -1298,7 +1302,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                                 <ThreeDotsLoader />
                                             </div>
                                         ) : (
-                                            <ProductSuppliersTab isEditing={isEditing} productData={productData} partnerId={partnerId} onSavePendingSuppliers={handleSavePendingSuppliers} />
+                                            <ProductSuppliersTab isEditing={isEditing} productData={productData} partnerId={partnerId} isPersistedProduct={isPersistedProduct} onSavePendingSuppliers={handleSavePendingSuppliers} />
                                         )}
                                     </FadeIn>
                                 )}

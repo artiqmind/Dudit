@@ -731,7 +731,7 @@ const ERP_STOCK_MOVEMENTS_PAGE_SIZE = 100
 
 export async function getERPStockMovementsPageAction(
     partnerId: string,
-    options?: { cursor?: ERPStockMovementListCursor | null; limit?: number; storeId?: string | null },
+    options?: { cursor?: ERPStockMovementListCursor | null; limit?: number; storeId?: string | null; search?: string },
 ): Promise<
     | { success: true; items: any[]; nextCursor: ERPStockMovementListCursor | null; hasMore: boolean }
     | { success: false; error: string }
@@ -745,6 +745,7 @@ export async function getERPStockMovementsPageAction(
         }
         await requirePermission(context.partnerId, "stock_movements", "view", user)
         const cursor = options?.cursor ?? null
+        const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
         const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_STOCK_MOVEMENTS_PAGE_SIZE))))
         const fetchLimit = limit + 1
         const storeId = options?.storeId || context.activeStoreId || null
@@ -752,10 +753,38 @@ export async function getERPStockMovementsPageAction(
             await requireStorePermission(storeId, partnerId, "stock_movements", "view")
         }
         const rows = await getCachedErpPage(
-            ["erp-stock-movements-page", partnerId, storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit)],
+            ["erp-stock-movements-page", partnerId, storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit), search || "no-search"],
             [TAGS.stockMovements(partnerId)],
             async () => {
                 const supabase = createAdminClient()
+                let matchedOrderIds: string[] = []
+                let matchedMovementIds: string[] = []
+                if (search) {
+                    const [orderRes, prodRes] = await Promise.all([
+                        supabase
+                            .from("orders")
+                            .select("id")
+                            .eq("partner_id", partnerId)
+                            .ilike("order_number", `%${search}%`)
+                            .limit(50),
+                        supabase
+                            .from("products")
+                            .select("id")
+                            .eq("partner_id", partnerId)
+                            .or(`name.ilike.%${search}%,sku.ilike.%${search}%`)
+                            .limit(50),
+                    ])
+                    matchedOrderIds = (orderRes.data || []).map((o: any) => String(o.id)).filter(Boolean)
+                    const prodIds = (prodRes.data || []).map((p: any) => String(p.id)).filter(Boolean)
+                    if (prodIds.length > 0) {
+                        const { data: smiRows } = await supabase
+                            .from("stock_movement_items")
+                            .select("movement_id")
+                            .in("product_id", prodIds)
+                            .limit(100)
+                        matchedMovementIds = Array.from(new Set((smiRows || []).map((r: any) => String(r.movement_id)).filter(Boolean)))
+                    }
+                }
                 let q = supabase
                     .from("stock_movements")
                     .select(`
@@ -766,6 +795,16 @@ export async function getERPStockMovementsPageAction(
                     `)
                     .eq("partner_id", partnerId)
                 if (storeId) q = q.eq("store_id", storeId)
+                if (search) {
+                    const orParts = [
+                        `reference_name.ilike.%${search}%`,
+                        `reason.ilike.%${search}%`,
+                        `notes.ilike.%${search}%`,
+                    ]
+                    if (matchedOrderIds.length > 0) orParts.push(`order_id.in.(${matchedOrderIds.join(",")})`)
+                    if (matchedMovementIds.length > 0) orParts.push(`id.in.(${matchedMovementIds.join(",")})`)
+                    q = q.or(orParts.join(","))
+                }
                 if (cursor) q = q.or(buildStockMovementKeysetOrFilter(cursor))
                 const { data, error } = await q
                     .order("created_at", { ascending: false })

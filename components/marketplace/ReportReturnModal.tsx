@@ -11,6 +11,8 @@ type Props = {
   open: boolean
   onClose: () => void
   returnRequestId: string
+  orderId?: string | null
+  mpPaymentId?: string | null
   onReported?: () => void
 }
 
@@ -23,7 +25,7 @@ const REASON_OPTIONS = [
   { value: "other", label: "Outro motivo" },
 ]
 
-export function ReportReturnModal({ open, onClose, returnRequestId, onReported }: Props) {
+export function ReportReturnModal({ open, onClose, returnRequestId, orderId, mpPaymentId, onReported }: Props) {
   const { toast } = useToast()
   const [reasonCode, setReasonCode] = useState("return_sla_violation")
   const [description, setDescription] = useState("")
@@ -66,6 +68,25 @@ export function ReportReturnModal({ open, onClose, returnRequestId, onReported }
     <DefaultModal isOpen={open} onClose={onClose} title="Reportar à Dudit">
       <div className="space-y-4">
         <InfoCard message={DUDIT_REPORT_LEGAL_NOTICE} color="orange" />
+
+        {orderId && (
+          <div className="border border-brand-border dark:border-dark-border rounded-xl p-3.5 bg-brand-gray/40 dark:bg-dark-border/30 space-y-2">
+            <p className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
+              Dossiê Oficial e Contestação
+            </p>
+            <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
+              Baixe o dossiê completo da transação (com dados da loja, pagamento{mpPaymentId ? ` #${mpPaymentId}` : ""}, mensagens e registro de SLA) para abrir reclamação no Mercado Pago, contestar no cartão, solicitar MED (em caso de golpe via Pix) ou protocolar no Consumidor.gov.br / Procon.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => window.open(`/api/dossie/${encodeURIComponent(orderId)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+            >
+              Abrir Dossiê Oficial (PDF)
+            </Button>
+          </div>
+        )}
 
         <FormDropdown
           label="Motivo"

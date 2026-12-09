@@ -54,7 +54,28 @@ export async function listRecurringSubscriptionsAction(
     await requirePermission(partnerId, "recurring_subscriptions", "view")
     const supabase = await getSupabaseServerClient()
     const cursor = decodeCursor(options?.cursor)
-    const search = String(options?.search || "").trim()
+    const search = String(options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
+
+    let matchedCustomerIds: string[] = []
+    let matchedPlanIds: string[] = []
+    if (search) {
+      const [custRes, planRes] = await Promise.all([
+        supabase
+          .from("customers")
+          .select("id")
+          .eq("partner_id", partnerId)
+          .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
+          .limit(50),
+        supabase
+          .from("recurring_plans")
+          .select("id")
+          .eq("partner_id", partnerId)
+          .ilike("name", `%${search}%`)
+          .limit(50),
+      ])
+      matchedCustomerIds = (custRes.data || []).map((c: any) => String(c.id)).filter(Boolean)
+      matchedPlanIds = (planRes.data || []).map((p: any) => String(p.id)).filter(Boolean)
+    }
 
     let query = supabase
       .from("recurring_subscriptions")
@@ -79,7 +100,10 @@ export async function listRecurringSubscriptionsAction(
     if (options?.planId) query = query.eq("recurring_plan_id", options.planId)
     if (options?.storeId) query = query.eq("store_id", options.storeId)
     if (search) {
-      query = query.or(`notes.ilike.%${search.replace(/[%_]/g, "")}%`)
+      const orParts = [`notes.ilike.%${search}%`]
+      if (matchedCustomerIds.length > 0) orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
+      if (matchedPlanIds.length > 0) orParts.push(`recurring_plan_id.in.(${matchedPlanIds.join(",")})`)
+      query = query.or(orParts.join(","))
     }
     if (cursor) {
       query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`)

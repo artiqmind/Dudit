@@ -1208,9 +1208,13 @@ export function ExplorarPageClient({
                 const db = getItemDistanceKm(b, userCoords) ?? Number.POSITIVE_INFINITY
                 return da - db
             })
+        } else if (opts?.preserveOrder) {
+            // Cada página já vem ranqueada pelo servidor (_searchRank + diversidade de lojas).
+            // Preservar a ordem evita reembaralhar itens já vistos quando o scroll infinito
+            // anexa novas páginas (e evita pulos de scroll anchoring no navegador).
+            return filtered
         } else {
-            // Relevância padrão: sempre segue o ranqueamento unificado do marketplace
-            // (sem reordenar por faixas de distância que derrubam lojas reais sem lat/lng ou >2km).
+            // Relevância padrão para listas não paginadas (vitrines destaque / anéis distantes)
             return rankMarketplaceItems(filtered)
         }
         return filtered
@@ -1222,7 +1226,7 @@ export function ExplorarPageClient({
     }, [rawVitrinesDestaque, hasProductOnlyFilterInTudo, applyBrowseFilters])
 
     const filteredResults = useMemo(
-        () => applyBrowseFilters(dataToFilter),
+        () => applyBrowseFilters(dataToFilter, { preserveOrder: true }),
         [applyBrowseFilters, dataToFilter]
     )
 
@@ -2307,7 +2311,7 @@ export function ExplorarPageClient({
                                     )}
 
                                     {filteredResults.length > 0 ? (
-                                        <div className={`grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6 mt-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'} gap-3 md:gap-4 lg:gap-6 mt-4`}>
+                                        <div className={`[overflow-anchor:none] grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6 mt-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'} gap-3 md:gap-4 lg:gap-6 mt-4`}>
                                             {filteredResults.map((item, index) => renderListingItem(item, index < 6))}
 
                                             {hasNextPage && (

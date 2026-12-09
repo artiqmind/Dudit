@@ -134,6 +134,9 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
 
     const handlePick = (slug: string) => {
         setOpen(false)
+        const currentSlug = (citySlug || "brasil").trim().toLowerCase()
+        const nextSlug = slug.trim().toLowerCase()
+        if (nextSlug === currentSlug) return
         onSelectSlug(slug)
     }
 

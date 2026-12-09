@@ -72,7 +72,6 @@ import {
 import { useDebouncedRefresh } from "@/hooks/use-debounced-refresh"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useDebouncedSearch } from "@/hooks/use-debounced-search"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { FadeIn } from "@/components/animations/FadeIn"
 
 // --- TYPES & INTERFACES ---
@@ -205,7 +204,6 @@ export default function QuotesList({
         ] as const,
         [filters.quoteNumber, filters.customer, filters.storeName, filters.status, filters.issuePeriod, activeTab]
     )
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     const { modal: actionModal, runAction } = useAdminActionModal()
 
@@ -649,15 +647,6 @@ export default function QuotesList({
         return { success: false, error: result.error }
     }
 
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: true,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     return (
         <>
             <AnimatePresence mode="wait">
@@ -963,7 +952,6 @@ export default function QuotesList({
                                     onPageChange={handlePageChange}
                                 />
                             )}
-                            {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             {hasNextPage && page === totalPages && isFetchingNextPage ? (
                                 <div className="flex flex-col gap-2 py-2 px-4">
                                     <div className="h-10 w-full max-w-lg mx-auto rounded-lg bg-gray-100 dark:bg-dark-border/30 animate-pulse" />

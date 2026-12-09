@@ -11,7 +11,7 @@ import {
   CacheableResponsePlugin,
 } from "serwist"
 
-const CACHE_VERSION = "v3"
+const CACHE_VERSION = "v4"
 const MAX_CACHED_IMAGE_BYTES = 2 * 1024 * 1024
 
 // ExpirationPlugin limita quantidade/idade, mas não limita tamanho em bytes.

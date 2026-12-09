@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react"
 import { DefaultModal, Spinner, Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/reusable"
 import { getPartnerReturnPolicyPublicAction } from "@/app/actions/marketplace/store-policies"
-import { getShippingPayerLabel } from "@/lib/returns/policy"
+import { getStoreTrustMetricsAction, type StoreTrustMetrics } from "@/app/actions/marketplace/store-trust"
+import { StoreTrustSummaryCard } from "@/components/marketplace/StoreTrustSummaryCard"
+import { getShippingPayerLabel, PLATFORM_RETURN_SLA_LABEL } from "@/lib/returns/policy"
 import type { PartnerReturnPolicy } from "@/lib/returns/policy"
 
 interface StorePoliciesModalProps {
@@ -15,6 +17,7 @@ interface StorePoliciesModalProps {
 
 export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: StorePoliciesModalProps) {
   const [policy, setPolicy] = useState<PartnerReturnPolicy | null>(null)
+  const [trustMetrics, setTrustMetrics] = useState<StoreTrustMetrics | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,12 +27,18 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
     setLoading(true)
     setError(null)
 
-    getPartnerReturnPolicyPublicAction(partnerId)
-      .then((res) => {
+    Promise.all([
+      getPartnerReturnPolicyPublicAction(partnerId),
+      getStoreTrustMetricsAction({ partnerId }).catch(() => null),
+    ])
+      .then(([res, trustRes]) => {
         if (res.success && res.data?.policy) {
           setPolicy(res.data.policy)
         } else {
           setError("Não foi possível carregar as políticas da loja.")
+        }
+        if (trustRes && trustRes.success && trustRes.data?.metrics) {
+          setTrustMetrics(trustRes.data.metrics)
         }
       })
       .catch(() => {
@@ -57,6 +66,8 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
             <div className="text-xs text-brand-inactive-text dark:text-dark-body bg-brand-gray/50 dark:bg-dark-border/30 rounded-xl p-4 leading-relaxed">
               As políticas abaixo são de responsabilidade exclusiva do vendedor. A Dudit apenas disponibiliza a plataforma. Consulte nossos Termos de Serviço para mais informações.
             </div>
+
+            {trustMetrics && <StoreTrustSummaryCard metrics={trustMetrics} />}
 
             <Tabs defaultValue="trocas" className="w-full">
               <TabsList className="px-0">
@@ -92,9 +103,7 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
                   {policy.additionalWarrantyDays > 0 && (
                     <InfoItem label="Garantia adicional" value={`${policy.additionalWarrantyDays} dias`} />
                   )}
-                  {policy.slaResponseDays > 0 && (
-                    <InfoItem label="Prazo de resposta (SLA)" value={`${policy.slaResponseDays} dias úteis`} />
-                  )}
+                  <InfoItem label="Prazo de resposta (SLA)" value={PLATFORM_RETURN_SLA_LABEL} />
                 </div>
               </TabsContent>
 

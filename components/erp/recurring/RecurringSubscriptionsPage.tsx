@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { usePermissions } from "@/lib/permission-context"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useSidebar } from "@/lib/sidebar-context"
 import { pushUrl } from "@/lib/navigation/history"
@@ -436,6 +435,10 @@ export default function RecurringSubscriptionsPage({
       if (!res.success || !res.data) throw new Error(res.error || "Erro ao carregar assinaturas.")
       return { items: res.data.items as any[], nextCursor: res.data.nextCursor, hasMore: res.data.hasMore }
     },
+    searchPageFn: async (term) => {
+      const res = await listRecurringSubscriptionsAction(partnerId, { storeId: selectedStore?.id || undefined, search: term })
+      return res.success && res.data ? (res.data.items as any[]) : []
+    },
     dedupeKey: useCallback((s: any) => String(s?.id || ""), []),
     getDetailFn: async (subscriptionId: string) => {
       const res = await getRecurringSubscriptionDetailAction(partnerId, subscriptionId)
@@ -563,7 +566,6 @@ export default function RecurringSubscriptionsPage({
   const billingLoadedRef = useRef(false)
   const forecastLoadedRef = useRef(false)
 
-  const observerTarget = useRef<HTMLDivElement>(null)
   const itemsPerPage = 8
 
   // Recarrega as seções quando a loja selecionada muda
@@ -805,17 +807,6 @@ export default function RecurringSubscriptionsPage({
 
   const totalPages = Math.ceil(filteredSubscriptions.length / itemsPerPage)
   const paginated = filteredSubscriptions.slice((page - 1) * itemsPerPage, page * itemsPerPage)
-
-  useInfiniteScrollObserver(observerTarget, {
-    // Pagination already loads additional pages on demand; only allow
-    // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-    enabled: currentTab === "list" && !isDetailOpen && page > 1 && page === totalPages,
-    hasNextPage: !!hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage: () => fetchNextPage(),
-    rootMargin: "320px",
-    threshold: 0,
-  })
 
   const prevFilteredLengthRef = useRef(0)
   useEffect(() => {
@@ -1166,7 +1157,6 @@ export default function RecurringSubscriptionsPage({
                       </FadeIn>
                     )}
                   </AnimatePresence>
-                  {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
 
                   {filteredSubscriptions.length > 0 && paginated.length > 0 && (
                     <Pagination

@@ -56,7 +56,7 @@ function isMissingQuotesCreatedByUserIdColumnError(error: unknown): boolean {
 
 export async function getERPQuotesPageAction(
     partnerId: string,
-    options?: { cursor?: ERPQuoteListCursor | null; limit?: number; storeId?: string | null },
+    options?: { cursor?: ERPQuoteListCursor | null; limit?: number; storeId?: string | null; search?: string },
 ): Promise<
     | { success: true; items: any[]; nextCursor: ERPQuoteListCursor | null; hasMore: boolean }
     | { success: false; error: string }
@@ -69,6 +69,7 @@ export async function getERPQuotesPageAction(
             const supabase = quoteAccess.admin
             const cursor = options?.cursor ?? null
             const storeId = options?.storeId ?? null
+            const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
             const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_QUOTES_PAGE_SIZE))))
             const fetchLimit = limit + 1
 
@@ -110,13 +111,30 @@ export async function getERPQuotesPageAction(
                     quote_items (custom_name, product_name_snapshot, product_sku_snapshot, description)
                 `
             const queryResult = await getCachedErpPage(
-                ["erp-quotes-page", partnerId, storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit)],
+                ["erp-quotes-page", partnerId, storeId || "all-stores", cursor ? `${cursor.createdAt}:${cursor.id}` : "first", String(limit), search || "no-search"],
                 [TAGS.quotes(partnerId)],
                 async () => {
                     const cachedSupabase = getAdminClient()
+                    let matchedCustomerIds: string[] = []
+                    if (search) {
+                        const { data: custMatches } = await cachedSupabase
+                            .from("customers")
+                            .select("id")
+                            .eq("partner_id", partnerId)
+                            .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
+                            .limit(50)
+                        matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                    }
                     const runQuotesPageQuery = async (selectClause: string) => {
                         let query = cachedSupabase.from("quotes").select(selectClause).eq("partner_id", partnerId)
                         if (storeId) query = query.eq("store_id", storeId)
+                        if (search) {
+                            const orParts = [`quote_number.ilike.%${search}%`, `notes.ilike.%${search}%`]
+                            if (matchedCustomerIds.length > 0) {
+                                orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
+                            }
+                            query = query.or(orParts.join(","))
+                        }
                         if (cursor) query = query.or(buildQuotesKeysetOrFilter(cursor))
                         return query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(fetchLimit)
                     }

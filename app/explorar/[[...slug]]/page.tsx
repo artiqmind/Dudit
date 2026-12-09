@@ -340,16 +340,20 @@ export default async function ExplorarPage({
                 />
                 <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />
 
-                <main className="flex-1 max-w-7xl mx-auto w-full px-4 lg:px-8 py-8 lg:py-12 pb-24 lg:pb-12 space-y-10">
+                <main className="container mx-auto px-4 max-w-[1300px] mt-16 lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 space-y-10">
                     <div>
-                        <h1 className="text-2xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading mb-2">
-                            Explorar na Dudit
-                        </h1>
-                        <p className="text-sm lg:text-base text-brand-inactive-text dark:text-dark-body max-w-2xl">
-                            Encontre produtos, serviços e lojas na sua cidade ou com envio para todo o Brasil.
-                        </p>
+                        {/* Título e subtítulo: apenas desktop. Em tablet/mobile seguimos
+                            o mesmo padrão da página de resultados, que oculta o cabeçalho. */}
+                        <div className="hidden lg:block">
+                            <h1 className="text-2xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading mb-2">
+                                Explorar na Dudit
+                            </h1>
+                            <p className="text-sm lg:text-base text-brand-inactive-text dark:text-dark-body max-w-2xl">
+                                Encontre produtos, serviços e lojas na sua cidade ou com envio para todo o Brasil.
+                            </p>
+                        </div>
 
-                        <div className="flex flex-wrap gap-2.5 mt-6">
+                        <div className="flex flex-wrap gap-2.5 mt-0 lg:mt-6">
                             <IntentPrefetchLink
                                 href="/explorar/brasil"
                                 className="px-4 py-2 rounded-full bg-brand-dark text-white dark:bg-brand-green text-sm font-semibold hover:opacity-90 transition-opacity"
@@ -380,11 +384,11 @@ export default async function ExplorarPage({
                     {(() => {
                         const productCategories = FALLBACK_CATEGORIES.filter(cat => cat.slug !== "servicos")
                         const serviceCategories = [
-                            { slug: "reformas-e-manutencao", name: "Reformas e Manutenção" },
-                            { slug: "assistencia-tecnica", name: "Assistência Técnica" },
-                            { slug: "beleza-e-estetica", name: "Beleza e Estética" },
-                            { slug: "fretes-e-profissionais", name: "Fretes e Profissionais" },
-                            { slug: "outros-servicos", name: "Outros Serviços" },
+                            { slug: "reformas-e-manutencao", name: "Reformas e Manutenção", icon_url: "/images/categories/services/Servicos-gerais.png" },
+                            { slug: "assistencia-tecnica", name: "Assistência Técnica", icon_url: "/images/categories/services/Assitencia-tecnica.png" },
+                            { slug: "beleza-e-estetica", name: "Beleza e Estética", icon_url: "/images/categories/services/Beleza-e-estetica.png" },
+                            { slug: "fretes-e-profissionais", name: "Fretes e Profissionais", icon_url: "/images/categories/services/Profissionais.png" },
+                            { slug: "outros-servicos", name: "Outros Serviços", icon_url: "/images/categories/Outros.png" },
                         ]
 
                         return (
@@ -419,6 +423,13 @@ export default async function ExplorarPage({
                                         {serviceCategories.map((cat) => (
                                             <IntentPrefetchLink key={cat.slug} href={`/explorar/${landingCitySlug}/${cat.slug}`} className="block">
                                                 <ListItem
+                                                    icon={
+                                                        <img
+                                                            src={cat.icon_url}
+                                                            alt={cat.name}
+                                                            className="w-6 h-6 object-contain"
+                                                        />
+                                                    }
                                                     className="px-4 py-3"
                                                     title={cat.name}
                                                     showChevron

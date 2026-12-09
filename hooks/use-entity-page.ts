@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useEntityState } from "./use-entity-state"
 import { useEntityCache } from "./use-entity-cache"
 import { createPrefetchPropsFactory } from "./use-prefetch"
-import { useInfiniteList } from "./use-infinite-list"
+import { useInfiniteList, useServerSearchMerge } from "./use-infinite-list"
 import type { DataPriority } from "@/components/erp/hooks"
 
 const PRIORITY_STALE_TIME: Record<DataPriority, number> = {
@@ -55,6 +55,8 @@ export interface UseEntityPageOptions<
     /** Priority tier for cache freshness. Default: 'normal'. Overridden by explicit staleTime if provided. */
     priority?: DataPriority
 
+    /** Optional server-side search fallback invoked only when `hasNextPage` is true and `debouncedSearch` >= 2 chars */
+    searchPageFn?: (search: string) => Promise<TListItem[]>
     /**
      * Optional controlled search value. Pass the *debounced* value here so the
      * query key / fetch function only change after typing stops. When omitted,
@@ -87,6 +89,7 @@ export function useEntityPage<
         priority,
         skipInitialData,
         enabled = true,
+        searchPageFn,
     } = options
 
     const staleTime = staleTimeProp ?? (priority ? PRIORITY_STALE_TIME[priority] : 30000)
@@ -177,6 +180,18 @@ export function useEntityPage<
         return () => clearTimeout(timer)
     }, [search])
 
+    // ── Hybrid server-side search fallback (only when more pages exist) ──
+    const { items: mergedItems, isSearchingServer } = useServerSearchMerge<TListItem>({
+        queryKey,
+        loadedItems: items,
+        search: debouncedSearch,
+        hasNextPage: Boolean(hasNextPage),
+        searchFn: searchPageFn,
+        dedupeKey,
+        staleTime,
+        enabled,
+    })
+
     // ── Mutation helpers ─────────────────────────────────────────────────
 
     const afterMutation = useCallback(
@@ -202,11 +217,12 @@ export function useEntityPage<
         isDuplicating: entityState.isDuplicating,
 
         // List
-        items,
+        items: mergedItems,
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage,
         isListLoading,
+        isSearchingServer,
 
         // Current entity
         currentEntity: currentEntityResult.data,

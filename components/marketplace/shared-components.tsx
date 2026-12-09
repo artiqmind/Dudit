@@ -35,20 +35,20 @@ const HERO_BANNERS: Array<{
     guestHref?: string
     campaign?: string
 }> = [
-    {
-        id: "banner-1",
-        src: "/images/banners/Banner-1.png",
-        alt: "Dudit — Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil",
-    },
-    {
-        id: "banner-2",
-        src: "/images/banners/Banner-2.png",
-        alt: "Dudit — Anuncie seus produtos e comece a vender para todo o Brasil",
-        href: "/erp/produtos?create=true&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
-        guestHref: "/auth/login?mode=partner&announce=product&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
-        campaign: "anuncie_produto",
-    },
-]
+        {
+            id: "banner-1",
+            src: "/images/banners/Banner-1.png",
+            alt: "Dudit — Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil",
+        },
+        {
+            id: "banner-2",
+            src: "/images/banners/Banner-2.png",
+            alt: "Dudit — Anuncie seus produtos e comece a vender para todo o Brasil",
+            href: "/erp/produtos?create=true&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
+            guestHref: "/auth/login?mode=partner&announce=product&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
+            campaign: "anuncie_produto",
+        },
+    ]
 
 const HERO_BANNER_INTERVAL = 6000
 const HERO_BANNER_TOUCH_THRESHOLD = 40
@@ -894,13 +894,12 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                     {itemType === "servico" && (product as any)._availability && (
                         <div className="mb-2">
                             <div
-                                className={`inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm ${
-                                    (product as any)._availability.status === "available"
+                                className={`inline-flex items-center max-w-full px-1 py-0.5 rounded-[4px] text-[9px] font-medium text-white shadow-sm ${(product as any)._availability.status === "available"
                                         ? "bg-brand-green"
                                         : (product as any)._availability.status === "closed"
                                             ? "bg-brand-orange"
                                             : "bg-brand-dark/80 dark:bg-dark-border"
-                                }`}
+                                    }`}
                             >
                                 <span className="truncate">
                                     {(product as any)._availability.availableSlots?.length > 0
@@ -920,7 +919,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                         </div>
                     )}
 
-                    <h3 className="text-sm md:text-[15px] font-normal text-brand-dark line-clamp-2 min-h-[2.5em] mb-1.5 dark:text-dark-heading">
+                    <h3 className="text-sm font-normal text-brand-dark line-clamp-2 min-h-[2.5em] mb-1.5 dark:text-dark-heading">
                         {product.name}
                     </h3>
 

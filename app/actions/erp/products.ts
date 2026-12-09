@@ -3553,7 +3553,7 @@ const ERP_PRODUCTS_PAGE_SIZE = 100
 
 export async function getERPProductsPageAction(
     partnerId: string,
-    options?: { cursor?: ERPProductListCursor | null; limit?: number; filters?: any; storeId?: string },
+    options?: { cursor?: ERPProductListCursor | null; limit?: number; filters?: any; storeId?: string; search?: string },
 ): Promise<
     | { success: true; items: any[]; nextCursor: ERPProductListCursor | null; hasMore: boolean }
     | { success: false; error: string }
@@ -3579,6 +3579,7 @@ export async function getERPProductsPageAction(
         })
 
         const cursor = options?.cursor ?? null
+        const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
         const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_PRODUCTS_PAGE_SIZE))))
         const fetchLimit = limit + 1
 
@@ -3592,6 +3593,7 @@ export async function getERPProductsPageAction(
                 cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
                 String(limit),
                 String(filterKey),
+                search || "no-search",
             ],
             [TAGS.products(partnerId)],
             async () => {
@@ -3609,6 +3611,10 @@ export async function getERPProductsPageAction(
                     q = scopeActiveOnly(q)
                 } else {
                     q = scopeWithArchived(q)
+                }
+
+                if (search) {
+                    q = q.or(`name.ilike.%${search}%,sku.ilike.%${search}%,brand.ilike.%${search}%,location.ilike.%${search}%,short_id.ilike.%${search}%`)
                 }
 
                 if (cursor) q = q.or(buildProductsKeysetOrFilter(cursor))

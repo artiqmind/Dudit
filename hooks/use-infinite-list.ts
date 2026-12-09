@@ -1,6 +1,6 @@
 "use client"
 
-import { useInfiniteQuery, type InfiniteData, type QueryKey } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery, type InfiniteData, type QueryKey } from "@tanstack/react-query"
 import { useMemo } from "react"
 import type { InfiniteListPage } from "@/lib/services/infinite-list.types"
 
@@ -99,6 +99,88 @@ export function useInfiniteList<
     fetchNextPage: query.fetchNextPage,
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
+  }
+}
+
+export interface UseServerSearchMergeOptions<TItem> {
+  queryKey: QueryKey
+  /** Already-loaded items from the infinite list */
+  loadedItems: TItem[]
+  /** Debounced search string */
+  search: string
+  /**
+   * Only trigger server-side search when `hasNextPage` is true (i.e. more
+   * records exist in the database beyond the currently loaded batch).
+   * When false, all records are already in memory so 0 server requests fire.
+   */
+  hasNextPage: boolean
+  /** Minimum trimmed length before querying the server (default: 2) */
+  minLength?: number
+  /** Server fetch function returning matching items */
+  searchFn?: (term: string) => Promise<TItem[]>
+  dedupeKey?: (item: TItem) => string
+  staleTime?: number
+  enabled?: boolean
+}
+
+/**
+ * Hybrid local + on-demand server search for cursor-paginated ERP lists.
+ *
+ * - No search term or all rows already loaded (`!hasNextPage`): returns
+ *   `loadedItems` with zero network requests.
+ * - Search term >= `minLength` AND `hasNextPage === true`: queries the server
+ *   and merges results with `loadedItems` (deduplicated by `dedupeKey`), so
+ *   matching rows from unloaded pages appear while keeping instant local hits
+ *   and preserving all client-side tab/status/date/sort filters.
+ */
+export function useServerSearchMerge<TItem>(options: UseServerSearchMergeOptions<TItem>) {
+  const {
+    queryKey,
+    loadedItems,
+    search,
+    hasNextPage,
+    minLength = 2,
+    searchFn,
+    dedupeKey = defaultDedupeKey,
+    staleTime = 30_000,
+    enabled = true,
+  } = options
+
+  const trimmed = search.trim()
+  const shouldQuery = Boolean(enabled && searchFn && hasNextPage && trimmed.length >= minLength)
+
+  const searchQuery = useQuery<TItem[]>({
+    queryKey: [...queryKey, "server-search", trimmed.toLowerCase()],
+    enabled: shouldQuery,
+    queryFn: () => searchFn!(trimmed),
+    staleTime,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+
+  const mergedItems = useMemo(() => {
+    const remote = searchQuery.data
+    if (!shouldQuery || !remote || remote.length === 0) return loadedItems
+    const seen = new Set<string>()
+    const out: TItem[] = []
+    for (const item of loadedItems) {
+      const k = dedupeKey(item)
+      if (seen.has(k)) continue
+      seen.add(k)
+      out.push(item)
+    }
+    for (const item of remote) {
+      const k = dedupeKey(item)
+      if (seen.has(k)) continue
+      seen.add(k)
+      out.push(item)
+    }
+    return out
+  }, [loadedItems, searchQuery.data, shouldQuery, dedupeKey])
+
+  return {
+    items: mergedItems,
+    isSearchingServer: shouldQuery && searchQuery.isFetching,
   }
 }
 

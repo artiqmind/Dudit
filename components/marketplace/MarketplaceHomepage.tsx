@@ -19,7 +19,7 @@ import { Button } from "@/components/reusable/Button"
 import { Input } from "@/components/reusable/Input"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
 import DefaultModal from "@/components/reusable/DefaultModal"
-import { getCitiesData } from "@/lib/data/cities-loader"
+import { formatCitySlugWithAccents, getCitiesData } from "@/lib/data/cities-loader"
 import { MarketplaceLandingView } from "./MarketplaceLandingView"
 
 const COMMON_CITY_ACCENTS: Record<string, string> = {
@@ -217,38 +217,7 @@ export default function MarketplaceHome({
             .slice(0, 5)
     }, [searchQuery, citiesList, selectedStateFilter])
 
-    const formatCitySlugForDisplay = (slug: string): string => {
-        if (!slug) return ""
-        if (slug === "brasil") return "Brasil"
-        if (slug.startsWith("estado-")) {
-            const uf = slug.replace("estado-", "").toLowerCase()
-            return ESTADO_MAP[uf] || uf.toUpperCase()
-        }
-        const parts = slug.split("-")
-        const state = parts.pop()?.toUpperCase() || ""
-        const cityKey = parts.join("-")
-
-        let city = COMMON_CITY_ACCENTS[cityKey]
-        if (!city) {
-            city = parts
-                .map(p => {
-                    if (p === "sao") return "São"
-                    if (p === "joao") return "João"
-                    if (p === "jose") return "José"
-                    if (p === "conceicao") return "Conceição"
-                    if (p === "ribeirao") return "Ribeirão"
-                    if (p === "uniao") return "União"
-                    if (p === "cristovao") return "Cristóvão"
-                    if (p === "sebastiao") return "Sebastião"
-                    if (p === "cambe") return "Cambé"
-                    if (p === "e") return "e"
-                    if (p === "do" || p === "da" || p === "dos" || p === "das" || p === "de") return p
-                    return p.charAt(0).toUpperCase() + p.slice(1)
-                })
-                .join(" ")
-        }
-        return `${city} - ${state}`
-    }
+    const formatCitySlugForDisplay = (slug: string): string => formatCitySlugWithAccents(slug)
 
     const handleSelectCitySlug = (slug: string) => {
         document.cookie = `dudit_city=${slug}; path=/; max-age=${60 * 60 * 24 * 30}`

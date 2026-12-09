@@ -9,7 +9,6 @@ import { generateSKUBase } from "@/lib/utils/code-generators"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
 import { getERPServicesPageAction, type ERPServiceListCursor } from "@/app/actions/erp/servicos"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
@@ -36,6 +35,7 @@ import { useUndoGracePeriod } from "@/hooks/use-undo-grace-period"
 // Components
 import { Button, IconPlaceholder, Checkbox, SelectionBanner, UndoGracePeriodToast } from "@/components/reusable"
 import AlertModal from "@/components/reusable/AlertModal"
+import Pagination from "@/components/reusable/Pagination"
 import { BulkEditActionsModal, BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
 import { ShareModal } from "@/components/marketplace/ShareModal"
 import { getServiceUrl } from "@/lib/utils/url-generator"
@@ -194,6 +194,10 @@ export default function ServicesPage({
             if (!res.success) throw new Error(res.error || "Erro ao carregar serviços.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPServicesPageAction(partnerId, { limit: 100, storeId: storeId || undefined, filters: { includeArchived: true }, search: term })
+            return res.success ? res.items : []
+        },
         dedupeKey: useCallback((s: any) => String(s?.id || ""), []),
         getDetailFn: async (id: string) => {
             const res = await getServiceWithDetailsAction(id)
@@ -211,8 +215,6 @@ export default function ServicesPage({
         search, setSearch, debouncedSearch,
         afterMutation, queryClient,
     } = entityPage
-
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     // ── Local services state (for optimistic updates after mutations) ──
     const [services, setServices] = useState<any[]>(effectiveBaseServices)
@@ -489,16 +491,22 @@ export default function ServicesPage({
         sortedServices.slice((page - 1) * itemsPerPage, page * itemsPerPage),
         [sortedServices, page, itemsPerPage])
 
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
+    // Volta para a primeira página quando busca, filtros ou aba mudam
+    useEffect(() => {
+        setPage(1)
+    }, [filters, activeTab, debouncedSearch])
+
+    // Busca o próximo lote quando o usuário chega na última página
+    const prevSortedLengthRef = useRef(0)
+    useEffect(() => {
+        const lengthChanged = sortedServices.length !== prevSortedLengthRef.current
+        prevSortedLengthRef.current = sortedServices.length
+        if (lengthChanged) return
+
+        if (page === totalPages && hasNextPage && !isFetchingNextPage) {
+            void fetchNextPage()
+        }
+    }, [page, totalPages, hasNextPage, isFetchingNextPage, fetchNextPage, sortedServices.length])
 
     // --- Handlers ---
 
@@ -1080,13 +1088,24 @@ export default function ServicesPage({
                                                 )}
                                             </FadeIn>
 
-                                            {hasNextPage && (
-                                                <div ref={observerTarget} className="h-20 w-full flex items-center justify-center">
-                                                    {isFetchingNextPage && (
-                                                        <div className="w-6 h-6 border-2 border-brand-primary border-t-transparent rounded-full animate-spin"></div>
-                                                    )}
-                                                </div>
+                                            {hasServices && paginated.length > 0 && (
+                                                <Pagination
+                                                    currentPage={page}
+                                                    totalPages={totalPages}
+                                                    onPageChange={(p) => {
+                                                        setPage(p)
+                                                        if (p === totalPages && hasNextPage && !isFetchingNextPage) {
+                                                            void fetchNextPage()
+                                                        }
+                                                    }}
+                                                />
                                             )}
+                                            {hasNextPage && page === totalPages && isFetchingNextPage ? (
+                                                <div className="flex flex-col gap-2 py-2 px-4">
+                                                    <div className="h-10 w-full max-w-lg mx-auto rounded-lg bg-gray-100 dark:bg-dark-border/30 animate-pulse" />
+                                                    <div className="h-10 w-full max-w-lg mx-auto rounded-lg bg-gray-100 dark:bg-dark-border/30 animate-pulse opacity-70" />
+                                                </div>
+                                            ) : null}
                                         </AnimatePresence>
                                     )}
                                 </AnimatePresence>

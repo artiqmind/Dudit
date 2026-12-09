@@ -27,7 +27,7 @@ export interface NotificationCategory {
 export const NOTIFICATION_CATEGORIES: Record<string, NotificationCategory> = {
     customer: {
         label: "Atualizações dos Pedidos",
-        description: "Novo pedido, pagamento aprovado, pedido entregue, reembolso realizado, carrinho abandonado e lembretes de agendamento",
+        description: "Novo pedido, pagamento aprovado, pedido entregue, reembolso realizado, lembretes da sacola e de agendamento",
         types: [
             "order_created",
             "order_delivered",
@@ -80,7 +80,7 @@ export const CATEGORY_LABELS: Record<NotificationCategoryKey, string> = {
 }
 
 export const CATEGORY_DESCRIPTIONS: Record<NotificationCategoryKey, string> = {
-  customer: "Novo pedido, pagamento aprovado, pedido entregue, reembolso realizado, carrinho abandonado e lembretes de agendamento",
+  customer: "Novo pedido, pagamento aprovado, pedido entregue, reembolso realizado, lembretes da sacola e de agendamento",
   seller: "Notificações sobre vendas, agendamentos, estoque baixo e sugestões de reposição",
   system: "Comunicados da plataforma, mensagens e outras notificações",
 }
@@ -106,6 +106,6 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   low_stock: "Estoque baixo",
   replenishment_suggested: "Sugestões de reposição",
   service_return_reminder: "Lembrete de retorno",
-  cart_abandoned: "Carrinho abandonado",
+  cart_abandoned: "Lembretes da sacola",
   revenue_limit_alert: "Limite de faturamento",
 }

@@ -3,17 +3,24 @@ import { buildNotificationContent, buildWhatsappMessage } from "@/lib/notificati
 import { getNotificationHref } from "@/lib/notifications/navigation"
 
 const mockRecordAddonEvent = vi.fn()
+const mockCheckIsAddonActive = vi.fn().mockResolvedValue(true)
+const mockCreateNotification = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/supabase/admin", () => ({
   getAdminClient: vi.fn(),
 }))
 vi.mock("@/lib/services/addon.service", () => ({
-  checkIsAddonActive: vi.fn().mockResolvedValue(true),
+  checkIsAddonActive: (...args: any[]) => mockCheckIsAddonActive(...args),
   recordAddonEvent: (...args: any[]) => mockRecordAddonEvent(...args),
+}))
+vi.mock("@/lib/services/notification.service", () => ({
+  createNotification: (...args: any[]) => mockCreateNotification(...args),
+  buildIdempotencyKey: (...parts: string[]) => parts.join(":"),
 }))
 
 import {
+  sweepAbandonedCarts,
   recordCartAbandonmentClick,
   recordCartAbandonmentConversion,
 } from "@/lib/services/cart-abandonment.service"
@@ -45,8 +52,8 @@ describe("Cart Abandonment Templates", () => {
         productNames: ["Camiseta Dudit"],
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho em Dudit Store com Camiseta Dudit está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou Camiseta Dudit na sua sacola em Dudit Store. Volte para finalizar sua compra!")
     })
 
     it("builds notification with 2 products", () => {
@@ -56,8 +63,8 @@ describe("Cart Abandonment Templates", () => {
         productNames: ["Camiseta", "Boné"],
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho em Loja Exemplo com Camiseta e Boné está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou Camiseta e Boné na sua sacola em Loja Exemplo. Volte para finalizar sua compra!")
     })
 
     it("builds notification with 3 products", () => {
@@ -67,8 +74,8 @@ describe("Cart Abandonment Templates", () => {
         productNames: ["Camiseta", "Boné", "Meia"],
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho em Loja Exemplo com Camiseta, Boné e Meia está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou Camiseta, Boné e Meia na sua sacola em Loja Exemplo. Volte para finalizar sua compra!")
     })
 
     it("builds notification with more than 3 products", () => {
@@ -78,8 +85,8 @@ describe("Cart Abandonment Templates", () => {
         productNames: ["Camiseta", "Boné", "Meia"],
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho em Loja Exemplo com Camiseta e mais 4 itens está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou Camiseta e mais 4 itens na sua sacola em Loja Exemplo. Volte para finalizar sua compra!")
     })
 
     it("falls back to generic store when storeName is not provided", () => {
@@ -88,8 +95,8 @@ describe("Cart Abandonment Templates", () => {
         productNames: ["Tênis Esportivo"],
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho na nossa loja com Tênis Esportivo está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou Tênis Esportivo na sua sacola na nossa loja. Volte para finalizar sua compra!")
     })
 
     it("builds notification when product names are empty but itemCount is present", () => {
@@ -98,15 +105,15 @@ describe("Cart Abandonment Templates", () => {
         itemCount: 2,
       })
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho em Dudit com 2 itens está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou 2 itens na sua sacola em Dudit. Volte para finalizar sua compra!")
     })
 
     it("builds notification when context is empty", () => {
       const result = buildNotificationContent("cart_abandoned", "customer", {})
 
-      expect(result.title).toBe("🛒 Carrinho te esperando!")
-      expect(result.message).toBe("Seu carrinho na nossa loja está te esperando. Volte e finalize sua compra!")
+      expect(result.title).toBe("🛍️ Esqueceu algo na sacola?")
+      expect(result.message).toBe("Você deixou itens na sua sacola na nossa loja. Volte para finalizar sua compra!")
     })
   })
 
@@ -117,17 +124,17 @@ describe("Cart Abandonment Templates", () => {
         store_name: "Loja Moda",
       })
 
-      expect(msg).toContain("🛒 *Seu carrinho está te esperando!*")
-      expect(msg).toContain("Olá, Maria! Seu carrinho em Loja Moda ainda está te esperando.")
-      expect(msg).toContain("Volte e finalize sua compra enquanto os itens ainda estão disponíveis! ✨")
+      expect(msg).toContain("🛍️ *Esqueceu algo na sacola?*")
+      expect(msg).toContain("Olá, Maria! Você deixou itens na sua sacola em Loja Moda.")
+      expect(msg).toContain("Volte e finalize sua compra enquanto ainda estão disponíveis! ✨")
     })
 
     it("builds friendly WhatsApp message with fallbacks when store and customer are missing", () => {
       const msg = buildWhatsappMessage("cart_abandoned", {})
 
-      expect(msg).toContain("🛒 *Seu carrinho está te esperando!*")
-      expect(msg).toContain("Olá, cliente! Seu carrinho na nossa loja ainda está te esperando.")
-      expect(msg).toContain("Volte e finalize sua compra enquanto os itens ainda estão disponíveis! ✨")
+      expect(msg).toContain("🛍️ *Esqueceu algo na sacola?*")
+      expect(msg).toContain("Olá, cliente! Você deixou itens na sua sacola na nossa loja.")
+      expect(msg).toContain("Volte e finalize sua compra enquanto ainda estão disponíveis! ✨")
     })
   })
 })
@@ -297,6 +304,194 @@ describe("Cart Abandonment Navigation & Metrics Tracking", () => {
 
     expect(recorded).toBe(false)
     expect(mockRecordAddonEvent).not.toHaveBeenCalled()
+  })
+})
+
+function createSweepMockSupabase(opts: {
+  cartItems: any[]
+  recentNotifications?: Array<{ user_id: string; created_at: string }>
+  profiles?: Array<{ user_id: string; full_name: string | null; phone: string | null }>
+  storeName?: string
+}) {
+  return {
+    from: vi.fn((table: string) => {
+      if (table === "cart_items") {
+        const chain: any = {
+          select: vi.fn(() => chain),
+          lt: vi.fn(() => chain),
+          gte: vi.fn(() => chain),
+          eq: vi.fn(() => Promise.resolve({ data: opts.cartItems, error: null })),
+        }
+        return chain
+      }
+      if (table === "notifications") {
+        const chain: any = {
+          select: vi.fn(() => chain),
+          eq: vi.fn(() => chain),
+          in: vi.fn(() => chain),
+          gte: vi.fn(() => Promise.resolve({ data: opts.recentNotifications ?? [], error: null })),
+        }
+        return chain
+      }
+      if (table === "user_profiles") {
+        const chain: any = {
+          select: vi.fn(() => chain),
+          in: vi.fn(() => Promise.resolve({ data: opts.profiles ?? [], error: null })),
+        }
+        return chain
+      }
+      if (table === "stores") {
+        const chain: any = {
+          select: vi.fn(() => chain),
+          eq: vi.fn(() => chain),
+          order: vi.fn(() => chain),
+          limit: vi.fn(() => chain),
+          maybeSingle: vi.fn(() =>
+            Promise.resolve({ data: opts.storeName ? { name: opts.storeName } : null, error: null }),
+          ),
+        }
+        return chain
+      }
+      throw new Error(`Unexpected table ${table}`)
+    }),
+  } as any
+}
+
+describe("sweepAbandonedCarts frequency & limits", () => {
+  beforeEach(() => {
+    mockRecordAddonEvent.mockReset()
+    mockCheckIsAddonActive.mockReset().mockResolvedValue(true)
+    mockCreateNotification.mockReset().mockResolvedValue({
+      notification: { id: "notif-new" },
+      created: true,
+    })
+  })
+
+  it("stops notifying after reaching the 2-reminder cap for the same abandonment cycle", async () => {
+    const now = Date.now()
+    const itemUpdatedAt = new Date(now - 5 * 24 * 60 * 60 * 1000).toISOString()
+    const firstNotifAt = new Date(now - 4 * 24 * 60 * 60 * 1000).toISOString()
+    const secondNotifAt = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString()
+
+    const mockClient = createSweepMockSupabase({
+      cartItems: [
+        {
+          user_id: "user-1",
+          partner_id: "partner-1",
+          store_id: "store-1",
+          item_type: "product",
+          quantity: 1,
+          product_id: "prod-1",
+          service_id: null,
+          variant_id: null,
+          updated_at: itemUpdatedAt,
+          products: { id: "prod-1", name: "Camiseta" },
+          services: null,
+        },
+      ],
+      recentNotifications: [
+        { user_id: "user-1", created_at: firstNotifAt },
+        { user_id: "user-1", created_at: secondNotifAt },
+      ],
+      storeName: "Loja Teste",
+    })
+
+    const res = await sweepAbandonedCarts(mockClient)
+
+    expect(res.processed).toBe(1)
+    expect(res.notified).toBe(0)
+    expect(res.skippedMaxReminders).toBe(1)
+    expect(mockCreateNotification).not.toHaveBeenCalled()
+  })
+
+  it("starts a new reminder cycle when the bag was updated after previous reminders", async () => {
+    const now = Date.now()
+    const oldNotif1 = new Date(now - 5 * 24 * 60 * 60 * 1000).toISOString()
+    const oldNotif2 = new Date(now - 4 * 24 * 60 * 60 * 1000).toISOString()
+    const itemUpdatedAt = new Date(now - 6 * 60 * 60 * 1000).toISOString()
+
+    const mockClient = createSweepMockSupabase({
+      cartItems: [
+        {
+          user_id: "user-1",
+          partner_id: "partner-1",
+          store_id: "store-1",
+          item_type: "product",
+          quantity: 1,
+          product_id: "prod-1",
+          service_id: null,
+          variant_id: null,
+          updated_at: itemUpdatedAt,
+          products: { id: "prod-1", name: "Camiseta" },
+          services: null,
+        },
+      ],
+      recentNotifications: [
+        { user_id: "user-1", created_at: oldNotif1 },
+        { user_id: "user-1", created_at: oldNotif2 },
+      ],
+      storeName: "Loja Teste",
+    })
+
+    const res = await sweepAbandonedCarts(mockClient)
+
+    expect(res.processed).toBe(1)
+    expect(res.notified).toBe(1)
+    expect(res.skippedMaxReminders).toBe(0)
+    expect(mockCreateNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it("notifies only items from an eligible partner when the bag has multiple partners", async () => {
+    const now = Date.now()
+    const itemUpdatedAt = new Date(now - 6 * 60 * 60 * 1000).toISOString()
+    mockCheckIsAddonActive.mockImplementation(async (partnerId: string) => partnerId === "partner-eligible")
+
+    const mockClient = createSweepMockSupabase({
+      cartItems: [
+        {
+          user_id: "user-1",
+          partner_id: "partner-inactive",
+          store_id: "store-1",
+          item_type: "product",
+          quantity: 1,
+          product_id: "prod-1",
+          service_id: null,
+          variant_id: null,
+          updated_at: new Date(now - 5 * 60 * 60 * 1000).toISOString(),
+          products: { id: "prod-1", name: "Produto Inativo" },
+          services: null,
+        },
+        {
+          user_id: "user-1",
+          partner_id: "partner-eligible",
+          store_id: "store-2",
+          item_type: "product",
+          quantity: 2,
+          product_id: "prod-2",
+          service_id: null,
+          variant_id: null,
+          updated_at: itemUpdatedAt,
+          products: { id: "prod-2", name: "Produto Elegível" },
+          services: null,
+        },
+      ],
+      storeName: "Loja Elegível",
+    })
+
+    const res = await sweepAbandonedCarts(mockClient)
+
+    expect(res.notified).toBe(1)
+    expect(mockCreateNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("Produto Elegível"),
+        data: expect.objectContaining({
+          partner_id: "partner-eligible",
+          itemCount: 1,
+          totalQuantity: 2,
+        }),
+      }),
+    )
+    expect(mockCreateNotification.mock.calls[0][0].message).not.toContain("Produto Inativo")
   })
 })
 

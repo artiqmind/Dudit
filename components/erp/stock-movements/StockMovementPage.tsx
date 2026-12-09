@@ -22,7 +22,6 @@ import StockMovementGridCard from './StockMovementGridCard';
 import { undoStockMovementAction, undoBatchStockMovementsAction, getStockMovementDetails, getERPStockMovementsPageAction, type ERPStockMovementListCursor } from '@/app/actions/erp/stock-movements';
 import { useNotification } from '@/hooks/use-notification';
 import { useMediaQuery } from '@/components/erp/hooks';
-import { useInfiniteScrollObserver } from '@/hooks/use-infinite-scroll-observer';
 import { useEntityPage } from '@/hooks/use-entity-page';
 import { useErpExport } from '@/hooks/use-erp-export';
 import { usePermissions } from '@/lib/permission-context';
@@ -81,6 +80,10 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
             if (!res.success) throw new Error(res.error || 'Erro ao carregar movimentações.')
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPStockMovementsPageAction(partnerId, { limit: 100, storeId, search: term })
+            return res.success ? res.items : []
+        },
         dedupeKey: useCallback((m: any) => String(m?.id || ''), []),
         getDetailFn: async (id: string) => {
             const res = await getStockMovementDetails(id)
@@ -132,7 +135,6 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
 
     const tableContainerRef = useRef<HTMLDivElement>(null);
     const [scrollState, setScrollState] = useState({ left: false, right: false });
-    const observerTarget = useRef<HTMLDivElement>(null);
 
     const checkScroll = useCallback(() => {
         if (!tableContainerRef.current) return;
@@ -394,17 +396,6 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
         }
     }, [page, totalPages, hasNextPage, isFetchingNextPage, fetchNextPage, filteredMovements.length]);
 
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    });
-
 
     const { selectedStore } = useStore()
 
@@ -645,7 +636,6 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
                                     </AnimatePresence>
                                 )}
                             </AnimatePresence>
-                            {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                         </div>
 
                         {filteredMovements.length > 0 && (

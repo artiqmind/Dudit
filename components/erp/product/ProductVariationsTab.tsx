@@ -205,6 +205,7 @@ VariationMobileItem.displayName = "VariationMobileItem"
 interface ProductVariationsTabProps {
     productData?: any
     isEditing: boolean
+    isPersistedProduct?: boolean
     onRemoveVariant?: (id: string | number) => void
     onUpdateVariant?: (id: string | number, field: string, value: any) => void
     onSavePendingVariants?: (variants: any[]) => void
@@ -214,11 +215,13 @@ interface ProductVariationsTabProps {
 export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
     productData,
     isEditing,
+    isPersistedProduct,
     onRemoveVariant,
     onUpdateVariant,
     onSavePendingVariants,
     suppliers = []
 }) => {
+    const isPersisted = isPersistedProduct ?? Boolean(productData?.id)
     // UI States
     const [isSheetOpen, setIsSheetOpen] = useState(false)
     const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -311,21 +314,20 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
 
     // --- Data Loading ---
     const loadVariants = useCallback(async () => {
-        if (!productData?.id) {
-            if (productData?.pending_variants) {
-                setVariations(productData.pending_variants.map((v: any, index: number) => ({
-                    id: `pending-${index}`,
-                    name: v.variantName || v.name,
-                    type: v.variantType || v.type,
-                    value: v.variantValue || v.value,
-                    sku: v.sku,
-                    price: v.price !== undefined ? v.price : v.price_adjustment,
-                    stock: v.stockQuantity !== undefined ? v.stockQuantity : v.stock,
-                    image: v.image || null,
-                    status: v.isActive !== undefined ? v.isActive : v.status,
-                    unit: v.unit
-                })))
-            }
+        if (!isPersisted || !productData?.id) {
+            const pendingList = Array.isArray(productData?.pending_variants) ? productData.pending_variants : []
+            setVariations(pendingList.map((v: any, index: number) => ({
+                id: v.id && String(v.id).startsWith("pending-") ? v.id : `pending-${index}`,
+                name: v.variantName || v.variant_name || v.name,
+                type: v.variantType || v.variant_type || v.type,
+                value: v.variantValue || v.variant_value || v.value,
+                sku: v.sku,
+                price: v.price !== undefined ? v.price : v.price_adjustment,
+                stock: v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity !== undefined ? v.stock_quantity : v.stock),
+                image: v.image || v.variant_options?.image || null,
+                status: v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : v.status !== false),
+                unit: v.unit
+            })))
             return
         }
         setIsLoading(true)
@@ -342,7 +344,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         } finally {
             setIsLoading(false)
         }
-    }, [productData?.id, productData?.pending_variants?.length])
+    }, [isPersisted, productData?.id, productData?.pending_variants])
 
     // CARREGA VARIANTES TODA VEZ QUE O COMPONENTE MONTA OU PRODUCT_ID MUDA
     useEffect(() => {
@@ -491,7 +493,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         const updatedList = variations.map(v => v.id === id ? { ...v, status: active, isActive: active } : v)
         setVariations(updatedList)
 
-        if (!productData?.id || String(id).startsWith("pending-")) {
+        if (!isPersisted || !productData?.id || String(id).startsWith("pending-")) {
             onSavePendingVariants?.(updatedList)
             onUpdateVariant?.(id, "status", active)
             return
@@ -504,12 +506,12 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         } else {
             onUpdateVariant?.(id, "status", active)
         }
-    }, [isEditing, notifyError, onUpdateVariant, variations, productData?.id, onSavePendingVariants])
+    }, [isEditing, isPersisted, notifyError, onUpdateVariant, variations, productData?.id, onSavePendingVariants])
 
     const handleDelete = async () => {
         if (!itemToDelete) return
 
-        if (!productData?.id || String(itemToDelete.id).startsWith("pending-")) {
+        if (!isPersisted || !productData?.id || String(itemToDelete.id).startsWith("pending-")) {
             const updated = variations.filter(v => v.id !== itemToDelete.id)
             setVariations(updated)
             setSelectedIds(p => { const n = new Set(p); n.delete(itemToDelete.id); return n })
@@ -539,7 +541,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         const ids = Array.from(selectedIds)
         if (ids.length === 0) return
 
-        const isPendingMode = !productData?.id || ids.some(id => String(id).startsWith("pending-"))
+        const isPendingMode = !isPersisted || !productData?.id || ids.some(id => String(id).startsWith("pending-"))
 
         // 1. Delete Bulk
         if (payload.type === 'delete') {
@@ -1004,6 +1006,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                 isOpen={isSheetOpen}
                 onClose={() => setIsSheetOpen(false)}
                 product={productData}
+                isPersistedProduct={isPersisted}
                 onSaveSuccess={loadVariants}
                 onSavePendingVariants={onSavePendingVariants}
             />

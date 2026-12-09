@@ -10,6 +10,10 @@ interface DeliveryOtpModalProps {
   onConfirm: (code: string) => Promise<{ success: boolean; error?: string; remainingAttempts?: number }>
   orderNumber?: string
   customerName?: string
+  title?: string
+  subtitle?: string
+  iconTitle?: string
+  confirmLabel?: string
 }
 
 export function DeliveryOtpModal({
@@ -18,6 +22,10 @@ export function DeliveryOtpModal({
   onConfirm,
   orderNumber,
   customerName,
+  title = "Código de Entrega Obrigatório",
+  subtitle,
+  iconTitle,
+  confirmLabel = "Confirmar Entrega",
 }: DeliveryOtpModalProps) {
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""])
   const [loading, setLoading] = useState(false)
@@ -103,14 +111,14 @@ export function DeliveryOtpModal({
     <DefaultModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Código de Entrega Obrigatório"
+      title={title}
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4 pt-1">
         <IconPlaceholder
           icon={ShieldIcon}
-          title={`Confirmação de segurança necessária ${orderNumber ? `para o pedido ${orderNumber}` : ""}.`}
-          subtitle={`Solicite ao cliente ${customerName ? `(${customerName}) ` : ""}o código de 6 dígitos informado no aplicativo dele para concluir a entrega.`}
+          title={iconTitle || `Confirmação de segurança necessária ${orderNumber ? `para o pedido ${orderNumber}` : ""}.`}
+          subtitle={subtitle || `Solicite ao cliente ${customerName ? `(${customerName}) ` : ""}o código de 6 dígitos informado no aplicativo dele para concluir a entrega.`}
         />
 
         <div className="py-2">
@@ -162,7 +170,7 @@ export function DeliveryOtpModal({
                 <Spinner /> Validando...
               </span>
             ) : (
-              "Confirmar Entrega"
+              confirmLabel
             )}
           </Button>
         </div>

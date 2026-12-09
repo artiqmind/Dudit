@@ -37,11 +37,10 @@ import {
 import { useNotification } from "@/hooks/use-notification"
 import { usePartnerTimezone } from "@/lib/store-context"
 import { useMediaQuery } from "@/components/erp/hooks"
-import { useInfiniteList } from "@/hooks/use-infinite-list"
+import { useInfiniteList, useServerSearchMerge } from "@/hooks/use-infinite-list"
 import { useErpExport } from "@/hooks/use-erp-export"
 import { usePermissions } from "@/lib/permission-context"
 import ExportColumnSelectionModal from "@/components/erp/export/ExportColumnSelectionModal"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityState } from "@/hooks/use-entity-state"
 import CashRegisterPageControls from "./CashRegisterPageControls"
 import CashSessionGridCard from "./CashSessionGridCard"
@@ -240,15 +239,25 @@ export default function CashRegisterPage({
     const tableContainerRef = useRef<HTMLDivElement>(null)
     const [scrollState, setScrollState] = useState({ left: false, right: false })
 
-    const observerTarget = useRef<HTMLDivElement>(null)
     const queryKey = useMemo(() => ["erp", "cash-sessions", partnerId, storeId] as const, [partnerId, storeId])
-    const { items: history, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteList<SessionItem, ERPCashSessionListCursor>({
+    const { items: rawHistory, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteList<SessionItem, ERPCashSessionListCursor>({
         queryKey,
         initialPage: { items: initialHistory || [], nextCursor: initialNextCursor, hasMore: initialHasMore },
         fetchFn: async ({ cursor }) => {
             const res = await getCashSessionsHistoryPageAction(partnerId, { cursor, limit: 100, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar histórico do caixa.")
             return { items: res.items || [], nextCursor: res.nextCursor, hasMore: res.hasMore }
+        },
+        dedupeKey: useCallback((s: any) => String(s?.id || ""), []),
+    })
+    const { items: history } = useServerSearchMerge<SessionItem>({
+        queryKey,
+        loadedItems: rawHistory,
+        search: debouncedSearch,
+        hasNextPage: Boolean(hasNextPage),
+        searchFn: async (term) => {
+            const res = await getCashSessionsHistoryPageAction(partnerId, { limit: 100, storeId, search: term })
+            return res.success ? (res.items || []) : []
         },
         dedupeKey: useCallback((s: any) => String(s?.id || ""), []),
     })
@@ -558,17 +567,6 @@ export default function CashRegisterPage({
         }
     }
 
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     const prevFilteredLengthRef = useRef(0)
     useEffect(() => {
         const lengthChanged = filtered.length !== prevFilteredLengthRef.current
@@ -807,7 +805,6 @@ export default function CashRegisterPage({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {filtered.length > 0 && (

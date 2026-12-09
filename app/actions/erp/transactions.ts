@@ -580,7 +580,7 @@ function buildTransactionKeysetOrFilter(cursor: FinancialTransactionCursor): str
 
 export async function getFinancialTransactionsAction(
     partnerId: string,
-    options?: { cursor?: FinancialTransactionCursor | null; storeId?: string | null },
+    options?: { cursor?: FinancialTransactionCursor | null; storeId?: string | null; search?: string },
 ): Promise<
     ({ success: true } & FinancialTransactionsPageSuccess) | { success: false; error: string }
 > {
@@ -595,6 +595,7 @@ export async function getFinancialTransactionsAction(
         if (storeId) await requireStorePermission(storeId, partnerId, "financial", "view")
 
         const cursor = options?.cursor ?? null
+        const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
 
         const result = await getCachedErpPage(
             [
@@ -603,12 +604,24 @@ export async function getFinancialTransactionsAction(
                 storeId || "all-stores",
                 cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
                 String(FINANCIAL_TX_PAGE_SIZE),
+                search || "no-search",
             ],
             [TAGS.transactions(partnerId)],
             async () => {
                 // Use admin client after authz check so invited ERP users can read transactions.
                 const supabase = createAdminClient()
                 const fetchLimit = FINANCIAL_TX_PAGE_SIZE + 1
+
+                let matchedCustomerIds: string[] = []
+                if (search) {
+                    const { data: custMatches } = await supabase
+                        .from("customers")
+                        .select("id")
+                        .eq("partner_id", partnerId)
+                        .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
+                        .limit(50)
+                    matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                }
 
                 // ── Step 1: Keyset page (created_at DESC, id DESC) ──────────────
                 let listQuery = supabase.from("transactions").select(FINANCIAL_TX_LIST_SELECT).eq("partner_id", partnerId)
@@ -618,6 +631,19 @@ export async function getFinancialTransactionsAction(
 
         if (storeId) {
             listQuery = listQuery.eq("store_id", storeId)
+        }
+
+        if (search) {
+            const orParts = [
+                `description.ilike.%${search}%`,
+                `notes.ilike.%${search}%`,
+                `category.ilike.%${search}%`,
+                `subcategory.ilike.%${search}%`,
+            ]
+            if (matchedCustomerIds.length > 0) {
+                orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
+            }
+            listQuery = listQuery.or(orParts.join(","))
         }
 
         if (cursor) {

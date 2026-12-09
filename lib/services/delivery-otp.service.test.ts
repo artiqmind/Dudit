@@ -164,7 +164,7 @@ describe("Delivery Confirmation OTP (Delivery OTP) Service", () => {
     })
   })
 
-  describe("Rule B: Entrega própria da loja (Threshold R$ 500)", () => {
+  describe("Rule B: Entrega própria da loja (Threshold R$ 200)", () => {
     beforeEach(() => {
       mockStore.deliveries["del_internal"] = {
         id: "del_internal",
@@ -173,29 +173,29 @@ describe("Delivery Confirmation OTP (Delivery OTP) Service", () => {
       }
     })
 
-    it("1. Entrega própria ACIMA de R$ 500 (R$ 500.01) EXIGE código", async () => {
-      mockStore.orders["ord_above_500"] = { id: "ord_above_500", total_amount: 500.01, delivery_type: "delivery", partner_id: "partner_1" }
-      mockStore.delivery_orders.push({ order_id: "ord_above_500", delivery_id: "del_internal" })
+    it("1. Entrega própria ACIMA de R$ 200 (R$ 200.01) EXIGE código", async () => {
+      mockStore.orders["ord_above_200"] = { id: "ord_above_200", total_amount: 200.01, delivery_type: "delivery", partner_id: "partner_1" }
+      mockStore.delivery_orders.push({ order_id: "ord_above_200", delivery_id: "del_internal" })
 
-      const req = await doesOrderRequireDeliveryOtp("ord_above_500", { adminClient: mockAdminClient })
+      const req = await doesOrderRequireDeliveryOtp("ord_above_200", { adminClient: mockAdminClient })
       expect(req.requiresOtp).toBe(true)
       expect(req.modality).toBe("store_internal")
     })
 
-    it("2. Entrega própria de EXATAMENTE R$ 500 (R$ 500.00) NÃO exige código", async () => {
-      mockStore.orders["ord_exact_500"] = { id: "ord_exact_500", total_amount: 500.0, delivery_type: "delivery", partner_id: "partner_1" }
-      mockStore.delivery_orders.push({ order_id: "ord_exact_500", delivery_id: "del_internal" })
+    it("2. Entrega própria de EXATAMENTE R$ 200 (R$ 200.00) NÃO exige código", async () => {
+      mockStore.orders["ord_exact_200"] = { id: "ord_exact_200", total_amount: 200.0, delivery_type: "delivery", partner_id: "partner_1" }
+      mockStore.delivery_orders.push({ order_id: "ord_exact_200", delivery_id: "del_internal" })
 
-      const req = await doesOrderRequireDeliveryOtp("ord_exact_500", { adminClient: mockAdminClient })
+      const req = await doesOrderRequireDeliveryOtp("ord_exact_200", { adminClient: mockAdminClient })
       expect(req.requiresOtp).toBe(false)
       expect(req.modality).toBe("store_internal")
     })
 
-    it("3. Entrega própria ABAIXO de R$ 500 (R$ 499.99) NÃO exige código", async () => {
-      mockStore.orders["ord_below_500"] = { id: "ord_below_500", total_amount: 499.99, delivery_type: "delivery", partner_id: "partner_1" }
-      mockStore.delivery_orders.push({ order_id: "ord_below_500", delivery_id: "del_internal" })
+    it("3. Entrega própria ABAIXO de R$ 200 (R$ 199.99) NÃO exige código", async () => {
+      mockStore.orders["ord_below_200"] = { id: "ord_below_200", total_amount: 199.99, delivery_type: "delivery", partner_id: "partner_1" }
+      mockStore.delivery_orders.push({ order_id: "ord_below_200", delivery_id: "del_internal" })
 
-      const req = await doesOrderRequireDeliveryOtp("ord_below_500", { adminClient: mockAdminClient })
+      const req = await doesOrderRequireDeliveryOtp("ord_below_200", { adminClient: mockAdminClient })
       expect(req.requiresOtp).toBe(false)
       expect(req.modality).toBe("store_internal")
     })
@@ -236,10 +236,38 @@ describe("Delivery Confirmation OTP (Delivery OTP) Service", () => {
   })
 
   describe("Rule D: Outras modalidades", () => {
-    it("não exige código para retirada no estabelecimento (pickup)", async () => {
+    it("não exige código para retirada no estabelecimento (pickup) sem pagamento online", async () => {
       mockStore.orders["ord_pickup"] = { id: "ord_pickup", total_amount: 1000.0, delivery_type: "pickup" }
 
       const req = await doesOrderRequireDeliveryOtp("ord_pickup", { adminClient: mockAdminClient })
+      expect(req.requiresOtp).toBe(false)
+      expect(req.modality).toBe("pickup")
+    })
+
+    it("exige código para retirada (pickup) paga online ACIMA de R$ 200", async () => {
+      mockStore.orders["ord_pickup_paid_high"] = {
+        id: "ord_pickup_paid_high",
+        total_amount: 200.01,
+        delivery_type: "pickup",
+        situation: "paid",
+        partner_id: "partner_1",
+      }
+
+      const req = await doesOrderRequireDeliveryOtp("ord_pickup_paid_high", { adminClient: mockAdminClient })
+      expect(req.requiresOtp).toBe(true)
+      expect(req.modality).toBe("pickup")
+    })
+
+    it("não exige código para retirada (pickup) paga online ATÉ R$ 200", async () => {
+      mockStore.orders["ord_pickup_paid_low"] = {
+        id: "ord_pickup_paid_low",
+        total_amount: 200.0,
+        delivery_type: "pickup",
+        situation: "paid",
+        partner_id: "partner_1",
+      }
+
+      const req = await doesOrderRequireDeliveryOtp("ord_pickup_paid_low", { adminClient: mockAdminClient })
       expect(req.requiresOtp).toBe(false)
       expect(req.modality).toBe("pickup")
     })

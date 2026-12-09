@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { getCurrentUser, requireMinimumPlan } from "@/lib/auth/authorization"
 import { encrypt } from "@/lib/cryptoService"
+import { decryptCPF } from "@/lib/crypto"
 import { MERCADOPAGO_PROVIDER, findMercadoPagoIntegration } from "@/lib/services/payments/mercadopago-integration"
 import { validateOAuthState } from "@/lib/security/oauth-state"
 import { recordIntegrationConnected } from "@/lib/services/compliance/integration-history"
@@ -191,9 +192,11 @@ export async function GET(request: NextRequest) {
     const connectedAt = new Date().toISOString()
     const mpUserId = tokenData.user_id?.toString() ?? null
 
-    // Best-effort lookup of MP account email & nickname for compliance/KYC traceability
+    // Best-effort lookup of MP account email, nickname & holder identification for compliance/KYC traceability
     let mpAccountEmail: string | null = null
     let mpAccountNickname: string | null = null
+    let mpIdentificationNumber: string | null = null
+    let mpIdentificationType: string | null = null
     try {
       const meController = new AbortController()
       const meTimeout = setTimeout(() => meController.abort(), 3000)
@@ -212,6 +215,12 @@ export async function GET(request: NextRequest) {
           }
           if (typeof meData?.nickname === "string" && meData.nickname.trim()) {
             mpAccountNickname = meData.nickname.trim()
+          }
+          if (typeof meData?.identification?.number === "string" && meData.identification.number.trim()) {
+            mpIdentificationNumber = meData.identification.number.replace(/\D/g, "") || null
+          }
+          if (typeof meData?.identification?.type === "string" && meData.identification.type.trim()) {
+            mpIdentificationType = meData.identification.type.trim().toUpperCase()
           }
         }
       } finally {
@@ -243,6 +252,46 @@ export async function GET(request: NextRequest) {
     } else {
       delete integrationMetadata.token_expires_at
     }
+
+    // KYC: Match de titularidade entre CPF/CNPJ da loja na Dudit e titular da conta Mercado Pago
+    let mpHolderVerified = false
+    let mpHolderMismatch = false
+    if (mpIdentificationNumber) {
+      const { data: partnerStores } = await admin
+        .from("stores")
+        .select("id, cnpj, cpf")
+        .eq("partner_id", partnerId)
+
+      const storeDocs: string[] = []
+      for (const st of partnerStores || []) {
+        const cnpjDigits = String((st as any).cnpj || "").replace(/\D/g, "")
+        if (cnpjDigits) storeDocs.push(cnpjDigits)
+        if ((st as any).cpf) {
+          try {
+            const dec = String(await decryptCPF((st as any).cpf)).replace(/\D/g, "")
+            if (dec) storeDocs.push(dec)
+          } catch {
+            const legacy = String((st as any).cpf).replace(/\D/g, "")
+            if (legacy) storeDocs.push(legacy)
+          }
+        }
+      }
+
+      if (storeDocs.length > 0) {
+        if (storeDocs.includes(mpIdentificationNumber)) {
+          mpHolderVerified = true
+          mpHolderMismatch = false
+        } else {
+          mpHolderVerified = false
+          mpHolderMismatch = true
+        }
+      }
+    }
+
+    integrationMetadata.mp_holder_verified = mpHolderVerified
+    integrationMetadata.mp_holder_mismatch = mpHolderMismatch
+    integrationMetadata.mp_holder_doc_type = mpIdentificationType
+    integrationMetadata.mp_holder_checked_at = connectedAt
 
     const { error: integrationError } = await admin.from("partner_integrations").upsert(
       {
@@ -277,6 +326,27 @@ export async function GET(request: NextRequest) {
       externalAccountLabel: mpAccountNickname,
       connectedAt,
     })
+
+    if (mpHolderMismatch) {
+      await admin.from("audit_logs").insert({
+        table_name: "partner_integrations",
+        action: "MP_HOLDER_MISMATCH",
+        partner_id: partnerId,
+        user_id: user.id,
+        actor_user_id: user.id,
+        entity_type: "partner",
+        entity_id: partnerId,
+        action_type: "kyc_holder_mismatch",
+        change_lines: [
+          "Divergência de titularidade detectada: o CPF/CNPJ da conta Mercado Pago conectada não corresponde ao documento cadastrado na loja.",
+        ],
+        source: "system",
+        metadata: {
+          mp_user_id: mpUserId,
+          mp_holder_doc_type: mpIdentificationType,
+        },
+      })
+    }
 
     // Status fields (mp_user_id, mp_public_key, mp_live_mode, mp_connected_at,
     // mp_token_expires_at) now live only in partner_integrations: status,

@@ -53,7 +53,6 @@ import {
 } from "@/lib/icons"
 import { useDebouncedRefresh } from "@/hooks/use-debounced-refresh"
 import { useEntityPage } from "@/hooks/use-entity-page"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { FadeIn } from "@/components/animations/FadeIn"
 
 // --- TYPES & INTERFACES ---
@@ -125,7 +124,6 @@ export default function QuotesPage({
     const [storeId] = useState<string | null>(storeIdProp || null)
 
     const queryKey = useMemo(() => ["erp", "quotes", partnerId] as const, [partnerId])
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     // ── Entity Page Hook (URL state + cache + infinite list) ──────────
     const entityPage = useEntityPage<any, any, ERPQuoteListCursor>({
@@ -139,6 +137,10 @@ export default function QuotesPage({
             const res = await getERPQuotesPageAction(partnerId, { cursor, limit: 100, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar orçamentos.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
+        },
+        searchPageFn: async (term) => {
+            const res = await getERPQuotesPageAction(partnerId, { limit: 100, storeId, search: term })
+            return res.success ? res.items : []
         },
         dedupeKey: useCallback((q: any) => String(q?.id || ""), []),
         getDetailFn: async (id: string) => {
@@ -582,17 +584,6 @@ export default function QuotesPage({
         setActiveTab("Todos")
     }, [setSearch])
 
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
     return (
         <>
             <AnimatePresence mode="wait">
@@ -855,7 +846,6 @@ export default function QuotesPage({
                                     onPageChange={handlePageChange}
                                 />
                             )}
-                            {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             {hasNextPage && page === totalPages && isFetchingNextPage ? (
                                 <div className="flex flex-col gap-2 py-2 px-4">
                                     <div className="h-10 w-full max-w-lg mx-auto rounded-lg bg-gray-100 dark:bg-dark-border/30 animate-pulse" />

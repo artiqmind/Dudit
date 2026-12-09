@@ -9,7 +9,6 @@ import { useToast } from "@/hooks/use-toast"
 import { useStore } from "@/lib/store-context"
 import { useSupabase } from "@/providers/supabase-provider"
 import { useEntityPage } from "@/hooks/use-entity-page"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useUndoGracePeriod } from "@/hooks/use-undo-grace-period"
 import { replaceUrl } from "@/lib/navigation/history"
 
@@ -287,6 +286,10 @@ export default function OrdersPage({
             if (!res.success) throw new Error(res.error || "Erro ao carregar pedidos.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPOrdersPageAction(partnerId, { limit: 100, storeId: effectiveStoreId, search: term })
+            return res.success ? res.items : []
+        },
         dedupeKey: useCallback((o: any) => String(o?.id || ""), []),
         getDetailFn: async (id: string) => {
             const res = await getOrderDetailsAction(id, partnerId)
@@ -380,7 +383,6 @@ export default function OrdersPage({
 
     const itemsPerPage = 8
 
-    const observerTarget = useRef<HTMLDivElement>(null)
     const tableContainerRef = useRef<HTMLDivElement>(null)
     const [scrollState, setScrollState] = useState({ left: false, right: false })
 
@@ -736,17 +738,6 @@ export default function OrdersPage({
 
     const totalPages = Math.ceil(filteredOrders.length / itemsPerPage)
     const paginated = filteredOrders.slice((page - 1) * itemsPerPage, page * itemsPerPage)
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     const prevFilteredLengthRef = useRef(0)
     useEffect(() => {
@@ -1742,7 +1733,6 @@ export default function OrdersPage({
                                         </AnimatePresence>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {hasOrders && paginated.length > 0 && (

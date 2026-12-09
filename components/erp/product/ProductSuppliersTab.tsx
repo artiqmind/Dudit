@@ -21,6 +21,7 @@ import { SupplierDetailSheet } from "./SupplierDetailSheet"
 interface ProductSuppliersTabProps {
     productData: any
     isEditing: boolean
+    isPersistedProduct?: boolean
     partnerId?: string
     onSavePendingSuppliers?: (suppliers: any[]) => void
 }
@@ -263,12 +264,14 @@ SupplierRow.displayName = "SupplierRow"
 export const ProductSuppliersTab: React.FC<ProductSuppliersTabProps> = ({
     productData,
     isEditing,
+    isPersistedProduct,
     partnerId: propPartnerId,
     onSavePendingSuppliers,
 }) => {
     const { error: notifyError, success: notifySuccess } = useNotification()
     const isTabletOrMobile = useMediaQuery("(max-width: 1023px)")
-    const productId = productData?.id
+    const isPersisted = isPersistedProduct ?? Boolean(productData?.id)
+    const productId = isPersisted ? productData?.id : undefined
     const partnerId = propPartnerId || productData?.partner_id || ""
 
     // Initial suppliers state
@@ -289,7 +292,7 @@ export const ProductSuppliersTab: React.FC<ProductSuppliersTabProps> = ({
     const [detailsSupplierId, setDetailsSupplierId] = useState<string | null>(null)
     const [supplierToDelete, setSupplierToDelete] = useState<ProductSupplierWithDetails | null>(null)
     const [isRemoving, setIsRemoving] = useState(false)
-    const [isLoadingList, setIsLoadingList] = useState(() => Boolean(productData?.id))
+    const [isLoadingList, setIsLoadingList] = useState(() => Boolean(productId))
 
     // Sorting & Pagination
     const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null)

@@ -2246,6 +2246,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       cursor?: ERPDeliveryListCursor | null
       limit?: number
       statusGroup?: ERPDeliveryListStatusGroup
+      search?: string
     }
   ): Promise<
     | {
@@ -2286,6 +2287,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       await expireOldDuditNetworkRequests(getAdminClient(), partnerId)
 
       const cursor = options?.cursor ?? null
+      const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
       const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || DEFAULT_PAGE_SIZE))))
       const statusGroup = options?.statusGroup
       const fetchLimit = limit + 1
@@ -2303,9 +2305,30 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
           cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
           String(limit),
           statusGroup || "all",
+          search || "no-search",
         ],
         [TAGS.deliveries(partnerId)],
         async () => {
+          let matchedDeliveryIds: string[] = []
+          if (search) {
+            const admin = getAdminClient()
+            const { data: orderMatches } = await admin
+              .from("orders")
+              .select("id")
+              .eq("partner_id", partnerId)
+              .or(`order_number.ilike.%${search}%,customer_name.ilike.%${search}%,delivery_address.ilike.%${search}%`)
+              .limit(100)
+            const orderIds = (orderMatches || []).map((o: any) => String(o.id)).filter(Boolean)
+            if (orderIds.length > 0) {
+              const { data: linkRows } = await admin
+                .from("delivery_orders")
+                .select("delivery_id")
+                .in("order_id", orderIds)
+                .limit(100)
+              matchedDeliveryIds = Array.from(new Set((linkRows || []).map((l: any) => String(l.delivery_id)).filter(Boolean)))
+            }
+          }
+
           let q = supabase
             .from("deliveries")
             .select(`
@@ -2335,6 +2358,14 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
             q = q.in("status", [...ERP_DELIVERY_CLOSED_TAB_STATUSES])
           } else if (statusGroup === "active") {
             q = q.not("status", "in", "(cancelled,delivery_failed)")
+          }
+
+          if (search) {
+            const orParts = [`notes.ilike.%${search}%`]
+            if (matchedDeliveryIds.length > 0) {
+              orParts.push(`id.in.(${matchedDeliveryIds.join(",")})`)
+            }
+            q = q.or(orParts.join(","))
           }
 
           if (cursor) q = q.or(buildKeysetFilter(cursor))
@@ -4180,7 +4211,7 @@ export async function getERPCarrierDeliveriesEnabledAction(
  */
 export async function getERPCarrierDeliveriesPageAction(
   partnerId: string,
-  options?: { cursor?: ERPCarrierDeliveryListCursor | null; limit?: number }
+  options?: { cursor?: ERPCarrierDeliveryListCursor | null; limit?: number; search?: string }
 ): Promise<
   | {
     success: true
@@ -4201,6 +4232,7 @@ export async function getERPCarrierDeliveriesPageAction(
     }
 
     const cursor = options?.cursor ?? null
+    const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
     const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || DEFAULT_PAGE_SIZE))))
 
     return getCachedErpPage(
@@ -4209,11 +4241,25 @@ export async function getERPCarrierDeliveriesPageAction(
         partnerId,
         cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
         String(limit),
+        search || "no-search",
       ],
       [TAGS.orders(partnerId)],
       async () => {
         const supabase = getAdminClient()
         const fetchLimit = limit + 1
+
+        let matchedOrderIdsByShipment: string[] = []
+        if (search) {
+          const { data: shipMatches } = await supabase
+            .from("order_shipments")
+            .select("order_id")
+            .eq("partner_id", partnerId)
+            .or(`tracking_number.ilike.%${search}%,carrier.ilike.%${search}%,service_name.ilike.%${search}%`)
+            .limit(100)
+          matchedOrderIdsByShipment = Array.from(
+            new Set((shipMatches || []).map((s: any) => String(s.order_id)).filter(Boolean)),
+          )
+        }
 
         let q = supabase
           .from("orders")
@@ -4253,6 +4299,18 @@ export async function getERPCarrierDeliveriesPageAction(
           .eq("partner_id", partnerId)
           .eq("delivery_type", "delivery")
           .or("delivery_breakdown->>source.eq.superfrete")
+
+        if (search) {
+          const orParts = [
+            `order_number.ilike.%${search}%`,
+            `customer_name.ilike.%${search}%`,
+            `delivery_address.ilike.%${search}%`,
+          ]
+          if (matchedOrderIdsByShipment.length > 0) {
+            orParts.push(`id.in.(${matchedOrderIdsByShipment.join(",")})`)
+          }
+          q = q.or(orParts.join(","))
+        }
 
         if (cursor) q = q.or(buildKeysetFilter(cursor))
 

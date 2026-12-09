@@ -10,8 +10,7 @@ import FilterSheet, { type FilterSectionConfig } from "@/components/reusable/Fil
 import { EMPTY_DATE_PERIOD, resolveDatePeriodBounds, isDatePeriodFilterActive, type DatePeriodFilterValue } from "@/lib/utils/filter-date-period"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { ExportFileIcon, PlusIcon, SparklesIcon, MapPinIcon, ArrowUpDownIcon, LinkIcon, TruckIcon, PrinterIcon, ShieldIcon } from "@/lib/icons"
-import { useInfiniteList } from "@/hooks/use-infinite-list"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
+import { useInfiniteList, useServerSearchMerge } from "@/hooks/use-infinite-list"
 import {
     getERPDeliveriesPageAction,
     type ERPDeliveryListCursor,
@@ -210,11 +209,10 @@ export default function DeliveriesPage({
     const isDelivery = normalizedUserRole === "delivery"
 
     const tableContainerRef = useRef<HTMLDivElement>(null)
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     const queryKey = useMemo(() => ["erp", "deliveries", partnerId, normalizedUserRole] as const, [partnerId, normalizedUserRole])
     const {
-        items,
+        items: loadedDeliveries,
         isLoading,
         isFetchingNextPage,
         hasNextPage,
@@ -230,10 +228,22 @@ export default function DeliveriesPage({
         },
         dedupeKey: useCallback((d: any) => String(d?.id || ""), []),
     })
+    const { items } = useServerSearchMerge<any>({
+        queryKey,
+        loadedItems: loadedDeliveries,
+        search: debouncedSearch,
+        hasNextPage: Boolean(hasNextPage),
+        enabled: mode === "deliveries",
+        searchFn: async (term) => {
+            const res = await getERPDeliveriesPageAction(partnerId, { limit: 100, search: term })
+            return res.success ? res.items : []
+        },
+        dedupeKey: useCallback((d: any) => String(d?.id || ""), []),
+    })
 
     const carrierQueryKey = useMemo(() => ["erp", "carrier-deliveries", partnerId] as const, [partnerId])
     const {
-        items: carrierShipments,
+        items: loadedCarrierShipments,
         isLoading: carrierLoading,
         isFetchingNextPage: carrierFetchingNextPage,
         hasNextPage: carrierHasNextPage,
@@ -245,6 +255,18 @@ export default function DeliveriesPage({
             const res = await getERPCarrierDeliveriesPageAction(partnerId, { cursor, limit: 25 })
             if (!res.success) throw new Error(res.error || "Erro ao carregar envios.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
+        },
+        dedupeKey: useCallback((d: any) => String(d?.id || ""), []),
+    })
+    const { items: carrierShipments } = useServerSearchMerge<any>({
+        queryKey: carrierQueryKey,
+        loadedItems: loadedCarrierShipments,
+        search: debouncedSearch,
+        hasNextPage: Boolean(carrierHasNextPage),
+        enabled: !isDelivery && mode === "carriers",
+        searchFn: async (term) => {
+            const res = await getERPCarrierDeliveriesPageAction(partnerId, { limit: 100, search: term })
+            return res.success ? res.items : []
         },
         dedupeKey: useCallback((d: any) => String(d?.id || ""), []),
     })
@@ -268,8 +290,6 @@ export default function DeliveriesPage({
             },
         })
     }, [exportData, partnerId, debouncedSearch, filters.status, filters.datePeriod])
-
-    const carrierObserverTarget = useRef<HTMLDivElement>(null)
 
     const checkScroll = () => {
         if (!tableContainerRef.current) return
@@ -658,26 +678,6 @@ export default function DeliveriesPage({
     }, [carrierShipments, debouncedSearch, filters])
 
     const carrierTotalPages = Math.max(1, Math.ceil(filteredCarrierShipments.length / PAGE_SIZE))
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: mode === "deliveries" && page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
-
-    useInfiniteScrollObserver(carrierObserverTarget, {
-        enabled: mode === "carriers" && carrierPage > 1 && carrierPage === carrierTotalPages,
-        hasNextPage: !!carrierHasNextPage,
-        isFetchingNextPage: carrierFetchingNextPage,
-        fetchNextPage: () => fetchCarrierNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     useEffect(() => {
         setPage(1)
@@ -1280,16 +1280,6 @@ export default function DeliveriesPage({
                                             </div>
                                         )}
                                     </>
-                                )}
-
-                                {mode === "carriers" ? (
-                                    carrierHasNextPage ? (
-                                        <div ref={carrierObserverTarget} className="h-12 w-full shrink-0" aria-hidden />
-                                    ) : null
-                                ) : (
-                                    hasNextPage ? (
-                                        <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden />
-                                    ) : null
                                 )}
                             </div>
                         </div>

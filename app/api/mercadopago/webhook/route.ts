@@ -11,6 +11,7 @@ import { captureError } from "@/lib/monitoring/sentry"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { isUuid } from "@/lib/utils/short-id"
+import { processMercadoPagoChargebackWebhook } from "@/lib/services/chargeback.service"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -343,6 +344,11 @@ async function processWebhookWithRetry(
 ) {
   const { type, data } = body
   const paymentId = data?.id
+
+  if (type === "chargebacks" || body?.topic === "chargebacks") {
+    await processMercadoPagoChargebackWebhook(body, requestId)
+    return
+  }
 
   console.log(`[WEBHOOK] Processing payment ${paymentId} (attempt ${attempt + 1}/${MAX_RETRIES})`)
 

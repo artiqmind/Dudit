@@ -1,3 +1,6 @@
+export const PLATFORM_RETURN_SLA_BUSINESS_DAYS = 2
+export const PLATFORM_RETURN_SLA_LABEL = "Até 2 dias úteis"
+
 export type ReturnShippingPayer = "customer" | "seller" | "case_by_case"
 
 export type ReturnEligibilityStatus =
@@ -36,6 +39,7 @@ export type ReturnPolicySnapshot = {
   receipt_show_policy_block: boolean
   receipt_show_acknowledgment?: boolean
   sla_response_days: number
+  sla_unit?: "business_days"
 }
 
 export type PartnerReturnPolicy = {
@@ -57,7 +61,6 @@ export type PartnerReturnPolicy = {
   receiptMessage?: string | null
   receiptShowPolicyBlock: boolean
   receiptShowAcknowledgment: boolean
-  slaResponseDays: number
   updatedAt?: string | null
 }
 
@@ -79,7 +82,6 @@ export const DEFAULT_POLICY: Omit<PartnerReturnPolicy, "partnerId"> = {
   receiptMessage: null,
   receiptShowPolicyBlock: true,
   receiptShowAcknowledgment: true,
-  slaResponseDays: 5,
 }
 
 export function buildDefaultPolicyText(storeName?: string | null): string {
@@ -169,7 +171,8 @@ export function policyRowToSnapshot(row: PartnerReturnPolicy, storeName?: string
     receipt_message: row.receiptMessage,
     receipt_show_policy_block: row.receiptShowPolicyBlock,
     receipt_show_acknowledgment: row.receiptShowAcknowledgment,
-    sla_response_days: row.slaResponseDays,
+    sla_response_days: PLATFORM_RETURN_SLA_BUSINESS_DAYS,
+    sla_unit: "business_days",
   }
 }
 
@@ -193,7 +196,6 @@ export function normalizePolicyRow(row: Record<string, unknown>, partnerId: stri
     receiptMessage: (row.receipt_message as string) || null,
     receiptShowPolicyBlock: row.receipt_show_policy_block !== false,
     receiptShowAcknowledgment: row.receipt_show_acknowledgment !== false,
-    slaResponseDays: Number(row.sla_response_days ?? DEFAULT_POLICY.slaResponseDays),
     updatedAt: (row.updated_at as string) || null,
   }
 }

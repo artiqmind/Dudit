@@ -11,7 +11,6 @@ import { AnimatePresence } from "framer-motion"
 import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 import { UNITS } from "@/lib/constants/product-constants"
 import { getERPProductsPageAction, type ERPProductListCursor } from "@/app/actions/erp/products"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
@@ -234,6 +233,10 @@ export default function ProductsPage({
             if (!res.success) throw new Error(res.error || "Erro ao carregar produtos.")
             return { items: res.items as (Product & { id: string })[], nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPProductsPageAction(partnerId, { limit: 100, storeId: storeId || undefined, filters: { includeArchived: true }, search: term })
+            return res.success ? (res.items as (Product & { id: string })[]) : []
+        },
         dedupeKey: useCallback((p: any) => String(p?.id || ""), []),
         getDetailFn: async (id: string) => {
             const res = await getProductWithDetailsAction(id)
@@ -252,7 +255,6 @@ export default function ProductsPage({
         afterMutation, queryClient,
     } = entityPage
 
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     // ── Local products state (for optimistic updates after mutations) ──
     const [products, setProducts] = useState<Product[]>(effectiveBaseProducts as Product[])
@@ -584,17 +586,6 @@ export default function ProductsPage({
     const paginated = useMemo(() =>
         sortedProducts.slice((page - 1) * itemsPerPage, page * itemsPerPage),
         [sortedProducts, page, itemsPerPage])
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     const prevSortedLengthRef = useRef(0)
     useEffect(() => {
@@ -1366,7 +1357,6 @@ export default function ProductsPage({
                                         </AnimatePresence>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {hasProducts && paginated.length > 0 && (

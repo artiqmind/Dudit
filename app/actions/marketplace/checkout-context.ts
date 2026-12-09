@@ -1,6 +1,7 @@
 "use server"
 
 import { getAdminClient } from "@/lib/supabase/admin"
+import { decryptCPF } from "@/lib/crypto"
 import { requireUser } from "@/lib/auth/authorization"
 import { aggregateCheckoutRequirements } from "@/lib/commerce/checkout-requirements"
 import {
@@ -66,6 +67,10 @@ export type MarketplaceCheckoutContextResult =
         pickupPaymentPolicy: string
         orderFlow: string
         planSlug: string
+        documentLabel?: string | null
+        documentType?: "cnpj" | "cpf" | null
+        verificationStatus?: "verified" | "new" | "standard"
+        storeCreatedAt?: string | null
       }
       delivery: {
         planEnabled: boolean
@@ -219,7 +224,7 @@ export async function getMarketplaceCheckoutContextAction(input: {
     targetStoreId
       ? admin
           .from("stores")
-          .select("id, is_showcase_active, accept_orders_when_closed, timezone, short_id, name, slug, logo_url, phone, pickup_payment_policy, opening_hours, addresses!store_id!left(id, zip_code, street, number, complement, neighborhood, city, state, is_default)")
+          .select("id, is_showcase_active, accept_orders_when_closed, timezone, short_id, name, slug, logo_url, phone, pickup_payment_policy, opening_hours, cnpj, cpf, person_type, created_at, addresses!store_id!left(id, zip_code, street, number, complement, neighborhood, city, state, is_default)")
           .eq("id", targetStoreId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -505,6 +510,53 @@ export async function getMarketplaceCheckoutContextAction(input: {
         ? marketplaceCapabilities.baseOrderFlow
         : "whatsapp",
       planSlug: plan?.slug || "free",
+      ...(await (async () => {
+        const rawCnpj = String((storeRowData as any)?.cnpj || "").replace(/\D/g, "")
+        let documentLabel: string | null = null
+        let documentType: "cnpj" | "cpf" | null = null
+
+        if (rawCnpj.length === 14) {
+          documentType = "cnpj"
+          documentLabel = rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")
+        } else if ((storeRowData as any)?.cpf) {
+          try {
+            const decrypted = String(await decryptCPF((storeRowData as any).cpf)).replace(/\D/g, "")
+            if (decrypted.length === 11) {
+              documentType = "cpf"
+              documentLabel = `***.${decrypted.slice(3, 6)}.${decrypted.slice(6, 9)}-**`
+            }
+          } catch {
+            const legacy = String((storeRowData as any).cpf).replace(/\D/g, "")
+            if (legacy.length === 11) {
+              documentType = "cpf"
+              documentLabel = `***.${legacy.slice(3, 6)}.${legacy.slice(6, 9)}-**`
+            }
+          }
+        }
+
+        const mpIntegration = Array.isArray((partnerRow as any)?.partner_integrations)
+          ? (partnerRow as any).partner_integrations.find((i: any) => i.provider_slug === "mercadopago" && i.status === "connected")
+          : null
+        const mpHolderVerified = Boolean(mpIntegration?.metadata?.mp_holder_verified)
+        const storeCreatedAt = ((storeRowData as any)?.created_at as string) || null
+        const ageDays = storeCreatedAt
+          ? Math.floor((Date.now() - new Date(storeCreatedAt).getTime()) / (1000 * 60 * 60 * 24))
+          : 999
+
+        let verificationStatus: "verified" | "new" | "standard" = "standard"
+        if (mpHolderVerified && documentType) {
+          verificationStatus = "verified"
+        } else if (ageDays <= 30) {
+          verificationStatus = "new"
+        }
+
+        return {
+          documentLabel,
+          documentType,
+          verificationStatus,
+          storeCreatedAt,
+        }
+      })()),
     },
     delivery: {
       planEnabled: deliveryConfig.success ? deliveryConfig.capability.deliveryEnabled : false,

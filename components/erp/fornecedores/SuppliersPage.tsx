@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
 import { getERPSuppliersPageAction, getSupplierByIdAction, type ERPSupplierListCursor } from "@/app/actions/erp/suppliers"
-import { useInfiniteScrollObserver } from "@/hooks/use-infinite-scroll-observer"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { usePermissions } from "@/lib/permission-context"
 
@@ -108,6 +107,10 @@ export default function SuppliersPage({
             if (!res.success) throw new Error(res.error || "Erro ao carregar fornecedores.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
+        searchPageFn: async (term) => {
+            const res = await getERPSuppliersPageAction(partnerId, { limit: 100, search: term })
+            return res.success ? res.items : []
+        },
         dedupeKey: useCallback((c: any) => String(c?.id || ""), []),
         getDetailFn: async (id: string) => {
             const res = await getSupplierByIdAction(id)
@@ -160,7 +163,6 @@ export default function SuppliersPage({
     const [supplierToDelete, setSupplierToDelete] = useState<Supplier | null>(null)
     const [isDeletingSupplier, setIsDeletingSupplier] = useState(false)
 
-    const observerTarget = useRef<HTMLDivElement>(null)
 
     const { exportData, isExporting, columnSelectionModal, closeColumnSelectionModal, handleColumnConfirm, selectionModal, closeSelectionModal, handleExportSelected, handleExportAll } = useErpExport(planSlug)
     const isLoading = isQueryLoading
@@ -272,17 +274,6 @@ export default function SuppliersPage({
 
     const totalPages = Math.ceil(filteredSuppliers.length / itemsPerPage)
     const paginated = filteredSuppliers.slice((page - 1) * itemsPerPage, page * itemsPerPage)
-
-    useInfiniteScrollObserver(observerTarget, {
-        // Pagination already loads additional pages on demand; only allow
-        // scroll-prefetch when the user has explicitly navigated to the last page (> 1).
-        enabled: page > 1 && page === totalPages,
-        hasNextPage: !!hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage: () => fetchNextPage(),
-        rootMargin: "320px",
-        threshold: 0,
-    })
 
     const selectedSupplier = useMemo(() => {
         if (!entityState.entityId) return null
@@ -643,7 +634,6 @@ export default function SuppliersPage({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
-                                {hasNextPage ? <div ref={observerTarget} className="h-12 w-full shrink-0" aria-hidden /> : null}
                             </div>
 
                             {hasSuppliers && paginated.length > 0 && (

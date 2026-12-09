@@ -496,7 +496,7 @@ const ERP_SUPPLIERS_PAGE_SIZE = 100
 
 export async function getERPSuppliersPageAction(
   partnerId: string,
-  options?: { cursor?: ERPSupplierListCursor | null; limit?: number; storeId?: string },
+  options?: { cursor?: ERPSupplierListCursor | null; limit?: number; storeId?: string; search?: string },
 ): Promise<
   | { success: true; items: any[]; nextCursor: ERPSupplierListCursor | null; hasMore: boolean }
   | { success: false; error: string }
@@ -504,6 +504,7 @@ export async function getERPSuppliersPageAction(
   try {
     await requirePermission(partnerId, "suppliers", "view")
     const cursor = options?.cursor ?? null
+    const search = (options?.search || "").replace(/[%*(),]/g, "").trim().slice(0, 80)
     const limit = Math.max(1, Math.min(250, Math.floor(Number(options?.limit || ERP_SUPPLIERS_PAGE_SIZE))))
     const fetchLimit = limit + 1
     const storeId = options?.storeId || null
@@ -515,6 +516,7 @@ export async function getERPSuppliersPageAction(
         storeId || "all-stores",
         cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
         String(limit),
+        search || "no-search",
       ],
       [TAGS.suppliers(partnerId)],
       async () => {
@@ -526,6 +528,12 @@ export async function getERPSuppliersPageAction(
 
         if (storeId) {
           q = q.eq("store_id", storeId)
+        }
+
+        if (search) {
+          q = q.or(
+            `name.ilike.%${search}%,nome_fantasia.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,cpf.ilike.%${search}%,cnpj.ilike.%${search}%,supplier_code.ilike.%${search}%,notes.ilike.%${search}%`,
+          )
         }
 
         if (cursor) q = q.or(buildSupplierKeysetOrFilter(cursor))
