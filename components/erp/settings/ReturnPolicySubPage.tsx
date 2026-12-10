@@ -77,9 +77,6 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
         setSaving(true)
         const res = await upsertPartnerReturnPolicyAction({
             partnerId: policy.partnerId,
-            legalOnlineRegretDays: policy.legalOnlineRegretDays,
-            legalDurableProductDays: policy.legalDurableProductDays,
-            legalNonDurableProductDays: policy.legalNonDurableProductDays,
             acceptsSizeExchange: policy.acceptsSizeExchange,
             acceptsColorExchange: policy.acceptsColorExchange,
             acceptsStoreCredit: policy.acceptsStoreCredit,
@@ -89,7 +86,6 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
             shippingPayer: policy.shippingPayer,
             commercialDeadlineDays: policy.commercialDeadlineDays,
             additionalWarrantyDays: policy.additionalWarrantyDays,
-            commercialNotes: policy.commercialNotes,
             fullPolicyText: policy.fullPolicyText,
             receiptMessage: policy.receiptMessage || null,
             receiptShowPolicyBlock: policy.receiptShowPolicyBlock,
@@ -160,16 +156,48 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
                                 <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-12">
                                     <FormSection title="Política comercial">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                            <Checkbox label="Aceita troca por tamanho" checked={policy.acceptsSizeExchange} onCheckedChange={(v) => update("acceptsSizeExchange", Boolean(v))} />
-                                            <Checkbox label="Aceita troca por cor" checked={policy.acceptsColorExchange} onCheckedChange={(v) => update("acceptsColorExchange", Boolean(v))} />
-                                            <Checkbox label="Aceita vale-compra" checked={policy.acceptsStoreCredit} onCheckedChange={(v) => update("acceptsStoreCredit", Boolean(v))} />
-                                            <Checkbox label="Aceita devolução presencial" checked={policy.acceptsInPersonReturn} onCheckedChange={(v) => update("acceptsInPersonReturn", Boolean(v))} />
-                                            <Checkbox label="Aceita devolução por envio" checked={policy.acceptsShippingReturn} onCheckedChange={(v) => update("acceptsShippingReturn", Boolean(v))} />
+                                            <Checkbox
+                                                label="Aceita troca (tamanho, cor ou modelo)"
+                                                checked={policy.acceptsSizeExchange || policy.acceptsColorExchange}
+                                                onCheckedChange={(v) => {
+                                                    const accepted = Boolean(v)
+                                                    setPolicy((prev) => prev ? { ...prev, acceptsSizeExchange: accepted, acceptsColorExchange: accepted } : prev)
+                                                }}
+                                            />
+                                            <Checkbox
+                                                label="Aceita vale-compra"
+                                                checked={policy.acceptsStoreCredit}
+                                                onCheckedChange={(v) => update("acceptsStoreCredit", Boolean(v))}
+                                            />
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
                                             <FormDropdown
-                                                label="Quem paga o frete"
+                                                label="Como o cliente pode devolver"
+                                                value={
+                                                    policy.acceptsInPersonReturn && policy.acceptsShippingReturn
+                                                        ? "both"
+                                                        : policy.acceptsInPersonReturn
+                                                            ? "in_person"
+                                                            : policy.acceptsShippingReturn
+                                                                ? "shipping"
+                                                                : "both"
+                                                }
+                                                setValue={(v) => {
+                                                    setPolicy((prev) => prev ? {
+                                                        ...prev,
+                                                        acceptsInPersonReturn: v === "both" || v === "in_person",
+                                                        acceptsShippingReturn: v === "both" || v === "shipping",
+                                                    } : prev)
+                                                }}
+                                                options={[
+                                                    { value: "both", label: "Presencial ou por envio" },
+                                                    { value: "in_person", label: "Somente presencial na loja" },
+                                                    { value: "shipping", label: "Somente por envio" },
+                                                ]}
+                                            />
+                                            <FormDropdown
+                                                label="Quem paga o frete (troca comercial)"
                                                 value={policy.shippingPayer}
                                                 setValue={(v) => update("shippingPayer", v as PartnerReturnPolicy["shippingPayer"])}
                                                 options={[
@@ -179,19 +207,21 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
                                                 ]}
                                             />
                                             <Input
-                                                label="Prazo comercial (dias)"
+                                                label="Prazo comercial para troca (dias)"
                                                 type="number"
                                                 value={String(policy.commercialDeadlineDays)}
                                                 onChange={(e) => update("commercialDeadlineDays", Number(e.target.value) || 0)}
                                             />
-                                            <FormDropdown
-                                                label="Validade do vale-compra"
-                                                value={String(policy.storeCreditValidityDays ?? 180)}
-                                                setValue={(v) => update("storeCreditValidityDays", Number(v))}
-                                                options={STORE_CREDIT_VALIDITY_OPTIONS}
-                                            />
+                                            {policy.acceptsStoreCredit && (
+                                                <FormDropdown
+                                                    label="Validade do vale-compra"
+                                                    value={String(policy.storeCreditValidityDays ?? 180)}
+                                                    setValue={(v) => update("storeCreditValidityDays", Number(v))}
+                                                    options={STORE_CREDIT_VALIDITY_OPTIONS}
+                                                />
+                                            )}
                                             <Input
-                                                label="Garantia adicional (dias)"
+                                                label="Garantia adicional da loja (dias)"
                                                 type="number"
                                                 value={String(policy.additionalWarrantyDays)}
                                                 onChange={(e) => update("additionalWarrantyDays", Number(e.target.value) || 0)}
@@ -205,17 +235,6 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
                                                 message="Todas as solicitações de troca, devolução ou ocorrência devem ser respondidas em até 2 dias úteis. Esse prazo é padronizado pela plataforma."
                                             />
                                         </div>
-
-                                        <FormTextarea
-                                            className="mt-4"
-                                            name="commercialNotes"
-                                            label="Observações comerciais"
-                                            value={policy.commercialNotes || ""}
-                                            onChange={(e) => update("commercialNotes", e.target.value || null)}
-                                            rows={3}
-                                            maxLength={500}
-                                            showCharacterCount
-                                        />
                                     </FormSection>
 
                                     <FormSection
@@ -239,26 +258,25 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
 
                                 {/* Right Column / Sidebar */}
                                 <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                    <SidebarCard hasTopStrip hasSeparator title="Referência legal (informativo)">
-                                        <div className="grid grid-cols-1 gap-4">
-                                            <Input
-                                                label="Arrependimento online (dias)"
-                                                type="number"
-                                                value={String(policy.legalOnlineRegretDays)}
-                                                onChange={(e) => update("legalOnlineRegretDays", Number(e.target.value) || 0)}
-                                            />
-                                            <Input
-                                                label="Produto durável (dias)"
-                                                type="number"
-                                                value={String(policy.legalDurableProductDays)}
-                                                onChange={(e) => update("legalDurableProductDays", Number(e.target.value) || 0)}
-                                            />
-                                            <Input
-                                                label="Produto não durável (dias)"
-                                                type="number"
-                                                value={String(policy.legalNonDurableProductDays)}
-                                                onChange={(e) => update("legalNonDurableProductDays", Number(e.target.value) || 0)}
-                                            />
+                                    <SidebarCard hasTopStrip hasSeparator title="Prazos legais (CDC)">
+                                        <div className="space-y-3 text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
+                                            <p>Esses prazos são definidos por lei (Código de Defesa do Consumidor) e aplicados automaticamente:</p>
+                                            <div className="flex justify-between pt-2 border-t border-brand-border dark:border-dark-border">
+                                                <span>Arrependimento (online)</span>
+                                                <strong className="text-brand-dark dark:text-dark-heading">7 dias</strong>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Vício — produto não durável</span>
+                                                <strong className="text-brand-dark dark:text-dark-heading">30 dias</strong>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Vício — produto durável</span>
+                                                <strong className="text-brand-dark dark:text-dark-heading">90 dias</strong>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Prazo de resposta (SLA)</span>
+                                                <strong className="text-brand-dark dark:text-dark-heading">Até 2 dias úteis</strong>
+                                            </div>
                                         </div>
                                     </SidebarCard>
                                 </div>

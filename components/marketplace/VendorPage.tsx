@@ -698,26 +698,30 @@ function CampaignSection({ name, onSeeAll, children }: { name: string; onSeeAll:
 
     return (
         <>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2">
-                    <h2 className="text-lg md:text-xl font-black uppercase tracking-tight">{name}</h2>
+            <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-lg lg:text-2xl font-medium text-brand-dark dark:text-dark-heading truncate">{name}</h2>
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-brand-green/10 text-brand-green px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                        <TagIcon size={11} />
+                        Oferta
+                    </span>
                 </div>
 
-                <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex items-center gap-2 shrink-0">
                     <Button
                         variant="link"
                         onClick={onSeeAll}
-                        className="text-sm text-white hover:text-white"
+                        className="text-[13px] font-bold text-brand-green hover:text-brand-green whitespace-nowrap px-1"
                     >
                         Ver tudo
                     </Button>
-                    <div className="hidden lg:flex items-center gap-2">
+                    <div className="hidden lg:flex items-center gap-1">
                         {canLeft && (
                             <Button
                                 variant="filled"
                                 size="icon"
                                 onClick={() => scroll(-1)}
-                                className="!w-8 !h-8 bg-white/25 text-brand-dark hover:bg-white/40"
+                                className="!w-8 !h-8"
                                 aria-label="Rolar ofertas para a esquerda"
                             >
                                 <ChevronLeftIcon size={16} />
@@ -728,7 +732,7 @@ function CampaignSection({ name, onSeeAll, children }: { name: string; onSeeAll:
                                 variant="filled"
                                 size="icon"
                                 onClick={() => scroll(1)}
-                                className="!w-8 !h-8 bg-white/25 text-brand-dark hover:bg-white/40"
+                                className="!w-8 !h-8"
                                 aria-label="Rolar ofertas para a direita"
                             >
                                 <ChevronRightIcon size={16} />
@@ -739,11 +743,9 @@ function CampaignSection({ name, onSeeAll, children }: { name: string; onSeeAll:
             </div>
 
             <div className="relative">
-                <div ref={scrollRef} className="flex gap-3 overflow-x-auto scrollbar-hide px-1 snap-x snap-mandatory">
+                <div ref={scrollRef} className="flex gap-4 overflow-x-auto scrollbar-hide pb-3 px-1 snap-x snap-mandatory">
                     {children}
                 </div>
-                <div className={`pointer-events-none absolute inset-y-0 left-0 hidden lg:block w-12 bg-gradient-to-r from-brand-green to-transparent transition-opacity duration-300 ${canLeft ? "opacity-100" : "opacity-0"}`} />
-                <div className={`pointer-events-none absolute inset-y-0 right-0 hidden lg:block w-12 bg-gradient-to-l from-brand-green to-transparent transition-opacity duration-300 ${canRight ? "opacity-100" : "opacity-0"}`} />
             </div>
         </>
     )
@@ -2969,17 +2971,17 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                                         const promo = bestCampaignSection.promotion
                                         const items = bestCampaignSection.items.slice(0, 20)
                                         return (
-                                            <div key={promo.id} className="mb-10 w-full rounded-2xl p-4 bg-brand-green text-brand-dark animate-fade-in shadow-md">
+                                            <div key={promo.id} className="mb-10 w-full animate-fade-in">
                                                 <CampaignSection name={promo.campaignName?.trim() || getPromotionDisplayName(promo.name)} onSeeAll={() => openCategory(`campaign-${promo.id}`)}>
                                                     {items.map((item: any) => (
-                                                        <div key={item.id} className="snap-start shrink-0">
+                                                        <div key={item.id} className="snap-start shrink-0 w-[150px] md:w-[230px]">
                                                             <ItemCard
                                                                 product={normalizeItemForCard(item, partner, partnerPromotions)}
                                                                 showSeller={false}
                                                                 promotions={partnerPromotions}
                                                                 hidePromoBadge={true}
                                                                 hideSalesCount
-                                                                className="w-[145px] md:w-[175px] bg-white dark:bg-dark-surface p-2 rounded-xl border border-gray-100 dark:border-dark-border shadow-sm"
+                                                                className="w-full"
                                                             />
                                                         </div>
                                                     ))}

@@ -257,6 +257,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                     price: v.price_adjustment,
                     stock: v.stock_quantity,
                     image: v.variant_options?.image || null,
+                    imageAttribute: v.variant_options?.image_attribute || null,
                     status: v.is_active,
                     unit: v.unit
                 }))
@@ -274,6 +275,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                 price: v.price !== undefined ? v.price : v.price_adjustment,
                 stock: v.stockQuantity !== undefined ? v.stockQuantity : v.stock,
                 image: v.image || null,
+                imageAttribute: v.imageAttribute || null,
                 status: v.isActive !== undefined ? v.isActive : v.status,
                 unit: v.unit
             }))
@@ -325,6 +327,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                 price: v.price !== undefined ? v.price : v.price_adjustment,
                 stock: v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity !== undefined ? v.stock_quantity : v.stock),
                 image: v.image || v.variant_options?.image || null,
+                imageAttribute: v.imageAttribute || v.variant_options?.image_attribute || null,
                 status: v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : v.status !== false),
                 unit: v.unit
             })))
@@ -365,6 +368,7 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                 stock_reserved: Math.max(0, Number(v.stock_reserved) || 0),
                 stock_available: Number(v.stock_available ?? ((Number(v.stock_quantity ?? v.stock) || 0) - Math.max(0, Number(v.stock_reserved) || 0))),
                 image: v.variant_options?.image ?? v.image ?? null,
+                imageAttribute: v.variant_options?.image_attribute ?? v.imageAttribute ?? null,
                 status: v.is_active !== undefined ? v.is_active : (v.status !== false),
                 unit: v.unit,
             })))

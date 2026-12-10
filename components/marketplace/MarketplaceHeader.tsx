@@ -727,7 +727,7 @@ const Header: React.FC<HeaderProps> = ({
                                     <div className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${vendorCategorySearchOpen ? "opacity-0 -translate-x-6 pointer-events-none" : "opacity-100 translate-x-0"}`}>
                                         <h1 className="text-white font-bold text-[15px] truncate px-2">{vendorCategoryTitle}</h1>
                                     </div>
-                                    <div className={`absolute inset-y-0 right-0 z-20 bg-white rounded-full flex items-center px-4 border border-gray-200 transition-all duration-300 ease-out ${vendorCategorySearchOpen ? "-left-[52px] opacity-100" : "left-full opacity-0 pointer-events-none"}`}>
+                                    <div className={`absolute inset-y-0 right-0 z-20 bg-white rounded-full flex items-center px-4 border border-gray-200 transition-all duration-300 ease-out ${vendorCategorySearchOpen ? "left-0 opacity-100" : "left-full opacity-0 pointer-events-none"}`}>
                                         <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
                                         <input
                                             type="text"
@@ -789,9 +789,10 @@ const Header: React.FC<HeaderProps> = ({
                                         e.stopPropagation()
                                         onVendorCategorySearchOpenChange?.(!vendorCategorySearchOpen)
                                     }}
-                                    className="w-8 h-8 flex items-center justify-center text-white"
+                                    className="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
+                                    aria-label={vendorCategorySearchOpen ? "Fechar busca" : "Buscar nesta categoria"}
                                 >
-                                    {vendorCategorySearchOpen ? <span className="text-[22px] leading-none">×</span> : <SearchIcon size={18} />}
+                                    {vendorCategorySearchOpen ? <XIcon size={18} strokeWidth={2.5} /> : <SearchIcon size={18} />}
                                 </button>
                             ) : isProductDetail && storeSearchPlaceholder ? (
                                 onShare ? (

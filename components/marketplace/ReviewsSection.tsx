@@ -12,6 +12,7 @@ import Pagination from "@/components/reusable/Pagination"
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
 import { formatQuantityWithUnit } from "@/lib/utils/formatters"
 import { AllReviewsModal } from "./AllReviewsModal"
+import { VARIANT_OPTIONS_META_KEYS } from "@/lib/utils/variant-image-attribute"
 
 interface ReviewItem {
     id: string
@@ -69,7 +70,7 @@ function getVariantLabel(v: any): string | null {
         const opts = v.variant_options || v
         const parts: string[] = []
         Object.entries(opts).forEach(([k, val]) => {
-            if (k !== "image" && val) parts.push(`${k}: ${val}`)
+            if (!VARIANT_OPTIONS_META_KEYS.has(k) && val) parts.push(`${k}: ${val}`)
         })
         if (parts.length > 0) return parts.join(", ")
     }

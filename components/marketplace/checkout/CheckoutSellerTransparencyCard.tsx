@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { Button, ListItem } from "@/components/reusable"
 import { UserProfileImage } from "@/lib/utils/UserProfileImage"
-import { StorePoliciesModal } from "@/components/marketplace/StorePoliciesModal"
+import { StorePoliciesModal, prefetchStorePoliciesModalData } from "@/components/marketplace/StorePoliciesModal"
 import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import type { StoreVerificationStatus } from "@/lib/marketplace/seller-level"
@@ -42,8 +42,9 @@ export function CheckoutSellerTransparencyCard({
 
   return (
     <>
-      <ListItem
-        onClick={() => setShowPolicies(true)}
+      <div onMouseEnter={() => prefetchStorePoliciesModalData(partnerId)}>
+        <ListItem
+          onClick={() => setShowPolicies(true)}
         wrapRight={false}
         className="px-4 py-3"
         left={
@@ -65,6 +66,7 @@ export function CheckoutSellerTransparencyCard({
             type="button"
             variant="link"
             size="sm"
+            onFocus={() => prefetchStorePoliciesModalData(partnerId)}
             onClick={(e) => {
               e.stopPropagation()
               setShowPolicies(true)
@@ -75,6 +77,7 @@ export function CheckoutSellerTransparencyCard({
           </Button>
         }
       />
+      </div>
 
       <StorePoliciesModal
         isOpen={showPolicies}

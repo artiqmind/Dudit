@@ -6,6 +6,10 @@ import { CheckCircleIcon } from "@/lib/icons"
 import { formatCurrency } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services/variant-pricing"
+import {
+  VARIANT_OPTIONS_META_KEYS,
+  resolveVariantImageAttributeKey,
+} from "@/lib/utils/variant-image-attribute"
 
 const PLACEHOLDER = "/images/Placeholder.png"
 
@@ -62,7 +66,7 @@ function parseVariantAttributes(variant: OrderBumpVariant): Record<string, strin
   if (opts && typeof opts === "object") {
     const attrs: Record<string, string> = {}
     Object.keys(opts).forEach((k) => {
-      if (k !== "image" && opts[k]) attrs[k] = String(opts[k])
+      if (!VARIANT_OPTIONS_META_KEYS.has(k) && opts[k]) attrs[k] = String(opts[k])
     })
     if (Object.keys(attrs).length > 0) return attrs
   }
@@ -121,6 +125,7 @@ export function OrderBumpProductModal({
         attributes: parseVariantAttributes(v),
         hasDbImage,
         fullImgUrl,
+        imageAttribute: typeof opts?.image_attribute === "string" ? opts.image_attribute : null,
         stock,
       }
     })
@@ -132,6 +137,18 @@ export function OrderBumpProductModal({
       Object.keys(v.attributes).forEach((k) => keys.add(k))
     })
     return Array.from(keys)
+  }, [processedVariants])
+
+  // Apenas o tipo de variação que usa imagens no ERP exibe miniaturas.
+  const imageAttributeKey = useMemo(() => {
+    const preferred = processedVariants.find((v) => v.imageAttribute)?.imageAttribute || null
+    return resolveVariantImageAttributeKey(
+      processedVariants.map((v) => ({
+        attributes: v.attributes,
+        image: v.hasDbImage ? v.fullImgUrl : null,
+      })),
+      preferred,
+    )
   }, [processedVariants])
 
   // Initialize default selection (first in-stock variant) whenever product changes or modal opens
@@ -282,7 +299,7 @@ export function OrderBumpProductModal({
             const uniqueValues = Array.from(
               new Set(processedVariants.map((v) => v.attributes[type])),
             ).filter(Boolean)
-            const groupHasImage = uniqueValues.some((val) =>
+            const groupHasImage = type === imageAttributeKey && uniqueValues.some((val) =>
               processedVariants.some((v) => v.attributes[type] === val && v.hasDbImage),
             )
             return (

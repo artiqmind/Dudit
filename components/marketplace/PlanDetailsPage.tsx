@@ -99,6 +99,7 @@ export function PlanDetailsPageClient({
     const [lightboxActiveImg, setLightboxActiveImg] = useState(0)
     const lightboxJustOpened = useRef(false)
     const touchStartX = useRef(0)
+    const didSwipeGallery = useRef(false)
     const galleryContainerRef = useRef<HTMLDivElement>(null)
 
     // z-index dinâmico: o viewer de imagens em tela cheia abre acima de tudo que já estava aberto.
@@ -498,34 +499,33 @@ export function PlanDetailsPageClient({
 
     const BuyPanel = (
         <div className="bg-white dark:bg-dark-surface relative">
-            <div className="flex items-center gap-2 mb-4">
-                <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading bg-gray-100 dark:bg-dark-border/50 px-2 py-0.5 rounded uppercase tracking-wider">
-                    Assinatura
-                </span>
-                <span className="text-brand-inactive-text dark:text-dark-body text-xs">|</span>
-                <span className="text-[13px] font-semibold text-brand-inactive-text dark:text-dark-body">
-                    {frequencyLabel}
-                </span>
-            </div>
-
-            <h1 className="text-sm md:text-xl lg:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
+            <h1 className="text-[15px] leading-[1.3] font-normal text-brand-dark dark:text-dark-heading lg:text-2xl xl:text-3xl lg:leading-[1.15] lg:font-medium mb-1.5 lg:mb-2.5 tracking-tight">
                 {plan.name}
             </h1>
 
+            <div className="flex items-center justify-between gap-2 mb-3 lg:mb-5">
+                <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                    Cobrança {frequencyLabel}
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold text-brand-green bg-brand-green/10 px-2 py-0.5 rounded-full">
+                    Assinatura
+                </span>
+            </div>
+
             {/* Price */}
-            <div className="mb-6">
-                <div className="space-y-1">
-                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+            <div className="mb-4 lg:mb-6">
+                <div className="space-y-0.5">
+                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                         {formatCurrency(planPrice)}{priceSuffix}
                     </p>
-                    <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                    <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                         Cobrança recorrente {frequencyLabel}
                     </p>
                 </div>
             </div>
 
             {/* Freight policy */}
-            <div className="flex items-start gap-2 pb-6 mb-6 border-b border-brand-border text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
+            <div className="flex items-start gap-2 pb-4 mb-4 lg:pb-6 lg:mb-6 border-b border-brand-border text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
                 <TruckIcon size={14} className="text-brand-primary mt-0.5 shrink-0" />
                 <span>
                     {!acceptsDelivery ? (
@@ -1176,7 +1176,7 @@ export function PlanDetailsPageClient({
                     document.body
                 )}
 
-                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-28 lg:pb-12 pt-4 lg:pt-[50px]">
+                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 pt-0 lg:pt-[50px]">
                     {/* Breadcrumbs */}
                     <div className="hidden lg:flex items-center gap-2 text-sm text-brand-inactive-text dark:text-dark-body mb-8">
                         {partner.city && partner.state && (
@@ -1199,7 +1199,7 @@ export function PlanDetailsPageClient({
                         <div className="lg:col-span-8">
 
                             {/* Gallery */}
-                            <div className="flex gap-3 mb-6">
+                            <div className="flex gap-3 -mx-4 lg:mx-0 mb-3 lg:mb-6">
                                 {/* Desktop thumbnails */}
                                 <div className="hidden lg:flex flex-col gap-2 w-[70px] shrink-0">
                                     {galleryItems.map((item: any, i: number) => (
@@ -1249,10 +1249,38 @@ export function PlanDetailsPageClient({
                                             </div>
 
                                             {/* Mobile main image */}
-                                            <div className="lg:hidden relative bg-white dark:bg-dark-surface rounded-xl overflow-hidden cursor-pointer" style={{ aspectRatio: "1/1" }} onClick={() => openLightbox(activeImgIndex)}>
+                                            <div
+                                                className="lg:hidden relative bg-white dark:bg-dark-surface rounded-none overflow-hidden cursor-pointer border-b border-gray-100 dark:border-dark-border/60"
+                                                style={{ aspectRatio: "1/1" }}
+                                                onTouchStart={(e) => {
+                                                    touchStartX.current = e.touches[0].clientX
+                                                    didSwipeGallery.current = false
+                                                }}
+                                                onTouchEnd={(e) => {
+                                                    if (galleryItems.length <= 1) return
+                                                    const diff = e.changedTouches[0].clientX - touchStartX.current
+                                                    if (Math.abs(diff) > 40) {
+                                                        didSwipeGallery.current = true
+                                                        if (diff > 0) goToPrev()
+                                                        else goToNext()
+                                                    }
+                                                }}
+                                                onClick={() => {
+                                                    if (didSwipeGallery.current) {
+                                                        didSwipeGallery.current = false
+                                                        return
+                                                    }
+                                                    openLightbox(activeImgIndex)
+                                                }}
+                                            >
                                                 <AnimatePresence mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${plan.name} à venda em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
+                                                {galleryItems.length > 1 && (
+                                                    <div className="absolute bottom-3 right-3 z-10 bg-black/55 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full pointer-events-none select-none">
+                                                        {activeImgIndex + 1} / {galleryItems.length}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -1279,7 +1307,7 @@ export function PlanDetailsPageClient({
                             </div>
 
                             {/* Buy panel (mobile/tablet layout) */}
-                            <div className="lg:hidden mb-6">{BuyPanel}</div>
+                            <div className="lg:hidden mb-4">{BuyPanel}</div>
 
                             {/* Description */}
                             <div className="mb-10">
@@ -1403,7 +1431,7 @@ export function PlanDetailsPageClient({
 
                     {/* Mobile bottom bar */}
                     {!isPlanOwner && (
-                        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border p-4 z-50 flex gap-3 lg:hidden shadow-lg">
+                        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border px-4 py-2.5 z-50 flex items-center gap-2.5 lg:hidden shadow-lg">
                             <div className="flex-1 flex flex-col justify-center min-w-0">
                                 <span className="text-[10px] text-brand-inactive-text dark:text-dark-body font-bold uppercase tracking-wider">Assinatura</span>
                                 <span className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-none mt-0.5 truncate">
@@ -1417,7 +1445,7 @@ export function PlanDetailsPageClient({
                                 )}
                             </div>
                             <Button
-                                className="flex-1 rounded-full min-w-[120px]"
+                                className="flex-1 h-11 rounded-full min-w-[120px]"
                                 disabled={submitting || (deliveryType === "delivery" && !selectedAddressId) || partner.isShowcaseActive === false || isClosedAndBlocking}
                                 onClick={handleSubscribe}
                             >

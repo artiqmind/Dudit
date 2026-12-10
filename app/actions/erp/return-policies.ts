@@ -18,9 +18,6 @@ import {
 
 const policySchema = z.object({
   partnerId: z.string().uuid(),
-  legalOnlineRegretDays: z.number().int().min(0).max(365),
-  legalDurableProductDays: z.number().int().min(0).max(3650),
-  legalNonDurableProductDays: z.number().int().min(0).max(3650),
   acceptsSizeExchange: z.boolean(),
   acceptsColorExchange: z.boolean(),
   acceptsStoreCredit: z.boolean(),
@@ -30,7 +27,6 @@ const policySchema = z.object({
   shippingPayer: z.enum(["customer", "seller", "case_by_case"]),
   commercialDeadlineDays: z.number().int().min(0).max(3650),
   additionalWarrantyDays: z.number().int().min(0).max(3650),
-  commercialNotes: z.string().max(512).nullable().optional(),
   fullPolicyText: z.string().max(20000),
   receiptMessage: z.string().max(1000).nullable().optional(),
   receiptShowPolicyBlock: z.boolean(),
@@ -83,9 +79,6 @@ export async function upsertPartnerReturnPolicyAction(input: z.infer<typeof poli
     const supabase = createAdminClient()
     const payload = {
       partner_id: parsed.partnerId,
-      legal_online_regret_days: parsed.legalOnlineRegretDays,
-      legal_durable_product_days: parsed.legalDurableProductDays,
-      legal_non_durable_product_days: parsed.legalNonDurableProductDays,
       accepts_size_exchange: parsed.acceptsSizeExchange,
       accepts_color_exchange: parsed.acceptsColorExchange,
       accepts_store_credit: parsed.acceptsStoreCredit,
@@ -95,7 +88,6 @@ export async function upsertPartnerReturnPolicyAction(input: z.infer<typeof poli
       shipping_payer: parsed.shippingPayer,
       commercial_deadline_days: parsed.commercialDeadlineDays,
       additional_warranty_days: parsed.additionalWarrantyDays,
-      commercial_notes: sanitizeNotes(parsed.commercialNotes),
       full_policy_text: parsed.fullPolicyText.trim(),
       receipt_message: parsed.receiptMessage || null,
       receipt_show_policy_block: parsed.receiptShowPolicyBlock,

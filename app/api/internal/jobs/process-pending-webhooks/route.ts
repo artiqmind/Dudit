@@ -8,7 +8,7 @@ import {
 } from "@/lib/internal-cron"
 
 const JOB_NAME = "process-pending-webhooks"
-const BATCH_SIZE = 2
+const BATCH_SIZE = 10
 const MAX_EVENT_ATTEMPTS = 5
 export const maxDuration = 300
 

@@ -2,6 +2,7 @@ import { createHash } from "crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { captureError } from "@/lib/monitoring/sentry"
 import { redis } from "@/lib/redis"
+import { CircuitOpenError, withCircuitBreaker } from "@/lib/resilience/circuit-breaker"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import {
@@ -441,7 +442,19 @@ export async function quoteCarrierFreightOptions(
           return redisCached
         }
 
-        const quotes = await client.calculateFreight(requestParams)
+        const quotes = await withCircuitBreaker(
+          "superfrete:calculator",
+          () => client.calculateFreight(requestParams),
+          {
+            failureThreshold: 5,
+            openDurationMs: 30_000,
+            // Only trip on network/timeout/5xx/429 errors, not 4xx payload validation errors
+            shouldTrip: (err: any) => {
+              const status = Number(err?.status)
+              return !Number.isFinite(status) || status === 429 || status >= 500
+            },
+          },
+        )
         const prepDays = packageVolumes.preparationDays || 0
 
         const options: CarrierFreightOption[] = (Array.isArray(quotes) ? quotes : [])
@@ -476,6 +489,10 @@ export async function quoteCarrierFreightOptions(
         if (stale && Date.now() - stale.at <= CARRIER_QUOTE_STALE_MS) {
           console.warn("[carrier-quote] SuperFrete falhou; servindo cotação stale:", cacheKey)
           return stale.result
+        }
+        if (err instanceof CircuitOpenError) {
+          console.warn("[carrier-quote] SuperFrete circuit open; failing fast:", err.message)
+          return { available: false, reason: "quote_failed" }
         }
         captureError(err, {
           module: "shipping",

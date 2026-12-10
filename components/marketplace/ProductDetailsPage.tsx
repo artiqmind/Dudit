@@ -53,6 +53,11 @@ import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services
 import { SponsoredAdDetailSlot } from "@/components/marketplace/ads/SponsoredAdsSlot"
 import type { SponsoredAd } from "@/lib/ads/types"
 import { extractSpecifications } from "@/lib/utils/specifications"
+import {
+    VARIANT_OPTIONS_META_KEYS,
+    buildVariantImageLabels,
+    resolveVariantImageAttributeKey,
+} from "@/lib/utils/variant-image-attribute"
 
 const getQuantityLabel = (qty: number, unit?: string | null) => {
     return formatQuantityWithUnit(qty, unit, "full");
@@ -82,11 +87,25 @@ const PLACEHOLDER = "/images/Placeholder.png"
 
 const getProductImageUrl = (path: string | null | undefined, size: "thumb" | "thumbnail" | "medium" | "large" = "large") => getR2ImageUrl(path, size)
 
+const parseVariantOptions = (variant: any) => {
+    if (variant.variant_options && typeof variant.variant_options === "object") return variant.variant_options
+    if (typeof variant.variant_options === "string") {
+        try {
+            return JSON.parse(variant.variant_options)
+        } catch {
+            return null
+        }
+    }
+    return null
+}
+
 const parseVariantAttributes = (variant: any): Record<string, string> => {
-    if (variant.variant_options && typeof variant.variant_options === "object") {
-        const opts = variant.variant_options
+    const opts = parseVariantOptions(variant)
+    if (opts && typeof opts === "object") {
         const attrs: Record<string, string> = {}
-        Object.keys(opts).forEach((k) => { if (k !== "image" && opts[k]) attrs[k] = opts[k] })
+        Object.keys(opts).forEach((k) => {
+            if (!VARIANT_OPTIONS_META_KEYS.has(k) && opts[k]) attrs[k] = opts[k]
+        })
         if (Object.keys(attrs).length > 0) return attrs
     }
     const types = (variant.variant_type || "").split("/").map((s: string) => s.trim()).filter(Boolean)
@@ -937,6 +956,7 @@ export function ProductDetailsPageClient({
     const lightboxJustOpened = useRef(false)
     const isActionInProgress = useRef(false)
     const touchStartX = useRef(0)
+    const didSwipeGallery = useRef(false)
 
     const zoomOriginX = useMotionValue(50)
     const zoomOriginY = useMotionValue(50)
@@ -964,7 +984,7 @@ export function ProductDetailsPageClient({
         let images = cleanImages.map((img) => getProductImageUrl(img))
         if (variants.length > 0 && product.moderation_status !== "flagged") {
             variants.forEach((v) => {
-                const opts = typeof v.variant_options === "string" ? JSON.parse(v.variant_options) : v.variant_options
+                const opts = parseVariantOptions(v)
                 const url = getProductImageUrl(v.image_url || opts?.image)
                 if (url && url.length > 5 && !images.includes(url)) images.push(url)
             })
@@ -999,10 +1019,17 @@ export function ProductDetailsPageClient({
     const videoOffset = galleryItems[0]?.type === "video" ? 1 : 0
 
     const processedVariants = useMemo(() => variants.map((v) => {
-        const opts = typeof v.variant_options === "string" ? JSON.parse(v.variant_options) : v.variant_options
+        const opts = parseVariantOptions(v)
         const rawImg = v.image_url || opts?.image
         const fullImgUrl = rawImg && rawImg.length > 5 ? getProductImageUrl(rawImg) : PLACEHOLDER
-        return { ...v, attributes: parseVariantAttributes(v), fullImgUrl, hasDbImage: !!rawImg && rawImg.length > 5, imageIndex: productImages.indexOf(fullImgUrl) }
+        return {
+            ...v,
+            attributes: parseVariantAttributes(v),
+            fullImgUrl,
+            hasDbImage: !!rawImg && rawImg.length > 5,
+            imageAttribute: typeof opts?.image_attribute === "string" ? opts.image_attribute : null,
+            imageIndex: productImages.indexOf(fullImgUrl),
+        }
     }), [variants, productImages])
 
     const attributeKeys = useMemo(() =>
@@ -1010,16 +1037,28 @@ export function ProductDetailsPageClient({
         [processedVariants]
     )
 
-    const imageVariantLabel = useMemo(() => {
-        const map: Record<string, string> = {}
-        processedVariants.forEach((v) => {
-            if (v.fullImgUrl && v.fullImgUrl.length > 5) {
-                const label = Object.entries(v.attributes).map(([k, val]) => `${k}: ${val}`).join(" · ")
-                if (label) map[v.fullImgUrl] = label
-            }
-        })
-        return map
+    /**
+     * Apenas um tipo de variação pode usar imagens no ERP (ex.: "Cor").
+     * Os demais (ex.: "Tamanho") devem ser exibidos como texto.
+     */
+    const imageAttributeKey = useMemo(() => {
+        const preferred = processedVariants.find((v) => v.imageAttribute)?.imageAttribute || null
+        return resolveVariantImageAttributeKey(
+            processedVariants.map((v) => ({
+                attributes: v.attributes,
+                image: v.hasDbImage ? v.fullImgUrl : null,
+            })),
+            preferred,
+        )
     }, [processedVariants])
+
+    const imageVariantLabel = useMemo(() => buildVariantImageLabels(
+        processedVariants.map((v) => ({
+            attributes: v.attributes,
+            image: v.hasDbImage ? v.fullImgUrl : null,
+        })),
+        imageAttributeKey,
+    ), [processedVariants, imageAttributeKey])
 
     const avgRating = useMemo(() =>
         reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0,
@@ -1387,17 +1426,18 @@ export function ProductDetailsPageClient({
     }
 
     const VariantsSection = useMemo(() => (
-        <div className="space-y-6 mb-8">
+        <div className="space-y-3.5 lg:space-y-5 mb-5 lg:mb-8">
             {attributeKeys.map((type) => {
                 const uniqueValues = Array.from(new Set(processedVariants.map((v) => v.attributes[type]))).filter(Boolean)
-                const groupHasImage = uniqueValues.some((val) =>
-                    processedVariants.some((v) => v.attributes[type] === val && v.hasDbImage))
+                // Só o tipo que realmente usa imagens (definido no ERP) renderiza miniaturas.
+                const groupHasImage = type === imageAttributeKey &&
+                    uniqueValues.some((val) => processedVariants.some((v) => v.attributes[type] === val && v.hasDbImage))
                 return (
                     <div key={type}>
-                        <label className="block text-sm font-bold text-brand-dark dark:text-dark-heading mb-3">
-                            {type}: <span className="font-normal text-gray-600 dark:text-dark-body ml-1">{selectedAttributes[type]}</span>
+                        <label className="block text-[13px] lg:text-sm font-normal text-brand-inactive-text dark:text-dark-body mb-2 lg:mb-2.5">
+                            {type}: <span className="font-semibold text-brand-dark dark:text-dark-heading ml-1">{selectedAttributes[type]}</span>
                         </label>
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap gap-2 lg:gap-2.5">
                             {uniqueValues.map((value: any) => {
                                 const isSelected = selectedAttributes[type] === value
                                 const isAvailable = processedVariants.some((v) => v.attributes[type] === value && (v.stock_available ?? v.stock_quantity ?? 0) > 0)
@@ -1406,19 +1446,12 @@ export function ProductDetailsPageClient({
                                     return (
                                         <button key={value} onClick={() => isAvailable && handleAttributeSelect(type, value)}
                                             disabled={!isAvailable} title={!isAvailable ? `${value} (Indisponível)` : value}
-                                            className={`w-14 h-14 rounded-md relative focus:outline-none transition-all overflow-hidden bg-white dark:bg-dark-border/50
-                        ${isSelected && isAvailable ? "ring-1 ring-offset-1 ring-brand-green" : ""}
+                                            className={`w-12 h-12 lg:w-14 lg:h-14 rounded-lg relative focus:outline-none transition-all overflow-hidden bg-white dark:bg-dark-border/50
+                        ${isSelected && isAvailable ? "ring-2 ring-brand-green ring-offset-1" : ""}
                         ${!isSelected && isAvailable ? "ring-1 ring-gray-200 hover:ring-gray-300 dark:ring-dark-border dark:hover:ring-dark-border/50" : ""}
                         ${!isAvailable ? "opacity-60 cursor-not-allowed border border-dashed border-brand-border ring-0 grayscale" : ""}`}>
                                             <img src={variantWithImg?.fullImgUrl || PLACEHOLDER} alt={value}
                                                 className={`w-full h-full object-cover ${!isAvailable ? "opacity-50" : ""}`} />
-                                            {isSelected && isAvailable && (
-                                                <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
-                                                    <div className="bg-white rounded-full p-0.5 shadow-sm">
-                                                        <CheckCircleIcon size={12} className="text-brand-green stroke-[4]" />
-                                                    </div>
-                                                </div>
-                                            )}
                                             {!isAvailable && (
                                                 <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
                                                     <div className="w-[150%] h-[1.5px] bg-red-500 rotate-45 transform origin-center shadow-sm" />
@@ -1429,9 +1462,9 @@ export function ProductDetailsPageClient({
                                 }
                                 return (
                                     <button key={value} onClick={() => handleAttributeSelect(type, value)} disabled={!isAvailable}
-                                        className={`h-10 min-w-[3rem] px-3 rounded-lg text-sm font-bold transition-all border focus:outline-none
-                      ${isSelected && isAvailable ? "border-brand-green text-brand-green bg-green-50" : ""}
-                      ${!isSelected && isAvailable ? "border-brand-border text-brand-dark dark:text-dark-heading hover:border-brand-border bg-white" : ""}
+                                        className={`h-9 lg:h-10 min-w-[2.75rem] lg:min-w-[3rem] px-2.5 lg:px-3 rounded-lg text-[13px] lg:text-sm font-medium lg:font-semibold transition-all border focus:outline-none
+                      ${isSelected && isAvailable ? "border-brand-green text-brand-green bg-green-50 dark:bg-brand-green/10" : ""}
+                      ${!isSelected && isAvailable ? "border-brand-border text-brand-dark dark:text-dark-heading hover:border-gray-400 bg-white dark:bg-dark-surface" : ""}
                       ${!isAvailable ? "border-brand-border text-brand-inactive-text dark:text-dark-body bg-brand-gray dark:bg-dark-border/30 opacity-50 cursor-not-allowed" : ""}`}>
                                         {value}
                                     </button>
@@ -1442,9 +1475,9 @@ export function ProductDetailsPageClient({
                 )
             })}
             {showPrice && !isProductOwner && (
-                <div className="mt-4">
+                <div className="mt-3 lg:mt-4">
                     <div className="flex items-center gap-2 mb-1.5">
-                        <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading truncate">Quantidade</label>
+                        <label className="block text-[13px] lg:text-sm font-medium text-brand-dark dark:text-dark-heading truncate">Quantidade</label>
                         <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium leading-none">({MAX_STOCK} disponíveis)</span>
                     </div>
                     <FormDropdown
@@ -1467,48 +1500,57 @@ export function ProductDetailsPageClient({
                 </div>
             )}
         </div>
-    ), [attributeKeys, processedVariants, selectedAttributes, handleAttributeSelect, MAX_STOCK, isOutOfStock, quantity, isProductOwner, showPrice])
+    ), [attributeKeys, processedVariants, imageAttributeKey, selectedAttributes, handleAttributeSelect, MAX_STOCK, isOutOfStock, quantity, isProductOwner, showPrice])
+
+    const isDigitalProduct = product.product_type?.toLowerCase() === "digital"
+    const hasHeaderMeta = reviews.length > 0 || soldCount > 0 || isDigitalProduct
 
     const BuyPanel = (
         <div className="bg-white dark:bg-dark-surface relative">
-            <div className="flex justify-between items-center mb-4">
-                <div className="flex items-center gap-2">
-                    {soldCount > 0 && (
-                        <>
-                            <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading bg-gray-100 dark:bg-dark-border/50 px-2 py-0.5 rounded uppercase tracking-wider">
+            <h1 className={`text-[15px] leading-[1.3] font-normal text-brand-dark dark:text-dark-heading lg:text-2xl xl:text-3xl lg:leading-[1.15] lg:font-medium tracking-tight ${hasHeaderMeta ? "mb-1.5 lg:mb-2.5" : "mb-3 lg:mb-5"}`}>
+                {product.name}
+            </h1>
+
+            {hasHeaderMeta && (
+                <div className="flex items-center justify-between gap-2 mb-3 lg:mb-5">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        {reviews.length > 0 && (
+                            <button
+                                type="button"
+                                className="inline-flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity"
+                                onClick={() => reviewsRef.current?.scrollIntoView({ behavior: "smooth" })}
+                            >
+                                <StarIcon size={13} className="text-brand-green fill-brand-green shrink-0" strokeWidth={0} />
+                                <span className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                    {avgRating.toFixed(1)}
+                                </span>
+                                <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                    ({reviews.length})
+                                </span>
+                            </button>
+                        )}
+                        {reviews.length > 0 && soldCount > 0 && (
+                            <span className="text-brand-border dark:text-dark-border text-xs select-none">|</span>
+                        )}
+                        {soldCount > 0 && (
+                            <span className="text-xs text-brand-inactive-text dark:text-dark-body">
                                 {soldCount} {soldCount === 1 ? "vendido" : "vendidos"}
                             </span>
-                            {product.product_type?.toLowerCase() === "digital" && (
-                                <span className="text-brand-inactive-text dark:text-dark-body text-xs">|</span>
-                            )}
-                        </>
-                    )}
-                    {product.product_type?.toLowerCase() === "digital" && (
-                        <span className="text-[13px] font-semibold text-brand-inactive-text dark:text-dark-body">
+                        )}
+                    </div>
+                    {isDigitalProduct && (
+                        <span className="shrink-0 text-[11px] font-semibold text-brand-green bg-brand-green/10 px-2 py-0.5 rounded-full">
                             Produto Digital
                         </span>
                     )}
                 </div>
-                {reviews.length > 0 && (
-                    <div className="flex items-center gap-1.5 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() => reviewsRef.current?.scrollIntoView({ behavior: "smooth" })}>
-                        <StarIcon size={16} className="text-brand-green fill-brand-green" strokeWidth={0} />
-                        <span className="text-[11px] sm:text-xs font-medium text-brand-inactive-text dark:text-dark-body mt-0.5">
-                            {avgRating.toFixed(1)} ({reviews.length} {reviews.length === 1 ? "avaliação" : "avaliações"})
-                        </span>
-                    </div>
-                )}
-            </div>
-
-            <h1 className="text-sm md:text-xl lg:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
-                {product.name}
-            </h1>
+            )}
 
             {/* Price */}
-            <div className="mb-6">
+            <div className="mb-4 lg:mb-6">
                 {showPrice && activeBuyXPayYPromo && (
-                    <div className="mb-2.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-brand-orange text-white text-xs font-bold tracking-tight shadow-xs">
+                    <div className="mb-2">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-brand-orange text-white text-[11px] font-bold tracking-tight shadow-xs">
                             {activeBuyXPayYPromo.label}
                         </span>
                     </div>
@@ -1526,41 +1568,42 @@ export function ProductDetailsPageClient({
                     const displayPrice = pricing.bestPrice;
                     const pixUnitPrice = displayPrice * (1 - pricing.pixDiscountPercent / 100);
 
-                    // Caso: Campanha (com ou sem Pix) usando o novo design de banner
+                    // Caso: Campanha (com ou sem Pix)
                     if (hasCampaign) {
                         return (
-                            <div className="space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">
-                                        {formatMoney(pricing.original)}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
-                                        {pricing.totalDiscountPercent}% OFF
-                                    </span>
-                                </div>
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">
+                                    {formatMoney(pricing.original)}
+                                </span>
                                 {hasPix ? (
                                     <>
-                                        <div className="flex items-baseline gap-2 flex-wrap">
-                                            <p className="sm:text-lg md:text-4xl leading-none font-semibold text-brand-dark dark:text-dark-heading">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                                 {formatMoney(pixUnitPrice)}
                                             </p>
-                                            <span className="text-xs md:text-sm font-semibold text-brand-green">no Pix</span>
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                                {pricing.totalDiscountPercent}% OFF
+                                            </span>
+                                            <span className="text-xs lg:text-sm font-semibold text-brand-green">no Pix</span>
                                         </div>
-                                        <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                        <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                             ou {formatMoney(displayPrice)} em outros meios
                                         </p>
                                     </>
                                 ) : (
-                                    <div className="flex items-baseline gap-2 flex-wrap">
-                                        <p className="sm:text-lg md:text-4xl leading-none font-semibold text-brand-dark dark:text-dark-heading">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                             {formatMoney(displayPrice)}
                                         </p>
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                            {pricing.totalDiscountPercent}% OFF
+                                        </span>
                                     </div>
                                 )}
                                 <Button
                                     variant="link"
                                     onClick={() => setShowPaymentMethodsModal(true)}
-                                    className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left hover:underline"
+                                    className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left hover:underline"
                                 >
                                     Ver opções de pagamento
                                 </Button>
@@ -1571,23 +1614,21 @@ export function ProductDetailsPageClient({
                     // Caso: Produto Promo + Pix
                     if (hasProductPromo && hasPix) {
                         return (
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
-                                        {pricing.discountPercent}% OFF
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <p className="sm:text-lg md:text-4xl leading-none font-semibold text-brand-dark dark:text-dark-heading">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                         {formatMoney(pixUnitPrice)}
                                     </p>
-                                    <span className="text-sm font-semibold text-brand-green">no Pix</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                        {pricing.discountPercent}% OFF
+                                    </span>
+                                    <span className="text-xs lg:text-sm font-semibold text-brand-green">no Pix</span>
                                 </div>
-                                <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                     ou {formatMoney(displayPrice)} em outros meios
                                 </p>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 block text-left px-0 py-0">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 block text-left px-0 py-0">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1597,19 +1638,17 @@ export function ProductDetailsPageClient({
                     // Caso: Só produto promo
                     if (hasProductPromo && !hasPix) {
                         return (
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
+                                        {formatMoney(displayPrice)}
+                                    </p>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
                                         {pricing.discountPercent}% OFF
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
-                                        {formatMoney(displayPrice)}
-                                    </p>
-                                </div>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1619,18 +1658,20 @@ export function ProductDetailsPageClient({
                     // Caso: Só Pix
                     if (!hasCampaign && !hasProductPromo && hasPix) {
                         return (
-                            <div className="space-y-1">
-                                <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatMoney(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                         {formatMoney(pixUnitPrice)}
                                     </p>
-                                    <span className="text-sm text-brand-green font-medium mt-auto">{pricing.pixDiscountPercent}% no Pix</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold text-white bg-brand-green whitespace-nowrap">
+                                        {pricing.pixDiscountPercent}% OFF no Pix
+                                    </span>
                                 </div>
-                                <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                     ou {formatMoney(displayPrice)} em outros meios
                                 </p>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1639,11 +1680,11 @@ export function ProductDetailsPageClient({
 
                     // Caso: Sem desconto algum
                     return (
-                        <div className="space-y-1">
-                            <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+                        <div className="space-y-0.5">
+                            <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                 {formatMoney(displayPrice)}
                             </p>
-                            <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                            <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                 Ver opções de pagamento
                             </Button>
                         </div>
@@ -2343,12 +2384,22 @@ export function ProductDetailsPageClient({
                                     <>
                                         {/* Reputation & Levels Bar */}
                                         <div className="my-6 flex flex-col gap-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-base leading-none">{reputationLevel.badge}</span>
-                                                <div className="flex flex-col">
-                                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Selo Dudit: {reputationLevel.name}</span>
-                                                    <span className="text-xs text-brand-inactive-text dark:text-dark-body">Nível do vendedor baseado em reputação e vendas</span>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span className="text-base leading-none">{reputationLevel.badge}</span>
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Selo Dudit: {reputationLevel.name}</span>
+                                                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">Nível do vendedor baseado em reputação e vendas</span>
+                                                    </div>
                                                 </div>
+                                                <Link
+                                                    href="/ajuda/vitrine-online/selo-dudit"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-xs font-semibold text-brand-green hover:underline shrink-0"
+                                                >
+                                                    Saiba mais
+                                                </Link>
                                             </div>
 
                                             {/* Horizontal segment bars */}
@@ -2763,7 +2814,7 @@ export function ProductDetailsPageClient({
                     document.body
                 )}
 
-                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-28 lg:pb-12 pt-4 lg:pt-[50px]">
+                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 pt-0 lg:pt-[50px]">
                     {/* Breadcrumb */}
                     <div className="hidden lg:flex items-center gap-2 text-sm text-brand-inactive-text dark:text-dark-body mb-8">
                         {partner.city && partner.state && (
@@ -2800,7 +2851,7 @@ export function ProductDetailsPageClient({
                         <div className="lg:col-span-8">
 
                             {/* Gallery */}
-                            <div className="flex gap-3 mb-6">
+                            <div className="flex gap-3 -mx-4 lg:mx-0 mb-3 lg:mb-6">
                                 {/* Desktop thumbnails */}
                                 <div className="hidden lg:flex flex-col gap-2 w-[70px] shrink-0">
                                     {galleryItems.map((item, i: number) => (
@@ -2852,10 +2903,38 @@ export function ProductDetailsPageClient({
                                             </div>
 
                                             {/* Mobile main image */}
-                                            <div className="lg:hidden relative bg-white dark:bg-dark-surface rounded-xl overflow-hidden cursor-pointer" style={{ aspectRatio: "1/1" }} onClick={() => openLightbox(activeImgIndex)}>
+                                            <div
+                                                className="lg:hidden relative bg-white dark:bg-dark-surface rounded-none overflow-hidden cursor-pointer border-b border-gray-100 dark:border-dark-border/60"
+                                                style={{ aspectRatio: "1/1" }}
+                                                onTouchStart={(e) => {
+                                                    touchStartX.current = e.touches[0].clientX
+                                                    didSwipeGallery.current = false
+                                                }}
+                                                onTouchEnd={(e) => {
+                                                    if (galleryItems.length <= 1) return
+                                                    const diff = e.changedTouches[0].clientX - touchStartX.current
+                                                    if (Math.abs(diff) > 40) {
+                                                        didSwipeGallery.current = true
+                                                        if (diff > 0) goToPrev()
+                                                        else goToNext()
+                                                    }
+                                                }}
+                                                onClick={() => {
+                                                    if (didSwipeGallery.current) {
+                                                        didSwipeGallery.current = false
+                                                        return
+                                                    }
+                                                    openLightbox(activeImgIndex)
+                                                }}
+                                            >
                                                 <AnimatePresence mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${product.name} à venda em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
+                                                {galleryItems.length > 1 && (
+                                                    <div className="absolute bottom-3 right-3 z-10 bg-black/55 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full pointer-events-none select-none">
+                                                        {activeImgIndex + 1} / {galleryItems.length}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -2896,7 +2975,7 @@ export function ProductDetailsPageClient({
                             </div>
 
                             {/* Buy panel (mobile/tablet) */}
-                            <div className="lg:hidden mb-6">{BuyPanel}</div>
+                            <div className="lg:hidden mb-4">{BuyPanel}</div>
 
                             {/* Description */}
                             {product.description && (
@@ -3067,7 +3146,7 @@ export function ProductDetailsPageClient({
 
                     {/* Mobile bottom bar */}
                     {!isProductOwner && (
-                        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border p-4 z-50 flex gap-3 lg:hidden shadow-lg">
+                        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border px-4 py-2.5 z-50 flex items-center gap-2.5 lg:hidden shadow-lg">
                             {!showPrice ? (
                                 (() => {
                                     const cleanPhone = partner.phone ? partner.phone.replace(/\D/g, "") : ""
@@ -3147,11 +3226,11 @@ export function ProductDetailsPageClient({
                                 </>
                             ) : (
                                 <>
-                                    <Button variant="outline" className="w-12 h-12"
+                                    <Button variant="outline" className="w-11 h-11 shrink-0"
                                         disabled={isOutOfStock || loading || partner.isShowcaseActive === false || isClosedAndBlocking} onClick={handleAddToCart}>
-                                        <ShoppingCartIcon size={20} />
+                                        <ShoppingCartIcon size={19} />
                                     </Button>
-                                    <Button className="flex-1" disabled={isOutOfStock || loading || partner.isShowcaseActive === false || isClosedAndBlocking} onClick={handleBuyNow}>
+                                    <Button className="flex-1 h-11" disabled={isOutOfStock || loading || partner.isShowcaseActive === false || isClosedAndBlocking} onClick={handleBuyNow}>
                                         {partner.isShowcaseActive === false ? "Vitrine Inativa" : isClosedAndBlocking ? "Loja Fechada" : isOutOfStock ? "Esgotado" : "Comprar Agora"}
                                     </Button>
                                 </>

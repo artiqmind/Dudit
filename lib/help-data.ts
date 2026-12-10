@@ -3096,6 +3096,40 @@ Depende do seu plano. Se você tentar cadastrar e atingir o limite, o sistema av
         icon: "🛍️",
         articles: [
             {
+                id: "selo-dudit",
+                title: "Como funciona o Selo Dudit e a Loja Verificada",
+                description: "Entenda o que significam os níveis do Selo Dudit (Bronze a Diamante), o selo de Loja Verificada e o prazo de resposta.",
+                slug: "selo-dudit",
+                category: "vitrine-online",
+                content: `
+## O que é o Selo Dudit?
+O **Selo Dudit** mostra o nível de maturidade e confiança de um vendedor na plataforma, baseado no histórico real de vendas concluídas, avaliações dos clientes e status de verificação da loja.
+
+Os níveis vão de **1 a 5**:
+
+| Nível | Selo | Critério base |
+| :--- | :--- | :--- |
+| 1 | **Bronze** | Lojas iniciando suas vendas na Dudit |
+| 2 | **Prata** | A partir de 20 vendas equivalentes e avaliação média >= 4.0 |
+| 3 | **Ouro** | A partir de 100 vendas equivalentes e avaliação média >= 4.3 |
+| 4 | **Platina** | A partir de 500 vendas equivalentes e avaliação média >= 4.5 |
+| 5 | **Diamante** | A partir de 2.000 vendas equivalentes e avaliação média >= 4.7 |
+
+## O que é o ícone de Loja Verificada?
+O selo **Loja Verificada** indica que a identidade e os dados cadastrais da loja foram confirmados pela Dudit — seja automaticamente pela validação de titularidade (CPF/CNPJ) na conta de pagamento conectada, seja por verificação manual da equipe Dudit.
+
+- **Bônus no Selo Dudit:** lojas verificadas recebem um pequeno bônus no cálculo do nível do Selo Dudit (+15% + 5 vendas equivalentes), ajudando vendedores confiáveis a evoluírem mais rápido.
+
+## O que é o ícone de Loja Nova na Dudit?
+Lojas cadastradas há menos de 30 dias que ainda não passaram pela verificação exibem o ícone de **Loja Nova na Dudit** para dar transparência ao comprador.
+
+## Indicadores de pós-venda e prazo de resposta (SLA)
+Todas as lojas na Dudit seguem um prazo padrão de **até 2 dias úteis** para responder solicitações de troca, devolução ou ocorrências. Além do Selo Dudit, exibimos os indicadores reais dos últimos 90 dias:
+- **Sem problemas (90d):** percentual de pedidos concluídos sem falhas atribuíveis ao vendedor.
+- **Respostas no prazo:** percentual de solicitações respondidas dentro do prazo de 2 dias úteis.
+`
+            },
+            {
                 id: "visao-geral-vitrine-online",
                 title: "Como configurar sua Vitrine Online",
                 description: "Onde ficam o banner, a logo, as fotos, o endereço e o fluxo de pedidos da sua vitrine.",

@@ -216,6 +216,7 @@ export function ServiceDetailsPageClient({
     const [lightboxActiveImg, setLightboxActiveImg] = useState(0)
     const lightboxJustOpened = useRef(false)
     const touchStartX = useRef(0)
+    const didSwipeGallery = useRef(false)
     const galleryContainerRef = useRef<HTMLDivElement>(null)
     const zoomOriginX = useMotionValue(50)
     const zoomOriginY = useMotionValue(50)
@@ -1190,40 +1191,46 @@ export function ServiceDetailsPageClient({
 
     // ─── Booking Panel ────────────────────────────────────────────────────────
 
+    const hasDurationMeta = showPrice && (!service.billing_unit || service.billing_unit === 'per_service')
+    const serviceTypeLabel = service.service_type === "online" ? "Remoto" : service.service_type === "hybrid" ? "Híbrido" : "Presencial"
+
     const BookingPanel = (
         <div className="bg-white dark:bg-dark-surface relative">
-            {/* Service Info Header */}
-            <div className="flex items-center gap-2 mb-4">
-                <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading bg-gray-100 dark:bg-dark-border/50 px-2 py-0.5 rounded uppercase tracking-wider">
-                    {service.service_type === "online" ? "Remoto" : service.service_type === "hybrid" ? "Híbrido" : "Presencial"}
-                </span>
-                <span className="text-brand-inactive-text dark:text-dark-body text-xs">|</span>
-                {showPrice && (!service.billing_unit || service.billing_unit === 'per_service') && (
-                    <div className="flex items-center text-sm text-brand-inactive-text dark:text-dark-body text-[13px] font-semibold">
-                        <span>Duração: {formatDuration(durationMinutes)}</span>
-                        {bufferMinutes > 0 && (
-                            <span>+ {bufferMinutes}min intervalo</span>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            {/* Rating */}
-            {reviews.length > 0 && (
-                <div className="flex items-center gap-1.5 mb-3">
-                    <StarIcon size={16} className="text-brand-green fill-brand-green" strokeWidth={0} />
-                    <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
-                        {avgRating.toFixed(1)} ({reviews.length} {reviews.length === 1 ? "avaliação" : "avaliações"})
-                    </span>
-                </div>
-            )}
-
-            <h1 className="text-sm md:text-xl lg:text-3xl leading-[1.1] font-medium text-brand-dark dark:text-dark-heading mb-6 tracking-tight">
+            <h1 className="text-[15px] leading-[1.3] font-normal text-brand-dark dark:text-dark-heading lg:text-2xl xl:text-3xl lg:leading-[1.15] lg:font-medium mb-1.5 lg:mb-2.5 tracking-tight">
                 {service.name}
             </h1>
 
+            {/* Rating + Duration + Service Type Meta Row */}
+            <div className="flex items-center justify-between gap-2 mb-3 lg:mb-5">
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    {reviews.length > 0 && (
+                        <div className="inline-flex items-center gap-1">
+                            <StarIcon size={13} className="text-brand-green fill-brand-green shrink-0" strokeWidth={0} />
+                            <span className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                {avgRating.toFixed(1)}
+                            </span>
+                            <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                ({reviews.length})
+                            </span>
+                        </div>
+                    )}
+                    {reviews.length > 0 && hasDurationMeta && (
+                        <span className="text-brand-border dark:text-dark-border text-xs select-none">|</span>
+                    )}
+                    {hasDurationMeta && (
+                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                            {formatDuration(durationMinutes)}
+                            {bufferMinutes > 0 && ` + ${bufferMinutes}min intervalo`}
+                        </span>
+                    )}
+                </div>
+                <span className="shrink-0 text-[11px] font-semibold text-brand-green bg-brand-green/10 px-2 py-0.5 rounded-full">
+                    {serviceTypeLabel}
+                </span>
+            </div>
+
             {showPrice && activePromo && pricing.hasCampaignDiscount && (
-                <div className="mb-6 flex">
+                <div className="mb-2.5 lg:mb-4 flex">
                     <Badge variant="blue" icon={<TagIcon size={12} />} className="text-xs">
                         {activePromo.name}
                     </Badge>
@@ -1231,7 +1238,7 @@ export function ServiceDetailsPageClient({
             )}
 
             {/* Price */}
-            <div className="mb-6">
+            <div className="mb-4 lg:mb-6">
                 {!showPrice ? (
                     <div className="space-y-1">
                         <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
@@ -1242,7 +1249,7 @@ export function ServiceDetailsPageClient({
                     if (isFree) {
                         return (
                             <div className="space-y-1">
-                                <p className="text-3xl leading-none font-bold text-brand-green">
+                                <p className="text-[26px] lg:text-3xl leading-tight font-semibold text-brand-green">
                                     Gratuito
                                 </p>
                             </div>
@@ -1255,41 +1262,42 @@ export function ServiceDetailsPageClient({
                     const displayPrice = pricing.bestPrice;
                     const pixUnitPrice = displayPrice * (1 - pricing.pixDiscountPercent / 100);
 
-                    // Caso: Campanha (com ou sem Pix) usando o novo design de banner
+                    // Caso: Campanha (com ou sem Pix)
                     if (hasCampaign) {
                         return (
-                            <div className="space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">
-                                        {pricePrefix}{formatCurrency(pricing.original)}{billingSuffix}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
-                                        {pricing.totalDiscountPercent}% OFF
-                                    </span>
-                                </div>
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">
+                                    {pricePrefix}{formatCurrency(pricing.original)}{billingSuffix}
+                                </span>
                                 {hasPix ? (
                                     <>
-                                        <div className="flex items-baseline gap-2 flex-wrap">
-                                            <p className="sm:text-lg md:text-4xl leading-none font-semibold text-brand-dark dark:text-dark-heading">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                                 {pricePrefix}{formatCurrency(pixUnitPrice)}{billingSuffix}
                                             </p>
-                                            <span className="text-xs md:text-sm font-semibold text-brand-green">no Pix</span>
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                                {pricing.totalDiscountPercent}% OFF
+                                            </span>
+                                            <span className="text-xs lg:text-sm font-semibold text-brand-green">no Pix</span>
                                         </div>
-                                        <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                        <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                             ou {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix} em outros meios
                                         </p>
                                     </>
                                 ) : (
-                                    <div className="flex items-baseline gap-2 flex-wrap">
-                                        <p className="sm:text-lg md:text-4xl leading-none font-semibold text-brand-dark dark:text-dark-heading">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                             {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix}
                                         </p>
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                            {pricing.totalDiscountPercent}% OFF
+                                        </span>
                                     </div>
                                 )}
                                 <Button
                                     variant="link"
                                     onClick={() => setShowPaymentMethodsModal(true)}
-                                    className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left hover:underline"
+                                    className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left hover:underline"
                                 >
                                     Ver opções de pagamento
                                 </Button>
@@ -1300,23 +1308,21 @@ export function ServiceDetailsPageClient({
                     // Caso: Produto Promo + Pix
                     if (hasProductPromo && hasPix) {
                         return (
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
-                                        {pricing.discountPercent}% OFF
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                         {pricePrefix}{formatCurrency(pixUnitPrice)}{billingSuffix}
                                     </p>
-                                    <span className="text-sm font-semibold text-brand-green">no Pix</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
+                                        {pricing.discountPercent}% OFF
+                                    </span>
+                                    <span className="text-xs lg:text-sm font-semibold text-brand-green">no Pix</span>
                                 </div>
-                                <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                     ou {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix} em outros meios
                                 </p>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1326,19 +1332,17 @@ export function ServiceDetailsPageClient({
                     // Caso: Só produto promo
                     if (hasProductPromo && !hasPix) {
                         return (
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[10px] md:text-[11px] font-extrabold uppercase text-white shadow-sm tracking-wider whitespace-nowrap bg-brand-green">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
+                                        {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix}
+                                    </p>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold uppercase text-white tracking-wide whitespace-nowrap bg-brand-green">
                                         {pricing.discountPercent}% OFF
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
-                                        {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix}
-                                    </p>
-                                </div>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1348,18 +1352,20 @@ export function ServiceDetailsPageClient({
                     // Caso: Só Pix
                     if (!hasCampaign && !hasProductPromo && hasPix) {
                         return (
-                            <div className="space-y-1">
-                                <span className="text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
+                            <div className="space-y-0.5">
+                                <span className="block text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body line-through font-normal">{formatCurrency(pricing.original)}</span>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+                                    <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                         {pricePrefix}{formatCurrency(pixUnitPrice)}{billingSuffix}
                                     </p>
-                                    <span className="text-sm text-brand-green font-medium mt-auto">{pricing.pixDiscountPercent}% no Pix</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-bold text-white bg-brand-green whitespace-nowrap">
+                                        {pricing.pixDiscountPercent}% OFF no Pix
+                                    </span>
                                 </div>
-                                <p className="text-xs md:text-[0.875rem] text-brand-inactive-text dark:text-dark-body mt-1">
+                                <p className="text-xs lg:text-[0.875rem] text-brand-inactive-text dark:text-dark-body">
                                     ou {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix} em outros meios
                                 </p>
-                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                                <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                     Ver opções de pagamento
                                 </Button>
                             </div>
@@ -1368,11 +1374,11 @@ export function ServiceDetailsPageClient({
 
                     // Caso: Sem desconto algum
                     return (
-                        <div className="space-y-1">
-                            <p className="text-2xl lg:text-3xl leading-none font-bold text-brand-dark dark:text-dark-heading">
+                        <div className="space-y-0.5">
+                            <p className="text-[26px] lg:text-3xl leading-tight font-semibold tracking-tight text-brand-dark dark:text-dark-heading">
                                 {pricePrefix}{formatCurrency(displayPrice)}{billingSuffix}
                             </p>
-                            <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-3 px-0 py-0 block text-left">
+                            <Button variant="link" onClick={() => setShowPaymentMethodsModal(true)} className="text-xs font-medium text-brand-green mt-1.5 lg:mt-2.5 px-0 py-0 block text-left">
                                 Ver opções de pagamento
                             </Button>
                         </div>
@@ -2301,7 +2307,7 @@ export function ServiceDetailsPageClient({
                 transition={{ duration: 0.4, ease: "easeOut" }}
                 className="min-h-screen bg-white dark:bg-dark-background lg:pt-[50px] font-sans flex flex-col"
             >
-                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-28 lg:pb-12 pt-4 lg:pt-[50px]">
+                <div className="container mx-auto px-4 max-w-[1400px] lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 pt-0 lg:pt-[50px]">
                     {/* Breadcrumb */}
                     <div className="hidden lg:flex items-center gap-2 text-sm text-brand-inactive-text dark:text-dark-body mb-8">
                         {partner.city && partner.state && (
@@ -2338,7 +2344,7 @@ export function ServiceDetailsPageClient({
                         {/* ── Left Column: Gallery + Description ── */}
                         <div className="lg:col-span-8">
                             {/* Gallery */}
-                            <div className="flex gap-3 mb-6">
+                            <div className="flex gap-3 -mx-4 lg:mx-0 mb-3 lg:mb-6">
                                 <div className="hidden lg:flex flex-col gap-2 w-[70px] shrink-0">
                                     {galleryItems.map((item, i: number) => (
                                         <div key={i} onClick={() => goToImage(i)}
@@ -2396,10 +2402,38 @@ export function ServiceDetailsPageClient({
                                                 </div>
                                             </div>
 
-                                            <div className="lg:hidden relative bg-white dark:bg-dark-surface rounded-xl overflow-hidden cursor-pointer" style={{ aspectRatio: "1/1" }} onClick={() => openLightbox(activeImgIndex)}>
+                                            <div
+                                                className="lg:hidden relative bg-white dark:bg-dark-surface rounded-none overflow-hidden cursor-pointer border-b border-gray-100 dark:border-dark-border/60"
+                                                style={{ aspectRatio: "1/1" }}
+                                                onTouchStart={(e) => {
+                                                    touchStartX.current = e.touches[0].clientX
+                                                    didSwipeGallery.current = false
+                                                }}
+                                                onTouchEnd={(e) => {
+                                                    if (galleryItems.length <= 1) return
+                                                    const diff = e.changedTouches[0].clientX - touchStartX.current
+                                                    if (Math.abs(diff) > 40) {
+                                                        didSwipeGallery.current = true
+                                                        if (diff > 0) goToPrev()
+                                                        else goToNext()
+                                                    }
+                                                }}
+                                                onClick={() => {
+                                                    if (didSwipeGallery.current) {
+                                                        didSwipeGallery.current = false
+                                                        return
+                                                    }
+                                                    openLightbox(activeImgIndex)
+                                                }}
+                                            >
                                                 <AnimatePresence mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${service.name} em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
+                                                {galleryItems.length > 1 && (
+                                                    <div className="absolute bottom-3 right-3 z-10 bg-black/55 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full pointer-events-none select-none">
+                                                        {activeImgIndex + 1} / {galleryItems.length}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -2440,7 +2474,7 @@ export function ServiceDetailsPageClient({
                             </div>
 
                             {/* Mobile booking panel */}
-                            <div className="lg:hidden mb-6">{BookingPanel}</div>
+                            <div className="lg:hidden mb-4">{BookingPanel}</div>
 
                             {/* Description */}
                             {service.description && (
@@ -2548,7 +2582,7 @@ export function ServiceDetailsPageClient({
                     </div>
 
                     {/* Mobile bottom bar */}
-                    <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border p-4 z-50 flex gap-2 lg:hidden shadow-lg">
+                    <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border px-4 py-2.5 z-50 flex items-center gap-2 lg:hidden shadow-lg">
                         {!showPrice ? (
                             (() => {
                                 const cleanPhone = partner.phone ? partner.phone.replace(/\D/g, "") : ""

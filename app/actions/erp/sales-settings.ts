@@ -286,9 +286,6 @@ export async function updateReceiptSettingsAction(
         .from("partner_return_policies")
         .insert({
           partner_id: partnerId,
-          legal_online_regret_days: DEFAULT_POLICY.legalOnlineRegretDays,
-          legal_durable_product_days: DEFAULT_POLICY.legalDurableProductDays,
-          legal_non_durable_product_days: DEFAULT_POLICY.legalNonDurableProductDays,
           accepts_size_exchange: DEFAULT_POLICY.acceptsSizeExchange,
           accepts_color_exchange: DEFAULT_POLICY.acceptsColorExchange,
           accepts_store_credit: DEFAULT_POLICY.acceptsStoreCredit,
@@ -297,7 +294,6 @@ export async function updateReceiptSettingsAction(
           shipping_payer: DEFAULT_POLICY.shippingPayer,
           commercial_deadline_days: DEFAULT_POLICY.commercialDeadlineDays,
           additional_warranty_days: DEFAULT_POLICY.additionalWarrantyDays,
-          commercial_notes: DEFAULT_POLICY.commercialNotes,
           full_policy_text: DEFAULT_POLICY.fullPolicyText,
           receipt_message: data.receiptMessage || null,
           receipt_show_policy_block: data.receiptShowPolicyBlock ?? true,

@@ -905,6 +905,7 @@ export async function createProductComprehensiveAction(data: {
                 const priceAdjustment = Number(v.price !== undefined ? v.price : (v.price_adjustment !== undefined ? v.price_adjustment : 0)) || 0
                 const stockQuantity = Number(v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity !== undefined ? v.stock_quantity : (v.stock !== undefined ? v.stock : 0))) || 0
                 const image = v.image || v.image_url || v.variant_options?.image || null
+                const imageAttribute = v.imageAttribute || v.image_attribute || v.variant_options?.image_attribute || null
                 const isActive = v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : (v.status !== undefined ? v.status : true))
 
                 return {
@@ -915,7 +916,12 @@ export async function createProductComprehensiveAction(data: {
                     sku: variantSku,
                     price_adjustment: priceAdjustment,
                     stock_quantity: stockQuantity,
-                    variant_options: image ? { image } : null,
+                    variant_options: image
+                        ? {
+                            image,
+                            ...(imageAttribute ? { image_attribute: imageAttribute } : {}),
+                        }
+                        : null,
                     is_active: isActive !== false,
                 }
             })
@@ -1518,6 +1524,8 @@ export async function createProductVariantsBatchAction(data: {
         price: number
         stockQuantity: number
         image?: string | null
+        /** Tipo de variação que usa imagens (ex.: "Cor"), apenas um por produto. */
+        imageAttribute?: string | null
         isActive: boolean
     }>
     csrf_token?: string
@@ -1613,7 +1621,12 @@ export async function createProductVariantsBatchAction(data: {
             sku: v.sku,
             price_adjustment: v.price,
             stock_quantity: v.stockQuantity,
-            variant_options: v.image ? { image: v.image } : null,
+            variant_options: v.image
+                ? {
+                    image: v.image,
+                    ...(v.imageAttribute ? { image_attribute: v.imageAttribute } : {}),
+                }
+                : null,
             is_active: v.isActive,
             updated_at: new Date().toISOString(),
         }))
@@ -1768,6 +1781,7 @@ export async function getProductVariantsAction(productId: string): Promise<Actio
             stock_reserved: Math.max(0, Number(v.stock_reserved) || 0),
             stock_available: Number(v.stock_available ?? ((Number(v.stock_quantity) || 0) - (Math.max(0, Number(v.stock_reserved) || 0)))),
             image: v.variant_options?.image || null,
+            imageAttribute: v.variant_options?.image_attribute || null,
             status: v.is_active,
             color: v.variant_type === "Cor" ? v.variant_value : null,
             size: v.variant_type === "Tamanho" ? v.variant_value : null,

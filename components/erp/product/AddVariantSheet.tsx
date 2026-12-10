@@ -236,6 +236,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
             stock_reserved: v.stock_reserved ?? 0,
             stock_available: v.stock_available,
             image: v.image || v.variant_options?.image || null,
+            imageAttribute: v.imageAttribute || v.image_attribute || v.variant_options?.image_attribute || null,
             status: v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : (v.status !== false)),
         }))
 
@@ -293,14 +294,15 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
             })
         })
 
-        // Encontrar o tipo que possui imagens (ex: "Cor") e marcar useImage = true
-        let hasImageOption = false
+        // Apenas um tipo de variação pode usar imagens: preferimos o tipo salvo
+        // pelo ERP e, quando não existir, o primeiro tipo com imagens cadastradas.
+        const storedImageType = normalizedVariants.find((v: any) => v.imageAttribute)?.imageAttribute || null
+        const fallbackImageType = typesOrder.find((type) => (variantTypeImagesCount[type] || 0) > 0) || null
+        const imageType = storedImageType && typesOrder.includes(storedImageType) ? storedImageType : fallbackImageType
         newVariants.forEach((v) => {
-            if ((variantTypeImagesCount[v.type] || 0) > 0 && !hasImageOption) {
-                v.useImage = true
-                hasImageOption = true
-            }
+            v.useImage = v.type === imageType
         })
+        const hasImageOption = imageType !== null
 
         // Preencher overrides (sku, price, stock, active) para as linhas da tabela
         const overrides: Record<string, any> = {}
@@ -542,10 +544,9 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
 
                 if (configKey) {
                     setConfigImages(prev => ({ ...prev, [configKey]: file }))
-                    setVariants(prev => prev.map(v => {
-                        if (v.id === variantIdToEnable && !v.useImage) return { ...v, useImage: true }
-                        return v
-                    }))
+                    if (!variants.find(v => v.id === variantIdToEnable)?.useImage) {
+                        handleUseImageChange(variantIdToEnable, true)
+                    }
                 }
             }
             setShowImageCropper(false)
@@ -582,6 +583,18 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
 
     const updateVariant = (id: number, field: keyof VariantCard, value: any) => {
         setVariants(prev => prev.map((v) => v.id === id ? { ...v, [field]: value } : v))
+    }
+
+    /**
+     * Só uma opção de variação pode usar imagens. Ao ativar em uma, as demais
+     * são desativadas automaticamente (as imagens já enviadas são preservadas
+     * e voltam caso a opção seja reativada).
+     */
+    const handleUseImageChange = (id: number, checked: boolean) => {
+        setVariants(prev => prev.map((v) => {
+            if (v.id === id) return { ...v, useImage: checked }
+            return checked ? { ...v, useImage: false } : v
+        }))
     }
 
     const handleTagsChange = (variantId: number, currentValues: string[], nextValues: string[]) => {
@@ -783,6 +796,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
             // 3. Montar variações vinculando a chave de imagem correspondente sem repetições
             const usedSkusInBatch = new Set<string>()
             const joinedVariantType = variants.map(v => v.type).join(" / ")
+            const imageAttributeType = variants.find(v => v.useImage)?.type || null
 
             const variantsToSave = tableRows.map((rawRow) => {
                 const row = getDisplayData(rawRow)
@@ -820,6 +834,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                     price: Number(row.price) || 0,
                     stockQuantity: row.stock || 0,
                     image: imagePublicId,
+                    imageAttribute: imageAttributeType,
                     isActive: row.active !== false,
                 }
             })
@@ -968,9 +983,16 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                                                         exit={{ opacity: 0, height: 0 }}
                                                         className="overflow-hidden"
                                                     >
-                                                        <div className="flex items-center gap-3 mb-4">
-                                                            <Switch checked={variant.useImage} onCheckedChange={(checked) => updateVariant(variant.id, "useImage", checked)} />
-                                                            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Usar imagens para esta variação</span>
+                                                        <div className="mb-4">
+                                                            <div className="flex items-center gap-3">
+                                                                <Switch checked={variant.useImage} onCheckedChange={(checked) => handleUseImageChange(variant.id, checked)} />
+                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Usar imagens para esta variação</span>
+                                                            </div>
+                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-1 ml-[52px]">
+                                                                {variants.length > 1
+                                                                    ? "Apenas uma opção pode usar imagens. Ao ativar esta, as outras são desativadas."
+                                                                    : "As imagens de cada valor serão exibidas na vitrine."}
+                                                            </p>
                                                         </div>
 
                                                         <motion.div
