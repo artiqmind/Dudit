@@ -616,6 +616,20 @@ export const SubscriptionDetailPage: React.FC<SubscriptionDetailPageProps> = ({
     [router],
   )
 
+  // Mantido antes do early return de loading para preservar a ordem dos hooks.
+  const filteredExecutions = useMemo(() => {
+    const term = historySearch.trim().toLowerCase()
+    if (!term) return executions
+    return executions.filter((execution: any) => {
+      const orderNumber = execution.orders?.order_number ? String(execution.orders.order_number) : ""
+      return (
+        orderNumber.includes(term) ||
+        (execution.scheduled_for || "").toLowerCase().includes(term) ||
+        (execution.status || "").toLowerCase().includes(term)
+      )
+    })
+  }, [executions, historySearch])
+
   if (!detail) {
     if (loadError) {
       return (
@@ -714,19 +728,6 @@ export const SubscriptionDetailPage: React.FC<SubscriptionDetailPageProps> = ({
       durationMinutes: item.durationMinutes,
       images: item.product ? item.product.images : item.service?.images,
     }))
-
-  const filteredExecutions = useMemo(() => {
-    const term = historySearch.trim().toLowerCase()
-    if (!term) return executions
-    return executions.filter((execution: any) => {
-      const orderNumber = execution.orders?.order_number ? String(execution.orders.order_number) : ""
-      return (
-        orderNumber.includes(term) ||
-        (execution.scheduled_for || "").toLowerCase().includes(term) ||
-        (execution.status || "").toLowerCase().includes(term)
-      )
-    })
-  }, [executions, historySearch])
 
   const historyTotalPages = Math.max(Math.ceil(filteredExecutions.length / HISTORY_ITEMS_PER_PAGE), 1)
   const paginatedExecutions = filteredExecutions.slice(

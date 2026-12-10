@@ -300,7 +300,7 @@ Digite o **CEP** e o endereço é preenchido sozinho. Confira rua, número, comp
 
 ## Depois de finalizar
 
-Você vai direto para a tela **Início**. Lá aparece um guia rápido perguntando o que você quer fazer primeiro — por exemplo, vender no balcão, controlar estoque ou receber pedidos pela internet.
+Você vai direto para a tela **Início**. Lá aparece um guia rápido perguntando o que você quer fazer primeiro - por exemplo, vender no balcão, controlar estoque ou receber pedidos pela internet.
 
 Suas respostas ligam as ferramentas certas no menu, então você não precisa procurar nada.
 
@@ -3116,7 +3116,7 @@ Os níveis vão de **1 a 5**:
 | 5 | **Diamante** | A partir de 2.000 vendas equivalentes e avaliação média >= 4.7 |
 
 ## O que é o ícone de Loja Verificada?
-O selo **Loja Verificada** indica que a identidade e os dados cadastrais da loja foram confirmados pela Dudit — seja automaticamente pela validação de titularidade (CPF/CNPJ) na conta de pagamento conectada, seja por verificação manual da equipe Dudit.
+O selo **Loja Verificada** indica que a identidade e os dados cadastrais da loja foram confirmados pela Dudit - seja automaticamente pela validação de titularidade (CPF/CNPJ) na conta de pagamento conectada, seja por verificação manual da equipe Dudit.
 
 - **Bônus no Selo Dudit:** lojas verificadas recebem um pequeno bônus no cálculo do nível do Selo Dudit (+15% + 5 vendas equivalentes), ajudando vendedores confiáveis a evoluírem mais rápido.
 
@@ -8611,7 +8611,7 @@ Em **Configurações > Configurações Gerais**, na parte de **Recibos**, você 
 
 ## Dicas
 - O recibo é o comprovante do cliente. Quanto mais completo, menos dúvida depois.
-- Se você emite nota fiscal (NF-e/NFC-e), o recibo da Dudit é o **comprovante não fiscal** — a nota sai separada.
+- Se você emite nota fiscal (NF-e/NFC-e), o recibo da Dudit é o **comprovante não fiscal** - a nota sai separada.
 `
             },
             {

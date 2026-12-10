@@ -1065,13 +1065,13 @@ export default function DeliveriesPage({
                                                                                             </span>
                                                                                         )
                                                                                     ) : (
-                                                                                        <span className="text-xs text-brand-inactive-text">—</span>
+                                                                                        <span className="text-xs text-brand-inactive-text">-</span>
                                                                                     )}
                                                                                 </td>
                                                                                 <td className="p-3 border-b border-brand-border dark:border-dark-border">
                                                                                     <div className="flex flex-col text-left">
                                                                                         <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
-                                                                                            {daysRange || "—"}
+                                                                                            {daysRange || "-"}
                                                                                         </span>
                                                                                         {estimatedDate && (
                                                                                             <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body truncate">

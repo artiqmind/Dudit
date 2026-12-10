@@ -26,7 +26,7 @@ export type DeferredTextModerationPayload = {
   partnerId: string
   /** true = se o texto passar, pode marcar como aprovado. false = deixa pendente (revisão manual). */
   autoApprove: boolean
-  /** Hash do texto no momento do agendamento — usado como idempotency key. */
+  /** Hash do texto no momento do agendamento - usado como idempotency key. */
   fingerprint: string
 }
 
@@ -188,7 +188,7 @@ async function refreshEntityCaches(
 
     for (const tag of tags) {
       try {
-        ;(revalidateTag as any)(tag, "max")
+        ; (revalidateTag as any)(tag, "max")
       } catch {
         // Fora de uma request do Next (ex.: Trigger.dev) pode não existir.
       }

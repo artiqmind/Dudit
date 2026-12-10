@@ -201,7 +201,7 @@ function cellToString(value: ExcelJS.CellValue): string {
 
   const text = stripInvisibleChars(String(value)).trim()
   // The exporter writes "-" for empty values; treat it as blank on import.
-  if (text === "-" || text === "—" || text === "–") return ""
+  if (text === "-" || text === "-" || text === "–") return ""
   return text
 }
 
@@ -298,7 +298,7 @@ function readWithSheetJS(buffer: ArrayBuffer): string[][] {
       const rowValues = (Array.isArray(row) ? row : []).map((c) => {
         if (c == null) return ""
         const s = stripInvisibleChars(String(c)).trim()
-        if (s === "-" || s === "—" || s === "–") return ""
+        if (s === "-" || s === "-" || s === "–") return ""
         return s
       })
       rawRows.push(trimTrailingEmpty(rowValues))

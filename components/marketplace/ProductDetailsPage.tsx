@@ -1198,7 +1198,7 @@ export function ProductDetailsPageClient({
         const estimatedTotal = showPrice && pricing?.bestPrice
             ? (Number(pricing.bestPrice) + addonsUnitSum) * Math.max(1, quantity)
             : null
-        const priceLabel = estimatedTotal ? ` — Total estimado: ${formatMoney(estimatedTotal)}` : ""
+        const priceLabel = estimatedTotal ? ` - Total estimado: ${formatMoney(estimatedTotal)}` : ""
         const reason = ordersLimitReached
             ? " Quero finalizar a compra por aqui, como a loja está atendendo."
             : " Quero fazer esse pedido."
@@ -2173,7 +2173,7 @@ export function ProductDetailsPageClient({
                                                     {deliveryLoading ? (
                                                         <p className="text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">Calculando...</p>
                                                     ) : deliveryOutsideRadius ? (
-                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body">Fora do raio de entrega — consulte o vendedor</p>
+                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body">Fora do raio de entrega - consulte o vendedor</p>
                                                     ) : (deliveryError && !isTechnicalError) ? (
                                                         <p className="text-xs text-red-500">{deliveryError}</p>
                                                     ) : calculatedAddress ? (
@@ -3202,7 +3202,7 @@ export function ProductDetailsPageClient({
                                     </a>
                                 ) : (
                                     <p className="flex-1 text-center text-sm text-brand-inactive-text dark:text-dark-body">
-                                        Atendimento pelo WhatsApp — a loja ainda não cadastrou um número.
+                                        Atendimento pelo WhatsApp - a loja ainda não cadastrou um número.
                                     </p>
                                 )
                             ) : isGuestWhatsAppFallback ? (

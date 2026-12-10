@@ -410,10 +410,10 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
     ),
     uniqueProductIds.length > 0
       ? supabase
-          .from("product_variants")
-          .select("id, product_id, variant_name, variant_type, price_adjustment, stock_available, stock_quantity, variant_options, is_active")
-          .in("product_id", uniqueProductIds)
-          .eq("is_active", true)
+        .from("product_variants")
+        .select("id, product_id, variant_name, variant_type, price_adjustment, stock_available, stock_quantity, variant_options, is_active")
+        .in("product_id", uniqueProductIds)
+        .eq("is_active", true)
       : Promise.resolve({ data: null as any[] | null }),
   ])
 
@@ -572,7 +572,7 @@ export async function addToCartAction(
 
   // 3.0.1. Fluxo e cota mensal do plano: se a loja não consegue fechar o pedido
   // pela Dudit agora (fluxo WhatsApp ou cota do mês esgotada), o comprador não
-  // deve nem montar a sacola — vai direto para o WhatsApp. O checkout continua
+  // deve nem montar a sacola - vai direto para o WhatsApp. O checkout continua
   // validando isso no servidor (fonte autoritativa); aqui é o bloqueio cedo.
   const addCapabilities = await resolveMarketplaceCapabilities(partnerId, {
     storeId: effectiveStoreId || null,
@@ -1878,9 +1878,9 @@ export async function checkoutCartAction(
       situation: finalSituation,
       ...(appliedStoreCredit > 0
         ? {
-            paid_amount: appliedStoreCredit,
-            amount_paid: appliedStoreCredit,
-          }
+          paid_amount: appliedStoreCredit,
+          amount_paid: appliedStoreCredit,
+        }
         : {}),
       ...(isFullyPaidWithStoreCredit ? { paid_at: new Date().toISOString() } : {}),
       notes: sanitizeNotes(notes),
@@ -2047,7 +2047,7 @@ export async function checkoutCartAction(
           console.error("[checkoutCartAction] ERP export failed:", erpErr)
         })
       })
-      .catch(() => {})
+      .catch(() => { })
   }
 
   if (capabilities.hasCoupons && couponIdToSave) {

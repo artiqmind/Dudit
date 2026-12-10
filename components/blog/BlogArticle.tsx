@@ -45,7 +45,7 @@ export default function BlogArticle({ post, html, toc, related, previous, next }
     const { success } = useNotification()
 
     const shareUrl = typeof window !== "undefined" ? window.location.href : `https://dudit.com.br${getBlogPostUrl(post.slug)}`
-    const shareText = useMemo(() => `${post.title} — Blog do Dino (Dudit)`, [post.title])
+    const shareText = useMemo(() => `${post.title} - Blog do Dino (Dudit)`, [post.title])
 
     const fullShareMessage = `${shareText}\n${shareUrl}`
 

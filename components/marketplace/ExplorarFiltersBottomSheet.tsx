@@ -2,17 +2,14 @@
 
 import { useState, useEffect, useMemo } from "react"
 import Portal from "@/components/Portal"
-import { Button, Input, MoneyInput } from "@/components/reusable"
-import { Check, ChevronDown, MapPin, Star } from "lucide-react"
-import { XIcon } from "@/lib/icons"
+import { Button, MoneyInput } from "@/components/reusable"
+import { XIcon, CheckIcon, ChevronDownIcon, MapPinIcon, StarIcon } from "@/lib/icons"
 import type { FilterConfig } from "./contextual-filters"
 import {
     CONDITION_OPTIONS,
     DELIVERY_OPTIONS,
-    DISTANCE_OPTIONS,
     RATING_OPTIONS,
     type DeliveryFilter,
-    type ExploreFilterState,
 } from "./explorar-filters"
 import { motion, AnimatePresence, useMotionValue } from "framer-motion"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -269,14 +266,14 @@ export function ExplorarFiltersBottomSheet({
 
     const isStoreMode = draftType === "vitrines" || draftType === "negocios"
 
-    const optionRowClass = (selected: boolean) => `flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${selected
-        ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green"
-        : "text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/30"
+    const optionRowClass = (selected: boolean) => `flex w-full items-center justify-between text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${selected
+        ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
+        : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
         }`
 
-    const checkboxRowClass = (selected: boolean) => `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${selected
-        ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green"
-        : "text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/30"
+    const checkboxRowClass = (selected: boolean) => `flex w-full items-center text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${selected
+        ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
+        : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
         }`
 
     const bodySections = (
@@ -297,7 +294,7 @@ export function ExplorarFiltersBottomSheet({
                                 ? formatCitySlug(selectedCitySlug)
                                 : "Selecionar cidade"}
                         </span>
-                        <MapPin className="h-4 w-4 shrink-0 text-brand-green" />
+                        <MapPinIcon className="h-4 w-4 shrink-0 text-brand-green" />
                     </button>
                 </section>
             )}
@@ -315,7 +312,7 @@ export function ExplorarFiltersBottomSheet({
                             >
                                 <span>{option.label}</span>
                                 {draftType === option.value && (
-                                    <Check className="h-4 w-4" />
+                                    <CheckIcon className="h-4 w-4" />
                                 )}
                             </button>
                         ))}
@@ -336,7 +333,7 @@ export function ExplorarFiltersBottomSheet({
                             >
                                 <span>{option.label}</span>
                                 {draftCondition === option.value && (
-                                    <Check className="h-4 w-4" />
+                                    <CheckIcon className="h-4 w-4" />
                                 )}
                             </button>
                         ))}
@@ -383,7 +380,7 @@ export function ExplorarFiltersBottomSheet({
                                                     </span>
                                                 )}
                                             </span>
-                                            <ChevronDown
+                                            <ChevronDownIcon
                                                 className={`h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
                                             />
                                         </button>
@@ -404,7 +401,7 @@ export function ExplorarFiltersBottomSheet({
                                                                     }`}
                                                             >
                                                                 {isSelected && (
-                                                                    <Check className="h-3.5 w-3.5 text-white" />
+                                                                    <CheckIcon className="h-3.5 w-3.5 text-white" />
                                                                 )}
                                                             </span>
                                                             {cat.icon_url ? (
@@ -447,7 +444,7 @@ export function ExplorarFiltersBottomSheet({
                                                 }`}
                                         >
                                             {isSelected && (
-                                                <Check className="h-3.5 w-3.5 text-white" />
+                                                <CheckIcon className="h-3.5 w-3.5 text-white" />
                                             )}
                                         </span>
                                         {cat.icon_url ? (
@@ -490,7 +487,7 @@ export function ExplorarFiltersBottomSheet({
                                             }`}
                                     >
                                         {isSelected && (
-                                            <Check className="h-3.5 w-3.5 text-white" />
+                                            <CheckIcon className="h-3.5 w-3.5 text-white" />
                                         )}
                                     </span>
                                     <span className="min-w-0 flex-1 truncate">{brand}</span>
@@ -536,11 +533,11 @@ export function ExplorarFiltersBottomSheet({
                                     className={optionRowClass(isSelected)}
                                 >
                                     <span className="flex items-center gap-2">
-                                        {option.value > 0 && <Star className="h-4 w-4 text-brand-green fill-brand-green" />}
+                                        {option.value > 0 && <StarIcon className="h-4 w-4 text-brand-green fill-brand-green" />}
                                         {option.label}
                                     </span>
                                     {isSelected && (
-                                        <Check className="h-4 w-4" />
+                                        <CheckIcon className="h-4 w-4" />
                                     )}
                                 </button>
                             )
@@ -658,7 +655,7 @@ export function ExplorarFiltersBottomSheet({
                                     >
                                         <span>{option.label}</span>
                                         {isSelected && (
-                                            <Check className="h-4 w-4" />
+                                            <CheckIcon className="h-4 w-4" />
                                         )}
                                     </button>
                                 )
@@ -678,7 +675,7 @@ export function ExplorarFiltersBottomSheet({
                                     }`}
                             >
                                 {draftShowcaseOnly && (
-                                    <Check className="h-3.5 w-3.5 text-white" />
+                                    <CheckIcon className="h-3.5 w-3.5 text-white" />
                                 )}
                             </span>
                             Vitrine online ativa
@@ -701,7 +698,7 @@ export function ExplorarFiltersBottomSheet({
                                 }`}
                         >
                             {draftPromo && (
-                                <Check className="h-3.5 w-3.5 text-white" />
+                                <CheckIcon className="h-3.5 w-3.5 text-white" />
                             )}
                         </span>
                         Em promoção
@@ -723,7 +720,7 @@ export function ExplorarFiltersBottomSheet({
                                 }`}
                         >
                             {draftShipping && (
-                                <Check className="h-3.5 w-3.5 text-white" />
+                                <CheckIcon className="h-3.5 w-3.5 text-white" />
                             )}
                         </span>
                         Envio nacional
@@ -745,7 +742,7 @@ export function ExplorarFiltersBottomSheet({
                                 }`}
                         >
                             {draftGroupByProximity && (
-                                <Check className="h-3.5 w-3.5 text-white" />
+                                <CheckIcon className="h-3.5 w-3.5 text-white" />
                             )}
                         </span>
                         <span className="flex flex-col text-left">

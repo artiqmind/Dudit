@@ -164,7 +164,7 @@ const DEMO_STORES: DemoStoreSeed[] = [
   },
   {
     slug: "demo-smart-eletrica-lucelia",
-    name: "Silva Elétrica 24h — Eletricista",
+    name: "Silva Elétrica 24h - Eletricista",
     description: "Eletricista residencial e comercial em Lucélia e região. Chuveiro, tomadas, disjuntores e manutenção elétrica.",
     rating: 4.9,
     opening_hours: EXTENDED_HOURS,
@@ -180,7 +180,7 @@ const DEMO_STORES: DemoStoreSeed[] = [
     },
     services: [
       {
-        name: "Eletricista Residencial — Reparo e Instalação",
+        name: "Eletricista Residencial - Reparo e Instalação",
         description: "Atendimento rápido a domicílio para curto-circuito, tomadas, disjuntores e iluminação.",
         price: 120.0,
         duration_minutes: 60,
@@ -222,7 +222,7 @@ const DEMO_STORES: DemoStoreSeed[] = [
     },
     services: [
       {
-        name: "Encanador — Caça Vazamento e Troca de Torneira",
+        name: "Encanador - Caça Vazamento e Troca de Torneira",
         description: "Reparo hidráulico residencial sem quebra-quebra desnecessário. Atendimento hoje.",
         price: 110.0,
         duration_minutes: 60,
@@ -371,7 +371,7 @@ const DEMO_STORES: DemoStoreSeed[] = [
   },
   {
     slug: "demo-smart-eletrotech-tupa",
-    name: "EletroTech Tupã — Eletricista",
+    name: "EletroTech Tupã - Eletricista",
     description: "Eletricista residencial, comercial e industrial atendendo Tupã e cidades vizinhas.",
     rating: 4.9,
     opening_hours: EXTENDED_HOURS,

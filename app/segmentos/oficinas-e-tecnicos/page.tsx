@@ -13,7 +13,7 @@ import {
 const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Sistema para Oficina Mecânica e Auto Center — Dudit",
+    name: "Sistema para Oficina Mecânica e Auto Center - Dudit",
     operatingSystem: "Web, Android, iOS",
     applicationCategory: "BusinessApplication",
     offers: {

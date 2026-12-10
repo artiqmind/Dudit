@@ -418,7 +418,7 @@ async function computeDrePeriod(
 
   // 1.2 Pedidos Online: Receita Bruta nominal (original_price x qty, excluindo brindes)
   // Descontos = item_discount_amount + manual_discount_amount + discount_amount (cupom) + payment_method_discount_amount
-  // CMV = unit_cost x qty (inclui brindes, receita 0) — calculado no mesmo loop
+  // CMV = unit_cost x qty (inclui brindes, receita 0) - calculado no mesmo loop
   let orderCount = 0
   let orderDiscounts = 0
   let orderFees = 0
@@ -494,7 +494,7 @@ async function computeDrePeriod(
 
     // CMV dos itens deste pedido (mesmo regime/reconhecimento).
     // Pedido de cobrança do ciclo de assinatura (`recurring_execution_id`) é apenas
-    // registro financeiro — o estoque/CMV sai no pedido de entrega por créditos.
+    // registro financeiro - o estoque/CMV sai no pedido de entrega por créditos.
     if (!isSubCycleBilling) {
       for (const item of (o.order_items as any[]) || []) {
         const qty = Number(item.quantity || 0)
@@ -662,7 +662,7 @@ async function computeDrePeriod(
     }
   }
 
-  // 3.2 CMV de itens vendidos online — já calculado no loop de receita (mesmo regime/reconhecimento)
+  // 3.2 CMV de itens vendidos online - já calculado no loop de receita (mesmo regime/reconhecimento)
   // Estorna o CMV dos itens devolvidos que retornaram fisicamente ao estoque.
   cogsProducts = Math.max(0, cogsProducts + orderCogsProducts - returnedCogsProducts)
   cogsServices = Math.max(0, cogsServices + orderCogsServices - returnedCogsServices)

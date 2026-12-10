@@ -87,7 +87,7 @@ export async function getBlingStatusAction(): Promise<{
 }
 
 /**
- * Salva Client ID e Client Secret de um Aplicativo Privado do Bling (opcional — para testes ou conta própria antes da homologação pública)
+ * Salva Client ID e Client Secret de um Aplicativo Privado do Bling (opcional - para testes ou conta própria antes da homologação pública)
  */
 export async function saveBlingCredentialsAction(payload: {
   clientId: string

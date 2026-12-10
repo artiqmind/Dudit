@@ -386,7 +386,7 @@ export async function generateInvoiceForPurchase(
 /**
  * Refresh the frozen invoice snapshot of a purchase after its payment changes.
  *
- * Keeps the invoice number, verification hash and emission timestamp — only the
+ * Keeps the invoice number, verification hash and emission timestamp - only the
  * mutable fields (status, paid_at, method, amounts, period) are rebuilt, so the
  * printed invoice always agrees with the purchase list/details.
  */

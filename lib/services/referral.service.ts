@@ -420,7 +420,7 @@ export async function updateReferralPixKey(
  * Vincula um novo parceiro ao indicador dono do código informado.
  * Inclui travas anti-fraude: auto-indicação, indicação circular, mesmo usuário já indicado,
  * sobreposição de CPF/CNPJ/e-mail e janela máxima de 7 dias para fallback.
- * Nunca lança erro fatal — falha silenciosa se código inválido ou bloqueado.
+ * Nunca lança erro fatal - falha silenciosa se código inválido ou bloqueado.
  */
 export async function attachReferralToNewPartner(input: {
   referredPartnerId: string

@@ -205,7 +205,7 @@ export default function HomePage() {
                 dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(homeJsonLd) }}
             />
             <h1 className="sr-only">
-                Dudit — Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil
+                Dudit - Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil
             </h1>
             <Suspense fallback={<HomePageInitialSkeleton />}>
                 <HomePageContent />

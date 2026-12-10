@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, Fragment, useEffect, useCallback } from "react"
+import { useState, useRef, Fragment, useEffect, useCallback, startTransition } from "react"
 import { useSupabase } from "@/providers/supabase-provider"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -642,16 +642,31 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         const itemToRemove = Object.values(itemsByPartner)
             .flatMap((partner: any) => partner.items || [])
             .find((item: any) => item.id === cartItemId)
+        const removedItemName = itemToRemove ? getItemName(itemToRemove) : null
         isActionInProgress.current = true
         setLoading(cartItemId)
         try {
             const token = await getCsrfToken()
             const result = await removeFromCartAction(cartItemId, token)
-            if (!result?.error) {
-                setCartCount(prev => Math.max(0, prev - Number(itemToRemove?.quantity || 0)))
+            if (result?.error) {
+                notifyError("Erro ao remover item", result.error)
+                return
             }
+            setCartCount(prev => Math.max(0, prev - Number(itemToRemove?.quantity || 0)))
             invalidateCartCache()
-            // Removed router.refresh() - item removal is handled by server action revalidation
+            notifySuccess(
+                "Item removido",
+                removedItemName
+                    ? `"${removedItemName}" foi removido da sua sacola.`
+                    : "O item foi removido da sua sacola."
+            )
+            // Revalida os dados do servidor para o item desaparecer na hora, sem
+            // precisar recarregar a página manualmente.
+            startTransition(() => {
+                router.refresh()
+            })
+        } catch {
+            notifyError("Erro ao remover item", "Não foi possível remover o item. Tente novamente.")
         } finally {
             setLoading(null)
             isActionInProgress.current = false
@@ -1518,7 +1533,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                             return `${itemBuyXPromo.label} • ${freeUnits} unidade(s) grátis (-${formatCurrency(freeUnits * unitP)})`;
                                                                                         }
                                                                                         const needed = itemBuyXPromo.buyQuantity - (itemQty % itemBuyXPromo.buyQuantity);
-                                                                                        return `Promoção ${itemBuyXPromo.label} — adicione mais ${needed} unidade(s) para ganhar ${itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity} grátis`;
+                                                                                        return `Promoção ${itemBuyXPromo.label} - adicione mais ${needed} unidade(s) para ganhar ${itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity} grátis`;
                                                                                     })()
                                                                                     : null;
                                                                                 return (
@@ -1748,7 +1763,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                             return `${itemBuyXPromo.label} • ${freeUnits} unidade(s) grátis (-${formatCurrency(freeUnits * unitP)})`;
                                                                                         }
                                                                                         const needed = itemBuyXPromo.buyQuantity - (itemQty % itemBuyXPromo.buyQuantity);
-                                                                                        return `Promoção ${itemBuyXPromo.label} — adicione mais ${needed} unidade(s) para ganhar ${itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity} grátis`;
+                                                                                        return `Promoção ${itemBuyXPromo.label} - adicione mais ${needed} unidade(s) para ganhar ${itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity} grátis`;
                                                                                     })()
                                                                                     : null;
                                                                                 return (

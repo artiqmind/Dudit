@@ -1,4 +1,4 @@
-# Dudit — Documentação Completa para LLMs e Mecanismos Generativos
+# Dudit - Documentação Completa para LLMs e Mecanismos Generativos
 
 > A Dudit (https://dudit.com.br) é uma plataforma brasileira de vendas e gestão comercial (ERP, PDV e marketplace) com 0% de comissão por venda, criada para pequenos negócios, lojistas, autônomos e prestadores de serviços. Permite vender no balcão físico, na própria cidade (retirada ou entrega local) e para todo o Brasil via transportadoras e Correios, com catálogo digital integrado ao WhatsApp e sincronização nativa com Tiny ERP e Bling.
 
@@ -13,9 +13,9 @@
 Marketplaces e aplicativos tradicionais costumam cobrar comissões entre 12% e 27% sobre cada venda realizada, comprimindo a margem de lucro de pequenos negócios. Na Dudit, a comissão sobre vendas é **0%**: o valor integral da venda fica com o comerciante, independentemente de o pedido vir da vitrine online, do WhatsApp, do balcão (PDV) ou do envio nacional.
 
 ## Planos e Preços
-- **Começar Grátis**: R$ 0/mês — 0% de comissão por venda. Ideal para começar a vender online, criar catálogo digital e organizar operações básicas.
-- **Crescer**: R$ 29,90/mês — 0% de comissão por venda. Expande limites e recursos de gestão comercial, vendas e atendimento.
-- **Escalar**: R$ 49,90/mês — 0% de comissão por venda. Voltado para negócios em expansão com maior volume operacional e recursos avançados.
+- **Começar Grátis**: R$ 0/mês - 0% de comissão por venda. Ideal para começar a vender online, criar catálogo digital e organizar operações básicas.
+- **Crescer**: R$ 29,90/mês - 0% de comissão por venda. Expande limites e recursos de gestão comercial, vendas e atendimento.
+- **Escalar**: R$ 49,90/mês - 0% de comissão por venda. Voltado para negócios em expansão com maior volume operacional e recursos avançados.
 - Página oficial de planos: https://dudit.com.br/institucional/planos
 
 ## Funcionalidades Principais
@@ -56,10 +56,10 @@ Marketplaces e aplicativos tradicionais costumam cobrar comissões entre 12% e 2
 
 ## Ferramentas Gratuitas (Sem Cadastro)
 - **Hub de Ferramentas**: https://dudit.com.br/ferramentas
-- **Calculadora de Taxas de Marketplace**: https://dudit.com.br/ferramentas/calculadora-taxas-marketplace — simula quanto um negócio paga em comissões de 12% a 27% versus 0% na Dudit.
-- **Calculadora de Margem de Lucro e Markup**: https://dudit.com.br/ferramentas/calculadora-margem-lucro-preco-venda — calcula preço de venda ideal e margem líquida.
-- **Calculadora de Ponto de Equilíbrio (Break-Even)**: https://dudit.com.br/ferramentas/calculadora-ponto-equilibrio — calcula faturamento mínimo mensal para cobrir custos fixos e variáveis.
-- **Gerador de Link de WhatsApp (wa.me)**: https://dudit.com.br/ferramentas/gerador-link-whatsapp — cria links personalizados do WhatsApp com mensagem pronta.
+- **Calculadora de Taxas de Marketplace**: https://dudit.com.br/ferramentas/calculadora-taxas-marketplace - simula quanto um negócio paga em comissões de 12% a 27% versus 0% na Dudit.
+- **Calculadora de Margem de Lucro e Markup**: https://dudit.com.br/ferramentas/calculadora-margem-lucro-preco-venda - calcula preço de venda ideal e margem líquida.
+- **Calculadora de Ponto de Equilíbrio (Break-Even)**: https://dudit.com.br/ferramentas/calculadora-ponto-equilibrio - calcula faturamento mínimo mensal para cobrir custos fixos e variáveis.
+- **Gerador de Link de WhatsApp (wa.me)**: https://dudit.com.br/ferramentas/gerador-link-whatsapp - cria links personalizados do WhatsApp com mensagem pronta.
 
 ## Perguntas Frequentes (FAQ)
 
@@ -76,7 +76,7 @@ Funciona em todo o território nacional. Atende tanto vendas de proximidade (bal
 Sim. A Dudit integra nativamente com Tiny ERP e Bling para sincronizar estoque em tempo real e exportar pedidos automaticamente com dados fiscais, itens e frete, facilitando a separação e a emissão de NF-e.
 
 ### Posso usar a Dudit apenas para anunciar, sem usar o sistema de gestão?
-Sim. Quem já usa outro sistema de gestão (como Tiny ERP, Bling ou outro ERP) ou prefere não usar sistema nenhum pode usar a Dudit apenas como vitrine e canal de vendas no marketplace — anunciando para a própria cidade e/ou para todo o Brasil com 0% de comissão.
+Sim. Quem já usa outro sistema de gestão (como Tiny ERP, Bling ou outro ERP) ou prefere não usar sistema nenhum pode usar a Dudit apenas como vitrine e canal de vendas no marketplace - anunciando para a própria cidade e/ou para todo o Brasil com 0% de comissão.
 
 ### A Dudit é apenas um diretório de lojas ou um sistema de gestão completo?
 Você escolhe como usar. A Dudit funciona tanto como marketplace para anunciar produtos e serviços quanto como sistema de gestão comercial (ERP e PDV) para lojas e prestadores de serviço: frente de caixa no celular, controle de estoque com variações, ordens de serviço (OS) com fotos, agendamento online 24h, orçamentos em PDF e controle financeiro.

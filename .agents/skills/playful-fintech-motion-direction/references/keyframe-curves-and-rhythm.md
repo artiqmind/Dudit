@@ -48,7 +48,7 @@ Medição de autocorrelação por quadrante (`MAD` médio sobre toda a sobreposi
 
 ## 3. Decupagem Canônica de 1 Loop Completo por Quadrante
 
-### TL — Perps & Hyperliquid `HYPE` (`163f` = `5,433 s`)
+### TL - Perps & Hyperliquid `HYPE` (`163f` = `5,433 s`)
 | Janela (Relativa) | Duração | Ação & Curva |
 | :--- | :--- | :--- |
 | `01–02` | `2f` | Respiro em gradiente periwinkle limpo (`#516BF4 → #A9B7F7`). |
@@ -60,7 +60,7 @@ Medição de autocorrelação por quadrante (`MAD` médio sobre toda a sobreposi
 | `99–122` | `24f` | **Varredura 3D do iPhone** (`~35–38°` CCW): entra rápido pelo canto inferior direito (`v_peak = 2.99 diag/s`), oclui `now on fomo` da direita para a esquerda e freia em **Expo-Out**. |
 | `123–163` | `41f` | **Cruzeiro contínuo (`v_cruise = 0.12 diag/s`)**: aparelho flutua suavemente enquanto o preço `HYPE` sobe **a cada quadro** (`+$0.030/f`, ex.: `$68.513 → $70.204+`) até sair pelo topo-esquerdo (`163`) e cortar limpo para o respiro (`01`). |
 
-### TR — Leaderboard & Recompensas (`108f` = `3,600 s`)
+### TR - Leaderboard & Recompensas (`108f` = `3,600 s`)
 | Janela (Relativa) | Duração | Ação & Curva |
 | :--- | :--- | :--- |
 | `01–18` | `18f` | Tabela branca entra inclinada em 3D (`~70° → 0°` X-pitch) enquanto linhas de fundo rolam com **motion blur vertical intenso** atrás do card flutuante nítido `0x19... (You)` (Rank `#33 → #21 → #13`). |
@@ -73,7 +73,7 @@ Medição de autocorrelação por quadrante (`MAD` médio sobre toda a sobreposi
 | `88–90` | `3f` | Empilhamento stepped: `TOP 50 TRADERS` (`1f`, redimensiona para 1 linha) → quebra 2 linhas + `GET` (`2f`). |
 | `91–108` | `18f` | `REWARDED` entra com micro-impacto vertical (`+4–6px` em `91`, alinha em `92`) → hold (`17f`) com troféu halftone derivando atrás; corta seco para `01`. |
 
-### BL — BNB Full Speed Monolith (`82f` = `2,733 s`)
+### BL - BNB Full Speed Monolith (`82f` = `2,733 s`)
 | Janela (Relativa) | Duração | Ação & Curva |
 | :--- | :--- | :--- |
 | `01–04` | `4f` | **Pop Relâmpago (Onomatopeia de Velocidade)**: `Trade BNB` (`1f`) → `at` (`1f`) → `full` (`2f`) sobre `#000000` puro. |
@@ -81,7 +81,7 @@ Medição de autocorrelação por quadrante (`MAD` médio sobre toda a sobreposi
 | `40–52` | `13f` | **Pop Cadenciado (`3.25×` mais lento)**: `Built` (`3f`) → `to` (`3f`) → `set` (`4f`) → `the` (`3f`) enquanto o monólito cruza o platô central exibindo reflexos especulares nos chanfros. |
 | `53–82` | `30f` | `pace` completa `Built to set the pace` (`53`); monólito pivota mostrando a face especular (`60–68`) e dispara em **Whip-Out Ease-In** (`vx = 0.47 w/s`, `cubic-bezier(0.76, 0.24, 1.00, 0.85)`, `RMSE=0.0079`) saindo limpo à direita em `82`. |
 
-### BR — `fomo` Coin Entries & Exits (`111f` = `3,700 s`)
+### BR - `fomo` Coin Entries & Exits (`111f` = `3,700 s`)
 | Janela (Relativa) | Duração | Ação & Curva |
 | :--- | :--- | :--- |
 | `01–21` | `21f` | `spread` (`1f`) → `your` entra deslocado para baixo (`+12px`) e sobe/acomoda (`4f`) → hold `spread your` (`16f`). |

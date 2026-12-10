@@ -9,7 +9,7 @@ import { normalizeForMatch } from "@/lib/moderation/text-normalization"
  * cobre slurs pesados e alguns palavrões, então reviews comuns passavam.
  *
  * Escopo: esta lista roda APENAS em comentários de review (`textType: "review"`).
- * Produtos, serviços e lojas continuam usando somente a lista global — assim
+ * Produtos, serviços e lojas continuam usando somente a lista global - assim
  * nomes legítimos como "Saco de lixo 100L" não são bloqueados.
  *
  * Critério do que entra aqui:

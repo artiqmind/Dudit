@@ -12,7 +12,7 @@ import {
 const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Sistema para Confeitaria, Doceria e Alimentação — Dudit",
+    name: "Sistema para Confeitaria, Doceria e Alimentação - Dudit",
     operatingSystem: "Web, Android, iOS",
     applicationCategory: "BusinessApplication",
     offers: {

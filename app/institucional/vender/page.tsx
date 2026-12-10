@@ -20,7 +20,7 @@ const pains = [
     {
         title: "Você vende, e a comissão não leva seu lucro",
         description:
-            "Nos marketplaces grandes, taxa fixa e percentual apertam sua margem ou te obrigam a subir o preço. Na Dudit é 0% de comissão — o valor do produto fica inteiro com você.",
+            "Nos marketplaces grandes, taxa fixa e percentual apertam sua margem ou te obrigam a subir o preço. Na Dudit é 0% de comissão - o valor do produto fica inteiro com você.",
         icon: MoneyBagIcon,
     },
     {
@@ -32,7 +32,7 @@ const pains = [
     {
         title: "Já usa outro sistema? Continua nele",
         description:
-            "Não precisa trocar de ERP nem mudar sua rotina. Use a Dudit apenas como vitrine pra atrair vendas — e se usa Tiny ou Bling, ainda dá pra conectar.",
+            "Não precisa trocar de ERP nem mudar sua rotina. Use a Dudit apenas como vitrine pra atrair vendas - e se usa Tiny ou Bling, ainda dá pra conectar.",
         icon: StoreManagementIcon,
     },
     {
@@ -120,7 +120,7 @@ export default function InstitucionalVenderPage() {
                             </h1>
 
                             <p className="mb-8 max-w-xl text-lg leading-relaxed text-brand-inactive-text">
-                                A Dudit é um marketplace local e nacional — pra vender com retirada, delivery na sua cidade ou envio pelos Correios e transportadoras pro Brasil todo, com 0% de comissão. Já tem sistema (ou nem quer usar um)? Sem problema, use só pra anunciar.
+                                A Dudit é um marketplace local e nacional - pra vender com retirada, delivery na sua cidade ou envio pelos Correios e transportadoras pro Brasil todo, com 0% de comissão. Já tem sistema (ou nem quer usar um)? Sem problema, use só pra anunciar.
                             </p>
 
                             <div className="mb-4 flex flex-wrap gap-3">
@@ -241,7 +241,7 @@ export default function InstitucionalVenderPage() {
                                 Sua vitrine trabalhando em três frentes
                             </h2>
                             <p className="mb-6 text-lg leading-relaxed text-brand-inactive-text">
-                                Você cadastra seus produtos ou serviços uma vez só — e o cliente compra direto na vitrine ou te chama no WhatsApp sem intermediários.
+                                Você cadastra seus produtos ou serviços uma vez só - e o cliente compra direto na vitrine ou te chama no WhatsApp sem intermediários.
                             </p>
 
                             <div className="space-y-0">

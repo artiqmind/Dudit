@@ -24,7 +24,7 @@ export function ReferralHomeBanner() {
                     setData(res.data)
                 }
             })
-            .catch(() => {})
+            .catch(() => { })
             .finally(() => {
                 if (active) setLoading(false)
             })
@@ -96,7 +96,7 @@ export function ReferralHomeBanner() {
                         <div className="h-6 w-28 mx-auto mt-1 rounded bg-brand-gray dark:bg-dark-border/50 animate-pulse" />
                     ) : (
                         <span className="block text-base sm:text-lg font-bold tracking-wider font-mono text-brand-dark dark:text-dark-heading mt-0.5 truncate">
-                            {data?.referralCode || "—"}
+                            {data?.referralCode || "-"}
                         </span>
                     )}
                 </div>
@@ -149,7 +149,7 @@ export function ReferralHomeBanner() {
                                 </Badge>
                             ) : (
                                 <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-brand-gray dark:bg-dark-border/50 text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
-                                    —
+                                    -
                                 </span>
                             )
                         )}

@@ -5,7 +5,7 @@ import path from "path"
 /**
  * Whitelist de assets estáticos servidos por este endpoint.
  *
- * Os arquivos vivem em `public/images/` e são lidos do filesystem local — sem
+ * Os arquivos vivem em `public/images/` e são lidos do filesystem local - sem
  * depender do CDN antigo. O whitelist evita transformar a rota em proxy aberto.
  */
 const MASCOTS: Record<string, string> = {

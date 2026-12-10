@@ -427,7 +427,7 @@ export function CheckoutPageClient() {
 
     // ── Gate do plano ────────────────────────────────────────────────────────
     // `mercadoPagoEnabled` é a feature paga do plano. Sem ela o checkout só
-    // oferece os métodos manuais da loja ("a combinar", PIX, dinheiro) — o
+    // oferece os métodos manuais da loja ("a combinar", PIX, dinheiro) - o
     // comprador nunca deve ver a opção do Mercado Pago.
     const checkoutCapabilities = checkoutContext?.capabilities
     const mercadoPagoEnabled = checkoutCapabilities?.mercadoPagoEnabled ?? false
@@ -3656,7 +3656,7 @@ export function CheckoutPageClient() {
     }
 
     // Cota mensal de pedidos do plano esgotada: o pedido não pode ser criado
-    // pela Dudit. Nem mostramos o formulário — o comprador continua o
+    // pela Dudit. Nem mostramos o formulário - o comprador continua o
     // atendimento pelo WhatsApp da loja, com o resumo do pedido na mensagem.
     if (checkoutContext && !contextLoading && checkoutCapabilities?.ordersLimitReached) {
         const limitReason = "A loja está atendendo os pedidos pelo WhatsApp no momento."
@@ -3763,7 +3763,7 @@ export function CheckoutPageClient() {
                                 <InfoCard
                                     color="yellow"
                                     title="Atendimento pelo WhatsApp"
-                                    message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor — os detalhes da entrega e do pagamento serão enviados na mensagem."
+                                    message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor - os detalhes da entrega e do pagamento serão enviados na mensagem."
                                 />
                             )}
                             {contextLoading && (
@@ -4228,7 +4228,7 @@ export function CheckoutPageClient() {
                                     <InfoCard
                                         color="yellow"
                                         title="Atendimento pelo WhatsApp"
-                                        message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor — os detalhes da entrega e do pagamento serão enviados na mensagem."
+                                        message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor - os detalhes da entrega e do pagamento serão enviados na mensagem."
                                     />
                                 )}
                                 {contextLoading ? (

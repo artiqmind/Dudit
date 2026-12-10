@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1700_batching_and_experiments.sql
--- Descrição (Fase 3b — Batching, experimentos A/B e métricas de saúde):
+-- Descrição (Fase 3b - Batching, experimentos A/B e métricas de saúde):
 --   1. Cria public.find_batch_candidate(p_assignment_id) verificando
 --      detour <= batch_max_detour_min, +15% de rota, active_count < capacity
 --      e mesma loja ou lojas a <= 1,5 km.

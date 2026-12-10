@@ -92,25 +92,25 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
     const promise = existingPromise
       ? existingPromise
       : (() => {
-          const p = getStorePoliciesModalDataAction(partnerId)
-            .then((res) => {
-              if (res.success && res.data?.policy) {
-                const entry: CachedModalData = {
-                  policy: res.data.policy,
-                  trustMetrics: res.data.trustMetrics || null,
-                  expiresAt: Date.now() + MODAL_CACHE_TTL_MS,
-                }
-                modalCache.set(partnerId, entry)
-                return entry
+        const p = getStorePoliciesModalDataAction(partnerId)
+          .then((res) => {
+            if (res.success && res.data?.policy) {
+              const entry: CachedModalData = {
+                policy: res.data.policy,
+                trustMetrics: res.data.trustMetrics || null,
+                expiresAt: Date.now() + MODAL_CACHE_TTL_MS,
               }
-              return null
-            })
-            .finally(() => {
-              inFlightRequests.delete(partnerId)
-            })
-          inFlightRequests.set(partnerId, p)
-          return p
-        })()
+              modalCache.set(partnerId, entry)
+              return entry
+            }
+            return null
+          })
+          .finally(() => {
+            inFlightRequests.delete(partnerId)
+          })
+        inFlightRequests.set(partnerId, p)
+        return p
+      })()
 
     promise
       .then((entry) => {
@@ -175,7 +175,7 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
 
               <TabsContent value="regras" className="mt-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <InfoItem label="Arrependimento (online — CDC)" value="7 dias" />
+                  <InfoItem label="Arrependimento (online - CDC)" value="7 dias" />
                   <InfoItem label="Prazo de resposta (SLA)" value={PLATFORM_RETURN_SLA_LABEL} />
                   <InfoItem label="Trocas (tamanho, cor ou modelo)" value={acceptsExchange ? "Aceita" : "Não aceita"} />
                   <InfoItem

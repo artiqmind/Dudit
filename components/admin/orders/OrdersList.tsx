@@ -388,7 +388,7 @@ export default function OrdersList({ initialData, initialStats }: OrdersListProp
             )
         )
         const store = order.stores || {}
-        const sellerName = store.name || "—"
+        const sellerName = store.name || "-"
         const isSelected = selectedOrders.has(order.id)
         const orderSource = order.order_source || "Manual"
 
@@ -609,7 +609,7 @@ export default function OrdersList({ initialData, initialStats }: OrdersListProp
                                     {paginatedItems.map((order) => {
                                         const paymentMeta = getPaymentStatusMeta(order.situation)
                                         const store = order.stores || {}
-                                        const sellerName = store.name || "—"
+                                        const sellerName = store.name || "-"
                                         const orderSource = order.order_source || "Manual"
                                         return (
                                             <div

@@ -100,4 +100,4 @@ Misturar texturas e shaders cria a assinatura "premium + divertido" sem usar ru�
 2. **Escalabilidade de Ícone (Macro → Micro)**: introduza uma metáfora visual em escala arquitetônica ocupando 100% da tela e colapse-a no frame seguinte para um ícone de `24px` ao lado do nome da feature.
 3. **Protagonismo `(You)`**: em qualquer demo de ranking, feed, carteira ou dashboard, destaque o usuário com rótulo `(You)` em camada Z elevada vencendo perfis fictícios temáticos com personalidade.
 4. **Tempo como Significado**: se a frase fala de velocidade (`at full speed`), revele em `4f` (`133ms`); se fala de controle/ritmo (`to set the pace`), desacelere para `13f` (`433ms`).
-5. **Tela Viva em Movimento**: anime números e gráficos dentro de mockups 3D quadro a quadro em 30 FPS — o olho humano detecta instantaneamente a diferença entre um print estático colado no telefone e um produto vivo.
+5. **Tela Viva em Movimento**: anime números e gráficos dentro de mockups 3D quadro a quadro em 30 FPS - o olho humano detecta instantaneamente a diferença entre um print estático colado no telefone e um produto vivo.

@@ -567,7 +567,7 @@ export async function syncBlingProductsToDudit(params: {
         break
       }
 
-      // Filtra variações filhas soltas (idProdutoPai > 0) — elas são importadas dentro do produto pai
+      // Filtra variações filhas soltas (idProdutoPai > 0) - elas são importadas dentro do produto pai
       const rootItems = items.filter((it) => !it.idProdutoPai || Number(it.idProdutoPai) === 0)
 
       // Busca saldos em lote para produtos simples + detalhes em pipeline concorrente (3 workers)
@@ -951,23 +951,23 @@ export async function syncBlingProductsToDudit(params: {
       await Promise.all([
         fiscalBatch.length > 0
           ? supabase
-              .from("product_fiscal_profiles")
-              .upsert(fiscalBatch, { onConflict: "product_id" })
-              .then(() => undefined, () => undefined)
+            .from("product_fiscal_profiles")
+            .upsert(fiscalBatch, { onConflict: "product_id" })
+            .then(() => undefined, () => undefined)
           : Promise.resolve(),
         logisticsBatch.length > 0
           ? supabase
-              .from("product_logistics")
-              .upsert(logisticsBatch, { onConflict: "product_id" })
-              .then(() => undefined, () => undefined)
+            .from("product_logistics")
+            .upsert(logisticsBatch, { onConflict: "product_id" })
+            .then(() => undefined, () => undefined)
           : Promise.resolve(),
         strayIdsToArchive.size > 0
           ? supabase
-              .from("products")
-              .update({ deleted_at: now, status: "inativo" })
-              .eq("partner_id", partnerId)
-              .in("id", Array.from(strayIdsToArchive))
-              .then(() => undefined, () => undefined)
+            .from("products")
+            .update({ deleted_at: now, status: "inativo" })
+            .eq("partner_id", partnerId)
+            .in("id", Array.from(strayIdsToArchive))
+            .then(() => undefined, () => undefined)
           : Promise.resolve(),
         (async () => {
           for (let i = 0; i < variantsToInsert.length; i += 100) {

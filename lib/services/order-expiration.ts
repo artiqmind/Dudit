@@ -95,7 +95,7 @@ export async function checkAndExpireDeposit(
     return { expired: false, reason: "not_yet_expired" }
   }
 
-  // ═══ Sinal expired — expire ONLY the deposit ═══
+  // ═══ Sinal expired - expire ONLY the deposit ═══
   const now = new Date().toISOString()
   const depositHistory = Array.isArray(fulfillment.depositCheckoutHistory)
     ? [...fulfillment.depositCheckoutHistory]
@@ -149,7 +149,7 @@ export async function checkAndExpireDeposit(
       payment_method: cleanedBreakdown.length > 0 ? undefined : "Não informado",
       // Clear expiration so a new payment can be created
       payment_expires_at: null,
-      // Keep the order pending — do NOT cancel it
+      // Keep the order pending - do NOT cancel it
       checkout_fulfillment: updatedFulfillment,
       payment_breakdown: cleanedBreakdown.length > 0 ? cleanedBreakdown : undefined,
       updated_at: now,

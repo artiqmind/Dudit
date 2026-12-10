@@ -1,6 +1,6 @@
 # Dudit
 
-> A Dudit (https://dudit.com.br) — "Comprou, Vendeu, Resolveu!" — é uma plataforma brasileira que une marketplace local e nacional (para comprar produtos, contratar e agendar serviços diretamente de lojas e profissionais) com sistema de vendas e gestão comercial (ERP e PDV) de 0% de comissão da plataforma. Permite compras e vendas na própria cidade (retirada ou entrega local) e em todo o Brasil via transportadoras e Correios, com catálogo digital integrado ao WhatsApp e sincronização nativa com Tiny ERP e Bling.
+> A Dudit (https://dudit.com.br) - "Comprou, Vendeu, Resolveu!" - é uma plataforma brasileira que une marketplace local e nacional (para comprar produtos, contratar e agendar serviços diretamente de lojas e profissionais) com sistema de vendas e gestão comercial (ERP e PDV) de 0% de comissão da plataforma. Permite compras e vendas na própria cidade (retirada ou entrega local) e em todo o Brasil via transportadoras e Correios, com catálogo digital integrado ao WhatsApp e sincronização nativa com Tiny ERP e Bling.
 
 - [Documentação estendida para LLMs](https://dudit.com.br/llms-full.txt): Versão completa com detalhes de arquitetura, recursos, segmentos e perguntas frequentes.
 
@@ -10,7 +10,7 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 - **Para Quem Só Quer Anunciar (Vitrine no Marketplace)**: Quem já tem outro sistema (como Tiny ou Bling) ou não quer usar sistema de gestão pode usar a Dudit apenas como vitrine e canal de vendas no marketplace local e nacional, com 0% de comissão.
 - **Vendas Locais (Delivery/Retirada) e Envios Nacionais**: Atende compras e vendas na própria cidade (retirada no balcão, delivery/motoboy e atendimento a domicílio) e envios para todo o Brasil via Correios e transportadoras com cálculo automático de frete, etiquetas e rastreio.
 - **Para Quem Compra (Marketplace Local e Nacional)**: Busque produtos, serviços e lojas na sua cidade ou em todo o Brasil, veja distância, disponibilidade de horários e preços transparentes, e finalize direto pelo checkout integrado ou pelo WhatsApp do vendedor.
-- **Para Quem Quer Sistema de Gestão (Mini-ERP + PDV)**: Para lojas e prestadores de serviço — frente de caixa (PDV) no celular, controle de estoque com grade de variações (cor e tamanho), Ordens de Serviço (OS) com fotos e aprovação digital, Agendamento Online 24h, Orçamentos em PDF, Recibos e Controle Financeiro.
+- **Para Quem Quer Sistema de Gestão (Mini-ERP + PDV)**: Para lojas e prestadores de serviço - frente de caixa (PDV) no celular, controle de estoque com grade de variações (cor e tamanho), Ordens de Serviço (OS) com fotos e aprovação digital, Agendamento Online 24h, Orçamentos em PDF, Recibos e Controle Financeiro.
 - **Integração Nativa com Tiny ERP e Bling**: Sincronização de estoque em tempo real e envio automático de pedidos para emissão de NF-e sem retrabalho manual.
 
 ## Planos e Preços
@@ -30,7 +30,7 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 
 ## Páginas Principais
 
-- [Página Inicial — Comprar na Dudit](https://dudit.com.br): Marketplace para comprar produtos, agendar serviços e descobrir lojas perto de você ou com envio nacional.
+- [Página Inicial - Comprar na Dudit](https://dudit.com.br): Marketplace para comprar produtos, agendar serviços e descobrir lojas perto de você ou com envio nacional.
 - [Explorar Categorias e Estados](https://dudit.com.br/explorar): Hub de categorias de produtos, serviços e estados do Brasil.
 - [Explorar Brasil](https://dudit.com.br/explorar/brasil): Catálogo de produtos, serviços e vitrines disponíveis em todo o país.
 - [Explorar por Cidade (ex.: Franca - SP)](https://dudit.com.br/explorar/franca-sp): Padrão `/explorar/{cidade-uf}`.

@@ -1,4 +1,4 @@
-# Auditoria de performance — Dudit
+# Auditoria de performance - Dudit
 
 **Data:** 29/10/2026  
 **Escopo revisado:** App Router, Marketplace, ERP, Server Actions, rotas API, cache, clientes Supabase/Redis, configuração Next, migrations e índices versionados.

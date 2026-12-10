@@ -49,9 +49,9 @@ const PROVIDER_OPTIONS = [
 ]
 
 function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—"
+  if (!iso) return "-"
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return "—"
+  if (Number.isNaN(d.getTime())) return "-"
   return `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
@@ -177,7 +177,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
         <ShieldAlert className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
         <div className="text-xs md:text-sm text-brand-dark dark:text-dark-body space-y-1">
           <p className="font-semibold text-brand-dark dark:text-dark-heading">
-            Cofre de Compliance & Antifraude (LGPD Art. 16 — Retenção de 5 anos)
+            Cofre de Compliance & Antifraude (LGPD Art. 16 - Retenção de 5 anos)
           </p>
           <p className="opacity-80">
             Exibe identificadores externos (Mercado Pago, SuperFrete, Tiny) preservados mesmo quando o usuário desconecta antes de excluir a conta. Dados pessoais criptografados exigem justificativa + confirmação de senha e geram registro imutável em Auditoria.
@@ -315,8 +315,8 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                                   intg.provider_slug === "mercadopago"
                                     ? "blue"
                                     : intg.provider_slug === "superfrete"
-                                    ? "green"
-                                    : "gray"
+                                      ? "green"
+                                      : "gray"
                                 }
                               >
                                 {PROVIDER_LABELS[intg.provider_slug] || intg.provider_slug}
@@ -339,16 +339,16 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
 
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="text-xs font-mono text-brand-dark dark:text-dark-heading">
-                        {entry.request_ip || "—"}
+                        {entry.request_ip || "-"}
                       </div>
                       <div className="text-[11px] text-brand-inactive-text">
-                        {entry.request_country || "—"}
+                        {entry.request_country || "-"}
                       </div>
                     </td>
 
                     <td className="py-3 px-4 max-w-[220px]">
                       <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
-                        {entry.deletion_reason || "—"}
+                        {entry.deletion_reason || "-"}
                       </p>
                     </td>
 
@@ -403,7 +403,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
       <DefaultModal
         isOpen={Boolean(selected)}
         onClose={closeDetail}
-        title="Detalhes de Compliance — Conta Excluída"
+        title="Detalhes de Compliance - Conta Excluída"
         maxWidth="2xl"
         footer={
           <Button variant="outline" onClick={closeDetail}>
@@ -424,7 +424,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
               <div>
                 <div className="text-[11px] uppercase text-brand-inactive-text">IP / País</div>
                 <div className="font-mono text-xs text-brand-dark dark:text-dark-heading">
-                  {selected.request_ip || "—"} ({selected.request_country || "—"})
+                  {selected.request_ip || "-"} ({selected.request_country || "-"})
                 </div>
               </div>
               <div>
@@ -438,7 +438,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                   Assinatura MP (Plataforma)
                 </div>
                 <div className="font-mono text-xs text-brand-dark dark:text-dark-heading break-all">
-                  {selected.mp_subscription_id || "—"}
+                  {selected.mp_subscription_id || "-"}
                 </div>
               </div>
               <div className="sm:col-span-2">
@@ -452,7 +452,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
               <div className="sm:col-span-2">
                 <div className="text-[11px] uppercase text-brand-inactive-text">User-Agent</div>
                 <div className="text-[11px] font-mono text-brand-inactive-text break-all">
-                  {selected.user_agent || "—"}
+                  {selected.user_agent || "-"}
                 </div>
               </div>
             </div>
@@ -484,8 +484,8 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                                 intg.provider_slug === "mercadopago"
                                   ? "blue"
                                   : intg.provider_slug === "superfrete"
-                                  ? "green"
-                                  : "gray"
+                                    ? "green"
+                                    : "gray"
                               }
                             >
                               {PROVIDER_LABELS[intg.provider_slug] || intg.provider_slug}
@@ -507,7 +507,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                           <div className="flex items-center gap-1.5">
                             <span className="text-brand-inactive-text">Account ID:</span>
                             <span className="font-mono font-semibold text-brand-dark dark:text-dark-heading">
-                              {intg.account_id || "—"}
+                              {intg.account_id || "-"}
                             </span>
                             {intg.account_id && (
                               <button
@@ -528,7 +528,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                           <div>
                             <span className="text-brand-inactive-text">E-mail integração: </span>
                             <span className="font-mono text-brand-dark dark:text-dark-heading">
-                              {revealedMatch?.account_email || intg.account_email_masked || "—"}
+                              {revealedMatch?.account_email || intg.account_email_masked || "-"}
                             </span>
                           </div>
 
@@ -625,15 +625,15 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
               ) : (
                 <>
                   <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                    E-mail mascarado: <strong>{selected.email_masked || "—"}</strong>. Para descriptografar e-mail, nome completo, e-mails de integração e CPF/CNPJ das lojas, informe o motivo e confirme sua senha.
+                    E-mail mascarado: <strong>{selected.email_masked || "-"}</strong>. Para descriptografar e-mail, nome completo, e-mails de integração e CPF/CNPJ das lojas, informe o motivo e confirme sua senha.
                   </p>
 
                   {!selected.has_encrypted_email &&
-                  !selected.has_encrypted_name &&
-                  !selected.integrations.some((i) => i.has_encrypted_email) &&
-                  !selected.stores.some((s) => s.has_encrypted_document) ? (
+                    !selected.has_encrypted_name &&
+                    !selected.integrations.some((i) => i.has_encrypted_email) &&
+                    !selected.stores.some((s) => s.has_encrypted_document) ? (
                     <p className="text-xs text-brand-inactive-text italic">
-                      Este é um registro legado anterior à retenção criptografada — apenas o hash SHA-256 e metadados básicos estão disponíveis.
+                      Este é um registro legado anterior à retenção criptografada - apenas o hash SHA-256 e metadados básicos estão disponíveis.
                     </p>
                   ) : (
                     <div className="space-y-2">

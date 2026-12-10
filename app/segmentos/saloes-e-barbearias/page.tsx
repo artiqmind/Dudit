@@ -14,7 +14,7 @@ import {
 const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Sistema para Salão de Beleza e Barbearia — Dudit",
+    name: "Sistema para Salão de Beleza e Barbearia - Dudit",
     operatingSystem: "Web, Android, iOS",
     applicationCategory: "BusinessApplication",
     offers: {

@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
                     url: "https://dudit.com.br/og-image.png",
                     width: 1200,
                     height: 630,
-                    alt: `${category.label} — Blog do Dino`,
+                    alt: `${category.label} - Blog do Dino`,
                 },
             ],
         },
@@ -73,7 +73,7 @@ export default async function BlogCategoryPage({ params }: Props) {
         "@graph": [
             {
                 "@type": "CollectionPage",
-                name: `${category.label} — Blog do Dino`,
+                name: `${category.label} - Blog do Dino`,
                 description: category.description,
                 url: canonical,
                 inLanguage: "pt-BR",

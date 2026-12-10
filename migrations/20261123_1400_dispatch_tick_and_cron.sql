@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1400_dispatch_tick_and_cron.sql
--- Descrição (Fase 2b — Motor de despacho com escalada board-first + pg_cron):
+-- Descrição (Fase 2b - Motor de despacho com escalada board-first + pg_cron):
 --   1. Cria public.dispatch_score(...) lendo pesos da tabela dispatch_settings.
 --   2. Cria public.dispatch_tick() idempotente com advisory lock, escalada por
 --      tiers, teto econômico de raio (R$/km §4.5), emissão em delivery_offers
@@ -9,7 +9,7 @@
 --      protegido por verificação em pg_extension.
 -- ============================================================================
 
--- 1. Função de score (§4.3 — pesos sempre vindos de dispatch_settings)
+-- 1. Função de score (§4.3 - pesos sempre vindos de dispatch_settings)
 CREATE OR REPLACE FUNCTION public.dispatch_score(
   p_pickup_minutes      numeric,
   p_detour_minutes      numeric DEFAULT 0,

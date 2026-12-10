@@ -37,7 +37,7 @@ const PricingHero = () => {
                </h1>
 
                <p className="text-brand-inactive-text text-lg max-w-2xl mx-auto leading-relaxed">
-                  Use só como vitrine pra anunciar ou com o sistema de gestão completo — o preço é o mesmo. Comece grátis, sem cartão e sem fidelidade.
+                  Use só como vitrine pra anunciar ou com o sistema de gestão completo - o preço é o mesmo. Comece grátis, sem cartão e sem fidelidade.
                </p>
             </motion.div>
          </div>

@@ -1,5 +1,5 @@
 /**
- * Playful Fintech Motion Direction — Tokens de Movimento, Curvas e Paleta
+ * Playful Fintech Motion Direction - Tokens de Movimento, Curvas e Paleta
  * Baseado em análise forense 30.0000 FPS CFR (432 quadros / 14,400 s).
  * Compatível com Framer Motion, CSS, GSAP e Remotion.
  */
@@ -85,9 +85,9 @@ export const SPRING_PRESETS = {
 
 /** Cadências de tipografia em degraus (Hold Keyframes / 0f crossfade) em quadros @30fps. */
 export const STEPPED_COPY_CADENCE = {
-  /** "Trade BNB / at / full / speed" — 4f totais (onomatopeia de alta velocidade) */
+  /** "Trade BNB / at / full / speed" - 4f totais (onomatopeia de alta velocidade) */
   hyperSpeedWords: [1, 1, 2] as const,
-  /** "Built / to / set / the / pace" — 13f totais (3.25x mais cadenciado) */
+  /** "Built / to / set / the / pace" - 13f totais (3.25x mais cadenciado) */
   measuredPaceWords: [3, 3, 4, 3] as const,
   /** "TOP 50 (6f) / TRADERS (1f) / GET (2f) / REWARDED (18f)" */
   broadcastCtaStack: [6, 1, 2, 18] as const,

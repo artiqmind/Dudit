@@ -14,7 +14,7 @@
 -- Sincronizar assinatura → billing manualmente (para testes/dev/recuperação)
 -- ============================================================================
 -- Uso básico (mantém o status atual da subscription; sincroniza apenas o ciclo
--- vigente — ciclo, purchase, fatura e pagamento do ciclo, conforme já existe no
+-- vigente - ciclo, purchase, fatura e pagamento do ciclo, conforme já existe no
 -- banco):
 --   SELECT sync_subscription_to_billing('ID_DA_SUBSCRIPTION');
 --
@@ -31,7 +31,7 @@
 -- p_record_payment (padrão: NULL = automático):
 --   NULL   -> grava o pagamento do ciclo SOMENTE para assinaturas sem preapproval
 --             do Mercado Pago (PIX / dinheiro / "a combinar"). Assinaturas MP são
---             liquidadas pelo webhook/reconciliação — o sync não fabrica cobranças.
+--             liquidadas pelo webhook/reconciliação - o sync não fabrica cobranças.
 --   true   -> força o registro do pagamento mesmo com preapproval (testes).
 --   false  -> nunca toca em billing_payments (status-only).
 --   SELECT sync_subscription_to_billing('ID_DA_SUBSCRIPTION', 'past_due', NULL, NULL, true);

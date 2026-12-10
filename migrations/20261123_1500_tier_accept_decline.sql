@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1500_tier_accept_decline.sql
--- Descrição (Fase 2c — Integração de tiers, aceite/recusa com cooldown e bônus):
+-- Descrição (Fase 2c - Integração de tiers, aceite/recusa com cooldown e bônus):
 --   1. Atualiza public.get_available_delivery_offers para:
 --      - excluir ofertas já recusadas pelo entregador,
 --      - retornar offer_id, offer_tier, offer_expires_at, offer_mode,
@@ -794,7 +794,7 @@ $$;
 REVOKE ALL ON FUNCTION public.decline_delivery_offer(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.decline_delivery_offer(uuid, uuid) TO authenticated;
 
--- 4. RPC authorize_delivery_bonus (bônus autorizado manualmente pelo parceiro — §7.4)
+-- 4. RPC authorize_delivery_bonus (bônus autorizado manualmente pelo parceiro - §7.4)
 CREATE OR REPLACE FUNCTION public.authorize_delivery_bonus(
   p_assignment_id uuid,
   p_amount        numeric,

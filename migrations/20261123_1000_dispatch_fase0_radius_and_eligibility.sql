@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1000_dispatch_fase0_radius_and_eligibility.sql
--- Descrição (Fase 0 — Parar de errar):
+-- Descrição (Fase 0 - Parar de errar):
 --   0.1 Substitui raio 20 km hardcoded por delivery_settings.max_delivery_km /
 --       delivery_drivers.max_pickup_km (fallback 20 km) via LEFT JOIN LATERAL.
 --   0.2 Fecha o buraco do fallback por cidade: só vale quando AMBOS os lados

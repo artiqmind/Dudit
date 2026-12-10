@@ -17,7 +17,7 @@ function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim()
 }
 
-const NAME_SEPARATOR = /\s+[-–—]\s+/
+const NAME_SEPARATOR = /\s+[-–-]\s+/
 
 function isAutoRuleDescriptor(value: string): boolean {
   const normalized = normalizeForKey(value)

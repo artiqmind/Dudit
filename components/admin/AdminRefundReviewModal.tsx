@@ -114,11 +114,14 @@ export function AdminRefundReviewModal({ isOpen, onClose, refund, onSuccess }: A
     const [successMessage, setSuccessMessage] = useState<string | null>(null)
     const [previewImage, setPreviewImage] = useState<string | null>(null)
 
+    // Mantido antes do early return para não alterar a ordem dos hooks quando
+    // o modal abre sem um reembolso selecionado.
+    const parsedImages = useMemo(() => normalizeAttachments(refund?.images, "Imagem"), [refund?.images])
+    const parsedDocs = useMemo(() => normalizeAttachments(refund?.documents, "Documento"), [refund?.documents])
+    const imageUrls = useMemo(() => parsedImages.map(img => img.url), [parsedImages])
+
     if (!refund) return null
 
-    const parsedImages = useMemo(() => normalizeAttachments(refund.images, "Imagem"), [refund.images])
-    const parsedDocs = useMemo(() => normalizeAttachments(refund.documents, "Documento"), [refund.documents])
-    const imageUrls = useMemo(() => parsedImages.map(img => img.url), [parsedImages])
     const totalAttachments = parsedImages.length + parsedDocs.length
     const partner = refund.partner || {}
     const stores = partner.stores || []

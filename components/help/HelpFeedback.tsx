@@ -26,7 +26,7 @@ interface HelpFeedbackProps {
 
 /**
  * Widget de feedback do artigo. Usado tanto na barra lateral (TOC) quanto
- * inline no final do conteúdo — garantindo que o mobile também consiga avaliar.
+ * inline no final do conteúdo - garantindo que o mobile também consiga avaliar.
  */
 export default function HelpFeedback({ article, variant = "inline", className }: HelpFeedbackProps) {
     const [isModalOpen, setIsModalOpen] = useState(false)

@@ -258,6 +258,7 @@ function resolvePaymentState(params: {
   totalAmount: number;
   paidAmount?: number;
   fallbackPaidAmount?: number;
+  preserveExistingPaidOnPending?: boolean;
 }) {
   const totalAmount = Math.max(Number(params.totalAmount || 0), 0);
   const requestedPaidAmount = clampPaidAmount(
@@ -284,6 +285,11 @@ function resolvePaymentState(params: {
     } else if (paidAmount <= 0.005) {
       situation = "pending";
       paidAmount = 0;
+    }
+  } else if (params.preserveExistingPaidOnPending && paidAmount > 0.005) {
+    if (paidAmount >= totalAmount - 0.005 && totalAmount > 0.005) {
+      situation = "paid";
+      paidAmount = totalAmount;
     }
   } else {
     paidAmount = 0;
@@ -430,6 +436,16 @@ function sanitizePaymentBreakdown(
       entry?.effectiveAmount != null
         ? Math.max(0, Number(entry.effectiveAmount))
         : amt;
+    const normalizedMethod = normalizePaymentMethodLabel(entry?.method);
+    const isStoreCredit =
+      isStoreCreditMethod(entry?.method) ||
+      isStoreCreditMethod(normalizedMethod);
+    const amountReceived =
+      entry?.amountReceived != null
+        ? Math.max(0, Number(entry.amountReceived || 0))
+        : isStoreCredit
+          ? effectiveAmt
+          : 0;
     const adjType = String(entry?.adjustmentType || "")
       .toLowerCase()
       .trim();
@@ -442,9 +458,9 @@ function sanitizePaymentBreakdown(
       ),
     );
     return {
-      method: normalizePaymentMethodLabel(entry?.method),
+      method: normalizedMethod,
       amount: effectiveAmt,
-      amountReceived: Math.max(0, Number(entry?.amountReceived ?? 0)),
+      amountReceived,
       adjustmentType: entry?.adjustmentType || "none",
       adjustmentPercent: Math.max(0, Number(entry?.adjustmentPercent || 0)),
       adjustmentAmount: Math.max(0, Number(entry?.adjustmentAmount || 0)),
@@ -496,6 +512,10 @@ function sanitizePaymentBreakdown(
       cardLastDigits: entry?.cardLastDigits || null,
       cardFirstDigits: entry?.cardFirstDigits || null,
       cardholderName: entry?.cardholderName || null,
+      ...((entry as any)?.label ? { label: String((entry as any).label) } : {}),
+      ...((entry as any)?.return_request_id
+        ? { return_request_id: String((entry as any).return_request_id) }
+        : {}),
     };
   });
 
@@ -795,6 +815,7 @@ function buildOrderChangeLines(currentOrder: any, payload: ERPOrderPayload) {
     totalAmount: payload.totalAmount,
     paidAmount: payload.paidAmount,
     fallbackPaidAmount: Number(currentOrder.paid_amount || 0),
+    preserveExistingPaidOnPending: true,
   });
   const nextSituation = paymentState.situation;
   const nextOrderSource = buildOrderSource(
@@ -4608,6 +4629,7 @@ export async function updateERPOrderAction(
   const payloadPaidAmount = Math.max(0, Number(data.paidAmount || 0));
   const hasReceivedMoney =
     payloadPaidAmount > 0.009 ||
+    Number(currentOrder.paid_amount || 0) > 0.009 ||
     adjustedPaymentBreakdown.some((e) => Number(e.amountReceived || 0) > 0.009);
 
   // Only rescale breakdown to the order total when nothing was actually received yet.
@@ -4742,6 +4764,14 @@ export async function updateERPOrderAction(
     updatePaymentMethodDiscountAmount +
     updatePaymentMethodExtraAmount,
   );
+  if (
+    currentOrder.exchange_return_request_id &&
+    updateServerTotal < Number(currentOrder.paid_amount || 0) - 0.009
+  ) {
+    return {
+      error: `O total do pedido (R$ ${updateServerTotal.toFixed(2)}) não pode ser menor que o crédito de troca aplicado (R$ ${Number(currentOrder.paid_amount || 0).toFixed(2)}).`,
+    };
+  }
   const paymentMethodSummary = buildPaymentMethodSummary(
     adjustedPaymentBreakdown,
     data.paymentMethod,
@@ -4751,6 +4781,7 @@ export async function updateERPOrderAction(
     totalAmount: updateServerTotal,
     paidAmount: data.paidAmount,
     fallbackPaidAmount: Number(currentOrder.paid_amount || 0),
+    preserveExistingPaidOnPending: true,
   });
   const updateServerShipping = updatePricingResult.shipping;
   const updateEffectiveDeliveryPayer =

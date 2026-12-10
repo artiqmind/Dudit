@@ -172,7 +172,7 @@ export async function createMpSubscription(
   if (existing) {
     const existingPrice = Number((existing as any).plan?.price || 0)
     // A free subscription is just the fallback plan: it must not block a new
-    // paid checkout. Only a live paid contract blocks another one — a contract
+    // paid checkout. Only a live paid contract blocks another one - a contract
     // already scheduled to end does not, since the partner is leaving it.
     if (
       ["active", "trialing", "past_due"].includes(existing.status) &&
@@ -249,11 +249,11 @@ export async function createMpSubscription(
         currency_id: "BRL",
         ...(referralTrialDays > 0
           ? {
-              free_trial: {
-                frequency: referralTrialDays,
-                frequency_type: "days",
-              },
-            }
+            free_trial: {
+              frequency: referralTrialDays,
+              frequency_type: "days",
+            },
+          }
           : {}),
       },
       payer_email: payerEmail,
@@ -488,7 +488,7 @@ export async function cancelMpSubscription(
         subscription_id: subscriptionId,
         cancellation_reason: effectiveReason,
       }, effectiveActor)
-    } catch {}
+    } catch { }
 
     return {
       success: true,
@@ -567,7 +567,7 @@ export async function cancelMpSubscription(
       subscription_id: subscriptionId,
       cancellation_reason: effectiveReason,
     }, effectiveActor)
-  } catch {}
+  } catch { }
 
   return { success: true, cancelAtPeriodEnd: false }
 }
@@ -798,7 +798,7 @@ export async function updateMpSubscription(
  */
 export async function getMpSubscriptionStatus(
   mpSubscriptionId: string,
-): Promise<{ status: string; [key: string]: unknown } | null> {
+): Promise<{ status: string;[key: string]: unknown } | null> {
   try {
     const accessToken = await getMpPlatformAccessToken()
 
@@ -827,7 +827,7 @@ export async function getMpSubscriptionStatus(
  * A downgrade keeps the same contract (same preapproval) and only changes the
  * price; Mercado Pago charges `auto_recurring.transaction_amount`, so the next
  * automatic payment already uses the new plan. The preapproval is never
- * recreated — a new one would require the payer to authorize it again.
+ * recreated - a new one would require the payer to authorize it again.
  */
 export async function syncMpPreapprovalForPlan(
   mpSubscriptionId: string,
@@ -921,7 +921,7 @@ async function clearScheduledPlanChange(
  *
  * Only the latest attempt should be visible as pending. When the partner starts
  * a new checkout, older attempts are cancelled together with their open
- * purchases/invoices — the paid subscription is never touched.
+ * purchases/invoices - the paid subscription is never touched.
  */
 export async function cancelPendingPlanChangeAttempts(partnerId: string): Promise<void> {
   const admin = getAdminClient()

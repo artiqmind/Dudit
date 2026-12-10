@@ -45,7 +45,7 @@ function useTimelineDangerState(
  *
  * - Desktop (≥lg): single card with optional `header` + horizontal progress timeline.
  * - Mobile/Tablet (<lg): compact `ListItem` (circle + current status/date). The
- *   `header` is NOT shown on the page — it is rendered inside the `BottomSheet`
+ *   `header` is NOT shown on the page - it is rendered inside the `BottomSheet`
  *   above the full vertical step list.
  */
 export function StatusStepsTimeline({
@@ -99,11 +99,10 @@ export function StatusStepsTimeline({
                             <div className="relative px-4">
                                 <div className="relative h-1.5 w-full bg-gray-100 dark:bg-dark-border/50 rounded-full flex items-center justify-between">
                                     <div
-                                        className={`absolute left-0 h-full rounded-full transition-all duration-500 ${
-                                            isFailed
+                                        className={`absolute left-0 h-full rounded-full transition-all duration-500 ${isFailed
                                                 ? "bg-brand-red"
                                                 : "bg-brand-dark dark:bg-dark-heading"
-                                        }`}
+                                            }`}
                                         style={{ width: `${progressPct}%` }}
                                     ></div>
 
@@ -117,13 +116,12 @@ export function StatusStepsTimeline({
                                             >
                                                 <div className="absolute bottom-6 whitespace-nowrap flex flex-col items-center">
                                                     <span
-                                                        className={`text-xs font-medium ${
-                                                            step.active
+                                                        className={`text-xs font-medium ${step.active
                                                                 ? isLastFailed || step.danger
                                                                     ? "text-brand-red"
                                                                     : "text-brand-dark dark:text-dark-heading"
                                                                 : "text-gray-400 dark:text-dark-body"
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {step.label}
                                                     </span>
@@ -175,18 +173,16 @@ export function StatusStepsTimeline({
                             onClick={() => setIsSheetOpen(true)}
                             left={
                                 <div
-                                    className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                                        isFailed
+                                    className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isFailed
                                             ? "bg-brand-red/10 text-brand-red"
                                             : "bg-brand-dark/10 dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading"
-                                    }`}
+                                        }`}
                                 >
                                     <div
-                                        className={`w-2.5 h-2.5 rounded-full ${
-                                            isFailed
+                                        className={`w-2.5 h-2.5 rounded-full ${isFailed
                                                 ? "bg-brand-red"
                                                 : "bg-brand-dark dark:bg-dark-heading"
-                                        }`}
+                                            }`}
                                     />
                                 </div>
                             }
@@ -216,34 +212,31 @@ export function StatusStepsTimeline({
                                 className="relative pl-6 pb-6 border-l-2 border-brand-border dark:border-dark-border last:border-l-transparent"
                             >
                                 <div
-                                    className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 z-10 transition-colors duration-300 flex items-center justify-center ${
-                                        step.active
+                                    className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 z-10 transition-colors duration-300 flex items-center justify-center ${step.active
                                             ? isLastFailed || step.danger
                                                 ? "bg-brand-red border-brand-red"
                                                 : "bg-brand-dark dark:bg-dark-heading border-brand-dark dark:border-dark-heading"
                                             : "bg-white dark:bg-dark-surface border-gray-300 dark:border-dark-border"
-                                    }`}
+                                        }`}
                                 >
                                     {step.active && (
                                         <div
-                                            className={`w-1.5 h-1.5 rounded-full ${
-                                                isLastFailed || step.danger
+                                            className={`w-1.5 h-1.5 rounded-full ${isLastFailed || step.danger
                                                     ? "bg-white"
                                                     : "bg-white dark:bg-dark-surface"
-                                            }`}
+                                                }`}
                                         ></div>
                                     )}
                                 </div>
 
                                 <div className="flex flex-col text-left">
                                     <span
-                                        className={`text-sm font-semibold ${
-                                            step.active
+                                        className={`text-sm font-semibold ${step.active
                                                 ? isLastFailed || step.danger
                                                     ? "text-brand-red"
                                                     : "text-brand-dark dark:text-dark-heading"
                                                 : "text-gray-400 dark:text-dark-body"
-                                        }`}
+                                            }`}
                                     >
                                         {step.label}
                                     </span>

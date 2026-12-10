@@ -14,7 +14,7 @@ description: >-
 
 Sistema completo de direção de movimento, ritmo, curvas de keyframes, direção visual, composição e câmera derivado da engenharia reversa quadro a quadro do vídeo de produto `fomo` (`3840x2160`, `30.0000 FPS CFR`, `432` quadros / `14,400 s`).
 
-> **Princípio Central — "Making Product Videos Fun Again"**
+> **Princípio Central - "Making Product Videos Fun Again"**
 > Substitua demonstrações frias de interface por **metáforas físicas literais**, **contraste tátil entre 4 pipelines de renderização** dentro de uma paleta monocromática hiper-disciplinada e **ritmo polirrítmico contínuo em 30 FPS** onde 3D sedoso (`on-1s`) colide com tipografia cinética seca em degraus (`1f–4f`).
 
 ---
@@ -27,10 +27,10 @@ Sistema completo de direção de movimento, ritmo, curvas de keyframes, direçã
    - **Tipografia cinética**: cortes secos (`0f` crossfade) e acúmulos palavra por palavra em degraus (`1f–4f`) com micro-pulo de baseline (`1f–3f`) na entrada de palavras secundárias.
 3. **Polirritmia em Mosaico (Loops Quase-Coprimos)**:
    - Em composições multi-painel (ex.: grid 2×2), dê a cada vinheta uma duração de loop **independente e quase-coprima**, ancorando apenas o painel principal de CTA ao compasso da música:
-     - Painel Narrativa Produto (`TL`): `163f` (`5,433 s`) — número primo.
-     - Painel Prova Social / CTA (`TR`): `108f` (`3,600 s`) — relógio mestre (`4 × 108f = 432f` @ `~133,33 BPM`, subdividido em `43f + 24f + 41f`).
-     - Painel Hardware / Velocidade (`BL`): `82f` (`2,733 s`) — `4f + 35f + 13f + 30f`.
-     - Painel Mascote / Metáfora (`BR`): `111f` (`3,700 s`) — `21f + 42f + 22f + 26f`.
+     - Painel Narrativa Produto (`TL`): `163f` (`5,433 s`) - número primo.
+     - Painel Prova Social / CTA (`TR`): `108f` (`3,600 s`) - relógio mestre (`4 × 108f = 432f` @ `~133,33 BPM`, subdividido em `43f + 24f + 41f`).
+     - Painel Hardware / Velocidade (`BL`): `82f` (`2,733 s`) - `4f + 35f + 13f + 30f`.
+     - Painel Mascote / Metáfora (`BR`): `111f` (`3,700 s`) - `21f + 42f + 22f + 26f`.
    - Resultado: o olhar salta continuamente entre picos visuais dessincronizados sem nunca cair em cortes robóticos simultâneos.
 
 Consulte o detalhamento matemático e a decupagem quadro a quadro completa em [references/keyframe-curves-and-rhythm.md](./references/keyframe-curves-and-rhythm.md).
@@ -77,7 +77,7 @@ Use **uma única família cromática** (Azul Cobalto Elétrico + Periwinkle/Lava
 - **Regra do Tabuleiro sem Bordas (`0px gutter`)**: Em split-screen 2×2, pareie fundos claros na diagonal principal (`TL` + `BR` lavanda) e fundos de alto impacto na diagonal oposta (`TR` cobalto halftone + `BL` preto absoluto). Isso trava a separação visual **sem linhas divisórias**.
 - **Simetria Central + Diagonais de Tensão**: Toda frase/hero repousa no centro óptico com amplo espaço negativo; a energia direcional vem de eixos diagonais (`~35–38°` Dutch roll no iPhone, `~35°` no troféu, deslocamento diagonal no monólito, eixo topo-esquerdo → base-direita nos portais).
 - **Lentes Virtuais & Profundidade**:
-  - Produto/Hardware (`TL`/`BL`): **teleobjetiva limpa (`65–100mm`)** — baixa distorção de perspectiva, zero desfoque de profundidade (DOF) artificial, bordas nítidas em 4K.
+  - Produto/Hardware (`TL`/`BL`): **teleobjetiva limpa (`65–100mm`)** - baixa distorção de perspectiva, zero desfoque de profundidade (DOF) artificial, bordas nítidas em 4K.
   - UI 3D em Ação (`TR`): **perspectiva moderada (`35–50mm`)** com inclinação X (`~70° → 0°` ou `15°` em scroll rápido) + separação real em eixo Z da linha ativa `(You)` projetando-se `~10%` além das bordas da tabela, seguido de **punch-in axial seco (`2,2×`)**.
   - Palco Lúdico (`BR`): **50–65mm quase-ortográfico**, câmera travada; escala do objeto e planos elípticos inclinados comunicam o espaço 3D.
 - **Disciplina de Motion Blur**: **100% seletivo**. Aplique blur direcional forte (`180°–270°`) *apenas* em fundos de alta velocidade (scroll do leaderboard, reentrada rápida do celular) mantendo o sujeito principal (card `(You)`, texto, moeda) cristalino.
@@ -93,7 +93,7 @@ Aplique pelo menos **3 destes 5 dispositivos conceituais** em qualquer vídeo de
 2. **Eco Macro → Micro**: faça elementos gráficos gigantes que varrem a tela (`candlesticks` translúcidos ocluindo `advanced`) colapsarem diretamente no micro-ícone ao lado do título seguinte (`perps tools`).
 3. **Fantasia em Primeira Pessoa (`(You)`)**: coloque o espectador dentro da UI como protagonista destacado em plano Z superior ultrapassando rivais até o `#1`.
 4. **Onomatopeia Tipográfica**: combine a velocidade de aparição das palavras com o significado da frase (`Trade BNB at full speed` dispara em `4f`; `Built to set the pace` marca o passo em `13f`).
-5. **Dados Vivos Dentro de Objetos em Movimento**: jamais cole telas estáticas em mockups 3D — anime o ticker de preço (`+$0,030/quadro`) e o gráfico de velas **quadro a quadro** enquanto o aparelho desliza em 3D.
+5. **Dados Vivos Dentro de Objetos em Movimento**: jamais cole telas estáticas em mockups 3D - anime o ticker de preço (`+$0,030/quadro`) e o gráfico de velas **quadro a quadro** enquanto o aparelho desliza em 3D.
 
 ---
 

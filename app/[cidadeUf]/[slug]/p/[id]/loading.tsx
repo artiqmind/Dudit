@@ -1,5 +1,5 @@
 import { MarketplaceHeader } from "@/components/marketplace/MarketplaceHeader"
-import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
+import { MarketplaceFooterSkeleton } from "@/components/marketplace/MarketplaceFooterSkeleton"
 import { SkeletonLoader } from "@/components/reusable"
 
 function BuyPanelSkeleton() {
@@ -243,7 +243,7 @@ export default function ProductDetailsLoading() {
                 </div>
             </div>
 
-            <MarketplaceFooter />
+            <MarketplaceFooterSkeleton />
         </div>
     )
 }

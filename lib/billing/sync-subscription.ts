@@ -44,7 +44,7 @@ export interface SubscriptionSyncOptions {
   charge?: SubscriptionCharge | null
   /** Cycle of `charge`; defaults to the cycle containing now. */
   chargeCycleStart?: Date | null
-  /** Why the subscription was cancelled — changes the notification wording. */
+  /** Why the subscription was cancelled - changes the notification wording. */
   cancellationReason?: "payment_failure" | "user" | "expired" | null
   /** Set false to suppress partner notifications (migrations/backfills). */
   notify?: boolean
@@ -141,7 +141,7 @@ async function notifyTransition(params: {
  *
  * A plan-change upgrade creates a pending subscription while the current paid
  * one stays active. When Mercado Pago confirms the new plan, the old contract
- * must end — otherwise two preapprovals could keep charging and the partner
+ * must end - otherwise two preapprovals could keep charging and the partner
  * would see two plans. The keep row is never touched.
  */
 export async function supersedeOtherSubscriptions(

@@ -227,7 +227,7 @@ BEGIN
     -- An explicit period_start selects the cycle being synced (e.g. the real
     -- Mercado Pago debit date). Without it, sync the cycle that contains now(),
     -- except for a cancelled subscription: its last (paid) cycle is the one
-    -- that started at current_period_start — never the cycle of today.
+    -- that started at current_period_start - never the cycle of today.
     v_target_local := COALESCE(
         (p_period_start AT TIME ZONE 'America/Sao_Paulo')::date,
         CASE

@@ -40,7 +40,7 @@ export function SupabaseProvider({
             // These values are account-scoped browser state. Clear them ONLY on
             // actual account transitions (logout or switching to a different account)
             // so a new user cannot inherit the previous user's ERP/store selection
-            // or marketplace city — never on same-user session rehydration/reloads.
+            // or marketplace city - never on same-user session rehydration/reloads.
             try {
                 localStorage.removeItem("dudit_city")
                 localStorage.removeItem("cachedStores")

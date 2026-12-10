@@ -152,7 +152,7 @@ export async function notifyShowcaseSlaChanges(params: {
       if (recipients.ownerEmail) {
         const emailResult = await SMTP2GOService.sendEmail({
           to: [{ email: recipients.ownerEmail, name: recipients.ownerName || undefined }],
-          subject: `Pausamos a vitrine da ${storeName} rapidinho — vamos resolver juntos?`,
+          subject: `Pausamos a vitrine da ${storeName} rapidinho - vamos resolver juntos?`,
           html: getShowcaseSlaPausedEmailHtml({
             storeName,
             overdueCount,

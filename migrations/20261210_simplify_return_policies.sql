@@ -2,7 +2,7 @@
 -- Migration: 20261210_simplify_return_policies.sql
 -- Remove campos inúteis/redundantes de partner_return_policies:
 --   - legal_online_regret_days, legal_durable_product_days, legal_non_durable_product_days
---     (prazos fixos por lei no CDC: 7, 90 e 30 dias — não devem ser editados)
+--     (prazos fixos por lei no CDC: 7, 90 e 30 dias - não devem ser editados)
 --   - commercial_notes (redundante com full_policy_text)
 -- Atualiza build_return_policy_snapshot para usar os prazos legais fixos do CDC.
 -- =============================================================================

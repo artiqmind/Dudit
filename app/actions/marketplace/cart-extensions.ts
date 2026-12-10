@@ -388,7 +388,7 @@ export async function prepareProductBuyNowCheckoutAction(input: {
     input.selectedAddons,
   )
   // O `addToCartAction` já aplica o bloqueio de fluxo/cota do plano (fonte
-  // autoritativa) e devolve os campos de fallback do WhatsApp — eles precisam
+  // autoritativa) e devolve os campos de fallback do WhatsApp - eles precisam
   // chegar ao cliente para o "Comprar agora" virar atendimento pelo WhatsApp.
   if (addResult.error) return addResult
 

@@ -24,9 +24,9 @@ const memoryCache = new Map<string, { value: CachedAiIntent; expiresAt: number }
 function hasConfiguredAiKey(): boolean {
   return Boolean(
     process.env.GROQ_API_KEY ||
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-      process.env.OPENROUTER_API_KEY,
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.OPENROUTER_API_KEY,
   )
 }
 
@@ -118,7 +118,7 @@ export interface AiIntentFallbackDeps {
 /**
  * Fallback cirúrgico de IA com cache em 2 níveis (RAM + Upstash Redis 30d).
  * Só executa quando `ruleIntent.needsAiFallback` é true ou `forceOnZeroResults` é true.
- * Nunca lança erro — em caso de falha ou timeout (1.8s), retorna `ruleIntent` intacto.
+ * Nunca lança erro - em caso de falha ou timeout (1.8s), retorna `ruleIntent` intacto.
  */
 export async function resolveAiSearchIntent(
   rawQuery: string,
@@ -170,10 +170,10 @@ export async function resolveAiSearchIntent(
     const rawText = deps?.generate
       ? await deps.generate(prompt)
       : (
-          await pickFastAiProvider().generate(prompt, undefined, {
-            timeout: AI_TIMEOUT_MS,
-          })
-        ).text
+        await pickFastAiProvider().generate(prompt, undefined, {
+          timeout: AI_TIMEOUT_MS,
+        })
+      ).text
 
     const parsed = AiSearchIntentSchema.safeParse(extractJsonObject(rawText))
     if (!parsed.success) return ruleIntent
@@ -182,9 +182,9 @@ export async function resolveAiSearchIntent(
 
     // Salva no Redis em background (best-effort)
     if (deps?.setCache) {
-      await deps.setCache(cacheKey, parsed.data).catch(() => {})
+      await deps.setCache(cacheKey, parsed.data).catch(() => { })
     } else if (isRedisConfigured()) {
-      redis.set(cacheKey, parsed.data, { ex: AI_INTENT_REDIS_TTL_SECONDS }).catch(() => {})
+      redis.set(cacheKey, parsed.data, { ex: AI_INTENT_REDIS_TTL_SECONDS }).catch(() => { })
     }
 
     return mergeAiIntent(ruleIntent, parsed.data, "ai")

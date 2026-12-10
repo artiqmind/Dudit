@@ -58,7 +58,7 @@ async function decorateExploreItems(
         return {
             ...item,
             _sales: item._sales !== undefined ? item._sales : (Number(item.sales_last_30_days ?? 0) || 0),
-        _stock: item._stock !== undefined ? item._stock : (Number(item.stock_available ?? item.stock_quantity ?? 0) || 0),
+            _stock: item._stock !== undefined ? item._stock : (Number(item.stock_available ?? item.stock_quantity ?? 0) || 0),
         }
     })
 
@@ -543,10 +543,10 @@ export const searchMarketplaceDirectFull = cache(async (
 
     const extraStoreTerms =
         hasTextQuery &&
-        isFirstPage &&
-        searchIntent &&
-        searchIntent.relatedTerms.length > 0 &&
-        (type === "tudo" || type === "vitrines")
+            isFirstPage &&
+            searchIntent &&
+            searchIntent.relatedTerms.length > 0 &&
+            (type === "tudo" || type === "vitrines")
             ? searchIntent.relatedTerms.slice(0, 6)
             : undefined
 
@@ -557,19 +557,19 @@ export const searchMarketplaceDirectFull = cache(async (
             return result
         })
         : (limits.radius
-        ? sessionCoordsPromise.then(({ coords }) => _searchMarketplaceCore(effectiveQuery, type, {
-            ...limits,
-            extraStoreTerms,
-            centerCoords: coords
-        }))
-        : _searchMarketplaceCore(effectiveQuery, type, {
-            ...limits,
-            extraStoreTerms,
-            centerCoords: immediateCoords
-        })).then(async (result) => {
-            await traceRequestPhase("search.local", localSearchStartedAt, { resultCount: result.results.length })
-            return result
-        })
+            ? sessionCoordsPromise.then(({ coords }) => _searchMarketplaceCore(effectiveQuery, type, {
+                ...limits,
+                extraStoreTerms,
+                centerCoords: coords
+            }))
+            : _searchMarketplaceCore(effectiveQuery, type, {
+                ...limits,
+                extraStoreTerms,
+                centerCoords: immediateCoords
+            })).then(async (result) => {
+                await traceRequestPhase("search.local", localSearchStartedAt, { resultCount: result.results.length })
+                return result
+            })
 
     const distantSearchStartedAt = performance.now()
     const distantPromise = shouldFetchDistant
@@ -741,7 +741,7 @@ export const searchMarketplaceDirectFull = cache(async (
         const localIds = new Set(localResults.map((r: any) => `${r.itemType}:${r.id}`))
         const distantFiltered = distantRes.results.filter((r: any) => {
             if (localIds.has(`${r.itemType}:${r.id}`)) return false
-            // Em `distantOnly: true`, `localResults` é vazio — excluímos explicitamente
+            // Em `distantOnly: true`, `localResults` é vazio - excluímos explicitamente
             // itens da própria cidade buscada para não repetir resultados locais nem
             // desperdiçar slots dos anéis regional/nacional.
             if (distantOnly && isCity && localScopeCity?.city) {

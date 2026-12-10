@@ -286,7 +286,7 @@ export default function DeliveryDriverPickerSheet({
                                     }
                                     message={
                                         activeRequest.dispatchExhaustedReason === "no_economically_viable_courier"
-                                            ? `A taxa atual cobre até ${activeRequest.economicCapKm ?? "—"} km pelo piso operacional.${activeRequest.suggestedFee
+                                            ? `A taxa atual cobre até ${activeRequest.economicCapKm ?? "-"} km pelo piso operacional.${activeRequest.suggestedFee
                                                 ? ` Sugestão total para alcançar entregadores próximos: ${formatCurrency(activeRequest.suggestedFee)}.`
                                                 : ""
                                             } Você pode autorizar um bônus adicional ou aguardar/usar retirada.`
@@ -377,7 +377,7 @@ export default function DeliveryDriverPickerSheet({
                             )}
                         </div>
 
-                        {/* AUTHORIZE BONUS (Fase 2 — §7.4, sempre manual) */}
+                        {/* AUTHORIZE BONUS (Fase 2 - §7.4, sempre manual) */}
                         {activeRequest.status === "available" && (
                             <div className="rounded-2xl border border-brand-border p-4 dark:border-dark-border space-y-3 bg-white dark:bg-dark-surface">
                                 <span className="text-xs font-bold text-brand-dark dark:text-dark-heading">

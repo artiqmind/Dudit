@@ -1,9 +1,9 @@
-# Despacho de entregadores — diagnóstico e plano (Fase 0 → 3)
+# Despacho de entregadores - diagnóstico e plano (Fase 0 → 3)
 
 > **Status:** Fases 0, 1, 2 e 3 implementadas e aplicadas no banco em 2026-11-23.
 > **Escopo:** rede de entregadores Dudit (`delivery_drivers`, `delivery_assignments`,
 > `get_available_delivery_offers`, portal `/entregadores`).
-> **Decisões travadas (2026-11-23):** **board-first** — quadro aberto em todos os tiers,
+> **Decisões travadas (2026-11-23):** **board-first** - quadro aberto em todos os tiers,
 > com escada de raio; oferta dirigida (`mode='directed'`) fica no schema, desligada, até a
 > densidade justificar (§4.4). **GPS em background** com heartbeat. Decisão em
 > **minutos**, não em metros. Ver §12 para o racional de cada decisão.
@@ -27,7 +27,7 @@ não há ranking e não há escalada. Quando ninguém pega, a oferta simplesment
 
 Plataformas de delivery não decidem por raio. Decidem por **orçamento de tempo**
 combinado com **filtros rígidos de elegibilidade** e **ranking por score**. O raio é
-apenas a projeção desse orçamento no mapa — e a forma geométrica correta é uma
+apenas a projeção desse orçamento no mapa - e a forma geométrica correta é uma
 **isócrona** (alcance pela malha viária), não um círculo.
 
 Este plano substitui o filtro binário por essa cadeia, em quatro fases incrementais,
@@ -41,7 +41,7 @@ visibilidade completa de *por que* um pedido não foi aceito.
 
 ## 2. Como o mercado resolve de verdade
 
-### 2.1 iFood (fonte oficial — é o caso mais próximo do nosso)
+### 2.1 iFood (fonte oficial - é o caso mais próximo do nosso)
 
 Do portal institucional e do portal do entregador:
 
@@ -59,7 +59,7 @@ Do portal institucional e do portal do entregador:
   prioridade) · planejamento · **Score** · proximidade de regiões de alta demanda ·
   necessidade especial do pedido.
 - **Cooldown**: 3 recusas consecutivas → entregador sai da fila por **15 min**.
-- Produto "entrega rápida": **raio de até 3 km** para comida — porque o gargalo é o tempo
+- Produto "entrega rápida": **raio de até 3 km** para comida - porque o gargalo é o tempo
   do alimento, não a distância.
 
 ### 2.2 Uber
@@ -67,12 +67,12 @@ Do portal institucional e do portal do entregador:
 O `DeepETA` (blog de engenharia) define o padrão de ETA:
 
 - `ETA = motor de roteamento` (grafo de vias + tráfego em tempo real) `+ modelo de ML`
-  que prediz o **resíduo** — _"o mapa não é o terreno"_.
+  que prediz o **resíduo** - _"o mapa não é o terreno"_.
 - Features: origem, destino, hora, tráfego e **tipo de viagem** (entrega vs. corrida), com
   viés separado por segmento.
 - Latência de **milissegundos**; features contínuas **bucketizadas**; localização vira
   **embedding geoespacial em múltiplas resoluções**.
-- Loss **Huber assimétrico**: "1 minuto atrasado dói mais que 1 minuto adiantado" —
+- Loss **Huber assimétrico**: "1 minuto atrasado dói mais que 1 minuto adiantado" -
   decisão de produto embutida no modelo.
 
 ### 2.3 DoorDash
@@ -87,12 +87,12 @@ O `DeepETA` (blog de engenharia) define o padrão de ETA:
 ### 2.4 Deliveroo ("FRANK")
 
 Caso público mais antigo e didático: **atribuição dirigida** automática, com redução
-divulgada de ~20% no tempo de entrega — não um quadro de ofertas aberto.
+divulgada de ~20% no tempo de entrega - não um quadro de ofertas aberto.
 
-### 2.5 Rabbit (quick commerce) — o melhor resumo técnico do problema
+### 2.5 Rabbit (quick commerce) - o melhor resumo técnico do problema
 
 1. **"Entregador mais próximo" é uma armadilha.** O mais perto pode estar terminando
-   outra entrega na direção oposta; e o pedido pode não estar pronto — mandar alguém
+   outra entrega na direção oposta; e o pedido pode não estar pronto - mandar alguém
    esperar na loja queima o recurso mais caro do sistema: **tempo do entregador**.
 2. **Distância ≠ tempo.** _"400 m cruzando um cruzamento congestionado pode ser mais
    lento que 1 km em via livre."_ → _"dispatch tem que raciocinar em minutos, não em metros."_
@@ -101,7 +101,7 @@ divulgada de ~20% no tempo de entrega — não um quadro de ofertas aberto.
 4. Objetivos em conflito: **velocidade** × **eficiência (batching)** × **justiça com o
    entregador** × **agora vs. daqui a 5 min** (não mandar o entregador para longe se vem
    uma onda de pedidos naquela região).
-5. **Densidade melhora o despacho** — mais pedidos por loja = mais batching e melhor predição.
+5. **Densidade melhora o despacho** - mais pedidos por loja = mais batching e melhor predição.
 
 ### 2.6 Base acadêmica e números de apoio
 
@@ -214,7 +214,7 @@ score = 0.40 * (1 - min(pickup_minutes, 30)/30)          -- chegar rápido na lo
       + 0.05 * (1 - min(min_since_last_offer, 60)/60)     -- anti-starvation
 ```
 
-### 4.4 Escalada em tiers — **board-first** (decisão de 2026-11-23)
+### 4.4 Escalada em tiers - **board-first** (decisão de 2026-11-23)
 
 A rede tem **poucos entregadores hoje**. Com 2–3 por região, oferta dirigida (convite
 para um único entregador com TTL) é **pior** que quadro aberto: gasta 45 s esperando
@@ -234,14 +234,14 @@ o tier 0, e cada tier apenas **adiciona** candidatos.
 a taxa é fixa no pedido e nem a Dudit nem o vendedor pagam a mais por padrão. O campo
 `bonus` só é preenchido quando o parceiro **autoriza manualmente** (ver §7.5).
 
-**Critério para ligar a oferta dirigida** — `mode='directed'` já existe no schema, basta
+**Critério para ligar a oferta dirigida** - `mode='directed'` já existe no schema, basta
 virar config: quando, por **2 semanas seguidas**, ≥ 80% dos pedidos tiverem **≥ 4
 entregadores elegíveis dentro de 4 km** no momento do despacho. Esse número sai de
-`delivery_dispatch_events` — mais um motivo para a telemetria vir antes da regra.
+`delivery_dispatch_events` - mais um motivo para a telemetria vir antes da regra.
 
 **Densidade baixa muda a prioridade:** o gargalo não é matching, é **oferta de
 entregador**. Nessa fase o ganho real vem de notificar quem está offline, sugerir taxa
-viável e dar ETA honesto ao cliente — não de otimizar score entre 2 candidatos.
+viável e dar ETA honesto ao cliente - não de otimizar score entre 2 candidatos.
 
 ### 4.5 Raio economicamente viável (a armadilha do raio fixo)
 
@@ -267,11 +267,11 @@ Se o piso cortar o raio abaixo do necessário, o sistema **para de expandir** e 
 `no_economically_viable_courier`, mostrando ao parceiro algo acionável:
 
 - "Sem entregador a 6 km. A taxa de R$ 8,00 cobre até 6,7 km (piso R$ 1,20/km)."
-- **Sugestão de taxa:** `ceil(piso × rota_km)` — um número, não um beco sem saída
+- **Sugestão de taxa:** `ceil(piso × rota_km)` - um número, não um beco sem saída
 - alternativas: retirada no balcão ou transportadora
 
 E o card do entregador passa a mostrar **R$/km**, que é o número que ele de fato usa para
-decidir — mais útil que os minutos.
+decidir - mais útil que os minutos.
 
 ### 4.6 Parâmetros iniciais (para calibrar, não são verdade revelada)
 
@@ -288,7 +288,7 @@ decidir — mais útil que os minutos.
 
 ---
 
-## 5. Fase 0 — Parar de errar (estimativa: 2 dias)
+## 5. Fase 0 - Parar de errar (estimativa: 2 dias)
 
 Objetivo: eliminar os três erros que produzem resultado visivelmente errado, **sem
 schema novo relevante**.
@@ -304,11 +304,11 @@ schema novo relevante**.
 | 0.5 | Oferta não morre mais em 15 min | Trocar `da.assigned_at >= now() - interval '15 minutes'` por `da.status = 'available' AND o.delivery_status NOT IN ('sent','delivered','cancelled')` |
 | 0.6 | Preparar veículo/carga | `delivery_drivers`: `capacity_orders smallint DEFAULT 1`, `has_thermal_bag boolean DEFAULT false`, `max_pickup_km numeric`. `orders`: `package_weight_kg numeric`, `package_volume_l numeric` (**nullable**) |
 | 0.7 | Dimensões desconhecidas (§12.3) | `delivery_assignments.dimensions_unknown boolean` calculado no `requestDuditDeliveryAction`; aviso com "preencher agora" ou "continuar mesmo assim" (auditado); badge no card do entregador |
-| 0.8 | **R$/km** no card do entregador | `round(delivery_fee / NULLIF(rota_km,0), 2)` na oferta — o número que ele usa para decidir |
+| 0.8 | **R$/km** no card do entregador | `round(delivery_fee / NULLIF(rota_km,0), 2)` na oferta - o número que ele usa para decidir |
 
 > **Sobre 0.6/0.7:** `products` **já tem** `weight_gross`, `weight_net`, `width`, `height`
 > e `length` (criados em `add_product_fiscal_fields.sql` para o SuperFrete), mas com
-> `DEFAULT 0`. Não é preciso migration nova na tabela de produtos — o volume da linha é
+> `DEFAULT 0`. Não é preciso migration nova na tabela de produtos - o volume da linha é
 > `(width × height × length) / 1000` litros. O problema é **preenchimento**, não schema.
 > Enquanto `weight_gross = 0` em tudo, `vehicle_compatible()` retorna `true` e o veículo
 > apenas ordena, nunca bloqueia.
@@ -325,7 +325,7 @@ schema novo relevante**.
 
 ---
 
-## 6. Fase 1 — Raciocinar em minutos (estimativa: 1 semana)
+## 6. Fase 1 - Raciocinar em minutos (estimativa: 1 semana)
 
 ### 6.1 `migrations/20261123_1100_driver_live_location.sql`
 
@@ -439,7 +439,7 @@ badge de qualidade de posição (`live` / `endereço` / `sem sinal`).
 
 ---
 
-## 7. Fase 2 — Despacho com escalada (board-first) (estimativa: 1–2 semanas)
+## 7. Fase 2 - Despacho com escalada (board-first) (estimativa: 1–2 semanas)
 
 ### 7.1 `migrations/20261123_1300_dispatch_settings_and_offers.sql`
 
@@ -467,7 +467,7 @@ CREATE TABLE IF NOT EXISTS public.dispatch_settings (
 
 > `tier_ladder[].km = null` significa "teto econômico": `min(max_pickup_km, taxa / piso_rs_por_km)`,
 > recalculado por pedido em `dispatch_tick()`. `mode` sai `board` e vira `directed` só
-> quando o critério de densidade do §4.4 for atingido — é troca de config, não de código.
+> quando o critério de densidade do §4.4 for atingido - é troca de config, não de código.
 
 CREATE UNIQUE INDEX IF NOT EXISTS dispatch_settings_partner_default_idx
   ON public.dispatch_settings (partner_id) WHERE store_id IS NULL;
@@ -572,7 +572,7 @@ $cron$;
   1. existe oferta `pending` do driver **e** `expires_at > now()`, **ou**
   2. o assignment está no tier de `mode='board'` (comportamento atual preservado).
 
-  Mantém a checagem `delivery_driver_busy` como *backstop* — mas com o filtro da Fase 0
+  Mantém a checagem `delivery_driver_busy` como *backstop* - mas com o filtro da Fase 0
   ela praticamente não dispara mais. Usar `FOR UPDATE` na linha da oferta.
 - **`decline_delivery_offer(p_offer_id)`**: `status='declined'`, `responded_at = now()`,
   `reject_streak = reject_streak + 1`; quando `reject_streak >= reject_threshold` →
@@ -581,7 +581,7 @@ $cron$;
 
 **UI:** em `components/delivery/AvailableDeliveryDetail.tsx`, a oferta mostra o **tempo
 restante do tier atual** (`fecha em 38 s`) e um botão **Recusar**. Hoje não existe recusa
-— o entregador só ignora, o que torna score e cooldown impossíveis. Quando
+- o entregador só ignora, o que torna score e cooldown impossíveis. Quando
 `mode='directed'` for ligado no futuro (§4.4), o mesmo componente vira convite exclusivo
 com contador; em `mode='board'` (o padrão agora), é o quadro atual com TTL visível.
 
@@ -591,7 +591,7 @@ Como nenhum agente paga a mais por padrão (§4.5), bônus **não** é automáti
 
 - Ação explícita no ERP: `authorize_delivery_bonus(p_assignment_id, p_amount, p_reason)`
 - Grava `delivery_assignments.bonus_amount`, `bonus_authorized_by`, `bonus_reason`
-- Entra em `orders.delivery_breakdown` como **linha própria** — não mexe no `delivery_fee`
+- Entra em `orders.delivery_breakdown` como **linha própria** - não mexe no `delivery_fee`
 - Auditado via `logAuditEvent` (mesmo padrão de `requestDuditDeliveryAction`, em
   `app/actions/erp/delivery-driver-assignments.ts`)
 - Aparece no card do entregador como "bônus R$ X", separado da taxa
@@ -609,15 +609,15 @@ Sem autorização, `bonus = 0` e o ladder **não promete** dinheiro que não exi
 
 ---
 
-## 8. Fase 3 — Inteligência (estimativa: 3–4 semanas)
+## 8. Fase 3 - Inteligência (estimativa: 3–4 semanas)
 
 ### 8.1 `migrations/20261123_1600_ready_time_and_eta_calibration.sql`
 
 - **`store_ready_estimates(store_id, weekday, hour_bucket, size_bucket, avg_ready_min,
-  samples, updated_at)`** — média móvel exponencial alimentada por
+  samples, updated_at)`** - média móvel exponencial alimentada por
   `picked_up_at - accepted_at` reais. Sem isso o ETA é sempre otimista e o entregador
   sempre espera no balcão (o problema nº 1 apontado pela literatura).
-- **`eta_calibration(segment, factor)`** — mediana de `real/previsto` por
+- **`eta_calibration(segment, factor)`** - mediana de `real/previsto` por
   `(loja, zona, hora)`, aplicada sobre `estimate_travel_min()`. Regressão simples antes de
   qualquer ML.
 - `get_available_delivery_offers` passa a **segurar** a oferta até `T-8min` quando
@@ -658,7 +658,7 @@ Sem esse painel a calibração vira achismo.
 | % de pedidos com peso/dimensão completos (§12.3) | ~0% | medido | ≥ 60% |
 | % de pedidos barrados por teto econômico (§4.5) | n/a | medido | < 10% |
 
-**Coletar o baseline na Fase 0**, antes de qualquer mudança de comportamento — senão não
+**Coletar o baseline na Fase 0**, antes de qualquer mudança de comportamento - senão não
 há como provar ganho depois.
 
 ---
@@ -687,13 +687,13 @@ há como provar ganho depois.
 4. Fase 2a (settings + offers) → tabelas criadas, nada muda ainda
 5. Fase 2b (tick + cron)       → liga em modo "board only" (= comportamento atual, mas observável)
 6. Fase 2c (tiers + recusa)    → ativa o ladder 0–4 em `board` + R$/km + decline/cooldown
-                                  (oferta dirigida continua desligada — §4.4)
+                                  (oferta dirigida continua desligada - §4.4)
 7. Fase 3                      → ready_time → calibração → batching → experimentos
 ```
 
 **O passo 5 é o truque central:** o motor novo entra em **modo passivo** antes de mudar
 comportamento. O sistema continua funcionando como hoje, mas `delivery_dispatch_events`
-começa a encher com dados reais — e os tiers são calibrados com medição, não com chute.
+começa a encher com dados reais - e os tiers são calibrados com medição, não com chute.
 
 ### 11.1 Checklist de migrations
 
@@ -718,13 +718,13 @@ começa a encher com dados reais — e os tiers são calibrados com medição, n
 
 **Consequência:** a Fase 2 entra com `mode='board'` em todos os tiers. O que muda em
 relação a hoje é **raio por tempo** (ladder), **filtros rígidos**, **R$/km visível** e
-**telemetria** — não a atribuição. `mode='directed'` fica no schema, desligado, para
+**telemetria** - não a atribuição. `mode='directed'` fica no schema, desligado, para
 quando o critério do §4.4 for atingido.
 
 **Consequência secundária:** com pouca oferta, a prioridade de esforço migra para
 **buscar entregador** (notificação de quem está offline, sugestão de taxa viável, ETA
 honesto ao cliente) e não para otimizar score. Batching da Fase 3 também só rende quando
-houver 2+ pedidos simultâneos na mesma região — medir antes de implementar.
+houver 2+ pedidos simultâneos na mesma região - medir antes de implementar.
 
 ### 12.2 Taxa fixa → **teto de raio derivado do preço**
 
@@ -736,7 +736,7 @@ de ser 20 km constante e passa a ser **`min(store_max_km, taxa / piso_rs_por_km)
 
 Isso é a mudança mais importante das três, porque 20 km com taxa fixa é pior que não
 oferecer: gasta o tempo do ladder, frustra o parceiro e ainda pode gerar aceite forçado
-(entregador aceita sem ler e cancela depois — o que corrói o score dele e a operação).
+(entregador aceita sem ler e cancela depois - o que corrói o score dele e a operação).
 
 **Trabalho novo que isso cria:** `dispatch_exhausted` precisa de estado próprio
 (`no_economically_viable_courier`) com **sugestão de taxa**, e o ERP precisa de um botão
@@ -749,7 +749,7 @@ oferecer: gasta o tempo do ladder, frustra o parceiro e ainda pode gerar aceite 
 > de aceitar"_
 
 **Confirmado no código:** `products` já tem `weight_gross`, `weight_net`, `width`,
-`height`, `length` (`migrations/add_product_fiscal_fields.sql`) — todas `DEFAULT 0`.
+`height`, `length` (`migrations/add_product_fiscal_fields.sql`) - todas `DEFAULT 0`.
 Então o bloqueio é de **preenchimento**, não de schema.
 
 **Consequência:** nada de filtro rígido (bloquearia 100% dos pedidos hoje). Em vez disso:
@@ -759,8 +759,8 @@ Então o bloqueio é de **preenchimento**, não de schema.
 2. Aviso no ERP: _"3 produtos sem peso/dimensão. O entregador verá este aviso e pode
    recusar."_ com **"Preencher agora"** (link para o produto) ou **"Continuar mesmo
    assim"** (checkbox obrigatório, registrado em `audit_logs`)
-3. Card do entregador: badge _"⚠ Itens sem dimensão informada — confirme se cabe no seu
-   veículo"` — ele decide, com informação
+3. Card do entregador: badge _"⚠ Itens sem dimensão informada - confirme se cabe no seu
+   veículo"` - ele decide, com informação
 4. KPI de cobertura de dimensões no admin, subindo ao longo do tempo
 
 A ideia original está correta e é exatamente o que o mercado faz na prática: transformar
@@ -771,25 +771,25 @@ dado faltante em **risco informado**, não em bloqueio invisível.
 1. **Notificação de entregador offline** na escalada: push, WhatsApp (já existe
    infraestrutura em `docs/infrastructure/cron-architecture.md`) ou só in-app?
 2. **Sugestão de taxa** só informativa ou com botão que já atualiza o pedido?
-3. **Batching** só faz sentido com ≥ 2 pedidos simultâneos por região — precisa medir a
+3. **Batching** só faz sentido com ≥ 2 pedidos simultâneos por região - precisa medir a
    frequência real antes de investir nas 3–4 semanas da Fase 3.
 
 ---
 
 ## 13. Fontes
 
-- iFood — [Como o iFood envia rotas para os entregadores](https://institucional.ifood.com.br/entregadores/distribuicao-de-rota-de-entrega/)
+- iFood - [Como o iFood envia rotas para os entregadores](https://institucional.ifood.com.br/entregadores/distribuicao-de-rota-de-entrega/)
   (raio 5 km, veículo, ocupação, cooldown de 15 min)
-- iFood — [Critérios de distribuição de pedidos](https://entregador.ifood.com.br/como-e-feita-a-distribuicao-de-pedidos-no-ifood-confira-aqui/)
+- iFood - [Critérios de distribuição de pedidos](https://entregador.ifood.com.br/como-e-feita-a-distribuicao-de-pedidos-no-ifood-confira-aqui/)
   (5 critérios, incluindo Score)
-- Uber — [DeepETA: How Uber Predicts Arrival Times Using Deep Learning](https://www.uber.com/blog/deepeta-how-uber-predicts-arrival-times/)
-- Rabbit — [The Dispatch Problem: How Rabbit Matches Orders to Riders in Real Time](https://www.rabbitmart.com/blog/engineering-en/dispatch-matching-orders-to-riders/)
-- Google Maps — [Isochrones API Overview](https://developers.google.com/maps/documentation/isochrones/overview)
-- Circuidade — [Selected country circuity factors for road travel distance estimation](https://www.sciencedirect.com/science/article/pii/S0965856401000441)
+- Uber - [DeepETA: How Uber Predicts Arrival Times Using Deep Learning](https://www.uber.com/blog/deepeta-how-uber-predicts-arrival-times/)
+- Rabbit - [The Dispatch Problem: How Rabbit Matches Orders to Riders in Real Time](https://www.rabbitmart.com/blog/engineering-en/dispatch-matching-orders-to-riders/)
+- Google Maps - [Isochrones API Overview](https://developers.google.com/maps/documentation/isochrones/overview)
+- Circuidade - [Selected country circuity factors for road travel distance estimation](https://www.sciencedirect.com/science/article/pii/S0965856401000441)
   e [Haversine vs. routed distance](https://quilometragem.com/glossary/haversine-vs-routed)
-- [Vehicle Routing Problem](https://en.wikipedia.org/wiki/Vehicle_routing_problem) — VRPTW, CVRP, VRPPD
-- Deliveroo FRANK — cobertura pública de imprensa (redução divulgada de ~20% no tempo de entrega)
+- [Vehicle Routing Problem](https://en.wikipedia.org/wiki/Vehicle_routing_problem) - VRPTW, CVRP, VRPPD
+- Deliveroo FRANK - cobertura pública de imprensa (redução divulgada de ~20% no tempo de entrega)
 
 > **Nota de transparência:** não foi encontrada engenharia pública detalhada de 99Food,
 > Keeta, aiqfome, Instacart ou Grubhub. O padrão descrito aqui é corroborado por iFood,
-> Uber, DoorDash, Deliveroo e Rabbit — e é o mesmo problema em todas.
+> Uber, DoorDash, Deliveroo e Rabbit - e é o mesmo problema em todas.

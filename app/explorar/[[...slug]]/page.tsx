@@ -471,7 +471,9 @@ export default async function ExplorarPage({
                     })()}
                 </main>
 
+                <div className="[overflow-anchor:none]">
                 <MarketplaceFooter />
+            </div>
             </div>
         )
     }
@@ -1012,7 +1014,9 @@ export default async function ExplorarPage({
                 />
             </Suspense>
 
-            <MarketplaceFooter />
+            <div className="[overflow-anchor:none]">
+                <MarketplaceFooter />
+            </div>
         </div>
     )
 }

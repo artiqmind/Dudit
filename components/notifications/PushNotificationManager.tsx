@@ -30,6 +30,24 @@ export function getDeviceFingerprint(): string {
   return hash.toString(36)
 }
 
+const MAX_SYNC_AGE_MS = 24 * 60 * 60 * 1000 // 24 horas
+
+function getRecentSyncedToken(userId: string): string | null {
+  if (typeof localStorage === "undefined") return null
+  const cachedRaw = localStorage.getItem(`dudit_fcm_${userId}`)
+  if (!cachedRaw) return null
+  try {
+    const cached = JSON.parse(cachedRaw) as { token?: string; registeredAt?: number }
+    const ageMs = Date.now() - (cached.registeredAt || 0)
+    if (cached.token && ageMs >= 0 && ageMs < MAX_SYNC_AGE_MS) {
+      return cached.token
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 /**
  * Obtém ou registra o service worker do PWA de forma segura.
  */
@@ -37,12 +55,12 @@ async function getOrRegisterServiceWorker(): Promise<ServiceWorkerRegistration |
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null
 
   try {
-    let reg = await navigator.serviceWorker.getRegistration()
+    let reg = await navigator.serviceWorker.getRegistration("/")
     if (!reg) {
-      reg = await navigator.serviceWorker.register("/sw.js")
+      reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
     }
-    await navigator.serviceWorker.ready
-    return reg
+    const readyReg = await navigator.serviceWorker.ready
+    return readyReg || reg
   } catch (err) {
     console.warn("[push] failed to get/register service worker", err)
     return null
@@ -63,6 +81,12 @@ export async function syncFcmToken(userId: string, force = false): Promise<strin
     return null
   }
 
+  // Evita importar o SDK do Firebase ou fazer requests se já sincronizou nas últimas 24h
+  if (!force) {
+    const recentToken = getRecentSyncedToken(userId)
+    if (recentToken) return recentToken
+  }
+
   try {
     const registration = await getOrRegisterServiceWorker()
     if (!registration) return null
@@ -81,39 +105,23 @@ export async function syncFcmToken(userId: string, force = false): Promise<strin
 
     if (!token) return null
 
-    // Verificar se o token atual já está sincronizado recentemente no backend
     const storageKey = `dudit_fcm_${userId}`
-    let isAlreadySynced = false
+    const deviceName = await getDeviceName()
+    const deviceFingerprint = getDeviceFingerprint()
 
-    if (!force && typeof localStorage !== "undefined") {
-      const cachedRaw = localStorage.getItem(storageKey)
-      if (cachedRaw) {
-        try {
-          const cached = JSON.parse(cachedRaw) as { token?: string; registeredAt?: number }
-          const ageMs = Date.now() - (cached.registeredAt || 0)
-          const MAX_SYNC_AGE_MS = 24 * 60 * 60 * 1000 // 24 horas
-          if (cached.token === token && ageMs < MAX_SYNC_AGE_MS) {
-            isAlreadySynced = true
-          }
-        } catch {
-          isAlreadySynced = false
-        }
-      }
+    const res = await registerPushSubscriptionAction({
+      fcmToken: token,
+      deviceName,
+      deviceFingerprint,
+    })
+
+    if (!res || !("success" in res) || !res.success) {
+      console.warn("[push] registerPushSubscriptionAction failed:", res)
+      return null
     }
 
-    if (!isAlreadySynced) {
-      const deviceName = await getDeviceName()
-      const deviceFingerprint = getDeviceFingerprint()
-
-      await registerPushSubscriptionAction({
-        fcmToken: token,
-        deviceName,
-        deviceFingerprint,
-      })
-
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(storageKey, JSON.stringify({ token, registeredAt: Date.now() }))
-      }
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(storageKey, JSON.stringify({ token, registeredAt: Date.now() }))
     }
 
     return token
@@ -208,8 +216,8 @@ export function usePushNotificationStatus() {
       setPermission(perm)
 
       if (perm === "granted" && user?.id) {
-        await syncFcmToken(user.id, true)
-        return true
+        const token = await syncFcmToken(user.id, true)
+        return Boolean(token)
       }
       return false
     } catch (err) {
@@ -244,7 +252,6 @@ export function PushNotificationManager() {
     if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("Notification" in window)) return
 
     let cancelled = false
-    let unsubscribeForeground: (() => void) | undefined
 
     async function setup() {
       if (cancelled || isSyncingRef.current) return
@@ -255,19 +262,6 @@ export function PushNotificationManager() {
         if (!cancelled) {
           await syncFcmToken(user!.id)
         }
-
-        // Listener para mensagens em primeiro plano
-        const { initializeApp, getApps } = await import("@firebase/app")
-        const { getMessaging, onMessage } = await import("@firebase/messaging")
-        const { firebaseClientConfig } = await import("@/lib/notifications/firebase-config")
-
-        const app = getApps().length ? getApps()[0]! : initializeApp(firebaseClientConfig)
-        const messaging = getMessaging(app)
-
-        unsubscribeForeground = onMessage(messaging, (payload) => {
-          if (cancelled) return
-          console.log("[push] foreground notification received", payload.data?.title || payload.notification?.title)
-        })
       } catch (err) {
         console.warn("[push] registration skipped", err)
       } finally {
@@ -287,10 +281,12 @@ export function PushNotificationManager() {
 
     let idleHandle: number | ReturnType<typeof setTimeout> | null = null
 
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      idleHandle = (window as any).requestIdleCallback(() => setup(), { timeout: 3000 })
-    } else {
-      idleHandle = setTimeout(setup, 2000)
+    if (Notification.permission === "granted" && !getRecentSyncedToken(user.id)) {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        idleHandle = (window as any).requestIdleCallback(() => setup(), { timeout: 3000 })
+      } else {
+        idleHandle = setTimeout(setup, 2000)
+      }
     }
 
     return () => {
@@ -305,7 +301,6 @@ export function PushNotificationManager() {
           clearTimeout(idleHandle as any)
         }
       }
-      if (unsubscribeForeground) unsubscribeForeground()
     }
   }, [user?.id])
 

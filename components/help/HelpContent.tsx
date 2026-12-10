@@ -237,7 +237,7 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
                 continue
             }
 
-            // Caixa de destaque (Dica / Importante / Nota) — pode ocupar várias linhas
+            // Caixa de destaque (Dica / Importante / Nota) - pode ocupar várias linhas
             if (line.startsWith(">")) {
                 flushList()
                 flushTable()

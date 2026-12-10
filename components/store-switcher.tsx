@@ -69,7 +69,7 @@ export function StoreSwitcher({
         if (isSidebar) {
             return (
                 <div
-                    title={isSelectedSuspended ? "Vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
+                    title={isSelectedSuspended ? "Vitrine pausada - confira o aviso no Início ou em Devoluções" : undefined}
                     className={cn(
                         "flex items-center gap-2.5 w-full p-2.5 rounded-xl bg-white/5 border border-dark-border select-none",
                         isSelectedSuspended && "border-amber-500/50",
@@ -109,7 +109,7 @@ export function StoreSwitcher({
 
         return (
             <div
-                title={isSelectedSuspended ? "Vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
+                title={isSelectedSuspended ? "Vitrine pausada - confira o aviso no Início ou em Devoluções" : undefined}
                 className={cn(
                     "flex items-center space-x-2 select-none",
                     className,
@@ -169,7 +169,7 @@ export function StoreSwitcher({
                 trigger={
                     isSidebar ? (
                         <div
-                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
+                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada - confira o aviso no Início ou em Devoluções" : undefined}
                             className={cn(
                                 "flex items-center justify-between w-full p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-dark-border transition-colors cursor-pointer group",
                                 hasAnyStoreSuspended && "border-amber-500/50",
@@ -212,7 +212,7 @@ export function StoreSwitcher({
                         </div>
                     ) : (
                         <div
-                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada — confira o aviso no Início ou em Devoluções" : undefined}
+                            title={hasAnyStoreSuspended ? "Há uma loja com a vitrine pausada - confira o aviso no Início ou em Devoluções" : undefined}
                             className={cn(
                                 "flex items-center space-x-2 cursor-pointer dark:hover:bg-dark-border transition-colors",
                                 className,

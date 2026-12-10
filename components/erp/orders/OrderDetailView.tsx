@@ -491,6 +491,13 @@ export default function OrderDetailView({
     };
   }, [historyLoaded, orderId, partnerId, adminContext, notifyError]);
 
+  // Precisa ficar antes dos early returns abaixo para manter a ordem dos hooks
+  // estável entre o primeiro render (loading) e o render com o pedido carregado.
+  const statusTimestamps = useMemo(
+    () => resolveOrderStatusTimestamps(order, historyEntries),
+    [order, historyEntries],
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full min-h-[200px] w-full">
@@ -1002,11 +1009,6 @@ export default function OrderDetailView({
     (item: any) => item.service_id || item.line_type === "service_booking",
   );
   const hasMixedItems = hasAnyService && !hasOnlyServices;
-
-  const statusTimestamps = useMemo(
-    () => resolveOrderStatusTimestamps(order, historyEntries),
-    [order, historyEntries],
-  );
 
   const timelineMeta = (iso?: string | null) =>
     iso

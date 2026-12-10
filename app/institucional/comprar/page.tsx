@@ -26,19 +26,19 @@ const pains = [
     {
         title: "Sem pagar mais caro por causa de taxa escondida",
         description:
-            "Nos apps grandes, o mesmo produto custa bem mais caro porque a plataforma pega uma fatia de cada venda. Na Dudit a comissão pro lojista é 0% — sobra preço mais justo pra você.",
+            "Nos apps grandes, o mesmo produto custa bem mais caro porque a plataforma pega uma fatia de cada venda. Na Dudit a comissão pro lojista é 0% - sobra preço mais justo pra você.",
         icon: MoneyBagIcon,
     },
     {
         title: "Pra que esperar 7 dias se tem perto de você?",
         description:
-            "Às vezes o que você precisa hoje tá a poucos minutos de casa. A Dudit mostra primeiro quem tem na sua cidade (pra retirar ou receber por delivery) — e também lojas do Brasil todo.",
+            "Às vezes o que você precisa hoje tá a poucos minutos de casa. A Dudit mostra primeiro quem tem na sua cidade (pra retirar ou receber por delivery) - e também lojas do Brasil todo.",
         icon: MapPinIcon,
     },
     {
         title: "Chega de mandar \"qual o valor?\" e ficar no vácuo",
         description:
-            "Nada de mandar mensagem pra 5 lugares esperando resposta. Aqui você já vê foto, preço, tamanho disponível e horário livre na hora — até de madrugada.",
+            "Nada de mandar mensagem pra 5 lugares esperando resposta. Aqui você já vê foto, preço, tamanho disponível e horário livre na hora - até de madrugada.",
         icon: ClockIcon,
     },
     {
@@ -130,7 +130,7 @@ export default function InstitucionalComprarPage() {
                             </span>
 
                             <h1 className="mb-6 text-4xl font-bold leading-tight text-brand-dark dark:text-dark-heading md:text-5xl">
-                                Compre de quem tá perto ou do Brasil todo —{" "}
+                                Compre de quem tá perto ou do Brasil todo -{" "}
                                 <span className="text-brand-green">sem pagar preço inflado.</span>
                             </h1>
 
@@ -175,7 +175,7 @@ export default function InstitucionalComprarPage() {
                         >
                             <div className="w-full overflow-hidden rounded-3xl bg-[#eaf7f0] p-4 dark:bg-dark-border/40 md:p-6">
                                 <img
-                                    src="/images/mascots/Entregas.png"
+                                    src="/images/mascots/Vendas.png"
                                     alt="Compre produtos perto de você ou do Brasil inteiro na Dudit"
                                     width={720}
                                     height={720}
@@ -237,7 +237,7 @@ export default function InstitucionalComprarPage() {
 
                             <TabsContent value="produtos" className="mt-0">
                                 <p className="mb-8 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
-                                    De roupas, calçados e eletrônicos a comida caseira e presentes — perto de você ou com entrega pro Brasil inteiro.
+                                    De roupas, calçados e eletrônicos a comida caseira e presentes - perto de você ou com entrega pro Brasil inteiro.
                                 </p>
                                 <div className="grid gap-6 md:grid-cols-3">
                                     {buyCards.map(({ title, description, icon: Icon }) => (
@@ -261,7 +261,7 @@ export default function InstitucionalComprarPage() {
 
                             <TabsContent value="servicos" className="mt-0">
                                 <p className="mb-8 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
-                                    De cortar o cabelo a consertar o celular ou o carro — ache profissionais da sua cidade e resolva sem dor de cabeça.
+                                    De cortar o cabelo a consertar o celular ou o carro - ache profissionais da sua cidade e resolva sem dor de cabeça.
                                 </p>
                                 <div className="grid gap-6 md:grid-cols-3">
                                     {serviceCards.map(({ title, description, icon: Icon }) => (

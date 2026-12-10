@@ -126,7 +126,7 @@ export default function AvailableDeliveryDetail({
         setOffer(initialOffer)
     }, [initialOffer])
 
-    // Multi-stop orders normalization (sempre mascarando endereço do destinatário antes do aceite — LGPD)
+    // Multi-stop orders normalization (sempre mascarando endereço do destinatário antes do aceite - LGPD)
     const ordersList = useMemo(() => {
         if (offer.orders && offer.orders.length > 0) {
             return offer.orders.map((ord: any) => ({
@@ -455,7 +455,7 @@ export default function AvailableDeliveryDetail({
                                                         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`
                                                         : null
                                                     const stopTitle = ordersList.length > 1
-                                                        ? `Parada ${idx + 1} de ${ordersList.length} — Destino da Entrega (Pedido #${order.order_number || String(order.order_id).slice(0, 8)})`
+                                                        ? `Parada ${idx + 1} de ${ordersList.length} - Destino da Entrega (Pedido #${order.order_number || String(order.order_id).slice(0, 8)})`
                                                         : "Destino da Entrega"
 
                                                     return (

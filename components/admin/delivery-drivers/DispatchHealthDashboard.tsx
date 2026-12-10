@@ -131,13 +131,13 @@ export default function DispatchHealthDashboard({ initialMetrics }: DispatchHeal
                             <ClockIcon size={18} className="text-brand-green" />
                         </div>
                         <p className="mt-3 text-2xl font-bold text-brand-dark dark:text-dark-heading">
-                            {s?.p50_accept_min != null ? `${s.p50_accept_min} min` : "—"}
+                            {s?.p50_accept_min != null ? `${s.p50_accept_min} min` : "-"}
                             <span className="text-sm font-medium text-brand-inactive-text ml-2">
-                                / {s?.p90_accept_min != null ? `${s.p90_accept_min} min` : "—"}
+                                / {s?.p90_accept_min != null ? `${s.p90_accept_min} min` : "-"}
                             </span>
                         </p>
                         <p className="text-xs text-brand-inactive-text mt-1">
-                            Meta Fase 2: ≤ 3 min · Espera na loja p50: {s?.p50_store_wait_min != null ? `${s.p50_store_wait_min} min` : "—"}
+                            Meta Fase 2: ≤ 3 min · Espera na loja p50: {s?.p50_store_wait_min != null ? `${s.p50_store_wait_min} min` : "-"}
                         </p>
                     </div>
 
@@ -188,7 +188,7 @@ export default function DispatchHealthDashboard({ initialMetrics }: DispatchHeal
                             {s?.dimensions_complete_count || 0} / {total}
                         </p>
                         <p className="text-xs text-brand-inactive-text mt-1">
-                            Km médio até coleta: {s?.avg_pickup_km != null ? `${s.avg_pickup_km} km` : "—"} · Taxa média: {s?.avg_delivery_fee != null ? formatCurrency(s.avg_delivery_fee) : "—"}
+                            Km médio até coleta: {s?.avg_pickup_km != null ? `${s.avg_pickup_km} km` : "-"} · Taxa média: {s?.avg_delivery_fee != null ? formatCurrency(s.avg_delivery_fee) : "-"}
                         </p>
                     </div>
                 </div>
@@ -224,7 +224,7 @@ export default function DispatchHealthDashboard({ initialMetrics }: DispatchHeal
                                             <td className="py-3 px-4">{row.requests}</td>
                                             <td className="py-3 px-4 font-semibold text-emerald-600 dark:text-emerald-400">{row.accepted}</td>
                                             <td className="py-3 px-4">{row.exhausted}</td>
-                                            <td className="py-3 px-5">{row.p50_accept_min != null ? `${row.p50_accept_min} min` : "—"}</td>
+                                            <td className="py-3 px-5">{row.p50_accept_min != null ? `${row.p50_accept_min} min` : "-"}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -273,11 +273,11 @@ export default function DispatchHealthDashboard({ initialMetrics }: DispatchHeal
                                                     {ev.candidates} / {ev.eligible} / {ev.offers_created}
                                                 </td>
                                                 <td className="py-3 px-3 text-xs">
-                                                    {ev.effective_max_km != null ? `${ev.effective_max_km} km` : "—"}
+                                                    {ev.effective_max_km != null ? `${ev.effective_max_km} km` : "-"}
                                                     {ev.economic_cap_km != null ? ` (teto ${ev.economic_cap_km} km)` : ""}
                                                 </td>
                                                 <td className="py-3 px-5 font-mono text-xs">
-                                                    {ev.suggested_fee != null ? formatCurrency(ev.suggested_fee) : "—"}
+                                                    {ev.suggested_fee != null ? formatCurrency(ev.suggested_fee) : "-"}
                                                 </td>
                                             </tr>
                                         )

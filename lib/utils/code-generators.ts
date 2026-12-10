@@ -131,7 +131,7 @@ export function generateSKUWithSuffix(baseSku: string, attempt: number): string 
  * "Camiseta Azul Copy" sempre vira "CAM-AZU-COP"), então duplicar o mesmo
  * produto duas vezes gera a mesma base. Sem esta checagem, o primeiro INSERT
  * falha com 23505 (idx_products_partner_sku_unique) e só então o retry aplica
- * um sufixo — o que polui os logs e faz o SKU salvo divergir do exibido.
+ * um sufixo - o que polui os logs e faz o SKU salvo divergir do exibido.
  *
  * O retry no INSERT continua existindo como proteção contra corrida entre
  * requisições concorrentes.

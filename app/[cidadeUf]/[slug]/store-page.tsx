@@ -18,14 +18,14 @@ export async function StorePage({ storeData }: { storeData: any }) {
 
     const user = await getCurrentUser()
     const sessionData = user ? await getUserSessionData(user.id) : null
-    const userProfile = sessionData?.profile ? { 
+    const userProfile = sessionData?.profile ? {
         userId: user?.id,
         user_id: user?.id,
-        full_name: sessionData.profile.full_name, 
-        address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null, 
-        avatar_url: sessionData.profile.avatar_url || null, 
-        latitude: sessionData.profile.latitude, 
-        longitude: sessionData.profile.longitude 
+        full_name: sessionData.profile.full_name,
+        address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null,
+        avatar_url: sessionData.profile.avatar_url || null,
+        latitude: sessionData.profile.latitude,
+        longitude: sessionData.profile.longitude
     } : null
     const cartCount = sessionData?.cartCount || 0
 
@@ -214,7 +214,7 @@ export async function generateStoreMetadata(store: any, cidadeUf?: string): Prom
     const locationSuffix = city ? ` em ${city}${state ? `, ${state}` : ""}` : ""
     const title = `${storeName}${locationSuffix} | Dudit`
     const description = storeDescription
-        ? `${storeDescription}${city ? ` — ${city}${state ? `, ${state}` : ""}.` : ""} Veja produtos, serviços e avaliações na Dudit.`.slice(0, 160)
+        ? `${storeDescription}${city ? ` - ${city}${state ? `, ${state}` : ""}.` : ""} Veja produtos, serviços e avaliações na Dudit.`.slice(0, 160)
         : `Conheça ${storeName}${locationSuffix} na Dudit. Veja produtos, serviços, avaliações e compre direto da loja.`
     const metaIntents = extractRelatedSeoIntents(storeName, storeDescription, store.category)
 

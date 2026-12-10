@@ -48,7 +48,7 @@ export const FALLBACK_CATEGORIES = [
     { name: "Automotivo", slug: "automotivo", icon_url: "/images/categories/products/Auto-e-moto.png" },
     { name: "Pets", slug: "pets", icon_url: "/images/categories/products/Pets.png" },
     { name: "Serviços", slug: "servicos", icon_url: "" },
-    { name: "Outros", slug: "outros", icon_url: "" },
+    { name: "Outros", slug: "outros", icon_url: "/images/categories/Outros.png" },
 ]
 
 export const COMMON_CITY_ACCENTS: Record<string, string> = {

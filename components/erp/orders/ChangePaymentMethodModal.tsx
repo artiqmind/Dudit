@@ -130,9 +130,9 @@ export default function ChangePaymentMethodModal({
         reason: trimmedReason,
         ...(selectedTargetLeg
           ? {
-              targetMethod: selectedTargetLeg.method,
-              targetPaymentMethodId: selectedTargetLeg.paymentMethodId || null,
-            }
+            targetMethod: selectedTargetLeg.method,
+            targetPaymentMethodId: selectedTargetLeg.paymentMethodId || null,
+          }
           : {}),
       });
 
@@ -196,7 +196,7 @@ export default function ChangePaymentMethodModal({
                 const inst = Number(leg.installmentNumber || 1);
                 return {
                   value: String(idx),
-                  label: `${label}${inst > 1 ? ` (${inst}x)` : ""} — ${formatCurrency(leg.amount)}`,
+                  label: `${label}${inst > 1 ? ` (${inst}x)` : ""} - ${formatCurrency(leg.amount)}`,
                 };
               })}
               placeholder="Selecione o método a alterar"

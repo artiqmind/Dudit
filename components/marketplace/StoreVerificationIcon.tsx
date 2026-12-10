@@ -30,8 +30,8 @@ export function StoreVerificationIcon({
     : "/images/icons/LojaNova.png"
   const alt = isVerified ? "Loja Verificada" : "Loja Nova na Dudit"
   const tooltipText = isVerified
-    ? "Loja Verificada — identidade e dados confirmados pela Dudit."
-    : "Loja Nova na Dudit — cadastrada recentemente na plataforma."
+    ? "Loja Verificada - identidade e dados confirmados pela Dudit."
+    : "Loja Nova na Dudit - cadastrada recentemente na plataforma."
 
   return (
     <Tooltip text={tooltipText}>

@@ -411,7 +411,7 @@ async function processWebhookWithRetry(
             else if (preapprovalData.status === "pending") targetStatus = "pending"
 
             // A locally cancelled subscription never comes back through a
-            // preapproval event — a new subscription has a new preapproval.
+            // preapproval event - a new subscription has a new preapproval.
             if (sub.status === "cancelled" && targetStatus !== "cancelled") {
               console.log(`[WEBHOOK] Subscription ${sub.id} is cancelled, ignoring "${targetStatus}"`)
               return
@@ -463,7 +463,7 @@ async function processWebhookWithRetry(
 
             if (sub) {
               // Mercado Pago uses `processed` / `waiting_for_gateway` / `recycling`
-              // for authorized payments — not `approved`.
+              // for authorized payments - not `approved`.
               const charge = chargeFromAuthorizedPayment(authPayData)
               const cycleDate = authorizedPaymentCycleDate(authPayData)
 

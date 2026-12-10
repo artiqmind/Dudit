@@ -118,7 +118,7 @@ export function parseAddressString(addressStr: string): ParsedAddress | null {
 }
 
 /**
- * Returns a privacy-safe location string (e.g. "Vila Rancharia — Lucélia/SP")
+ * Returns a privacy-safe location string (e.g. "Vila Rancharia - Lucélia/SP")
  * masking sensitive fields (street, number, apartment, zip code) before delivery acceptance.
  */
 export function getMaskedDeliveryLocation(addressStr: string | null | undefined): string {
@@ -133,7 +133,7 @@ export function getMaskedDeliveryLocation(addressStr: string | null | undefined)
         const state = parsed.state?.trim()
 
         if (neighborhood && city && neighborhood.toLowerCase() !== city.toLowerCase()) {
-            return `${neighborhood} — ${city}${state ? `/${state}` : ""}`
+            return `${neighborhood} - ${city}${state ? `/${state}` : ""}`
         }
         if (neighborhood) return neighborhood
         if (city) return `${city}${state ? `/${state}` : ""}`
@@ -142,7 +142,7 @@ export function getMaskedDeliveryLocation(addressStr: string | null | undefined)
     // Fallback: se não conseguiu separar certinho por vírgulas, tenta extrair Cidade - UF ou Bairro
     const dashMatch = cleaned.match(/([^,\-]+)\s*-\s*([A-Za-z]{2})/i)
     if (dashMatch) {
-        return `${dashMatch[1].trim()} — ${dashMatch[2].toUpperCase()}`
+        return `${dashMatch[1].trim()} - ${dashMatch[2].toUpperCase()}`
     }
 
     return "Região local"

@@ -13,7 +13,7 @@ import {
 const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Sistema para Autônomos e Prestadores de Serviços — Dudit",
+    name: "Sistema para Autônomos e Prestadores de Serviços - Dudit",
     operatingSystem: "Web, Android, iOS",
     applicationCategory: "BusinessApplication",
     offers: {

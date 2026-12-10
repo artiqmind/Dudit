@@ -106,7 +106,7 @@ export default function CarrierDeliveryCard({ shipment, onOpenOrder }: CarrierDe
             <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body text-right">Prazo</span>
             <div className="flex flex-col items-end text-right">
               <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading truncate">
-                {daysRange || "—"}
+                {daysRange || "-"}
               </span>
               {estimatedDate && (
                 <span className="text-[11px] font-medium text-brand-inactive-text dark:text-dark-body truncate">

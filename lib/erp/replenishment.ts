@@ -4,7 +4,7 @@
  * A notificação "Sugestão de reposição" e a aba Sugestões & Oportunidades
  * precisam usar exatamente o mesmo critério. Antes a notificação contava todo
  * produto com `min_stock > 0`, enquanto a lista só mostrava `estoque <= mínimo`
- * — então o número do aviso não batia com o que aparecia na tela.
+ * - então o número do aviso não batia com o que aparecia na tela.
  */
 
 /** Tamanho de página usado ao varrer os produtos (limite do PostgREST é 1000). */
@@ -53,7 +53,7 @@ export async function fetchLowStockProducts(
     const rows: any[] = []
     let from = 0
 
-    for (;;) {
+    for (; ;) {
         let query = admin
             .from("products")
             .select(select)

@@ -131,7 +131,7 @@ const posts = [
   {
     slug: "fluxo-de-caixa-o-que-e-e-como-controlar",
     title: "Fluxo de caixa: o que é e como controlar no seu negócio",
-    subtitle: "Entenda a diferença entre faturar e ter dinheiro disponível — e organize as contas em uma rotina simples.",
+    subtitle: "Entenda a diferença entre faturar e ter dinheiro disponível - e organize as contas em uma rotina simples.",
     excerpt:
       "Fluxo de caixa é o registro de tudo o que entra e sai do caixa. Sem esse controle, uma empresa lucrativa pode ficar sem dinheiro para pagar as contas do mês.",
     category: "gestao-financeira",
@@ -142,7 +142,7 @@ const posts = [
     is_featured: false,
     seo_title: "Fluxo de caixa: o que é, como funciona e como controlar",
     seo_description:
-        "Aprenda o que é fluxo de caixa, por que ele é diferente do lucro e como montar um controle simples para o seu pequeno negócio.",
+      "Aprenda o que é fluxo de caixa, por que ele é diferente do lucro e como montar um controle simples para o seu pequeno negócio.",
     seo_keywords: ["fluxo de caixa", "controle financeiro", "caixa da empresa", "gestão financeira"],
     key_takeaways: [
       "Fluxo de caixa mostra o dinheiro que entra e sai em determinado período.",
@@ -284,7 +284,7 @@ const posts = [
 <p>Separe um canto com boa luz, fotografe vários produtos de uma vez e mantenha um padrão de fundo e enquadramento. Isso economiza tempo e deixa a vitrine visualmente mais coerente.</p>
 
 <h2>8. Atualize os anúncios</h2>
-<p>Reveja as fotos antigas de tempos em tempos. Um produto que já vendeu bem pode ganhar novas imagens com detalhes diferentes. Na Dudit, você pode publicar as fotos diretamente no cadastro do produto — veja o passo a passo em <a href="/ajuda/produtos-estoque/como-cadastrar-produto">como cadastrar um produto</a> e conheça a <a href="/ajuda/vitrine-online/visao-geral-vitrine-online">vitrine online</a>.</p>
+<p>Reveja as fotos antigas de tempos em tempos. Um produto que já vendeu bem pode ganhar novas imagens com detalhes diferentes. Na Dudit, você pode publicar as fotos diretamente no cadastro do produto - veja o passo a passo em <a href="/ajuda/produtos-estoque/como-cadastrar-produto">como cadastrar um produto</a> e conheça a <a href="/ajuda/vitrine-online/visao-geral-vitrine-online">vitrine online</a>.</p>
 
 <p>Quer mais ferramentas para o dia a dia? Explore as <a href="/ferramentas">ferramentas gratuitas da Dudit</a> e continue lendo as dicas do <a href="/blog">Blog do Dino</a>.</p>
 `,
@@ -336,7 +336,7 @@ const posts = [
     ],
     published_at: daysAgo(1),
     content: `
-<p>Para quem já utiliza ou quer utilizar o <strong>Tiny ERP</strong> como coração da sua operação comercial, um dos maiores desafios sempre foi encontrar um canal de vendas direto — seja um catálogo online moderno para WhatsApp ou um PDV frente de caixa ágil — que não cobre porcentagens pesadas sobre cada venda.</p>
+<p>Para quem já utiliza ou quer utilizar o <strong>Tiny ERP</strong> como coração da sua operação comercial, um dos maiores desafios sempre foi encontrar um canal de vendas direto - seja um catálogo online moderno para WhatsApp ou um PDV frente de caixa ágil - que não cobre porcentagens pesadas sobre cada venda.</p>
 
 <p>A Dudit resolve exatamente essa dor: somos uma plataforma de vendas e gestão com <strong>0% de comissão por venda</strong> e integração nativa com o Tiny ERP.</p>
 
@@ -363,7 +363,7 @@ const posts = [
 <p>Com isso, sua equipe de expedição não perde tempo digitando dados manualmente: basta abrir o Tiny, conferir o pedido e emitir a NF-e com um clique.</p>
 
 <h3>2. Sincronização de estoque em tempo real</h3>
-<p>Através de webhooks, quando o estoque de um produto é alterado no Tiny ERP — seja por uma entrada de mercadoria ou por uma venda balcão — o novo saldo é enviado instantaneamente para a Dudit, evitando que você anuncie itens esgotados.</p>
+<p>Através de webhooks, quando o estoque de um produto é alterado no Tiny ERP - seja por uma entrada de mercadoria ou por uma venda balcão - o novo saldo é enviado instantaneamente para a Dudit, evitando que você anuncie itens esgotados.</p>
 
 <h3>3. Gestão unificada de pedidos cancelados</h3>
 <p>Se um pedido for cancelado na Dudit antes da expedição, o status correspondente é atualizado no Tiny, liberando o estoque reservado automaticamente.</p>

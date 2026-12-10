@@ -54,7 +54,7 @@ export default function SobrePage() {
                             </h1>
 
                             <p className="mb-6 max-w-xl text-lg leading-relaxed text-brand-inactive-text">
-                                A Dudit é um marketplace local e nacional com 0% de comissão: serve tanto pra vender por retirada ou delivery na sua cidade quanto pra enviar pelos Correios e transportadoras pro Brasil inteiro — e, se você quiser, ainda traz um sistema simples pra organizar o dia a dia do negócio.
+                                A Dudit é um marketplace local e nacional com 0% de comissão: serve tanto pra vender por retirada ou delivery na sua cidade quanto pra enviar pelos Correios e transportadoras pro Brasil inteiro - e, se você quiser, ainda traz um sistema simples pra organizar o dia a dia do negócio.
                             </p>
 
                             <div className="flex flex-wrap gap-3">

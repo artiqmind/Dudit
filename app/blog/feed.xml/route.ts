@@ -42,7 +42,7 @@ export async function GET() {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
     <channel>
-        <title>Blog do Dino — Dudit</title>
+        <title>Blog do Dino - Dudit</title>
         <link>${BASE_URL}/blog</link>
         <description>Dicas práticas sobre segurança, finanças, fotos de produtos, vendas e gestão para pequenos negócios.</description>
         <language>pt-BR</language>

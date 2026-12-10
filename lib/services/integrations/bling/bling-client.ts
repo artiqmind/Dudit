@@ -209,7 +209,7 @@ export async function exchangeBlingAuthCode(params: {
 }
 
 /**
- * Renova o access_token usando refresh_token (uso único — sempre salve o novo refresh_token!)
+ * Renova o access_token usando refresh_token (uso único - sempre salve o novo refresh_token!)
  */
 export async function refreshBlingAccessToken(params: {
   clientId: string
@@ -529,12 +529,12 @@ export class BlingClient {
       const missingDoc = Boolean(cleanDoc && !existingDoc)
       const missingAddressFields = Boolean(
         hasNewAddress &&
-          (!existingGeral.endereco ||
-            !existingGeral.numero ||
-            !existingGeral.bairro ||
-            !existingGeral.cep ||
-            !existingGeral.municipio ||
-            !existingGeral.uf)
+        (!existingGeral.endereco ||
+          !existingGeral.numero ||
+          !existingGeral.bairro ||
+          !existingGeral.cep ||
+          !existingGeral.municipio ||
+          !existingGeral.uf)
       )
 
       if (!missingDoc && !missingAddressFields) return
@@ -590,7 +590,7 @@ export class BlingClient {
   }
 
   /**
-   * Busca ou cria um contato (cliente) no Bling — obrigatório para POST /pedidos/vendas
+   * Busca ou cria um contato (cliente) no Bling - obrigatório para POST /pedidos/vendas
    */
   async findOrCreateContact(customer: {
     nome: string

@@ -414,7 +414,7 @@ export function ExplorarPageClient({
         : ""
     const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}:${serverCategory}`
     // Escopo que realmente invalida resultados distantes já carregados:
-    // mudar categoria ou aba/tipo (Produtos/Serviços/etc.) NÃO reseta os distantes —
+    // mudar categoria ou aba/tipo (Produtos/Serviços/etc.) NÃO reseta os distantes -
     // eles são filtrados imediatamente em memória via filteredProximityRings.
     const distantSearchScopeKey = `${query}:${selectedCitySlug}:${selectedSection}`
     const latestDistantSearchKeyRef = useRef(distantSearchScopeKey)
@@ -543,7 +543,7 @@ export function ExplorarPageClient({
         // URL viva > params do router: os params podem estar defasados depois
         // de um pushState (o App Router mantém a árvore da rota anterior).
         // Quando a URL viva é uma rota /explorar, nunca fazer fallback para
-        // slug[0]/slug[1] — se a categoria foi removida, ela precisa ficar null.
+        // slug[0]/slug[1] - se a categoria foi removida, ela precisa ficar null.
         const { city: pathCity, category: pathCategorySlug } = resolveExploreRouteParts(livePathname, slug)
         const urlCity = pathCity || searchParams.get("cidade") || null
         if (urlCity) {
@@ -832,7 +832,7 @@ export function ExplorarPageClient({
         hasNextPage: !!hasNextPage && !reachedAutoScrollCap,
         isFetchingNextPage,
         fetchNextPage,
-        rootMargin: "900px",
+        rootMargin: "400px",
         threshold: 0,
     })
 
@@ -2086,9 +2086,8 @@ export function ExplorarPageClient({
                 {hasAnyRawResults && <div className="lg:hidden h-[46px]" />}
 
                 {/* MAIN CONTENT */}
-                <div className={`container mx-auto max-w-[1400px] flex-grow pb-28 lg:pb-12 px-4 lg:mt-8 ${
-                    isEmptyListing ? 'mt-12' : ''
-                }`}>
+                <div className={`container mx-auto max-w-[1400px] flex-grow pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing ? 'mt-12' : ''
+                    }`}>
                     {/* CATEGORIAS EM CÍRCULOS (type-aware) - Hide when completely empty or in recommendations */}
                     {!query && categoryCircles.length > 0 && !isLandingPage && !isCategoryMode && !isEmptyListing && selectedSection !== "for-you" && (
                         <div className="mb-6 lg:mb-8">
@@ -2354,13 +2353,13 @@ export function ExplorarPageClient({
                                     )}
 
                                     {filteredResults.length > 0 ? (
-                                        <div className={`[overflow-anchor:none] grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6 mt-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'} gap-3 md:gap-4 lg:gap-6 mt-4`}>
+                                        <div className={`grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6 mt-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'} gap-3 md:gap-4 lg:gap-6 mt-4`}>
                                             {filteredResults.map((item, index) => renderListingItem(item, index < 6))}
 
                                             {hasNextPage && (
                                                 <div
                                                     ref={observerTarget}
-                                                    className="col-span-full h-20 flex items-center justify-center"
+                                                    className="[overflow-anchor:none] col-span-full h-20 flex items-center justify-center"
                                                 >
                                                     {isFetchingNextPage ? (
                                                         <ThreeDotsLoader />

@@ -34,13 +34,13 @@ export default function DpaPage() {
                             transition={{ duration: 0.6 }}
                         >
                             <div className="inline-flex items-center gap-2 border border-brand-border rounded-full px-4 py-1.5 text-xs text-brand-dark dark:text-dark-heading mb-8 bg-brand-gray dark:bg-dark-border/50 tracking-wider font-bold uppercase">
-                                Documentos Legais — ERP
+                                Documentos Legais - ERP
                             </div>
                             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-brand-dark dark:text-dark-heading mb-6">
                                 Acordo de Tratamento de Dados Pessoais (DPA)
                             </h1>
                             <p className="text-brand-inactive-text text-lg">
-                                Versão 1.1 — Última atualização: Novembro de 2026
+                                Versão 1.1 - Última atualização: Novembro de 2026
                             </p>
                         </motion.div>
                     </div>
@@ -78,7 +78,7 @@ export default function DpaPage() {
                             <ul className="list-disc pl-6 space-y-2 text-brand-inactive-text">
                                 <li>O PARCEIRO utiliza as soluções tecnológicas disponibilizadas pela DUDIT, incluindo módulos de gestão empresarial (ERP), catálogo e vitrine digital;</li>
                                 <li>Na utilização dos módulos de ERP e gestão, o PARCEIRO insere, armazena e processa dados pessoais de titulares a ele vinculados, incluindo seus clientes, colaboradores, funcionários, prestadores e fornecedores;</li>
-                                <li>As Partes buscam estabelecer de forma transparente, técnica e segura as regras, limites, salvaguardas e responsabilidades relativas ao tratamento de dados pessoais, em estrita observância à Lei Geral de Proteção de Dados Pessoais (LGPD — Lei nº 13.709/2018), ao Marco Civil da Internet (Lei nº 12.965/2014) e às regulamentações emitidas pela Autoridade Nacional de Proteção de Dados (ANPD).</li>
+                                <li>As Partes buscam estabelecer de forma transparente, técnica e segura as regras, limites, salvaguardas e responsabilidades relativas ao tratamento de dados pessoais, em estrita observância à Lei Geral de Proteção de Dados Pessoais (LGPD - Lei nº 13.709/2018), ao Marco Civil da Internet (Lei nº 12.965/2014) e às regulamentações emitidas pela Autoridade Nacional de Proteção de Dados (ANPD).</li>
                             </ul>
                         </div>
 
@@ -88,7 +88,7 @@ export default function DpaPage() {
                                 <strong>1.1. Objeto:</strong> Este DPA disciplina as condições e salvaguardas em que a DUDIT realiza operações de tratamento de dados pessoais inseridos, integrados ou disponibilizados pelo PARCEIRO nas ferramentas de gestão (ERP) da plataforma.
                             </p>
                             <p>
-                                <strong>1.2. DUDIT como OPERADORA:</strong> No âmbito estrito dos módulos de gestão (ERP) disponibilizados ao PARCEIRO — abrangendo o cadastro de clientes próprios, gestão de equipe de funcionários e colaboradores, controle interno de pedidos, estoque, agenda de atendimentos, movimentações financeiras internas e orçamentos —, a DUDIT atua na qualidade de <strong>OPERADORA</strong> de dados pessoais (art. 5º, VII, da LGPD). Nessa condição, a DUDIT realiza o tratamento em nome do PARCEIRO e em observância às instruções legítimas por ele transmitidas por meio das funcionalidades da plataforma.
+                                <strong>1.2. DUDIT como OPERADORA:</strong> No âmbito estrito dos módulos de gestão (ERP) disponibilizados ao PARCEIRO - abrangendo o cadastro de clientes próprios, gestão de equipe de funcionários e colaboradores, controle interno de pedidos, estoque, agenda de atendimentos, movimentações financeiras internas e orçamentos -, a DUDIT atua na qualidade de <strong>OPERADORA</strong> de dados pessoais (art. 5º, VII, da LGPD). Nessa condição, a DUDIT realiza o tratamento em nome do PARCEIRO e em observância às instruções legítimas por ele transmitidas por meio das funcionalidades da plataforma.
                             </p>
                             <p>
                                 <strong>1.3. PARCEIRO como CONTROLADOR:</strong> O PARCEIRO atua na qualidade de <strong>CONTROLADOR</strong> (art. 5º, VI, da LGPD) dos dados pessoais de seus clientes, compradores, equipe, colaboradores e fornecedores cadastrados nas ferramentas de gestão, cabendo ao PARCEIRO a tomada de decisões relativas ao tratamento, a determinação de suas finalidades e a definição de suas respectivas bases legais, nos limites de suas atividades.
@@ -437,7 +437,7 @@ export default function DpaPage() {
                         {/* ANEXO I */}
                         <div className="mt-12 pt-10 border-t-2 border-brand-border space-y-6">
                             <h2 className="text-3xl font-bold text-brand-dark dark:text-dark-heading">
-                                ANEXO I — Quadro de Escopo do Tratamento de Dados Pessoais no ERP
+                                ANEXO I - Quadro de Escopo do Tratamento de Dados Pessoais no ERP
                             </h2>
 
                             <div className="overflow-x-auto my-6 border border-brand-border rounded-xl">
@@ -480,7 +480,7 @@ export default function DpaPage() {
                                                 </div>
 
                                                 <div className="pt-2 border-t border-brand-border">
-                                                    <p className="font-semibold text-brand-dark dark:text-dark-heading mb-1">B) DADOS PESSOAIS SENSÍVEIS (art. 5º, II, LGPD) — RESTRIÇÃO E VEDAÇÃO:</p>
+                                                    <p className="font-semibold text-brand-dark dark:text-dark-heading mb-1">B) DADOS PESSOAIS SENSÍVEIS (art. 5º, II, LGPD) - RESTRIÇÃO E VEDAÇÃO:</p>
                                                     <p className="mb-1">• O ERP da DUDIT é destinado à gestão comercial e empresarial geral.</p>
                                                     <p className="mb-0 leading-relaxed">• É <strong>expressamente vedado</strong> ao PARCEIRO cadastrar dados pessoais sensíveis (tais como dados de saúde, convicção religiosa, dados biométricos, opiniões políticas ou vida sexual) nas ferramentas padrão do ERP, salvo se houver funcionalidade expressamente desenhada e homologada para essa finalidade (como ficha de anamnese para estabelecimentos de saúde/estética, se aplicável), estrita necessidade comprovada e fundamentação em uma das bases legais específicas do art. 11 da LGPD, assumindo o PARCEIRO a exclusiva responsabilidade por essa inserção.</p>
                                                 </div>

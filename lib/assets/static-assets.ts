@@ -24,7 +24,7 @@ export function asset(path: string): string {
   return `/images/${path}`
 }
 
-/** URL absoluta — obrigatória em e-mails, JSON-LD, OpenGraph e `metadata`. */
+/** URL absoluta - obrigatória em e-mails, JSON-LD, OpenGraph e `metadata`. */
 export function absoluteAsset(path: string): string {
   const local = asset(path)
   if (/^https?:\/\//i.test(local)) return local

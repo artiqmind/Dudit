@@ -80,7 +80,7 @@ export async function requestMarketplaceQuoteAction(input: RequestMarketplaceQuo
             }
 
             // 3. Cota mensal de orçamentos do plano. Ao atingir, o atendimento
-            // segue pelo WhatsApp — sem mencionar plano/upgrade ao comprador.
+            // segue pelo WhatsApp - sem mencionar plano/upgrade ao comprador.
             const limitCheck = await checkLimit(partnerId, "monthly_quotes")
             if (!limitCheck.allowed) {
                 return errorResponse(

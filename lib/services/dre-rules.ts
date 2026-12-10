@@ -162,7 +162,7 @@ export function isSubscriptionCycleBillingOrder(
 // ── Devoluções (return_requests): reembolso + crédito em loja (vale-compra) ─
 // Crédito em loja / vale-compra é forma de pagamento na nova compra (receita
 // normal). Para o DRE fechar sem duplicar receita, a devolução que originou o
-// crédito (ou reembolso) entra em Deduções da Receita Bruta — desde que o
+// crédito (ou reembolso) entra em Deduções da Receita Bruta - desde que o
 // pedido original não tenha sido cancelado/estornado na própria receita bruta.
 
 export interface ReturnRequestDreImpact {
@@ -182,9 +182,9 @@ export function computeReturnRequestDreImpact(
     return_items?: Array<{
       quantity?: number | string | null
       order_items?:
-        | { unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }
-        | Array<{ unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }>
-        | null
+      | { unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }
+      | Array<{ unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }>
+      | null
     }> | null
   } | null,
 ): ReturnRequestDreImpact {

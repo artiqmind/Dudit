@@ -1773,7 +1773,7 @@ export function ServiceDetailsPageClient({
                                                 <p className="text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">Calculando...</p>
                                             ) : travelOutOfRadius ? (
                                                 <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    Fora do raio de atendimento{travelMaxKm ? ` (até ${travelMaxKm} km)` : ""} — consulte o profissional
+                                                    Fora do raio de atendimento{travelMaxKm ? ` (até ${travelMaxKm} km)` : ""} - consulte o profissional
                                                 </p>
                                             ) : deliveryError ? (
                                                 <p className="text-xs text-red-500">{deliveryError}</p>

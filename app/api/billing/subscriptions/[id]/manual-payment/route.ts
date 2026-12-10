@@ -329,7 +329,7 @@ export async function POST(
     const mpPayment = await mpResponse.json()
 
     // Persist the pending charge immediately so the invoice/details reflect the
-    // PIX before it is paid. The cycle is the current cycle — never a new +30d
+    // PIX before it is paid. The cycle is the current cycle - never a new +30d
     // period. Emission is the real PIX generation time, due date is the cycle
     // start (handled by InvoicePreview).
     try {

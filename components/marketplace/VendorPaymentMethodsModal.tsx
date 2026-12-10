@@ -253,11 +253,11 @@ export function VendorPaymentMethodsModal({
                                         {opt.installments}x de {formatCurrency(opt.installmentValue)}
                                     </span>
                                     {opt.hasInterest ? (
-                                        <span className="text-[11px] text-brand-green dark:text-green-400 mt-0.5 font-medium">
+                                        <span className="text-[11px] text-brand-inactive-text mt-0.5 font-medium">
                                             Com juros
                                         </span>
                                     ) : (
-                                        <span className="text-[11px] text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                        <span className="text-[11px] text-brand-green mt-0.5">
                                             Sem Juros
                                         </span>
                                     )}

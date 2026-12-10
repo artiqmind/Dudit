@@ -23,7 +23,7 @@ export const categoryMeta: Record<string, HelpCategoryMeta> = {
         highlight: true,
     },
     vendas: {
-        description: "Pedidos, orçamentos, PDV, caixa, devoluções e entregas — o coração da sua operação.",
+        description: "Pedidos, orçamentos, PDV, caixa, devoluções e entregas - o coração da sua operação.",
         emoji: "🛒",
         highlight: true,
     },

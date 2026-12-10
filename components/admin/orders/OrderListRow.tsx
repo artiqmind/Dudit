@@ -49,7 +49,7 @@ const OrderListRow = React.memo((
 
     // Seller/Partner name from the joined data (via stores)
     const store = order.stores || {}
-    const sellerName = store.name || "—"
+    const sellerName = store.name || "-"
     const orderSource = order.order_source || "Manual"
 
     const renderCellContent = (colId: string) => {

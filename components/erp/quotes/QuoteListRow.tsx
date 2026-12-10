@@ -99,8 +99,8 @@ const QuoteListItem = React.memo(
 
                 case "seller":
                     return (
-                        <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={quote.store_name || quote.stores?.name || quote.partner_name || "—"}>
-                            {quote.store_name || quote.stores?.name || quote.partner_name || "—"}
+                        <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={quote.store_name || quote.stores?.name || quote.partner_name || "-"}>
+                            {quote.store_name || quote.stores?.name || quote.partner_name || "-"}
                         </span>
                     )
 

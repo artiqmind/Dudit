@@ -41,7 +41,7 @@ export const TAX_PROFILE_META: Record<TaxProfile, TaxProfileMeta> = {
     crt: null,
   },
   mei: {
-    label: "MEI — Microempreendedor Individual",
+    label: "MEI - Microempreendedor Individual",
     shortLabel: "MEI",
     description:
       "Optante pelo SIMEI (CRT 4). Recolhe DAS fixo mensal, com IBS/CBS embutidos. Dispensado de NF-e para consumidor final PF; obrigado para cliente PJ.",

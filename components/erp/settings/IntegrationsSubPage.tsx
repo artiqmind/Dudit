@@ -1619,7 +1619,7 @@ export const IntegrationsSubPage = ({
         },
         {
             title: "Como funciona a integração?",
-            description: "A integração usa OAuth 2.0 — o padrão mais seguro do mercado. Em poucos cliques você autoriza a Dudit a acessar seu Bling.\n\nDepois de conectado, a sincronização de catálogo (produtos, variações, fotos, SKU, GTIN), estoque (físico e reservado), pedidos de venda e notas fiscais (NF-e/NFC-e) acontece de forma automática e bidirecional.",
+            description: "A integração usa OAuth 2.0 - o padrão mais seguro do mercado. Em poucos cliques você autoriza a Dudit a acessar seu Bling.\n\nDepois de conectado, a sincronização de catálogo (produtos, variações, fotos, SKU, GTIN), estoque (físico e reservado), pedidos de venda e notas fiscais (NF-e/NFC-e) acontece de forma automática e bidirecional.",
         },
         {
             title: "Funcionalidades da integração",
@@ -1637,7 +1637,7 @@ export const IntegrationsSubPage = ({
                 <>
                     A conexão é feita via OAuth 2.0 em poucos passos:
                     {"\n\n"}1. No painel da Dudit, clique em <strong>Conectar</strong> no card do Bling ERP
-                    {"\n"}2. Você será redirecionado para o Bling — faça login e autorize o acesso
+                    {"\n"}2. Você será redirecionado para o Bling - faça login e autorize o acesso
                     {"\n"}3. Pronto! A Dudit já está conectada e a sincronização inicia automaticamente
                     {"\n\n"}
                     <strong>Para desenvolvedores/testes:</strong> se não tiver o app OAuth configurado no servidor, pode informar Client ID e Client Secret de um Aplicativo Privado do Bling nas configurações avançadas.
@@ -2030,7 +2030,7 @@ export const IntegrationsSubPage = ({
                                             </p>
                                             {(sfStatus?.connected || superfreteConnected) && sfStatus?.webhookConfigured === false && (
                                                 <p className="text-xs text-brand-orange mt-2 font-medium">
-                                                    Atualização automática de status desativada — abra "Configurar" para ativar.
+                                                    Atualização automática de status desativada - abra "Configurar" para ativar.
                                                 </p>
                                             )}
                                         </div>
@@ -3403,7 +3403,7 @@ export const IntegrationsSubPage = ({
                                                             text={
                                                                 tinyStatus.metadata?.last_webhook_at
                                                                     ? `Webhook validado/ativo (último evento: ${new Date(tinyStatus.metadata.last_webhook_at).toLocaleString("pt-BR")})`
-                                                                    : "Aguardando validação — cole a URL no Tiny e salve"
+                                                                    : "Aguardando validação - cole a URL no Tiny e salve"
                                                             }
                                                         >
                                                             <Badge variant={tinyStatus.metadata?.last_webhook_at ? "green" : "gray"} />

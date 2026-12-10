@@ -10,7 +10,7 @@ import {
 const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Sistema para Loja de Roupas e Calçados — Dudit",
+    name: "Sistema para Loja de Roupas e Calçados - Dudit",
     operatingSystem: "Web, Android, iOS",
     applicationCategory: "BusinessApplication",
     offers: {

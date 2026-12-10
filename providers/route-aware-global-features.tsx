@@ -37,21 +37,7 @@ const NON_MARKETPLACE_PREFIXES = [
 // (ItemCard, FavoriteButton) and therefore need the FavoritesProvider.
 const FAVORITES_ENABLED_PREFIXES = ["/colecoes"]
 
-const PUSH_ENABLED_PREFIXES = [
-  "/account",
-  "/assinaturas",
-  "/checkout",
-  "/colecoes",
-  "/dashboard",
-  "/ddt-admin",
-  "/entregadores",
-  "/erp",
-  "/favoritos",
-  "/pedidos",
-  "/perfil",
-  "/sacola",
-  "/select-erp",
-]
+const PUSH_DISABLED_PREFIXES = ["/print", "/~offline"]
 
 function matchesPath(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -72,7 +58,7 @@ function isFavoritesSurface(pathname: string | null): boolean {
 
 function isPushEnabledSurface(pathname: string | null): boolean {
   if (!pathname) return false
-  return PUSH_ENABLED_PREFIXES.some((prefix) => matchesPath(pathname, prefix))
+  return !PUSH_DISABLED_PREFIXES.some((prefix) => matchesPath(pathname, prefix))
 }
 
 /**

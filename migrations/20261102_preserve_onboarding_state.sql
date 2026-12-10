@@ -1,5 +1,5 @@
 -- ============================================================================
--- GUIA DE CONFIGURAÇÃO (onboarding) — flag write-once em `business_info`
+-- GUIA DE CONFIGURAÇÃO (onboarding) - flag write-once em `business_info`
 -- ============================================================================
 --
 -- `partners.business_info.onboardingCompleted` é a fonte de verdade que faz o

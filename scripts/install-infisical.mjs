@@ -83,7 +83,7 @@ async function main() {
       console.log(`✅ infisical already installed at ${binPath}`);
       return;
     } catch {
-      // not installed or not executable — continue
+      // not installed or not executable - continue
     }
   }
 

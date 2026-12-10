@@ -55,7 +55,7 @@ não substituem nem duplicam os jobs HTTP deste inventário.
 
 Para os três jobs opcionais (outbox de webhooks, sync-redis e moderação), rode o
 script com `-IncludeOptional`. Para os demais, crie manualmente seguindo a tabela
-— e **não** agende o `recurring-transactions` enquanto a RPC for stub.
+- e **não** agende o `recurring-transactions` enquanto a RPC for stub.
 
 ---
 
@@ -168,7 +168,7 @@ execuções ficam disponíveis; headers/body por 2 dias).
 
 ## 4. Rotacionar os segredos
 
-Faça nessa ordem — a janela entre o deploy e o PATCH do cron-job.org gera `401`
+Faça nessa ordem - a janela entre o deploy e o PATCH do cron-job.org gera `401`
 por alguns minutos. O job de 5 min é o mais sensível, mas isso dá poucas
 execuções, bem longe das 25 falhas que desativam o job.
 
@@ -292,7 +292,7 @@ apareceria como timeout.
   Console quando possível e rotacione se vazar.
 - `TRUSTED_PROXY_HEADERS=true` **só** é seguro com um proxy confiável na frente
   (Cloudflare). Hoje o DNS está sem proxy, então `cf-connecting-ip` chega do
-  cliente e é falsificável — o rate limit por IP pode ser burlado. Não é crítico
+  cliente e é falsificável - o rate limit por IP pode ser burlado. Não é crítico
   para os crons (eles usam Bearer), mas é um motivo para ligar o proxy quando
   for mexer na infra.
 
@@ -305,9 +305,9 @@ apareceria como timeout.
 | Timeout por execução | **30 s** (conexão fechada) | Rotas longas precisam do padrão `202` + background ou deadline |
 | Resposta lida | 64 KB | Respostas maiores abortam a execução |
 | Falhas consecutivas | **25** desativam o job | O job de 5 min cai em ~2 h; os avisos de falha/desativação estão ligados |
-| Histórico | 50 execuções; headers/body por 2 dias | Diagnóstico é curto — use Sentry/logs para histórico |
+| Histórico | 50 execuções; headers/body por 2 dias | Diagnóstico é curto - use Sentry/logs para histórico |
 | Intervalo mínimo | 1 min | Suficiente para todos os jobs atuais |
-| Nº de jobs | Sem limite formal (fair use) | — |
+| Nº de jobs | Sem limite formal (fair use) | - |
 | API | **100 requisições/dia** (5.000 para supporting members) | `-UpdateSecret` gasta ~1 listagem + 3 por job (detalhes + PATCH + verificação); `-UpdateSecret -DryRun` gasta 1 listagem + 1 por job. Não rode em loop |
 | Rate limit da API | Criação: 1 req/s e 5/min; demais: 5 req/s | O script já respeita |
 
@@ -355,7 +355,7 @@ curl -i -X POST -H "Authorization: Bearer $BACKUP_CRON_SECRET" \
 **Decisão atual: não fazer agora.** O ganho é pequeno e o custo/risco é real:
 
 - O Bearer de 256 bits já torna a adivinhação inviável. A allowlist só ajudaria
-  no cenário de **vazamento do secret** — e nesse caso o atacante
+  no cenário de **vazamento do secret** - e nesse caso o atacante
   provavelmente já tem acesso ao ambiente.
 - Ligar o proxy da Cloudflare muda **todo** o tráfego: SSL mode, cache, uploads
   de 100 MB, webhooks e latência. Exige testes em tudo.
@@ -374,7 +374,7 @@ brinde. Ordem segura:
    - Regra 4 (automação/UA) e Regra 5 (países) já precisam excluir `/api/`.
    - Crie/ajuste uma regra de **Block** para `/api/cron/*`,
      `/api/internal/jobs/*` e `/api/moderation/*` fora dos IPs permitidos, no
-     topo da lista. No plano free são só 5 custom rules — veja
+     topo da lista. No plano free são só 5 custom rules - veja
      [`cloudflare-waf.md`](./cloudflare-waf.md) para o desenho completo.
 2. Fonte oficial dos IPs (melhor que o FAQ):
 

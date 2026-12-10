@@ -142,7 +142,7 @@ const ServiceGridCard = React.memo(
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Categoria</span>
                             <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate max-w-[120px]">
-                                {service.service_categories?.name || "—"}
+                                {service.service_categories?.name || "-"}
                             </span>
                         </div>
 

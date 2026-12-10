@@ -71,7 +71,7 @@ SELECT
   to_jsonb(pl)
 FROM public.plans pl WHERE pl.slug = 'crescer';
 
--- PARCEIRO 2 · Assinatura limpa (sem MP preapproval) — para testar trial, pending, past_due
+-- PARCEIRO 2 · Assinatura limpa (sem MP preapproval) - para testar trial, pending, past_due
 -- Ciclo: começa agora, termina daqui a 30 dias
 INSERT INTO public.subscriptions (
   partner_id, plan_id, status, billing_email,
@@ -85,7 +85,7 @@ SELECT
   to_jsonb(pl)
 FROM public.plans pl WHERE pl.slug = 'crescer';
 
--- PARCEIRO 3 · Assinatura ATIVA no Escalar (0,50) com MP preapproval — para upgrade/downgrade
+-- PARCEIRO 3 · Assinatura ATIVA no Escalar (0,50) com MP preapproval - para upgrade/downgrade
 INSERT INTO public.subscriptions (
   partner_id, plan_id, status, mercado_pago_subscription_id, billing_email,
   current_period_start, current_period_end, billing_anchor_day, plan_snapshot
@@ -127,18 +127,18 @@ ORDER BY s.partner_id, s.created_at;
 --   sub_id_1 = (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0001' ORDER BY created_at DESC LIMIT 1)
 -- ---------------------------------------------------------------------------
 
--- 1.1 Sincroniza ciclo atual (mantém active) — gera fatura do ciclo corrente
+-- 1.1 Sincroniza ciclo atual (mantém active) - gera fatura do ciclo corrente
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0001' ORDER BY created_at DESC LIMIT 1)
 );
 
--- 1.2 Força status PAST_DUE (simula cartão recusado) — gera fatura rejected + QR Code PIX
+-- 1.2 Força status PAST_DUE (simula cartão recusado) - gera fatura rejected + QR Code PIX
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0001' ORDER BY created_at DESC LIMIT 1),
   'past_due'
 );
 
--- 1.3 Volta para ACTIVE (pagamento aprovado) — fatura vira approved
+-- 1.3 Volta para ACTIVE (pagamento aprovado) - fatura vira approved
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0001' ORDER BY created_at DESC LIMIT 1),
   'active'
@@ -148,7 +148,7 @@ SELECT public.sync_subscription_to_billing(
 --    Aqui só simulamos o estado: subscription pending + fatura pending
 --    (o upgrade real abre checkout no MP e cria subscription pending à parte)
 
--- 1.5 CANCELAMENTO agendado (fim do ciclo) — mantém acesso até current_period_end
+-- 1.5 CANCELAMENTO agendado (fim do ciclo) - mantém acesso até current_period_end
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0001' ORDER BY created_at DESC LIMIT 1),
   'cancelled'
@@ -156,29 +156,29 @@ SELECT public.sync_subscription_to_billing(
 
 
 -- ---------------------------------------------------------------------------
--- PARCEIRO 2 · Sem MP preapproval (manual) — ideal para testar todos status
+-- PARCEIRO 2 · Sem MP preapproval (manual) - ideal para testar todos status
 --   sub_id_2 = (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1)
 -- ---------------------------------------------------------------------------
 
--- 2.1 ATIVO (padrão) — gera purchase completed + fatura issued
+-- 2.1 ATIVO (padrão) - gera purchase completed + fatura issued
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'active'
 );
 
--- 2.2 TRIAL (30 dias) — trial_end = fim do ciclo, purchase pending
+-- 2.2 TRIAL (30 dias) - trial_end = fim do ciclo, purchase pending
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'trial'
 );
 
--- 2.3 PENDING (aguardando checkout) — purchase pending, sem pagamento
+-- 2.3 PENDING (aguardando checkout) - purchase pending, sem pagamento
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'pending'
 );
 
--- 2.4 PAST_DUE (erro de pagamento) — purchase rejected, grace period 3 dias
+-- 2.4 PAST_DUE (erro de pagamento) - purchase rejected, grace period 3 dias
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'past_due'
@@ -190,7 +190,7 @@ SELECT public.sync_subscription_to_billing(
   'active'
 );
 
--- 2.6 CANCELADO imediato — cancela purchase aberto, arquiva excedentes
+-- 2.6 CANCELADO imediato - cancela purchase aberto, arquiva excedentes
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'cancelled'
@@ -202,7 +202,7 @@ SELECT public.sync_subscription_to_billing(
   'active'
 );
 
--- 2.8 PAUSADO — mantém contrato, não gera cobrança
+-- 2.8 PAUSADO - mantém contrato, não gera cobrança
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'paused'
@@ -216,7 +216,7 @@ SELECT public.sync_subscription_to_billing(
   now()::timestamptz                           -- period_end
 );
 
--- 2.10 Força ciclo futuro (próximo mês) — preview da próxima fatura
+-- 2.10 Força ciclo futuro (próximo mês) - preview da próxima fatura
 SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0002' ORDER BY created_at DESC LIMIT 1),
   'active',
@@ -226,7 +226,7 @@ SELECT public.sync_subscription_to_billing(
 
 
 -- ---------------------------------------------------------------------------
--- PARCEIRO 3 · Assinatura ativa no Escalar (0,50) com MP — UPGRADE / DOWNGRADE
+-- PARCEIRO 3 · Assinatura ativa no Escalar (0,50) com MP - UPGRADE / DOWNGRADE
 --   sub_id_3 = (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0003' ORDER BY created_at DESC LIMIT 1)
 -- ---------------------------------------------------------------------------
 
@@ -270,7 +270,7 @@ SELECT public.sync_subscription_to_billing(
   (SELECT id FROM subscriptions WHERE partner_id = '00000000-0000-4000-8000-0000000b0003' ORDER BY created_at DESC LIMIT 1)
 );
 
--- 3.6 DOWNGRADE para Começar (grátis) — agenda cancelamento + limpa preapproval
+-- 3.6 DOWNGRADE para Começar (grátis) - agenda cancelamento + limpa preapproval
 UPDATE public.subscriptions
    SET pending_plan_id = (SELECT id FROM plans WHERE slug = 'free'),
        cancel_at_period_end = true,
@@ -383,7 +383,7 @@ WHERE bp.purchase_type = 'subscription'
   )
 ORDER BY s.partner_id, bp.billing_cycle_start DESC, bp.created_at;
 
--- V3. Próximas faturas (pending) de cada parceiro — o que a tela mostra em "Próxima Fatura"
+-- V3. Próximas faturas (pending) de cada parceiro - o que a tela mostra em "Próxima Fatura"
 SELECT s.partner_id, pl.slug AS plano_atual,
        bp.id AS next_purchase_id, bp.status, bp.total_amount,
        bp.billing_period_start AS due_date,
@@ -405,7 +405,7 @@ WHERE s.partner_id IN (
 )
 ORDER BY s.partner_id, bp.billing_period_start;
 
--- V4. Tentativas de troca pendentes (upgrade checkout abandonado) — o que aparece em "pending_change"
+-- V4. Tentativas de troca pendentes (upgrade checkout abandonado) - o que aparece em "pending_change"
 SELECT s.id AS pending_sub_id, s.partner_id, pl.slug AS plano_tentativa,
        s.status, s.created_at, s.mercado_pago_subscription_id,
        bp.id AS purchase_id, bp.status AS purchase_status,

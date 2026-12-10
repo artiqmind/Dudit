@@ -388,7 +388,7 @@ async function handler(request: NextRequest) {
     }
 
     // Mercado Pago é feature do plano. Pedidos novos de lojas sem a feature
-    // (ex.: free) não podem gerar cobrança online — o pagamento é combinado
+    // (ex.: free) não podem gerar cobrança online - o pagamento é combinado
     // diretamente com o vendedor. Pedidos já existentes seguem pagáveis.
     if (!existingOrderId && !capabilities.mercadoPagoEnabled) {
       return NextResponse.json(
@@ -1353,7 +1353,7 @@ async function handler(request: NextRequest) {
       if (!mpPaymentId) {
         SecureLogger.error("MP returned no payment ID", { status: mpPaymentResponse.status })
         return NextResponse.json({
-          error: "Erro ao processar pagamento — ID não retornado. Tente novamente."
+          error: "Erro ao processar pagamento - ID não retornado. Tente novamente."
         }, { status: 500 })
       }
 

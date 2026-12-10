@@ -87,8 +87,8 @@ const ServiceOrderListRow = React.memo(
 
         case "seller":
           return (
-            <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={order.store_name || order.stores?.name || order.partner_name || "—"}>
-              {order.store_name || order.stores?.name || order.partner_name || "—"}
+            <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={order.store_name || order.stores?.name || order.partner_name || "-"}>
+              {order.store_name || order.stores?.name || order.partner_name || "-"}
             </span>
           )
 

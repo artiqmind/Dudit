@@ -16,7 +16,7 @@ import {
   getNextReferralPayoutDate,
 } from "./referral.service"
 
-describe("referral.service — anti-fraud & validation helpers", () => {
+describe("referral.service - anti-fraud & validation helpers", () => {
   it("normalizes referral codes safely", () => {
     expect(normalizeReferralCode(" dudit-abc123 ")).toBe("DUDIT-ABC123")
     expect(normalizeReferralCode("ab")).toBeNull()

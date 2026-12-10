@@ -106,7 +106,7 @@ function main() {
     return
   }
 
-  console.log("\n[verify] ok — nenhuma referência quebrada fora das screenshots pendentes")
+  console.log("\n[verify] ok - nenhuma referência quebrada fora das screenshots pendentes")
 }
 
 main()

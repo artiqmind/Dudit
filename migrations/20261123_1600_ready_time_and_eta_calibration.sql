@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1600_ready_time_and_eta_calibration.sql
--- Descrição (Fase 3a — Tempo de preparo por loja e calibração de ETA):
+-- Descrição (Fase 3a - Tempo de preparo por loja e calibração de ETA):
 --   1. Cria public.store_ready_estimates (EMA alimentada por
 --      picked_up_at - accepted_at reais via trigger em delivery_assignments).
 --   2. Cria public.eta_calibration (fator real/previsto por segmento).

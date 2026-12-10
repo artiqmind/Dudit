@@ -237,11 +237,11 @@ export function AdminSubscriptionDetailView({ detail, onBack }: AdminSubscriptio
                                                                 </div>
                                                                 <div>
                                                                     <p className="text-brand-inactive-text font-medium">Início do período</p>
-                                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{sub.current_period_start ? formatDate(sub.current_period_start) : "—"}</p>
+                                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{sub.current_period_start ? formatDate(sub.current_period_start) : "-"}</p>
                                                                 </div>
                                                                 <div>
                                                                     <p className="text-brand-inactive-text font-medium">Fim do período</p>
-                                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{sub.current_period_end ? formatDate(sub.current_period_end) : "—"}</p>
+                                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{sub.current_period_end ? formatDate(sub.current_period_end) : "-"}</p>
                                                                 </div>
                                                                 {sub.trial_end && (
                                                                     <div>
@@ -331,11 +331,11 @@ export function AdminSubscriptionDetailView({ detail, onBack }: AdminSubscriptio
                                                         <div className="space-y-2 text-sm">
                                                             <div className="flex justify-between text-brand-inactive-text">
                                                                 <span>Nome</span>
-                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{plan.name || "—"}</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{plan.name || "-"}</span>
                                                             </div>
                                                             <div className="flex justify-between text-brand-inactive-text">
                                                                 <span>Slug</span>
-                                                                <span className="font-medium text-brand-dark dark:text-dark-heading">{plan.slug || "—"}</span>
+                                                                <span className="font-medium text-brand-dark dark:text-dark-heading">{plan.slug || "-"}</span>
                                                             </div>
                                                             <div className="flex justify-between text-brand-inactive-text">
                                                                 <span>Preço</span>
@@ -361,7 +361,7 @@ export function AdminSubscriptionDetailView({ detail, onBack }: AdminSubscriptio
                                                     )}
 
                                                     <SidebarCard hasTopStrip hasSeparator title="Protocolo">
-                                                        <p className="text-xs text-brand-inactive-text">{subscription.id?.slice(0, 8)?.toUpperCase() || "—"}</p>
+                                                        <p className="text-xs text-brand-inactive-text">{subscription.id?.slice(0, 8)?.toUpperCase() || "-"}</p>
                                                     </SidebarCard>
                                                 </div>
                                             </div>

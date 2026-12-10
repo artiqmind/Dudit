@@ -2,7 +2,7 @@
  * Regras de frete grátis por estado (UF) e valor mínimo do pedido para envio
  * via transportadora (SuperFrete).
  *
- * Módulo puro (sem dependências de servidor) — seguro para importar em Client Components,
+ * Módulo puro (sem dependências de servidor) - seguro para importar em Client Components,
  * Server Actions e testes unitários.
  */
 

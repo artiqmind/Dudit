@@ -252,7 +252,7 @@ describe("calculateOrderFinancialBreakdown", () => {
 
     const res = calculateOrderFinancialBreakdown(order)
 
-    // Receita: apenas produto normal (10.00) — brinde tem receita 0
+    // Receita: apenas produto normal (10.00) - brinde tem receita 0
     expect(res.revenue.total).toBe(10.00)
 
     // CMV: produto normal (4.00) + brinde (2.00) = 6.00

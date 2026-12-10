@@ -97,7 +97,7 @@ Respostas esperadas:
 
 Em execução manual, use `POST .../backup-database?sync=1` para aguardar o dump e
 receber o resultado completo (`200` ou `500`). O cron-job.org usa a chamada sem
-`sync`, porque ele corta a conexão em 30 segundos — bem antes do fim de um dump.
+`sync`, porque ele corta a conexão em 30 segundos - bem antes do fim de um dump.
 Falhas em background são registradas em log estruturado e no Sentry.
 
 O endpoint aceita somente POST, valida o segredo com comparação constant-time, aplica rate limit, impede execuções concorrentes com lock Redis e não registra URL, senha, payload ou stderr do PostgreSQL.

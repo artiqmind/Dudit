@@ -93,7 +93,7 @@ const SubscriptionsListRow = React.memo(({ subscription, isPending, onDetail }: 
             {/* 5. Próx. Cobrança */}
             <td className="p-2 border-b border-brand-border dark:border-dark-border text-center">
                 <span className="text-[12px] font-medium text-brand-dark dark:text-dark-heading">
-                    {periodEnd ? formatDate(periodEnd) : "—"}
+                    {periodEnd ? formatDate(periodEnd) : "-"}
                 </span>
             </td>
 

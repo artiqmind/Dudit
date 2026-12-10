@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1300_dispatch_settings_and_offers.sql
--- Descrição (Fase 2a — Configurações de despacho, ofertas e telemetria):
+-- Descrição (Fase 2a - Configurações de despacho, ofertas e telemetria):
 --   1. Cria public.dispatch_settings (escada de tiers board-first, piso R$/km,
 --      pesos do score em tabela, parâmetros de cooldown e handoff).
 --   2. Cria public.delivery_offers (verdade da abordagem ao entregador,

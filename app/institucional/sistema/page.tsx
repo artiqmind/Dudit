@@ -58,7 +58,7 @@ const servicoCards = [
     {
         title: "Ordem de serviço (OS) com tudo registrado",
         description:
-            "Salve fotos da entrada, peças usadas, histórico do cliente e prazo de garantia — fácil de achar quando ele voltar.",
+            "Salve fotos da entrada, peças usadas, histórico do cliente e prazo de garantia - fácil de achar quando ele voltar.",
         icon: FileVerifiedIcon,
     },
 ];
@@ -132,7 +132,7 @@ export default function InstitucionalSistemaPage() {
                             </h1>
 
                             <p className="mb-8 max-w-xl text-lg leading-relaxed text-brand-inactive-text">
-                                Um sistema simples que funciona no celular e no computador pra organizar sua loja ou seus serviços — sem precisar de treinamento, sem complicação e sem mensalidade absurda.
+                                Um sistema simples que funciona no celular e no computador pra organizar sua loja ou seus serviços - sem precisar de treinamento, sem complicação e sem mensalidade absurda.
                             </p>
 
                             <div className="mb-4 flex flex-wrap gap-3">
@@ -204,7 +204,7 @@ export default function InstitucionalSistemaPage() {
 
                             <TabsContent value="loja" className="mt-0">
                                 <p className="mb-8 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
-                                    Pra quem vende no balcão, no Instagram ou online — e quer parar de perder venda ou dinheiro por falta de controle.
+                                    Pra quem vende no balcão, no Instagram ou online - e quer parar de perder venda ou dinheiro por falta de controle.
                                 </p>
                                 <div className="grid gap-6 md:grid-cols-3">
                                     {lojaCards.map(({ title, description, icon: Icon }) => (
@@ -228,7 +228,7 @@ export default function InstitucionalSistemaPage() {
 
                             <TabsContent value="servico" className="mt-0">
                                 <p className="mb-8 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
-                                    Pra salões, barbearias, oficinas, assistências técnicas e autônomos — que precisam organizar agenda, clientes e orçamentos.
+                                    Pra salões, barbearias, oficinas, assistências técnicas e autônomos - que precisam organizar agenda, clientes e orçamentos.
                                 </p>
                                 <div className="grid gap-6 md:grid-cols-3">
                                     {servicoCards.map(({ title, description, icon: Icon }) => (
@@ -269,7 +269,7 @@ export default function InstitucionalSistemaPage() {
                                     Cadastrou no sistema? Já pode vender online também.
                                 </h2>
                                 <p className="mb-6 max-w-xl text-base leading-relaxed text-gray-300 md:text-lg">
-                                    Você não precisa cadastrar tudo duas vezes. Quando quiser, ativa sua vitrine no marketplace local e nacional da Dudit — pra vender com retirada, delivery na cidade ou envio pelos Correios e transportadoras, com 0% de comissão. E se preferir usar só internamente, é só deixar no privado.
+                                    Você não precisa cadastrar tudo duas vezes. Quando quiser, ativa sua vitrine no marketplace local e nacional da Dudit - pra vender com retirada, delivery na cidade ou envio pelos Correios e transportadoras, com 0% de comissão. E se preferir usar só internamente, é só deixar no privado.
                                 </p>
                                 <Link
                                     href="/institucional/vender"

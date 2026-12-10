@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1200_offer_eta_and_vehicle_compat.sql
--- Descrição (Fase 1b — Raciocinar em minutos + compatibilidade de veículo):
+-- Descrição (Fase 1b - Raciocinar em minutos + compatibilidade de veículo):
 --   1. Cria tabela public.delivery_vehicle_speeds (velocidade média por
 --      veículo e faixa horária) com RLS ENABLE + FORCE.
 --   2. Cria funções:

@@ -102,7 +102,7 @@ export async function generateInvoiceData(
     const verificationHash =
         identity?.verificationHash ?? (await generateVerificationHash(invoiceNumber, purchase.id))
 
-    // The invoice reflects the payment of its own cycle — never the global
+    // The invoice reflects the payment of its own cycle - never the global
     // subscription status (which can be past_due while this cycle is paid).
     const mainPayment = payments.find((p) => p.status === "approved") || payments[0]
 

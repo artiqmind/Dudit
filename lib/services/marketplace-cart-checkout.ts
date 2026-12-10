@@ -88,9 +88,9 @@ export async function priceMarketplaceCartCheckout(
     .maybeSingle()
   const [storeCaps, marketplaceCapabilities] = cartMeta?.partner_id
     ? await Promise.all([
-        resolveStoreFulfillmentCapabilities(cartMeta.partner_id, cartMeta.store_id || null),
-        resolveMarketplaceCapabilities(cartMeta.partner_id, { storeId: cartMeta.store_id || null }),
-      ])
+      resolveStoreFulfillmentCapabilities(cartMeta.partner_id, cartMeta.store_id || null),
+      resolveMarketplaceCapabilities(cartMeta.partner_id, { storeId: cartMeta.store_id || null }),
+    ])
     : [undefined, null]
   const couponsEnabled = marketplaceCapabilities?.couponsEnabled ?? true
 
@@ -287,7 +287,7 @@ export async function priceMarketplaceCartCheckout(
     : ((!hasOnlyServiceLines && hasDeliveryLines) || carrierApplied)
 
   if (freeShippingApplies && isFreeShippingCoupon) {
-    // Delivery fee was already quoted above — zero it out without a redundant second quote call.
+    // Delivery fee was already quoted above - zero it out without a redundant second quote call.
     const previousFee = deliveryFee
     deliveryFee = 0
     deliveryBreakdown = {

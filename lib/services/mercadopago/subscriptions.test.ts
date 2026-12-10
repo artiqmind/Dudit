@@ -136,7 +136,7 @@ function findPreapprovalPut() {
 
 // ── Downgrade, paid → paid (future period) ──────────────────────────────────
 
-describe("updateMpSubscription — downgrade paid → paid", () => {
+describe("updateMpSubscription - downgrade paid → paid", () => {
   it("PUTs the new amount on the preapproval and schedules on the same row", async () => {
     const currentSub = makeCurrentSub("escalar", 49.9)
     const newPlan = {
@@ -175,7 +175,7 @@ describe("updateMpSubscription — downgrade paid → paid", () => {
 
 // ── Downgrade, paid → free (future period) ──────────────────────────────────
 
-describe("updateMpSubscription — downgrade paid → free", () => {
+describe("updateMpSubscription - downgrade paid → free", () => {
   it("cancels the preapproval and writes cancel_at_period_end: true", async () => {
     const currentSub = makeCurrentSub("crescer", 29.9)
     const newPlan = {

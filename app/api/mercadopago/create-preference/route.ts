@@ -455,9 +455,9 @@ async function handler(request: NextRequest) {
       const shouldQuoteDelivery = hasOnlySubscriptionLines
         ? Boolean(body.deliveryAddress) && body.deliveryType === "delivery"
         : !hasOnlyServiceLines &&
-          (hasCartDeliveryLines || (hasCartProducts && body.deliveryType === "delivery")) &&
-          Boolean(body.deliveryAddress) &&
-          body.deliveryType === "delivery"
+        (hasCartDeliveryLines || (hasCartProducts && body.deliveryType === "delivery")) &&
+        Boolean(body.deliveryAddress) &&
+        body.deliveryType === "delivery"
 
       if (shouldQuoteDelivery) {
         if (!body.deliveryAddress?.trim()) {
@@ -803,7 +803,7 @@ async function handler(request: NextRequest) {
     if (acceptedMethods.credit_card === false && !hasSubscriptionLines) excludedPaymentTypes.push({ id: "credit_card" })
     if (acceptedMethods.debit_card === false || hasSubscriptionLines) excludedPaymentTypes.push({ id: "debit_card" })
     if (acceptedMethods.boleto === false || body.payDepositOnly || hasSubscriptionLines) excludedPaymentTypes.push({ id: "ticket" })
-    // NOTE: Do NOT exclude "account_money" based on payDepositOnly here — the Mercado Pago API
+    // NOTE: Do NOT exclude "account_money" based on payDepositOnly here - the Mercado Pago API
     // rejects it with "account_money cannot be excluded". The sinal (deposit) use-case is
     // already blocked downstream: the frontend Brick hides the mercadoPago option when
     // payDepositOnly is true, and process-payment/process-erp-payment reject any

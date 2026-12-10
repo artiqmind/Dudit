@@ -4,7 +4,7 @@ import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld";
 
 const VENDER_TITLE = "Anunciar na Dudit: Marketplace Local e Nacional com 0% de Comissão";
 const VENDER_DESCRIPTION =
-    "A Dudit é um marketplace local e nacional com 0% de comissão. Anuncie produtos e serviços com retirada, delivery na sua cidade ou envio pelos Correios e transportadoras pro Brasil todo — sem precisar trocar de sistema.";
+    "A Dudit é um marketplace local e nacional com 0% de comissão. Anuncie produtos e serviços com retirada, delivery na sua cidade ou envio pelos Correios e transportadoras pro Brasil todo - sem precisar trocar de sistema.";
 const VENDER_URL = "https://dudit.com.br/institucional/vender";
 
 export const metadata: Metadata = {

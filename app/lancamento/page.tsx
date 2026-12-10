@@ -91,7 +91,7 @@ const HeroLancamento = () => {
                         </h1>
 
                         <p className="text-brand-inactive-text text-lg md:text-xl mb-8 max-w-xl leading-relaxed">
-                            Coloque o link na bio, receba pedidos organizados no WhatsApp e controle caixa, estoque, agenda e ordens de serviço no mesmo lugar — a partir de R$ 29,90/mês ou começando grátis.
+                            Coloque o link na bio, receba pedidos organizados no WhatsApp e controle caixa, estoque, agenda e ordens de serviço no mesmo lugar - a partir de R$ 29,90/mês ou começando grátis.
                         </p>
 
                         <div className="flex flex-wrap gap-4 mb-5">
@@ -407,7 +407,7 @@ const ComoAjudaPorNegocio = () => {
                             Funciona para o jeito que você já trabalha
                         </h2>
                         <p className="text-brand-inactive-text text-lg leading-relaxed mb-10">
-                            Atenda no balcão, receba encomendas no WhatsApp, faça entregas locais ou envie para todo o Brasil — tudo conectado no mesmo estoque.
+                            Atenda no balcão, receba encomendas no WhatsApp, faça entregas locais ou envie para todo o Brasil - tudo conectado no mesmo estoque.
                         </p>
 
                         <div className="space-y-0">
@@ -623,10 +623,10 @@ const PlanosLancamento = () => {
                             viewport={{ once: true }}
                             transition={{ delay: index * 0.1 }}
                             className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-all duration-300 ${plan.isDark
-                                    ? "bg-brand-dark border-brand-dark md:-translate-y-4 shadow-xl"
-                                    : plan.popular
-                                        ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg"
-                                        : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30"
+                                ? "bg-brand-dark border-brand-dark md:-translate-y-4 shadow-xl"
+                                : plan.popular
+                                    ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg"
+                                    : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30"
                                 }`}
                         >
                             {plan.popular && (
@@ -638,8 +638,8 @@ const PlanosLancamento = () => {
                             <div className="mb-8">
                                 <h3
                                     className={`text-xl font-bold mb-1 ${plan.isDark
-                                            ? "text-white"
-                                            : "text-brand-dark dark:text-dark-heading"
+                                        ? "text-white"
+                                        : "text-brand-dark dark:text-dark-heading"
                                         }`}
                                 >
                                     {plan.name}
@@ -650,24 +650,24 @@ const PlanosLancamento = () => {
                                 <div className="flex items-baseline gap-1">
                                     <span
                                         className={`text-sm ${plan.isDark
-                                                ? "text-brand-inactive-text/80"
-                                                : "text-gray-300"
+                                            ? "text-brand-inactive-text/80"
+                                            : "text-gray-300"
                                             }`}
                                     >
                                         R$
                                     </span>
                                     <span
                                         className={`text-5xl font-bold ${plan.isDark
-                                                ? "text-white"
-                                                : "text-brand-dark dark:text-dark-heading"
+                                            ? "text-white"
+                                            : "text-brand-dark dark:text-dark-heading"
                                             }`}
                                     >
                                         {plan.price}
                                     </span>
                                     <span
                                         className={`text-sm ${plan.isDark
-                                                ? "text-brand-inactive-text/80"
-                                                : "text-gray-300"
+                                            ? "text-brand-inactive-text/80"
+                                            : "text-gray-300"
                                             }`}
                                     >
                                         /mês
@@ -706,8 +706,8 @@ const PlanosLancamento = () => {
                                 asChild
                                 variant={plan.isDark ? "default" : "outline"}
                                 className={`w-full mt-10 h-11 ${plan.isDark
-                                        ? "bg-brand-green text-white hover:bg-brand-green/90 border-0"
-                                        : ""
+                                    ? "bg-brand-green text-white hover:bg-brand-green/90 border-0"
+                                    : ""
                                     }`}
                             >
                                 <Link
@@ -764,7 +764,7 @@ const MargemReal = () => (
                             Uma venda fora de comissão já paga o mês inteiro.
                         </h2>
                         <p className="text-gray-300 text-lg mb-8 max-w-md leading-relaxed">
-                            Em uma única venda de R$ 200 num app ou marketplace que cobra 16%, você deixa R$ 32 em comissão — mais caro que a mensalidade inteira do plano Crescer na Dudit.
+                            Em uma única venda de R$ 200 num app ou marketplace que cobra 16%, você deixa R$ 32 em comissão - mais caro que a mensalidade inteira do plano Crescer na Dudit.
                         </p>
                         <Button asChild className="h-11">
                             <Link

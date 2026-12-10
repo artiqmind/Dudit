@@ -547,6 +547,7 @@ export async function registerPushSubscription(params: {
   deviceFingerprint?: string | null
 }): Promise<{ success: boolean; error?: string }> {
   const admin = getAdminClient()
+  const nowIso = new Date().toISOString()
 
   // 1. Delete this token from any other users to ensure exclusive ownership
   await admin
@@ -555,47 +556,28 @@ export async function registerPushSubscription(params: {
     .eq("fcm_token", params.fcmToken)
     .neq("user_id", params.userId)
 
-  if (params.deviceFingerprint && params.deviceName) {
-    const fingerprintTag = `fp:${params.deviceFingerprint}:${params.deviceName}`
-    const { data: existing } = await admin
+  const deviceTag =
+    params.deviceFingerprint && params.deviceName
+      ? `fp:${params.deviceFingerprint}:${params.deviceName}`
+      : params.deviceName || null
+
+  // 2. Remove stale tokens for this same device fingerprint before upserting so
+  // rotating tokens never collide with push_subscriptions_user_token_unique.
+  if (params.deviceFingerprint && params.deviceName && deviceTag) {
+    await admin
       .from("push_subscriptions")
-      .select("id, fcm_token")
+      .delete()
       .eq("user_id", params.userId)
-      .eq("device_name", fingerprintTag)
-      .maybeSingle()
-
-    if (existing) {
-      if (existing.fcm_token !== params.fcmToken) {
-        const { error: updateError } = await admin
-          .from("push_subscriptions")
-          .update({
-            fcm_token: params.fcmToken,
-            last_seen_at: new Date().toISOString(),
-          })
-          .eq("id", existing.id)
-
-        if (updateError) return { success: false, error: updateError.message }
-        return { success: true }
-      }
-
-      await admin
-        .from("push_subscriptions")
-        .update({ last_seen_at: new Date().toISOString() })
-        .eq("id", existing.id)
-      return { success: true }
-    }
+      .eq("device_name", deviceTag)
+      .neq("fcm_token", params.fcmToken)
   }
-
-  const deviceTag = params.deviceFingerprint && params.deviceName
-    ? `fp:${params.deviceFingerprint}:${params.deviceName}`
-    : params.deviceName || null
 
   const { error } = await admin.from("push_subscriptions").upsert(
     {
       user_id: params.userId,
       fcm_token: params.fcmToken,
       device_name: deviceTag,
-      last_seen_at: new Date().toISOString(),
+      last_seen_at: nowIso,
     },
     { onConflict: "user_id,fcm_token" },
   )

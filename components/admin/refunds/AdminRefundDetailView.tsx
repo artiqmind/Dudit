@@ -640,7 +640,7 @@ export function AdminRefundDetailView({ detail, onBack }: AdminRefundDetailViewP
 
                                                     <SidebarCard hasTopStrip hasSeparator title="Protocolo">
                                                         <p className="text-xs text-brand-inactive-text">
-                                                            {refund.id?.slice(0, 8)?.toUpperCase() || "—"}
+                                                            {refund.id?.slice(0, 8)?.toUpperCase() || "-"}
                                                         </p>
                                                     </SidebarCard>
                                                 </div>

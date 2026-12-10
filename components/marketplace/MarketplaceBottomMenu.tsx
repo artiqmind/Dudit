@@ -89,7 +89,7 @@ export function MarketplaceBottomMenu() {
     useEffect(() => {
         if (typeof window === "undefined") return
 
-        // 1. From explicit cookie (highest priority — respects user's active browsing location)
+        // 1. From explicit cookie (highest priority - respects user's active browsing location)
         let stored: string | null = null
         const match = document.cookie.match(/(?:^|; )dudit_city=([^;]*)/)
         if (match && match[1]) {

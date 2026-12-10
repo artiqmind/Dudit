@@ -1,8 +1,8 @@
-# POLÍTICA DE PRIVACIDADE — PLATAFORMA DUDIT
+# POLÍTICA DE PRIVACIDADE - PLATAFORMA DUDIT
 
-**Versão 1.2 — Última atualização: Novembro de 2026**
+**Versão 1.2 - Última atualização: Novembro de 2026**
 
-Esta Política de Privacidade descreve como a DUDIT coleta, utiliza, armazena, compartilha e protege os dados pessoais de seus usuários, em conformidade com a Lei Geral de Proteção de Dados Pessoais (LGPD — Lei nº 13.709/2018), o Marco Civil da Internet (Lei nº 12.965/2014) e demais normas aplicáveis.
+Esta Política de Privacidade descreve como a DUDIT coleta, utiliza, armazena, compartilha e protege os dados pessoais de seus usuários, em conformidade com a Lei Geral de Proteção de Dados Pessoais (LGPD - Lei nº 13.709/2018), o Marco Civil da Internet (Lei nº 12.965/2014) e demais normas aplicáveis.
 
 A DUDIT busca tratar os dados pessoais de forma transparente, adequada e limitada às finalidades necessárias para disponibilizar seus serviços, proteger a plataforma, viabilizar as relações entre Usuários e Parceiros e cumprir suas obrigações legais.
 
@@ -288,7 +288,7 @@ Quando a finalidade for atingida e não houver hipótese legal de conservação,
 
 ________________________________________
 
-## 7. DIREITOS DOS TITULARES — LGPD
+## 7. DIREITOS DOS TITULARES - LGPD
 
 Em conformidade com a LGPD, o titular dos dados pessoais poderá exercer os direitos previstos na legislação, incluindo:
 
@@ -405,8 +405,8 @@ ________________________________________
 
 ________________________________________
 
-**DUDIT — Descubra. Anuncie. Organize.**
+**DUDIT - Descubra. Anuncie. Organize.**
 
-Lucélia/SP — dudit.com.br
+Lucélia/SP - dudit.com.br
 
 **Esta Política de Privacidade deve ser interpretada em conjunto com os Termos de Uso da DUDIT.**

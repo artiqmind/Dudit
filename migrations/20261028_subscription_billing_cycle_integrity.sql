@@ -4,7 +4,7 @@
 -- 1. One billing_purchases row per subscription per billing cycle.
 -- 2. Billing cycles are anchored on a calendar day (America/Sao_Paulo), so
 --    renewals never drift and a cycle is immutable once closed.
--- 3. A gateway payment id identifies exactly one payment (numeric ids only —
+-- 3. A gateway payment id identifies exactly one payment (numeric ids only -
 --    Mercado Pago payment ids; legacy preapproval ids are hex and ignored).
 -- 4. Pending subscriptions are only auto-cancelled when they never got a
 --    Mercado Pago preapproval (abandoned checkout). Anything with a preapproval

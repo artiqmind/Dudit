@@ -120,7 +120,7 @@ Limitações do plano **Free** que definem o desenho:
 ```
 
 **Componentes de WAF a ignorar:**
-- [x] Todas as regras personalizadas restantes *(não combinar `phase` com `phases` — usar "restantes")*
+- [x] Todas as regras personalizadas restantes *(não combinar `phase` com `phases` - usar "restantes")*
 - [x] Todas as regras gerenciadas *(evita `403` da regra gerenciada `Block AI user-agent bots (AI Assistant) on ad pages` em bots verificados como `ChatGPT-User` e `Claude-User`)*
 - [x] Verificação da integridade do navegador *(Browser Integrity Check)*
 

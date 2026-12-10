@@ -815,7 +815,7 @@ export async function disconnectEvolutionAction(storeId?: string | null): Promis
  *
  * Unlike getActiveWhatsappConnection, this also considers inactive rows. The
  * DB row can be left stale (missed CONNECTION_UPDATE webhook, pairing reset,
- * etc.) while the instance is actually paired on the Evolution API — in that
+ * etc.) while the instance is actually paired on the Evolution API - in that
  * case the UI wrongly shows "Desconectado" until the user clicks "Conectar".
  */
 async function findEvolutionConnectionForStatus(

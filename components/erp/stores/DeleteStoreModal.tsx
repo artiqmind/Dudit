@@ -87,22 +87,22 @@ export function DeleteStoreModal({
     setDryRunReport(null)
     setLoadingDryRun(true)
 
-    ;(async () => {
-      try {
-        const token = await getCSRFToken()
-        const res = await getStoreDeletionDryRunAction(store.id, partnerId, token)
-        if (cancelled) return
-        if (res.success && res.report) {
-          setDryRunReport(res.report)
-        } else if (res.error) {
-          setErrorMsg(res.error)
+      ; (async () => {
+        try {
+          const token = await getCSRFToken()
+          const res = await getStoreDeletionDryRunAction(store.id, partnerId, token)
+          if (cancelled) return
+          if (res.success && res.report) {
+            setDryRunReport(res.report)
+          } else if (res.error) {
+            setErrorMsg(res.error)
+          }
+        } catch {
+          // Non-critical simulation failure
+        } finally {
+          if (!cancelled) setLoadingDryRun(false)
         }
-      } catch {
-        // Non-critical simulation failure
-      } finally {
-        if (!cancelled) setLoadingDryRun(false)
-      }
-    })()
+      })()
 
     return () => {
       cancelled = true
@@ -300,7 +300,7 @@ export function DeleteStoreModal({
       {step === "reason" && (
         <div className="space-y-6 pt-2 pb-4 max-h-[65vh] overflow-y-auto pr-2 custom-scrollbar">
           <InfoCard
-            title={`Ação permanente — ${storeName}`}
+            title={`Ação permanente - ${storeName}`}
             message="Ao solicitar a exclusão desta filial, enviaremos um código de 6 dígitos para seu e-mail cadastrado. Todos os dados vinculados a esta filial no ERP e no Marketplace serão excluídos permanentemente. Sua conta e demais lojas não serão afetadas."
             color="red"
           />

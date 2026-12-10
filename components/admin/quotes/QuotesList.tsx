@@ -409,7 +409,7 @@ export default function QuotesList({
                     status: q.status,
                     user_profiles: q.user_profiles,
                     public_token: q.public_token || null,
-                    store_name: q.store_name || q.stores?.name || q.partner_name || "—",
+                    store_name: q.store_name || q.stores?.name || q.partner_name || "-",
                     stores: q.stores,
                     partner_id: q.partner_id,
                     store_id: q.store_id,
@@ -742,10 +742,10 @@ export default function QuotesList({
                                 activeTab={activeTab}
                                 setActiveTab={setActiveTab}
                                 search=""
-                                onSearchChange={() => {}}
+                                onSearchChange={() => { }}
                                 hideSearch
                                 onOpenFilter={() => setModals(prev => ({ ...prev, filter: true }))}
-                                onExport={() => {}}
+                                onExport={() => { }}
                                 filters={filters}
                                 setFilters={setFilters as any}
                                 viewMode={viewMode}

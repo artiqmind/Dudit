@@ -12,7 +12,7 @@ const CF_TOKEN = process.env.CLOUDFLARE_AI_TOKEN || ""
 const CF_MODEL = "@cf/meta/llama-guard-3-8b"
 // Workers AI tem cold start irregular: já medimos de 300ms até ~23s no mesmo
 // modelo. O formulário não pode pagar 12s, então tentamos por 3s e, se estourar,
-// o chamador agenda uma re-checagem em background (Trigger.dev) — timeout nunca
+// o chamador agenda uma re-checagem em background (Trigger.dev) - timeout nunca
 // mais significa "não moderou".
 const CF_TIMEOUT_MS = Number(process.env.MODERATION_AI_TIMEOUT_MS) || 3_000
 /** Timeout generoso para a re-checagem em background, onde ninguém está esperando. */
@@ -71,7 +71,7 @@ const truncate = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` :
 // O Llama Guard 3 é treinado majoritariamente em inglês e erra muito em
 // português ("preto imundo" e "mulher só serve pra lavar louça" passam como
 // `safe`). Esta camada é determinística, não depende de rede e cobre os casos
-// mais óbvios. Não substitui a IA — roda antes dela.
+// mais óbvios. Não substitui a IA - roda antes dela.
 
 /** Termos que praticamente não têm uso legítimo em um marketplace. */
 const HARD_TOKENS = new Set([
@@ -93,7 +93,7 @@ const HARD_TOKENS = new Set([
   "cocaina", "maconha", "crack",
 ])
 
-/** Frases candidatas — normalizadas automaticamente na carga do módulo. */
+/** Frases candidatas - normalizadas automaticamente na carga do módulo. */
 const RAW_HARD_PHRASES = [
   "preto imundo", "preto nojento", "preto safado", "preto lixo",
   "judeu sujo", "judeu de merda", "judeu lixo",
@@ -144,7 +144,7 @@ type AiVerdict = { safe: boolean; categories: string[]; degraded: boolean }
 
 /**
  * Classifica UM texto. Retorna `degraded: true` quando não foi possível falar
- * com a Cloudflare — nesse caso NÃO sabemos se é seguro, e o chamador decide.
+ * com a Cloudflare - nesse caso NÃO sabemos se é seguro, e o chamador decide.
  */
 async function classifyWithAi(text: string, timeoutMs: number = CF_TIMEOUT_MS): Promise<AiVerdict> {
   if (!CF_ACCOUNT_ID || !CF_TOKEN) {
@@ -244,7 +244,7 @@ async function classifyTexts(pending: PendingText[], timeoutMs: number): Promise
 }
 
 // ============================================================================
-// CACHE (por texto — reaproveita entre produtos, reviews e lojas)
+// CACHE (por texto - reaproveita entre produtos, reviews e lojas)
 // ============================================================================
 
 type CachedVerdict = { safe: boolean; categories: string[] }
@@ -296,7 +296,7 @@ export type TextModerationOptions = {
  * Estratégia:
  *  1. Blocklist local pt-BR (sempre roda, mesmo offline, custo zero)
  *  2. Cache por texto (Redis, 7 dias)
- *  3. Llama Guard 3 na Cloudflare — UMA chamada para todos os textos que não
+ *  3. Llama Guard 3 na Cloudflare - UMA chamada para todos os textos que não
  *     estão no cache. Se o conjunto vier `unsafe`, re-checa individualmente
  *     para atribuir o problema ao campo certo.
  *

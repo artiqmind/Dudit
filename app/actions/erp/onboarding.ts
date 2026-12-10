@@ -35,7 +35,7 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
 
         // O guia vive no dashboard: basta acesso a ele para concluir. Exigir
         // `products.create` impedia quem desativou o recurso Produtos de
-        // finalizar o guia — o botão voltava para a home sem conseguir sair.
+        // finalizar o guia - o botão voltava para a home sem conseguir sair.
         // A criação do primeiro item tem as próprias verificações de permissão.
         await requirePermission(partnerId, "dashboard", "view", user)
 
@@ -87,7 +87,7 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
 
         // 2. Atualiza partners table (e stores table se houver)
         const updatePromises: Promise<any>[] = [
-            admin.from("partners").update({ 
+            admin.from("partners").update({
                 business_info: updatedBusinessInfo,
                 order_flow: defaultOrderFlow,
             }).eq("id", partnerId),

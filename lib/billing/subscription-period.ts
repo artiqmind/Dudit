@@ -4,7 +4,7 @@
  * A subscription renews every billing cycle. `billing_purchases` holds one row
  * per cycle. Each cycle is identified by the calendar day the subscription was
  * anchored on (the day of `created_at`, or the explicit `billing_anchor_day`),
- * in America/Sao_Paulo — the same timezone Mercado Pago uses for `debit_date`.
+ * in America/Sao_Paulo - the same timezone Mercado Pago uses for `debit_date`.
  *
  * Everything here is deterministic:
  * - cycles never drift (the anchor day is always recomputed from the original
@@ -16,7 +16,7 @@
  */
 
 const BILLING_TIME_ZONE = "America/Sao_Paulo"
-/** Brazil has no DST since 2019 — America/Sao_Paulo is UTC-3 year-round. */
+/** Brazil has no DST since 2019 - America/Sao_Paulo is UTC-3 year-round. */
 const BILLING_UTC_OFFSET_HOURS = 3
 
 export interface SubscriptionPeriodSource {

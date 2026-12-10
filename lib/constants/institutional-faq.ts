@@ -14,7 +14,7 @@ export const COMPRAR_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Como funciona pra agendar um serviço ou pedir orçamento?",
-        answer: "Nos prestadores com agenda aberta, você vê os horários livres na hora e já marca direto pelo celular — sem precisar ficar esperando resposta no WhatsApp. Pra serviços sob medida (como oficina, assistência ou reformas), você pede o orçamento e acompanha tudo certinho na sua conta.",
+        answer: "Nos prestadores com agenda aberta, você vê os horários livres na hora e já marca direto pelo celular - sem precisar ficar esperando resposta no WhatsApp. Pra serviços sob medida (como oficina, assistência ou reformas), você pede o orçamento e acompanha tudo certinho na sua conta.",
     },
     {
         question: "Pago alguma taxa extra pra comprar ou agendar na Dudit?",
@@ -29,7 +29,7 @@ export const COMPRAR_FAQ: InstitutionalFaqItem[] = [
 export const VENDER_FAQ: InstitutionalFaqItem[] = [
     {
         question: "Já uso outro sistema (ou não quero usar sistema nenhum). Posso só anunciar?",
-        answer: "Pode sim! Você não precisa trocar de sistema nem mexer em controle de estoque ou caixa se não quiser. Dá pra usar a Dudit apenas como vitrine e canal de vendas na sua cidade e no Brasil — e se usar Tiny ou Bling, ainda dá pra integrar.",
+        answer: "Pode sim! Você não precisa trocar de sistema nem mexer em controle de estoque ou caixa se não quiser. Dá pra usar a Dudit apenas como vitrine e canal de vendas na sua cidade e no Brasil - e se usar Tiny ou Bling, ainda dá pra integrar.",
     },
     {
         question: "A Dudit cobra comissão sobre o que eu vender?",
@@ -37,7 +37,7 @@ export const VENDER_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Consigo vender só na minha cidade ou pro Brasil inteiro?",
-        answer: "Você escolhe. Dá pra atender só por retirada, fazer entregas na sua cidade, ou ativar envio pelos Correios e transportadoras pro Brasil todo — inclusive os dois ao mesmo tempo.",
+        answer: "Você escolhe. Dá pra atender só por retirada, fazer entregas na sua cidade, ou ativar envio pelos Correios e transportadoras pro Brasil todo - inclusive os dois ao mesmo tempo.",
     },
     {
         question: "Preciso ter CNPJ ou cartão de crédito para começar?",
@@ -60,7 +60,7 @@ export const SISTEMA_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Sou obrigado a anunciar no marketplace se eu só quiser o sistema?",
-        answer: "Não. Você decide o que fica visível na sua vitrine online e o que fica só no controle interno. Mas, quando quiser vender online também, seus produtos e serviços já estarão cadastrados — sem retrabalho.",
+        answer: "Não. Você decide o que fica visível na sua vitrine online e o que fica só no controle interno. Mas, quando quiser vender online também, seus produtos e serviços já estarão cadastrados - sem retrabalho.",
     },
     {
         question: "Tem custo pra começar ou contrato de fidelidade?",
@@ -77,7 +77,7 @@ export const HOME_FAQ: InstitutionalFaqItem[] = VENDER_FAQ;
 export const SOBRE_FAQ: InstitutionalFaqItem[] = [
     {
         question: "A Dudit é um marketplace ou um sistema de gestão?",
-        answer: "Os dois — mas você usa só o que fizer sentido pro seu momento. Pode entrar apenas para anunciar seus produtos ou serviços na cidade e no Brasil, ou usar o sistema de gestão pra organizar caixa, estoque, agenda e ordens de serviço.",
+        answer: "Os dois - mas você usa só o que fizer sentido pro seu momento. Pode entrar apenas para anunciar seus produtos ou serviços na cidade e no Brasil, ou usar o sistema de gestão pra organizar caixa, estoque, agenda e ordens de serviço.",
     },
     {
         question: "Funciona em qualquer cidade do Brasil?",
@@ -92,7 +92,7 @@ export const SOBRE_FAQ: InstitutionalFaqItem[] = [
 export const PLANOS_FAQ: InstitutionalFaqItem[] = [
     {
         question: "A Dudit pega alguma porcentagem das minhas vendas?",
-        answer: "Não. 0% de comissão em todos os planos — do Grátis ao Escalar. Se você ativar pagamento online pelo Mercado Pago, paga apenas a taxa normal da operadora.",
+        answer: "Não. 0% de comissão em todos os planos - do Grátis ao Escalar. Se você ativar pagamento online pelo Mercado Pago, paga apenas a taxa normal da operadora.",
     },
     {
         question: "Posso usar só como vitrine ou só como sistema?",

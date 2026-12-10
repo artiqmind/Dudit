@@ -1,5 +1,5 @@
 import { MarketplaceHeader } from "@/components/marketplace/MarketplaceHeader"
-import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
+import { MarketplaceFooterSkeleton } from "@/components/marketplace/MarketplaceFooterSkeleton"
 import { SkeletonLoader } from "@/components/reusable"
 
 export default function ExplorarLoading() {
@@ -107,7 +107,7 @@ export default function ExplorarLoading() {
                         ))}
                     </div>
                 </main>
-                <MarketplaceFooter />
+                <MarketplaceFooterSkeleton />
             </div>
         </>
     )

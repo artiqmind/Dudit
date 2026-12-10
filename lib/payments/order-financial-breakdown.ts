@@ -96,7 +96,7 @@ export function calculateOrderFinancialBreakdown(order: any, itemsInput?: any[])
   const couponDiscount = Math.max(0, Number(order.discount_amount || order.coupon_discount_amount || 0))
 
   // Desconto manual: usa a coluna em reais. Pedidos antigos guardam o valor
-  // cru em `discount_value` (fixo ou percentual) — convertemos aqui.
+  // cru em `discount_value` (fixo ou percentual) - convertemos aqui.
   // Em pedidos de resgate por créditos de assinatura, `discount_value` guarda
   // apenas o valor de referência das linhas (receita já é 0, não é desconto manual).
   const nominalSubtotal = round2(productsValue + servicesValue)

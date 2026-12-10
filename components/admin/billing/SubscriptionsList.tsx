@@ -374,7 +374,7 @@ export default function SubscriptionsList({ initialData, initialStats, initialTo
                                                 </div>
 
                                                 <div className="flex items-center justify-between text-[11px] text-brand-inactive-text pt-1">
-                                                    <span>Próx. cobrança: {periodEnd ? formatDate(periodEnd) : "—"}</span>
+                                                    <span>Próx. cobrança: {periodEnd ? formatDate(periodEnd) : "-"}</span>
                                                     <span>{formatDate(s.created_at)}</span>
                                                 </div>
                                             </div>

@@ -85,7 +85,7 @@ const PENDING_PURCHASE = {
   ],
 }
 
-describe("getSubscriptionStatusAction — pending subscription", () => {
+describe("getSubscriptionStatusAction - pending subscription", () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -178,7 +178,7 @@ describe("getSubscriptionStatusAction — pending subscription", () => {
   })
 })
 
-describe("getSubscriptionStatusAction — pending plan change", () => {
+describe("getSubscriptionStatusAction - pending plan change", () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -388,7 +388,7 @@ describe("getSubscriptionPaymentUrlAction", () => {
   })
 })
 
-describe("cancelSubscriptionAction — plan cancellation Discord webhook", () => {
+describe("cancelSubscriptionAction - plan cancellation Discord webhook", () => {
   beforeEach(() => {
     vi.clearAllMocks()
 

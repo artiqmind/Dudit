@@ -91,7 +91,7 @@ export async function getQuickModeHomeDataAction(partnerId: string) {
                     storeName: storeRes.data?.name || "",
                     businessInfo,
                     // O botão do Guia de Configuração só some para quem já
-                    // concluiu o wizard — o estado precisa vir do banco.
+                    // concluiu o wizard - o estado precisa vir do banco.
                     onboardingCompleted: onboarding.completed,
                 }
             },

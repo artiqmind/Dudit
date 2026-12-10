@@ -195,14 +195,14 @@ const ProductGridCard = React.memo(
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Categoria</span>
                             <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate max-w-[120px]">
-                                {product.category || "—"}
+                                {product.category || "-"}
                             </span>
                         </div>
 
                         <div className="flex flex-col gap-0.5 items-end">
                             <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Marca</span>
                             <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate max-w-[120px]">
-                                {product.brand || "—"}
+                                {product.brand || "-"}
                             </span>
                         </div>
                     </div>

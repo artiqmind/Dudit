@@ -68,7 +68,7 @@ export default function SubscriptionList({ initialData, initialStats }: Subscrip
         const isConnected = !!sub.mp_user_id
         const isSuspended = !!sub.suspended_at
         // The provider is not in the type, use a default
-        const mpProvider = sub.mp_user_id ? "Mercado Pago" : "—"
+        const mpProvider = sub.mp_user_id ? "Mercado Pago" : "-"
         return { ...sub, is_connected: isConnected, is_suspended: isSuspended, mp_provider: mpProvider }
     }, [])
 
@@ -398,7 +398,7 @@ export default function SubscriptionList({ initialData, initialStats }: Subscrip
                                                                 </Badge>
                                                             </td>
                                                             <td className="py-3 px-4 text-sm text-brand-inactive-text dark:text-dark-body">
-                                                                {sub.mp_connected_at ? formatDate(sub.mp_connected_at) : "—"}
+                                                                {sub.mp_connected_at ? formatDate(sub.mp_connected_at) : "-"}
                                                             </td>
                                                             <td className="py-3 px-4 text-sm text-brand-inactive-text dark:text-dark-body">
                                                                 {formatDate(sub.created_at)}

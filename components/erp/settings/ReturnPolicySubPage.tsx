@@ -266,11 +266,11 @@ export function ReturnPolicySubPage({ partnerId, onBack }: { partnerId: string; 
                                                 <strong className="text-brand-dark dark:text-dark-heading">7 dias</strong>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span>Vício — produto não durável</span>
+                                                <span>Vício - produto não durável</span>
                                                 <strong className="text-brand-dark dark:text-dark-heading">30 dias</strong>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span>Vício — produto durável</span>
+                                                <span>Vício - produto durável</span>
                                                 <strong className="text-brand-dark dark:text-dark-heading">90 dias</strong>
                                             </div>
                                             <div className="flex justify-between">

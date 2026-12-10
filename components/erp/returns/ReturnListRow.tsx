@@ -111,7 +111,7 @@ const ReturnListRow = React.memo(({ returnRequest, columns, onDetails, onEdit, o
       case "store":
         return (
           <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
-            {returnRequest.storeName || "—"}
+            {returnRequest.storeName || "-"}
           </span>
         )
       case "customer":

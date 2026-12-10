@@ -16,9 +16,9 @@ function escapeHtml(value: unknown): string {
 }
 
 function formatDateTimeBr(iso?: string | null): string {
-  if (!iso) return "—"
+  if (!iso) return "-"
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return "—"
+  if (Number.isNaN(d.getTime())) return "-"
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
@@ -98,10 +98,10 @@ export async function GET(
   const [storeRes, returnsRes, otpRes, chargebackRes] = await Promise.all([
     order.store_id
       ? admin
-          .from("stores")
-          .select("id, name, cnpj, cpf, phone, addresses!store_id!left(street, number, neighborhood, city, state, zip_code)")
-          .eq("id", order.store_id)
-          .maybeSingle()
+        .from("stores")
+        .select("id, name, cnpj, cpf, phone, addresses!store_id!left(street, number, neighborhood, city, state, zip_code)")
+        .eq("id", order.store_id)
+        .maybeSingle()
       : Promise.resolve({ data: null }),
     admin
       .from("return_requests")
@@ -159,8 +159,8 @@ export async function GET(
   const storeAddr = Array.isArray(store?.addresses) ? store.addresses[0] : store?.addresses
   const sellerAddress = storeAddr
     ? [storeAddr.street, storeAddr.number, storeAddr.neighborhood, storeAddr.city, storeAddr.state]
-        .filter(Boolean)
-        .join(", ")
+      .filter(Boolean)
+      .join(", ")
     : "Não informado"
 
   const generatedAt = new Date().toISOString()
@@ -179,8 +179,8 @@ export async function GET(
 
   const title =
     mode === "seller"
-      ? `Dossiê de Defesa (Chargeback) — Pedido #${order.order_number || order.id.slice(0, 8)}`
-      : `Dossiê Oficial da Transação — Pedido #${order.order_number || order.id.slice(0, 8)}`
+      ? `Dossiê de Defesa (Chargeback) - Pedido #${order.order_number || order.id.slice(0, 8)}`
+      : `Dossiê Oficial da Transação - Pedido #${order.order_number || order.id.slice(0, 8)}`
 
   const itemsHtml = ((order.order_items as any[]) || [])
     .map(
@@ -196,41 +196,41 @@ export async function GET(
 
   const shipmentsHtml = ((order.order_shipments as any[]) || []).length > 0
     ? ((order.order_shipments as any[]) || [])
-        .map(
-          (s) => `
+      .map(
+        (s) => `
           <li>
-            <strong>${escapeHtml(s.carrier_name || "Transportadora")}</strong> — Rastreio:
+            <strong>${escapeHtml(s.carrier_name || "Transportadora")}</strong> - Rastreio:
             <code>${escapeHtml(s.tracking_code || "Não informado")}</code>
-            (Status: ${escapeHtml(s.status || "—")} • Entregue em: ${escapeHtml(formatDateTimeBr(s.delivered_at))})
+            (Status: ${escapeHtml(s.status || "-")} • Entregue em: ${escapeHtml(formatDateTimeBr(s.delivered_at))})
           </li>`
-        )
-        .join("")
+      )
+      .join("")
     : "<li>Nenhum código de rastreio cadastrado pela loja até a emissão deste dossiê.</li>"
 
   const returnsHtml = returns.length > 0
     ? returns
-        .map(
-          (r) => `
+      .map(
+        (r) => `
           <tr>
             <td>${escapeHtml(formatDateTimeBr(r.created_at))}</td>
-            <td>${escapeHtml(r.reason_category || r.reason || "—")}</td>
+            <td>${escapeHtml(r.reason_category || r.reason || "-")}</td>
             <td>${escapeHtml(r.status)}</td>
-            <td>${escapeHtml(r.sla_status === "vencido" ? `Vencido em ${formatDateTimeBr(r.sla_expired_at)}` : r.sla_status || "—")}</td>
+            <td>${escapeHtml(r.sla_status === "vencido" ? `Vencido em ${formatDateTimeBr(r.sla_expired_at)}` : r.sla_status || "-")}</td>
           </tr>`
-        )
-        .join("")
+      )
+      .join("")
     : `<tr><td colspan="4">Nenhuma solicitação de ocorrência/devolução registrada.</td></tr>`
 
   const messagesHtml = messages.length > 0
     ? messages
-        .map(
-          (m) => `
+      .map(
+        (m) => `
           <div class="msg">
             <div class="msg-meta"><strong>${escapeHtml(m.sender_role === "customer" ? "Comprador" : m.sender_role === "seller" ? "Vendedor" : "Sistema")}</strong> • ${escapeHtml(formatDateTimeBr(m.created_at))}</div>
             <div>${escapeHtml(m.message)}</div>
           </div>`
-        )
-        .join("")
+      )
+      .join("")
     : `<p class="muted">Nenhuma mensagem trocada no histórico de ocorrências.</p>`
 
   const chargebackSectionHtml =
@@ -240,10 +240,10 @@ export async function GET(
         <h2>Contestações (Chargebacks) Registradas</h2>
         <ul>
           ${chargebacks
-            .map(
-              (c) => `<li><strong>Chargeback #${escapeHtml(c.mp_chargeback_id)}</strong> — Valor: ${escapeHtml(formatMoneyBr(c.amount))} • Status: ${escapeHtml(c.status)} • Prazo de defesa: ${escapeHtml(formatDateTimeBr(c.documentation_deadline))}</li>`
-            )
-            .join("")}
+        .map(
+          (c) => `<li><strong>Chargeback #${escapeHtml(c.mp_chargeback_id)}</strong> - Valor: ${escapeHtml(formatMoneyBr(c.amount))} • Status: ${escapeHtml(c.status)} • Prazo de defesa: ${escapeHtml(formatDateTimeBr(c.documentation_deadline))}</li>`
+        )
+        .join("")}
         </ul>
       </section>`
       : ""
@@ -321,7 +321,7 @@ export async function GET(
         <span class="label">Dados do Pedido & Pagamento</span>
         Pedido: <strong>#${escapeHtml(order.order_number || order.id.slice(0, 8))}</strong> (${escapeHtml(formatDateTimeBr(order.created_at))})<br/>
         Valor pago: <strong>${escapeHtml(formatMoneyBr(order.amount_paid ?? order.total_amount))}</strong><br/>
-        Meio / Provedor: ${escapeHtml(order.payment_method || "—")} (${escapeHtml(order.payment_provider || "direto")})<br/>
+        Meio / Provedor: ${escapeHtml(order.payment_method || "-")} (${escapeHtml(order.payment_provider || "direto")})<br/>
         ID Pagamento MP: <code>${escapeHtml(order.mp_payment_id || "Não aplicável")}</code>
       </div>
     </div>
@@ -341,8 +341,8 @@ export async function GET(
 
     <h2>Entrega, Rastreamento e Confirmação Presencial (PIN 6 Dígitos)</h2>
     <div class="box" style="margin-bottom:10px">
-      Modalidade: <strong>${escapeHtml(order.delivery_type || "—")}</strong> •
-      Status atual: <strong>${escapeHtml(order.delivery_status || "—")}</strong> •
+      Modalidade: <strong>${escapeHtml(order.delivery_type || "-")}</strong> •
+      Status atual: <strong>${escapeHtml(order.delivery_status || "-")}</strong> •
       Prazo de postagem: <strong>${escapeHtml(formatDateTimeBr(order.posting_deadline_at))}</strong><br/>
       Confirmação por código OTP (6 dígitos):
       <strong>${otp?.confirmed_at ? `VALIDADO em ${escapeHtml(formatDateTimeBr(otp.confirmed_at))} (${escapeHtml(otp.delivery_mode)})` : "Não confirmado por OTP"}</strong>

@@ -207,9 +207,9 @@ export default function DriverLocationBeacon({ isOnline, className = "" }: Drive
                     inFlightRef.current = false
                     setIsCapturing(false)
                     if (err.code === err.PERMISSION_DENIED) {
-                        void sendAddressFallback("denied", "Permissão de GPS negada — usando endereço de cadastro")
+                        void sendAddressFallback("denied", "Permissão de GPS negada - usando endereço de cadastro")
                     } else {
-                        void sendAddressFallback("unsupported", "Sinal de GPS indisponível — usando endereço de cadastro")
+                        void sendAddressFallback("unsupported", "Sinal de GPS indisponível - usando endereço de cadastro")
                     }
                 },
                 {
@@ -260,10 +260,10 @@ export default function DriverLocationBeacon({ isOnline, className = "" }: Drive
                     : state.error || "Usando endereço de cadastro. Clique para atualizar pelo GPS."
             }
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${isLive
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 hover:opacity-90"
-                    : isDenied
-                        ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 hover:opacity-90"
-                        : "border-brand-border bg-brand-gray text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/50 dark:text-dark-body hover:opacity-90"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 hover:opacity-90"
+                : isDenied
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 hover:opacity-90"
+                    : "border-brand-border bg-brand-gray text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/50 dark:text-dark-body hover:opacity-90"
                 } ${className}`}
         >
             <span

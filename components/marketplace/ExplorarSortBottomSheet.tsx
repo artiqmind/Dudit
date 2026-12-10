@@ -29,9 +29,9 @@ export function ExplorarSortBottomSheet({
                             onSortChange(option.value)
                             onClose()
                         }}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${sortBy === option.value
-                            ? "bg-[#ecfdf5] text-brand-green"
-                            : "text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/30"
+                        className={`flex w-full items-center justify-between text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${sortBy === option.value
+                            ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
+                            : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
                             }`}
                     >
                         <span>{option.label}</span>

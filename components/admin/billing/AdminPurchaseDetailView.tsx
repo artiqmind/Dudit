@@ -301,7 +301,7 @@ export function AdminPurchaseDetailView({ detail, onBack }: AdminPurchaseDetailV
                                                             <div className="flex justify-between text-brand-inactive-text">
                                                                 <span>Gateway</span>
                                                                 <span className="font-medium text-brand-dark dark:text-dark-heading capitalize">
-                                                                    {purchase.gateway || "—"}
+                                                                    {purchase.gateway || "-"}
                                                                 </span>
                                                             </div>
                                                             {purchase.gateway_payment_id && (
@@ -322,13 +322,13 @@ export function AdminPurchaseDetailView({ detail, onBack }: AdminPurchaseDetailV
                                                                 <div className="flex justify-between text-brand-inactive-text">
                                                                     <span>Nome</span>
                                                                     <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                        {plan.name || "—"}
+                                                                        {plan.name || "-"}
                                                                     </span>
                                                                 </div>
                                                                 <div className="flex justify-between text-brand-inactive-text">
                                                                     <span>Slug</span>
                                                                     <span className="font-medium text-brand-dark dark:text-dark-heading">
-                                                                        {plan.slug || "—"}
+                                                                        {plan.slug || "-"}
                                                                     </span>
                                                                 </div>
                                                                 <div className="flex justify-between text-brand-inactive-text">
@@ -356,7 +356,7 @@ export function AdminPurchaseDetailView({ detail, onBack }: AdminPurchaseDetailV
                                                                 <div className="flex justify-between text-brand-inactive-text">
                                                                     <span>Status</span>
                                                                     <span className="font-medium text-brand-dark dark:text-dark-heading capitalize">
-                                                                        {subscription.status || "—"}
+                                                                        {subscription.status || "-"}
                                                                     </span>
                                                                 </div>
                                                                 {subscription.current_period_start && (
@@ -395,7 +395,7 @@ export function AdminPurchaseDetailView({ detail, onBack }: AdminPurchaseDetailV
 
                                                     <SidebarCard hasTopStrip hasSeparator title="Protocolo">
                                                         <p className="text-xs text-brand-inactive-text">
-                                                            {purchase.id?.slice(0, 8)?.toUpperCase() || "—"}
+                                                            {purchase.id?.slice(0, 8)?.toUpperCase() || "-"}
                                                         </p>
                                                     </SidebarCard>
                                                 </div>

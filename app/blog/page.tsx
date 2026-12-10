@@ -26,7 +26,7 @@ export const metadata: Metadata = {
                 url: "https://dudit.com.br/og-image.png",
                 width: 1200,
                 height: 630,
-                alt: "Blog do Dino — Dudit",
+                alt: "Blog do Dino - Dudit",
             },
         ],
     },

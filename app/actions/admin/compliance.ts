@@ -5,7 +5,7 @@
  *
  * SECURITY:
  * - Strictly restricted to `super_admin`.
- * - Listing NEVER returns encrypted or plaintext PII — only masked fields and
+ * - Listing NEVER returns encrypted or plaintext PII - only masked fields and
  *   external integration account IDs.
  * - Revealing sensitive fields (email, full name, integration email, store CPF/CNPJ)
  *   requires a single-use step-up re-authentication token, a mandatory reason,

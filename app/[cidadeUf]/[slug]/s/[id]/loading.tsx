@@ -1,5 +1,5 @@
 import { MarketplaceHeader } from "@/components/marketplace/MarketplaceHeader"
-import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
+import { MarketplaceFooterSkeleton } from "@/components/marketplace/MarketplaceFooterSkeleton"
 import { SkeletonLoader } from "@/components/reusable"
 
 function BookingPanelSkeleton() {
@@ -233,7 +233,7 @@ export default function ServiceDetailsLoading() {
                 <SkeletonLoader width="100%" height={48} />
             </div>
 
-            <MarketplaceFooter />
+            <MarketplaceFooterSkeleton />
         </div>
     )
 }

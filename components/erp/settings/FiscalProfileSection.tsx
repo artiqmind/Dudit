@@ -54,7 +54,7 @@ function formatPercent(value: number) {
  *
  * Componente controlado: todo o estado vem do formulário de Dados do Negócio e
  * é persistido pelo botão Salvar principal (nada de salvar por conta própria).
- * O CNPJ/CPF não aparece aqui — ele é informado na aba Geral e o lookup do
+ * O CNPJ/CPF não aparece aqui - ele é informado na aba Geral e o lookup do
  * CNPJ preenche CNAE, CRT, IE e data de abertura.
  */
 export function FiscalProfileSection({
@@ -214,7 +214,7 @@ export function FiscalProfileSection({
                     <p className="font-bold text-brand-dark dark:text-dark-heading">
                       {snapshot.projectedAnnual != null
                         ? formatCurrency(snapshot.projectedAnnual)
-                        : "—"}
+                        : "-"}
                     </p>
                   </div>
                 </div>

@@ -975,7 +975,7 @@ export default function PaymentStatusModal({
     overrideEnabled,
   );
 
-  // MP Pix/Boleto QR code está sendo exibido inline (sem sinal/deposit) —
+  // MP Pix/Boleto QR code está sendo exibido inline (sem sinal/deposit) -
   // nesse caso não deve mostrar o BalancePaymentCollector, pois o QR Code já
   // contém o valor definido. Ainda assim, o vendedor (não-motorista) pode
   // confirmar manualmente o recebimento caso o webhook ainda não tenha chegado.
@@ -1056,9 +1056,9 @@ export default function PaymentStatusModal({
         reason: trimmedReason,
         ...(targetLegToChange
           ? {
-              targetMethod: targetLegToChange.method,
-              targetPaymentMethodId: targetLegToChange.paymentMethodId || null,
-            }
+            targetMethod: targetLegToChange.method,
+            targetPaymentMethodId: targetLegToChange.paymentMethodId || null,
+          }
           : {}),
       });
 
@@ -1071,12 +1071,12 @@ export default function PaymentStatusModal({
         setCurrentOrder((prev: any) =>
           prev
             ? {
-                ...prev,
-                payment_method: changeRes.newMethod || prev.payment_method,
-                payment_breakdown:
-                  changeRes.paymentBreakdown || prev.payment_breakdown,
-                updated_at: changeRes.updatedAt,
-              }
+              ...prev,
+              payment_method: changeRes.newMethod || prev.payment_method,
+              payment_breakdown:
+                changeRes.paymentBreakdown || prev.payment_breakdown,
+              updated_at: changeRes.updatedAt,
+            }
             : prev,
         );
       }
@@ -1304,9 +1304,9 @@ export default function PaymentStatusModal({
       );
       const rawDbPaidAmount = Number(
         targetOrder?.paid_amount ??
-          targetOrder?.amount_paid ??
-          targetOrder?.paidAmount ??
-          0,
+        targetOrder?.amount_paid ??
+        targetOrder?.paidAmount ??
+        0,
       );
 
       let res: { success?: boolean; error?: string };
@@ -1543,11 +1543,11 @@ export default function PaymentStatusModal({
                                 const legRem = Math.max(
                                   0,
                                   Number(leg.effectiveAmount ?? leg.amount ?? 0) -
-                                    Number(leg.amountReceived || 0),
+                                  Number(leg.amountReceived || 0),
                                 );
                                 return {
                                   value: String(idx),
-                                  label: `${baseLabel}${instCount > 1 ? ` (${instCount}x)` : ""} — ${formatCurrency(legRem)}`,
+                                  label: `${baseLabel}${instCount > 1 ? ` (${instCount}x)` : ""} - ${formatCurrency(legRem)}`,
                                 };
                               })}
                               placeholder="Selecione o método a alterar"

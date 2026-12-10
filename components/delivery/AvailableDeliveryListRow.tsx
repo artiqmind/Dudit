@@ -180,7 +180,7 @@ export default function AvailableDeliveryListRow({
                                 : `${offer.pickup_distance_km} km${offer.pickup_minutes != null ? ` · ${offer.pickup_minutes} min` : ""}`}
                         </span>
                     ) : (
-                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">—</span>
+                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">-</span>
                     )}
                     {offer.delivery_minutes != null && (
                         <span className="text-[11px] text-brand-inactive-text dark:text-dark-body mt-0.5">

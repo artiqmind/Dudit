@@ -465,7 +465,7 @@ export default function PromotionsList({
                             {/* Controls */}
                             <PromotionPageControls
                                 search=""
-                                onSearchChange={() => {}}
+                                onSearchChange={() => { }}
                                 hideSearch
                                 onOpenFilter={() => setIsFilterSheetOpen(true)}
                                 filters={filters}
@@ -671,8 +671,8 @@ export default function PromotionsList({
                                                                     </div>
                                                                 </td>
                                                                 <td className="p-2 border-b border-brand-border dark:border-dark-border">
-                                                                    <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={camp.store_name || camp.stores?.name || camp.partner_name || "—"}>
-                                                                        {camp.store_name || camp.stores?.name || camp.partner_name || "—"}
+                                                                    <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate max-w-[180px] block" title={camp.store_name || camp.stores?.name || camp.partner_name || "-"}>
+                                                                        {camp.store_name || camp.stores?.name || camp.partner_name || "-"}
                                                                     </span>
                                                                 </td>
                                                                 <td className="p-2 border-b border-brand-border dark:border-dark-border">

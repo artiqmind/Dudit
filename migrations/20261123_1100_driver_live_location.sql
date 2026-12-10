@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 20261123_1100_driver_live_location.sql
--- Descrição (Fase 1a — Presença e localização em tempo real do entregador):
+-- Descrição (Fase 1a - Presença e localização em tempo real do entregador):
 --   1. Cria tabela public.delivery_driver_locations com RLS ENABLE + FORCE
 --      (leitura apenas pelo próprio entregador e parceiros vinculados;
 --       escrita somente via RPC SECURITY DEFINER / service_role).

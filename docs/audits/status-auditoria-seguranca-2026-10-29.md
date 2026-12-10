@@ -1,4 +1,4 @@
-# Auditoria de segurança da Dudit — registro de andamento
+# Auditoria de segurança da Dudit - registro de andamento
 
 **Data do registro:** 29/10/2026  
 **Status:** em andamento; este documento registra o ponto de retomada, não uma aprovação para lançamento.  
@@ -16,7 +16,7 @@
 
 ## Achados confirmados e correções feitas
 
-### 1. Escalada de privilégio ao alterar papel de membro da equipe — corrigido no código
+### 1. Escalada de privilégio ao alterar papel de membro da equipe - corrigido no código
 
 **Evidência:** `updateTeamMemberRole` em `app/actions/erp/team.ts` aceitava o novo papel vindo da chamada da Server Action sem validar se o papel era válido/atribuível pelo ator nem se o ator podia modificar o papel atual do alvo.
 
@@ -24,13 +24,13 @@
 
 **Cobertura adicionada:** `lib/permissions/partner-roles.security.test.ts` cobre os limites de atribuição por gerente, a impossibilidade de atribuir `owner` e a hierarquia de modificação.
 
-### 2. Cache de permissões podia manter acesso antigo após revogação — corrigido
+### 2. Cache de permissões podia manter acesso antigo após revogação - corrigido
 
 **Evidência:** `revalidateUserAccess` em `lib/utils/revalidation.ts` usava revalidação com janela de stale-while-revalidate, permitindo que uma permissão antiga continuasse em cache após uma alteração de acesso.
 
 **Correção:** a invalidação agora expira imediatamente a tag de acesso (`revalidateTag(tag, { expire: 0 })`).
 
-### 3. Falta de validação do vínculo loja/parceiro em operações de membros — corrigida no código; reforço RLS preparado
+### 3. Falta de validação do vínculo loja/parceiro em operações de membros - corrigida no código; reforço RLS preparado
 
 **Evidência:** operações em `app/actions/erp/store-members.ts` e resolução em `lib/store-members.ts` podiam aceitar combinações de identificadores sem provar que a loja pertencia ao parceiro informado, e algumas consultas de associação não escopavam simultaneamente pelo alvo, parceiro e loja.
 
@@ -40,13 +40,13 @@
 
 **Estado em 30/10/2026:** a API de schema do Supabase configurado lista `store_members` e `can_manage_store_member`, objetos criados pela migration, então ela aparenta estar aplicada nesse projeto. Não foi possível confirmar o ledger, o nome do ambiente ou as policies efetivas; a chave pública local está inválida e a conexão Postgres rejeitou o certificado TLS. Nenhum dado de aplicação foi lido.
 
-### 4. Export síncrono em módulo de Server Actions incompatível com Next.js 16 — corrigido no código
+### 4. Export síncrono em módulo de Server Actions incompatível com Next.js 16 - corrigido no código
 
 **Evidência:** `app/actions/erp/order-financial-breakdown.ts` tinha `"use server"` e exportava `calculateOrderFinancialBreakdown`, função síncrona. O build apontou a restrição de Server Actions.
 
 **Correção:** cálculo e tipos foram extraídos para `lib/payments/order-financial-breakdown.ts`; a action permanece assíncrona e importa o helper puro. Imports foram ajustados em `components/erp/orders/OrderDetailView.tsx` e `lib/payments/order-financial-breakdown.test.ts`.
 
-### 5. Configuração ausente nos testes de exclusão de conta — fixtures corrigidos
+### 5. Configuração ausente nos testes de exclusão de conta - fixtures corrigidos
 
 **Evidência:** dois testes da suíte completa falharam porque o serviço fecha a operação com segurança quando `TRIGGER_SECRET_KEY` não está configurada no ambiente de teste.
 
@@ -75,7 +75,7 @@ Foi iniciada a leitura dos fluxos de pagamento Mercado Pago, especialmente:
 
 O endpoint de processamento já verificava autenticação, CSRF, limite de requisições, assinatura/quote com usuário, parceiro e valor máximo, além do vínculo do pedido com o parceiro. A retomada confirmou falhas de autorização e de limite de valor descritas abaixo. A revisão dos efeitos de confirmação e sua reconciliação com o webhook ainda está pendente.
 
-### Atualização em 30/10/2026 — permissão de cobrança ERP
+### Atualização em 30/10/2026 - permissão de cobrança ERP
 
 **Achado confirmado:** `process-erp-payment` autorizava qualquer usuário com linha ativa em `team_members`, sem verificar a permissão RBAC para alterar pedidos. O RBAC atual é resolvido por `partner_users`/contexto e permissões por papel; por exemplo, o papel `DELIVERY` não pode criar nem editar pedidos. A verificação de vínculo permitia que um membro sem permissão de edição tentasse criar uma cobrança Mercado Pago.
 
@@ -83,11 +83,11 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 **Achado relacionado:** `app/api/orders/retry-payment/route.ts` também aceitava membros da equipe por `requirePartnerAccess` simples, sem testar o papel. A via do comprador permanece permitida para recuperar o próprio pagamento; a via de equipe agora exige `orders.edit`.
 
-**Achado confirmado — valor acima do saldo:** para `orderId` existente, o endpoint recusava pedidos quitados, mas permitia cobrar qualquer valor até o máximo da quote mesmo se ele excedesse o saldo pendente. Também não falhava fechado se o ID não pertencesse ao parceiro. A requisição agora retorna 404 se não resolver um pedido daquele parceiro, recusa pedidos sem saldo e limita a cobrança ao saldo restante calculado por `total_amount - paid_amount` (com `amount_paid` como fallback).
+**Achado confirmado - valor acima do saldo:** para `orderId` existente, o endpoint recusava pedidos quitados, mas permitia cobrar qualquer valor até o máximo da quote mesmo se ele excedesse o saldo pendente. Também não falhava fechado se o ID não pertencesse ao parceiro. A requisição agora retorna 404 se não resolver um pedido daquele parceiro, recusa pedidos sem saldo e limita a cobrança ao saldo restante calculado por `total_amount - paid_amount` (com `amount_paid` como fallback).
 
 **Validação:** revisão estática do fluxo e do modelo de permissões; sem execução de testes ou build nesta retomada.
 
-### Continuação em 30/10/2026 — escopo do pedido e idempotência ERP
+### Continuação em 30/10/2026 - escopo do pedido e idempotência ERP
 
 **Achado confirmado:** a autorização ERP para cobrar um pedido verificava `orders.edit` no parceiro, mas não resolvia a permissão efetiva da loja associada ao pedido. Um usuário com acesso mais restrito por loja poderia tentar cobrar um pedido de outra loja do mesmo parceiro.
 
@@ -103,7 +103,7 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 **Validação:** inspeção estática dos chamadores e do fluxo de cotação; `git diff --check` passou. Sem testes, TypeScript ou build.
 
-### Webhook Mercado Pago — concorrência de pagamentos parciais
+### Webhook Mercado Pago - concorrência de pagamentos parciais
 
 **Achado confirmado por inspeção estática:** `processWebhookWithRetry` é iniciado de forma assíncrona por cada notificação; a confirmação aprovada lia `paid_amount` e `payment_breakdown`, calculava o novo estado em memória e atualizava o pedido apenas por `id`. Duas aprovações distintas da mesma ordem podiam calcular sobre o mesmo saldo e a última gravação sobrescrever o ledger da primeira. A rotina também ignorava pedidos já marcados como pagos, descartando uma aprovação distinta válida.
 
@@ -163,13 +163,13 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 ### Revisão adicional de autorização ERP em 30/10/2026
 
-**Achado confirmado — itens de agendamento:** as ações `getAppointmentItemsAction` e `saveAppointmentItemsAction` autorizavam o módulo do parceiro ativo, mas aceitavam um `appointmentId` sem confirmar que o agendamento pertencia ao parceiro/loja. A leitura podia expor itens de outro tenant; a gravação podia alterar/excluir itens vinculados a um agendamento alheio. Agora o pai é resolvido por `id + partner_id`, a permissão efetiva da loja é exigida e as escritas de itens também incluem `appointment_id` no filtro.
+**Achado confirmado - itens de agendamento:** as ações `getAppointmentItemsAction` e `saveAppointmentItemsAction` autorizavam o módulo do parceiro ativo, mas aceitavam um `appointmentId` sem confirmar que o agendamento pertencia ao parceiro/loja. A leitura podia expor itens de outro tenant; a gravação podia alterar/excluir itens vinculados a um agendamento alheio. Agora o pai é resolvido por `id + partner_id`, a permissão efetiva da loja é exigida e as escritas de itens também incluem `appointment_id` no filtro.
 
-**Achado confirmado — leitura de produtos para agenda:** `fetchProductsByIdsAction` aceitava `partnerId` fornecido pelo chamador e usava cliente administrativo sem autorização daquele parceiro. Agora exige permissão de visualização de agenda antes da leitura. A busca por loja também exige permissão efetiva de `stock_movements.view` naquela loja.
+**Achado confirmado - leitura de produtos para agenda:** `fetchProductsByIdsAction` aceitava `partnerId` fornecido pelo chamador e usava cliente administrativo sem autorização daquele parceiro. Agora exige permissão de visualização de agenda antes da leitura. A busca por loja também exige permissão efetiva de `stock_movements.view` naquela loja.
 
-**Achado confirmado — contas financeiras e entregas:** criar conta financeira não conferia se `storeId` pertencia ao parceiro nem a permissão da loja; atribuição/solicitação de motorista aceitava `deliveryId` sem validar o tenant da entrega referenciada. As ações agora validam o vínculo parceiro-loja/entrega. A listagem de contas filtrada por loja também exige permissão efetiva nessa loja.
+**Achado confirmado - contas financeiras e entregas:** criar conta financeira não conferia se `storeId` pertencia ao parceiro nem a permissão da loja; atribuição/solicitação de motorista aceitava `deliveryId` sem validar o tenant da entrega referenciada. As ações agora validam o vínculo parceiro-loja/entrega. A listagem de contas filtrada por loja também exige permissão efetiva nessa loja.
 
-**Ajuste de concorrência e validação — pagamento na retirada:** a confirmação agora exige permissão efetiva da loja, valida `paymentMethod` em runtime e só continua efeitos financeiros/logísticos se o update condicional do pedido realmente alterou uma linha.
+**Ajuste de concorrência e validação - pagamento na retirada:** a confirmação agora exige permissão efetiva da loja, valida `paymentMethod` em runtime e só continua efeitos financeiros/logísticos se o update condicional do pedido realmente alterou uma linha.
 
 **Validação:** inspeção estática das ações e chamadores. Não foram executados testes, TypeScript ou build. `git diff --check` aponta whitespace no arquivo paralelo `components/marketplace/ExplorarPageClient.tsx` (linha 687), não alterado nesta auditoria; não corrigi essa edição concorrente.
 
@@ -191,11 +191,11 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 ### Caixa PDV e uploads R2 em 30/10/2026
 
-**Achado confirmado — movimentação do caixa:** `createCashMovementAction` aceitava apenas `pdv.view` para criar sangria/reforço. Agora exige `pdv.sangria` ou `pdv.reforco`, valida tipo de movimento, sessão aberta, loja efetiva e conta de caixa pertencente ao parceiro/escopo da sessão. A reversão também resolve a loja da sessão antes de autorizar. Leitura, abertura, fechamento e consultas explícitas por loja passaram a aplicar a permissão efetiva da loja.
+**Achado confirmado - movimentação do caixa:** `createCashMovementAction` aceitava apenas `pdv.view` para criar sangria/reforço. Agora exige `pdv.sangria` ou `pdv.reforco`, valida tipo de movimento, sessão aberta, loja efetiva e conta de caixa pertencente ao parceiro/escopo da sessão. A reversão também resolve a loja da sessão antes de autorizar. Leitura, abertura, fechamento e consultas explícitas por loja passaram a aplicar a permissão efetiva da loja.
 
-**Achado confirmado — upload de vídeo de produto/serviço:** `verifyItemAccess` permitia gerar URL assinada quando o item não existia. Agora falha fechado e valida permissão efetiva da loja ao emitir URL.
+**Achado confirmado - upload de vídeo de produto/serviço:** `verifyItemAccess` permitia gerar URL assinada quando o item não existia. Agora falha fechado e valida permissão efetiva da loja ao emitir URL.
 
-**Achado confirmado — referências financeiras não escopadas:** as ações de transação manual aceitavam origem `system`/`gateway`, ID da transação e vínculo de parcelamento fornecidos pelo cliente, além de IDs de conta, método de pagamento, cliente, contato e categoria sem validar o tenant. Transferências, pagamentos parciais, recorrências, ajuste de saldo e quitação em lote também podiam associar conta/método fora do parceiro/loja. Agora a criação manual força origem `manual`, rejeita IDs de transação/grupo, valida tipo/status e referências de conta, método, cliente, contato e categorias; edição valida as referências finais e a loja existente; transferências exigem duas contas do parceiro; pagamentos parciais e recorrentes validam conta/método no escopo da loja; ajustes de saldo e quitação em lote fazem preflight de conta e permissão de loja antes de mutar.
+**Achado confirmado - referências financeiras não escopadas:** as ações de transação manual aceitavam origem `system`/`gateway`, ID da transação e vínculo de parcelamento fornecidos pelo cliente, além de IDs de conta, método de pagamento, cliente, contato e categoria sem validar o tenant. Transferências, pagamentos parciais, recorrências, ajuste de saldo e quitação em lote também podiam associar conta/método fora do parceiro/loja. Agora a criação manual força origem `manual`, rejeita IDs de transação/grupo, valida tipo/status e referências de conta, método, cliente, contato e categorias; edição valida as referências finais e a loja existente; transferências exigem duas contas do parceiro; pagamentos parciais e recorrentes validam conta/método no escopo da loja; ajustes de saldo e quitação em lote fazem preflight de conta e permissão de loja antes de mutar.
 
 **Limite desta correção:** reembolsos, liquidações RPC e outras ações de pagamento em `transactions.ts` ainda precisam de revisão específica de concorrência, atomicidade e escopo por loja; não se considera o módulo financeiro concluído.
 
@@ -203,23 +203,23 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 **Migration 170000:** o usuário informou que aplicou `20261030170000_restrict_financial_balance_delta.sql`, que revoga execução direta por `authenticated`, faz a RPC de saldo falhar se a conta não existir e cria RPCs transacionais para pagamento de comissão e quitação de bonificações. Não confirmei o ledger nem os grants efetivos no banco. Todos os chamadores identificados de `apply_account_balance_delta` usam agora cliente administrativo depois da autorização da ação/fluxo de servidor.
 
-**Achado confirmado — produtividade/comissões:** ações de relatório, histórico, pagamento de comissão e pagamento de bonificação exigiam apenas login antes de consultar/mutar dados com cliente administrativo; não validavam acesso ao parceiro nem permissão financeira. O ranking também agregava progresso de metas sem limitar os IDs de meta ao parceiro ativo. As ações agora exigem `financial.view` ou `financial.create`, o ranking restringe os dados às metas do parceiro, contas escolhidas precisam ser contas globais ativas do parceiro e as gravações de comissão/bonificação usam RPC transacional. O pagamento em lote de bônus agora bloqueia linhas, liquida somente bônus cobertos integralmente pelo valor pedido e atualiza o saldo na mesma transação.
+**Achado confirmado - produtividade/comissões:** ações de relatório, histórico, pagamento de comissão e pagamento de bonificação exigiam apenas login antes de consultar/mutar dados com cliente administrativo; não validavam acesso ao parceiro nem permissão financeira. O ranking também agregava progresso de metas sem limitar os IDs de meta ao parceiro ativo. As ações agora exigem `financial.view` ou `financial.create`, o ranking restringe os dados às metas do parceiro, contas escolhidas precisam ser contas globais ativas do parceiro e as gravações de comissão/bonificação usam RPC transacional. O pagamento em lote de bônus agora bloqueia linhas, liquida somente bônus cobertos integralmente pelo valor pedido e atualiza o saldo na mesma transação.
 
-**Pagamentos parciais/avulsos — correção local:** criado `20261030180000_atomic_transaction_payment.sql` com a RPC `record_transaction_payment_atomic`. Ela bloqueia a transação original, recalcula o principal restante no banco, limita o valor aplicado ao saldo pendente e grava pagamento, transação liquidada e saldo financeiro na mesma transação. As duas Server Actions chamam essa RPC com chave de idempotência gerada para a tentativa no modal. O retry após commit retorna o resultado já gravado antes de validar novamente status e conta, sem repetir eventos de timeline. O usuário informou que aplicou a migration; a especificação REST do Supabase lista a RPC para a chave de serviço, mas ledger e grants ainda não foram confirmados via PostgreSQL. Chamadas concorrentes ainda não foram exercitadas.
+**Pagamentos parciais/avulsos - correção local:** criado `20261030180000_atomic_transaction_payment.sql` com a RPC `record_transaction_payment_atomic`. Ela bloqueia a transação original, recalcula o principal restante no banco, limita o valor aplicado ao saldo pendente e grava pagamento, transação liquidada e saldo financeiro na mesma transação. As duas Server Actions chamam essa RPC com chave de idempotência gerada para a tentativa no modal. O retry após commit retorna o resultado já gravado antes de validar novamente status e conta, sem repetir eventos de timeline. O usuário informou que aplicou a migration; a especificação REST do Supabase lista a RPC para a chave de serviço, mas ledger e grants ainda não foram confirmados via PostgreSQL. Chamadas concorrentes ainda não foram exercitadas.
 
 **Risco financeiro ainda alto e aberto:** estornos externos e alguns fluxos de cancelamento/recorrência ainda precisam de consistência entre o efeito no gateway e o saldo/ledger local. Os eventos de auditoria do pagamento acontecem depois da RPC financeira e podem exigir reconciliação se a gravação da timeline falhar após o commit.
 
-**Cancelamento de sinal — hardening local:** a rota exigia permissão de edição de pedido no parceiro, mas não permissão efetiva na loja, e atualizava o pedido sem comparar a versão lida. Agora exige `orders.edit` na loja; grava uma intenção com o ID antes do pedido externo; chama `PUT /v1/payments/{id}` com o token OAuth válido do parceiro; confirma o estado por `GET` em respostas não exitosas; e só limpa os metadados locais depois de confirmar cancelamento ou estado terminal sem cobrança. Se já estiver aprovado, responde 409 e conserva os dados para o webhook registrar o valor recebido. O evento `cancelled`/`rejected` do pagamento cancelado é filtrado pelo ID sem cancelar o pedido inteiro; a gravação do webhook relê a versão atual e usa compare-and-swap com retry para não sobrescrever a intenção nem estado financeiro concorrente. A API do MP permite cancelar pagamentos `pending`, `in_process` e `authorized`; não permite cancelar pagamento `approved` ([referência oficial do endpoint](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-cancellation/put)). Integração e corrida ainda precisam ser exercitadas em homologação; não foram feitas chamadas reais ao Mercado Pago.
+**Cancelamento de sinal - hardening local:** a rota exigia permissão de edição de pedido no parceiro, mas não permissão efetiva na loja, e atualizava o pedido sem comparar a versão lida. Agora exige `orders.edit` na loja; grava uma intenção com o ID antes do pedido externo; chama `PUT /v1/payments/{id}` com o token OAuth válido do parceiro; confirma o estado por `GET` em respostas não exitosas; e só limpa os metadados locais depois de confirmar cancelamento ou estado terminal sem cobrança. Se já estiver aprovado, responde 409 e conserva os dados para o webhook registrar o valor recebido. O evento `cancelled`/`rejected` do pagamento cancelado é filtrado pelo ID sem cancelar o pedido inteiro; a gravação do webhook relê a versão atual e usa compare-and-swap com retry para não sobrescrever a intenção nem estado financeiro concorrente. A API do MP permite cancelar pagamentos `pending`, `in_process` e `authorized`; não permite cancelar pagamento `approved` ([referência oficial do endpoint](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-cancellation/put)). Integração e corrida ainda precisam ser exercitadas em homologação; não foram feitas chamadas reais ao Mercado Pago.
 
-**Reembolsos MP de devoluções — hardening local:** `executeMercadoPagoRefundAction` agora confirma que o refund pertence à solicitação informada e aplica a permissão `orders.can_refund` também no escopo da loja. O reenvio só aceita linhas em `FAILED`, faz transição atômica para `PROCESSING` e usa a mesma chave de idempotência estável `mp-refund:{refundId}` em toda tentativa. O endpoint tem timeout; só grava `APPROVED` quando o MP retorna ID e status aprovado; estado pendente fica em `MANUAL` para reconciliação. A falha posterior de timeline/saldo não muda um reembolso já `APPROVED` de volta para `FAILED`. O endpoint exige `X-Idempotency-Key` e a chave deduplica reenvios do mesmo reembolso ([referência oficial de criar reembolso](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-refund/post)). Resta validar sandbox e reconciliar divergências de saldo local quando o reembolso do gateway foi aceito mas uma gravação posterior falhou.
+**Reembolsos MP de devoluções - hardening local:** `executeMercadoPagoRefundAction` agora confirma que o refund pertence à solicitação informada e aplica a permissão `orders.can_refund` também no escopo da loja. O reenvio só aceita linhas em `FAILED`, faz transição atômica para `PROCESSING` e usa a mesma chave de idempotência estável `mp-refund:{refundId}` em toda tentativa. O endpoint tem timeout; só grava `APPROVED` quando o MP retorna ID e status aprovado; estado pendente fica em `MANUAL` para reconciliação. A falha posterior de timeline/saldo não muda um reembolso já `APPROVED` de volta para `FAILED`. O endpoint exige `X-Idempotency-Key` e a chave deduplica reenvios do mesmo reembolso ([referência oficial de criar reembolso](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-refund/post)). Resta validar sandbox e reconciliar divergências de saldo local quando o reembolso do gateway foi aceito mas uma gravação posterior falhou.
 
-**Cancelamento do pedido pelo comprador — hardening local:** a ação tentava cancelar no Mercado Pago, mas seguia com o cancelamento local mesmo se o pagamento já estivesse aprovado ou a chamada remota falhasse; também aceitava pedidos parcialmente pagos sem gerar estorno. Agora bloqueia cancelamento pelo comprador quando há valor recebido, confirma cancelamento/estado terminal do pagamento remoto antes de alterar o pedido e usa compare-and-swap por `situation` e `updated_at`. Em conflito ou resultado remoto incerto, preserva o pedido e pede atualização/repetição.
+**Cancelamento do pedido pelo comprador - hardening local:** a ação tentava cancelar no Mercado Pago, mas seguia com o cancelamento local mesmo se o pagamento já estivesse aprovado ou a chamada remota falhasse; também aceitava pedidos parcialmente pagos sem gerar estorno. Agora bloqueia cancelamento pelo comprador quando há valor recebido, confirma cancelamento/estado terminal do pagamento remoto antes de alterar o pedido e usa compare-and-swap por `situation` e `updated_at`. Em conflito ou resultado remoto incerto, preserva o pedido e pede atualização/repetição.
 
 **Validação financeira nesta rodada:** três suítes `vitest` passaram (28 testes: retornos/reembolsos, estado financeiro de pedidos e retry de pagamento). `git diff --check` passou nos arquivos ajustados. `npx tsc --noEmit` continua falhando exclusivamente no arquivo não rastreado `app/segmentos/lojas-de-roupas-e-calcados/page.tsx`, pela importação inexistente de `LayoutIcon`; não houve chamadas reais ao MP ou gravações no banco.
 
-**Achado adicional — lote financeiro e anexos:** operações em lote validavam a permissão geral do parceiro, mas não a permissão financeira efetiva em cada loja. O preflight agora exige a ação de loja correspondente em todas as linhas elegíveis antes de iniciar o lote e valida que a categoria selecionada pertence ao parceiro. A gravação de anexo financeiro confirma que a transação pertence ao parceiro e exige permissão da loja; a emissão de URL assinada também recebe a transação e valida o mesmo escopo antes de emitir. A chave R2 fica limitada ao prefixo do usuário e a gravação confere existência, tipo e tamanho reais do objeto antes de persistir o vínculo. A emissão de URL assinada também recebeu rate limit.
+**Achado adicional - lote financeiro e anexos:** operações em lote validavam a permissão geral do parceiro, mas não a permissão financeira efetiva em cada loja. O preflight agora exige a ação de loja correspondente em todas as linhas elegíveis antes de iniciar o lote e valida que a categoria selecionada pertence ao parceiro. A gravação de anexo financeiro confirma que a transação pertence ao parceiro e exige permissão da loja; a emissão de URL assinada também recebe a transação e valida o mesmo escopo antes de emitir. A chave R2 fica limitada ao prefixo do usuário e a gravação confere existência, tipo e tamanho reais do objeto antes de persistir o vínculo. A emissão de URL assinada também recebeu rate limit.
 
-**Pendente — limite de tamanho no PUT direto ao R2:** a assinatura PUT ainda não restringe o `Content-Length`; o tamanho real é rejeitado na etapa de salvar o vínculo, mas um objeto acima do limite pode ficar órfão no bucket e consumir armazenamento. O fechamento completo exige policy POST com `content-length-range`, upload controlado pelo servidor ou mecanismo confiável de limpeza de objetos órfãos, além de migração dos clientes.
+**Pendente - limite de tamanho no PUT direto ao R2:** a assinatura PUT ainda não restringe o `Content-Length`; o tamanho real é rejeitado na etapa de salvar o vínculo, mas um objeto acima do limite pode ficar órfão no bucket e consumir armazenamento. O fechamento completo exige policy POST com `content-length-range`, upload controlado pelo servidor ou mecanismo confiável de limpeza de objetos órfãos, além de migração dos clientes.
 
 **Risco residual de caixa:** a migration `20260421_cash_register_production.sql` implementa controle atômico no RPC, mas o fluxo pode cair para fallback de múltiplas gravações se o RPC falhar. A semântica da autorização `auth.uid()` ao chamar o RPC via cliente administrativo e a atomicidade do fallback precisam de validação em homologação; não consultei nem alterei políticas/estado no banco.
 
@@ -237,7 +237,7 @@ O endpoint de processamento já verificava autenticação, CSRF, limite de requi
 
 **Varredura dos demais jobs internos:** os cinco endpoints presentes (`backup-database`, `process-pending-automations`, `process-pending-webhooks`, `process-whatsapp-reminders` e `retry-failed-whatsapp`) usam validação de bearer dedicado antes de executar. Esta verificação foi estática e não substitui revisar payloads e idempotência dos jobs de WhatsApp/automações.
 
-### ERP — escopo de loja em agendamentos em 30/10/2026
+### ERP - escopo de loja em agendamentos em 30/10/2026
 
 **Achados confirmados e corrigidos localmente:** `createAppointmentsAction`, `updateAppointmentAction` e `deleteAppointmentAction` verificavam a permissão de agendamentos no parceiro, mas não a permissão efetiva da loja do registro/destino. Agora criação valida todas as lojas antes do insert; edição exige acesso à loja atual e à loja de destino; exclusão exige acesso à loja do agendamento. `deleteUnavailableSeriesAction` também usava o `partnerId` enviado pelo cliente após validar permissão apenas no parceiro ativo; agora exige correspondência com o contexto ativo, verifica o acesso a cada loja afetada e exclui apenas os IDs que foram pré-validados.
 
@@ -249,7 +249,7 @@ As listagens paginadas de produtos e movimentações de estoque também podiam r
 
 **Validação desta rodada:** `npx tsc --noEmit` passou e `git diff --check` passou. A revisão foi estática; não há suíte de testes dedicada às Server Actions revisadas e não foi feita chamada ao banco. Estoque inicial e ajustes de estoque de produtos/variantes ainda são gravados diretamente sem uma movimentação correspondente no ledger; corrigir isso exige integrar as mudanças ao fluxo transacional de movimentação e permanece pendente. A varredura do ERP continua para pedidos, clientes, demais ações de estoque e financeiro.
 
-### Pedidos e anexos ERP — 30/10/2026
+### Pedidos e anexos ERP - 30/10/2026
 
 **Achados confirmados e corrigidos localmente:** a exclusão em lote apagava `order_items` pelos IDs recebidos antes de comprovar que os pedidos pertenciam ao parceiro, permitindo atingir itens de outro tenant. Agora valida IDs únicos, limita o lote, resolve todos os pedidos pelo parceiro e verifica `orders.delete` em cada loja antes de excluir os itens. A edição de observações e as leituras de detalhe/listagem/histórico agora conferem escopo por loja; a criação herda a loja ativa e valida `orders.create` nela.
 
@@ -263,7 +263,7 @@ O mesmo problema existia no anexo de movimentação de estoque: o endpoint de sa
 
 **Validação desta rodada:** `npx tsc --noEmit` e `git diff --check` passaram. Revisão estática; não houve chamadas ao R2, banco ou provider. A auditoria das demais Server Actions de pedidos e do restante do ERP continua pendente.
 
-### Financeiro ERP — contas e transações em 30/10/2026
+### Financeiro ERP - contas e transações em 30/10/2026
 
 **Achados corrigidos localmente:** editar/excluir contas financeiras e alterar a conta padrão não verificavam a permissão da loja da conta; a limpeza de contas padrão podia atingir outras lojas do parceiro. Agora as ações carregam o escopo da conta, verificam `financial.edit` na loja e limitam a alteração de padrão à mesma loja (incluindo contas globais sem loja). Ao criar conta por loja com saldo inicial, o lançamento de abertura agora recebe o `storeId`, permitindo que a validação de referências e a permissão de loja correspondam à conta. A edição das notas de parcelamento também consulta as transações do grupo e exige permissão em cada loja antes de gravar.
 
@@ -273,7 +273,7 @@ O mesmo problema existia no anexo de movimentação de estoque: o endpoint de sa
 
 **Validação desta rodada:** `npx tsc --noEmit` e `git diff --check` passaram. Revisão estática; sem testes de integração ou consultas ao banco. A revisão de outras ações financeiras, atomicidade entre criação de conta e saldo inicial e validação de fluxos reais por loja continua pendente.
 
-### Devoluções e evidências — 30/10/2026
+### Devoluções e evidências - 30/10/2026
 
 **Achados corrigidos localmente:** `getReturnAuditLogsAction` aceitava qualquer usuário autenticado e consultava `audit_logs` só pelo UUID da solicitação; agora confirma a solicitação, o parceiro, `orders.list` e a loja. O detalhe da devolução e as evidências também conferem a loja do pedido, inclusive quando a solicitação legada não tem `store_id`. `escalateReturnRequestAction` consultava dados e disparava aviso antes da autorização; agora exige `orders.can_refund` e a permissão da loja, processa a transição autorizada e só depois envia o aviso.
 
@@ -281,7 +281,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação desta rodada:** `npx tsc --noEmit` e `git diff --check` passaram. Revisão estática; não foram exercitados R2, banco, Mercado Pago ou notificações externas. Permanecem pendentes testes de integração de reembolso, retry, anexos e transições concorrentes.
 
-### RPC de processamento de devolução — 31/10/2026
+### RPC de processamento de devolução - 31/10/2026
 
 **Achados confirmados na revisão estática:** as três sobrecargas `SECURITY DEFINER` de `process_return_request` mantinham `EXECUTE` para `authenticated`. O wrapper apenas exigia vínculo ativo com um papel permitido e conferia o ator; não exigia `orders.can_refund` nem a permissão da loja. Um membro autenticado poderia chamar o RPC diretamente e contornar as verificações mais restritas das Server Actions. Além disso, `20260901_fix_return_events_to_audit_logs.sql` recriou `create_return_request` como `SECURITY DEFINER` sem wrapper de contexto nem revogação dos grants padrão, permitindo execução direta via `PUBLIC` e, portanto, potencialmente `anon`; a função validava vínculo entre pedido e parceiro, mas não autenticava o ator. Os locais legítimos encontrados chamam esses RPCs por Server Actions com cliente `service_role`.
 
@@ -291,9 +291,9 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática das definições/grants e dos locais de chamada. O usuário informou em 31/10/2026 que aplicou as duas migrations; não houve consulta ao catálogo do banco nem teste direto com papel `authenticated`.
 
-**Compatibilidade dos fluxos existentes — revisão de 31/10/2026:** rastreadas as chamadas aos RPCs financeiros, de estoque e devolução restringidos nas migrations desta auditoria. Os caminhos encontrados passam por Server Actions que fazem autorização/escopo e usam `createAdminClient()`/`getAdminClient()` para executar os RPCs; `create_product_transaction` permanece autenticada porque a ação de cadastro usa cliente de sessão, com o guard de papel atualizado. Não foi identificada quebra estática nesses pontos. Os testes focados `lib/payments/returns-refunds.test.ts`, `lib/permissions/partner-roles.security.test.ts` e `lib/payments/order-financial-state.test.ts` passaram (29/29). Na primeira tentativa, `npx tsc --noEmit` não terminou em mais de dois minutos e foi interrompido sem resultado; uma execução posterior nesta retomada foi concluída sem saída de erro. O usuário informou que aplicou as migrations `20261031100000` e `20261031110000`; grants efetivos ainda não foram consultados. Validar os fluxos em homologação antes de depender plenamente dessas alterações.
+**Compatibilidade dos fluxos existentes - revisão de 31/10/2026:** rastreadas as chamadas aos RPCs financeiros, de estoque e devolução restringidos nas migrations desta auditoria. Os caminhos encontrados passam por Server Actions que fazem autorização/escopo e usam `createAdminClient()`/`getAdminClient()` para executar os RPCs; `create_product_transaction` permanece autenticada porque a ação de cadastro usa cliente de sessão, com o guard de papel atualizado. Não foi identificada quebra estática nesses pontos. Os testes focados `lib/payments/returns-refunds.test.ts`, `lib/permissions/partner-roles.security.test.ts` e `lib/payments/order-financial-state.test.ts` passaram (29/29). Na primeira tentativa, `npx tsc --noEmit` não terminou em mais de dois minutos e foi interrompido sem resultado; uma execução posterior nesta retomada foi concluída sem saída de erro. O usuário informou que aplicou as migrations `20261031100000` e `20261031110000`; grants efetivos ainda não foram consultados. Validar os fluxos em homologação antes de depender plenamente dessas alterações.
 
-### Portal de ordem de serviço — emissão de token público — 31/10/2026
+### Portal de ordem de serviço - emissão de token público - 31/10/2026
 
 **Achado confirmado:** `ensurePublicTokenAction` era uma Server Action exportada sem autenticação, autorização ou rate limit. Com `partnerId` e `serviceOrderId` conhecidos, qualquer pessoa podia recuperar um token público existente ou criar um novo e receber acesso ao portal da OS, que contém dados do cliente e detalhes comerciais. O token aleatório tem 128 bits, mas a própria ação pública permitia emiti-lo, anulando essa proteção.
 
@@ -303,7 +303,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática dos chamadores e do portal público; `git diff --check` passou; `lib/types/service-order.test.ts` passou (17 testes); `npx tsc --noEmit` encerrou com código 0. Não foram testados login, permissões reais de loja nem o fluxo do link em ambiente integrado.
 
-### Permissões de fornecedores — 31/10/2026
+### Permissões de fornecedores - 31/10/2026
 
 **Achado confirmado:** as duas ações de criação abrangente/legada verificavam `products.create` em vez de `suppliers.create`. Edição, exclusão, duplicação, leitura individual e histórico de importação XML usavam apenas verificação de vínculo ao parceiro (`requireSupplierOwnership`), sem conferir a permissão correspondente no módulo `suppliers`. Isso permitia que membros com acesso ao parceiro, mas sem a permissão específica do módulo, executassem essas operações.
 
@@ -311,7 +311,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática; `git diff --check` e `npx tsc --noEmit` passaram. Não há testes de ação de fornecedor identificados.
 
-### Isolamento e liquidação de agendamentos — 31/10/2026
+### Isolamento e liquidação de agendamentos - 31/10/2026
 
 **Achados confirmados:** consultas de agenda, disponibilidade, alertas de faltas e serviços sem retorno aceitavam loja opcional ou ID enviado pelo cliente sem verificar permissão de loja; algumas consultas administrativas podiam cobrir todas as lojas do parceiro. Histórico, pedidos vinculados e detalhes podiam ser carregados sem confirmar a loja do agendamento/pedido. A leitura de detalhes usava cliente administrativo e recebia IDs de agendamento e pedido sem comprovar que pertenciam ao parceiro. Na criação, os IDs de produto, serviço, variação, item de pedido e pedido não eram todos validados quanto ao parceiro, relação entre si e loja. Na edição, era possível enviar IDs de serviço/cliente de outro parceiro e alterar campos de pagamento que geram lançamentos sem a permissão específica de liquidação financeira.
 
@@ -319,7 +319,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** `lib/erp/appointment-insights.test.ts` e `lib/erp/appointment-customer-resolution.test.ts` passaram (23/23); `git diff --check` passou. `npx tsc --noEmit` foi executado e falhou em alterações paralelas do workspace: `components/BottomSheet.tsx` usa `closeGuard` não declarado, e `components/erp/settings/SubscriptionSubPage.tsx` lê `hasScheduledChange` e `scheduledPlan` antes da declaração. Esses arquivos não foram editados nesta revisão. Sem testes de integração de ações, permissões por loja ou gravações financeiras.
 
-### Leituras de produtos, permissões de estoque e limpeza de mídia — 31/10/2026
+### Leituras de produtos, permissões de estoque e limpeza de mídia - 31/10/2026
 
 **Achados confirmados:** `getCachedProducts` e `getCachedProductById` eram exports de um módulo `"use server"` e consultavam o banco com cliente administrativo sem autenticação/autorização própria; o segundo retornava `SELECT *`. `getProducts` e três relatórios de produto permitiam omitir a loja e ler os registros de todas as lojas do parceiro sem checar a loja ativa. A edição abrangente de produto também aceitava alteração direta de `stock_quantity` com apenas `products.edit`, sem exigir permissão de movimento de estoque. Na limpeza de imagens e variantes, qualquer URL/string de imagem persistida ou enviada por `deletedImages` podia ser convertida em chave e removida do bucket R2, sem validar host nem titularidade da chave. A rotina de edição também tratava imagens omitidas como lista vazia e podia apagar mídias ao salvar outro campo.
 
@@ -327,7 +327,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática e `git diff --check`; ainda sem testes específicos de ações, matriz de permissões, uploads ou exclusões R2. Na última execução, `npx tsc --noEmit` falhou em testes paralelos do workspace (`lib/billing/plan-change.test.ts` e `lib/services/mercadopago/subscriptions.test.ts`) por `await` no topo sem configuração de módulo compatível e referências `putCall` possivelmente indefinidas; não houve erro apontado nos arquivos de produtos/clientes desta rodada.
 
-### Histórico e créditos de clientes — 31/10/2026
+### Histórico e créditos de clientes - 31/10/2026
 
 **Achados confirmados:** `getCustomerOrdersAction` retornava pedidos, valores, status e itens só com `customers.view`, ignorando a permissão própria `orders.view`. As consultas de pedidos e créditos no detalhe de cliente e os totais da listagem não aplicavam a loja ativa, permitindo que um membro com acesso a uma loja consultasse histórico/valores de outras lojas do mesmo parceiro. O detalhe devolvia `birth_date` mesmo quando a permissão `customers.view_personal_data` era negada; a listagem já removia esse campo.
 
@@ -335,7 +335,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática e `git diff --check` passaram; `npx tsc --noEmit` não reportou erros nos arquivos de produtos/clientes desta rodada, mas segue falhando nos testes paralelos citados acima. Ainda sem teste integrado de papéis, loja ativa, histórico ou crédito.
 
-### Criação e edição de pedidos ERP — 01/11/2026
+### Criação e edição de pedidos ERP - 01/11/2026
 
 **Achado confirmado:** criação e edição de pedidos usavam cliente administrativo para gravar `order_items`, mas não validavam de forma independente a propriedade dos IDs de produtos, serviços e variações. A validação de estoque não era suficiente porque podia ser ignorada por configuração e não verificava titularidade. Um pedido poderia, portanto, receber referência a item de outro parceiro/loja ou a variação de outro produto. A criação também aceitava um `sourceQuoteId` sem confirmar o parceiro. A leitura do orçamento de origem tentava localizar por ID/número sem escopo de parceiro.
 
@@ -345,7 +345,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Limite residual:** a proteção evita sobrescrever uma versão concorrente, mas a gravação do pedido e a criação posterior de transações financeiras ainda não compartilham uma única transação PostgreSQL. Falhas entre essas etapas precisam de teste/reconciliação em homologação.
 
-### Liquidação financeira em lote — 01/11/2026
+### Liquidação financeira em lote - 01/11/2026
 
 **Achado confirmado:** `updateFinancialTransactionsInBatchAction` liquidava cada transação com INSERT no ledger de pagamentos, UPDATE da transação e delta do saldo em três chamadas independentes. Duas execuções podiam inserir pagamentos duplicados e aplicar o saldo duas vezes; uma falha intermediária também podia deixar o ledger, status e saldo divergentes. O cancelamento/reagendamento em lote também gravava após validar elegibilidade numa leitura anterior, sem condicionar a mutação ao status/versão lidos.
 
@@ -353,7 +353,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Pendente:** validar quitação em lote concorrente e reconciliação ledger/status/saldo em homologação. O usuário informou que aplicou `20261101160000_atomic_batch_transaction_settlement_date.sql` e `20261101130000_atomic_close_cash_session.sql`; não confirmei independentemente o ledger nem os grants nesta sessão.
 
-### Leitura financeira por loja e fechamento de caixa — 01/11/2026
+### Leitura financeira por loja e fechamento de caixa - 01/11/2026
 
 **Achados confirmados:** `getFinanceAccountsAction` retornava contas e saldos de todas as lojas quando os chamadores omitiam `storeId`, embora isso ocorra no uso normal e o contexto ERP tenha uma loja ativa. As ações de caixa ativo e histórico tinham o mesmo comportamento sem `storeId`. O fechamento de caixa calculava saldo e contagens a partir de uma leitura anterior e depois atualizava a sessão; uma movimentação concorrente podia ser gravada no intervalo e ficar fora do fechamento. O saldo esperado também não subtraía reembolsos em dinheiro, embora a verificação de sangria já os subtraísse.
 
@@ -365,7 +365,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação:** revisão estática, `git diff --check` e `npx tsc --noEmit`; não foram feitas gravações no banco nem testes concorrentes em homologação.
 
-### Criação de lançamentos financeiros — 02/11/2026
+### Criação de lançamentos financeiros - 02/11/2026
 
 **Achado confirmado em revisão estática:** a criação de lançamento manual gravava primeiro em `transactions` e depois alterava o saldo da conta em uma chamada separada. A transferência gravava as duas linhas do par e, quando confirmada, aplicava os dois deltas de saldo em chamadas separadas. Uma falha intermediária podia deixar linha sem saldo correspondente, transferência incompleta ou apenas uma das contas movimentada.
 
@@ -379,9 +379,9 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Pendente:** validar em homologação criação de parcelamento com primeira parcela paga/pendente, quitação de ocorrência nova/existente e chamadas concorrentes. O usuário informou que aplicou a migration; não confirmei o ledger/schema nem executei o SQL contra PostgreSQL nesta sessão.
 
-**Contas financeiras — correção adicional:** criação com saldo inicial e atualização de conta/padrão agora usam `create_finance_account_with_opening_balance_atomic` e `update_finance_account_atomic`. A migration `20261102120000_atomic_finance_account_lifecycle.sql` ainda precisa ser aplicada. Metadados reservados de integração foram removidos do input da Server Action. `tsc --noEmit` e `git diff --check` passaram; o SQL não foi executado contra PostgreSQL.
+**Contas financeiras - correção adicional:** criação com saldo inicial e atualização de conta/padrão agora usam `create_finance_account_with_opening_balance_atomic` e `update_finance_account_atomic`. A migration `20261102120000_atomic_finance_account_lifecycle.sql` ainda precisa ser aplicada. Metadados reservados de integração foram removidos do input da Server Action. `tsc --noEmit` e `git diff --check` passaram; o SQL não foi executado contra PostgreSQL.
 
-### Contas financeiras e saldo inicial — 02/11/2026
+### Contas financeiras e saldo inicial - 02/11/2026
 
 **Achados confirmados:** criar conta e registrar saldo inicial eram operações separadas, podendo deixar uma conta com saldo zero após a ação retornar falha. A escolha de conta padrão também limpava/definia valores em chamadas separadas e ignorava erros. A Server Action aceitava `isSystemManaged`/`integrationSource` vindos do cliente, embora nenhum chamador legítimo da interface use esses campos.
 
@@ -393,19 +393,19 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação pendente:** verificar em homologação criação com saldo inicial zero/positivo/negativo, conta padrão concorrente e atualização de conta. O usuário informou que aplicou as migrations; não confirmei o ledger/schema nem consultei o banco nesta sessão.
 
-**Liquidação à vista de pedidos — correção local:** criação e refinamento da liquidação agora usam `create_order_settlement_atomic` e `refine_order_settlement_atomic`, serializados pela referência estável. O usuário informou que aplicou `20261102130000_atomic_order_settlement_balance.sql`, sem confirmação independente no ledger/schema. A correção evita commit parcial de linha/saldo em novos eventos; divergências anteriores exigem reconciliação.
+**Liquidação à vista de pedidos - correção local:** criação e refinamento da liquidação agora usam `create_order_settlement_atomic` e `refine_order_settlement_atomic`, serializados pela referência estável. O usuário informou que aplicou `20261102130000_atomic_order_settlement_balance.sql`, sem confirmação independente no ledger/schema. A correção evita commit parcial de linha/saldo em novos eventos; divergências anteriores exigem reconciliação.
 
 **Validação desta rodada:** `tsc --noEmit` e `git diff --check` passaram. Não executei testes nem consultas ao banco; a migration SQL aguarda aplicação/validação em PostgreSQL.
 
-**Vendas a prazo — correção local:** a criação/reparação do grupo e das linhas de parcelamento agora usa `upsert_order_installment_ledger_atomic`. A função serializa pela referência do pagamento, recupera grupos parciais de tentativas antigas e ajusta o saldo junto com mudanças de valor em parcelas que já tenham sido pagas. O usuário informou que aplicou `20261102140000_atomic_order_installment_ledger.sql`; não confirmei o ledger/schema nesta sessão.
+**Vendas a prazo - correção local:** a criação/reparação do grupo e das linhas de parcelamento agora usa `upsert_order_installment_ledger_atomic`. A função serializa pela referência do pagamento, recupera grupos parciais de tentativas antigas e ajusta o saldo junto com mudanças de valor em parcelas que já tenham sido pagas. O usuário informou que aplicou `20261102140000_atomic_order_installment_ledger.sql`; não confirmei o ledger/schema nesta sessão.
 
 **Validação local:** `tsc --noEmit` e `git diff --check` passaram antes desta rodada. Não rodei testes nem consultas ao banco; a aplicação da migration foi informada pelo usuário.
 
-**Estorno de recorrência — correção local:** estorno e ajuste do saldo agora são gravados pela RPC `reverse_subscription_cycle_financials_atomic`, com bloqueio do pedido, chave idempotente por pagamento/status/total acumulado informado pelo Mercado Pago e atualização do pedido na mesma transação. O cálculo trata `transaction_amount_refunded` como total acumulado, registra a transação mesmo quando não há conta financeira vinculada e ainda reconcilia o financeiro se o pedido já estava cancelado. A busca exige vínculo exato do `mp_payment_id`; removi o fallback que poderia associar um webhook sem pedido correspondente ao ciclo mais recente da assinatura. O usuário informou que aplicou `20261102150000_atomic_subscription_refunds.sql`; não confirmei no ledger/schema.
+**Estorno de recorrência - correção local:** estorno e ajuste do saldo agora são gravados pela RPC `reverse_subscription_cycle_financials_atomic`, com bloqueio do pedido, chave idempotente por pagamento/status/total acumulado informado pelo Mercado Pago e atualização do pedido na mesma transação. O cálculo trata `transaction_amount_refunded` como total acumulado, registra a transação mesmo quando não há conta financeira vinculada e ainda reconcilia o financeiro se o pedido já estava cancelado. A busca exige vínculo exato do `mp_payment_id`; removi o fallback que poderia associar um webhook sem pedido correspondente ao ciclo mais recente da assinatura. O usuário informou que aplicou `20261102150000_atomic_subscription_refunds.sql`; não confirmei no ledger/schema.
 
 **Validação desta rodada:** `npx tsc --noEmit` e `git diff --check` passaram; a migration também não tem whitespace no fim das linhas. Não rodei testes, SQL nem consultas ao banco. O usuário informou que aplicou a migration; validar em homologação webhook repetido, reembolso parcial cumulativo, estorno total, pedido previamente cancelado e pedido sem conta financeira.
 
-### Confirmação de pagamento em agendamento — 02/11/2026
+### Confirmação de pagamento em agendamento - 02/11/2026
 
 **Achados confirmados em revisão estática:** `confirmAppointmentOrderPaymentAction` aceitava redução do preço do pedido pela entrada do cliente sem exigir `orders.can_apply_discount`; IDs de serviço e método de pagamento também não eram validados contra parceiro/loja. Um helper interno de sincronização de entrega estava exportado em um módulo com `"use server"`, ampliando sem necessidade a superfície de ações remotas.
 
@@ -413,7 +413,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram. Sem testes ou chamada ao banco.
 
-### Cancelamento em lote com reembolso — 02/11/2026
+### Cancelamento em lote com reembolso - 02/11/2026
 
 **Achado confirmado:** `updateOrdersStatusInBatchAction` autorizava o cancelamento com `orders.cancel`, mas aceitava também `generateAutomaticRefund` sem exigir `orders.can_refund` no parceiro e na loja. O helper fazia inserts de reembolso e deltas de saldo em chamadas separadas e calculava o restante fora de lock, permitindo duplicidade em chamadas concorrentes. A seleção de conta fallback também não restringia a loja do pedido.
 
@@ -423,7 +423,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram; a migration não tem whitespace no fim das linhas. Não rodei testes, SQL ou consultas ao banco. Falta validar cancelamento concorrente e reembolso em homologação.
 
-### RPC de movimentação de estoque — 30/10/2026
+### RPC de movimentação de estoque - 30/10/2026
 
 **Achado confirmado:** `create_batch_stock_movement` é `SECURITY DEFINER` e sua ramificação de variantes validava o par variante/produto, mas não validava o `partner_id` do produto. A Server Action também não confirmava que todos os produtos e variantes enviados pertenciam ao parceiro ativo. Um usuário de um parceiro podia, portanto, fornecer um produto e uma variante de outro parceiro, provocando alteração de estoque via RPC de serviço.
 
@@ -439,7 +439,7 @@ O salvamento de evidências não comprovava que o pedido pertencia ao parceiro/l
 
 ## Pendências para retomar
 
-### Prioridade alta — autorização, pagamentos e isolamento
+### Prioridade alta - autorização, pagamentos e isolamento
 
 - [ ] Concluir a análise de Mercado Pago: validar em homologação a concorrência e os eventos de reversão; definir prevenção de intenções simultâneas e processo de estorno/reconciliação de excedentes; conferir os papéis legítimos que podem cobrar.
 - [ ] Revisar todas as Server Actions e Route Handlers de ERP para autorização em cada mutação e escopo por parceiro/loja, priorizando pedidos, clientes, produtos, estoque, agendamentos e financeiro.
@@ -556,7 +556,7 @@ No registro original, a migration havia sido criada, mas não aplicada; nesta re
 
 **Conclusão deste registro:** há correções localizadas implementadas e testes focados aprovados, mas a auditoria permanece incompleta. Não usar este documento como declaração de que a Dudit está seguro ou pronto para lançamento.
 
-### Anexos de pedidos — 03/11/2026
+### Anexos de pedidos - 03/11/2026
 
 **Achados confirmados:** o limite por tipo de arquivo era conferido antes da gravação sem lock, permitindo que duas confirmações simultâneas ultrapassassem o limite do plano. `fileHash` era persistido diretamente do cliente e só havia cálculo de fallback para objetos pequenos; assim, o hash não comprovava o conteúdo armazenado. A exclusão do objeto R2 também ignorava erros retornados pela remoção da linha no banco. Na ação de anexos de OS, o ID do serviço não era conferido contra o parceiro antes de inserir com cliente admin, e o objeto no R2 não era verificado.
 
@@ -566,7 +566,7 @@ No registro original, a migration havia sido criada, mas não aplicada; nesta re
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram; sem testes ou chamadas ao banco/R2.
 
-### Outros anexos ERP — 03/11/2026
+### Outros anexos ERP - 03/11/2026
 
 **Achados confirmados:** anexos de movimentação, transação e devolução aceitavam o hash do cliente sem comparação obrigatória com o objeto no R2 e contavam registros antes do insert sem lock, permitindo ultrapassar o limite em chamadas concorrentes. A emissão de URL de evidência de devolução também não aplicava rate limit.
 
@@ -576,7 +576,7 @@ No registro original, a migration havia sido criada, mas não aplicada; nesta re
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram; nenhum teste, SQL ou acesso ao R2 foi executado.
 
-### Rotas R2 e evidências de devolução — 03/11/2026
+### Rotas R2 e evidências de devolução - 03/11/2026
 
 **Achados confirmados:** o endpoint genérico `get-signed-url` não tinha rate limit, não exigia tamanho e aceitava também prefixos privados do ERP. Os uploads de devolução/reembolso não assinavam o tamanho informado. No fluxo de criação de devolução, a RPC recebia URL e chave de evidência controladas pelo cliente via ação de servidor privilegiada; a ação de download assinava a chave persistida sem confirmar que pertencia ao autor da evidência.
 
@@ -586,7 +586,7 @@ No registro original, a migration havia sido criada, mas não aplicada; nesta re
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram; nenhum teste foi executado.
 
-### Grants de escrita das tabelas de anexos — 03/11/2026
+### Grants de escrita das tabelas de anexos - 03/11/2026
 
 **Achado confirmado:** as policies RLS de várias tabelas de anexos permitiam `FOR ALL` para usuários autenticados. Isso deixava um caminho PostgREST de escrita direta, capaz de contornar os novos controles das RPCs e cadastrar chaves de outros objetos. O importador XML também grava anexos com cliente admin e precisa continuar funcionando.
 
@@ -602,13 +602,13 @@ No registro original, a migration havia sido criada, mas não aplicada; nesta re
 
 **Storage/R2:** não encontrei migrations SQL locais que definam policies em `storage.objects`/`storage.buckets`. O repositório contém apenas o CORS de R2 (`docs/infrastructure/r2-bucket-cors.json`), que não informa se o bucket ou domínio `img.dudit.com.br` permite leitura pública. Essa configuração precisa ser conferida no painel Cloudflare; chaves em prefixos marcados como privados não devem ser servidas publicamente.
 
-**Revisão adicional de R2 — 03/11/2026:** o código usa um único bucket configurado para mídia pública e documentos privados. `getR2PublicUrl()` cai automaticamente no endpoint `https://<bucket>.r2.dev` quando não há CDN/dev URL configurada; se o acesso público R2.dev estiver habilitado, os documentos ERP nesse mesmo bucket podem ser lidos diretamente pelo caminho, sem passar pelas Server Actions que emitem URL assinada. Removi o retorno de `publicUrl` de `uploadBufferToR2`, usado para gravar XML fiscal privado, para não expor URL pública nessa resposta. Isso não bloqueia leitura direta se o bucket ou domínio estiver público. CORS não determina leitura pública. Não há integração Cloudflare/painel nem credencial de administração de bucket disponível nesta sessão para confirmar esse estado; manter como pendência operacional e preferir bucket separado para objetos privados.
+**Revisão adicional de R2 - 03/11/2026:** o código usa um único bucket configurado para mídia pública e documentos privados. `getR2PublicUrl()` cai automaticamente no endpoint `https://<bucket>.r2.dev` quando não há CDN/dev URL configurada; se o acesso público R2.dev estiver habilitado, os documentos ERP nesse mesmo bucket podem ser lidos diretamente pelo caminho, sem passar pelas Server Actions que emitem URL assinada. Removi o retorno de `publicUrl` de `uploadBufferToR2`, usado para gravar XML fiscal privado, para não expor URL pública nessa resposta. Isso não bloqueia leitura direta se o bucket ou domínio estiver público. CORS não determina leitura pública. Não há integração Cloudflare/painel nem credencial de administração de bucket disponível nesta sessão para confirmar esse estado; manter como pendência operacional e preferir bucket separado para objetos privados.
 
-**Confirmação pelo usuário e teste sem autenticação — 03/11/2026:** as capturas mostram `img.dudit.com.br` Ativo com acesso Habilitado, enquanto apenas a URL `r2.dev` está desativada. Um `HEAD` anônimo no domínio para um XML fiscal já referenciado no banco respondeu HTTP 200 (`application/xml`, `cf-cache-status: DYNAMIC`); nenhum corpo nem chave foi exibido. Isso confirma que o objeto alcançável por esse caminho não está protegido por autorização de aplicação. Contagens agregadas e grants foram consultados em transações PostgreSQL `READ ONLY` com `ROLLBACK`; os grants da migration `20261103170000` confirmam execução somente por `service_role`. O ledger continua em 10 entradas, com última versão `20261025162024`, apesar dos grants live.
+**Confirmação pelo usuário e teste sem autenticação - 03/11/2026:** as capturas mostram `img.dudit.com.br` Ativo com acesso Habilitado, enquanto apenas a URL `r2.dev` está desativada. Um `HEAD` anônimo no domínio para um XML fiscal já referenciado no banco respondeu HTTP 200 (`application/xml`, `cf-cache-status: DYNAMIC`); nenhum corpo nem chave foi exibido. Isso confirma que o objeto alcançável por esse caminho não está protegido por autorização de aplicação. Contagens agregadas e grants foram consultados em transações PostgreSQL `READ ONLY` com `ROLLBACK`; os grants da migration `20261103170000` confirmam execução somente por `service_role`. O ledger continua em 10 entradas, com última versão `20261025162024`, apesar dos grants live.
 
 **Ação recomendada:** manter `dudit` como bucket público apenas para mídia de marketplace e criar `dudit-private` sem domínio customizado e com R2.dev desligado. Migrar anexos ERP, XMLs fiscais, evidências de devolução, documentos de clientes e arquivos temporários para o bucket privado; ajustar o servidor para escolher o bucket pelo tipo de chave e assinar downloads autorizados; depois apagar os originais públicos e purgar caminhos afetados do cache. Desabilitar agora o acesso do domínio atual contém a exposição, porém interrompe as imagens públicas até a separação estar pronta. O estado Cloudflare foi fornecido por capturas do usuário; não foi alterado pelo agente.
 
-**Separação implementada localmente — 03/11/2026:** o roteamento de R2 passou a classificar chaves privadas pelo prefixo normalizado (inclusive `users/{id}/...`) e usa `CLOUDFLARE_R2_PRIVATE_BUCKET`; se a variável não estiver configurada, operações em objetos privados falham fechadas. Uploads privados deixam de receber URL pública; downloads continuam sendo URLs assinadas emitidas pelos fluxos que já autorizam cliente/loja/portal. As validações diretas de anexos de pedido e OS e a exclusão de conta também selecionam/limpam os dois buckets. Cópia entre classes pública/privada é bloqueada no helper de duplicação de mídia.
+**Separação implementada localmente - 03/11/2026:** o roteamento de R2 passou a classificar chaves privadas pelo prefixo normalizado (inclusive `users/{id}/...`) e usa `CLOUDFLARE_R2_PRIVATE_BUCKET`; se a variável não estiver configurada, operações em objetos privados falham fechadas. Uploads privados deixam de receber URL pública; downloads continuam sendo URLs assinadas emitidas pelos fluxos que já autorizam cliente/loja/portal. As validações diretas de anexos de pedido e OS e a exclusão de conta também selecionam/limpam os dois buckets. Cópia entre classes pública/privada é bloqueada no helper de duplicação de mídia.
 
 **Revisão de prefixos:** produtos/serviços de marketplace, logos/banners de loja e vídeos de comunidade ficam públicos por serem conteúdo que a loja publica; pedidos e OS foram classificados como privados em todo o prefixo, além de XMLs, anexos ERP, documentos de clientes, devoluções, reembolsos e temporários. Fotos de clientes e fornecedores do cadastro ERP também foram classificadas privadas; uploads e consultas agora usam chave privada e URLs assinadas após permissão do parceiro. Documentos de clientes usam `customers/documents/`.
 
@@ -616,13 +616,13 @@ O upload de evidência de devolução do marketplace agora não exige nem persis
 
 Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, copia os prefixos privados para o bucket novo, verifica metadados e mostra apenas contagens; não apaga objetos de origem e não foi executado. Antes de usar: manter `dudit-private` sem domínio customizado e com acesso público/R2.dev desligado; configurar `CLOUDFLARE_R2_PRIVATE_BUCKET=dudit-private` no runtime da aplicação e usar token R2 com acesso aos dois buckets; implantar a alteração; executar a cópia e testar os fluxos. Só depois de validar leitura legítima e negar leitura anônima, remover originais públicos e purgar cache. Os objetos legados continuam públicos até a remoção dos originais no bucket `dudit`.
 
-**Escopo privado ampliado — 03/11/2026:** fotos de cadastro de clientes e fornecedores agora usam os prefixos privados, a emissão de upload exige permissão de edição no parceiro, as ações validam que a chave pertence ao usuário ou preservam apenas a imagem já registrada, e as consultas autorizadas retornam URL assinada temporária mantendo a chave separada para salvar no banco. Anexos de solicitação de reembolso da assinatura também gravam apenas chave privada após validar usuário, tamanho e tipo no R2; o portal com token válido e as telas administrativas assinam o acesso na leitura. O bucket antigo pode ser esvaziado no lançamento se nenhum objeto legado precisar ser preservado; nesse caso, não executar o script de cópia.
+**Escopo privado ampliado - 03/11/2026:** fotos de cadastro de clientes e fornecedores agora usam os prefixos privados, a emissão de upload exige permissão de edição no parceiro, as ações validam que a chave pertence ao usuário ou preservam apenas a imagem já registrada, e as consultas autorizadas retornam URL assinada temporária mantendo a chave separada para salvar no banco. Anexos de solicitação de reembolso da assinatura também gravam apenas chave privada após validar usuário, tamanho e tipo no R2; o portal com token válido e as telas administrativas assinam o acesso na leitura. O bucket antigo pode ser esvaziado no lançamento se nenhum objeto legado precisar ser preservado; nesse caso, não executar o script de cópia.
 
 **Conteúdo que permanece público:** fotos/vídeos de produtos e serviços, logos/banners publicados pela loja e vídeos de comunidade. São exibidos como conteúdo público de marketplace. Fotos de cliente/fornecedor e anexos de reembolso não pertencem mais a esses fluxos públicos.
 
 **Incidente durante a inspeção local:** uma busca de configuração imprimiu acidentalmente uma linha do `.env` com credencial PostgreSQL na saída da ferramenta. O valor não foi copiado para este relatório. Rotacionar a senha do banco e atualizar os ambientes que usam essa credencial; não reutilizar a credencial atual para novas consultas.
 
-### RPCs públicos de métricas — 03/11/2026
+### RPCs públicos de métricas - 03/11/2026
 
 **Achado live:** o catálogo mostra 15 funções `SECURITY DEFINER` executáveis por `anon`. Seis são RPCs de métricas: `increment_marketplace_view`, `increment_collection_views`, `increment_community_video_views`, `increment_community_video_clicks`, `increment_ad_click` e a antiga `increment_ad_impression`. As funções de marketplace, coleção e vídeo podiam ser repetidas diretamente sem rate limit; a primeira também recalculava a pontuação do marketplace mesmo para itens não publicados. Os chamadores atuais dessas métricas são ações/rotas do servidor; o clique de anúncio e impressões em lote já usam `service_role` e rate limit.
 
@@ -632,7 +632,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Verificação live read-only:** após o usuário informar a aplicação, consultei os grants dos seis RPCs dentro de transação `READ ONLY`; `anon` e `authenticated` não executam e `service_role` executa. A confirmação dos grants não substitui teste de tracking em homologação.
 
-### RPCs ERP com execução direta autenticada — 03/11/2026
+### RPCs ERP com execução direta autenticada - 03/11/2026
 
 **Achados live:** `execute_xml_import` e `revert_xml_import` aceitavam um `p_created_by` informado pelo chamador e verificavam se esse usuário era membro do parceiro, sem exigir que fosse `auth.uid()`. `create_exchange_order` não fazia checagem do ator/tenant e insere pedidos; é chamado internamente pelo fluxo transacional de devoluções, mas não há chamador direto no app. `report_return_to_dudit` também confia no ID de reporter informado e compara com o cliente da solicitação sem amarrar ao JWT. `update_product_transaction` aceitava qualquer membro registrado do parceiro, sem checar papel ativo ou loja no próprio RPC. Essas funções estavam executáveis por `authenticated`.
 
@@ -642,7 +642,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Validação local:** `npx tsc --noEmit` e `git diff --check` passaram. Não executei testes nem RPCs de mutação.
 
-### RPCs internos de estoque, créditos, recorrência e limpeza — 03/11/2026
+### RPCs internos de estoque, créditos, recorrência e limpeza - 03/11/2026
 
 **Achados live:** funções `SECURITY DEFINER` executáveis por `authenticated` permitiam reduzir/aumentar estoque de qualquer `store_product`, consumir créditos por IDs fornecidos pelo cliente, duplicar orçamento em qualquer parceiro e definir `p_user_id`, reivindicar ciclos de assinatura globalmente, completar/falhar execuções por ID e invocar rotinas de limpeza global com janelas de retenção arbitrárias. Os fluxos legítimos encontrados no app passam por ações/serviços de servidor; os RPCs de duplicação e consumo de crédito ainda usavam o cliente autenticado.
 
@@ -650,7 +650,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Verificação live read-only:** o usuário informou a aplicação e os catálogos confirmam que esses RPCs e purges deixaram de ser executáveis por `anon`/`authenticated`, mantendo `service_role`. Após aplicação, validar em homologação duplicação de orçamento, reserva/consumo de créditos, cron de recorrência e limpezas agendadas; não executar RPCs destrutivos em produção.
 
-### RPCs públicos de aprovação e helpers RLS — 03/11/2026
+### RPCs públicos de aprovação e helpers RLS - 03/11/2026
 
 **Achados live:** `approve_public_quote` e `reject_public_quote` estavam expostos a `anon` e não restringem `p_method` a `code`: qualquer texto diferente segue direto para aprovação/recusa sem token ou código. O fluxo legítimo valida token/identidade/código em Server Action antes de chamar esses RPCs com cliente admin. `sign_public_service_order` também era executável por `anon`; a assinatura por código tem lockout no banco, mas a Server Action também valida contexto e aplica rate limit. Os helpers `get_address_partner_id`, `get_user_full_context`, `get_user_partner_ids` e `user_has_store_access` eram executáveis por `anon`, apesar de serem destinados ao contexto autenticado/RLS.
 
@@ -660,7 +660,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Verificação live read-only:** após o usuário informar a aplicação, os grants confirmam execução dos RPCs de aprovação apenas por `service_role`; os helpers RLS continuam acessíveis a `authenticated` e `service_role`, e todas as funções trigger perderam execução direta por `anon`/`authenticated`. Depois, exercitar aprovação/recusa de orçamento por código e por usuário autenticado, assinatura de OS e políticas RLS de endereços/lojas em homologação. A consulta ao banco desta rodada foi somente leitura; nenhuma função mutável foi chamada.
 
-### RPCs de projeção com SECURITY DEFINER e tenant fora do JWT — 03/11/2026
+### RPCs de projeção com SECURITY DEFINER e tenant fora do JWT - 03/11/2026
 
 **Achados live:** `approve_public_service_order` aceitava `p_method = 'trusted'` e aprovava OS sem código nem autenticação do usuário; a Server Action valida token e aplica rate limit antes da chamada admin. `get_sales_goals_summary`, `get_partner_video_monthly_count`, `get_partner_video_weekly_count`, `get_product_pending_orders_count`, `generate_recurring_occurrences_bulk` e as duas sobrecargas de `get_store_product_stock` usavam `SECURITY DEFINER` e não prendiam os dados retornados ao parceiro autenticado. Isso expunha agregados financeiros, detalhes de recorrências, contagem de pedidos de outros produtos e estoque de outras lojas via RPC direto.
 
@@ -670,7 +670,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Pendente:** aplicar `20261103170000_restrict_cross_tenant_read_rpcs.sql`, confirmar os grants e validar os fluxos em homologação. A consulta de banco foi somente leitura; nenhuma RPC de mutação foi executada.
 
-### Exclusão e organização dos objetos R2 — 03/11/2026
+### Exclusão e organização dos objetos R2 - 03/11/2026
 
 **Achados:** exclusões não são sincronizadas automaticamente entre o banco e R2. Excluir uma linha manualmente no banco deixa o objeto; excluir um objeto no painel/API R2 não apaga a referência no banco. A remoção de anexo de pedido, transação e movimentação chama a exclusão do objeto, e a exclusão de pedido em lote bloqueia quando ainda existem anexos. Orçamentos não mantêm PDF próprio no R2: o PDF é gerado sob demanda, e imagens de produtos são compartilhadas, então não devem ser removidas com um orçamento. Clientes são removidos logicamente para permitir restauração, mantendo sua imagem. A remoção de OS foi ajustada para buscar anexos e assinatura, apagar os objetos e então apagar o registro; a remoção individual de anexos de OS e evidência agora preserva a referência no banco quando R2 retorna erro, em vez de engolir a falha. Fornecedores são removidos fisicamente sem limpeza explícita da imagem, e isso ainda pode gerar órfãos.
 
@@ -680,7 +680,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 
 **Reconciliação:** uploads assinados podem expirar sem registro no banco e deixar objetos órfãos. Criar rotina periódica que compare objetos com as chaves referenciadas no banco, respeite uma janela de segurança e gere relatório antes de excluir. Lifecycle só deve ser usado em um prefixo temporário dedicado; uma regra geral no prefixo atual apagaria anexos válidos. O relatório não consultou o R2 nesta rodada e não executou limpeza nem testes de fluxo.
 
-### Outbox R2, agendamento e reconciliação — 03/11/2026
+### Outbox R2, agendamento e reconciliação - 03/11/2026
 
 **Implementação local:** a migration `20261103190000_r2_object_deletion_outbox.sql` cria uma outbox restrita a `service_role`; triggers nas tabelas de anexos, evidências de reembolso, fotos de clientes/fornecedores, assinatura de OS, mídia de catálogo/loja e vídeos publicados registram chaves antigas na mesma transação que remove ou substitui a referência. O worker confere referências atuais antes de apagar, apaga a chave em ambos os buckets (incluindo cópias legadas) e tenta novamente com backoff; após 12 falhas o job fica em `dead` para inspeção. Jobs concluídos ou ignorados são retidos por 30 dias. O processamento ocorre por `/api/internal/jobs/process-r2-cleanup` usando o segredo dedicado `R2_CLEANUP_CRON_SECRET`.
 
@@ -695,7 +695,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 **Pendente para ativação:** aplicar a migration; configurar o segredo dedicado na aplicação e os dois segredos no Vault; confirmar os jobs em `cron.job`; implantar o código; depois rodar `npm run reconcile:r2` em modo dry-run e validar em homologação. Não consultei o R2 nem apliquei a migration, e não executei testes nesta rodada.
 
 
-### Estado live do banco, cron, Vault e R2 outbox — 04/11/2026
+### Estado live do banco, cron, Vault e R2 outbox - 04/11/2026
 
 **Inspeção read-only do banco de dados:**
 - **Histórico de Migrations:** a tabela `supabase_migrations.schema_migrations` contém 10 registros até `20261025162024`. As migrations mais recentes foram aplicadas diretamente via SQL Editor sem registrar entradas no ledger da CLI.
@@ -714,7 +714,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - Verificação inversa de banco (`--check-db-references`): 45 referências gerenciadas no banco escaneadas; 7 ausentes em ambos os buckets; 27 no bucket inesperado (ainda no bucket público aguardando migração privada); 0 duplicadas entre buckets; 0 falhas de verificação.
 - Nenhum objeto foi excluído ou enfileirado.
 
-### Anexos de propostas/orçamentos (Quotes) — 04/11/2026
+### Anexos de propostas/orçamentos (Quotes) - 04/11/2026
 
 **Achados confirmados nas Server Actions:**
 - `getQuoteAttachmentsAction` e `getQuoteAttachmentUrlAction` em `app/actions/erp/quotes.ts` aceitavam `quoteId` e usavam o cliente administrativo (`service_role`) para consultar e assinar anexos privados sem validar se o usuário pertencia ao parceiro proprietário do orçamento nem exigir permissão RBAC (`quotes.view`) ou escopo de loja (`store_id`), permitindo acesso indevido entre parceiros (IDOR).
@@ -746,7 +746,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - Nenhuma operação destrutiva foi executada. Nenhuma migration foi aplicada em produção nesta etapa.
 
 
-### Autenticação, Redirecionamentos, Bloqueios e Consentimento Legal — 04/11/2026
+### Autenticação, Redirecionamentos, Bloqueios e Consentimento Legal - 04/11/2026
 
 **1. Proteção contra Open Redirect (CWE-601):**
 - **Vulnerabilidade identificada:** A lógica de validação `getSafeNext` em `app/auth/callback/route.ts`, `app/auth/login/page.tsx` e `components/auth/AuthView.tsx` utilizava uma checagem ingênua (`rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("://")`). Isso permitia payloads como `/\evil.com` ou `/%5cevil.com`, pois navegadores e analisadores de URL normalizam a barra invertida em relação à origem (`https://dudit.com.br/\evil.com` redireciona para `https://evil.com/`).
@@ -786,7 +786,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - Nenhuma alteração destrutiva ou migration aplicada em produção nesta etapa.
 
 
-### Checkout, Pagamentos, Webhooks e Jobs Agendados — 05/11/2026
+### Checkout, Pagamentos, Webhooks e Jobs Agendados - 05/11/2026
 
 **Decisão do usuário:** Não será executada a migração dos 27 objetos privados no bucket R2; o usuário informou que o conteúdo de teste será apagado antes do lançamento.
 
@@ -826,7 +826,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - `git diff --check` verificado sem problemas de whitespace.
 - Nenhuma operação destrutiva nem alteração em produção realizada.
 
-### Vendas, PDV e Mensageria (WhatsApp, Webhooks e OAuth) — 05/11/2026
+### Vendas, PDV e Mensageria (WhatsApp, Webhooks e OAuth) - 05/11/2026
 
 **1. Módulo de Vendas e PDV:**
 - **Auditoria de `app/actions/erp/pdv.ts`:**
@@ -878,7 +878,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - `git diff --check` verificado sem problemas de whitespace.
 - Nenhuma operação destrutiva nem alteração em produção realizada.
 
-### Marketplace & Checkout (Carrinho, Preços, Frete, Avaliações e Assinaturas Recorrentes) — 05/11/2026
+### Marketplace & Checkout (Carrinho, Preços, Frete, Avaliações e Assinaturas Recorrentes) - 05/11/2026
 
 **1. Auditoria de Carrinho e Checkout (`app/actions/marketplace/cart.ts` e `cart-extensions.ts`):**
 - **Verificações de Integridade de Preço e Fraude:**
@@ -921,7 +921,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 - `git diff --check` verificado sem problemas de whitespace.
 - Nenhuma operação destrutiva nem alteração em produção realizada.
 
-### Assinaturas da Plataforma SaaS Dudit (Mercado Pago, Planos, Upgrades/Downgrades, Faturas e Reconciliação) — 05/11/2026
+### Assinaturas da Plataforma SaaS Dudit (Mercado Pago, Planos, Upgrades/Downgrades, Faturas e Reconciliação) - 05/11/2026
 
 **1. Auditoria do Ciclo de Vida de Assinaturas SaaS (`app/actions/erp/subscriptions.ts` e `lib/services/mercadopago/subscriptions.ts`):**
 - **Arquitetura de Pagamentos:**
@@ -957,7 +957,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
 **5. Segurança no Processamento de Reembolsos de Assinatura (`app/actions/billing/refunds.ts`):**
 - **Verificado:** Exigência de Step-Up Authentication com validação de senha do administrador, confirmação explícita da palavra "ESTORNAR", escopo administrativo `billing_control`, auditoria detalhada (`logBillingAdminAudit`) e anexos com URLs assinadas via R2.
 
-### Painel de Administração Global, Moderação e Enforcement — 05/11/2026
+### Painel de Administração Global, Moderação e Enforcement - 05/11/2026
 
 **1. Auditoria da Arquitetura do Painel Administrativo (`app/ddt-admin/*` e `app/actions/admin/*`):**
 - **Autenticação e Hierarquia de Papéis:**
@@ -967,13 +967,13 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
   - Guards de autoproteção ativos: `assertNotSelf` (impede auto-banimento e auto-suspensão), `assertNotProtected` (protege contas de sistema e super_admins protegidos), `assertNotLastAdmin` (impede exclusão do último administrador do sistema).
   - Step-up re-authentication (`lib/admin/step-up-auth.ts`): consome atomicamente tokens de sessão de 5 minutos gerados por reautenticação de senha para ações destrutivas (banimentos, desativações de tenant, cancelamentos de faturamento).
 
-**2. IDOR em Busca de Reembolsos de Assinatura (`app/actions/billing/refunds.ts` — CWE-639):**
+**2. IDOR em Busca de Reembolsos de Assinatura (`app/actions/billing/refunds.ts` - CWE-639):**
 - **Vulnerabilidade identificada:**
   - `getActiveRefundForPartnerAction` recebia `partnerId` e consultava a tabela `billing_refund_requests` verificando apenas se o usuário estava autenticado (`getCurrentUser()`), sem validar se pertencia à empresa indicada. Qualquer usuário logado podia consultar solicitações de estorno ativas, valores e motivos de outros parceiros.
 - **Correção aplicada:**
   - Integrada a validação `resolveBillingPartnerScope(user, partnerId)`. Se `!scope.allowed`, a ação retorna `{ success: false, error: "Acesso não autorizado." }`.
 
-**3. Corrupção de Sessão do Cliente Service-Role em Processamento de Estornos (`app/actions/billing/refunds.ts` — CWE-250):**
+**3. Corrupção de Sessão do Cliente Service-Role em Processamento de Estornos (`app/actions/billing/refunds.ts` - CWE-250):**
 - **Vulnerabilidade identificada:**
   - Em `adminProcessRefundAction`, a reautenticação de senha (step-up) invocava `supabase.auth.signInWithPassword({ email, password })` diretamente na instância do cliente `createAdminClient()`.
   - Como o Supabase JS SDK muta os headers de autorização internos ao invocar mutações de autenticação, o token de serviço (`service_role`) era substituído pela sessão do usuário para as operações subsequentes naquele contexto de execução.
@@ -981,7 +981,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
   - A verificação de senha foi desacoplada para um cliente Supabase temporário, não persistente (`createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })`), preservando a integridade da conexão do `service_role`.
   - Adicionado `await requireRateLimit(RateLimitCategory.ADMIN_ACTION)` em `adminProcessRefundAction` e `adminRejectRefundAction`.
 
-**4. Comparação em Tempo Constante e Rate Limiting no Bypass de Manutenção (`app/actions/admin/system.ts` — CWE-208):**
+**4. Comparação em Tempo Constante e Rate Limiting no Bypass de Manutenção (`app/actions/admin/system.ts` - CWE-208):**
 - **Vulnerabilidade identificada:**
   - A ação `setBypassCookieAction` comparava a chave de bypass informada pelo administrador através do operador padrão `!==`, expondo o sistema a ataques de canal lateral baseados em tempo (timing attacks).
   - Não havia limitação de taxa (`requireRateLimit`) nas ações de controle de manutenção, anúncios globais e broadcast.
@@ -990,7 +990,7 @@ Foi criado `npm run migrate:r2-private`, que lista objetos no bucket público, c
   - Adicionado `await requireRateLimit(RateLimitCategory.ADMIN_ACTION)` em `setBypassCookieAction`, `updateMaintenanceModeAdminAction`, `updateGlobalAnnouncementAdminAction` e `sendMaintenanceBroadcastAdminAction`, e `RateLimitCategory.ADMIN_READ` em `getSystemSettingsAdminAction`.
   - Em `app/ddt-admin/system/page.tsx`, substituído `requireAdmin("admin")` por `requireAdminScope("system_settings", "admin")` para consistência em profundidade com as Server Actions.
 
-**5. Proteção de Disparo em Lote de Notificações Administrativas (`app/actions/admin/notifications.ts` — CWE-770):**
+**5. Proteção de Disparo em Lote de Notificações Administrativas (`app/actions/admin/notifications.ts` - CWE-770):**
 - **Vulnerabilidade identificada:**
   - `sendAdminAnnouncementAction` executava o envio em massa de anúncios e notificações para toda a base da plataforma sem rate limiting.
 - **Correção aplicada:**

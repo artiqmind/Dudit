@@ -34,7 +34,7 @@
 
 
 -- ============================================================================
--- SEÇÃO 0 · DIAGNÓSTICO (somente leitura — pode rodar fora de transação)
+-- SEÇÃO 0 · DIAGNÓSTICO (somente leitura - pode rodar fora de transação)
 -- ============================================================================
 -- Rode estes SELECTs no banco real para ver se já existe estado inconsistente.
 

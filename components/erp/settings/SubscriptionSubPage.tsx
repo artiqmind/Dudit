@@ -608,7 +608,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
             !isEnding
 
         // Cancelling down to the free plan while already scheduled to end is a no-op
-        // — the access simply keeps its current plan until the cycle ends.
+        // - the access simply keeps its current plan until the cycle ends.
         if (isEnding && Number(plan.price ?? 0) <= 0) {
             toast.info("Seu plano já está programado para ser encerrado ao final do ciclo atual.")
             return
@@ -1118,7 +1118,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                     <InfoCard
                                         title="Assinatura aguardando pagamento"
                                         message={pendingChange
-                                            ? `Plano ${pendingChange.plan_name}${pendingChange.amount > 0 ? ` — ${formatCurrency(pendingChange.amount)}` : ""}${pendingInvoiceDate ? `, vencimento em ${formatDate(pendingInvoiceDate)}` : ""}. Seu plano atual continua ativo até a confirmação do pagamento.`
+                                            ? `Plano ${pendingChange.plan_name}${pendingChange.amount > 0 ? ` - ${formatCurrency(pendingChange.amount)}` : ""}${pendingInvoiceDate ? `, vencimento em ${formatDate(pendingInvoiceDate)}` : ""}. Seu plano atual continua ativo até a confirmação do pagamento.`
                                             : "O pagamento da troca de plano ainda não foi confirmado."}
                                         color="orange"
                                         bottomElement={<Button

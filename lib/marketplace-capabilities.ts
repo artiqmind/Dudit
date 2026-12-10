@@ -28,7 +28,7 @@ export interface MarketplaceCapabilities {
   appointmentsOpen: boolean
   /** Mercado Pago pode ser oferecido no checkout? (feature do plano) */
   mercadoPagoEnabled: boolean
-  /** Cota mensal de pedidos esgotada — a loja atende pelo WhatsApp. */
+  /** Cota mensal de pedidos esgotada - a loja atende pelo WhatsApp. */
   ordersLimitReached: boolean
   /** Cota mensal de orçamentos esgotada. */
   quotesLimitReached: boolean
@@ -158,11 +158,11 @@ export const resolveMarketplaceCapabilities = cache(
     const storeQuery = (storeId
       ? admin.from("stores").select("phone").eq("id", storeId).eq("partner_id", partnerId)
       : admin
-          .from("stores")
-          .select("phone")
-          .eq("partner_id", partnerId)
-          .order("is_headquarters", { ascending: false })
-          .order("created_at", { ascending: true })
+        .from("stores")
+        .select("phone")
+        .eq("partner_id", partnerId)
+        .order("is_headquarters", { ascending: false })
+        .order("created_at", { ascending: true })
     ).limit(1).maybeSingle()
 
     let countersFailed = false
@@ -339,7 +339,7 @@ export function filterCampaignEligiblePartnerIds(partnerIds: string[]): Promise<
     if (campaignEligibilityInflight.get(inflightKey) === pending) {
       campaignEligibilityInflight.delete(inflightKey)
     }
-  }).catch(() => {})
+  }).catch(() => { })
   return pending
 }
 

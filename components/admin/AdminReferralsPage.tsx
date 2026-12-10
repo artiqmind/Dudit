@@ -943,7 +943,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                     <div className="space-y-4">
                         <InfoCard
                             color="green"
-                            title={`${payoutModal.referrer.fullName} — ${formatCurrency(payoutModal.amount)}`}
+                            title={`${payoutModal.referrer.fullName} - ${formatCurrency(payoutModal.amount)}`}
                             message={
                                 payoutModal.referrer.pixKey
                                     ? `Chave Pix (${payoutModal.referrer.pixKeyType || "chave"}): ${payoutModal.referrer.pixKey}`

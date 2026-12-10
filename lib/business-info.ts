@@ -49,7 +49,7 @@ export const DEFAULT_BUSINESS_INFO: Required<Pick<PartnerBusinessInfo, "mode" | 
  * `normalizeBusinessInfo` reconstrói o objeto do zero e conhece apenas um
  * subconjunto das chaves. Os fluxos de escrita (salvar recursos, trocar o modo
  * de negócio, editar o perfil) usam o objeto normalizado como base do update e
- * portanto apagavam chaves desconhecidas — inclusive as flags de onboarding.
+ * portanto apagavam chaves desconhecidas - inclusive as flags de onboarding.
  * Esse helper devolve o registro cru para que nada seja perdido na escrita.
  */
 export function toBusinessInfoRecord(input: unknown): Record<string, unknown> {

@@ -262,10 +262,16 @@ export function PaymentWrapper({
     }, [initialPixData, initialBoletoData])
 
     const handleClose = () => {
+        // Só sair da página quando já existe um pedido (pagamento iniciado)
+        // ou o pagamento foi confirmado. Ao cancelar o formulário de pagamento
+        // antes de pagar, apenas fechamos o wrapper e o usuário continua no
+        // checkout normalmente.
+        const shouldNavigate = paymentConfirmed || Boolean(resolvedExistingOrderId)
         setIsClosing(true)
         setTimeout(() => {
             setIsClosing(false)
             onClose()
+            if (!shouldNavigate) return
             if (returnPath) {
                 router.replace(returnPath)
             } else {

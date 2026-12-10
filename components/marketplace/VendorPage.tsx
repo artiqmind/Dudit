@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "framer-motion"
-import { Search, StarIcon, MapPinIcon, ChevronRightIcon, ChevronLeftIcon, ShareIcon, WhatsappIcon, FlagIcon, Check, InfoIcon, TagIcon, RepeatIcon, PackageIcon, ServiceIcon, XIcon, ClockIcon, FilterIcon, MotorbikeIcon, EnergyIcon, ShieldIcon, SearchIcon } from "@/lib/icons"
+import { Search, StarIcon, MapPinIcon, ChevronRightIcon, ChevronLeftIcon, ShareIcon, WhatsappIcon, FlagIcon, InfoIcon, TagIcon, RepeatIcon, PackageIcon, ServiceIcon, XIcon, ClockIcon, FilterIcon, MotorbikeIcon, EnergyIcon, ShieldIcon, SearchIcon, CheckIcon } from "@/lib/icons"
 import { getAvatarColor, getBannerUrlByColor, UserProfileImage } from "@/lib/utils/UserProfileImage"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import IconPlaceholder from "@/components/reusable/IconPlaceholder"
@@ -1920,6 +1920,13 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
         [campaignSections, partner?.id]
     )
 
+    // IDs dos itens já exibidos no carrossel de ofertas ativo. Esses itens não
+    // devem repetir a badge de promoção nas demais seções da vitrine.
+    const campaignItemIds = useMemo(
+        () => new Set((bestCampaignSection?.items || []).slice(0, 20).map((item: any) => item.id)),
+        [bestCampaignSection]
+    )
+
     const partnerRawImage = partner.storeImageUrl || null
     const partnerProfileImageUrl = getImageUrl(partnerRawImage)
     const bannerImage = useMemo(() => {
@@ -2490,7 +2497,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
     }, [updateCategoryUrl])
 
     // Só deve aparecer em telas desktop e quando uma categoria/visão "Ver tudo"
-    // está aberta — nem no mobile/tablet e nem na listagem padrão de seções.
+    // está aberta - nem no mobile/tablet e nem na listagem padrão de seções.
     const renderFilterControls = () => (
         <div className="hidden lg:block mb-6">
             <ExplorarViewControls
@@ -2870,7 +2877,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                                 {([{ id: "info", label: "Informações" }, { id: "reviews", label: "Avaliações" }, { id: "gallery", label: "Galeria" }] as const).map(b => (
                                     <button key={b.id} onClick={() => setActiveSection(b.id)} className={`w-full text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${activeSection === b.id ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                         <span>{b.label}</span>
-                                        {activeSection === b.id && <Check size={16} className="ml-auto" />}
+                                        {activeSection === b.id && <CheckIcon size={16} className="ml-auto" />}
                                     </button>
                                 ))}
                                 <Button variant="filled" onClick={handleWhatsApp} className="mt-3 rounded-full h-10 px-5 gap-2 justify-center">
@@ -2885,18 +2892,18 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                                 <div className="flex flex-col gap-1">
                                     <button onClick={() => switchContext("Produtos")} className={`w-full text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${activeContext === "Produtos" && activeSection === "products" ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                         <span>Produtos</span>
-                                        {activeContext === "Produtos" && activeSection === "products" && <Check size={16} className="ml-auto" />}
+                                        {activeContext === "Produtos" && activeSection === "products" && <CheckIcon size={16} className="ml-auto" />}
                                     </button>
                                     {services.length > 0 && (
                                         <button onClick={() => switchContext("Servicos")} className={`w-full text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${activeContext === "Servicos" && activeSection === "products" ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                             <span>Serviços</span>
-                                            {activeContext === "Servicos" && activeSection === "products" && <Check size={16} className="ml-auto" />}
+                                            {activeContext === "Servicos" && activeSection === "products" && <CheckIcon size={16} className="ml-auto" />}
                                         </button>
                                     )}
                                     {hasPlans && (
                                         <button onClick={() => switchContext("Planos")} className={`w-full text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${activeContext === "Planos" && activeSection === "products" ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                             <span>Assinaturas</span>
-                                            {activeContext === "Planos" && activeSection === "products" && <Check size={16} className="ml-auto" />}
+                                            {activeContext === "Planos" && activeSection === "products" && <CheckIcon size={16} className="ml-auto" />}
                                         </button>
                                     )}
                                 </div>
@@ -2907,12 +2914,12 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                         <div className="flex flex-col gap-1 mb-8">
                             <button onClick={() => selectTab("todos")} className={`text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center justify-between ${activeTag === "todos" && activeSection === "products" ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                 <span>Todos</span>
-                                {activeTag === "todos" && activeSection === "products" && <Check size={16} />}
+                                {activeTag === "todos" && activeSection === "products" && <CheckIcon size={16} />}
                             </button>
                             {groupedItems.map(group => (
                                 <button key={group.id} onClick={() => selectTab(group.id)} className={`text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center justify-between ${activeTag === group.id && activeSection === "products" ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold" : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"}`}>
                                     <span className="capitalize">{group.name}</span>
-                                    {activeTag === group.id && activeSection === "products" && <Check size={16} />}
+                                    {activeTag === group.id && activeSection === "products" && <CheckIcon size={16} />}
                                 </button>
                             ))}
                         </div>
@@ -2948,6 +2955,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                                                     showSeller={false}
                                                     className="w-full"
                                                     promotions={partnerPromotions}
+                                                    hidePromoBadge={campaignItemIds.has(item.id)}
                                                     hideSalesCount
                                                 />
                                             ))}
@@ -2997,7 +3005,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                                                     title={group.name}
                                                     items={group.items.slice(0, 20)}
                                                     renderItem={(item) => (
-                                                        <ItemCard product={normalizeItemForCard(item, partner, partnerPromotions)} showSeller={false} promotions={partnerPromotions} hideSalesCount />
+                                                        <ItemCard product={normalizeItemForCard(item, partner, partnerPromotions)} showSeller={false} promotions={partnerPromotions} hidePromoBadge={campaignItemIds.has(item.id)} hideSalesCount />
                                                     )}
                                                     onSeeAll={() => openCategory(group.id)}
                                                     itemWidthClass="w-[150px] md:w-[230px]"

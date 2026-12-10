@@ -4,8 +4,8 @@
 
 O status das etiquetas SuperFrete chega por dois caminhos:
 
-1. **Webhook em tempo real** — `POST /api/shipping/superfrete/webhook`
-2. **Cron de reconciliação** — `GET /api/cron/superfrete-reconcile` (recupera eventos perdidos)
+1. **Webhook em tempo real** - `POST /api/shipping/superfrete/webhook`
+2. **Cron de reconciliação** - `GET /api/cron/superfrete-reconcile` (recupera eventos perdidos)
 
 O webhook é registrado automaticamente na conta SuperFrete do parceiro quando ele
 conecta a integração (ou clica em **Ativar agora** na tela de integrações).

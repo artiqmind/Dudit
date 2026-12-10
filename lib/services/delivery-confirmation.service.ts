@@ -62,10 +62,10 @@ export async function orderHasBuyerDuditAccount(
     ),
     order.buyer_id
       ? admin
-          .from("user_profiles")
-          .select("user_id")
-          .eq("user_id", order.buyer_id)
-          .maybeSingle()
+        .from("user_profiles")
+        .select("user_id")
+        .eq("user_id", order.buyer_id)
+        .maybeSingle()
       : Promise.resolve({ data: null }),
   ])
 
@@ -387,13 +387,13 @@ export async function recordBuyerDeliveryConfirmation(params: {
             situacao: "entregue",
           }),
         )
-        .catch(() => {})
+        .catch(() => { })
     }
 
     return { success: true, status: "delivered", modality: evaluation.modality }
   }
 
-  // Only buyer confirmed so far — await counterparty (driver/store/carrier)
+  // Only buyer confirmed so far - await counterparty (driver/store/carrier)
   const { error } = await admin
     .from("orders")
     .update({
@@ -520,7 +520,7 @@ export async function recordCounterpartyDeliveryConfirmation(params: {
         `Entrega concluída com bypass administrativo (sem confirmação do cliente). Motivo: ${reason}`,
       ],
       source: "erp",
-    }).catch(() => {})
+    }).catch(() => { })
 
     return { success: true, status: "delivered", source: "admin_bypass" }
   }
@@ -555,7 +555,7 @@ export async function recordCounterpartyDeliveryConfirmation(params: {
           : "Entrega confirmada pela loja/entregador. Como o cliente já havia confirmado o recebimento, o pedido foi concluído como Entregue.",
       ],
       source: params.actorSource === "carrier" ? "webhook" : "erp",
-    }).catch(() => {})
+    }).catch(() => { })
 
     return { success: true, status: "delivered", source: "mutual" }
   }
@@ -601,7 +601,7 @@ export async function recordCounterpartyDeliveryConfirmation(params: {
           : "Entrega sinalizada pelo entregador/loja. Aguardando confirmação de recebimento pelo cliente (auto-confirmação em 48h).",
       ],
       source: params.actorSource === "carrier" ? "webhook" : "erp",
-    }).catch(() => {})
+    }).catch(() => { })
   }
 
   return {
@@ -711,7 +711,7 @@ export async function autoConfirmExpiredPendingDeliveries(options?: {
           `Entrega confirmada automaticamente após ${AUTO_CONFIRM_DELIVERY_HOURS}h da confirmação do entregador/transportadora sem manifestação do cliente.`,
         ],
         source: "system",
-      }).catch(() => {})
+      }).catch(() => { })
 
       import("@/lib/services/integrations/erp-sync")
         .then(({ updateOrderStatusOnConnectedErps }) =>
@@ -720,7 +720,7 @@ export async function autoConfirmExpiredPendingDeliveries(options?: {
             situacao: "entregue",
           }),
         )
-        .catch(() => {})
+        .catch(() => { })
 
       confirmed += 1
       if (row.partner_id) confirmedPartnerIdSet.add(String(row.partner_id))

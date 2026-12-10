@@ -1,8 +1,8 @@
-# Plano de Lançamento Dudit — Cidade Piloto (0 a 100 Primeiros Pagantes com Custo Quase Zero)
+# Plano de Lançamento Dudit - Cidade Piloto (0 a 100 Primeiros Pagantes com Custo Quase Zero)
 
 > **Estratégia:** Dominar **1 cidade piloto** primeiro com foco em **comércio local e prestadores de serviço**, **sem tráfego pago** (orçamento ~R$ 0).  
 > **Meta:** 100 negócios pagantes ativos (**Crescer R$ 29,90/mês** e **Escalar R$ 49,90/mês**) em **45 a 60 dias**.  
-> **Landing Page de Conversão:** [`/lancamento`](../../app/lancamento/page.tsx) (`https://dudit.com.br/lancamento`) — neutra (sem nome de cidade), pronta para mandar no WhatsApp, Instagram e presencial.
+> **Landing Page de Conversão:** [`/lancamento`](../../app/lancamento/page.tsx) (`https://dudit.com.br/lancamento`) - neutra (sem nome de cidade), pronta para mandar no WhatsApp, Instagram e presencial.
 
 ---
 
@@ -42,7 +42,7 @@ Comece pelos 3 tipos de negócio local que **mais rápido precisam sair do Grát
 
 ## 4. A Oferta que Fecha na Hora (Sem Baixar o Preço)
 
-R$ 29,90/mês (menos de R$ 1/dia) já é preço de impulso. A objeção real do comerciante local **não é o valor** — é **"não tenho tempo nem paciência pra cadastrar tudo"**.
+R$ 29,90/mês (menos de R$ 1/dia) já é preço de impulso. A objeção real do comerciante local **não é o valor** - é **"não tenho tempo nem paciência pra cadastrar tudo"**.
 
 Então sua oferta de cidade piloto é:
 1. **"Eu coloco no ar com você hoje":** 15 minutos presenciais ou por WhatsApp/vídeo cadastrando logo, horário, entrega local e os primeiros 5–10 produtos ou serviços.
@@ -53,24 +53,24 @@ Então sua oferta de cidade piloto é:
 
 ## 5. Roteiro Semana a Semana na Cidade Piloto (60 Dias)
 
-### Semana 1 — Primeiros 10 Pagantes (Validação na Rua)
+### Semana 1 - Primeiros 10 Pagantes (Validação na Rua)
 - [ ] Subir `/lancamento` e testar o fluxo de criação de loja + assinatura do plano Crescer no celular (90% dos comerciantes vão abrir no celular!).
 - [ ] Mapear no Google Maps os primeiros **100 negócios da cidade** (40 assistências/oficinas, 40 lojas de roupa/calçado, 20 confeitarias/salões) com nome, WhatsApp e Instagram.
 - [ ] Visitar **8 comércios por dia** em ruas comerciais + mandar **15 mensagens/dia** no WhatsApp/DM.
 - [ ] Fechar os **10 primeiros pagantes** ajudando pessoalmente a colocar a loja/OS no ar.
 - [ ] Anotar TODAS as objeções reais que ouvir na rua (isso vira melhoria de script e de produto).
 
-### Semana 2 — Ativar Multiplicadores Locais (Meta acumulada: 25)
+### Semana 2 - Ativar Multiplicadores Locais (Meta acumulada: 25)
 - [ ] Continuar rotina diária: **5 visitas presenciais + 20 mensagens locais/dia**.
 - [ ] Procurar **10 parceiros locais** (escritórios de contabilidade MEI, freelancers de social media, gráficas rápidas que fazem cartão/etiqueta, técnicos de informática) e apresentar o **Indique e Ganhe (20% recorrente no Pix + 15 dias grátis pro cliente)**.
 - [ ] Gravar **3 vídeos curtos** (tela do celular mostrando a Dudit na prática) e postar com localização da cidade.
 
-### Semanas 3 e 4 — Efeito Vizinho + Régua Grátis → Pago (Meta acumulada: 55)
+### Semanas 3 e 4 - Efeito Vizinho + Régua Grátis → Pago (Meta acumulada: 55)
 - [ ] Usar os primeiros 20–25 negócios ativos como prova social local na rua: *"A loja X ali da [rua/bairro] já tá usando pra receber pedido no WhatsApp sem taxa."*
 - [ ] Rodar a **Régua de Conversão Grátis → Pago** (Seção 8) em todo mundo que criou conta grátis e ainda não assinou.
 - [ ] Visitar os primeiros clientes satisfeitos, perguntar o que acharam e ativar o link de indicação deles: *"Com 5 amigos comerciantes que entrarem no Crescer, sua mensalidade sai de graça e ainda sobra no Pix."*
 
-### Semanas 5 a 8 — Consolidação dos 100 Pagantes na Cidade (Meta: 100+)
+### Semanas 5 a 8 - Consolidação dos 100 Pagantes na Cidade (Meta: 100+)
 - [ ] Expandir para os bairros secundários da cidade + cidades vizinhas (raio de 30–50 km).
 - [ ] Fazer mutirão de follow-up em todos os contatos que disseram "semana que vem eu vejo" nas semanas 1 a 4.
 - [ ] Publicar casos reais (com permissão) dos primeiros lojistas da cidade no Instagram/Reels da Dudit.
@@ -79,18 +79,18 @@ Então sua oferta de cidade piloto é:
 
 ## 6. Scripts Prontos (Presencial, WhatsApp, Instagram e Parceiros)
 
-### Script A — Abordagem Presencial (Porta a Porta Inteligente — 30 segundos)
+### Script A - Abordagem Presencial (Porta a Porta Inteligente - 30 segundos)
 *Entre em horário calmo (10h–11h30 ou 14h–16h), sorriso no rosto, sem parecer vendedor chato:*
 
 > "Oi, tudo bem? Quem cuida do Instagram/WhatsApp da loja hoje?  
-> Eu sou [Seu Nome], sou daqui da cidade e criei um sistema chamado **Dudit** pra comércio local — junta vitrine online pra botar na bio, pedidos organizados no WhatsApp, estoque/caixa e OS sem cobrar nenhuma porcentagem sobre as vendas.  
+> Eu sou [Seu Nome], sou daqui da cidade e criei um sistema chamado **Dudit** pra comércio local - junta vitrine online pra botar na bio, pedidos organizados no WhatsApp, estoque/caixa e OS sem cobrar nenhuma porcentagem sobre as vendas.  
 > O plano completo é R$ 29,90 por mês e pros primeiros comércios aqui da cidade eu mesmo ajudo a deixar a vitrine pronta na hora. Posso te mostrar em 2 minutinhos aqui no meu celular como ficaria a sua loja?"
 
 ---
 
-### Script B — WhatsApp / Instagram DM (Técnica "Vitrine Pronta" — Lojas de Roupa)
+### Script B - WhatsApp / Instagram DM (Técnica "Vitrine Pronta" - Lojas de Roupa)
 **Mensagem 1 (curta, só pra abrir conversa):**
-> Oi [Nome]! Tudo bem? Vi a [Nome da Loja] aqui no Instagram — peças muito bonitas!  
+> Oi [Nome]! Tudo bem? Vi a [Nome da Loja] aqui no Instagram - peças muito bonitas!  
 > Uma dúvida rápida: hoje vocês já têm catálogo com grade de tamanho na bio ou ainda respondem tamanho por tamanho no direct/WhatsApp?
 
 **Quando responder:**
@@ -99,18 +99,18 @@ Então sua oferta de cidade piloto é:
 
 ---
 
-### Script C — WhatsApp para Assistência Técnica / Oficina (Foco em OS)
+### Script C - WhatsApp para Assistência Técnica / Oficina (Foco em OS)
 **Mensagem 1:**
 > Olá pessoal da [Nome], tudo bem? Sou aqui da cidade.  
 > Pergunta rápida: hoje vocês fazem Ordem de Serviço e orçamento em algum sistema pago ou ainda no papel/WhatsApp?
 
 **Quando responder:**
-> Show! Na **Dudit** você abre a OS direto pelo celular com foto da entrada, manda o orçamento em PDF no WhatsApp pro cliente aprovar e já controla peças e caixa — tudo por **R$ 29,90/mês** sem fidelidade (muito mais em conta que os sistemas de R$ 120+).  
+> Show! Na **Dudit** você abre a OS direto pelo celular com foto da entrada, manda o orçamento em PDF no WhatsApp pro cliente aprovar e já controla peças e caixa - tudo por **R$ 29,90/mês** sem fidelidade (muito mais em conta que os sistemas de R$ 120+).  
 > Se quiser, passo aí ou te mostro em 10 min no WhatsApp como funciona. O link é `dudit.com.br/lancamento`.
 
 ---
 
-### Script D — WhatsApp para Confeitaria / Comércio Local (Foco em 0% Comissão)
+### Script D - WhatsApp para Confeitaria / Comércio Local (Foco em 0% Comissão)
 **Mensagem 1:**
 > Oi [Nome]! Vi os produtos da [Nome da Loja] aqui, trabalho caprichado demais!  
 > Hoje vocês recebem pedidos só no WhatsApp ou usam aplicativo de entrega também?
@@ -121,14 +121,14 @@ Então sua oferta de cidade piloto é:
 
 ---
 
-### Script E — Parceiros Locais (Contadores, Social Media, Gráficas, Técnicos)
+### Script E - Parceiros Locais (Contadores, Social Media, Gráficas, Técnicos)
 > Oi [Nome], tudo bem? Vi que você atende bastante comércio aqui da cidade com [serviço].  
-> Criei a **Dudit** (vitrine online + caixa, estoque, agenda e OS a partir de R$ 29,90/mês e 0% comissão). A gente tem um programa **Indique e Ganhe** que paga **20% de comissão recorrente todo mês no Pix** por cada cliente que você indicar — e o seu cliente ainda ganha **15 dias grátis** na primeira assinatura.  
+> Criei a **Dudit** (vitrine online + caixa, estoque, agenda e OS a partir de R$ 29,90/mês e 0% comissão). A gente tem um programa **Indique e Ganhe** que paga **20% de comissão recorrente todo mês no Pix** por cada cliente que você indicar - e o seu cliente ainda ganha **15 dias grátis** na primeira assinatura.  
 > Faz sentido te mandar o link pra você dar uma olhada? `dudit.com.br/institucional/indique-e-ganhe`
 
 ---
 
-### Script F — Follow-up (D+2, D+5 e D+8)
+### Script F - Follow-up (D+2, D+5 e D+8)
 - **D+2:** *"Oi [Nome]! Conseguiu dar uma olhada na Dudit? Se quiser, em 10 minutinhos eu te ajudo a deixar sua vitrine no ar hoje mesmo."*
 - **D+5:** *"[Nome], só lembrando: uma única venda fora de comissão de app/marketplace já paga o mês inteiro da Dudit (R$ 29,90). Se quiser testar essa semana com meu apoio pra configurar, me chama aqui!"*
 - **D+8:** *"Oi [Nome]! Vou encerrar por aqui pra não te incomodar. Quando quiser organizar vitrine, estoque ou OS sem pagar comissão, o link fica salvo: `dudit.com.br/lancamento`. Boas vendas!"*

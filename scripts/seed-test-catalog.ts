@@ -406,7 +406,7 @@ const NEW_STORES: StoreSeed[] = [
       { name: "Colchonete Yoga 6mm", price: 69.9, stock: 16, category: "Saúde", tags: ["colchonete", "yoga"] },
     ],
     services: [
-      { name: "Personal Trainer — Sessão Individual", price: 120, duration: 60, category: "Profissionais", description: "Treino personalizado acompanhado por profissional." },
+      { name: "Personal Trainer - Sessão Individual", price: 120, duration: 60, category: "Profissionais", description: "Treino personalizado acompanhado por profissional." },
       { name: "Avaliação Física Completa", price: 80, duration: 45, category: "Profissionais" },
       { name: "Aula de Musculação em Grupo", price: 40, duration: 60, category: "Profissionais" },
       { name: "Aula de Spinning", price: 35, duration: 45, category: "Profissionais" },
@@ -784,7 +784,7 @@ async function insertProducts(
       name: item.name,
       description:
         item.description ??
-        `${item.name}. Produto de demonstração com pronta entrega${item.brand ? ` — marca ${item.brand}` : ""}.`,
+        `${item.name}. Produto de demonstração com pronta entrega${item.brand ? ` - marca ${item.brand}` : ""}.`,
       price: item.price,
       promotional_price: item.promo ?? null,
       is_on_promotion: Boolean(item.promo),

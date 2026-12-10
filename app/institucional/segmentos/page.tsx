@@ -49,7 +49,7 @@ const segments = [
     {
         icon: StoreIcon,
         title: "Confeitarias, Docerias e Marmitas",
-        description: "Cardápio digital na bio com sabores, tamanhos e adicionais — o pedido chega pronto no WhatsApp sem pagar comissão.",
+        description: "Cardápio digital na bio com sabores, tamanhos e adicionais - o pedido chega pronto no WhatsApp sem pagar comissão.",
         type: "confectionery",
         href: "/segmentos/confeitarias-e-alimentacao",
     },
@@ -85,7 +85,7 @@ export default function SegmentsPage() {
                             </h1>
 
                             <p className="mb-8 max-w-xl text-lg leading-relaxed text-brand-inactive-text">
-                                Veja como o Sistema de Gestão e a vitrine da Dudit funcionam na prática pro seu ramo — seja loja física, delivery ou prestação de serviço.
+                                Veja como o Sistema de Gestão e a vitrine da Dudit funcionam na prática pro seu ramo - seja loja física, delivery ou prestação de serviço.
                             </p>
 
                             <div className="flex flex-wrap gap-3">
@@ -166,7 +166,7 @@ export default function SegmentsPage() {
                 </section>
 
                 <CompactBanner
-                    text="Seu ramo não está na lista — ou você só quer anunciar?"
+                    text="Seu ramo não está na lista - ou você só quer anunciar?"
                     buttonLabel="Anunciar na Dudit"
                     href="/institucional/vender"
                 />
