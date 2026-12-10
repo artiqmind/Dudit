@@ -5,6 +5,12 @@ import { errorResponse, successResponse } from "@/lib/utils/action-helpers"
 
 export interface StoreTrustMetrics {
   storeId: string
+  storeName: string | null
+  logoUrl: string | null
+  city: string | null
+  state: string | null
+  rating: number
+  totalSales: number
   storeCreatedAt: string | null
   isVerified: boolean
   isNewStore: boolean
@@ -48,6 +54,12 @@ export async function getStoreTrustMetricsAction(params: {
     const row = data as Record<string, any>
     const metrics: StoreTrustMetrics = {
       storeId: String(row.store_id),
+      storeName: row.store_name || null,
+      logoUrl: row.logo_url || null,
+      city: row.city || null,
+      state: row.state || null,
+      rating: Number(row.rating || 0),
+      totalSales: Number(row.total_sales || 0),
       storeCreatedAt: row.store_created_at || null,
       isVerified: Boolean(row.is_verified),
       isNewStore: Boolean(row.is_new_store),

@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from "
 import { HeartIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ShieldIcon, InfoIcon, EditIcon, ClockIcon, EnergyIcon, TagIcon } from "@/lib/icons"
 import Link from "next/link"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
+import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
+import { resolveStoreVerificationStatus } from "@/lib/marketplace/seller-level"
 import { useRouter } from "next/navigation"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
@@ -304,6 +306,12 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
     }) || vitrine.delivery_fee_formatted || (!isDeliveryEnabled ? "Retirada grátis" : null))
 
     const isFreeDelivery = deliveryFeeLabel ? (deliveryFeeLabel.toLowerCase().includes("grátis") || deliveryFeeLabel.toLowerCase().includes("gratis")) : false
+    const verificationStatus = resolveStoreVerificationStatus({
+        isVerified: Boolean(vitrine.is_verified || partner?.is_verified),
+        isManuallyVerified: Boolean(vitrine.is_manually_verified || partner?.is_manually_verified),
+        mpHolderVerified: Boolean(vitrine.mp_holder_verified || partner?.mp_holder_verified),
+        createdAt: vitrine.created_at || partner?.created_at || null,
+    })
 
     return (
         <IntentPrefetchLink
@@ -330,9 +338,12 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                 />
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1 min-w-0">
-                        <h3 className="font-bold text-brand-dark text-base truncate dark:text-dark-heading group-hover:text-brand-green transition-colors">
-                            {storeName}
-                        </h3>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <h3 className="font-bold text-brand-dark text-base truncate dark:text-dark-heading group-hover:text-brand-green transition-colors">
+                                {storeName}
+                            </h3>
+                            <StoreVerificationIcon status={verificationStatus} size="sm" />
+                        </div>
                         {showRating && (
                             <div className="flex items-center gap-0.5 shrink-0 ml-1">
                                 <StarIcon size={10} className="text-brand-green fill-brand-green" />
@@ -832,11 +843,71 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
     const showDiscountBadge = !hidePromoBadge && showPrice && Boolean(pricing.badgeVariant)
     const showBuyXPayYBadge = !hidePromoBadge && showPrice && Boolean(buyXPayYPromo)
     const showAvailabilityBadge = itemType === "servico" && Boolean((product as any)._availability)
-    const hasTopBadges = showDiscountBadge || showBuyXPayYBadge || showAvailabilityBadge || showShippingBadge
-    const hasImageBadges = Boolean(
-        timeLeft ||
-        (badgeLabel && (badgeVariant === "green" || badgeVariant === "purple" || badgeVariant === "blue" || badgeVariant === "red"))
-    )
+    const validBadgeVariant =
+        badgeVariant === "red" || badgeVariant === "green" || badgeVariant === "purple" || badgeVariant === "blue"
+            ? badgeVariant
+            : null
+
+    const topBadges: React.ReactNode[] = []
+    if (showBuyXPayYBadge && buyXPayYPromo) {
+        topBadges.push(
+            <Badge
+                key="buy-x-pay-y"
+                variant="orange"
+                icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
+                className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
+            >
+                {buyXPayYPromo.label}
+            </Badge>
+        )
+    }
+    if (badgeLabel && validBadgeVariant) {
+        topBadges.push(
+            <Badge
+                key="item-badge"
+                variant={validBadgeVariant}
+                icon={validBadgeVariant === "red" ? <ClockIcon className="w-2.5 h-2.5 shrink-0" /> : null}
+                className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
+            >
+                {badgeLabel}
+            </Badge>
+        )
+    }
+    if (showAvailabilityBadge) {
+        topBadges.push(
+            <Badge
+                key="availability"
+                variant={
+                    (product as any)._availability.status === "available"
+                        ? "green"
+                        : (product as any)._availability.status === "closed"
+                            ? "orange"
+                            : "gray"
+                }
+                icon={null}
+                className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight max-w-full"
+            >
+                <span className="truncate">
+                    {(product as any)._availability.availableSlots?.length > 0
+                        ? `${(product as any)._availability.label} · ${(product as any)._availability.availableSlots.slice(0, 2).join(", ")}`
+                        : (product as any)._availability.label}
+                </span>
+            </Badge>
+        )
+    }
+    if (showShippingBadge) {
+        topBadges.push(
+            <Badge
+                key="shipping"
+                variant="purple"
+                icon={null}
+                className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight whitespace-nowrap"
+            >
+                Envio fácil
+            </Badge>
+        )
+    }
+    const visibleTopBadges = topBadges.slice(0, 2)
 
     return (
         <div className={`relative group/card h-full shrink-0 ${className}`}>
@@ -853,35 +924,12 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                         decoding={priority ? "sync" : "async"}
                         fetchPriority={priority ? "high" : "auto"}
                     />
-                    {hasImageBadges && (
+                    {timeLeft && (
                         <div className="absolute top-2 left-2 z-10 flex gap-1.5 flex-wrap max-w-[80%]">
-                            {timeLeft && (
-                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#ffa503]`}>
-                                    <EnergyIcon className="w-3 h-3 shrink-0" />
-                                    {timeLeft}
-                                </div>
-                            )}
-                            {badgeLabel && badgeVariant === "green" && (
-                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-brand-dark`}>
-                                    {badgeLabel}
-                                </div>
-                            )}
-                            {badgeLabel && badgeVariant === "purple" && (
-                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-purple-600`}>
-                                    {badgeLabel}
-                                </div>
-                            )}
-                            {badgeLabel && badgeVariant === "blue" && (
-                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#2968c8]`}>
-                                    {badgeLabel}
-                                </div>
-                            )}
-                            {badgeLabel && badgeVariant === "red" && (
-                                <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#e11d48]`}>
-                                    <ClockIcon className="w-3 h-3 shrink-0" />
-                                    {badgeLabel}
-                                </div>
-                            )}
+                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase text-white tracking-wider whitespace-nowrap bg-[#ffa503]`}>
+                                <EnergyIcon className="w-3 h-3 shrink-0" />
+                                {timeLeft}
+                            </div>
                         </div>
                     )}
                     {itemType !== "plano" && (
@@ -890,55 +938,10 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                 </div>
 
                 <div className="px-1">
-                    {/* Badges above title: promo, availability & shipping */}
-                    {hasTopBadges && (
+                    {/* Badges above title (max 2, excluding discount badge shown beside strikethrough price) */}
+                    {visibleTopBadges.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1 mb-1.5">
-                            {showDiscountBadge && (
-                                <Badge
-                                    variant="green"
-                                    icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
-                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
-                                >
-                                    {pricing.discountPercent}% OFF
-                                </Badge>
-                            )}
-                            {showBuyXPayYBadge && buyXPayYPromo && (
-                                <Badge
-                                    variant="orange"
-                                    icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
-                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
-                                >
-                                    {buyXPayYPromo.label}
-                                </Badge>
-                            )}
-                            {showAvailabilityBadge && (
-                                <Badge
-                                    variant={
-                                        (product as any)._availability.status === "available"
-                                            ? "green"
-                                            : (product as any)._availability.status === "closed"
-                                                ? "orange"
-                                                : "gray"
-                                    }
-                                    icon={null}
-                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight max-w-full"
-                                >
-                                    <span className="truncate">
-                                        {(product as any)._availability.availableSlots?.length > 0
-                                            ? `${(product as any)._availability.label} · ${(product as any)._availability.availableSlots.slice(0, 2).join(", ")}`
-                                            : (product as any)._availability.label}
-                                    </span>
-                                </Badge>
-                            )}
-                            {showShippingBadge && (
-                                <Badge
-                                    variant="purple"
-                                    icon={null}
-                                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight whitespace-nowrap"
-                                >
-                                    Envio fácil
-                                </Badge>
-                            )}
+                            {visibleTopBadges}
                         </div>
                     )}
 
@@ -954,10 +957,23 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
 
                     <div className="flex justify-between items-center">
                         <div className="flex flex-col">
-                            {showPrice && referencePrice && (
-                                <span className="text-xs text-brand-inactive-text line-through dark:text-dark-body">
-                                    {formatCurrency(referencePrice)}
-                                </span>
+                            {showPrice && (referencePrice || showDiscountBadge) && (
+                                <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                                    {referencePrice && (
+                                        <span className="text-xs text-brand-inactive-text line-through dark:text-dark-body">
+                                            {formatCurrency(referencePrice)}
+                                        </span>
+                                    )}
+                                    {showDiscountBadge && (
+                                        <Badge
+                                            variant="green"
+                                            icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
+                                            className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
+                                        >
+                                            {pricing.discountPercent}% OFF
+                                        </Badge>
+                                    )}
+                                </div>
                             )}
                             <div className="flex items-center gap-1.5">
                                 <span className="text-base font-bold text-brand-dark leading-tight dark:text-dark-heading">

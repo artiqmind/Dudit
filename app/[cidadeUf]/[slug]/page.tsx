@@ -51,8 +51,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const termFormatted = CATEGORY_SLUG_MAP[slug] || SEO_INTENT_LABELS[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 
   const query = termFormatted
-  const results = await searchMarketplaceDirect(query, 'tudo', { geral: 1 })
-  const hasResults = Boolean(CATEGORY_SLUG_MAP[slug]) || (results && results.length > 0)
+  const isKnownCategory = Boolean(CATEGORY_SLUG_MAP[slug])
+  const results = isKnownCategory ? null : await searchMarketplaceDirect(query, 'tudo', { geral: 1 })
+  const hasResults = isKnownCategory || Boolean(results && results.length > 0)
 
   return {
     title: `${termFormatted} em ${cityFormatted} - ${stateFormatted} | Dudit`,

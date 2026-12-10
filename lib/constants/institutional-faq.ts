@@ -3,6 +3,29 @@ export interface InstitutionalFaqItem {
     answer: string;
 }
 
+export const COMPRAR_FAQ: InstitutionalFaqItem[] = [
+    {
+        question: "Por que os preços na Dudit costumam ser mais justos?",
+        answer: "Porque a Dudit cobra 0% de comissão de quem vende. Em aplicativos e marketplaces grandes, a loja paga taxas altas e acaba jogando isso no preço do produto. Aqui você compra direto da loja, sem essa gordura no meio.",
+    },
+    {
+        question: "Consigo comprar só na minha cidade ou de lojas de outros estados?",
+        answer: "Os dois. Quando você busca algo, a Dudit mostra primeiro lojas perto de você (pra retirar ou receber por delivery/entrega local) e também opções de todo o Brasil que enviam pelos Correios e transportadoras.",
+    },
+    {
+        question: "Como funciona pra agendar um serviço ou pedir orçamento?",
+        answer: "Nos prestadores com agenda aberta, você vê os horários livres na hora e já marca direto pelo celular — sem precisar ficar esperando resposta no WhatsApp. Pra serviços sob medida (como oficina, assistência ou reformas), você pede o orçamento e acompanha tudo certinho na sua conta.",
+    },
+    {
+        question: "Pago alguma taxa extra pra comprar ou agendar na Dudit?",
+        answer: "Não. Criar conta, buscar lojas, comprar produtos, agendar horários e pedir orçamentos na Dudit é 100% gratuito pro comprador.",
+    },
+    {
+        question: "Se eu tiver uma dúvida sobre o produto ou serviço, falo com quem?",
+        answer: "Direto com a loja ou o prestador de serviço, sem robô nem intermediário escondendo o contato. Você pode chamar no WhatsApp da loja ou acompanhar tudo pelo seu pedido.",
+    },
+];
+
 export const VENDER_FAQ: InstitutionalFaqItem[] = [
     {
         question: "Já uso outro sistema (ou não quero usar sistema nenhum). Posso só anunciar?",

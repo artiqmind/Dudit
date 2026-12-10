@@ -601,9 +601,10 @@ const Header: React.FC<HeaderProps> = ({
         setIsRegionDropdownOpen(false)
         setDirection("forward")
         const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
-        startTransition(() => {
-            router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}`)
-        })
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("dudit:explore-search-start", { detail: { query: trimmed } }))
+        }
+        router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}`)
     }, [searchValue, citySlug, router, setDirection])
 
     // Get navigation links with city included

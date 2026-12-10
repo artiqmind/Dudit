@@ -35,6 +35,7 @@ const sitemapSections: SiteMapSection[] = [
         description: "Conheça mais sobre a Dudit, nossa proposta e modelos de planos.",
         icon: Store,
         links: [
+            { label: "Comprar e agendar na Dudit", href: "/institucional/comprar", description: "Compre perto de você ou do Brasil todo sem preço inflado e agende serviços online" },
             { label: "Anunciar na Dudit", href: "/institucional/vender", description: "Anuncie na sua cidade e pro Brasil todo com 0% de comissão, sem precisar trocar de sistema" },
             { label: "Sistema de Gestão", href: "/institucional/sistema", description: "Caixa, estoque, financeiro, agenda online, orçamentos em PDF e OS pra lojas e serviços" },
             { label: "Planos e Preços", href: "/institucional/planos", description: "Plano gratuito e assinaturas com 0% de comissão sobre vendas", badge: "0% Taxa" },

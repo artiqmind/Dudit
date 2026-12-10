@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from 'next'
 import { VendorPageClient } from "@/components/marketplace/VendorPage"
@@ -21,9 +22,12 @@ import { listMarketplaceRecurringPlansAction } from "@/app/actions/marketplace/r
 
 export const dynamic = 'force-dynamic'
 
+// Deduplica entre generateMetadata() e VendorPage() na mesma requisição RSC.
+const getStoreCached = cache((id: string) => getCachedStoreById(id))
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; cidadeUf: string; id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const store = await getCachedStoreById(id)
+  const store = await getStoreCached(id)
 
   if (!store) {
     return {
@@ -77,7 +81,7 @@ export default async function VendorPage({
     })
     .catch(() => ({ user: null, sessionData: null }))
 
-  const store = await getCachedStoreById(id)
+  const store = await getStoreCached(id)
 
   if (!store) {
     console.error("[VendorPage] Store not found:", { id, currentSlug, currentCidadeUf })

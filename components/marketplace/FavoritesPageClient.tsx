@@ -199,7 +199,7 @@ export function FavoritesPageClient({
 
     return (
         <>
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[78px] lg:mt-[108px] relative overflow-hidden">
+            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 {/* Header */}
                 <div className="hidden lg:block items-center mb-8">
                     <div>

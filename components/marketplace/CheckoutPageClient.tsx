@@ -4188,15 +4188,8 @@ export function CheckoutPageClient() {
                                 <CheckoutSellerTransparencyCard
                                     partnerId={checkoutContext.partner.id}
                                     storeName={checkoutContext.partner.storeName || checkoutContext.partner.name || partnerInfo.name || "Loja parceira"}
-                                    documentLabel={checkoutContext.partner.documentLabel}
-                                    documentType={checkoutContext.partner.documentType}
-                                    cityState={(() => {
-                                        const addr = (checkoutContext.partner.address || partnerInfo.address) as Record<string, any> | null
-                                        if (!addr) return null
-                                        const city = addr.city || ""
-                                        const state = addr.state || ""
-                                        return [city, state].filter(Boolean).join(" - ") || null
-                                    })()}
+                                    storeLogoUrl={checkoutContext.store?.logo_url || partnerInfo.logo_url || null}
+                                    cnpjLabel={checkoutContext.partner.cnpjLabel}
                                     verificationStatus={checkoutContext.partner.verificationStatus}
                                     isOnlinePayment={checkoutViaDudit && Boolean(checkoutContext.partner.mpConnected)}
                                 />
@@ -4221,15 +4214,8 @@ export function CheckoutPageClient() {
                             <CheckoutSellerTransparencyCard
                                 partnerId={checkoutContext.partner.id}
                                 storeName={checkoutContext.partner.storeName || checkoutContext.partner.name || partnerInfo.name || "Loja parceira"}
-                                documentLabel={checkoutContext.partner.documentLabel}
-                                documentType={checkoutContext.partner.documentType}
-                                cityState={(() => {
-                                    const addr = (checkoutContext.partner.address || partnerInfo.address) as Record<string, any> | null
-                                    if (!addr) return null
-                                    const city = addr.city || ""
-                                    const state = addr.state || ""
-                                    return [city, state].filter(Boolean).join(" - ") || null
-                                })()}
+                                storeLogoUrl={checkoutContext.store?.logo_url || partnerInfo.logo_url || null}
+                                cnpjLabel={checkoutContext.partner.cnpjLabel}
                                 verificationStatus={checkoutContext.partner.verificationStatus}
                                 isOnlinePayment={checkoutViaDudit && Boolean(checkoutContext.partner.mpConnected)}
                             />

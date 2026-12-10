@@ -23,10 +23,9 @@ import { ListItem } from "@/components/reusable/ListItem"
 import { notFound } from "next/navigation"
 import { isValidCitySlug } from "@/lib/validation/city"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
-import Link from "next/link"
 import { Button } from "@/components/reusable/Button"
 import { getProductUrl, getServiceUrl, getStoreUrl, getPlanUrl } from "@/lib/utils/url-generator"
-import { LOCAL_EXPLORE_FEATURED_INTENTS } from "@/lib/seo/intent-seo"
+import Link from "next/link"
 
 function isValidLocationSlug(slug: string): boolean {
     if (!slug) return false
@@ -634,6 +633,25 @@ export default async function ExplorarPage({
         partners: [] as { id?: string; name: string; icon_url: string | null }[],
     }))
 
+    // Quando já temos o escopo geográfico na URL (cidade, estado ou brasil), disparamos
+    // os anúncios patrocinados em paralelo com a busca em vez de bloquear em série depois.
+    const earlyAdState = isStateRoute && stateSlug
+        ? stateSlug.replace(/^estado-/, "").toUpperCase()
+        : isSpecificCityRoute
+            ? (cidade.split("-").pop()?.toUpperCase() || null)
+            : null
+    const earlyAdCitySlug = isSpecificCityRoute ? cidade : null
+    const canFetchAdsInParallel = Boolean(isSpecificCityRoute || isStateRoute || cidade === "brasil")
+    const earlyAdsPromise: Promise<SponsoredAd[] | null> = canFetchAdsInParallel
+        ? getSponsoredAdsForSlot(query ? "search" : "explore", {
+            lat: null,
+            lng: null,
+            citySlug: earlyAdCitySlug,
+            city: null,
+            state: earlyAdState,
+        }).catch(() => [])
+        : Promise.resolve(null)
+
     const parallelDataStartedAt = performance.now()
     const [
         fetched,
@@ -643,6 +661,7 @@ export default async function ExplorarPage({
         communityVideosData,
         userSessionRes,
         initialCategories,
+        earlyAds,
     ] = await Promise.all([
         explorePromise,
         cityPromise,
@@ -651,6 +670,7 @@ export default async function ExplorarPage({
         videosPromise,
         initialUserProfilePromise,
         categoriesPromise,
+        earlyAdsPromise,
     ])
     await traceRequestPhase("page.explore.parallel_data", parallelDataStartedAt, {
         resultCount: fetched.items.length,
@@ -771,7 +791,10 @@ export default async function ExplorarPage({
     let exploreAds: SponsoredAd[] = []
     let searchAds: SponsoredAd[] = []
     const adsStartedAt = performance.now()
-    if (query) {
+    if (earlyAds !== null) {
+        if (query) searchAds = earlyAds
+        else exploreAds = earlyAds
+    } else if (query) {
         searchAds = await getSponsoredAdsForSlot("search", adLocation)
     } else {
         exploreAds = await getSponsoredAdsForSlot("explore", adLocation)
@@ -988,31 +1011,6 @@ export default async function ExplorarPage({
                     communityVideos={communityVideosData.items}
                 />
             </Suspense>
-
-            {isSpecificCityRoute && cidade && (
-                <section
-                    aria-label={`Buscas populares em ${locationDisplayForLd}`}
-                    className="border-t border-gray-100 dark:border-dark-border bg-gray-50/60 dark:bg-dark-surface/40 py-8 mt-8"
-                >
-                    <div className="container mx-auto max-w-[1400px] px-4">
-                        <h2 className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-3">
-                            Explore também em {locationDisplayForLd}
-                        </h2>
-                        <nav className="flex flex-wrap gap-2">
-                            {LOCAL_EXPLORE_FEATURED_INTENTS.map((intent) => (
-                                <Link
-                                    key={intent.slug}
-                                    href={`/${cidade.toLowerCase()}/${intent.slug}`}
-                                    prefetch={false}
-                                    className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-brand-inactive-text dark:text-dark-body hover:border-brand-green hover:text-brand-green transition-colors"
-                                >
-                                    {intent.label} em {locationDisplayForLd.split(" - ")[0]}
-                                </Link>
-                            ))}
-                        </nav>
-                    </div>
-                </section>
-            )}
 
             <MarketplaceFooter />
         </div>

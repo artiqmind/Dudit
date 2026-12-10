@@ -1,89 +1,139 @@
 "use client"
 
 import React from "react"
-import { CheckCircleIcon, ClockIcon, ShieldIcon } from "@/lib/icons"
-import { Badge } from "@/components/reusable"
+import { UserProfileImage } from "@/lib/utils/UserProfileImage"
+import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
+import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import {
+  calculateSellerReputationLevel,
+  resolveStoreVerificationStatus,
+} from "@/lib/marketplace/seller-level"
 import type { StoreTrustMetrics } from "@/app/actions/marketplace/store-trust"
 
 interface StoreTrustSummaryCardProps {
   metrics: StoreTrustMetrics
+  fallbackStoreName?: string
   className?: string
 }
 
-function formatSinceMonthYear(iso: string | null): string | null {
-  if (!iso) return null
+function formatJoinedDate(iso: string | null): string {
+  if (!iso) return "Recente"
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  const formatted = new Intl.DateTimeFormat("pt-BR", {
+  if (Number.isNaN(date.getTime())) return "Recente"
+  return new Intl.DateTimeFormat("pt-BR", {
     month: "short",
     year: "numeric",
   }).format(date)
-  return `Na Dudit desde ${formatted}`
 }
 
-export function StoreTrustSummaryCard({ metrics, className = "" }: StoreTrustSummaryCardProps) {
-  const sinceLabel = formatSinceMonthYear(metrics.storeCreatedAt)
+export function StoreTrustSummaryCard({
+  metrics,
+  fallbackStoreName,
+  className = "",
+}: StoreTrustSummaryCardProps) {
+  const storeName = metrics.storeName || fallbackStoreName || "Loja Parceira"
+  const locationText = [metrics.city, metrics.state].filter(Boolean).join(" - ")
+  const avatarUrl =
+    metrics.logoUrl && !metrics.logoUrl.includes("Placeholder.png")
+      ? getR2ImageUrl(metrics.logoUrl, "thumb")
+      : null
+
+  const verificationStatus = resolveStoreVerificationStatus({
+    isVerified: metrics.isVerified,
+    createdAt: metrics.storeCreatedAt,
+  })
+
+  const reputationLevel = calculateSellerReputationLevel({
+    sales: metrics.totalSales,
+    rating: metrics.rating,
+    isVerified: metrics.isVerified,
+  })
+
+  const displayRating = metrics.rating > 0 ? metrics.rating.toFixed(1) : "Novo"
+  const formattedJoinedDate = formatJoinedDate(metrics.storeCreatedAt)
 
   return (
     <div
-      className={`border border-brand-border dark:border-dark-border rounded-xl bg-white dark:bg-dark-surface p-4 space-y-3 ${className}`}
+      className={`border border-brand-border dark:border-dark-border rounded-2xl bg-white dark:bg-dark-surface p-4 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <ShieldIcon className="w-4 h-4 text-brand-dark dark:text-dark-heading" />
-          <span className="text-xs font-bold text-brand-dark dark:text-dark-heading">
-            Indicadores de Confiança
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {metrics.isVerified ? (
-            <Badge variant="green" icon={<CheckCircleIcon className="w-3.5 h-3.5" />}>
-              Loja Verificada
-            </Badge>
-          ) : metrics.isNewStore ? (
-            <Badge variant="gray">
-              Loja Nova na Dudit
-            </Badge>
-          ) : null}
-          {sinceLabel && (
-            <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-              {sinceLabel}
+      {/* Header sem banner: logo ao lado do nome + ícone de verificação + cidade */}
+      <div className="flex items-center gap-3">
+        <UserProfileImage
+          fullName={storeName}
+          imageUrl={avatarUrl}
+          className="w-12 h-12 shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-bold text-brand-dark dark:text-dark-heading text-base truncate">
+              {storeName}
             </span>
+            <StoreVerificationIcon status={verificationStatus} size="sm" />
+          </div>
+          {locationText && (
+            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 font-medium truncate">
+              {locationText}
+            </p>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-brand-border dark:border-dark-border">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-            Prazo de resposta
-          </span>
-          <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading flex items-center gap-1">
-            <ClockIcon className="w-3.5 h-3.5 text-brand-inactive-text dark:text-dark-body" />
-            Até {metrics.slaBusinessDays} dias úteis
-          </span>
+      {/* Selo Dudit + Barra de 5 segmentos (exato estilo do card de vendedor) */}
+      <div className="my-5 flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <img
+            src={reputationLevel.badgeSrc}
+            alt={reputationLevel.name}
+            className="h-7 w-7 shrink-0"
+          />
+          <div className="flex flex-col min-w-0">
+            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+              Selo Dudit: {reputationLevel.name}
+            </span>
+            <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+              Nível do vendedor baseado em reputação e vendas
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-            Pedidos sem problemas (90d)
+        <div className="flex gap-1 h-1.5 w-full bg-transparent rounded-full overflow-hidden mt-1 select-none">
+          {[1, 2, 3, 4, 5].map((lvl) => (
+            <div
+              key={lvl}
+              className={`flex-1 h-full rounded-sm transition-all duration-300 ${
+                reputationLevel.level >= lvl
+                  ? "bg-brand-green"
+                  : "bg-gray-200 dark:bg-dark-border"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 3 colunas de métricas (exato estilo do card de vendedor) */}
+      <div className="grid grid-cols-3 gap-2 pt-4 border-t border-brand-border dark:border-dark-border text-center select-none">
+        <div className="flex flex-col items-center">
+          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+            {displayRating}
           </span>
-          <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-            {metrics.issueFreeRate != null && metrics.totalOrders90d >= 3
-              ? `${metrics.issueFreeRate}%`
-              : "Sem histórico suficiente"}
+          <span className="text-[10px] font-semibold text-brand-inactive-text dark:text-dark-body mt-0.5">
+            Avaliação
           </span>
         </div>
-
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-            Respostas no prazo (90d)
+        <div className="flex flex-col items-center border-x border-brand-border dark:border-dark-border">
+          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+            {metrics.totalSales}
           </span>
-          <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-            {metrics.onTimeResponseRate != null
-              ? `${metrics.onTimeResponseRate}%`
-              : "Sem ocorrências"}
+          <span className="text-[10px] font-semibold text-brand-inactive-text dark:text-dark-body mt-0.5">
+            Vendas
+          </span>
+        </div>
+        <div className="flex flex-col items-center">
+          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+            {formattedJoinedDate}
+          </span>
+          <span className="text-[10px] font-semibold text-brand-inactive-text dark:text-dark-body mt-0.5">
+            Cadastro
           </span>
         </div>
       </div>

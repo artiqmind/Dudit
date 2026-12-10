@@ -1,9 +1,11 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
 import { StoreIcon } from "@/lib/icons"
-import { IconPlaceholder, SidebarCard } from "@/components/reusable"
+import { Button, IconPlaceholder, SidebarCard } from "@/components/reusable"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
+import { toggleStoreManualVerificationAction } from "@/app/actions/admin/store-verification"
 import Link from "next/link"
 
 interface AdminStoreCardProps {
@@ -22,6 +24,22 @@ interface AdminStoreCardProps {
 
 export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }: AdminStoreCardProps) {
     const storeId = store.id || fallbackStoreId
+    const [manuallyVerified, setManuallyVerified] = useState(Boolean(store.is_manually_verified))
+    const [togglingVerify, setTogglingVerify] = useState(false)
+
+    const handleToggleVerify = async () => {
+        if (!storeId || togglingVerify) return
+        setTogglingVerify(true)
+        try {
+            const next = !manuallyVerified
+            const res = await toggleStoreManualVerificationAction({ storeId, verified: next })
+            if (res.success) {
+                setManuallyVerified(next)
+            }
+        } finally {
+            setTogglingVerify(false)
+        }
+    }
 
     return (
         <SidebarCard hasTopStrip hasSeparator title="Dados da Loja">
@@ -38,9 +56,12 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
                     )}
                 </div>
                 <div className="min-w-0">
-                    <h3 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
-                        {store.name || "Loja Parceira"}
-                    </h3>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
+                            {store.name || "Loja Parceira"}
+                        </h3>
+                        {manuallyVerified && <StoreVerificationIcon status="verified" size="sm" />}
+                    </div>
                     <span className="text-xs text-brand-inactive-text">
                         Pontuação de Risco: <strong>{store.risk_score || 0} pts</strong>
                     </span>
@@ -64,6 +85,22 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
                     <div className="flex justify-between text-xs">
                         <span className="text-brand-inactive-text">ID da Loja</span>
                         <span className="font-mono text-brand-dark dark:text-dark-heading">{storeId.slice(0, 8)}...</span>
+                    </div>
+                )}
+                {storeId && (
+                    <div className="pt-2 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-2">
+                        <span className="text-xs text-brand-inactive-text">
+                            {manuallyVerified ? "Verificada manualmente" : "Verificação manual"}
+                        </span>
+                        <Button
+                            type="button"
+                            variant={manuallyVerified ? "outline" : "default"}
+                            size="sm"
+                            onClick={handleToggleVerify}
+                            disabled={togglingVerify}
+                        >
+                            {togglingVerify ? "Salvando..." : manuallyVerified ? "Remover selo" : "Verificar loja"}
+                        </Button>
                     </div>
                 )}
                 {storeId && linkToPartner && (

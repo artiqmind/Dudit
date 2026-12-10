@@ -230,6 +230,30 @@ export function ExplorarPageClient({
     const [regionalLoaded, setRegionalLoaded] = useState(false)
     const [nationalLoaded, setNationalLoaded] = useState(false)
     const [distantLoadingScope, setDistantLoadingScope] = useState<"regional" | "national" | null>(null)
+    const [isSearchNavigating, setIsSearchNavigating] = useState(false)
+
+    // Mostra o skeleton imediatamente quando o usuário envia uma nova busca no
+    // header enquanto já está em /explorar (sem ficar travado esperando o RSC).
+    useEffect(() => {
+        setIsSearchNavigating(false)
+    }, [query, selectedCitySlug, initialResults])
+
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        let safetyTimer: ReturnType<typeof setTimeout> | null = null
+        const onSearchStart = (event: Event) => {
+            const nextQ = String((event as CustomEvent)?.detail?.query || "").trim()
+            if (!nextQ || nextQ === query.trim()) return
+            setIsSearchNavigating(true)
+            if (safetyTimer) clearTimeout(safetyTimer)
+            safetyTimer = setTimeout(() => setIsSearchNavigating(false), 15_000)
+        }
+        window.addEventListener("dudit:explore-search-start", onSearchStart)
+        return () => {
+            window.removeEventListener("dudit:explore-search-start", onSearchStart)
+            if (safetyTimer) clearTimeout(safetyTimer)
+        }
+    }, [query])
 
     const [dbCategories, setDbCategories] = useState<{ id?: string; name: string; icon_url: string | null }[]>(
         () => initialCategories?.products || []
@@ -389,22 +413,23 @@ export function ExplorarPageClient({
         ? selectedCategories[0]
         : ""
     const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}:${serverCategory}`
-    const latestDistantSearchKeyRef = useRef(queryKeyString)
-    latestDistantSearchKeyRef.current = queryKeyString
+    // Escopo que realmente invalida resultados distantes já carregados:
+    // mudar categoria ou aba/tipo (Produtos/Serviços/etc.) NÃO reseta os distantes —
+    // eles são filtrados imediatamente em memória via filteredProximityRings.
+    const distantSearchScopeKey = `${query}:${selectedCitySlug}:${selectedSection}`
+    const latestDistantSearchKeyRef = useRef(distantSearchScopeKey)
+    latestDistantSearchKeyRef.current = distantSearchScopeKey
     useEffect(() => {
         fetchFnMountedRef.current = false
         setDisplayCap(AUTO_SCROLL_CAP)
     }, [queryKeyString])
 
-    // Reset moreDistant state when the search context changes (new query, city, type, section).
-    // On client-side navigation the component doesn't remount, so useState initial values won't update.
-    // This syncs the server-provided initialMoreDistant* props into state whenever the search key changes,
-    // preventing stale "more distant" results from a previous search from persisting.
-    const prevQueryKeyRef = useRef(queryKeyString)
+    // Reset moreDistant state only when the actual search scope (query, city, section) changes.
+    const prevDistantScopeKeyRef = useRef(distantSearchScopeKey)
     const lastTrackedSearchRef = useRef("")
     useEffect(() => {
-        if (prevQueryKeyRef.current !== queryKeyString) {
-            prevQueryKeyRef.current = queryKeyString
+        if (prevDistantScopeKeyRef.current !== distantSearchScopeKey) {
+            prevDistantScopeKeyRef.current = distantSearchScopeKey
             setMoreDistantSellers(initialMoreDistantSellers)
             setMoreDistantItems(initialMoreDistantItems)
             setSearchIntent(initialSearchIntent)
@@ -413,7 +438,7 @@ export function ExplorarPageClient({
             setNationalLoaded(false)
             setDistantLoadingScope(null)
         }
-    }, [queryKeyString, initialMoreDistantSellers, initialMoreDistantItems, initialSearchIntent, initialProximityRings])
+    }, [distantSearchScopeKey, initialMoreDistantSellers, initialMoreDistantItems, initialSearchIntent, initialProximityRings])
 
     const isLandingPage = false
 
@@ -792,7 +817,7 @@ export function ExplorarPageClient({
     // Esqueleto apenas quando ainda não há dados da query atual (isPending && isFetching).
     // Usar `isFetching` aqui trocava a grade inteira por esqueleto em todo refetch de
     // fundo (reconexão/invalidação), causando um flash que é muito pior em mobile.
-    const isContentLoading = isLoading
+    const isContentLoading = isLoading || isSearchNavigating
 
     const rawItems = useMemo(() => {
         const all = rawItemsUncapped || []
@@ -855,12 +880,8 @@ export function ExplorarPageClient({
             }
         })
 
-        // Apply urgency & merit-based highlight badges (respecting server-assigned badges)
-        return applyVendorUrgencyBadges(normalized, userId, {
-            maxHighlights: 4,
-            maxHighlightRatio: 0.05,
-            onePerStore: true,
-        })
+        // Apply urgency badges (respecting server-assigned badges)
+        return applyVendorUrgencyBadges(normalized, userId)
     }, [userProfile?.userId])
 
     const normalizedInitialResults = useMemo(
@@ -874,11 +895,11 @@ export function ExplorarPageClient({
     )
     const loadDistantScope = useCallback(async (scope: "regional" | "national") => {
         if (!canExpandSearch || distantLoadingScope) return
-        const requestKey = queryKeyString
+        const requestKey = distantSearchScopeKey
         setDistantLoadingScope(scope)
         try {
             const centerCoords = searchCenterCoords || userCoords
-            const result = await searchMarketplace(query, currentType, {
+            const result = await searchMarketplace(query, "tudo", {
                 cidade: selectedCitySlug || undefined,
                 section: selectedSection || undefined,
                 latitude: centerCoords?.lat,
@@ -889,22 +910,42 @@ export function ExplorarPageClient({
             })
             if (requestKey !== latestDistantSearchKeyRef.current) return
 
-            const nextItems = [
+            // Deduplica estritamente contra os resultados da própria cidade (por ID)
+            // para nunca repetir em "Em cidades vizinhas" ou "Todo o Brasil" o que já
+            // foi mostrado na cidade atual.
+            const localItemIds = new Set<string>(
+                normalizedInitialResults
+                    .map((it: any) => String(it?.id || ""))
+                    .filter(Boolean),
+            )
+            const dedupeById = (list: any[]) => {
+                const seen = new Set<string>(localItemIds)
+                const out: any[] = []
+                for (const it of list) {
+                    const id = String(it?.id || "")
+                    if (!id || seen.has(id)) continue
+                    seen.add(id)
+                    out.push(it)
+                }
+                return out
+            }
+
+            const nextItems = dedupeById([
                 ...(scope === "national" ? moreDistantItems : []),
                 ...(result.moreDistantItems || []),
-            ]
-            const nextSellers = [
+            ])
+            const nextSellers = dedupeById([
                 ...(scope === "national" ? moreDistantSellers : []),
                 ...(result.moreDistantSellers || []),
-            ]
+            ])
             const resolvedIntent = result.searchIntent ?? searchIntent ?? initialSearchIntent
-            const rings = buildProximityRings(normalizedInitialResults, nextItems, nextSellers, {
+            // Passa localItems=[] para buildProximityRings não recolocar os itens da própria
+            // cidade dentro de rings.nearby (que antes eram concatenados em rings.regional!).
+            const rings = buildProximityRings([], nextItems, nextSellers, {
                 intent: resolvedIntent?.intent ?? "mixed",
                 localState: getStateFromCitySlug(selectedCitySlug),
                 nearbyRadiusKm: 0,
             })
-            // O botão de região representa tudo que veio além da cidade, inclusive pontos muito próximos.
-            rings.regional = [...rings.nearby, ...rings.regional]
             rings.nearby = []
 
             setMoreDistantItems(nextItems)
@@ -918,7 +959,7 @@ export function ExplorarPageClient({
         } finally {
             if (requestKey === latestDistantSearchKeyRef.current) setDistantLoadingScope(null)
         }
-    }, [canExpandSearch, distantLoadingScope, queryKeyString, query, currentType, selectedCitySlug, selectedSection, searchCenterCoords, userCoords, moreDistantItems, moreDistantSellers, searchIntent, initialSearchIntent, normalizedInitialResults])
+    }, [canExpandSearch, distantLoadingScope, distantSearchScopeKey, query, selectedCitySlug, selectedSection, searchCenterCoords, userCoords, moreDistantItems, moreDistantSellers, searchIntent, initialSearchIntent, normalizedInitialResults])
 
     const productCategories = useMemo(
         () => (dbCategories.length > 0 ? dbCategories : FALLBACK_CATEGORIES),

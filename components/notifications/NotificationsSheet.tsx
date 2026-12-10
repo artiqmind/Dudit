@@ -24,7 +24,6 @@ export function NotificationsSheet({ isOpen, onClose, notifications }: Notificat
     isFetchingMore,
     hasMore,
     fetchMore,
-    registerVisible,
     markAllAsRead,
     deleteAll,
     unreadCount,
@@ -56,7 +55,6 @@ export function NotificationsSheet({ isOpen, onClose, notifications }: Notificat
           isFetchingMore={isFetchingMore}
           hasMore={hasMore}
           onLoadMore={() => fetchMore()}
-          onVisible={registerVisible}
           onNavigate={onClose}
           onMarkAllAsRead={markAllAsRead}
           onDeleteAll={deleteAll}

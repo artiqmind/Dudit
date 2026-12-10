@@ -1334,8 +1334,6 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         return "A combinar"
     }
 
-    const multiplePartners = Object.keys(itemsByPartner).length > 1
-
     return (
         <div className="flex flex-col min-h-screen bg-white dark:bg-dark-surface transition-colors duration-300">
             <MarketplaceHeader
@@ -1344,7 +1342,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                 cartCount={cartCount}
             />
 
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[78px] lg:mt-[108px] relative overflow-hidden">
+            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 <div className="hidden lg:block items-center mb-8">
                     <div>
                         <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading">Minha sacola</h1>

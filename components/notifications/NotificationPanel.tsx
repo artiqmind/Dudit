@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useEffect, useState } from "react"
 import { NotificationItem } from "./NotificationItem"
+import { NotificationDetailModal } from "./NotificationDetailModal"
 import type { NotificationRecord } from "@/lib/notifications/types"
 import { ActionsDropdown, AlertModal, Button, DropdownItem, IconPlaceholder, ListItem, Spinner, ThreeDotsLoader, Tabs, TabsList, TabsTrigger, Badge } from "../reusable"
 import { usePushNotificationStatus } from "./PushNotificationManager"
@@ -18,7 +19,6 @@ export function NotificationPanel({
 	isFetchingMore,
 	hasMore,
 	onLoadMore,
-	onVisible,
 	onNavigate,
 	onMarkAllAsRead,
 	onDeleteAll,
@@ -32,7 +32,6 @@ export function NotificationPanel({
 	isFetchingMore: boolean
 	hasMore: boolean
 	onLoadMore: () => void
-	onVisible: (id: string, visible: boolean) => void
 	onNavigate?: () => void
 	onMarkAllAsRead?: () => void
 	onDeleteAll?: () => Promise<{ success: boolean; deleted: number }>
@@ -43,6 +42,7 @@ export function NotificationPanel({
 }) {
 	const [showDeleteAll, setShowDeleteAll] = useState(false)
 	const [isDeleting, setIsDeleting] = useState(false)
+	const [detailNotification, setDetailNotification] = useState<NotificationRecord | null>(null)
 
 	const sentinelRef = useRef<HTMLDivElement>(null)
 
@@ -179,7 +179,7 @@ export function NotificationPanel({
 							<NotificationItem
 								key={item.id}
 								notification={item}
-								onVisible={onVisible}
+								onOpenDetail={setDetailNotification}
 								onNavigate={onNavigate}
 							/>
 						))}
@@ -203,6 +203,10 @@ export function NotificationPanel({
 					disabled={isDeleting}
 				/>
 			)}
+			<NotificationDetailModal
+				notification={detailNotification}
+				onClose={() => setDetailNotification(null)}
+			/>
 		</>
 	)
 }

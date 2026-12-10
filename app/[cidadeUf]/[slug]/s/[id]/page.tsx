@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from 'next'
 import { ServiceDetailsPageClient } from "@/components/marketplace/ServiceDetailsPage"
@@ -18,9 +19,12 @@ import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
 export const dynamic = 'force-dynamic'
 export const dynamicParams = true
 
+// Deduplica entre generateMetadata() e ServiceDetailsPage() na mesma requisição RSC.
+const getServiceCached = cache((id: string) => getMarketplaceService(id))
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; cidadeUf: string; id: string }> }): Promise<Metadata> {
     const { id } = await params
-    const service = await getMarketplaceService(id)
+    const service = await getServiceCached(id)
 
     if (!service) {
         return {
@@ -60,7 +64,7 @@ export default async function ServiceDetailsPage({
         })
         .catch(() => ({ user: null, sessionData: null }))
 
-    const service = await getMarketplaceService(id)
+    const service = await getServiceCached(id)
 
     if (!service) {
         notFound()
@@ -79,16 +83,23 @@ export default async function ServiceDetailsPage({
         }
     }
 
-    // Fetch staff + reviews + capabilities + user session in parallel
+    // Fetch staff + reviews + capabilities + user session + detail ads in parallel
     const partner = Array.isArray(service.partners) ? service.partners[0] : service.partners
     const resolvedPartnerId = partner?.id || service.partner_id
-    const [userSession, staff, reviews, capabilities] = await Promise.all([
+    const [userSession, staff, reviews, capabilities, detailAds] = await Promise.all([
         userSessionPromise,
         getServiceStaffMembers(resolvedPartnerId, storeId),
         getServiceReviews(service.id, storeId),
         resolvedPartnerId
             ? resolveMarketplaceCapabilities(resolvedPartnerId, { storeId })
             : Promise.resolve(null),
+        getSponsoredAdsForSlot("detail", {
+            lat: null,
+            lng: null,
+            citySlug: currentCidadeUf,
+            city: null,
+            state: currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
+        }).catch(() => []),
     ])
 
     const user = userSession.user
@@ -104,13 +115,6 @@ export default async function ServiceDetailsPage({
     } : null
     const cartCount = sessionData?.cartCount || 0
 
-    const detailAds = await getSponsoredAdsForSlot("detail", {
-        lat: userProfile?.latitude ?? null,
-        lng: userProfile?.longitude ?? null,
-        citySlug: currentCidadeUf,
-        city: userProfile?.city ?? null,
-        state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
-    })
     const detailAd = detailAds[0] ?? null
 
     const p = Array.isArray(service.partners) ? service.partners[0] : service.partners

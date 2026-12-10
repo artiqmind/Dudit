@@ -67,7 +67,7 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
               As políticas abaixo são de responsabilidade exclusiva do vendedor. A Dudit apenas disponibiliza a plataforma. Consulte nossos Termos de Serviço para mais informações.
             </div>
 
-            {trustMetrics && <StoreTrustSummaryCard metrics={trustMetrics} />}
+            {trustMetrics && <StoreTrustSummaryCard metrics={trustMetrics} fallbackStoreName={storeName} />}
 
             <Tabs defaultValue="trocas" className="w-full">
               <TabsList className="px-0">

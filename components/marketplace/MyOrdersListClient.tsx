@@ -408,7 +408,7 @@ export function MyOrdersListClient({
     return (
         <>
             <MarketplaceHeader simpleTitle={headerTitle} userProfile={userProfile} cartCount={cartCount} />
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[78px] lg:mt-[108px] relative overflow-hidden">
+            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 <AnimatePresence mode="wait">
                     {activeOrderId && activeOrder ? (
                         <MyOrderDetailPage key="details" order={activeOrder} onBack={handleCloseDetails} />
@@ -733,16 +733,16 @@ export function MyOrdersListClient({
                                                                     !order.is_erp_order &&
                                                                     !order.recurring_subscription_id &&
                                                                     !(order.order_items || []).some((item: any) => item.line_type === 'subscription' || Boolean(item.recurring_plan_id)) && (
-                                                                    <div className="w-auto">
-                                                                        <OrderRetryPayment
-                                                                            orderId={order.id}
-                                                                            amount={order.total_amount}
-                                                                            status={order.situation}
-                                                                            paymentProvider={order.payment_provider}
-                                                                            orderNumber={order.order_number}
-                                                                        />
-                                                                    </div>
-                                                                )}
+                                                                        <div className="w-auto">
+                                                                            <OrderRetryPayment
+                                                                                orderId={order.id}
+                                                                                amount={order.total_amount}
+                                                                                status={order.situation}
+                                                                                paymentProvider={order.payment_provider}
+                                                                                orderNumber={order.order_number}
+                                                                            />
+                                                                        </div>
+                                                                    )}
                                                             </div>
                                                         </div>
 

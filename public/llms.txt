@@ -35,6 +35,7 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 - [Explorar Brasil](https://dudit.com.br/explorar/brasil): Catálogo de produtos, serviços e vitrines disponíveis em todo o país.
 - [Explorar por Cidade (ex.: Franca - SP)](https://dudit.com.br/explorar/franca-sp): Padrão `/explorar/{cidade-uf}`.
 - [Explorar por Estado (ex.: São Paulo)](https://dudit.com.br/explorar/estado-sp): Padrão `/explorar/estado-{uf}`.
+- [Comprar e Agendar na Dudit](https://dudit.com.br/institucional/comprar): Descubra lojas perto de você ou no Brasil todo sem preço inflado por comissão, peça delivery e agende serviços online.
 - [Anunciar na Dudit (Marketplace)](https://dudit.com.br/institucional/vender): Anuncie produtos e serviços na sua cidade e para todo o Brasil com 0% de comissão, sem precisar trocar de sistema.
 - [Sistema de Gestão](https://dudit.com.br/institucional/sistema): Caixa no celular, estoque, financeiro, agenda online, orçamentos em PDF e ordens de serviço para lojas e prestadores de serviço.
 - [Indique e Ganhe](https://dudit.com.br/institucional/indique-e-ganhe): Programa de indicação com 20% de comissão recorrente e 15 dias grátis para quem for indicado.

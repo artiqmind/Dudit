@@ -1,10 +1,11 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import type { NotificationRecord } from "@/lib/notifications/types"
 import { getNotificationHref } from "@/lib/notifications/navigation"
+import { getNotificationDetailKind } from "@/lib/notifications/detail"
 import type { NotificationAudience } from "@/lib/notifications/types"
 import {
   switchNotificationContextAction,
@@ -19,16 +20,18 @@ function formatTime(iso: string) {
 
 const TRUNCATED_NAME = 24
 
+const ITEM_CLASSES =
+  "block w-full text-left px-3 py-2.5 rounded-lg transition-colors hover:bg-brand-gray/60 dark:hover:bg-dark-border/60"
+
 export function NotificationItem({
   notification,
-  onVisible,
+  onOpenDetail,
   onNavigate,
 }: {
   notification: NotificationRecord
-  onVisible: (id: string, visible: boolean) => void
+  onOpenDetail?: (notification: NotificationRecord) => void
   onNavigate?: () => void
 }) {
-  const ref = useRef<HTMLAnchorElement>(null)
   const store = useStoreOrNull()
   const [originLoading, setOriginLoading] = useState(false)
 
@@ -40,6 +43,13 @@ export function NotificationItem({
   const storeName = (data.store_name as string | undefined) || (data.storeName as string | undefined) || null
   const partnerName =
     (data.partner_name as string | undefined) || (data.partnerName as string | undefined) || null
+
+  const detailKind = getNotificationDetailKind({
+    type: notification.type,
+    entity_type: notification.entity_type,
+    entity_id: notification.entity_id,
+    data: notification.data,
+  })
 
   const href =
     (typeof data.href === "string" && data.href) ||
@@ -54,7 +64,7 @@ export function NotificationItem({
   const isErpRoute = typeof href === "string" && href.startsWith("/erp/")
   const activePartnerId = store?.selectedStore?.partner_id ?? null
   const needsContextSwitch =
-    isErpRoute && !!partnerId && activePartnerId !== null && activePartnerId !== partnerId
+    !detailKind && isErpRoute && !!partnerId && activePartnerId !== null && activePartnerId !== partnerId
 
   function originLabel(): string | null {
     if (scope === "platform") return "Plataforma Dudit"
@@ -72,21 +82,6 @@ export function NotificationItem({
   }
 
   const origin = notification.type === "cart_abandoned" ? null : originLabel()
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        onVisible(notification.id, entry.isIntersecting)
-      },
-      { threshold: 0.5 },
-    )
-
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [notification.id, onVisible])
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (notification.type === "cart_abandoned" && !href.includes("from=cart_abandoned")) {
@@ -115,57 +110,69 @@ export function NotificationItem({
     })
   }
 
+  const content = (
+    <div className="flex items-start justify-between gap-2">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm font-medium text-brand-dark dark:text-dark-heading line-clamp-1">
+            {notification.title}
+          </p>
+          {origin ? (
+            <span
+              title={scope === "platform" ? "Notificação da plataforma Dudit" : `Loja: ${origin}`}
+              className={cn(
+                "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase",
+                scope === "platform"
+                  ? "bg-brand-gray/20 text-brand-inactive-text"
+                  : "bg-brand-green/10 text-brand-green",
+              )}
+            >
+              {scope === "platform" ? "Dudit" : origin}
+            </span>
+          ) : null}
+        </div>
+        {notification.message ? (
+          <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 line-clamp-2">
+            {notification.message}
+          </p>
+        ) : notification.type === "cart_abandoned" ? (
+          <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 line-clamp-2">
+            Você deixou itens na sua sacola. Volte para finalizar sua compra!
+          </p>
+        ) : null}
+      </div>
+      <div className="flex flex-col items-end gap-0.5 shrink-0">
+        <span className="text-xs text-brand-dark dark:text-dark-heading">
+          {formatTime(notification.created_at)}
+        </span>
+        {!notification.is_read && (
+          <span className="w-1.5 h-1.5 rounded-full bg-brand-green" />
+        )}
+      </div>
+    </div>
+  )
+
+  if (detailKind) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpenDetail?.(notification)}
+        className={ITEM_CLASSES}
+      >
+        {content}
+      </button>
+    )
+  }
+
   return (
     <Link
-      ref={ref}
       href={href}
       prefetch={false}
       onClick={handleClick}
       aria-busy={originLoading}
-      className={cn(
-        "block px-3 py-2.5 rounded-lg transition-colors hover:bg-brand-gray/60 dark:hover:bg-dark-border/60",
-        originLoading && "pointer-events-none opacity-70",
-      )}
+      className={cn(ITEM_CLASSES, originLoading && "pointer-events-none opacity-70")}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm font-medium text-brand-dark dark:text-dark-heading line-clamp-1">
-              {notification.title}
-            </p>
-            {origin ? (
-              <span
-                title={scope === "platform" ? "Notificação da plataforma Dudit" : `Loja: ${origin}`}
-                className={cn(
-                  "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase",
-                  scope === "platform"
-                    ? "bg-brand-gray/20 text-brand-inactive-text"
-                    : "bg-brand-green/10 text-brand-green",
-                )}
-              >
-                {scope === "platform" ? "Dudit" : origin}
-              </span>
-            ) : null}
-          </div>
-          {notification.message ? (
-            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 line-clamp-2">
-              {notification.message}
-            </p>
-          ) : notification.type === "cart_abandoned" ? (
-            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 line-clamp-2">
-              Você deixou itens na sua sacola. Volte para finalizar sua compra!
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col items-end gap-0.5 shrink-0">
-          <span className="text-xs text-brand-dark dark:text-dark-heading">
-            {formatTime(notification.created_at)}
-          </span>
-          {!notification.is_read && (
-            <span className="w-1.5 h-1.5 rounded-full bg-brand-green" />
-          )}
-        </div>
-      </div>
+      {content}
     </Link>
   )
 }

@@ -278,16 +278,27 @@ export async function submitEnforcementAppealAction(
 
         // 4. In-App Notification for the User in Dudit
         try {
-            await supabase.from("notifications").insert({
+            await admin.from("notifications").insert({
                 user_id: user.id,
+                type: "warning",
                 title: `Recurso Registrado (${caseId})`,
                 message: `Recebemos seus esclarecimentos para "${entityName}". Sua solicitação está em análise pela equipe de moderação.`,
-                type: "warning",
-                read: false,
+                entity_type: "appeal",
+                entity_id: entityId,
+                data: {
+                    case_id: caseId,
+                    entity_name: entityName,
+                    entity_type: entityType,
+                    audience: "customer",
+                    scope: "platform",
+                    url: "/",
+                },
+                is_read: false,
+                idempotency_key: `enforcement_appeal:${caseId}:${user.id}`,
                 created_at: nowIso,
             })
         } catch {
-            // notification table might have specific columns
+            // Notificação é acessória: nunca bloqueia o envio do recurso.
         }
 
         return {

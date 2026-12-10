@@ -15,6 +15,8 @@ import { formatCurrency } from "@/lib/utils"
 import { isStoreOpen } from "@/lib/utils/opening-hours"
 import { ShareModal } from "./ShareModal"
 import { StorePoliciesModal } from "./StorePoliciesModal"
+import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
+import { calculateSellerReputationLevel, resolveStoreVerificationStatus } from "@/lib/marketplace/seller-level"
 import { ReportModal } from "./ReportModal"
 import { SponsoredAdDetailSlot } from "@/components/marketplace/ads/SponsoredAdsSlot"
 import type { SponsoredAd } from "@/lib/ads/types"
@@ -464,23 +466,27 @@ export function PlanDetailsPageClient({
         }
     }, [partner.created_at])
 
+    const sellerVerificationStatus = useMemo(() => resolveStoreVerificationStatus({
+        isVerified: Boolean((partner as any).is_verified),
+        isManuallyVerified: Boolean((partner as any).is_manually_verified),
+        mpHolderVerified: Boolean((partner as any).mp_holder_verified),
+        createdAt: partner.created_at || null,
+    }), [partner])
+
     const reputationLevel = useMemo(() => {
-        const sales = partner.vendas_totais || 0
-        const rating = partner.rating || 5.0
-        if (sales >= 2000 && rating >= 4.7) {
-            return { name: "Diamante", badge: <img src="/images/selos/Diamante.png" alt="Diamante" className="h-5 w-5" />, color: "text-brand-green bg-green-50/50 border-green-200", description: "Vendedor Diamante com excelente histórico de atendimento.", level: 5 }
+        const calc = calculateSellerReputationLevel({
+            sales: partner.vendas_totais || 0,
+            rating: partner.rating || 5.0,
+            isVerified: sellerVerificationStatus === "verified",
+        })
+        return {
+            name: calc.name,
+            badge: <img src={calc.badgeSrc} alt={calc.name} className="h-5 w-5" />,
+            color: "text-brand-green bg-green-50/50 border-green-200",
+            description: calc.description,
+            level: calc.level,
         }
-        if (sales >= 500 && rating >= 4.5) {
-            return { name: "Platina", badge: <img src="/images/selos/Platina.png" alt="Platina" className="h-5 w-5" />, color: "text-brand-green bg-green-50/50 border-green-200", description: "Vendedor Destaque Platina na Dudit.", level: 4 }
-        }
-        if (sales >= 100 && rating >= 4.3) {
-            return { name: "Ouro", badge: <img src="/images/selos/Ouro.png" alt="Ouro" className="h-5 w-5" />, color: "text-brand-green bg-green-50/50 border-green-200", description: "Vendedor com reputação Ouro e ótimo serviço.", level: 3 }
-        }
-        if (sales >= 20 && rating >= 4.0) {
-            return { name: "Prata", badge: <img src="/images/selos/Prata.png" alt="Prata" className="h-5 w-5" />, color: "text-brand-green bg-green-50/50 border-green-200", description: "Vendedor Prata consistente na plataforma.", level: 2 }
-        }
-        return { name: "Bronze", badge: <img src="/images/selos/Bronze.png" alt="Bronze" className="h-5 w-5" />, color: "text-brand-green bg-green-50/50 border-green-200", description: "Vendedor Bronze iniciando suas vendas na Dudit.", level: 1 }
-    }, [partner])
+    }, [partner, sellerVerificationStatus])
 
     const displayRating = useMemo(() => {
         return Number(partner.rating) > 0 ? Number(partner.rating).toFixed(1) : "-";
@@ -796,10 +802,11 @@ export function PlanDetailsPageClient({
 
                                     {/* Store Name and Details */}
                                     <div className="mt-2 min-w-0">
-                                        <div className="flex items-center gap-1.5 justify-between">
+                                        <div className="flex items-center gap-1.5 min-w-0">
                                             <span className="font-bold text-brand-dark dark:text-dark-heading text-base truncate">
                                                 {partner.store_name}
                                             </span>
+                                            <StoreVerificationIcon status={sellerVerificationStatus} size="sm" />
                                         </div>
                                         <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 font-medium">
                                             {partner.city} - {partner.state}

@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { notFound, redirect } from "next/navigation"
 import type { Metadata } from 'next'
 import { PlanDetailsPageClient } from "@/components/marketplace/PlanDetailsPage"
@@ -13,9 +14,12 @@ import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
 export const dynamic = 'force-dynamic'
 export const dynamicParams = true
 
+// Deduplica entre generateMetadata() e PlanDetailsPage() na mesma requisição RSC.
+const getPlanCached = cache((id: string) => getMarketplaceRecurringPlanAction(id))
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; cidadeUf: string; id: string }> }): Promise<Metadata> {
     const { id } = await params
-    const plan = await getMarketplaceRecurringPlanAction(id)
+    const plan = await getPlanCached(id)
 
     if (!plan) {
         return { title: 'Assinatura não encontrada' }
@@ -98,7 +102,7 @@ export default async function PlanDetailsPage({
 
     const [userSession, plan] = await Promise.all([
         userSessionPromise,
-        getMarketplaceRecurringPlanAction(id),
+        getPlanCached(id),
     ])
 
     if (!plan) {

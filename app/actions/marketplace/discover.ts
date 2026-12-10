@@ -488,7 +488,7 @@ const PARTNER_JOIN = `partners!inner(
 ),
 stores!left(
     id, short_id, name, slug, description, logo_url, banner_url,
-    phone, is_showcase_active, showcase_suspended_at, showcase_suspended_until, marketplace_reputation,
+    phone, is_showcase_active, showcase_suspended_at, showcase_suspended_until, marketplace_reputation, is_manually_verified, created_at,
     addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
     delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer)
 )`
@@ -586,16 +586,12 @@ function processProduct(item: RawProduct, extra?: Record<string, any>) {
     }
 }
 
-// ─── Urgency & Highlight badges (Últimos N / Destaque) ─────────────────────
-// Uses the shared merit-based badge engine (real traction + strict per-section cap).
+// ─── Urgency badges (Últimos N) ───────────────────────────────────────────
 
 function applyUrgencyBadges(sections: HomeSection[], ctx: DiscoverCtx) {
     for (const section of sections) {
         section.items = applyMarketplaceBadges(section.items, {
             userId: ctx.userId,
-            maxHighlights: 2,
-            maxHighlightRatio: 0.08,
-            onePerStore: true,
         })
     }
 }
@@ -703,7 +699,7 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> 
         .from("stores")
         .select(`
             id, short_id, name, slug, description, logo_url, banner_url,
-            phone, rating, is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation,
+            phone, rating, is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation, is_manually_verified, created_at,
             addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
             delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
             partners!inner(id, showcase_suspended_at, showcase_suspended_until, category_id, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
@@ -1699,6 +1695,8 @@ function mapVitrineItem(store: any) {
         banner_url: store.banner_url,
         store_name: storeName,
         store_image_url: storeImage,
+        is_manually_verified: Boolean(store.is_manually_verified),
+        created_at: store.created_at || p?.created_at || null,
         images: storeImage ? [storeImage] : [],
         rating: store.rating,
         reviewsCount,

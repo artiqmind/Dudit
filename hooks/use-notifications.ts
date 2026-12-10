@@ -7,7 +7,6 @@ import {
   getUnreadNotificationCountAction,
   getUserStoreAccessAction,
   markAllNotificationsReadAction,
-  markNotificationsReadAction,
   deleteAllNotificationsAction,
 } from "@/app/actions/notifications"
 import type {
@@ -18,8 +17,13 @@ import type {
 import { useSupabase } from "@/providers/supabase-provider"
 import { useStoreOrNull } from "@/lib/store-context"
 
-const READ_DELAY_MS = 2000
-const READ_INTERVAL_MS = 10000
+interface NotificationUnreadState {
+  count: number
+  allRead: boolean
+  lastReadAt: string | null
+}
+
+const EMPTY_UNREAD_STATE: NotificationUnreadState = { count: 0, allRead: true, lastReadAt: null }
 
 function groupNotificationsByDate(items: NotificationRecord[]) {
   const groups: { label: string; items: NotificationRecord[] }[] = []
@@ -59,8 +63,7 @@ export function useNotifications() {
   const queryClient = useQueryClient()
   const store = useStoreOrNull()
   const [panelOpen, setPanelOpen] = useState(false)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const visibleTimestampsRef = useRef<Map<string, number>>(new Map())
+  const autoMarkedRef = useRef(false)
   const unreadQueryKey = useMemo(
     () => ["notifications", "unread-count", user?.id] as const,
     [user?.id],
@@ -72,12 +75,16 @@ export function useNotifications() {
 
   const unreadQuery = useQuery({
     queryKey: unreadQueryKey,
-    queryFn: async () => {
+    queryFn: async (): Promise<NotificationUnreadState> => {
       const result = await getUnreadNotificationCountAction()
-      return result.count ?? 0
+      return {
+        count: "count" in result ? result.count ?? 0 : 0,
+        allRead: "allRead" in result ? Boolean(result.allRead) : true,
+        lastReadAt: "lastReadAt" in result ? result.lastReadAt ?? null : null,
+      }
     },
     enabled: Boolean(user?.id),
-    staleTime: 2 * 60_000,
+    staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
     refetchInterval: 5 * 60_000,
@@ -99,44 +106,34 @@ export function useNotifications() {
     staleTime: 60_000,
   })
 
-  const updateReadCache = useCallback(
-    (ids: string[] | null, updatedCount?: number) => {
-      const readAt = new Date().toISOString()
-      const idSet = ids ? new Set(ids) : null
-
-      queryClient.setQueryData<number>(unreadQueryKey, (current) => {
-        if (!idSet) return 0
-        return Math.max(0, (current ?? 0) - (updatedCount ?? idSet.size))
-      })
-
-      queryClient.setQueryData<
-        InfiniteData<NotificationsPageResult, NotificationPageCursor | null> | undefined
-      >(listQueryKey, (current) => {
-        if (!current) return current
-
-        return {
-          ...current,
-          pages: current.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item) => {
-              if (idSet && !idSet.has(item.id)) return item
-              return {
-                ...item,
-                is_read: true,
-                read_at: item.read_at ?? readAt,
-              }
-            }),
-          })),
-        }
-      })
-    },
-    [listQueryKey, queryClient, unreadQueryKey],
-  )
-
   const allItems = useMemo(
     () => listQuery.data?.pages.flatMap((p) => p.items) ?? [],
     [listQuery.data],
   )
+
+  // Marcar como lido é "tudo de uma vez" (um único last_read_at no banco).
+  // Isso evita depender de `is_read` item a item e cobre a corrida entre a
+  // listagem e o mark-all: tudo criado até o corte já aparece como lido.
+  const readCutoffAt = useMemo(() => {
+    const lastReadAt = unreadQuery.data?.lastReadAt
+    if (!lastReadAt) return null
+    const parsed = Date.parse(lastReadAt)
+    return Number.isNaN(parsed) ? null : parsed
+  }, [unreadQuery.data?.lastReadAt])
+
+  const readableItems = useMemo(() => {
+    if (readCutoffAt === null) return allItems
+    return allItems.map((item) => {
+      if (item.is_read) return item
+      const createdAt = Date.parse(item.created_at)
+      if (Number.isNaN(createdAt) || createdAt > readCutoffAt) return item
+      return {
+        ...item,
+        is_read: true,
+        read_at: item.read_at ?? new Date(readCutoffAt).toISOString(),
+      }
+    })
+  }, [allItems, readCutoffAt])
 
   const activePartnerId = store?.selectedStore?.partner_id ?? null
 
@@ -187,7 +184,7 @@ export function useNotifications() {
     const total = new Map<string, number>()
     const unread = new Map<string, number>()
 
-    for (const n of allItems) {
+    for (const n of readableItems) {
       if (n.type === "cart_abandoned") continue
       const d = (n.data as Record<string, unknown> | null) || {}
       const storeId = (d.store_id as string | undefined) || (d.storeId as string | undefined)
@@ -210,7 +207,7 @@ export function useNotifications() {
       count: total.get(storeId) ?? 0,
       unread: unread.get(storeId) ?? 0,
     })).filter((o) => o.count > 0)
-  }, [allItems, accessByStore, partnerToStoreId])
+  }, [readableItems, accessByStore, partnerToStoreId])
 
   const [erpFilter, setErpFilter] = useState<string>("all")
 
@@ -233,11 +230,11 @@ export function useNotifications() {
 
   const filteredItems = useMemo(() => {
     if (!validErpFilter || erpFilter === "all") {
-      return allItems
+      return readableItems
     }
     const info = accessByStore.get(erpFilter)
-    if (!info) return allItems
-    return allItems.filter((n) => {
+    if (!info) return readableItems
+    return readableItems.filter((n) => {
       if (n.type === "cart_abandoned") return false
       const d = (n.data as Record<string, unknown> | null) || {}
       const storeId = (d.store_id as string | undefined) || (d.storeId as string | undefined)
@@ -245,86 +242,38 @@ export function useNotifications() {
       const pid = (d.partner_id as string | undefined) || (d.partnerId as string | undefined)
       return pid === info.partnerId
     })
-  }, [allItems, erpFilter, accessByStore, validErpFilter])
+  }, [readableItems, erpFilter, accessByStore, validErpFilter])
 
   const grouped = useMemo(() => groupNotificationsByDate(filteredItems), [filteredItems])
 
-  const unreadMapRef = useRef<Set<string>>(new Set())
-  useEffect(() => {
-    unreadMapRef.current = new Set(
-      filteredItems.filter((n) => !n.is_read).map((n) => n.id),
-    )
-  }, [filteredItems])
-
-  const registerVisible = useCallback((id: string, visible: boolean) => {
-    if (visible) {
-      if (!visibleTimestampsRef.current.has(id)) {
-        visibleTimestampsRef.current.set(id, Date.now())
-      }
-    } else {
-      visibleTimestampsRef.current.delete(id)
-    }
-  }, [])
-
-  const markAsRead = useCallback(async (ids: string[]) => {
-    if (ids.length === 0) return
-    try {
-      const result = await markNotificationsReadAction(ids)
-      if ("success" in result && result.success) {
-        updateReadCache(ids, result.updated)
-      }
-    } catch (e) {
-      console.error("[notifications] markAsRead error:", e)
-    }
-  }, [updateReadCache])
-
-  useEffect(() => {
-    if (!panelOpen) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-        intervalRef.current = null
-      }
-      visibleTimestampsRef.current.clear()
-      return
-    }
-
-    intervalRef.current = setInterval(() => {
-      const now = Date.now()
-      const toMark: string[] = []
-
-      visibleTimestampsRef.current.forEach((timestamp, id) => {
-        if (unreadMapRef.current.has(id) && now - timestamp >= READ_DELAY_MS) {
-          toMark.push(id)
-        }
-      })
-
-      for (const id of toMark) {
-        visibleTimestampsRef.current.delete(id)
-      }
-
-      if (toMark.length > 0) {
-        markAsRead(toMark)
-      }
-    }, READ_INTERVAL_MS)
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-        intervalRef.current = null
-      }
-    }
-  }, [panelOpen, markAsRead])
-
   const markAllAsRead = useCallback(async () => {
+    // Otimista: o badge zera e os itens viram "lidos" na hora.
+    queryClient.setQueryData<NotificationUnreadState>(unreadQueryKey, {
+      count: 0,
+      allRead: true,
+      lastReadAt: new Date().toISOString(),
+    })
+
     try {
-      const result = await markAllNotificationsReadAction()
-      if ("success" in result && result.success) {
-        updateReadCache(null, result.updated)
-      }
+      await markAllNotificationsReadAction()
     } catch (e) {
       console.error("[notifications] markAllAsRead error:", e)
+      queryClient.invalidateQueries({ queryKey: unreadQueryKey })
     }
-  }, [updateReadCache])
+  }, [queryClient, unreadQueryKey])
+
+  // Abriu a central de notificações? Tudo é marcado como lido de uma vez.
+  useEffect(() => {
+    if (!panelOpen) {
+      autoMarkedRef.current = false
+      return
+    }
+    if (autoMarkedRef.current) return
+    if ((unreadQuery.data?.count ?? 0) <= 0) return
+
+    autoMarkedRef.current = true
+    void markAllAsRead()
+  }, [panelOpen, unreadQuery.data?.count, markAllAsRead])
 
   const deleteAll = useCallback(async (): Promise<{ success: boolean; deleted: number }> => {
     try {
@@ -334,7 +283,7 @@ export function useNotifications() {
           pages: [],
           pageParams: [],
         })
-        queryClient.setQueryData(unreadQueryKey, 0)
+        queryClient.setQueryData<NotificationUnreadState>(unreadQueryKey, EMPTY_UNREAD_STATE)
         return { success: true, deleted: result.deleted ?? 0 }
       }
       return { success: false, deleted: 0 }
@@ -348,21 +297,20 @@ export function useNotifications() {
     user,
     panelOpen,
     setPanelOpen,
-     unreadCount: unreadQuery.data ?? 0,
-     grouped,
-     allItems,
-     erpOptions,
-     erpFilter,
-     setErpFilter,
-     activePartnerId,
-     isLoading: listQuery.isLoading,
+    unreadCount: unreadQuery.data?.count ?? 0,
+    grouped,
+    allItems: readableItems,
+    erpOptions,
+    erpFilter,
+    setErpFilter,
+    activePartnerId,
+    isLoading: listQuery.isLoading,
     isFetchingMore: listQuery.isFetchingNextPage,
     hasMore: listQuery.hasNextPage ?? false,
     fetchMore: () => listQuery.fetchNextPage(),
-     registerVisible,
-     markAllAsRead,
-     deleteAll,
-   }
- }
+    markAllAsRead,
+    deleteAll,
+  }
+}
 
 export type NotificationsController = ReturnType<typeof useNotifications>

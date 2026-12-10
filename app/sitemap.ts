@@ -92,6 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: "https://dudit.com.br/ferramentas", lastModified: now, changeFrequency: "daily", priority: 0.9 },
         { url: "https://dudit.com.br/ajuda", lastModified: now, changeFrequency: "daily", priority: 0.9 },
         { url: "https://dudit.com.br/blog", lastModified: now, changeFrequency: "daily", priority: 0.9 },
+        { url: "https://dudit.com.br/institucional/comprar", lastModified: now, changeFrequency: "weekly", priority: 0.85 },
         { url: "https://dudit.com.br/institucional/vender", lastModified: now, changeFrequency: "weekly", priority: 0.85 },
         { url: "https://dudit.com.br/institucional/sistema", lastModified: now, changeFrequency: "weekly", priority: 0.85 },
         { url: "https://dudit.com.br/institucional/sobre", lastModified: now, changeFrequency: "weekly", priority: 0.5 },

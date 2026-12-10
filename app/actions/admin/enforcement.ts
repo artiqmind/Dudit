@@ -1375,6 +1375,7 @@ export async function unbanUser(
                 entityId: targetUserId,
                 data: {
                     audience: "customer",
+                    event: "account_reactivated",
                     url: "/",
                 },
                 idempotencyKey: `user_unbanned:${targetUserId}:${Date.now()}`,

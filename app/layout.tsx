@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth/server-user"
 import { TransitionProvider } from "@/providers/transition-provider"
 import { NotificationProvider } from "@/hooks/use-notification"
 import { PreventSamePageNavigation } from "@/components/PreventSamePageNavigation"
+import { NavigationProgressBar } from "@/components/NavigationProgressBar"
 import { PWAUpdatePrompt } from "@/components/pwa/PWAUpdatePrompt"
 import { LegalConsentBanner } from "@/components/legal/LegalConsentBanner"
 import { TimezoneProvider } from "@/lib/date"
@@ -194,6 +195,7 @@ export default async function RootLayout({
                             <AuthHashErrorHandler />
                             <QueryProvider>
                                 <GlobalAnnouncementBanner initialAnnouncement={initialAnnouncement} />
+                                <NavigationProgressBar />
                                 <PreventSamePageNavigation />
                                 <NotificationProvider>
                                     <RouteAwareGlobalFeatures>

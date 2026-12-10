@@ -83,6 +83,7 @@ Você escolhe como usar. A Dudit funciona tanto como marketplace para anunciar p
 
 ## Recursos e Links Oficiais
 - **Página Inicial**: https://dudit.com.br
+- **Comprar e Agendar na Dudit (Para quem compra)**: https://dudit.com.br/institucional/comprar
 - **Anunciar na Dudit (Marketplace)**: https://dudit.com.br/institucional/vender
 - **Sistema de Gestão (Lojas e Serviços)**: https://dudit.com.br/institucional/sistema
 - **Planos e Preços**: https://dudit.com.br/institucional/planos

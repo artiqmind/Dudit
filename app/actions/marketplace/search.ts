@@ -73,9 +73,6 @@ async function decorateExploreItems(
     const { applyMarketplaceBadges } = await import("@/lib/marketplace/badges")
     const decorated = applyMarketplaceBadges(cloned, {
         userId,
-        maxHighlights: 4,
-        maxHighlightRatio: 0.05,
-        onePerStore: true,
     })
 
     if (options.includePromotions) {
@@ -654,10 +651,14 @@ export const searchMarketplaceDirectFull = cache(async (
         void sessionCoordsPromise.catch(() => null)
     }
 
-    // Fase 3 (Zero-result fallback): se a busca limpa não encontrou nada, consulta IA + cache e tenta 1x com o termo sugerido
+    // Fase 3 (Zero-result fallback): só consulta IA quando a busca parece uma frase
+    // em linguagem natural (>= 3 palavras). Buscas curtas de 1-2 palavras que não têm
+    // resultado na cidade não devem pagar +1.8s de LLM + retry no Postgres.
+    const queryWordCount = effectiveQuery.trim().split(/\s+/).filter(Boolean).length
     if (
         hasTextQuery &&
         isFirstPage &&
+        queryWordCount >= 3 &&
         searchIntent &&
         searchIntent.source === "rules" &&
         !distantOnly &&
@@ -738,7 +739,25 @@ export const searchMarketplaceDirectFull = cache(async (
 
     if (shouldFetchDistant && distantRes.results && distantRes.results.length > 0) {
         const localIds = new Set(localResults.map((r: any) => `${r.itemType}:${r.id}`))
-        const distantFiltered = distantRes.results.filter((r: any) => !localIds.has(`${r.itemType}:${r.id}`))
+        const distantFiltered = distantRes.results.filter((r: any) => {
+            if (localIds.has(`${r.itemType}:${r.id}`)) return false
+            // Em `distantOnly: true`, `localResults` é vazio — excluímos explicitamente
+            // itens da própria cidade buscada para não repetir resultados locais nem
+            // desperdiçar slots dos anéis regional/nacional.
+            if (distantOnly && isCity && localScopeCity?.city) {
+                if (
+                    isItemWithinSearchScope(r, {
+                        city: localScopeCity.city,
+                        state: scopedStateUF,
+                        center: null,
+                        radius: null,
+                    })
+                ) {
+                    return false
+                }
+            }
+            return true
+        })
 
         const enrichedDistant = enrichMarketplaceDistance(distantFiltered, finalCoords)
 

@@ -12,13 +12,13 @@ import {
 import type { NotificationPageCursor } from "@/lib/notifications/types"
 import {
   fetchNotificationsPage,
-  getUnreadCountForUser,
+  getNotificationUnreadStateForUser,
   markAllNotificationsReadForUser,
-  markNotificationsReadForUser,
   registerPushSubscription,
   unregisterPushSubscription,
   deleteAllNotificationsForUser,
 } from "@/lib/services/notification.service"
+import { buildNotificationDetail } from "@/lib/services/notification-detail.service"
 
 export async function getNotificationsAction(params?: {
   cursor?: NotificationPageCursor | null
@@ -37,10 +37,15 @@ export async function getNotificationsAction(params?: {
 export async function getUnreadNotificationCountAction() {
   await traceServerAction("notifications.getUnreadCount")
   const user = await requireUser()
-  if (!user) return { error: "Não autenticado" as const, count: 0 }
+  if (!user) return { error: "Não autenticado" as const, count: 0, allRead: true, lastReadAt: null }
 
-  const count = await getUnreadCountForUser(user.id)
-  return { success: true as const, count }
+  const state = await getNotificationUnreadStateForUser(user.id)
+  return {
+    success: true as const,
+    count: state.count,
+    allRead: state.allRead,
+    lastReadAt: state.lastReadAt,
+  }
 }
 
 export async function markAllNotificationsReadAction() {
@@ -51,17 +56,21 @@ export async function markAllNotificationsReadAction() {
   return { success: true as const, updated }
 }
 
-export async function markNotificationsReadAction(notificationIds: string[]) {
+export async function getNotificationDetailAction(notificationId: string) {
+  await traceServerAction("notifications.getDetail")
   const user = await requireUser()
   if (!user) return { error: "Não autenticado" as const }
 
-  if (!Array.isArray(notificationIds) || notificationIds.length === 0) {
-    return { success: true as const, updated: 0 }
+  if (typeof notificationId !== "string" || notificationId.length === 0) {
+    return { error: "Notificação inválida" as const }
   }
 
-  const uniqueIds = [...new Set(notificationIds.filter((id) => typeof id === "string" && id.length > 0))]
-  const updated = await markNotificationsReadForUser(user.id, uniqueIds.slice(0, 100))
-  return { success: true as const, updated }
+  await requireRateLimit(RateLimitCategory.API_GENERAL)
+
+  const detail = await buildNotificationDetail({ userId: user.id, notificationId })
+  if (!detail) return { error: "Detalhes indisponíveis" as const }
+
+  return { success: true as const, detail }
 }
 
 export async function registerPushSubscriptionAction(params: {

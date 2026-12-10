@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from 'next'
 import { ProductDetailsPageClient } from "@/components/marketplace/ProductDetailsPage"
@@ -20,9 +21,13 @@ import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
 export const dynamic = 'force-dynamic'
 export const dynamicParams = true
 
+// Deduplica entre generateMetadata() e ProductDetailsPage() na mesma requisição RSC.
+const getProductCached = cache((id: string) => getMarketplaceProduct(id))
+const getVariantsCached = cache((productId: string) => getProductVariants(productId))
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; cidadeUf: string; id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const product = await getMarketplaceProduct(id)
+  const product = await getProductCached(id)
 
   if (!product) {
     return {
@@ -37,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const city = address?.city || product.store_city || storeObj?.city || "Brasil"
 
   const productUrl = `https://dudit.com.br${getProductUrl(product)}`
-  const variants = await getProductVariants(product.id)
+  const variants = await getVariantsCached(product.id)
   const minPrice = variants && variants.length > 0
     ? Math.min(...variants.map((v: any) => v.price))
     : product.price
@@ -68,7 +73,7 @@ export default async function ProductDetailsPage({
     })
     .catch(() => ({ user: null, sessionData: null }))
 
-  const product = await getMarketplaceProduct(id)
+  const product = await getProductCached(id)
 
   if (!product) {
     notFound()
@@ -90,15 +95,22 @@ export default async function ProductDetailsPage({
   }
   // ------------------------------------------
 
-  // 2. Fetch variants + reviews + sold count + capabilities + user session in parallel
-  const [userSession, variants, reviews, soldCount, capabilities] = await Promise.all([
+  // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads in parallel
+  const [userSession, variants, reviews, soldCount, capabilities, detailAds] = await Promise.all([
     userSessionPromise,
-    getProductVariants(product.id),
+    getVariantsCached(product.id),
     getProductReviews(product.id, storeId),
     getProductSoldCount(product.id),
     product.partner_id
       ? resolveMarketplaceCapabilities(product.partner_id, { storeId: product.store_id || null })
       : Promise.resolve(null),
+    getSponsoredAdsForSlot("detail", {
+      lat: null,
+      lng: null,
+      citySlug: currentCidadeUf,
+      city: null,
+      state: currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
+    }).catch(() => []),
   ])
 
   const user = userSession.user
@@ -114,13 +126,6 @@ export default async function ProductDetailsPage({
   } : null
   const cartCount = sessionData?.cartCount || 0
 
-  const detailAds = await getSponsoredAdsForSlot("detail", {
-    lat: userProfile?.latitude ?? null,
-    lng: userProfile?.longitude ?? null,
-    citySlug: currentCidadeUf,
-    city: userProfile?.city ?? null,
-    state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
-  })
   const detailAd = detailAds[0] ?? null
 
   // Lógica de Preço Mínimo para Variante

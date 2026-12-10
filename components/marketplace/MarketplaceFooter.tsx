@@ -82,7 +82,7 @@ const Footer: React.FC<FooterProps> = ({ setView, showOnMobile = false }) => {
                             <ul className="space-y-3">
                                 <li><Link href="/explorar" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Explorar produtos e cidades</Link></li>
                                 <li><Link href="/explorar/brasil" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Comprar no Brasil inteiro</Link></li>
-                                <li><Link href="/ajuda/marketplace" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Como comprar</Link></li>
+                                <li><Link href="/institucional/comprar" prefetch={false} className="text-sm text-gray-400 hover:text-brand-green transition-colors">Por que comprar na Dudit</Link></li>
                             </ul>
                         </div>
 

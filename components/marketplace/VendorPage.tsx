@@ -28,6 +28,8 @@ import { getAddressesAction } from "@/app/actions/shared/addresses"
 import { DUDIT_ACTIVE_ADDRESS_STORAGE_KEY, notifyAddressUpdated, useAddressSync } from "@/lib/utils/address-sync"
 import { ItemCard, HorizontalCarousel } from "./shared-components"
 import { getStoreUrl, getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-generator"
+import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
+import { resolveStoreVerificationStatus } from "@/lib/marketplace/seller-level"
 import { ExplorarMobileControls } from "./ExplorarMobileControls"
 import { ExplorarFiltersBottomSheet } from "./ExplorarFiltersBottomSheet"
 import { ExplorarSortBottomSheet } from "./ExplorarSortBottomSheet"
@@ -2525,7 +2527,18 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                 <div className="max-w-[1400px] mx-auto h-[76px] flex items-center gap-4">
                     <UserProfileImage fullName={partner.storeName} imageUrl={partnerProfileImageUrl?.includes("Placeholder.png") ? null : partnerProfileImageUrl} className="w-12 h-12 shrink-0" />
                     <div className="min-w-0">
-                        <h2 className="text-[17px] font-bold text-brand-dark dark:text-dark-heading truncate">{partner.storeName}</h2>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <h2 className="text-[17px] font-bold text-brand-dark dark:text-dark-heading truncate">{partner.storeName}</h2>
+                            <StoreVerificationIcon
+                                status={resolveStoreVerificationStatus({
+                                    isVerified: Boolean(partner.is_verified),
+                                    isManuallyVerified: Boolean(partner.is_manually_verified),
+                                    mpHolderVerified: Boolean(partner.mp_holder_verified),
+                                    createdAt: partner.created_at || null,
+                                })}
+                                size="sm"
+                            />
+                        </div>
                         <div className="flex items-center gap-2 text-[12px] text-brand-inactive-text dark:text-dark-body">
                             <span>{partner.city}, {partner.state}</span>
                             {partner.distance_km_formatted && <span>{partner.distance_km_formatted}</span>}
@@ -2556,6 +2569,15 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2 mb-1">
                                     <h1 className="text-[24px] font-semibold text-brand-dark dark:text-dark-heading leading-tight truncate">{partner.storeName}</h1>
+                                    <StoreVerificationIcon
+                                        status={resolveStoreVerificationStatus({
+                                            isVerified: Boolean(partner.is_verified),
+                                            isManuallyVerified: Boolean(partner.is_manually_verified),
+                                            mpHolderVerified: Boolean(partner.mp_holder_verified),
+                                            createdAt: partner.created_at || null,
+                                        })}
+                                        size="md"
+                                    />
                                     <button onClick={() => setShowShareModal(true)} className="flex w-[26px] h-[26px] rounded-full border border-brand-border items-center justify-center text-brand-inactive-text dark:text-dark-body hover:text-brand-green hover:border-brand-green transition-colors">
                                         <ShareIcon size={14} />
                                     </button>
@@ -2567,7 +2589,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
 
                         <div className="w-[360px] shrink-0">
                             <Input variant="full-rounded" value={categoryView ? categorySearchValue : searchValue} onChange={e => categoryView ? setCategorySearchValue(e.target.value) : setSearchValue(e.target.value)} placeholder={categoryView && categoryName ? `Buscar em ${categoryName}` : `Buscar em ${partner.storeName}`} prefix={<Search size={17} />} />
-                            {hasStatusLine && (
+                            {hasStatusLine && !categoryView && (
                                 <div className="mt-1.5 flex justify-end">
                                     <StoreStatusLine openStatus={openStatus} delivery={deliveryNode} className="justify-end" />
                                 </div>
@@ -2582,6 +2604,15 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                                     <h1 className="text-[16px] font-semibold text-brand-dark dark:text-dark-heading leading-tight truncate">{partner.storeName}</h1>
+                                    <StoreVerificationIcon
+                                        status={resolveStoreVerificationStatus({
+                                            isVerified: Boolean(partner.is_verified),
+                                            isManuallyVerified: Boolean(partner.is_manually_verified),
+                                            mpHolderVerified: Boolean(partner.mp_holder_verified),
+                                            createdAt: partner.created_at || null,
+                                        })}
+                                        size="sm"
+                                    />
                                     <RatingInline rating={displayRating} reviewsCount={displayReviewsCount} short />
                                 </div>
                                 <p className="text-[12px] text-brand-inactive-text dark:text-dark-body font-normal leading-tight">{partner.city}, {partner.state}</p>
@@ -2612,8 +2643,9 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                 </div>
             )}
 
-            {/* Tablet / Mobile (lg:hidden): Card de Horário, Entrega e Cálculo de Tempo Estimado no estilo da imagem */}
-            <div className="lg:hidden px-4 md:px-6 mb-4">
+            {/* Tablet / Mobile (lg:hidden): Card de Horário, Entrega e Cálculo de Tempo Estimado no estilo da imagem.
+                Não deve aparecer dentro de uma categoria/visão "Ver tudo". */}
+            <div className={`lg:hidden px-4 md:px-6 mb-4 ${categoryView ? "hidden" : ""}`}>
                 {/* 3-Column Pill Card */}
                 <div className="border border-brand-border dark:border-dark-border rounded-lg p-3">
                     <div className="grid grid-cols-3 divide-x divide-brand-border dark:divide-dark-border">

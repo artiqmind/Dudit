@@ -16,13 +16,17 @@ import { resolveAndDeliverNotification } from "./notification-resolver.service"
 import { resolveNotificationOrigin } from "./notification-origin.service"
 
 const PAGE_SIZE = 30
-const UNREAD_COUNT_TTL_MS = 20_000
-const UNREAD_COUNT_MAX = 1000
-const unreadCountCache = new Map<string, { value: number; expiresAt: number }>()
-const unreadCountInFlight = new Map<string, Promise<number>>()
 
-export function invalidateUnreadCountCache(userId: string): void {
-  unreadCountCache.delete(userId)
+export interface NotificationUnreadState {
+  count: number
+  allRead: boolean
+  lastReadAt: string | null
+}
+
+const EMPTY_UNREAD_STATE: NotificationUnreadState = {
+  count: 0,
+  allRead: true,
+  lastReadAt: null,
 }
 
 export async function createNotification(
@@ -149,7 +153,6 @@ export async function createNotification(
   }
 
   const notification = data as NotificationRecord
-  invalidateUnreadCountCache(input.userId)
 
   await admin.from("notification_delivery_log").insert({
     notification_id: notification.id,
@@ -447,103 +450,94 @@ export async function fetchNotificationsPage(params: {
   }
 }
 
-export async function getUnreadCountForUser(userId: string): Promise<number> {
-  const useCache = process.env.VITEST !== "true"
-  if (useCache) {
-    const now = Date.now()
-    const cached = unreadCountCache.get(userId)
-    if (cached && now < cached.expiresAt) return cached.value
-    const inflight = unreadCountInFlight.get(userId)
-    if (inflight) return inflight
-  }
+/**
+ * Estado de não-lidas do usuário.
+ *
+ * Lê uma única linha de `notification_user_state` (mantida por triggers no
+ * banco), em vez de contar as notificações. `lastReadAt` permite ao cliente
+ * decidir se um item é novo sem depender de `is_read` linha a linha.
+ */
+export async function getNotificationUnreadStateForUser(
+  userId: string,
+): Promise<NotificationUnreadState> {
+  const admin = getAdminClient()
 
-  const promise = (async (): Promise<number> => {
-    const admin = getAdminClient()
-    const { count, error } = await admin
+  const { data, error } = await admin
+    .from("notification_user_state")
+    .select("unread_count, all_read, last_read_at")
+    .eq("user_id", userId)
+    .maybeSingle()
+
+  if (error) {
+    // Fallback para instalações sem a migration de estado.
+    const { count, error: countError } = await admin
       .from("notifications")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("is_read", false)
 
-    if (error) {
-      console.error("[notifications] unread count error", error.message)
-      return 0
+    if (countError) {
+      console.error("[notifications] unread state error", error.message)
+      return EMPTY_UNREAD_STATE
     }
-    const result = count ?? 0
-    if (useCache) {
-      if (unreadCountCache.size >= UNREAD_COUNT_MAX) {
-        unreadCountCache.clear()
-      }
-      unreadCountCache.set(userId, { value: result, expiresAt: Date.now() + UNREAD_COUNT_TTL_MS })
-    }
-    return result
-  })()
 
-  if (useCache) {
-    unreadCountInFlight.set(userId, promise)
-    try {
-      return await promise
-    } finally {
-      unreadCountInFlight.delete(userId)
-    }
+    const fallbackCount = count ?? 0
+    return { count: fallbackCount, allRead: fallbackCount === 0, lastReadAt: null }
   }
-  return promise
+
+  if (!data) return EMPTY_UNREAD_STATE
+
+  return {
+    count: Math.max(0, Number(data.unread_count) || 0),
+    allRead: Boolean(data.all_read),
+    lastReadAt: (data.last_read_at as string | null) ?? null,
+  }
 }
 
-export async function markNotificationsReadForUser(
-  userId: string,
-  notificationIds: string[],
-): Promise<number> {
-  if (notificationIds.length === 0) return 0
-
-  const admin = getAdminClient()
-  const { data, error } = await admin
-    .from("notifications")
-    .update({ is_read: true, read_at: new Date().toISOString() })
-    .eq("user_id", userId)
-    .in("id", notificationIds)
-    .eq("is_read", false)
-    .select("id")
-
-  if (error) {
-    console.error("[notifications] mark read error", error.message)
-    return 0
-  }
-  invalidateUnreadCountCache(userId)
-  return data?.length ?? 0
+export async function getUnreadCountForUser(userId: string): Promise<number> {
+  const state = await getNotificationUnreadStateForUser(userId)
+  return state.count
 }
 
 export async function deleteAllNotificationsForUser(userId: string): Promise<number> {
   const admin = getAdminClient()
-  const { data, error } = await admin
+
+  const { data, error } = await admin.rpc("delete_all_notifications", { p_user_id: userId })
+  if (!error) return Number(data) || 0
+
+  // Fallback para instalações sem as funções de estado.
+  const { data: deleted, error: deleteError } = await admin
     .from("notifications")
     .delete()
     .eq("user_id", userId)
     .select("id")
 
-  if (error) {
-    console.error("[notifications] delete all error", error.message)
+  if (deleteError) {
+    console.error("[notifications] delete all error", deleteError.message)
     return 0
   }
-  invalidateUnreadCountCache(userId)
-  return data?.length ?? 0
+  return deleted?.length ?? 0
 }
 
 export async function markAllNotificationsReadForUser(userId: string): Promise<number> {
   const admin = getAdminClient()
-  const { data, error } = await admin
+
+  const { data, error } = await admin.rpc("mark_all_notifications_read", { p_user_id: userId })
+  if (!error) return Number(data) || 0
+
+  // Fallback para instalações sem as funções de estado.
+  const { data: updated, error: updateError } = await admin
     .from("notifications")
     .update({ is_read: true, read_at: new Date().toISOString() })
     .eq("user_id", userId)
     .eq("is_read", false)
     .select("id")
 
-  if (error) {
-    console.error("[notifications] mark all read error", error.message)
+  if (updateError) {
+    console.error("[notifications] mark all read error", updateError.message)
     return 0
   }
-  invalidateUnreadCountCache(userId)
-  return data?.length ?? 0
+  return updated?.length ?? 0
 }
 
 export async function registerPushSubscription(params: {
