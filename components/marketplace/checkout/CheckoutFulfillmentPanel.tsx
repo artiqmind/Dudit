@@ -476,10 +476,7 @@ export function CheckoutFulfillmentPanel({
                 Método de entrega
               </p>
               {carrierQuoteLoading && (
-                <div className="flex items-center gap-2 text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body">
-                  <Spinner size={16} />
-                  <span>Calculando opções de entrega...</span>
-                </div>
+                <Spinner />
               )}
               {carrierOptions.map((opt) => (
                 <ListItem

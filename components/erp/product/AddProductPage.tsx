@@ -184,6 +184,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
     const [storeFulfillmentCaps, setStoreFulfillmentCaps] = useState<StoreFulfillmentCapabilities>(
         DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
     )
+    const fulfillmentDefaultsAppliedRef = useRef(false)
     useEffect(() => {
         let cancelled = false
         if (!partnerId) return
@@ -235,7 +236,30 @@ const AddProductPage: FC<AddProductPageProps> = ({
     useEffect(() => {
         setProductData(quickAdjustedInitial)
         setOriginalProductData(quickAdjustedInitial)
+        fulfillmentDefaultsAppliedRef.current = false
     }, [quickAdjustedInitial])
+
+    // Em produtos físicos novos, pré-marca "shipping" (Envio nacional) automaticamente
+    // quando a loja já possui SuperFrete conectada, evitando que novos produtos fiquem
+    // sem cotação de transportadora por esquecimento.
+    useEffect(() => {
+        if (internalMode !== "add") return
+        if (fulfillmentDefaultsAppliedRef.current) return
+        if (!storeFulfillmentCaps.shipping) return
+        fulfillmentDefaultsAppliedRef.current = true
+        setProductData((prev: any) => {
+            if (!prev || prev.productType === "Digital") return prev
+            const cur: string[] = Array.isArray(prev.fulfillment_modes) ? prev.fulfillment_modes : ["delivery", "pickup"]
+            if (cur.includes("shipping")) return prev
+            return { ...prev, fulfillment_modes: [...cur, "shipping"] }
+        })
+        setOriginalProductData((prev: any) => {
+            if (!prev || prev.productType === "Digital") return prev
+            const cur: string[] = Array.isArray(prev.fulfillment_modes) ? prev.fulfillment_modes : ["delivery", "pickup"]
+            if (cur.includes("shipping")) return prev
+            return { ...prev, fulfillment_modes: [...cur, "shipping"] }
+        })
+    }, [internalMode, storeFulfillmentCaps.shipping])
 
     const lastNcmSearchRef = useRef<string>("")
     const csrfTokenCache = useRef<{ token: string; timestamp: number } | null>(null)

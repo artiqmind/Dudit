@@ -16,7 +16,7 @@ export interface UseR2UploadOptions {
   endpoint?: string
   allowedTypes?: string[]
   maxSize?: number
-  onSuccess?: (result: SignedUrlResponse & { fileName: string }) => void
+  onSuccess?: (result: SignedUrlResponse & { fileName: string; sha256?: string }) => void
   onError?: (error: Error) => void
 }
 
@@ -27,11 +27,27 @@ export interface UploadFileExtraMetadata {
 }
 
 export interface UseR2UploadReturn {
-  uploadFile: (file: File, extra?: UploadFileExtraMetadata) => Promise<SignedUrlResponse & { fileName: string }>
+  uploadFile: (file: File, extra?: UploadFileExtraMetadata) => Promise<SignedUrlResponse & { fileName: string; sha256?: string }>
   cancelUpload: () => void
   isLoading: boolean
   error: Error | null
   progress: number
+}
+
+async function computeFileSha256Hex(file: File): Promise<string | undefined> {
+  try {
+    if (typeof window === "undefined" || !window.crypto?.subtle) return undefined
+    const buffer = await file.arrayBuffer()
+    const digest = await window.crypto.subtle.digest("SHA-256", buffer)
+    const bytes = new Uint8Array(digest)
+    let hex = ""
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes[i].toString(16).padStart(2, "0")
+    }
+    return hex
+  } catch {
+    return undefined
+  }
 }
 
 export function useR2Upload(options?: UseR2UploadOptions): UseR2UploadReturn {
@@ -77,6 +93,7 @@ export function useR2Upload(options?: UseR2UploadOptions): UseR2UploadReturn {
       }
 
       const endpoint = options?.endpoint || "/api/r2/get-signed-url"
+      const sha256Promise = computeFileSha256Hex(file)
       let signedUrlResponse: Response
 
       if (endpoint.endsWith("get-signed-url")) {
@@ -120,11 +137,14 @@ export function useR2Upload(options?: UseR2UploadOptions): UseR2UploadReturn {
       // Upload via fetch (avoids CORS issues with presigned URLs vs XMLHttpRequest)
       setProgress(0)
 
-      const res = await fetch(signedUrlData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": signedUrlData.contentType || effectiveType },
-        body: file,
-      })
+      const [res, sha256] = await Promise.all([
+        fetch(signedUrlData.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": signedUrlData.contentType || effectiveType },
+          body: file,
+        }),
+        sha256Promise,
+      ])
 
       if (!res.ok) {
         const errorText = await res.text().catch(() => "")
@@ -136,6 +156,7 @@ export function useR2Upload(options?: UseR2UploadOptions): UseR2UploadReturn {
       const result = {
         ...signedUrlData,
         fileName: file.name,
+        ...(sha256 ? { sha256 } : {}),
       }
       options?.onSuccess?.(result)
       return result

@@ -18,7 +18,7 @@ import { getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-genera
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images";
 import { isOrderItemReviewable } from "@/lib/commerce/item-availability";
 import { formatCurrency, formatFullDate, formatQuantityWithUnit, formatUnitPriceWithUnit, isStoreDeleted } from "@/lib/utils";
-import { canonicalDeliveryStatus } from "@/lib/orders/status";
+import { canonicalDeliveryStatus, getOrderStageInfo, getOrderStageTextColorClass } from "@/lib/orders/status";
 import { pushUrl, replaceUrl } from "@/lib/navigation/history";
 
 const ORDERS_PER_PAGE = 10
@@ -55,7 +55,7 @@ const matchesOrderType = (order: any, type: OrderTypeFilter) => {
 const getStatusConfig = (status: string) => {
     switch (status) {
         case 'paid': return { label: 'Pago', color: 'text-brand-green', bg: 'bg-green-100', icon: CheckCircleIcon, border: 'border-green-200', dotBg: 'bg-green-500' };
-        case 'pending': return { label: 'Pendente', color: 'text-brand-orange', bg: 'bg-orange-100', icon: ClockIcon, border: 'border-orange-200', dotBg: 'bg-brand-orange' };
+        case 'pending': return { label: 'Aguardando pagamento', color: 'text-brand-orange', bg: 'bg-orange-100', icon: ClockIcon, border: 'border-orange-200', dotBg: 'bg-brand-orange' };
         case 'payment_failed': return { label: 'Pagamento Recusado', color: 'text-red-700', bg: 'bg-red-100', icon: XIcon, border: 'border-red-200', dotBg: 'bg-red-500' };
         case 'partially_paid': return { label: 'Parcialmente Pago', color: 'text-brand-green', bg: 'bg-green-100', icon: CheckCircleIcon, border: 'border-green-200', dotBg: 'bg-green-500' };
         case 'in_process': return { label: 'Em Processamento', color: 'text-brand-orange', bg: 'bg-orange-100', icon: ClockIcon, border: 'border-orange-200', dotBg: 'bg-brand-orange' };
@@ -408,7 +408,7 @@ export function MyOrdersListClient({
     return (
         <>
             <MarketplaceHeader simpleTitle={headerTitle} userProfile={userProfile} cartCount={cartCount} />
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
+            <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 <AnimatePresence mode="wait">
                     {activeOrderId && activeOrder ? (
                         <MyOrderDetailPage key="details" order={activeOrder} onBack={handleCloseDetails} />
@@ -492,7 +492,14 @@ export function MyOrdersListClient({
                                         {paginatedOrders.map((order: any) => {
                                             const carrierShipment = getOutboundCarrierShipment(order);
                                             const orderIsCarrier = Boolean(carrierShipment) || order?.delivery_breakdown?.source === "superfrete";
-                                            const baseStatusConfig = getStatusConfig(order.situation);
+                                            const stageInfo = getOrderStageInfo(order);
+                                            const baseStatusConfig = stageInfo
+                                                ? {
+                                                    ...getStatusConfig(order.situation),
+                                                    label: stageInfo.label,
+                                                    color: getOrderStageTextColorClass(stageInfo.tone),
+                                                }
+                                                : getStatusConfig(order.situation);
                                             const shipmentBadge = orderIsCarrier && carrierShipment && CARRIER_BADGE_SITUATIONS.includes(order.situation)
                                                 ? CARRIER_SHIPMENT_BADGES[carrierShipment.status]
                                                 : undefined;

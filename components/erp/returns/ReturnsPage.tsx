@@ -56,12 +56,10 @@ const COLUMNS = [
     { id: "actions", label: "Ações", align: "center" as const, width: "80px" },
 ]
 
-function mapLegacyCondition(condition: unknown) {
-    const raw = String(condition || "").toLowerCase()
-    if (raw === "lacrado") return "sealed"
-    if (raw === "danificado") return "damaged"
-    if (raw === "sealed" || raw === "opened" || raw === "damaged") return raw
-    return "opened"
+import { normalizeReturnCondition, normalizeReturnReason } from "@/lib/returns/types"
+
+function mapLegacyCondition(condition: unknown, isService?: boolean) {
+    return normalizeReturnCondition(String(condition || ""), isService)
 }
 
 function mapLegacyResolution(resolution: unknown) {
@@ -75,26 +73,7 @@ function mapLegacyResolution(resolution: unknown) {
 }
 
 function mapLegacyReason(reason: unknown) {
-    const raw = String(reason || "").toLowerCase()
-    if (raw === "defeito" || raw === "item com defeito") return "defective"
-    if (raw === "arrependimento" || raw === "mudou de ideia") return "changed_mind"
-    if (raw === "tamanho_incorreto") return "other"
-    if (raw === "item errado" || raw === "recebi item errado") return "wrong_item"
-    if (raw === "item danificado") return "damaged"
-    if (raw === "diferente da descricao" || raw === "diferente da descrição") return "different_from_description"
-    if (raw === "faltam partes") return "missing_parts"
-    if (raw === "chegou atrasado") return "arrived_late"
-    if ([
-        "wrong_item",
-        "defective",
-        "damaged",
-        "different_from_description",
-        "missing_parts",
-        "arrived_late",
-        "changed_mind",
-        "other",
-    ].includes(raw)) return raw
-    return "other"
+    return normalizeReturnReason(String(reason || ""))
 }
 
 export default function ReturnsPage({
@@ -257,7 +236,7 @@ export default function ReturnsPage({
                         order_item_id: item.orderItemId || item.id,
                         quantity: Number(item.quantity || 1),
                         reason: mapLegacyReason(item.reason),
-                        condition: mapLegacyCondition(item.condition),
+                        condition: mapLegacyCondition(item.condition, item.lineType === "service_booking"),
                         sku: item.sku || null,
                     })),
                     evidence: data.evidence || [],
@@ -619,6 +598,13 @@ export default function ReturnsPage({
                             mode={entityState.action as any}
                             returnRequest={activeReturnRequest}
                             onBack={closeEntity}
+                            onEdit={
+                                canManage &&
+                                activeReturnRequest &&
+                                !["RESOLVED", "REJECTED", "EXPIRED"].includes(activeReturnRequest.status)
+                                    ? () => openEntity("edit", activeReturnRequest.id)
+                                    : undefined
+                            }
                             onSave={handleSaveReturn}
                             isSaving={isSaving}
                         />

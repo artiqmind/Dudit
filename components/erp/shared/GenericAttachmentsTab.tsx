@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef, useMemo } from "react"
 import { Button, Spinner, DefaultModal, IconPlaceholder, AlertModal, FormSection, ListItem } from "@/components/reusable"
+import { MediaLightbox, type MediaLightboxItem } from "@/components/reusable/MediaLightbox"
 import { UploadIcon, TrashIcon, FileIcon, XIcon, VideoIcon } from "@/lib/icons"
 import { useToast } from "@/hooks/use-toast"
 import { usePermissions } from "@/lib/permission-context"
@@ -88,6 +89,7 @@ interface GenericAttachmentsTabProps {
     stagedVideos?: StagedVideoFile[]
     onStagedVideosChange?: (videos: StagedVideoFile[]) => void
     onMutation?: () => void
+    refreshKey?: number
 }
 
 interface PendingFile {
@@ -178,7 +180,8 @@ export function GenericAttachmentsTab({
     onStagedImagesChange,
     stagedVideos: externalStagedVideos,
     onStagedVideosChange,
-    onMutation
+    onMutation,
+    refreshKey = 0,
 }: GenericAttachmentsTabProps) {
     const isNewMode = isNewProp ?? (!entityId || entityId.startsWith("draft-"))
     const allowVideos = allowVideosProp ?? (entityType === "return")
@@ -237,6 +240,8 @@ export function GenericAttachmentsTab({
 
     const [deleteModalOpen, setDeleteModalOpen] = useState(false)
     const [deletingId, setDeletingId] = useState<string | null>(null)
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxIndex, setLightboxIndex] = useState(0)
 
     const actions = ACTIONS_MAP[entityType]
     const advancedEnabled = hasMinimumPlan(planSlug, "crescer")
@@ -304,7 +309,7 @@ export function GenericAttachmentsTab({
 
     useEffect(() => {
         loadAttachments()
-    }, [entityId, entityType, isNewMode])
+    }, [entityId, entityType, isNewMode, refreshKey])
 
     const handleDownloadDoc = async (fileKey: string) => {
         if (!entityId || isNewMode) return
@@ -525,6 +530,63 @@ export function GenericAttachmentsTab({
         ...currentStagedImages
     ]
 
+    const [stagedImagePreviewUrls, setStagedImagePreviewUrls] = useState<string[]>([])
+    useEffect(() => {
+        const urls = currentStagedImages.map((img) =>
+            img instanceof File ? URL.createObjectURL(img) : img
+        )
+        setStagedImagePreviewUrls(urls)
+        return () => {
+            urls.forEach((u, i) => {
+                if (currentStagedImages[i] instanceof File && u.startsWith("blob:")) {
+                    URL.revokeObjectURL(u)
+                }
+            })
+        }
+    }, [currentStagedImages])
+
+    const lightboxItems = useMemo<MediaLightboxItem[]>(() => {
+        const imageItems: MediaLightboxItem[] = [
+            ...dbImageAttachments.map((att, idx) => ({
+                type: "image" as const,
+                src: imageUrlMap[att.id] || getR2ImageUrl(att.file_key) || "",
+                alt: att.file_name || `Evidência ${idx + 1}`,
+            })),
+            ...stagedImagePreviewUrls.map((url, idx) => ({
+                type: "image" as const,
+                src: url.startsWith("blob:") || url.startsWith("data:") || url.startsWith("http")
+                    ? url
+                    : getR2ImageUrl(url) || "",
+                alt: `Imagem ${dbImageAttachments.length + idx + 1}`,
+            })),
+        ].filter((item) => Boolean(item.src))
+
+        const videoItems: MediaLightboxItem[] = [
+            ...dbVideoAttachments
+                .filter((att) => Boolean(videoUrlMap[att.id]))
+                .map((att, idx) => ({
+                    type: "video" as const,
+                    src: videoUrlMap[att.id],
+                    alt: att.file_name || `Vídeo ${idx + 1}`,
+                })),
+            ...currentStagedVideos
+                .filter((vid) => Boolean(vid.previewUrl))
+                .map((vid, idx) => ({
+                    type: "video" as const,
+                    src: vid.previewUrl,
+                    alt: vid.file.name || `Vídeo pendente ${idx + 1}`,
+                })),
+        ]
+
+        return [...imageItems, ...videoItems]
+    }, [dbImageAttachments, imageUrlMap, stagedImagePreviewUrls, dbVideoAttachments, videoUrlMap, currentStagedVideos])
+
+    const openMediaLightbox = (index: number) => {
+        if (lightboxItems.length === 0) return
+        setLightboxIndex(Math.max(0, Math.min(index, lightboxItems.length - 1)))
+        setLightboxOpen(true)
+    }
+
     const handleImageSectionUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!canEdit) return
         const files = e.target.files
@@ -644,6 +706,8 @@ export function GenericAttachmentsTab({
                                 onSetPrimaryImage={() => { }}
                                 isEditing={canEdit}
                                 isSaving={false}
+                                onImageClick={(index) => openMediaLightbox(index)}
+                                hideUploadWhenReadOnly={true}
                             />
                         </FormSection>
                     )}
@@ -687,13 +751,25 @@ export function GenericAttachmentsTab({
                                                 className="rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray/20 dark:bg-dark-border/20"
                                             >
                                                 {videoUrlMap[att.id] ? (
-                                                    <video
-                                                        src={videoUrlMap[att.id]}
-                                                        controls
-                                                        playsInline
-                                                        preload="metadata"
-                                                        className="w-full h-44 object-cover bg-black"
-                                                    />
+                                                    <div className="relative group">
+                                                        <video
+                                                            src={videoUrlMap[att.id]}
+                                                            controls
+                                                            playsInline
+                                                            preload="metadata"
+                                                            className="w-full h-44 object-cover bg-black"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const vidIdx = lightboxItems.findIndex((i) => i.type === "video" && i.src === videoUrlMap[att.id])
+                                                                if (vidIdx >= 0) openMediaLightbox(vidIdx)
+                                                            }}
+                                                            className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/70 hover:bg-black/90 text-white text-[11px] font-medium transition-opacity"
+                                                        >
+                                                            Ampliar
+                                                        </button>
+                                                    </div>
                                                 ) : (
                                                     <div className="w-full h-44 flex items-center justify-center bg-black/80 text-white/70 text-xs">
                                                         Carregando vídeo...
@@ -990,6 +1066,13 @@ export function GenericAttachmentsTab({
                     onCropComplete={handleCropComplete}
                 />
             )}
+            <MediaLightbox
+                items={lightboxItems}
+                activeIndex={lightboxIndex}
+                isOpen={lightboxOpen}
+                onClose={() => setLightboxOpen(false)}
+                onChangeIndex={setLightboxIndex}
+            />
         </div>
     )
 }

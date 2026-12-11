@@ -10,7 +10,7 @@ import { Button } from "@/components/reusable/Button"
 import { Input } from "@/components/reusable/Input"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
-import { Copy, Check, ExternalLink, ArrowRight } from "lucide-react"
+import { CopyIcon, CheckIcon, LinkIcon, ArrowRightIcon } from "@/lib/icons"
 
 export default function GeradorLinkWhatsAppPage() {
     const router = useRouter()
@@ -177,7 +177,7 @@ export default function GeradorLinkWhatsAppPage() {
                                                     disabled={digitos.length < 10}
                                                     className="flex-1 h-11"
                                                 >
-                                                    {copiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                                                    {copiado ? <CheckIcon className="w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
                                                     <span>{copiado ? "Link copiado" : "Copiar link"}</span>
                                                 </Button>
 
@@ -188,7 +188,7 @@ export default function GeradorLinkWhatsAppPage() {
                                                         className="bg-white/10 border-white/20 text-white hover:bg-white/20 hover:border-white/40"
                                                     >
                                                         <a href={linkGerado} target="_blank" rel="noopener noreferrer">
-                                                            <ExternalLink className="w-4 h-4" />
+                                                            <LinkIcon className="w-4 h-4" />
                                                             <span>Testar</span>
                                                         </a>
                                                     </Button>
@@ -209,7 +209,7 @@ export default function GeradorLinkWhatsAppPage() {
                                             <Button asChild size="lg" variant="outline" className="w-full">
                                                 <Link href="/auth/login?mode=partner">
                                                     <span>Criar catálogo online gratuito</span>
-                                                    <ArrowRight className="w-4 h-4" />
+                                                    <ArrowRightIcon className="w-4 h-4" />
                                                 </Link>
                                             </Button>
                                             <p className="text-center text-xs text-gray-400 dark:text-dark-body mt-3">

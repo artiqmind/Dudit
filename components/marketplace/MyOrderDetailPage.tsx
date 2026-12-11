@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
     ChevronRightIcon, CreditCardIcon, XIcon, CheckCircleIcon, ClockIcon, AlertCircleIcon, MoneyIcon,
-    WhatsappIcon, TruckIcon, ReturnIcon, RepeatIcon, MotorbikeIcon, MultiplePaymentsIcon,
+    WhatsappIcon, TruckIcon, ReturnIcon, MotorbikeIcon, MultiplePaymentsIcon,
     RouteIcon
 } from '@/lib/icons';
 import { motion } from 'framer-motion';
@@ -40,12 +40,7 @@ import { getActivePaymentBreakdownEntries } from '@/lib/orders/order-utils';
 import { ReportReturnModal } from '@/components/marketplace/ReportReturnModal';
 import { MarketplaceExchangeProductPicker, type MarketplaceSelectedExchangeItem } from '@/components/marketplace/MarketplaceExchangeProductPicker';
 import { BuyerReturnRequestTab } from '@/components/marketplace/BuyerReturnRequestTab';
-import { canReportReturnToDudit, getShippingPayerLabel } from '@/lib/returns/policy';
-import {
-    getReverseLogisticsMethodLabel,
-    getReverseLogisticsStatusLabel,
-    getReverseLogisticsCustomerDescription,
-} from '@/lib/returns/types';
+import { canReportReturnToDudit } from '@/lib/returns/policy';
 import { hasReceivedMpPayment, getOrderDepositSummary, shouldShowSinal, type OrderDepositSummary } from '@/lib/payments/order-financial-state';
 import {
     DeliveryStatusTimeline,
@@ -55,6 +50,7 @@ import {
     isCarrierDeliveryOrder,
     type DeliveryDriverInfo,
 } from "@/components/erp/shared/DeliveryTabContent"
+import { getOrderStageInfo, getOrderStageTextColorClass } from '@/lib/orders/status';
 import { UserProfileImage } from '@/lib/utils/UserProfileImage';
 
 interface MyOrderDetailPageProps {
@@ -62,55 +58,21 @@ interface MyOrderDetailPageProps {
     onBack: () => void;
 }
 
-type ReturnReasonCategory =
-    | "buyer_remorse"
-    | "size_fit"
-    | "wrong_item"
-    | "defective"
-    | "damaged"
-    | "not_as_described"
-    | "missing_parts"
-    | "arrived_late"
-    | "not_shipped"
-    | "not_delivered"
-    | "service_not_performed"
-    | "subscription_not_delivered"
-    | "other";
-
-const RETURN_REASON_OPTIONS = [
-    { value: "not_shipped", label: "Pedido não enviado no prazo" },
-    { value: "not_delivered", label: "Não recebi o pedido" },
-    { value: "service_not_performed", label: "Serviço não realizado" },
-    { value: "subscription_not_delivered", label: "Assinatura / benefício não entregue" },
-    { value: "wrong_item", label: "Item errado" },
-    { value: "defective", label: "Item com defeito" },
-    { value: "damaged", label: "Item danificado" },
-    { value: "different_from_description", label: "Diferente da descrição" },
-    { value: "missing_parts", label: "Faltam partes" },
-    { value: "arrived_late", label: "Chegou atrasado" },
-    { value: "changed_mind", label: "Mudou de ideia" },
-    { value: "other", label: "Outro" },
-];
-
-const RETURN_REASON_CATEGORY_MAP: Record<string, ReturnReasonCategory> = {
-    not_shipped: "not_shipped",
-    not_delivered: "not_delivered",
-    service_not_performed: "service_not_performed",
-    subscription_not_delivered: "subscription_not_delivered",
-    wrong_item: "wrong_item",
-    defective: "defective",
-    damaged: "damaged",
-    different_from_description: "not_as_described",
-    missing_parts: "missing_parts",
-    arrived_late: "arrived_late",
-    changed_mind: "buyer_remorse",
-    other: "other",
-};
+import {
+    PRODUCT_RETURN_REASON_OPTIONS,
+    SERVICE_RETURN_REASON_OPTIONS,
+    PRODUCT_RETURN_CONDITION_OPTIONS,
+    SERVICE_RETURN_CONDITION_OPTIONS,
+    RETURN_REASON_CATEGORY_MAP,
+    getReturnReasonLabel,
+    getReturnConditionLabel,
+    type ReturnCondition,
+} from '@/lib/returns/types';
 
 const getStatusConfig = (status: string, depositSummary?: OrderDepositSummary | null) => {
     switch (status) {
         case 'paid': return { label: 'Pago', color: 'text-brand-green', icon: CheckCircleIcon, statusText: 'Aprovado' };
-        case 'pending': return { label: 'Pendente', color: 'text-brand-orange', icon: ClockIcon, statusText: 'Aguardando pagamento' };
+        case 'pending': return { label: 'Aguardando pagamento', color: 'text-brand-orange', icon: ClockIcon, statusText: 'Aguardando pagamento' };
         case 'payment_failed': return { label: 'Pagamento Recusado', color: 'text-brand-red', icon: XIcon, statusText: 'Tente outro método de pagamento' };
         case 'partially_paid': return {
             label: 'Parcialmente Pago',
@@ -307,8 +269,10 @@ const getClientTimelineSteps = (order: any) => {
     const hasMixedItems = hasAnyService && hasProducts;
 
     const isPreparing = ["preparing", "sent", "delivered", "pickup_available", "delivery_failed"].includes(order.delivery_status);
-    const isSent = ["sent", "delivered", "delivery_failed", "pickup_available"].includes(order.delivery_status);
-    const isDelivered = ["delivered", "pickup_available", "delivery_failed"].includes(order.delivery_status);
+    const isSent = ["sent", "delivered"].includes(order.delivery_status);
+    const isReadyForPickup = order.delivery_status === "pickup_available";
+    const isDelivered = order.delivery_status === "delivered";
+    const isDeliveryFailed = order.delivery_status === "delivery_failed";
     const isPickup = order.delivery_type === "pickup";
 
     const steps: { label: string; active: boolean; date?: string; time?: string; iso?: string; subLabel?: string | string[] }[] = [];
@@ -364,24 +328,30 @@ const getClientTimelineSteps = (order: any) => {
         const productText = productsCount === 1 ? "1 produto sendo preparado" : `${productsCount} produtos sendo preparados`;
 
         steps.push({
-            label: "Em progresso",
+            label: "Em andamento",
             active: isPaid && isPreparing,
             ...fmtStep(isPaid && isPreparing ? updatedIso : undefined),
             subLabel: [serviceText, productText]
         });
 
-        // 4. Finalizado
+        // 4. Finalizado — serviços concluídos e produto liberado pela loja
         steps.push({
             label: "Finalizado",
-            active: isPaid && isSent,
-            ...fmtStep(isPaid && isSent ? updatedIso : undefined)
+            active: isPaid && (isSent || isReadyForPickup),
+            ...fmtStep(isPaid && (isSent || isReadyForPickup) ? updatedIso : undefined),
+            subLabel: [
+                isPickup
+                    ? "Serviços finalizados e produto pronto para retirada"
+                    : "Serviços finalizados e produto enviado"
+            ]
         });
 
-        // 5. Concluído
+        // 5. Concluído — serviço prestado e produto retirado/entregue
         steps.push({
             label: "Concluído",
-            active: isPaid && isDelivered && (order.delivery_status === "delivered" || order.delivery_status === "pickup_available"),
-            ...fmtStep(isPaid && isDelivered && (order.delivery_status === "delivered" || order.delivery_status === "pickup_available") ? updatedIso : undefined)
+            active: isPaid && isDelivered,
+            ...fmtStep(isPaid && isDelivered ? updatedIso : undefined),
+            subLabel: ["Serviços concluídos e produto retirado/entregue"]
         });
     } else {
         // Standard product-only order:
@@ -395,19 +365,19 @@ const getClientTimelineSteps = (order: any) => {
         // 4. Pronto para retirada / Enviado
         steps.push({
             label: isPickup ? "Pronto para retirada" : "Enviado",
-            active: isPaid && isSent,
-            ...fmtStep(isPaid && isSent ? updatedIso : undefined)
+            active: isPaid && (isSent || isReadyForPickup),
+            ...fmtStep(isPaid && (isSent || isReadyForPickup) ? updatedIso : undefined)
         });
 
-        // 5. Pedido retirado / Pedido entregue
-        let finalLabel = isPickup ? "Pedido retirado" : "Pedido entregue";
-        if (order.delivery_status === "delivery_failed") {
+        // 5. Retirado / Pedido entregue
+        let finalLabel = isPickup ? "Retirado" : "Pedido entregue";
+        if (isDeliveryFailed) {
             finalLabel = isPickup ? "Retirada não realizada" : "Falha na entrega";
         }
         steps.push({
             label: finalLabel,
-            active: isPaid && isDelivered && (order.delivery_status === "delivered" || order.delivery_status === "pickup_available" || order.delivery_status === "delivery_failed"),
-            ...fmtStep(isPaid && isDelivered ? updatedIso : undefined)
+            active: isPaid && (isDelivered || isDeliveryFailed),
+            ...fmtStep(isPaid && (isDelivered || isDeliveryFailed) ? updatedIso : undefined)
         });
     }
 
@@ -558,7 +528,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
     const [returnResolution, setReturnResolution] = useState<"exchange" | "refund" | "store_credit">("refund");
     const [returnMessage, setReturnMessage] = useState("");
     const [returnItems, setReturnItems] = useState<Record<string, number>>({});
-    const [returnConditions, setReturnConditions] = useState<Record<string, "sealed" | "opened" | "damaged">>({});
+    const [returnConditions, setReturnConditions] = useState<Record<string, ReturnCondition>>({});
     const [returnServiceItems, setReturnServiceItems] = useState<Record<string, boolean>>({});
     const [returnEvidence, setReturnEvidence] = useState<(string | File)[]>([]);
     const [returnEvidenceVideos, setReturnEvidenceVideos] = useState<Array<{ file: File; duration: number; previewUrl: string }>>([]);
@@ -962,7 +932,17 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         order?.checkout_fulfillment?.depositCheckout?.usesDeposit,
     );
     const depositSummary = isDepositOrder ? getOrderDepositSummary(order) : null;
-    const statusConfig = getStatusConfig(order.situation, depositSummary);
+    const statusConfig = (() => {
+        const base = getStatusConfig(order.situation, depositSummary);
+        const stageInfo = getOrderStageInfo(order);
+        if (!stageInfo) return base;
+        return {
+            ...base,
+            label: stageInfo.label,
+            statusText: stageInfo.label,
+            color: getOrderStageTextColorClass(stageInfo.tone),
+        };
+    })();
     const store = Array.isArray(order.stores) ? order.stores[0] : order.stores
     const storeImage = store?.logo_url
         ? getR2ImageUrl(store.logo_url)
@@ -1806,8 +1786,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     order_item_id: orderItemId,
                     name: item?.services?.name || item?.product_name || "Serviço",
                     quantity: 1,
-                    reason: returnReasons[orderItemId] || returnReason || "changed_mind",
-                    condition: "opened" as const
+                    reason: returnReasons[orderItemId] || "service_not_performed",
+                    condition: (returnConditions[orderItemId] || "not_performed") as ReturnCondition
                 };
             });
 
@@ -1834,25 +1814,6 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
 
             const phoneWithCountry = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
             const resolutionLabel = returnResolution === "exchange" ? "Troca" : returnResolution === "store_credit" ? "Vale-compra" : "Devolução / Reembolso";
-            const reasonLabels: Record<string, string> = {
-                not_shipped: "Pedido não enviado no prazo",
-                not_delivered: "Não recebi o pedido",
-                service_not_performed: "Serviço não realizado",
-                subscription_not_delivered: "Assinatura / benefício não entregue",
-                wrong_item: "Item errado",
-                defective: "Item com defeito",
-                damaged: "Item danificado",
-                different_from_description: "Diferente da descrição",
-                missing_parts: "Faltam partes",
-                arrived_late: "Chegou atrasado",
-                changed_mind: "Mudou de ideia",
-                other: "Outro",
-            };
-            const conditionLabels: Record<string, string> = {
-                opened: "Aberto",
-                sealed: "Lacrado",
-                damaged: "Danificado",
-            };
 
             const lines: string[] = [
                 `*Solicitação de ${resolutionLabel}* 📦`,
@@ -1865,20 +1826,21 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 `• *Data:* ${dateStrFull}`,
                 "",
                 `*🎯 Resolução desejada:* ${resolutionLabel}`,
-                `*📌 Motivo principal:* ${reasonLabels[primaryReason] || primaryReason}`,
+                `*📌 Motivo principal:* ${getReturnReasonLabel(primaryReason)}`,
                 "",
                 `*📦 Itens para ${resolutionLabel.toLowerCase()}:*`,
             ];
 
             productItems.forEach((p) => {
-                const cond = conditionLabels[p.condition] || p.condition;
-                const itemReason = reasonLabels[p.reason] || p.reason;
+                const cond = getReturnConditionLabel(p.condition, false);
+                const itemReason = getReturnReasonLabel(p.reason);
                 lines.push(`• ${p.name} (x${p.quantity}) - Motivo: ${itemReason} - Condição: ${cond}`);
             });
 
             serviceItems.forEach((s) => {
-                const itemReason = reasonLabels[s.reason] || s.reason;
-                lines.push(`• ${s.name} (Serviço) - Motivo: ${itemReason}`);
+                const cond = getReturnConditionLabel(s.condition, true);
+                const itemReason = getReturnReasonLabel(s.reason);
+                lines.push(`• ${s.name} (Serviço) - Motivo: ${itemReason} - Condição: ${cond}`);
             });
 
             if (returnMessage.trim()) {
@@ -1904,23 +1866,25 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         try {
             setIsSubmittingReturn(true);
 
-            const uploadedEvidence: any[] = [];
-            for (const file of returnEvidence) {
+            const imageUploadTasks = returnEvidence.map(async (file) => {
                 if (file instanceof File) {
                     const uploaded = await evidenceUploader.uploadFile(file);
-                    uploadedEvidence.push({
+                    return {
                         file_url: uploaded.publicUrl,
                         file_key: uploaded.key,
                         file_name: file.name,
                         file_type: uploaded.contentType || file.type,
                         file_size: file.size,
-                    });
-                } else if (typeof file === 'string') {
-                    uploadedEvidence.push({ file_url: file });
+                        file_hash: uploaded.sha256 || undefined,
+                    };
                 }
-            }
+                if (typeof file === 'string') {
+                    return { file_url: file };
+                }
+                return null;
+            });
 
-            for (const videoItem of returnEvidenceVideos) {
+            const videoUploadTasks = returnEvidenceVideos.map(async (videoItem) => {
                 const finalVideoFile = await compressVideoIfNeeded(videoItem.file, videoItem.duration);
                 const resolvedMime = resolveVideoMimeType(finalVideoFile);
                 const firstBytes = await readFirstBytes(finalVideoFile);
@@ -1929,15 +1893,21 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     duration: videoItem.duration,
                     firstBytesBase64: bytesToBase64(firstBytes),
                 });
-                uploadedEvidence.push({
+                return {
                     file_url: uploaded.publicUrl,
                     file_key: uploaded.key,
                     file_name: finalVideoFile.name,
                     file_type: uploaded.contentType || resolvedMime,
                     file_size: finalVideoFile.size,
+                    file_hash: uploaded.sha256 || undefined,
                     metadata: { duration: Math.round(videoItem.duration) },
-                });
-            }
+                };
+            });
+
+            const rawUploadedEvidence = await Promise.all([...imageUploadTasks, ...videoUploadTasks]);
+            const uploadedEvidence = rawUploadedEvidence.filter(
+                (item): item is NonNullable<typeof item> => item !== null
+            );
 
             const result = await createMarketplaceReturnRequestAction({
                 orderId: order.id,
@@ -2435,7 +2405,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                 >
                                                     <img
                                                         src="/images/Map.png"
-                                                        alt="Endereço de entrega"
+                                                        alt="Mapa"
                                                         className="w-10 h-10 object-cover rounded-full shrink-0"
                                                     />
                                                     <div className="flex flex-col justify-center">
@@ -2452,11 +2422,11 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                 >
                                                     <img
                                                         src="/images/Map.png"
-                                                        alt="Retirada no estabelecimento"
+                                                        alt="Mapa"
                                                         className="w-10 h-10 object-cover rounded-full shrink-0"
                                                     />
                                                     <div className="flex flex-col justify-center">
-                                                        <p className="text-md font-bold text-brand-dark dark:text-dark-heading">Retirada no estabelecimento</p>
+                                                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">Endereço do estabelecimento</p>
                                                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">{formatPartnerAddress(store?.addresses)}</p>
                                                     </div>
                                                 </div>
@@ -2479,9 +2449,6 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                             : storeAddr?.street
                                                                 ? `${storeAddr.street || ""}, ${storeAddr.number || "S/N"}${storeAddr.neighborhood ? ` - ${storeAddr.neighborhood}` : ""}, ${storeAddr.city || ""} - ${storeAddr.state || ""}`.replace(/\s+/g, ' ').trim()
                                                                 : formatPartnerAddress(store?.addresses);
-
-                                                        const isServiceCancelled = order.situation === "cancelled";
-                                                        const isSub = !!item.recurring_plan_id || item.line_type === "subscription";
                                                         const bookingDate = fulfillmentLine?.bookingMetadata?.date || null;
                                                         const bookingTime = fulfillmentLine?.bookingMetadata?.time || null;
                                                         const addressTitle = isCustomerAddress
@@ -2491,7 +2458,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                             <div key={`service-fulfillment-${item.id}`} className="flex items-stretch gap-3">
                                                                 <img
                                                                     src="/images/Map.png"
-                                                                    alt={addressTitle}
+                                                                    alt="Mapa"
                                                                     className="w-10 h-10 object-cover rounded-full shrink-0"
                                                                 />
                                                                 <div className="flex flex-col justify-center min-w-0">
@@ -3265,17 +3232,13 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                                     label="Motivo"
                                                                     value={returnReasons[item.id] || returnReason || "changed_mind"}
                                                                     setValue={(val) => setReturnReasons(prev => ({ ...prev, [item.id]: val }))}
-                                                                    options={RETURN_REASON_OPTIONS}
+                                                                    options={PRODUCT_RETURN_REASON_OPTIONS as unknown as { value: string; label: string }[]}
                                                                 />
                                                                 <FormDropdown
                                                                     label="Condição"
                                                                     value={returnConditions[item.id] || "opened"}
-                                                                    setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as any }))}
-                                                                    options={[
-                                                                        { value: "opened", label: "Aberto" },
-                                                                        { value: "sealed", label: "Lacrado" },
-                                                                        { value: "damaged", label: "Danificado" },
-                                                                    ]}
+                                                                    setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as ReturnCondition }))}
+                                                                    options={PRODUCT_RETURN_CONDITION_OPTIONS as unknown as { value: string; label: string }[]}
                                                                 />
                                                                 <div className="flex flex-col gap-1">
                                                                     <span className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5 truncate">Qtd</span>
@@ -3313,25 +3276,20 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                                 onChange={(checked) => {
                                                                     setReturnServiceItems(prev => ({ ...prev, [item.id]: checked }));
                                                                     if (checked) {
-                                                                        setReturnReasons(prev => ({ ...prev, [item.id]: prev[item.id] || returnReason || "changed_mind" }));
+                                                                        setReturnReasons(prev => ({ ...prev, [item.id]: prev[item.id] || "service_not_performed" }));
+                                                                        setReturnConditions(prev => ({ ...prev, [item.id]: prev[item.id] || "not_performed" }));
                                                                     }
                                                                 }}
                                                                 disabled={isCancelled || returnResolution === "exchange"}
                                                             />
-                                                            {serviceImage ? (
-                                                                <img
-                                                                    src={getR2ImageUrl(serviceImage)}
-                                                                    alt={item.services?.name || item.product_name}
-                                                                    className="h-12 w-12 rounded-lg border border-brand-border object-contain shrink-0"
-                                                                />
-                                                            ) : (
-                                                                <div className="h-12 w-12 rounded-lg border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/50 flex items-center justify-center shrink-0">
-                                                                    <svg className="w-6 h-6 text-brand-inactive-text dark:text-dark-body" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                                    </svg>
-                                                                </div>
-                                                            )}
+                                                            <img
+                                                                src={serviceImage ? getR2ImageUrl(serviceImage, "thumb") : "/images/Placeholder.png"}
+                                                                alt={item.services?.name || item.product_name}
+                                                                loading="lazy"
+                                                                decoding="async"
+                                                                className="h-12 w-12 rounded-lg border border-brand-border object-cover shrink-0"
+                                                                onError={(e: any) => { e.target.src = "/images/Placeholder.png"; }}
+                                                            />
                                                             <div className="flex-1 min-w-0">
                                                                 <div className="flex items-center gap-2">
                                                                     <p className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">{item.services?.name || item.product_name}</p>
@@ -3343,12 +3301,18 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                             </div>
                                                         </div>
                                                         {!!returnServiceItems[item.id] && (
-                                                            <div className="pl-8">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-8">
                                                                 <FormDropdown
                                                                     label="Motivo"
-                                                                    value={returnReasons[item.id] || returnReason || "changed_mind"}
+                                                                    value={returnReasons[item.id] || "service_not_performed"}
                                                                     setValue={(val) => setReturnReasons(prev => ({ ...prev, [item.id]: val }))}
-                                                                    options={RETURN_REASON_OPTIONS}
+                                                                    options={SERVICE_RETURN_REASON_OPTIONS as unknown as { value: string; label: string }[]}
+                                                                />
+                                                                <FormDropdown
+                                                                    label="Condição"
+                                                                    value={returnConditions[item.id] || "not_performed"}
+                                                                    setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as ReturnCondition }))}
+                                                                    options={SERVICE_RETURN_CONDITION_OPTIONS as unknown as { value: string; label: string }[]}
                                                                 />
                                                             </div>
                                                         )}
@@ -3533,17 +3497,13 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                                 label="Motivo"
                                                                 value={returnReasons[item.id] || returnReason || "changed_mind"}
                                                                 setValue={(val) => setReturnReasons(prev => ({ ...prev, [item.id]: val }))}
-                                                                options={RETURN_REASON_OPTIONS}
+                                                                options={PRODUCT_RETURN_REASON_OPTIONS as unknown as { value: string; label: string }[]}
                                                             />
                                                             <FormDropdown
                                                                 label="Condição"
                                                                 value={returnConditions[item.id] || "opened"}
-                                                                setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as any }))}
-                                                                options={[
-                                                                    { value: "opened", label: "Aberto" },
-                                                                    { value: "sealed", label: "Lacrado" },
-                                                                    { value: "damaged", label: "Danificado" },
-                                                                ]}
+                                                                setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as ReturnCondition }))}
+                                                                options={PRODUCT_RETURN_CONDITION_OPTIONS as unknown as { value: string; label: string }[]}
                                                             />
                                                             <div className="flex flex-col gap-1">
                                                                 <span className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5 truncate">Qtd</span>
@@ -3574,35 +3534,53 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                             const isCancelled = order.situation === "cancelled";
                                             const serviceImage = item.services?.images?.[0] || item.services?.video_thumbnail || null;
                                             return (
-                                                <div key={item.id} className="flex items-center gap-3 rounded-xl border border-brand-border dark:border-dark-border p-3">
-                                                    <Checkbox
-                                                        checked={!!returnServiceItems[item.id]}
-                                                        onChange={(checked) => setReturnServiceItems(prev => ({ ...prev, [item.id]: checked }))}
-                                                        disabled={isCancelled || returnResolution === "exchange"}
-                                                    />
-                                                    {serviceImage ? (
-                                                        <img
-                                                            src={getR2ImageUrl(serviceImage)}
-                                                            alt={item.services?.name || item.product_name}
-                                                            className="h-12 w-12 rounded-lg border border-brand-border object-contain shrink-0"
+                                                <div key={item.id} className="space-y-3 rounded-xl border border-brand-border dark:border-dark-border p-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <Checkbox
+                                                            checked={!!returnServiceItems[item.id]}
+                                                            onChange={(checked) => {
+                                                                setReturnServiceItems(prev => ({ ...prev, [item.id]: checked }));
+                                                                if (checked) {
+                                                                    setReturnReasons(prev => ({ ...prev, [item.id]: prev[item.id] || "service_not_performed" }));
+                                                                    setReturnConditions(prev => ({ ...prev, [item.id]: prev[item.id] || "not_performed" }));
+                                                                }
+                                                            }}
+                                                            disabled={isCancelled || returnResolution === "exchange"}
                                                         />
-                                                    ) : (
-                                                        <div className="h-12 w-12 rounded-lg border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-border/50 flex items-center justify-center shrink-0">
-                                                            <svg className="w-6 h-6 text-brand-inactive-text dark:text-dark-body" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                            </svg>
+                                                        <img
+                                                            src={serviceImage ? getR2ImageUrl(serviceImage, "thumb") : "/images/Placeholder.png"}
+                                                            alt={item.services?.name || item.product_name}
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            className="h-12 w-12 rounded-lg border border-brand-border object-cover shrink-0"
+                                                            onError={(e: any) => { e.target.src = "/images/Placeholder.png"; }}
+                                                        />
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <p className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">{item.services?.name || item.product_name}</p>
+                                                                {isCancelled && (
+                                                                    <Badge variant="red">Cancelado</Badge>
+                                                                )}
+                                                            </div>
+                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">Serviço</p>
+                                                        </div>
+                                                    </div>
+                                                    {!!returnServiceItems[item.id] && (
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-8">
+                                                            <FormDropdown
+                                                                label="Motivo"
+                                                                value={returnReasons[item.id] || "service_not_performed"}
+                                                                setValue={(val) => setReturnReasons(prev => ({ ...prev, [item.id]: val }))}
+                                                                options={SERVICE_RETURN_REASON_OPTIONS as unknown as { value: string; label: string }[]}
+                                                            />
+                                                            <FormDropdown
+                                                                label="Condição"
+                                                                value={returnConditions[item.id] || "not_performed"}
+                                                                setValue={(val) => setReturnConditions(prev => ({ ...prev, [item.id]: val as ReturnCondition }))}
+                                                                options={SERVICE_RETURN_CONDITION_OPTIONS as unknown as { value: string; label: string }[]}
+                                                            />
                                                         </div>
                                                     )}
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="flex items-center gap-2">
-                                                            <p className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">{item.services?.name || item.product_name}</p>
-                                                            {isCancelled && (
-                                                                <Badge variant="red">Cancelado</Badge>
-                                                            )}
-                                                        </div>
-                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body">Serviço</p>
-                                                    </div>
                                                 </div>
                                             )
                                         })}

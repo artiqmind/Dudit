@@ -4,6 +4,11 @@ import { requireUser } from "@/lib/auth/authorization"
 import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { MyOrdersListClient } from "@/components/marketplace/MyOrdersListClient"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
+import { canonicalDeliveryStatus } from "@/lib/orders/status"
+import {
+  deriveServiceOrderDeliveryStatus,
+  isServiceOnlyOrderItems,
+} from "@/lib/orders/service-appointment-sync"
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -175,6 +180,60 @@ export default async function MyOrdersPage({ searchParams }: { searchParams?: Pr
   }
 
   if (orders.length > 0) {
+    // Reconcile service-only orders whose linked appointments already moved to
+    // "Em andamento" or "Concluído" so the buyer sees the real stage and the
+    // post-completion resolution button instead of "Cancelar pedido".
+    try {
+      const serviceOnlyOrders = orders.filter(
+        (o: any) =>
+          o?.id &&
+          String(o.situation || "").toLowerCase() !== "cancelled" &&
+          isServiceOnlyOrderItems(o.order_items),
+      )
+      if (serviceOnlyOrders.length > 0) {
+        const serviceOrderIds = serviceOnlyOrders.map((o: any) => String(o.id))
+        const { data: linkedAppointments } = await adminClient
+          .from("appointments")
+          .select("marketplace_order_id, status, source")
+          .in("marketplace_order_id", serviceOrderIds)
+
+        if (Array.isArray(linkedAppointments) && linkedAppointments.length > 0) {
+          const apptsByOrderId = new Map<string, Array<{ status?: string | null; source?: string | null }>>()
+          for (const appt of linkedAppointments) {
+            const oid = appt?.marketplace_order_id ? String(appt.marketplace_order_id) : null
+            if (!oid) continue
+            const list = apptsByOrderId.get(oid) || []
+            list.push(appt)
+            apptsByOrderId.set(oid, list)
+          }
+
+          const updatesToPersist: Array<{ id: string; nextStatus: string }> = []
+          for (const ord of serviceOnlyOrders) {
+            const derived = deriveServiceOrderDeliveryStatus(apptsByOrderId.get(String(ord.id)))
+            if (!derived) continue
+            const currentCanonical = canonicalDeliveryStatus(ord.delivery_status)
+            if (currentCanonical !== derived || !ord.delivery_status) {
+              ord.delivery_status = derived
+              updatesToPersist.push({ id: String(ord.id), nextStatus: derived })
+            }
+          }
+
+          if (updatesToPersist.length > 0) {
+            await Promise.all(
+              updatesToPersist.map(({ id, nextStatus }) =>
+                adminClient
+                  .from("orders")
+                  .update({ delivery_status: nextStatus })
+                  .eq("id", id),
+              ),
+            )
+          }
+        }
+      }
+    } catch (e) {
+      console.error("[MY_ORDERS_PAGE] Error reconciling service order statuses:", e)
+    }
+
     const orderIds = orders.map((o: any) => o.id).filter(Boolean)
     try {
       const [{ data: assignments }, { data: deliveryLinks }] = await Promise.all([

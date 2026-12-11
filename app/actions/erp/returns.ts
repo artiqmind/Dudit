@@ -79,6 +79,7 @@ const evidenceSchema = z.object({
     file_name: z.string().max(255).nullable().optional(),
     file_type: z.string().max(120).nullable().optional(),
     file_size: z.number().int().nonnegative().max(100 * 1024 * 1024).nullable().optional(),
+    file_hash: z.string().regex(/^[a-f0-9]{64}$/i).nullable().optional(),
     thumbnail_url: z.string().url().nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
 })
@@ -118,7 +119,7 @@ async function verifyReturnEvidencePayload(evidence: z.infer<typeof evidenceSche
             videoDuration = Math.round(rawDuration)
         }
 
-        const verified = await verifyUploadedObject(key, fileSize, fileType)
+        const verified = await verifyUploadedObject(key, fileSize, fileType, item.file_hash || undefined)
         return {
             // Private evidence is addressed only by key; the key is authorized
             // and signed separately when an authorized participant opens it.
@@ -140,7 +141,15 @@ const itemSchema = z.object({
     order_item_id: z.string().uuid(),
     quantity: z.number().int().positive().max(999),
     reason: z.string().max(120).nullable().optional(),
-    condition: z.enum(["sealed", "opened", "damaged"]).nullable().optional(),
+    condition: z.enum([
+        "sealed",
+        "opened",
+        "damaged",
+        "not_performed",
+        "partially_performed",
+        "performed_with_issues",
+        "performed",
+    ]).nullable().optional(),
     sku: z.string().max(120).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
 })
@@ -312,6 +321,8 @@ function normalizeReturnRow(row: any): ReturnRequestListItem & { returnEvents?: 
             id: item.id,
             orderItemId: item.order_item_id,
             productId: item.product_id,
+            serviceId: item.order_items?.service_id || null,
+            lineType: item.order_items?.line_type || (item.order_items?.service_id ? "service_booking" : "product"),
             variantId: item.variant_id,
             productName: item.product_name_snapshot,
             sku: item.sku_snapshot || item.order_items?.services?.sku || null,
@@ -537,7 +548,7 @@ export async function getReturnRequestDetailsAction(
             .select(`
         *,
         orders!order_id(order_number, customer_name, customer_id, total_amount, amount_paid, paid_amount, payment_method, payment_provider, mp_payment_id, situation, delivery_status, delivery_type, delivery_address, buyer_id, store_id),
-        return_items!return_items_return_request_id_fkey(*, products!product_id(images, video_thumbnail)),
+        return_items!return_items_return_request_id_fkey(*, products!product_id(images, video_thumbnail), order_items!order_item_id(service_id, line_type, services(images, sku))),
         return_evidence(*),
         return_refunds(*),
         store_credits(*)
@@ -563,12 +574,13 @@ export async function getReturnRequestDetailsAction(
             Boolean(data.exchange_order_id)
 
         const fetchBuyerDetails = async () => {
-            let found = null
+            let found: any = null
+            const customerSelect = "id, name, email, phone, image_url, addresses(*)"
             if (buyerId || orderCustomerId) {
                 if (orderCustomerId) {
                     const { data: customerData } = await supabase
                         .from("customers")
-                        .select("email, phone")
+                        .select(customerSelect)
                         .eq("id", orderCustomerId)
                         .eq("partner_id", partnerId)
                         .maybeSingle()
@@ -577,7 +589,7 @@ export async function getReturnRequestDetailsAction(
                 if (!found && buyerId) {
                     const { data: customerData } = await supabase
                         .from("customers")
-                        .select("email, phone")
+                        .select(customerSelect)
                         .eq("id", buyerId)
                         .eq("partner_id", partnerId)
                         .maybeSingle()
@@ -586,17 +598,45 @@ export async function getReturnRequestDetailsAction(
                 if (!found && buyerId) {
                     const { data: customerData } = await supabase
                         .from("customers")
-                        .select("email, phone")
+                        .select(customerSelect)
                         .eq("marketplace_user_id", buyerId)
                         .eq("partner_id", partnerId)
                         .maybeSingle()
                     found = customerData
                 }
-                if (!found && buyerId) {
+                if (buyerId) {
+                    const { data: profileData } = await supabase
+                        .from("user_profiles")
+                        .select("user_id, full_name, phone, avatar_url")
+                        .eq("user_id", buyerId)
+                        .maybeSingle()
+                    if (profileData) {
+                        if (!found) {
+                            found = {
+                                id: buyerId,
+                                name: profileData.full_name || null,
+                                email: null,
+                                phone: profileData.phone || null,
+                                image_url: profileData.avatar_url || null,
+                                addresses: [],
+                            }
+                        } else {
+                            if (!found.image_url && profileData.avatar_url) {
+                                found = { ...found, image_url: profileData.avatar_url }
+                            }
+                            if (!found.phone && profileData.phone) {
+                                found = { ...found, phone: profileData.phone }
+                            }
+                        }
+                    }
+                }
+                if ((!found || !found.email) && buyerId) {
                     try {
                         const { data: authData } = await supabase.auth.admin.getUserById(buyerId)
                         if (authData?.user?.email) {
-                            found = { email: authData.user.email, phone: null }
+                            found = found
+                                ? { ...found, email: found.email || authData.user.email }
+                                : { id: buyerId, email: authData.user.email, phone: null, image_url: null, addresses: [] }
                         }
                     } catch (err) {
                         console.error("Error fetching buyer email from auth.users:", err)
@@ -760,12 +800,13 @@ export async function getReturnRequestDetailsAction(
             const { generateSignedDownloadUrl } = await import("@/lib/r2/server")
             const evidenceUploads = await Promise.all(evidenceRows.map(async (evidence) => {
                 const key = String(evidence.file_key || "")
-                const ownerId = String(evidence.uploaded_by || data.created_by || "")
-                if (
-                    !ownerId ||
-                    !new RegExp(`^users/${ownerId}/(?:returns|orders/attachments)/[^/]+$`).test(key) ||
-                    key.includes("..")
-                ) return null
+                const ownerCandidates = [evidence.uploaded_by, data.created_by, data.customer_user_id]
+                    .map((id) => String(id || "").trim())
+                    .filter(Boolean)
+                const matchesOwner = ownerCandidates.some((ownerId) =>
+                    new RegExp(`^users/${ownerId}/(?:returns|orders/attachments)/[^/]+$`).test(key)
+                )
+                if (!matchesOwner || key.includes("..")) return null
                 const fileUrl = await generateSignedDownloadUrl(key)
                 return {
                     file_url: fileUrl,
@@ -782,8 +823,13 @@ export async function getReturnRequestDetailsAction(
             ;(normalized as any).evidenceUploads = validEvidence
         }
         if (buyerDetails) {
+            normalized.customerId = buyerDetails.id || normalized.customerId || orderCustomerId || buyerId || ""
             normalized.customerEmail = normalized.customerEmail || buyerDetails.email || undefined
             normalized.customerPhone = normalized.customerPhone || buyerDetails.phone || undefined
+            normalized.customerAvatarUrl = buyerDetails.image_url || undefined
+            if (Array.isArray(buyerDetails.addresses) && buyerDetails.addresses.length > 0) {
+                normalized.customerAddresses = buyerDetails.addresses
+            }
         }
 
         return successResponse(normalized)
@@ -1334,6 +1380,8 @@ export interface MarketplaceExchangeProduct {
     price: number
     promotionalPrice: number | null
     effectivePrice: number
+    minPrice: number
+    maxPrice: number
     stock: number
     allowSellWithoutStock: boolean
     image: string | null
@@ -1419,13 +1467,25 @@ export async function getMarketplaceExchangeProductsAction(orderId: string): Pro
             if (!allowNoStock && totalStock <= 0) continue
             if (hasVariants && mappedVariants.length === 0) continue
 
+            const variantPrices = mappedVariants
+                .map((v) => Number(v.price || 0))
+                .filter((priceVal) => Number.isFinite(priceVal) && priceVal > 0)
+            const minPrice = hasVariants && variantPrices.length > 0
+                ? Math.min(...variantPrices)
+                : effectiveBase
+            const maxPrice = hasVariants && variantPrices.length > 0
+                ? Math.max(...variantPrices)
+                : effectiveBase
+
             products.push({
                 id: String(p.id),
                 name: String(p.name || "Produto"),
                 sku: String(p.sku || ""),
                 price: basePrice,
                 promotionalPrice: promoPrice,
-                effectivePrice: effectiveBase,
+                effectivePrice: effectiveBase > 0 ? effectiveBase : minPrice,
+                minPrice,
+                maxPrice,
                 stock: totalStock,
                 allowSellWithoutStock: allowNoStock,
                 image: primaryImg,
@@ -3470,9 +3530,9 @@ export async function getReturnEvidenceAction(
 ): Promise<{ success: true; data: any[] } | { success: false; error: string }> {
     try {
         const user = await requireUser()
-        const supabase = await getSupabaseServerClient()
+        const admin = createAdminClient()
 
-        const { data: request } = await supabase
+        const { data: request } = await admin
             .from("return_requests")
             .select("id, partner_id, store_id, customer_user_id, created_by, orders!order_id(store_id)")
             .eq("id", returnRequestId)
@@ -3484,11 +3544,11 @@ export async function getReturnEvidenceAction(
             const requestStoreId = request.store_id || (request as any).orders?.store_id
             if (requestStoreId) await requireStorePermission(requestStoreId, partnerId, "orders", "view")
             else await requirePermission(partnerId, "orders", "view")
-        } else if (request.customer_user_id !== user.id) {
+        } else if (request.customer_user_id !== user.id && request.created_by !== user.id) {
             return { success: false, error: "Acesso negado às evidências desta solicitação." }
         }
 
-        const { data, error } = await supabase
+        const { data, error } = await admin
             .from("return_evidence")
             .select("*")
             .eq("return_request_id", returnRequestId)
@@ -3518,8 +3578,8 @@ export async function getReturnEvidenceUrlAction(
 ): Promise<{ success: true; downloadUrl: string } | { success: false; error: string }> {
     try {
         const user = await requireUser()
-        const supabase = await getSupabaseServerClient()
-        const { data: request } = await supabase
+        const admin = createAdminClient()
+        const { data: request } = await admin
             .from("return_requests")
             .select("id, partner_id, store_id, customer_user_id, created_by, orders!order_id(store_id)")
             .eq("id", returnRequestId)
@@ -3528,13 +3588,6 @@ export async function getReturnEvidenceUrlAction(
             return { success: false, error: "Solicitação de devolução não encontrada." }
         }
 
-        const { data: evidenceRows } = await supabase
-            .from("return_evidence")
-            .select("id, file_key, file_url, uploaded_by")
-            .eq("return_request_id", returnRequestId)
-        const evidence = evidenceRows?.find((row: any) => row.file_key === fileKey || row.file_url === fileKey)
-        if (!evidence) return { success: false, error: "Arquivo não encontrado nesta solicitação." }
-
         if (partnerId) {
             const requestStoreId = request.store_id || (request as any).orders?.store_id
             if (requestStoreId) {
@@ -3542,18 +3595,26 @@ export async function getReturnEvidenceUrlAction(
             } else {
                 await requirePermission(partnerId, "orders", "view")
             }
-        } else if (request.customer_user_id !== user.id) {
+        } else if (request.customer_user_id !== user.id && request.created_by !== user.id) {
             return { success: false, error: "Acesso negado ao arquivo." }
         }
 
+        const { data: evidenceRows } = await admin
+            .from("return_evidence")
+            .select("id, file_key, file_url, uploaded_by")
+            .eq("return_request_id", returnRequestId)
+        const evidence = evidenceRows?.find((row: any) => row.file_key === fileKey || row.file_url === fileKey)
+        if (!evidence) return { success: false, error: "Arquivo não encontrado nesta solicitação." }
+
         const { extractKeyFromR2Url, generateSignedDownloadUrl } = await import("@/lib/r2/server")
         const registeredKey = evidence.file_key || extractKeyFromR2Url(evidence.file_url || "")
-        const fileOwnerId = evidence.uploaded_by || request.created_by
-        if (
-            !fileOwnerId ||
-            !new RegExp(`^users/${fileOwnerId}/(?:returns|orders/attachments)/[^/]+$`).test(registeredKey) ||
-            registeredKey.includes("..")
-        ) {
+        const ownerCandidates = [evidence.uploaded_by, request.created_by, request.customer_user_id]
+            .map((id) => String(id || "").trim())
+            .filter(Boolean)
+        const matchesOwner = ownerCandidates.some((ownerId) =>
+            new RegExp(`^users/${ownerId}/(?:returns|orders/attachments)/[^/]+$`).test(registeredKey)
+        )
+        if (!matchesOwner || registeredKey.includes("..")) {
             return { success: false, error: "A evidência registrada não pertence ao autor desta solicitação." }
         }
         const downloadUrl = await generateSignedDownloadUrl(registeredKey)

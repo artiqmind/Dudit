@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { MarketplaceFooter } from "./MarketplaceFooter"
 import { updateCartQuantityAction, removeFromCartAction, toggleCartSelectionAction, toggleCartPartnerSelectionAction, switchCartItemVariantAction } from "@/app/actions/marketplace/cart"
-import { Button, Checkbox, IconPlaceholder, AlertModal, DefaultModal, Badge, RadioButton, Spinner, InfoCard, Tooltip, ListItem, FreePriceStack } from "@/components/reusable"
+import { Button, Checkbox, IconPlaceholder, AlertModal, DefaultModal, Badge, RadioButton, InfoCard, Tooltip, ListItem, FreePriceStack } from "@/components/reusable"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { useNotification } from "@/hooks/use-notification"
@@ -1118,42 +1118,44 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         if (!cq || (!cq.loading && cq.options.length === 0 && !cq.error)) return null
         return (
             <div className="space-y-2">
-                {cq.options.map(opt => (
-                    <ListItem
-                        key={opt.serviceId}
-                        icon={
-                            <img
-                                src={getCarrierBrandIcon(opt.companyName, opt.serviceName)}
-                                alt={opt.companyName || "Transportadora"}
-                                className="w-6 h-6 object-contain"
-                            />
-                        }
-                        title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
-                        description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
-                        onClick={() => handleCarrierQuoteSelect(storeKey, opt)}
-                        className={`px-4 py-3 ${cq.selectedServiceId === opt.serviceId
-                            ? "border-brand-green bg-green-50/30 dark:bg-green-900/10"
-                            : ""
-                            }`}
-                        right={
-                            <div className="flex items-center gap-3 shrink-0">
-                                {opt.isFreeShipping || Number(opt.price) === 0 ? (
-                                    <FreePriceStack originalPrice={opt.originalPrice ?? Number(opt.price)} />
-                                ) : (
-                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                        {formatCurrency(Number(opt.price))}
-                                    </span>
-                                )}
-                                <RadioButton
-                                    name={`carrierFreightOption-${storeKey}`}
-                                    value={String(opt.serviceId)}
-                                    checked={cq.selectedServiceId === opt.serviceId}
-                                    onChange={() => handleCarrierQuoteSelect(storeKey, opt)}
+                <div>
+                    {cq.options.map((opt, index) => (
+                        <ListItem
+                            key={opt.serviceId}
+                            icon={
+                                <img
+                                    src={getCarrierBrandIcon(opt.companyName, opt.serviceName)}
+                                    alt={opt.companyName || "Transportadora"}
+                                    className="w-6 h-6 object-contain"
                                 />
-                            </div>
-                        }
-                    />
-                ))}
+                            }
+                            title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
+                            description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
+                            onClick={() => handleCarrierQuoteSelect(storeKey, opt)}
+                            className={`!bg-transparent !shadow-none !px-0 py-3 rounded-none hover:!bg-transparent ${index === 0
+                                ? "!border-0"
+                                : "!border-x-0 !border-b-0 !border-t !border-brand-border dark:!border-dark-border"
+                                }`}
+                            right={
+                                <div className="flex items-center gap-3 shrink-0">
+                                    {opt.isFreeShipping || Number(opt.price) === 0 ? (
+                                        <FreePriceStack originalPrice={opt.originalPrice ?? Number(opt.price)} />
+                                    ) : (
+                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                            {formatCurrency(Number(opt.price))}
+                                        </span>
+                                    )}
+                                    <RadioButton
+                                        name={`carrierFreightOption-${storeKey}`}
+                                        value={String(opt.serviceId)}
+                                        checked={cq.selectedServiceId === opt.serviceId}
+                                        onChange={() => handleCarrierQuoteSelect(storeKey, opt)}
+                                    />
+                                </div>
+                            }
+                        />
+                    ))}
+                </div>
                 {cq.loading && (
                     <p className="text-xs text-brand-inactive-text dark:text-dark-body">Calculando opções de entrega...</p>
                 )}
@@ -1357,7 +1359,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                 cartCount={cartCount}
             />
 
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
+            <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 <div className="hidden lg:block items-center mb-8">
                     <div>
                         <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading">Minha sacola</h1>

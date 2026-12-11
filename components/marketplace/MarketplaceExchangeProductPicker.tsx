@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { AnimatePresence, motion } from "framer-motion"
 import {
     Input,
     Button,
@@ -252,6 +251,16 @@ export function MarketplaceExchangeProductPicker({
                                 const selectedVariantsCount = product.hasVariants
                                     ? product.variants.reduce((sum, v) => sum + getItemQuantity(product.id, v.id), 0)
                                     : 0
+                                const minPrice = product.hasVariants
+                                    ? (product.minPrice ?? product.effectivePrice)
+                                    : product.effectivePrice
+                                const maxPrice = product.hasVariants
+                                    ? (product.maxPrice ?? product.effectivePrice)
+                                    : product.effectivePrice
+                                const priceLabel =
+                                    product.hasVariants && Math.abs(maxPrice - minPrice) > 0.005
+                                        ? `De ${formatCurrency(minPrice)} até ${formatCurrency(maxPrice)}`
+                                        : formatCurrency(minPrice)
 
                                 return (
                                     <div key={product.id} className="p-4 bg-white dark:bg-dark-surface">
@@ -281,16 +290,12 @@ export function MarketplaceExchangeProductPicker({
                                                         <Badge variant="green" className="text-[10px]">{selectedVariantsCount} sel.</Badge>
                                                     )}
                                                 </div>
-                                                <div className="flex items-center gap-2 text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                                <div className="flex items-center gap-2 text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 flex-wrap">
                                                     <span className="font-bold text-brand-green">
-                                                        {formatCurrency(product.effectivePrice)}
+                                                        {priceLabel}
                                                     </span>
-                                                    {!product.allowSellWithoutStock && (
-                                                        <>
-                                                            <span>•</span>
-                                                            <span>Estoque: {product.stock}</span>
-                                                        </>
-                                                    )}
+                                                    <span>•</span>
+                                                    <span>{product.stock} {product.stock === 1 ? "disponível" : "disponíveis"}</span>
                                                 </div>
                                             </div>
 
@@ -368,11 +373,9 @@ export function MarketplaceExchangeProductPicker({
                                                                         </span>
                                                                         <span className="text-[12px] font-semibold text-brand-green">
                                                                             {formatCurrency(variant.price)}
-                                                                            {!product.allowSellWithoutStock && (
-                                                                                <span className="text-[11px] font-normal text-brand-inactive-text dark:text-dark-body ml-1">
-                                                                                    ({variant.stock} disp.)
-                                                                                </span>
-                                                                            )}
+                                                                            <span className="text-[11px] font-normal text-brand-inactive-text dark:text-dark-body ml-1">
+                                                                                ({variant.stock} disp.)
+                                                                            </span>
                                                                         </span>
                                                                     </span>
                                                                 </button>
@@ -528,52 +531,39 @@ export function MarketplaceExchangeProductPicker({
                 </BottomSheet>
             ) : (
                 <Portal>
-                    <AnimatePresence>
-                        {isOpen && (
-                            <motion.div
-                                className="fixed inset-0 flex justify-end"
-                                style={{ zIndex }}
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                <div
-                                    className="absolute inset-0 bg-black/50"
+                    <div
+                        className={`fixed inset-0 z-50 bg-black/50 transition-opacity ${isOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+                        style={{ zIndex }}
+                        onClick={() => setIsOpen(false)}
+                    >
+                        <div
+                            className={`fixed right-4 top-4 bottom-4 w-[450px] overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-300 dark:bg-dark-surface flex flex-col ${isOpen ? "translate-x-0 opacity-100" : "translate-x-[120%] opacity-100"}`}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <header className="flex items-center justify-between px-6 py-4 border-b border-brand-border dark:border-dark-border shrink-0">
+                                <div>
+                                    <h2 className="text-lg font-bold text-brand-dark dark:text-dark-heading">
+                                        Produtos para troca
+                                    </h2>
+                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                        Selecione os itens disponíveis em estoque na loja
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => setIsOpen(false)}
-                                />
-                                <motion.div
-                                    className="relative w-full max-w-lg h-full bg-white dark:bg-dark-surface shadow-2xl border-l border-brand-border dark:border-dark-border flex flex-col"
-                                    initial={{ x: "100%" }}
-                                    animate={{ x: 0 }}
-                                    exit={{ x: "100%" }}
-                                    transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                                    aria-label="Fechar"
                                 >
-                                    <div className="flex items-center justify-between px-5 py-4 border-b border-brand-border dark:border-dark-border shrink-0">
-                                        <div>
-                                            <h3 className="text-base font-bold text-brand-dark dark:text-dark-heading">
-                                                Produtos para troca
-                                            </h3>
-                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                Selecione os itens disponíveis em estoque na loja
-                                            </p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsOpen(false)}
-                                            className="w-9 h-9 rounded-full hover:bg-brand-gray dark:hover:bg-dark-border flex items-center justify-center text-brand-inactive-text dark:text-dark-body transition-colors"
-                                            aria-label="Fechar"
-                                        >
-                                            <XIcon size={18} />
-                                        </button>
-                                    </div>
-                                    <div className="flex-1 min-h-0 flex flex-col">
-                                        {sheetBody}
-                                    </div>
-                                </motion.div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
+                                    <XIcon size={20} />
+                                </Button>
+                            </header>
+                            <div className="flex-1 min-h-0 flex flex-col">
+                                {sheetBody}
+                            </div>
+                        </div>
+                    </div>
                 </Portal>
             )}
         </>

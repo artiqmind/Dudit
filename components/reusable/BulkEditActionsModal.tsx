@@ -13,6 +13,8 @@ import {
 
 import { DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, MIXED_STATUS_OPTIONS } from "@/lib/orders/status"
 import { CARRIER_SHIPMENT_STATUS_OPTIONS } from "@/lib/services/shipping/superfrete"
+import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
+import type { FulfillmentMode } from "@/lib/commerce/capabilities"
 import { STANDARD_PAYMENT_METHODS } from "@/lib/finance-utils"
 import DefaultModal from "./DefaultModal"
 import { isGifFile } from "@/lib/security/file-validator"
@@ -23,6 +25,7 @@ export type BulkActionType =
     | 'price'
     | 'stock'
     | 'visibility'
+    | 'fulfillment_modes'
     | 'image'
     | 'remove_image'
     | 'delete'
@@ -45,6 +48,7 @@ export interface BulkActionPayload {
     stockIgnoreNegative?: boolean
     stockReason?: string
     visibilityMode?: 'publish' | 'hide'
+    fulfillmentModes?: FulfillmentMode[]
     imageFile?: File | null
     status?: 'draft' | 'sent' | 'approved' | 'rejected' | 'expired' | 'cancelled'
     orderStatus?: string
@@ -88,6 +92,7 @@ interface BulkEditActionsModalProps {
     onCreateDelivery?: () => void
     financialCategories?: Array<{ id: string; name: string }>
     financeAccounts?: Array<{ id: string; name: string }>
+    allowedFulfillmentModes?: FulfillmentMode[]
     onApply: (payload: BulkActionPayload) => Promise<void>
 }
 
@@ -151,6 +156,7 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
     onCreateDelivery,
     financialCategories,
     financeAccounts,
+    allowedFulfillmentModes,
     onApply
 }) => {
     const { toast } = useToast()
@@ -161,6 +167,7 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
     const [priceConfig, setPriceConfig] = useState({ mode: 'percent_inc', value: 0, onlyPublished: false })
     const [stockConfig, setStockConfig] = useState({ mode: 'add', value: 0, ignoreNegative: false, reason: '' })
     const [visConfig, setVisConfig] = useState<'publish' | 'hide'>('publish')
+    const [fulfillmentModesConfig, setFulfillmentModesConfig] = useState<FulfillmentMode[]>(['delivery', 'pickup'])
     const [statusConfig, setStatusConfig] = useState<'draft' | 'sent' | 'approved' | 'rejected' | 'expired' | 'cancelled'>('sent')
     const [orderStatusConfig, setOrderStatusConfig] = useState<string>('')
     const [serviceOrderStatusConfig, setServiceOrderStatusConfig] = useState<string>('')
@@ -244,6 +251,7 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
         || (view === "order_delivery" && isOrderDeliveryFullyBlocked)
         || (view === "service_order_status" && isServiceOrderStatusFullyBlocked)
         || (targetType === "financial_transaction" && isFinancialViewFullyBlocked)
+        || (view === "fulfillment_modes" && fulfillmentModesConfig.length === 0)
 
     const handleApply = async () => {
         if (isCurrentViewBlocked) return
@@ -261,6 +269,8 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
                 payload.stockReason = stockConfig.reason
             } else if (view === 'visibility') {
                 payload.visibilityMode = visConfig
+            } else if (view === 'fulfillment_modes') {
+                payload.fulfillmentModes = fulfillmentModesConfig
             } else if (view === 'status') {
                 payload.status = statusConfig
             } else if (view === 'order_payment' || view === 'order_delivery') {
@@ -326,7 +336,7 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
 
     const viewTitles: Record<string, string> = {
         menu: '', price: 'Alterar Preço', stock: 'Ajustar Estoque',
-        visibility: 'Visibilidade', image: 'Aplicar Imagem', remove_image: 'Remover Imagem',
+        visibility: 'Visibilidade', fulfillment_modes: 'Formas de Envio', image: 'Aplicar Imagem', remove_image: 'Remover Imagem',
         status: 'Alterar Status', order_payment: 'Status de Pagamento', order_delivery: 'Status de Envio',
         service_order_status: 'Alterar Status',
         financial_cancel: 'Cancelar Transações',
@@ -348,6 +358,19 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
                                     <BulkActionCard icon={Package} label="Ajustar Estoque" onClick={() => setView('stock')} />
                                 )}
                                 <BulkActionCard icon={EyeIcon} label="Publicar / Ocultar" onClick={() => setView('visibility')} />
+                                {targetType === 'product' && (
+                                    <BulkActionCard
+                                        icon={TruckIcon}
+                                        label="Formas de Envio"
+                                        onClick={() => {
+                                            const defaults = allowedFulfillmentModes && allowedFulfillmentModes.length > 0
+                                                ? allowedFulfillmentModes
+                                                : (['delivery', 'pickup'] as FulfillmentMode[])
+                                            setFulfillmentModesConfig(defaults)
+                                            setView('fulfillment_modes')
+                                        }}
+                                    />
+                                )}
                                 <BulkActionCard icon={UploadIcon} label="Aplicar Imagem" onClick={() => setView('image')} />
                                 <BulkActionCard icon={RemoveImageIcon} label="Remover Imagem" onClick={() => setView('remove_image')} />
                             </>
@@ -555,6 +578,25 @@ export const BulkEditActionsModal: React.FC<BulkEditActionsModalProps> = ({
                         />
                     </div>
                 )
+            case 'fulfillment_modes': {
+                const modesToOffer: FulfillmentMode[] = allowedFulfillmentModes && allowedFulfillmentModes.length > 0
+                    ? allowedFulfillmentModes
+                    : ['delivery', 'pickup', 'shipping']
+                return (
+                    <div className="space-y-4 pt-2">
+                        <FulfillmentModesEditor
+                            label={`Formas de entrega para ${selectedCount} ${selectedCount === 1 ? singularTargetLabel : targetLabel}`}
+                            allowedModes={modesToOffer}
+                            value={fulfillmentModesConfig}
+                            onChange={setFulfillmentModesConfig}
+                        />
+                        <InfoCard
+                            color="blue"
+                            message="Produtos digitais mantêm apenas entrega digital e não são alterados por esta ação."
+                        />
+                    </div>
+                )
+            }
             case 'status':
                 const statuses: Array<{ value: BulkActionPayload['status'], label: string }> = [
                     { value: 'draft', label: 'Rascunho' },

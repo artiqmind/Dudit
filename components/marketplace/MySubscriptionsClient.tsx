@@ -184,7 +184,7 @@ export function MySubscriptionsClient({
     <>
       <MarketplaceHeader simpleTitle={headerTitle} userProfile={userProfile} cartCount={cartCount} />
 
-      <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
+      <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
         <AnimatePresence mode="wait">
           {activeSubscription ? (
             <MySubscriptionDetailPage
@@ -222,11 +222,11 @@ export function MySubscriptionsClient({
               </div>
 
               {/* Tabs */}
-              <div className="mb-6">
+              <div>
                 <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-                  <TabsList className="mb-6">
+                  <TabsList className="mb-6 px-0">
                     <TabsTrigger value="subscriptions">
-                      Assinaturas <span className="ml-1.5 text-xs font-normal">({items.length})</span>
+                      Assinaturas
                     </TabsTrigger>
                     <TabsTrigger value="credits">
                       Meus Créditos{" "}
@@ -340,7 +340,11 @@ export function MySubscriptionsClient({
                                       <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading flex items-center gap-1.5">
                                         <CalendarIcon size={14} className="text-brand-inactive-text" />
                                         {isClosed
-                                          ? statusConfig.label
+                                          ? sub.cancelledAt
+                                            ? formatDate(sub.cancelledAt)
+                                            : sub.updatedAt
+                                              ? formatDate(sub.updatedAt)
+                                              : "-"
                                           : sub.nextExecutionAt
                                             ? formatDate(sub.nextExecutionAt)
                                             : "-"}
@@ -481,13 +485,29 @@ export function MySubscriptionsClient({
                                     />
                                   </div>
 
-                                  <div className="mt-4 pt-3 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-2 text-[11px] font-semibold text-brand-inactive-text dark:text-dark-body">
-                                    <span>Adquirido em: {cred.createdAt ? cred.createdAt.slice(0, 10) : ""}</span>
-                                    <span>Expira em: {cred.expiresAt ? cred.expiresAt.slice(0, 10) : "Não expira"}</span>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
+                                    <div className="flex flex-col min-w-0">
+                                      <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium mb-1">
+                                        Adquirido em
+                                      </span>
+                                      <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                        {cred.createdAt ? formatDate(cred.createdAt) : "-"}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex flex-col min-w-0">
+                                      <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium mb-1">
+                                        Expira em
+                                      </span>
+                                      <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading flex items-center gap-1.5">
+                                        <CalendarIcon size={14} className="text-brand-inactive-text" />
+                                        {cred.expiresAt ? formatDate(cred.expiresAt) : "Não expira"}
+                                      </span>
+                                    </div>
                                   </div>
 
-                                  {canUse ? (
-                                    <div className="mt-3 flex justify-end">
+                                  <div className="mt-4 pt-4 border-t border-brand-border dark:border-dark-border flex items-center justify-end min-h-[32px]">
+                                    {canUse ? (
                                       <Button
                                         size="sm"
                                         variant="outline"
@@ -499,14 +519,12 @@ export function MySubscriptionsClient({
                                       >
                                         Usar créditos
                                       </Button>
-                                    </div>
-                                  ) : cred.remainingCredits <= 0 ? (
-                                    <div className="mt-3 flex justify-end">
-                                      <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                    ) : cred.remainingCredits <= 0 ? (
+                                      <span className="text-sm text-brand-inactive-text dark:text-dark-body">
                                         Sem créditos disponíveis
                                       </span>
-                                    </div>
-                                  ) : null}
+                                    ) : null}
+                                  </div>
                                 </div>
                               </div>
                             )

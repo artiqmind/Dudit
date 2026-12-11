@@ -1,9 +1,11 @@
-import type { ReturnRequestListItem } from "@/lib/returns/types"
+import type { ReturnRequestListItem, ReturnCondition } from "@/lib/returns/types"
 
 export interface ReturnItem {
   id: string
   orderItemId?: string
   productId: string
+  serviceId?: string | null
+  lineType?: string | null
   variantId?: string | null
   productName: string
   sku?: string | null
@@ -14,7 +16,7 @@ export interface ReturnItem {
   quantity: number
   orderedQuantity?: number
   reason: string
-  condition: "sealed" | "opened" | "damaged" | "aberto" | "lacrado" | "danificado"
+  condition: ReturnCondition | "aberto" | "lacrado" | "danificado"
 }
 
 export type ReturnRequest = Omit<ReturnRequestListItem, "items"> & {

@@ -1,6 +1,5 @@
 "use client"
 
-import React from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
@@ -8,37 +7,37 @@ import { Navbar, Footer, GridLines, CTA, ToolPageHero } from "@/components/Insti
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 import {
-    Calculator,
-    Percent,
-    TrendingUp,
-    MessageCircle,
-    ArrowRight
-} from "lucide-react"
+    CalculatorIcon,
+    PercentIcon,
+    TrendingUpIcon,
+    MessageCircleIcon,
+    ArrowRightIcon
+} from "@/lib/icons"
 
 const tools = [
     {
         title: "Calculadora de Taxas de Marketplace",
         description: "Veja quanto você paga em comissões de 12% a 27% em marketplaces e apps de delivery e quanto economizaria vendendo direto.",
         href: "/ferramentas/calculadora-taxas-marketplace",
-        icon: Percent,
+        icon: PercentIcon,
     },
     {
         title: "Calculadora de Margem de Lucro e Preço de Venda",
         description: "Calcule o markup ideal para seus produtos e serviços considerando custos, despesas, impostos e a margem de lucro desejada.",
         href: "/ferramentas/calculadora-margem-lucro-preco-venda",
-        icon: Calculator,
+        icon: CalculatorIcon,
     },
     {
         title: "Calculadora de Ponto de Equilíbrio",
         description: "Descubra quanto sua loja precisa faturar por mês para pagar todas as contas fixas e começar a lucrar de verdade.",
         href: "/ferramentas/calculadora-ponto-equilibrio",
-        icon: TrendingUp,
+        icon: TrendingUpIcon,
     },
     {
         title: "Gerador de Link de WhatsApp",
         description: "Gere links personalizados no formato wa.me com mensagem inicial pronta para colocar na bio do Instagram ou enviar a clientes.",
         href: "/ferramentas/gerador-link-whatsapp",
-        icon: MessageCircle,
+        icon: MessageCircleIcon,
     },
 ]
 
@@ -124,7 +123,7 @@ export default function FerramentasHubPage() {
 
                                             <div className="flex items-center gap-2 text-sm font-bold text-brand-green mt-6">
                                                 <span>Usar agora</span>
-                                                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                                                <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                                             </div>
                                         </Link>
                                     </motion.div>

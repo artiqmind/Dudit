@@ -960,14 +960,14 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                             {showPrice && (referencePrice || showDiscountBadge) && (
                                 <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                                     {referencePrice && (
-                                        <span className="text-xs text-brand-inactive-text line-through dark:text-dark-body">
+                                        <span className="text-[9px] md:text-sm text-brand-inactive-text line-through dark:text-dark-body">
                                             {formatCurrency(referencePrice)}
                                         </span>
                                     )}
                                     {showDiscountBadge && (
                                         <Badge
                                             variant="green"
-                                            icon={<TagIcon className="w-2.5 h-2.5 shrink-0" />}
+                                            icon={null}
                                             className="rounded-[5px] px-1.5 py-0.5 text-[10px] leading-tight gap-1 whitespace-nowrap"
                                         >
                                             {pricing.discountPercent}% OFF

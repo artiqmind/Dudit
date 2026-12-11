@@ -48,6 +48,8 @@ import { ImportXmlModal } from "@/components/erp/import-xml-modal"
 import { ImportMenuModal } from "./ImportMenuModal"
 
 import { BulkEditActionsModal, BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
+import { getStoreFulfillmentCapabilitiesAction } from "@/app/actions/shared/delivery"
+import type { FulfillmentMode, StoreFulfillmentCapabilities } from "@/lib/commerce/capabilities"
 import Pagination from "@/components/reusable/Pagination"
 import SavingStatusModal from "@/components/reusable/SavingStatusModal"
 import { ShareModal } from "@/components/marketplace/ShareModal"
@@ -352,6 +354,23 @@ export default function ProductsPage({
     const [showReplenishment, setShowReplenishment] = useState(false)
     const { exportData, isExporting, columnSelectionModal, closeColumnSelectionModal, handleColumnConfirm, selectionModal, closeSelectionModal, handleExportSelected, handleExportAll } = useErpExport(planSlug)
     const [bulkEditModal, setBulkEditModal] = useState({ isOpen: false })
+    const [storeFulfillmentCaps, setStoreFulfillmentCaps] = useState<StoreFulfillmentCapabilities | null>(null)
+    useEffect(() => {
+        if (!bulkEditModal.isOpen || !partnerId) return
+        let cancelled = false
+        getStoreFulfillmentCapabilitiesAction(partnerId, storeId || null)
+            .then((caps) => { if (!cancelled) setStoreFulfillmentCaps(caps) })
+            .catch(() => { })
+        return () => { cancelled = true }
+    }, [bulkEditModal.isOpen, partnerId, storeId])
+    const bulkAllowedFulfillmentModes = useMemo<FulfillmentMode[]>(() => {
+        if (!storeFulfillmentCaps) return ["delivery", "pickup", "shipping"]
+        const modes: FulfillmentMode[] = []
+        if (storeFulfillmentCaps.delivery) modes.push("delivery")
+        if (storeFulfillmentCaps.pickup) modes.push("pickup")
+        if (storeFulfillmentCaps.shipping) modes.push("shipping")
+        return modes.length > 0 ? modes : ["pickup"]
+    }, [storeFulfillmentCaps])
     const [isCameraOpen, setIsCameraOpen] = useState(false)
     const undoManager = useUndoGracePeriod(10000)
 
@@ -947,6 +966,9 @@ export default function ProductsPage({
                     update.stock_quantity = newStock
                 } else if (payload.type === 'visibility') {
                     update.show_in_marketplace = payload.visibilityMode === 'publish'
+                } else if (payload.type === 'fulfillment_modes' && payload.fulfillmentModes?.length) {
+                    if ((product as any)?.product_type?.toLowerCase() === "digital") return null
+                    update.fulfillment_modes = payload.fulfillmentModes
                 } else if (payload.type === 'image' && uploadedImageUrl) {
                     update.images = [uploadedImageUrl, ...(product.images || [])]
                 } else if (payload.type === 'remove_image') {
@@ -1442,6 +1464,7 @@ export default function ProductsPage({
                 onClose={() => setBulkEditModal({ isOpen: false })}
                 selectedCount={selection.ids.size}
                 targetType="product"
+                allowedFulfillmentModes={bulkAllowedFulfillmentModes}
                 onApply={handleBulkEditApply}
             />
             <AlertModal

@@ -311,9 +311,7 @@ export async function getMyRecurringSubscriptionsAction() {
 
     if (error) throw error
 
-    return {
-      success: true,
-      data: (data || []).map((row: any) => {
+    const mapped = (data || []).map((row: any) => {
         const snapshotItems = row.recurring_subscription_items || []
         const planItems = row.recurring_plans?.recurring_plan_items || []
         const items = (snapshotItems.length ? snapshotItems : planItems)
@@ -347,8 +345,18 @@ export async function getMyRecurringSubscriptionsAction() {
             state: row.stores.addresses?.[0]?.state || null,
           } : row.partners,
         }
-      }),
-    }
+      })
+
+    // Assinaturas em andamento aparecem primeiro; encerradas (canceladas/expiradas)
+    // ficam sempre no final. O sort é estável, então a ordem por created_at desc
+    // do banco é preservada dentro de cada grupo.
+    const closedStatuses = new Set(["cancelled", "expired"])
+    mapped.sort(
+      (a: any, b: any) =>
+        Number(closedStatuses.has(a.status)) - Number(closedStatuses.has(b.status)),
+    )
+
+    return { success: true, data: mapped }
   } catch (e: unknown) {
     return { success: false, error: e instanceof Error ? e.message : "Erro ao carregar assinaturas" }
   }
@@ -373,7 +381,10 @@ export async function getMyRecurringSubscriptionExecutionsAction(subscriptionId:
       .from("recurring_executions")
       .select(`
         id, scheduled_for, status, order_id, appointment_ids, error_message, completed_at,
-        orders:order_id(id, order_number, total_amount, situation)
+        orders:order_id(
+          id, order_number, total_amount, paid_amount, situation, delivery_status,
+          created_at, mp_payment_id, payment_method, payment_provider
+        )
       `)
       .eq("subscription_id", subscriptionId)
       .order("scheduled_for", { ascending: false })
@@ -383,6 +394,22 @@ export async function getMyRecurringSubscriptionExecutionsAction(subscriptionId:
     return { success: true, data: data || [] }
   } catch (e: unknown) {
     return { success: false, error: e instanceof Error ? e.message : "Erro ao carregar histórico" }
+  }
+}
+
+export async function getMySubscriptionExecutionReceiptAction(executionId: string) {
+  try {
+    if (!isUuid(executionId)) {
+      return { success: false as const, error: "Cobrança inválida." }
+    }
+    const user = await requireUser()
+    const { buildSubscriptionExecutionReceipt } = await import("@/lib/billing/subscription-receipt")
+    const data = await buildSubscriptionExecutionReceipt(executionId, user.id)
+    if (!data) return { success: false as const, error: "Recibo não encontrado." }
+    return { success: true as const, data }
+  } catch (e: unknown) {
+    console.error("getMySubscriptionExecutionReceiptAction error:", e)
+    return { success: false as const, error: e instanceof Error ? e.message : "Erro ao carregar recibo" }
   }
 }
 
@@ -1381,7 +1408,9 @@ export async function bookServiceWithCreditAction(input: {
         order_source: "Assinatura",
         delivery_type: "pickup",
         situation: "paid",
-        delivery_status: "delivered",
+        // O crédito já foi pago, mas o serviço ainda será prestado: o pedido fica
+        // apenas "Pago" até o atendimento avançar (não pode nascer concluído).
+        delivery_status: "not_sent",
         total_amount: 0,
         paid_amount: 0,
         discount_value: 0,

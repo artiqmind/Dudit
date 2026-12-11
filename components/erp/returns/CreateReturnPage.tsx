@@ -46,9 +46,19 @@ import { ReturnRequest, ReturnItem, ReturnEvent } from "./types"
 import {
     getReverseLogisticsMethodLabel,
     getReverseLogisticsStatusLabel,
+    getReturnReasonLabel,
+    getReturnConditionLabel,
+    normalizeReturnReason,
+    normalizeReturnCondition,
+    PRODUCT_RETURN_REASON_OPTIONS,
+    SERVICE_RETURN_REASON_OPTIONS,
+    PRODUCT_RETURN_CONDITION_OPTIONS,
+    SERVICE_RETURN_CONDITION_OPTIONS,
+    type ReturnCondition,
     type ReverseLogisticsMethod,
     type ReverseLogisticsStatus,
 } from "@/lib/returns/types"
+import { parseAddressString } from "@/components/erp/orders/CreateOrder"
 import { ReturnHistoryTab } from "./ReturnHistoryTab"
 import { getReturnStatusMeta } from "./ReturnListRow"
 import { usePickerBucket, useProductBucket, type ProductBucketItem } from "@/components/erp/hooks"
@@ -118,6 +128,7 @@ interface CreateReturnPageProps {
     mode: "create" | "edit" | "view"
     returnRequest?: ReturnRequest | null
     onBack: () => void
+    onEdit?: () => void
     onSave: (data: Partial<ReturnRequest> & Record<string, any>) => void
     isSaving: boolean
     /** Painel admin: destrava edição de devoluções já finalizadas. */
@@ -145,44 +156,20 @@ type ReplacementItemState = {
     variantName?: string | null
 }
 
-function mapToLegacyCondition(condition: string): "aberto" | "lacrado" | "danificado" {
-    const raw = String(condition || "").toLowerCase()
-    if (raw === "sealed") return "lacrado"
-    if (raw === "damaged") return "danificado"
-    return "aberto"
+function mapToLegacyCondition(condition: string, isService?: boolean): ReturnCondition {
+    return normalizeReturnCondition(condition, isService)
 }
 
 function mapToLegacyReason(reason: string): string {
-    const raw = String(reason || "").toLowerCase()
-    if (raw === "wrong_item" || raw === "item errado" || raw === "recebi item errado") return "wrong_item"
-    if (raw === "defective" || raw === "item com defeito" || raw === "defeito") return "defective"
-    if (raw === "damaged" || raw === "item danificado") return "damaged"
-    if (raw === "different_from_description" || raw === "diferente da descricao" || raw === "diferente da descrição") return "different_from_description"
-    if (raw === "missing_parts" || raw === "faltam partes") return "missing_parts"
-    if (raw === "arrived_late" || raw === "chegou atrasado") return "arrived_late"
-    if (raw === "changed_mind" || raw === "mudei de ideia" || raw === "arrependimento" || raw === "mudou de ideia") return "changed_mind"
-    if (raw === "wrong_size" || raw === "tamanho_incorreto") return "other"
-    if (raw === "other" || raw === "outro") return "other"
-    return "other"
+    return normalizeReturnReason(reason)
 }
 
 function getLegacyReasonLabel(reason: string): string {
-    const legacy = mapToLegacyReason(reason)
-    if (legacy === "wrong_item") return "Item errado"
-    if (legacy === "defective") return "Item com defeito"
-    if (legacy === "damaged") return "Item danificado"
-    if (legacy === "different_from_description") return "Diferente da descrição"
-    if (legacy === "missing_parts") return "Faltam partes"
-    if (legacy === "arrived_late") return "Chegou atrasado"
-    if (legacy === "changed_mind") return "Mudou de ideia"
-    return "Outro"
+    return getReturnReasonLabel(reason)
 }
 
-function getLegacyConditionLabel(condition: string): string {
-    const legacy = mapToLegacyCondition(condition)
-    if (legacy === "lacrado") return "Lacrado"
-    if (legacy === "danificado") return "Danificado"
-    return "Aberto"
+function getLegacyConditionLabel(condition: string, isService?: boolean): string {
+    return getReturnConditionLabel(condition, isService)
 }
 
 const PaymentRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
@@ -197,6 +184,7 @@ export default function CreateReturnPage({
     mode,
     returnRequest,
     onBack,
+    onEdit,
     onSave,
     isSaving,
     adminContext = false,
@@ -360,6 +348,7 @@ export default function CreateReturnPage({
     const [evidenceImages, setEvidenceImages] = useState<(string | File)[]>([])
     const [evidenceVideos, setEvidenceVideos] = useState<StagedVideoFile[]>([])
     const [evidenceUploads, setEvidenceUploads] = useState<any[]>([])
+    const [evidenceRefreshKey, setEvidenceRefreshKey] = useState(0)
     const [observations, setObservations] = useState("")
     const [returnEvents, setReturnEvents] = useState<ReturnEvent[]>([])
     const [historyLoading, setHistoryLoading] = useState(false)
@@ -538,18 +527,31 @@ export default function CreateReturnPage({
 
         if ((mode === "edit" || mode === "view") && sourceRequest) {
             // Setup order info mock
+            const parsedOrderAddress = sourceRequest.customerAddress
+                ? (typeof sourceRequest.customerAddress === "string"
+                    ? parseAddressString(sourceRequest.customerAddress)
+                    : sourceRequest.customerAddress)
+                : null
+            const resolvedCustomerAddresses =
+                Array.isArray(sourceRequest.customerAddresses) && sourceRequest.customerAddresses.length > 0
+                    ? sourceRequest.customerAddresses
+                    : (parsedOrderAddress ? [parsedOrderAddress] : [])
+
             setSelectedOrder({
                 id: sourceRequest.orderId,
                 displayId: sourceRequest.orderNumber,
                 order_number: sourceRequest.orderNumber,
+                buyer_id: sourceRequest.customerId || undefined,
                 customer_name: sourceRequest.customerName,
                 customer: {
+                    id: sourceRequest.customerId || undefined,
                     name: sourceRequest.customerName,
                     email: sourceRequest.customerEmail || "",
                     phone: sourceRequest.customerPhone || "",
-                    addresses: sourceRequest.customerAddress ? [{ street: sourceRequest.customerAddress }] : []
+                    image_url: sourceRequest.customerAvatarUrl || null,
+                    addresses: resolvedCustomerAddresses,
                 },
-                delivery_address: sourceRequest.customerAddress,
+                delivery_address: parsedOrderAddress || sourceRequest.customerAddress,
                 orderDate: sourceRequest.createdAt,
                 status: sourceRequest.orderStatus || "paid",
                 deliveryStatus: sourceRequest.deliveryStatus || "delivered",
@@ -564,21 +566,26 @@ export default function CreateReturnPage({
             })
 
             // Setup items checklist - use orderedQuantity for max if available
-            const items = (sourceRequest.items || []).map((item: any) => ({
-                id: item.id,
-                orderItemId: item.orderItemId || item.id,
-                productId: item.productId || "",
-                productName: item.productName,
-                sku: item.sku || "",
-                image: item.image ? getR2ImageUrl(item.image, "thumb") : "",
-                price: item.price,
-                netItemValue: item.netItemValue ?? item.price,
-                quantity: item.quantity,
-                maxQuantity: item.orderedQuantity || item.quantity,
-                checked: true,
-                reason: mapToLegacyReason(item.reason || "outro"),
-                condition: mapToLegacyCondition(item.condition || "aberto"),
-            }))
+            const items = (sourceRequest.items || []).map((item: any) => {
+                const isServiceItem = item.lineType === "service_booking" || Boolean(item.serviceId)
+                return {
+                    id: item.id,
+                    orderItemId: item.orderItemId || item.id,
+                    productId: item.productId || "",
+                    serviceId: item.serviceId || null,
+                    lineType: item.lineType || (isServiceItem ? "service_booking" : "product"),
+                    productName: item.productName,
+                    sku: item.sku || "",
+                    image: item.image ? getR2ImageUrl(item.image, "thumb") : "",
+                    price: item.price,
+                    netItemValue: item.netItemValue ?? item.price,
+                    quantity: item.quantity,
+                    maxQuantity: item.orderedQuantity || item.quantity,
+                    checked: true,
+                    reason: mapToLegacyReason(item.reason || "other"),
+                    condition: mapToLegacyCondition(item.condition || (isServiceItem ? "not_performed" : "opened"), isServiceItem),
+                }
+            })
             setReturnItems(items)
 
             const itemsTotal = calculateReturnNetTotal(
@@ -1331,96 +1338,98 @@ export default function CreateReturnPage({
             const finalEvidenceImages: string[] = []
             const uploadedFiles: { file: File; upload: any }[] = []
 
-            // Imagens, vídeos e documentos pendentes são enviados juntos ao salvar.
+            // Imagens, vídeos e documentos pendentes são enviados em paralelo ao salvar.
             const stagedImageFiles = evidenceImages.filter((img): img is File => img instanceof File)
             const stagedDocFiles = evidenceUploads
                 .filter((u: any) => u?.file instanceof File)
                 .map((u: any) => u.file as File)
             const filesToUpload = [...stagedImageFiles, ...stagedDocFiles]
 
-            if (filesToUpload.length > 0) {
-                for (const file of filesToUpload) {
-                    try {
-                        const uploaded = await evidenceUploader.uploadFile(file)
-                        const uploadObj = {
-                            file_url: uploaded.publicUrl,
-                            file_key: uploaded.key,
-                            file_name: file.name,
-                            file_type: uploaded.contentType || file.type,
-                            file_size: file.size,
-                            metadata: { originalName: file.name },
-                        }
-                        finalEvidenceUploads.push(uploadObj)
-                        uploadedFiles.push({ file, upload: uploadObj })
-                        if (file.type.startsWith("image/")) {
-                            finalEvidenceImages.push(uploaded.publicUrl ?? "")
-                        }
-                    } catch (uploadErr) {
-                        console.error("Error uploading evidence file:", file.name, uploadErr)
-                        notifyError(`Falha ao enviar "${file.name}". Verifique se o formato é permitido (imagens, vídeos de 10s a 60s e PDF).`)
+            const fileUploadTasks = filesToUpload.map(async (file) => {
+                try {
+                    const uploaded = await evidenceUploader.uploadFile(file)
+                    const uploadObj = {
+                        file_url: uploaded.publicUrl,
+                        file_key: uploaded.key,
+                        file_name: file.name,
+                        file_type: uploaded.contentType || file.type,
+                        file_size: file.size,
+                        file_hash: uploaded.sha256 || undefined,
+                        metadata: { originalName: file.name },
                     }
+                    finalEvidenceUploads.push(uploadObj)
+                    uploadedFiles.push({ file, upload: uploadObj })
+                    if (file.type.startsWith("image/")) {
+                        finalEvidenceImages.push(uploaded.publicUrl ?? "")
+                    }
+                } catch (uploadErr) {
+                    console.error("Error uploading evidence file:", file.name, uploadErr)
+                    notifyError(`Falha ao enviar "${file.name}". Verifique se o formato é permitido (imagens, vídeos de 10s a 60s e PDF).`)
                 }
-            }
+            })
 
-            if (evidenceVideos.length > 0) {
-                for (const videoItem of evidenceVideos) {
-                    try {
-                        const finalVideoFile = await compressVideoIfNeeded(videoItem.file, videoItem.duration)
-                        const resolvedMime = resolveVideoMimeType(finalVideoFile)
-                        const firstBytes = await readFirstBytes(finalVideoFile)
-                        const uploaded = await evidenceUploader.uploadFile(finalVideoFile, {
-                            contentType: resolvedMime,
-                            duration: videoItem.duration,
-                            firstBytesBase64: bytesToBase64(firstBytes),
-                        })
-                        const uploadObj = {
-                            file_url: uploaded.publicUrl,
-                            file_key: uploaded.key,
-                            file_name: finalVideoFile.name,
-                            file_type: uploaded.contentType || resolvedMime,
-                            file_size: finalVideoFile.size,
-                            metadata: {
-                                originalName: finalVideoFile.name,
-                                duration: Math.round(videoItem.duration),
-                            },
-                        }
-                        finalEvidenceUploads.push(uploadObj)
-                        uploadedFiles.push({ file: videoItem.file, upload: uploadObj })
-                    } catch (uploadErr: any) {
-                        console.error("Error uploading video evidence:", videoItem.file.name, uploadErr)
-                        notifyError(uploadErr?.message || `Falha ao enviar o vídeo "${videoItem.file.name}".`)
+            const videoUploadTasks = evidenceVideos.map(async (videoItem) => {
+                try {
+                    const finalVideoFile = await compressVideoIfNeeded(videoItem.file, videoItem.duration)
+                    const resolvedMime = resolveVideoMimeType(finalVideoFile)
+                    const firstBytes = await readFirstBytes(finalVideoFile)
+                    const uploaded = await evidenceUploader.uploadFile(finalVideoFile, {
+                        contentType: resolvedMime,
+                        duration: videoItem.duration,
+                        firstBytesBase64: bytesToBase64(firstBytes),
+                    })
+                    const uploadObj = {
+                        file_url: uploaded.publicUrl,
+                        file_key: uploaded.key,
+                        file_name: finalVideoFile.name,
+                        file_type: uploaded.contentType || resolvedMime,
+                        file_size: finalVideoFile.size,
+                        file_hash: uploaded.sha256 || undefined,
+                        metadata: {
+                            originalName: finalVideoFile.name,
+                            duration: Math.round(videoItem.duration),
+                        },
                     }
+                    finalEvidenceUploads.push(uploadObj)
+                    uploadedFiles.push({ file: videoItem.file, upload: uploadObj })
+                } catch (uploadErr: any) {
+                    console.error("Error uploading video evidence:", videoItem.file.name, uploadErr)
+                    notifyError(uploadErr?.message || `Falha ao enviar o vídeo "${videoItem.file.name}".`)
                 }
-            }
+            })
+
+            await Promise.all([...fileUploadTasks, ...videoUploadTasks])
 
             const cleanEvidenceImages = finalEvidenceImages.filter(Boolean)
             const cleanEvidenceUploads = finalEvidenceUploads.filter(Boolean)
 
             // Em edição a evidência já é persistida direto na solicitação existente.
-            if (mode === "edit" && returnRequest?.id) {
+            if (mode === "edit" && returnRequest?.id && uploadedFiles.length > 0) {
                 const persistedFiles = new Set<File>()
-                for (const { file, upload } of uploadedFiles) {
-                    try {
-                        const saved = await saveReturnEvidenceAction(
-                            partnerId,
-                            returnRequest.id,
-                            upload.file_key,
-                            upload.file_name,
-                            upload.file_type,
-                            upload.file_size,
-                            undefined,
-                            typeof upload.metadata?.duration === "number" ? upload.metadata.duration : undefined,
-                        )
-                        if (saved.success) {
-                            persistedFiles.add(file)
-                        } else {
-                            notifyError((saved as any).error || `Erro ao salvar a evidência "${upload.file_name}".`)
+                await Promise.all(
+                    uploadedFiles.map(async ({ file, upload }) => {
+                        try {
+                            const saved = await saveReturnEvidenceAction(
+                                partnerId,
+                                returnRequest.id,
+                                upload.file_key,
+                                upload.file_name,
+                                upload.file_type,
+                                upload.file_size,
+                                upload.file_hash,
+                                typeof upload.metadata?.duration === "number" ? upload.metadata.duration : undefined,
+                            )
+                            if (saved.success) {
+                                persistedFiles.add(file)
+                            } else {
+                                notifyError((saved as any).error || `Erro ao salvar a evidência "${upload.file_name}".`)
+                            }
+                        } catch (saveErr) {
+                            console.error("Error persisting evidence:", upload.file_name, saveErr)
+                            notifyError(`Erro ao salvar a evidência "${upload.file_name}".`)
                         }
-                    } catch (saveErr) {
-                        console.error("Error persisting evidence:", upload.file_name, saveErr)
-                        notifyError(`Erro ao salvar a evidência "${upload.file_name}".`)
-                    }
-                }
+                    })
+                )
 
                 // Evita reenviar/duplicar evidências já persistidas em um novo salvamento.
                 if (persistedFiles.size > 0) {
@@ -1436,6 +1445,7 @@ export default function CreateReturnPage({
                     setEvidenceUploads((prev) =>
                         prev.filter((row: any) => !(row?.file instanceof File && persistedFiles.has(row.file))),
                     )
+                    setEvidenceRefreshKey((k) => k + 1)
                 }
             }
 
@@ -1489,6 +1499,7 @@ export default function CreateReturnPage({
                     quantity: item.quantity,
                     reason: item.reason,
                     condition: item.condition,
+                    lineType: item.lineType,
                 })),
             }
 
@@ -1582,8 +1593,9 @@ export default function CreateReturnPage({
                                     {/* Desktop action buttons only */}
                                     <div className="hidden md:flex items-center gap-3 shrink-0 ml-3">
                                         {isViewOnly ? (
-                                            (showReturnShippingButton || returnRequest) && (
+                                            (showReturnShippingButton || returnRequest || onEdit) && (
                                                 <ActionsDropdown
+                                                    onEdit={onEdit}
                                                     onPrint={returnRequest ? () => setIsPrintModalOpen(true) : undefined}
                                                 >
                                                     {showReturnShippingButton && (
@@ -1650,8 +1662,8 @@ export default function CreateReturnPage({
                                                         }}
                                                         address={customerAddress}
                                                         showMap={false}
-                                                        onSelect={() => setIsCustomerSheetOpen(true)}
-                                                        onRemove={handleRemoveCustomer}
+                                                        onSelect={!isViewOnly && !isMarketplaceRequest ? () => setIsCustomerSheetOpen(true) : undefined}
+                                                        onRemove={!isViewOnly && !isMarketplaceRequest ? handleRemoveCustomer : undefined}
                                                     />
                                                 </div>
                                             )}
@@ -1723,8 +1735,8 @@ export default function CreateReturnPage({
                                                                                             quantity: Math.min(item.quantity || 1, remainingQty),
                                                                                             maxQuantity: remainingQty,
                                                                                             checked: false,
-                                                                                            reason: "defeito" as const,
-                                                                                            condition: "aberto" as const,
+                                                                                            reason: isServiceItem ? "service_not_performed" : "defective",
+                                                                                            condition: isServiceItem ? "not_performed" : "opened",
                                                                                             lineType: item.line_type || (isServiceItem ? "service_booking" : "product"),
                                                                                         }
                                                                                     })
@@ -1866,14 +1878,10 @@ export default function CreateReturnPage({
                                                                                 <span>
                                                                                     Motivo: <strong className="text-brand-dark dark:text-dark-heading">{getLegacyReasonLabel(item.reason)}</strong>
                                                                                 </span>
-                                                                                {item.lineType !== "service_booking" && (
-                                                                                    <>
-                                                                                        <span>•</span>
-                                                                                        <span>
-                                                                                            Condição: <strong className="text-brand-dark dark:text-dark-heading">{getLegacyConditionLabel(item.condition)}</strong>
-                                                                                        </span>
-                                                                                    </>
-                                                                                )}
+                                                                                <span>•</span>
+                                                                                <span>
+                                                                                    Condição: <strong className="text-brand-dark dark:text-dark-heading">{getLegacyConditionLabel(item.condition, item.lineType === "service_booking")}</strong>
+                                                                                </span>
                                                                             </div>
                                                                         </div>
                                                                     </div>
@@ -1892,9 +1900,7 @@ export default function CreateReturnPage({
                                                                             <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body w-28">Preço</th>
                                                                             <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body text-center w-28">Comprado</th>
                                                                             <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body w-40 text-center">Motivo</th>
-                                                                            {!hasOnlyServices && (
-                                                                                <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body w-40 text-center">Condição</th>
-                                                                            )}
+                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body w-40 text-center">Condição</th>
                                                                             <th className="py-3 pl-4 pr-6 text-[13px] font-medium text-gray-500 dark:text-dark-body text-center w-36 rounded-r-lg">Qtd Devolver</th>
                                                                         </tr>
                                                                     </thead>
@@ -1963,42 +1969,23 @@ export default function CreateReturnPage({
                                                                                                 return next
                                                                                             })
                                                                                         }}
-                                                                                        options={[
-                                                                                            { value: "wrong_item", label: "Item errado" },
-                                                                                            { value: "defective", label: "Item com defeito" },
-                                                                                            { value: "damaged", label: "Item danificado" },
-                                                                                            { value: "different_from_description", label: "Diferente da descrição" },
-                                                                                            { value: "missing_parts", label: "Faltam partes" },
-                                                                                            { value: "arrived_late", label: "Chegou atrasado" },
-                                                                                            { value: "changed_mind", label: "Mudou de ideia" },
-                                                                                            { value: "other", label: "Outro" }
-                                                                                        ]}
+                                                                                        options={(item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
                                                                                     />
                                                                                 </td>
-                                                                                {!hasOnlyServices && (
-                                                                                    <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border align-middle">
-                                                                                        {item.lineType === "service_booking" ? (
-                                                                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">N/A</span>
-                                                                                        ) : (
-                                                                                            <FormDropdown
-                                                                                                disabled={!item.checked || isMarketplaceRequest}
-                                                                                                value={item.condition}
-                                                                                                setValue={(val) => {
-                                                                                                    setReturnItems(prev => {
-                                                                                                        const next = [...prev]
-                                                                                                        next[idx] = { ...next[idx], condition: val as any }
-                                                                                                        return next
-                                                                                                    })
-                                                                                                }}
-                                                                                                options={[
-                                                                                                    { value: "aberto", label: "Aberto" },
-                                                                                                    { value: "lacrado", label: "Lacrado" },
-                                                                                                    { value: "danificado", label: "Danificado" }
-                                                                                                ]}
-                                                                                            />
-                                                                                        )}
-                                                                                    </td>
-                                                                                )}
+                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border align-middle">
+                                                                                    <FormDropdown
+                                                                                        disabled={!item.checked || isMarketplaceRequest}
+                                                                                        value={item.condition}
+                                                                                        setValue={(val) => {
+                                                                                            setReturnItems(prev => {
+                                                                                                const next = [...prev]
+                                                                                                next[idx] = { ...next[idx], condition: val as any }
+                                                                                                return next
+                                                                                            })
+                                                                                        }}
+                                                                                        options={(item.lineType === "service_booking" ? SERVICE_RETURN_CONDITION_OPTIONS : PRODUCT_RETURN_CONDITION_OPTIONS) as unknown as { value: string; label: string }[]}
+                                                                                    />
+                                                                                </td>
                                                                                 <td className="py-4 pl-4 pr-6 border-b border-brand-border dark:border-dark-border align-middle">
                                                                                     <div className="flex justify-center">
                                                                                         <QuantitySelector
@@ -2079,7 +2066,7 @@ export default function CreateReturnPage({
 
                                                                         {/* Input elements only visible/interactive when checked */}
                                                                         {item.checked && (
-                                                                            <div className={`grid gap-4 pl-7 ${hasOnlyServices ? "grid-cols-1" : "grid-cols-2"}`}>
+                                                                            <div className="grid gap-4 pl-7 grid-cols-2">
                                                                                 <FormDropdown
                                                                                     label="Motivo"
                                                                                     disabled={!item.checked || isMarketplaceRequest}
@@ -2091,36 +2078,21 @@ export default function CreateReturnPage({
                                                                                             return next
                                                                                         })
                                                                                     }}
-                                                                                    options={[
-                                                                                        { value: "wrong_item", label: "Item errado" },
-                                                                                        { value: "defective", label: "Item com defeito" },
-                                                                                        { value: "damaged", label: "Item danificado" },
-                                                                                        { value: "different_from_description", label: "Diferente da descrição" },
-                                                                                        { value: "missing_parts", label: "Faltam partes" },
-                                                                                        { value: "arrived_late", label: "Chegou atrasado" },
-                                                                                        { value: "changed_mind", label: "Mudou de ideia" },
-                                                                                        { value: "other", label: "Outro" }
-                                                                                    ]}
+                                                                                    options={(item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
                                                                                 />
-                                                                                {item.lineType !== "service_booking" && (
-                                                                                    <FormDropdown
-                                                                                        label="Condição"
-                                                                                        disabled={!item.checked || isMarketplaceRequest}
-                                                                                        value={item.condition}
-                                                                                        setValue={(val) => {
-                                                                                            setReturnItems(prev => {
-                                                                                                const next = [...prev]
-                                                                                                next[idx] = { ...next[idx], condition: val as any }
-                                                                                                return next
-                                                                                            })
-                                                                                        }}
-                                                                                        options={[
-                                                                                            { value: "aberto", label: "Aberto" },
-                                                                                            { value: "lacrado", label: "Lacrado" },
-                                                                                            { value: "danificado", label: "Danificado" }
-                                                                                        ]}
-                                                                                    />
-                                                                                )}
+                                                                                <FormDropdown
+                                                                                    label="Condição"
+                                                                                    disabled={!item.checked || isMarketplaceRequest}
+                                                                                    value={item.condition}
+                                                                                    setValue={(val) => {
+                                                                                        setReturnItems(prev => {
+                                                                                            const next = [...prev]
+                                                                                            next[idx] = { ...next[idx], condition: val as any }
+                                                                                            return next
+                                                                                        })
+                                                                                    }}
+                                                                                    options={(item.lineType === "service_booking" ? SERVICE_RETURN_CONDITION_OPTIONS : PRODUCT_RETURN_CONDITION_OPTIONS) as unknown as { value: string; label: string }[]}
+                                                                                />
                                                                                 <div className="flex flex-col">
                                                                                     <span className="text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5">Qtd Devolver</span>
                                                                                     <QuantitySelector
@@ -2983,6 +2955,7 @@ export default function CreateReturnPage({
                                                 onStagedImagesChange={setEvidenceImages}
                                                 stagedVideos={evidenceVideos}
                                                 onStagedVideosChange={setEvidenceVideos}
+                                                refreshKey={evidenceRefreshKey}
                                             />
                                         </FadeIn>
                                     </TabsContent>
@@ -3032,7 +3005,7 @@ export default function CreateReturnPage({
                                                     }}
                                                     address={customerAddress}
                                                     showMap={true}
-                                                    onRemove={handleRemoveCustomer}
+                                                    onRemove={!isViewOnly && !isMarketplaceRequest ? handleRemoveCustomer : undefined}
                                                 />
                                             ) : (
                                                 <InfoCard color="gray" title="Sem Pedido Selecionado" message="Selecione um pedido para visualizar os dados do cliente e o mapa de entrega aqui." />
@@ -3052,6 +3025,7 @@ export default function CreateReturnPage({
                     {isViewOnly ? (
                         <ActionsDropdown
                             fullWidth
+                            onEdit={onEdit}
                             onPrint={returnRequest ? () => setIsPrintModalOpen(true) : undefined}
                             trigger={
                                 <Button variant="outline" className="w-full h-12" leftIcon={<ThreeDotsIcon size={18} />}>

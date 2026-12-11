@@ -24,7 +24,8 @@ import {
 import { scopeActiveOnly } from "@/lib/supabase/query-helpers"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { sanitizeNotes } from "@/lib/input-validator"
-import { revalidateEntityTimeline } from "@/lib/utils/revalidation"
+import { revalidateEntityTimeline, revalidateOrders, revalidateOrderHistory } from "@/lib/utils/revalidation"
+import { syncServiceOrderDeliveryStatusFromAppointments } from "@/lib/orders/service-appointment-sync"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 import { applyServiceOrderToGoals } from "@/lib/services/sales-goals.service"
@@ -109,7 +110,7 @@ function sanitizeStatus(value?: string | null): AppointmentStatus {
   const v = String(value || "").trim().toLowerCase()
   if (v === "confirmado" || v === "confirmed") return "Confirmado"
   if (v === "aguardando" || v === "pending") return "Aguardando"
-  if (v === "iniciado" || v === "in progress") return "Iniciado"
+  if (v === "em andamento" || v === "iniciado" || v === "in progress") return "Em andamento"
   if (v === "concluído" || v === "concluido" || v === "completed") return "Concluído"
   if (v === "pago" || v === "paid") return "Pago"
   if (v === "pago parcialmente" || v === "partially paid" || v === "parcialmente pago") return "Pago Parcialmente"
@@ -826,12 +827,12 @@ export async function confirmAppointmentQuickAction(
   appointmentId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const { partnerId } = await getPartnerContextWithPermission("edit")
+    const { partnerId, user } = await getPartnerContextWithPermission("edit")
     const supabase = await getSupabaseServerClient()
 
     const { data: apt, error: findError } = await supabase
       .from("appointments")
-      .select("id, partner_id, customer_name, service_name, store_id")
+      .select("id, partner_id, customer_name, service_name, store_id, marketplace_order_id")
       .eq("id", appointmentId)
       .eq("partner_id", partnerId)
       .single()
@@ -848,6 +849,21 @@ export async function confirmAppointmentQuickAction(
       .eq("partner_id", partnerId)
 
     if (updateError) throw updateError
+
+    if (apt.marketplace_order_id) {
+      const syncResult = await syncServiceOrderDeliveryStatusFromAppointments({
+        adminClient: createAdminClient(),
+        orderId: apt.marketplace_order_id,
+        partnerId,
+        actorUserId: user.id,
+      })
+      if (syncResult.updated) {
+        await revalidateOrders(partnerId)
+        safeRevalidateTag(`order-${apt.marketplace_order_id}`)
+        await revalidateOrderHistory(apt.marketplace_order_id)
+        revalidatePath("/pedidos")
+      }
+    }
 
     safeRevalidateTag(TAGS.appointments(partnerId))
     revalidatePath("/erp/agendamentos")
@@ -1348,7 +1364,9 @@ export async function createAppointmentsAction(payload: AppointmentInput[]) {
             discount_amount: 0,
             paid_amount: 0,
             situation: "pending",
-            delivery_status: "delivered", // Fulfilled right away
+            // O serviço ainda será prestado: o status de entrega avança junto com
+            // o agendamento (Em andamento/Concluído), nunca nasce concluído.
+            delivery_status: "not_sent",
             delivery_type: "pickup",
             payment_method: "Método não definido",
             order_source: "Manual",
@@ -1580,6 +1598,31 @@ export async function createAppointmentsAction(payload: AppointmentInput[]) {
     // Increment usage counter for each created appointment
     await increment_usage_counter(partnerId, "appointments_month_count", createdRows.length)
 
+    const syncLinkedOrderIds = Array.from(
+      new Set(
+        createdRows
+          .map((row: any) => (row.marketplace_order_id ? String(row.marketplace_order_id) : null))
+          .filter(Boolean),
+      ),
+    ) as string[]
+    if (syncLinkedOrderIds.length > 0) {
+      const admin = createAdminClient()
+      await Promise.all(
+        syncLinkedOrderIds.map(async (linkedId) => {
+          await syncServiceOrderDeliveryStatusFromAppointments({
+            adminClient: admin,
+            orderId: linkedId,
+            partnerId,
+            actorUserId: user.id,
+          })
+          safeRevalidateTag(`order-${linkedId}`)
+          await revalidateOrderHistory(linkedId)
+        }),
+      )
+      await revalidateOrders(partnerId)
+      revalidatePath("/pedidos")
+    }
+
     // Revalidation - once at the end, not per-row
     safeRevalidateTag(TAGS.entityTimeline("appointment-list", partnerId))
     safeRevalidateTag(DASHBOARD_TAGS.general(partnerId))
@@ -1760,18 +1803,20 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
     if (updated.marketplace_order_id) {
       const orderPrice = Number(updated.price || 0)
 
-      const discountAmt = Number(linkedOrder?.payment_method_discount_amount || 0)
-      const extraAmt = Number(linkedOrder?.payment_method_extra_amount || 0)
-      const nextTotalAmount = Math.max(0, orderPrice - discountAmt + extraAmt)
+      if (!linkedOrder || !isOrderPriceLocked(linkedOrder.situation)) {
+        const discountAmt = Number(linkedOrder?.payment_method_discount_amount || 0)
+        const extraAmt = Number(linkedOrder?.payment_method_extra_amount || 0)
+        const nextTotalAmount = Math.max(0, orderPrice - discountAmt + extraAmt)
 
-      await supabase
-        .from("orders")
-        .update({
-          total_amount: nextTotalAmount,
-          notes: updated.notes || null,
-        })
-        .eq("id", updated.marketplace_order_id)
-        .eq("partner_id", partnerId)
+        await supabase
+          .from("orders")
+          .update({
+            total_amount: nextTotalAmount,
+            notes: updated.notes || null,
+          })
+          .eq("id", updated.marketplace_order_id)
+          .eq("partner_id", partnerId)
+      }
 
       const individualSvcs = (payload.services || []) as Array<{ name: string; price: number; id?: string | null }>
       let serviceItems: any[]
@@ -1924,6 +1969,24 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
       .eq("partner_id", partnerId)
       .select("*")
       .single()
+
+    // Mantém o pedido do marketplace/ERP em sincronia com o andamento de todos
+    // os agendamentos vinculados ao mesmo pedido (somente pedidos exclusivamente
+    // de serviço; em pedidos mistos quem controla a entrega é o produto).
+    if (updated.marketplace_order_id) {
+      await syncServiceOrderDeliveryStatusFromAppointments({
+        adminClient: createAdminClient(),
+        orderId: updated.marketplace_order_id,
+        partnerId,
+        actorUserId: user.id,
+      })
+      await revalidateOrders(partnerId)
+      safeRevalidateTag(`order-${updated.marketplace_order_id}`)
+      await revalidateOrderHistory(updated.marketplace_order_id)
+      revalidatePath("/pedidos")
+      revalidatePath("/erp/vendas")
+      revalidatePath("/erp/pedidos")
+    }
 
     const appointmentChangeLines = buildAppointmentUpdateLines(
       current,
@@ -2084,6 +2147,19 @@ export async function deleteAppointmentAction(appointmentId: string, notifyClien
       .eq("partner_id", partnerId)
 
     if (error) throw error
+
+    if (current?.marketplace_order_id) {
+      await syncServiceOrderDeliveryStatusFromAppointments({
+        adminClient: createAdminClient(),
+        orderId: current.marketplace_order_id,
+        partnerId,
+        actorUserId: user.id,
+      })
+      await revalidateOrders(partnerId)
+      safeRevalidateTag(`order-${current.marketplace_order_id}`)
+      await revalidateOrderHistory(current.marketplace_order_id)
+      revalidatePath("/pedidos")
+    }
 
     safeRevalidateTag(TAGS.entityTimeline("appointment-list", partnerId))
     safeRevalidateTag(DASHBOARD_TAGS.general(partnerId))

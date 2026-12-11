@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/reusable"
 import { SlidersHorizontal, ListOrdered } from "lucide-react"
 import { Badge } from "@/components/reusable/Badge"
@@ -21,18 +21,39 @@ export function ExplorarMobileControls({
     isVisible: explicitIsVisible,
     topClassName = "top-[52px]",
 }: ExplorarMobileControlsProps) {
-    const [scrolled, setScrolled] = useState(false)
+    const [scrolled, setScrolled] = useState(true)
+    const lastScrollY = useRef(0)
 
     useEffect(() => {
         if (explicitIsVisible !== undefined) return
         let ticking = false
         const onScroll = () => {
             if (ticking) return
+            ticking = true
             window.requestAnimationFrame(() => {
-                setScrolled(window.scrollY > 10)
+                const y = window.scrollY
+
+                // Perto do topo: mantém a barra visível.
+                if (y <= 10) {
+                    setScrolled(true)
+                    lastScrollY.current = y
+                    ticking = false
+                    return
+                }
+
+                const delta = y - lastScrollY.current
+
+                // Ignora micro-oscilações para não piscar a barra.
+                if (Math.abs(delta) < 6) {
+                    ticking = false
+                    return
+                }
+
+                // Rolar para baixo esconde; rolar para cima mostra.
+                setScrolled(delta < 0)
+                lastScrollY.current = y
                 ticking = false
             })
-            ticking = true
         }
         onScroll()
         window.addEventListener("scroll", onScroll, { passive: true })

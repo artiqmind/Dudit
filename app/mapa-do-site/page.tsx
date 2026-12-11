@@ -2,20 +2,16 @@
 
 import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Navbar, Footer, SectionHeader, GridLines } from "@/components/InstitucionalShared";
+import { Navbar, Footer, GridLines } from "@/components/InstitucionalShared";
 import {
-    Store,
-    Wrench,
-    Calculator,
-    Compass,
-    FileText,
-    HelpCircle,
-    ArrowUpRight,
-    Sparkles,
-    Shield,
-    Users
-} from "lucide-react";
+    StoreIcon,
+    WrenchIcon,
+    CalculatorIcon,
+    CompassIcon,
+    FileTextIcon,
+    ArrowUpIcon,
+} from "@/lib/icons";
+import { useRouter } from "next/router";
 
 interface SiteMapSection {
     title: string;
@@ -33,7 +29,7 @@ const sitemapSections: SiteMapSection[] = [
     {
         title: "Institucional",
         description: "Conheça mais sobre a Dudit, nossa proposta e modelos de planos.",
-        icon: Store,
+        icon: StoreIcon,
         links: [
             { label: "Comprar e agendar na Dudit", href: "/institucional/comprar", description: "Compre perto de você ou do Brasil todo sem preço inflado e agende serviços online" },
             { label: "Anunciar na Dudit", href: "/institucional/vender", description: "Anuncie na sua cidade e pro Brasil todo com 0% de comissão, sem precisar trocar de sistema" },
@@ -47,7 +43,7 @@ const sitemapSections: SiteMapSection[] = [
     {
         title: "Soluções por Segmento",
         description: "Páginas dedicadas com ferramentas feitas sob medida para cada nicho.",
-        icon: Wrench,
+        icon: WrenchIcon,
         links: [
             {
                 label: "Oficinas Mecânicas e Auto Centers",
@@ -84,7 +80,7 @@ const sitemapSections: SiteMapSection[] = [
     {
         title: "Ferramentas Gratuitas",
         description: "Calculadoras práticas e utilitários para precificação e gestão de pequenos negócios.",
-        icon: Calculator,
+        icon: CalculatorIcon,
         links: [
             { label: "Hub de Ferramentas", href: "/ferramentas", description: "Todas as calculadoras e ferramentas gratuitas em um só lugar" },
             { label: "Calculadora de Taxas de Marketplace", href: "/ferramentas/calculadora-taxas-marketplace", description: "Compare custos de comissão e saiba quanto economiza com a Dudit" },
@@ -96,7 +92,7 @@ const sitemapSections: SiteMapSection[] = [
     {
         title: "Vitrine & Plataforma",
         description: "Encontre produtos, serviços e gerencie suas compras ou loja.",
-        icon: Compass,
+        icon: CompassIcon,
         links: [
             { label: "Explorar", href: "/explorar", description: "Encontre produtos, serviços e comércios na sua região ou com envio nacional" },
             { label: "Cadastrar meu Negócio", href: "/auth/login?mode=partner", description: "Crie sua loja ou perfil profissional gratuitamente", badge: "Grátis" },
@@ -109,7 +105,7 @@ const sitemapSections: SiteMapSection[] = [
     {
         title: "Blog do Dino & Dicas",
         description: "Artigos práticos sobre segurança, finanças, fotos de produtos e vendas para empreendedores.",
-        icon: FileText,
+        icon: FileTextIcon,
         links: [
             { label: "Página Principal do Blog", href: "/blog", description: "Todos os artigos, guias e novidades para pequenos negócios" },
             { label: "Vendas e Marketing", href: "/blog/categoria/vendas-e-marketing", description: "Estratégias práticas para vender mais no balcão, no WhatsApp e online" },
@@ -204,7 +200,7 @@ export default function MapaDoSitePage() {
                                                                 </p>
                                                             )}
                                                         </div>
-                                                        <ArrowUpRight className="w-4 h-4 text-gray-300 group-hover:text-brand-green transition-all transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 mt-1" />
+                                                        <ArrowUpIcon className="w-4 h-4 text-gray-300 group-hover:text-brand-green transition-all transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 mt-1" />
                                                     </Link>
                                                 </li>
                                             ))}

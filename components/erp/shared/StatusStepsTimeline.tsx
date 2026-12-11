@@ -11,6 +11,8 @@ export interface StatusStep {
     time?: string
     isCancelled?: boolean
     danger?: boolean
+    /** Linhas auxiliares exibidas sob o passo (ex.: o que está em progresso). */
+    subLabel?: string | string[]
 }
 
 interface StatusStepsTimelineProps {
@@ -148,6 +150,17 @@ export function StatusStepsTimeline({
                                                             -
                                                         </div>
                                                     )}
+                                                    {step.subLabel &&
+                                                        (Array.isArray(step.subLabel) ? step.subLabel : [step.subLabel]).map(
+                                                            (line, i) => (
+                                                                <span
+                                                                    key={i}
+                                                                    className="mt-0.5 max-w-[150px] whitespace-normal text-center text-[10px] leading-tight text-brand-inactive-text dark:text-dark-body/70"
+                                                                >
+                                                                    {line}
+                                                                </span>
+                                                            ),
+                                                        )}
                                                 </div>
                                             </div>
                                         )
@@ -249,6 +262,17 @@ export function StatusStepsTimeline({
                                             -
                                         </span>
                                     )}
+                                    {step.subLabel &&
+                                        (Array.isArray(step.subLabel) ? step.subLabel : [step.subLabel]).map(
+                                            (line, i) => (
+                                                <span
+                                                    key={i}
+                                                    className="mt-0.5 text-[11px] text-brand-inactive-text dark:text-dark-body/70"
+                                                >
+                                                    {line}
+                                                </span>
+                                            ),
+                                        )}
                                 </div>
                             </div>
                         )

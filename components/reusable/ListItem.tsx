@@ -95,9 +95,9 @@ export const ListItem: React.FC<ListItemProps> = ({
                 className={cn(
                     "flex items-center gap-4 flex-1 min-w-0",
                     shouldWrapRight &&
-                        (hasLeading
-                            ? "min-w-[min(100%,210px)]"
-                            : "min-w-[min(100%,150px)]")
+                    (hasLeading
+                        ? "min-w-[min(100%,210px)]"
+                        : "min-w-[min(100%,150px)]")
                 )}
             >
                 {left && <div className="shrink-0">{left}</div>}
@@ -107,7 +107,7 @@ export const ListItem: React.FC<ListItemProps> = ({
                         className={cn(
                             "w-12 h-12 rounded-full flex border items-center justify-center shrink-0 transition-colors overflow-hidden",
                             iconContainerClassName ||
-                                "bg-brand-slate dark:bg-dark-border/50 border-brand-border dark:border-dark-border group-hover:bg-gray-200 dark:group-hover:bg-dark-border/90"
+                            "bg-brand-slate dark:bg-dark-border/50 border-brand-border dark:border-dark-border group-hover:bg-gray-200 dark:group-hover:bg-dark-border/90"
                         )}
                     >
                         {isComponent ? (
@@ -155,7 +155,7 @@ export const ListItem: React.FC<ListItemProps> = ({
                     ref={rightRef}
                     className={cn(
                         "shrink-0 max-w-full",
-                        shouldWrapRight && "ml-auto",
+                        shouldWrapRight && "mr-auto",
                         rightClassName
                     )}
                 >

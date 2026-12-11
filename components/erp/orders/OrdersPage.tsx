@@ -65,7 +65,7 @@ import DefaultModal from "@/components/reusable/DefaultModal"
 import { BulkEditActionsModal, BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
 import NotesSheet from "@/components/erp/shared/NotesSheet"
 import { updateOrderNotesAction, updateOrdersStatusInBatchAction, getERPOrdersPageAction, getOrderDetailsAction, getOrderCancelRefundContextAction, type ERPOrderListCursor } from "@/app/actions/erp/orders"
-import { getDeliveryStatusMeta, getDeliveryStatusLabelForType, DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, MIXED_STATUS_OPTIONS, getDeliveryStatusLabel, canonicalDeliveryStatus, DELIVERY_STATUS_FILTER_OPTIONS, getFulfillmentModeLabel } from "@/lib/orders/status"
+import { getDeliveryStatusMeta, getDeliveryStatusLabelForType, DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, MIXED_STATUS_OPTIONS, getDeliveryStatusLabel, canonicalDeliveryStatus, DELIVERY_STATUS_FILTER_OPTIONS, getFulfillmentModeLabel, getOrderStageInfo } from "@/lib/orders/status"
 import { getCarrierStatusLabel, getCarrierStatusVariant, getDeliveryStatusForCarrier, getOutboundShipments, isCarrierOrder, isCarrierBoundForLocalDelivery } from "@/lib/orders/carrier-status"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
@@ -495,8 +495,8 @@ export default function OrdersPage({
                     delivered: { label: "Entregue", icon: <CheckCircleIcon size={12} />, color: "green" },
                     cancelled: { label: "Cancelado", icon: <CancelCircleIcon size={12} />, color: "red" },
                     in_process: { label: "Em análise", icon: <ClockIcon size={12} />, color: "yellow" },
-                    pending: { label: "Pendente", icon: <ClockIcon size={12} />, color: "gray" },
-                    unpaid: { label: "Pendente", icon: <ClockIcon size={12} />, color: "gray" },
+                    pending: { label: "Aguardando pagamento", icon: <ClockIcon size={12} />, color: "gray" },
+                    unpaid: { label: "Aguardando pagamento", icon: <ClockIcon size={12} />, color: "gray" },
                 }
                 const statusInfo = statusMap[o.situation] || { label: o.situation, icon: <ClockIcon size={12} />, color: "gray" }
 
@@ -521,6 +521,31 @@ export default function OrdersPage({
                 const orderItems = o.order_items || []
                 const hasOnlyServices = o.order_source === "admin_service_order" || o.order_source === "Ordem de Serviço" || (orderItems.length > 0 && orderItems.every((item: any) => item.service_id || item.line_type === "service_booking"))
                 const deliveryType = o.delivery_type || "delivery"
+
+                // Etapa canônica compartilhada com "Meus Pedidos" (Pago → Em
+                // andamento → … → Concluído). A badge da lista passa a refletir
+                // o andamento real do pedido, não apenas a situação do pagamento.
+                const stageInfo = getOrderStageInfo({
+                    situation: o.situation,
+                    delivery_status: o.delivery_status,
+                    delivery_type: deliveryType,
+                    order_items: orderItems,
+                })
+                if (stageInfo) {
+                    const stageIcons: Record<string, React.ReactNode> = {
+                        "Em andamento": <ClockIcon size={12} />,
+                        "Em progresso": <ClockIcon size={12} />,
+                        "Finalizado": <DeliverySentIcon size={12} />,
+                        "Enviado": <DeliverySentIcon size={12} />,
+                        "Pronto para retirada": <DeliveryPickupIcon size={12} />,
+                        "Concluído": <CheckCircleIcon size={12} />,
+                        "Retirado": <CheckCircleIcon size={12} />,
+                        "Pedido entregue": <CheckCircleIcon size={12} />,
+                    }
+                    statusInfo.label = stageInfo.label
+                    statusInfo.color = stageInfo.tone
+                    statusInfo.icon = stageIcons[stageInfo.label] || statusInfo.icon
+                }
                 const cust = Array.isArray(o.customers) ? o.customers[0] : o.customers
                 const resolvedCustomerName = (o.customer_name && o.customer_name !== "Consumidor final")
                     ? o.customer_name

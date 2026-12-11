@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
-import { Button, Checkbox } from '@/components/reusable';
+import { useState } from 'react';
+import { AlertTriangleIcon, XIcon } from '@/lib/icons';
+import { Button } from '@/components/reusable';
 import { useModalLayer } from '@/lib/modal-stack';
 
 interface DestructiveActionModalProps {
@@ -50,7 +50,7 @@ const DestructiveActionModal = ({
                 {/* Header */}
                 <div className="bg-red-50 dark:bg-red-900/20 p-6 flex items-start gap-4 border-b border-red-100 dark:border-red-900/30">
                     <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
-                        <AlertTriangle size={20} />
+                        <AlertTriangleIcon size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
                         <h2 className="text-lg font-bold text-red-700 dark:text-red-400 leading-tight">{title}</h2>
@@ -61,7 +61,7 @@ const DestructiveActionModal = ({
                         className="text-red-400 hover:text-red-600 dark:hover:text-red-300 p-1 rounded-lg transition-colors"
                         aria-label="Fechar"
                     >
-                        <X size={20} />
+                        <XIcon size={20} />
                     </button>
                 </div>
 

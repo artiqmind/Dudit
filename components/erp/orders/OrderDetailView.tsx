@@ -1015,7 +1015,13 @@ export default function OrderDetailView({
       ? { date: formatDayMonth(iso), time: formatTime(iso) }
       : { date: undefined, time: undefined };
 
-  const getTimelineSteps = (status: string) => {
+  const getTimelineSteps = (status: string): {
+    label: string
+    date?: string
+    time?: string
+    active: boolean
+    subLabel?: string | string[]
+  }[] => {
     const baseDate = formatDayMonth(order.created_at);
     const baseTime = formatTime(order.created_at);
 
@@ -1056,12 +1062,8 @@ export default function OrderDetailView({
       "pickup_available",
       "delivery_failed",
     ].includes(status);
-    const isSent = [
-      "sent",
-      "delivered",
-      "delivery_failed",
-      "pickup_available",
-    ].includes(status);
+    const isSent = ["sent", "delivered"].includes(status);
+    const isReadyForPickup = status === "pickup_available";
     const isFailed = status === "delivery_failed";
     const isDelivered = status === "delivered";
     const finalActive = isPaid && (isDelivered || isFailed);
@@ -1073,7 +1075,9 @@ export default function OrderDetailView({
       isPaid && isSent ? statusTimestamps.sent : null,
     );
     const pickupMeta = timelineMeta(
-      isPaid && isSent ? statusTimestamps.pickup || statusTimestamps.sent : null,
+      isPaid && (isSent || isReadyForPickup)
+        ? statusTimestamps.pickup || statusTimestamps.sent
+        : null,
     );
     const finalMeta = timelineMeta(
       finalActive
@@ -1086,7 +1090,7 @@ export default function OrderDetailView({
 
     const isPickup = isPickupOrder;
 
-    let finalLabel = isPickup ? "Pedido retirado" : "Pedido entregue";
+    let finalLabel = isPickup ? "Retirado" : "Pedido entregue";
     if (isFailed) {
       finalLabel = isPickup
         ? "Retirada não realizada"
@@ -1115,9 +1119,9 @@ export default function OrderDetailView({
         },
         {
           label: "Concluído",
-          date: finalActive ? finalMeta.date : undefined,
-          time: finalActive ? finalMeta.time : undefined,
-          active: finalActive,
+          date: isDelivered ? finalMeta.date : undefined,
+          time: isDelivered ? finalMeta.time : undefined,
+          active: isPaid && isDelivered,
         },
       ];
     }
@@ -1137,6 +1141,13 @@ export default function OrderDetailView({
         productsCount === 1
           ? "1 produto sendo preparado"
           : `${productsCount} produtos sendo preparados`;
+      // No pedido misto o "Concluído" só fecha quando o produto é efetivamente
+      // retirado/entregue (delivered). "Pronto para retirada" e "enviado"
+      // ficam em "Finalizado" (serviço prestado + produto liberado).
+      const mixedFinalActive = isPaid && isDelivered;
+      const mixedFinalMeta = timelineMeta(
+        mixedFinalActive ? statusTimestamps.delivered : null,
+      );
 
       return [
         {
@@ -1152,7 +1163,7 @@ export default function OrderDetailView({
           active: true,
         },
         {
-          label: "Em progresso",
+          label: "Em andamento",
           date: isPaid && isPreparing ? preparingMeta.date : undefined,
           time: isPaid && isPreparing ? preparingMeta.time : undefined,
           active: isPaid && isPreparing,
@@ -1160,15 +1171,21 @@ export default function OrderDetailView({
         },
         {
           label: "Finalizado",
-          date: isPaid && isSent ? sentMeta.date : undefined,
-          time: isPaid && isSent ? sentMeta.time : undefined,
-          active: isPaid && isSent,
+          date: isPaid && (isSent || isReadyForPickup) ? (isReadyForPickup ? pickupMeta.date : sentMeta.date) : undefined,
+          time: isPaid && (isSent || isReadyForPickup) ? (isReadyForPickup ? pickupMeta.time : sentMeta.time) : undefined,
+          active: isPaid && (isSent || isReadyForPickup),
+          subLabel: [
+            isPickup
+              ? "Serviços finalizados e produto pronto para retirada"
+              : "Serviços finalizados e produto enviado",
+          ],
         },
         {
           label: "Concluído",
-          date: finalActive ? finalMeta.date : undefined,
-          time: finalActive ? finalMeta.time : undefined,
-          active: finalActive,
+          date: mixedFinalActive ? mixedFinalMeta.date : undefined,
+          time: mixedFinalActive ? mixedFinalMeta.time : undefined,
+          active: mixedFinalActive,
+          subLabel: ["Serviços concluídos e produto retirado/entregue"],
         },
       ];
     }
@@ -1196,9 +1213,9 @@ export default function OrderDetailView({
       },
       {
         label: isPickup ? "Pronto para retirada" : "Enviado",
-        date: isPaid && isSent ? pickupStepMeta.date : undefined,
-        time: isPaid && isSent ? pickupStepMeta.time : undefined,
-        active: isPaid && isSent,
+        date: isPaid && (isSent || isReadyForPickup) ? pickupStepMeta.date : undefined,
+        time: isPaid && (isSent || isReadyForPickup) ? pickupStepMeta.time : undefined,
+        active: isPaid && (isSent || isReadyForPickup),
       },
       {
         label: finalLabel,
@@ -1949,6 +1966,18 @@ export default function OrderDetailView({
                                               -
                                             </div>
                                           )}
+                                          {step.subLabel &&
+                                            (Array.isArray(step.subLabel)
+                                              ? step.subLabel
+                                              : [step.subLabel]
+                                            ).map((line, i) => (
+                                              <span
+                                                key={i}
+                                                className="mt-0.5 max-w-[150px] whitespace-normal text-center text-[10px] leading-tight text-brand-inactive-text dark:text-dark-body/70"
+                                              >
+                                                {line}
+                                              </span>
+                                            ))}
                                         </div>
                                       </div>
                                     );
@@ -3132,6 +3161,18 @@ export default function OrderDetailView({
                       -
                     </span>
                   )}
+                  {step.subLabel &&
+                    (Array.isArray(step.subLabel)
+                      ? step.subLabel
+                      : [step.subLabel]
+                    ).map((line, i) => (
+                      <span
+                        key={i}
+                        className="mt-0.5 text-[11px] text-brand-inactive-text dark:text-dark-body/70"
+                      >
+                        {line}
+                      </span>
+                    ))}
                 </div>
               </div>
             );

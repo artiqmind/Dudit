@@ -1,16 +1,13 @@
 "use client"
 
-import React from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
 import { motion } from "framer-motion"
 import { Navbar, Footer, GridLines, CTA } from "@/components/InstitucionalShared"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import {
-    BarChart3,
-    Calendar,
-    ArrowRight
-} from "lucide-react"
+    ChartIcon,
+    CalendarIcon,
+} from "@/lib/icons"
 
 const datasetSchema = {
     "@context": "https://schema.org",
@@ -59,7 +56,7 @@ export default function EstatisticasPage() {
                             transition={{ duration: 0.6 }}
                         >
                             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-wider mb-6 border border-emerald-100 dark:border-emerald-900/50">
-                                <BarChart3 className="w-3.5 h-3.5" />
+                                <ChartIcon className="w-3.5 h-3.5" />
                                 Dados Factuais &amp; Metodologia Oficial
                             </div>
 
@@ -73,7 +70,7 @@ export default function EstatisticasPage() {
                             </p>
 
                             <div className="flex items-center justify-center gap-2 text-xs text-gray-400 dark:text-dark-body mt-4">
-                                <Calendar className="w-3.5 h-3.5" />
+                                <CalendarIcon className="w-3.5 h-3.5" />
                                 <span>Última atualização: Setembro de 2026 • Fonte primária: Dudit.</span>
                             </div>
                         </motion.div>

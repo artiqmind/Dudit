@@ -1,12 +1,13 @@
 "use client"
 
-import React from "react"
-import { Smartphone, Camera, ShieldCheck, CheckCircle2 } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     WrenchIcon,
     FileTextIcon,
-    ServiceIcon,
+    PhoneIcon,
+    CameraIcon,
+    ShieldIcon,
+    CheckCircleIcon,
     MoneyIcon,
 } from "@/lib/icons"
 
@@ -92,7 +93,7 @@ export default function AssistenciaTecnicaSegmentPage() {
                                 <h3 className="font-bold text-brand-dark dark:text-dark-heading text-lg">OS #2088</h3>
                             </div>
                             <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
+                                <CheckCircleIcon className="w-3 h-3" />
                                 Aprovada
                             </span>
                         </div>
@@ -109,7 +110,7 @@ export default function AssistenciaTecnicaSegmentPage() {
                             <div className="flex justify-between text-gray-600 dark:text-dark-body">
                                 <span>Fotos da entrada:</span>
                                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                                    <Camera className="w-3 h-3" /> 3 fotos anexadas
+                                    <CameraIcon className="w-3 h-3" /> 3 fotos anexadas
                                 </span>
                             </div>
                             <div className="flex justify-between text-gray-600 dark:text-dark-body">
@@ -143,7 +144,7 @@ export default function AssistenciaTecnicaSegmentPage() {
                         mockup: (
                             <div className="bg-white dark:bg-dark-surface rounded-xl p-5 border border-gray-100 dark:border-dark-border shadow-sm space-y-3">
                                 <div className="flex items-center gap-2 text-xs font-bold text-brand-dark dark:text-dark-heading">
-                                    <Smartphone className="w-4 h-4 text-brand-green" />
+                                    <PhoneIcon className="w-4 h-4 text-brand-green" />
                                     Inspeção Visual de Entrada
                                 </div>
                                 <div className="grid grid-cols-2 gap-2 text-xs">
@@ -198,7 +199,7 @@ export default function AssistenciaTecnicaSegmentPage() {
                 title: "Mais segurança na bancada e menos papel",
                 items: [
                     {
-                        icon: <ShieldCheck className="w-5 h-5 text-brand-green" />,
+                        icon: <ShieldIcon className="w-5 h-5 text-brand-green" />,
                         title: "Histórico com fotos",
                         description: "Cada conserto fica salvo com fotos de entrada e saída e comprovante de entrega.",
                     },

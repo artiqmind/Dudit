@@ -3,12 +3,6 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-    Activity,
-    CheckCircle2,
-    Users,
-    ArrowRight,
-} from "lucide-react"
-import {
     ShieldIcon,
     AlertCircleIcon,
     ReturnIcon,
@@ -21,6 +15,10 @@ import {
     ShoppingCartIcon,
     GridIcon,
     AnalyticsIcon,
+    ActivityIcon,
+    CheckCircleIcon,
+    Users,
+    ArrowRightIcon
 } from "@/lib/icons"
 import { HorizontalKPICard, type KPIItem } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import { RecentActivities } from "@/components/erp/dashboard/RightColumn"
@@ -252,7 +250,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
             title: "Faturamento & Reembolsos",
             description: "Métricas financeiras globais e solicitações de estorno",
             href: "/ddt-admin/billing",
-            icon: Activity,
+            icon: ActivityIcon,
         },
     ]
 
@@ -441,7 +439,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                                         </div>
                                         <div className="mt-4 flex items-center text-[12px] font-bold text-brand-inactive-text dark:text-dark-body group-hover:text-brand-green transition-colors gap-1">
                                             <span>Acessar</span>
-                                            <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                                            <ArrowRightIcon size={13} className="group-hover:translate-x-0.5 transition-transform" />
                                         </div>
                                     </Link>
                                 )
@@ -454,7 +452,7 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                             <div className="flex items-center space-x-3">
                                 <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
-                                    <Activity size={18} className="text-brand-dark dark:text-dark-heading" />
+                                    <ActivityIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <div>
                                     <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading leading-tight">
@@ -474,14 +472,14 @@ export default function AdminDashboard({ stats: serverStats }: AdminDashboardPro
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div className="p-4 rounded-[18px] border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface flex flex-col justify-between">
                                 <div className="flex items-center gap-2 text-brand-green font-bold text-sm mb-2">
-                                    <CheckCircle2 size={16} /> Mercado Pago
+                                    <CheckCircleIcon size={16} /> Mercado Pago
                                 </div>
                                 <div className="text-2xl font-bold text-brand-dark dark:text-dark-heading">{activeSubs} Lojas</div>
                                 <div className="text-xs text-brand-inactive-text dark:text-dark-body mt-1">Split de pagamentos ativo</div>
                             </div>
                             <div className="p-4 rounded-[18px] border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface flex flex-col justify-between">
                                 <div className="flex items-center gap-2 text-brand-green font-bold text-sm mb-2">
-                                    <CheckCircle2 size={16} /> Banco & RLS
+                                    <CheckCircleIcon size={16} /> Banco & RLS
                                 </div>
                                 <div className="text-2xl font-bold text-brand-dark dark:text-dark-heading">Operacional</div>
                                 <div className="text-xs text-brand-inactive-text dark:text-dark-body mt-1">Supabase PostgreSQL 15</div>

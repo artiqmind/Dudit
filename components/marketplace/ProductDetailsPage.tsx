@@ -2120,8 +2120,8 @@ export function ProductDetailsPageClient({
                                                         <p className="text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">Calculando opções de entrega...</p>
                                                     ) : (
                                                         <>
-                                                            <div className="space-y-2">
-                                                                {carrierOptions.map((opt) => (
+                                                            <div>
+                                                                {carrierOptions.map((opt, index) => (
                                                                     <ListItem
                                                                         key={opt.serviceId}
                                                                         icon={
@@ -2133,7 +2133,11 @@ export function ProductDetailsPageClient({
                                                                         }
                                                                         title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
                                                                         description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
-                                                                        className="px-4 py-3"
+                                                                        className={`!bg-transparent !shadow-none !px-0 py-3 rounded-none hover:!bg-transparent ${
+                                                                            index === 0
+                                                                                ? "!border-0"
+                                                                                : "!border-x-0 !border-b-0 !border-t !border-brand-border dark:!border-dark-border"
+                                                                        }`}
                                                                         right={
                                                                             <div className="flex items-center gap-3 shrink-0">
                                                                                 {opt.isFreeShipping || Number(opt.price) === 0 ? (

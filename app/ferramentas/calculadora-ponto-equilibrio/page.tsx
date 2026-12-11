@@ -10,7 +10,7 @@ import { Button } from "@/components/reusable/Button"
 import { MoneyInput } from "@/components/reusable/Inputs/MoneyInput"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
-import { ArrowRight } from "lucide-react"
+import { ArrowRightIcon } from "@/lib/icons"
 
 export default function CalculadoraPontoEquilibrioPage() {
     const router = useRouter()
@@ -209,7 +209,7 @@ export default function CalculadoraPontoEquilibrioPage() {
                                             <Button asChild size="lg" className="w-full">
                                                 <Link href="/auth/login?mode=partner">
                                                     <span>Controlar minhas finanças na Dudit</span>
-                                                    <ArrowRight className="w-4 h-4" />
+                                                    <ArrowRightIcon className="w-4 h-4" />
                                                 </Link>
                                             </Button>
                                             <p className="text-center text-xs text-gray-400 dark:text-dark-body mt-3">

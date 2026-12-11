@@ -1,12 +1,13 @@
 "use client"
 
-import React from "react"
-import { MessageCircle, Percent, CalendarDays } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     ShoppingBagIcon,
     TagIcon,
     MoneyIcon,
+    CalendarIcon,
+    PercentIcon,
+    MessageCircleIcon,
 } from "@/lib/icons"
 
 const softwareSchema = {
@@ -87,7 +88,7 @@ export default function ConfeitariasEAlimentacaoSegmentPage() {
                     <div className="bg-white dark:bg-dark-surface rounded-2xl p-6 border border-gray-100 dark:border-dark-border shadow-sm space-y-4">
                         <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-dark-border">
                             <div className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                                <MessageCircle className="w-4 h-4" />
+                                <MessageCircleIcon className="w-4 h-4" />
                             </div>
                             <strong className="text-xs text-brand-dark dark:text-dark-heading font-bold">Novo Pedido Recebido</strong>
                         </div>
@@ -216,13 +217,13 @@ export default function ConfeitariasEAlimentacaoSegmentPage() {
                             "Massa, recheio, tamanho, topo, embalagem. O cliente monta o pedido e você recebe tudo preenchido.",
                     },
                     {
-                        icon: <Percent className="w-5 h-5 text-white" />,
+                        icon: <PercentIcon className="w-5 h-5 text-white" />,
                         title: "Lucro maior por pedido",
                         description:
                             "Sem comissão, cada encomenda rende mais. O valor economizado cabe no seu preço ou volta para você.",
                     },
                     {
-                        icon: <CalendarDays className="w-5 h-5 text-white" />,
+                        icon: <CalendarIcon className="w-5 h-5 text-white" />,
                         title: "Nada esquecido",
                         description:
                             "Cada encomenda fica com a data, o status e o cliente. Você sabe o que produzir e quando entregar.",

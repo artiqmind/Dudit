@@ -38,6 +38,7 @@ import {
     respondToMySubscriptionPriceChangeAction,
     getMySubscriptionCreditsAction,
     bookServiceWithCreditAction,
+    getMySubscriptionExecutionReceiptAction,
 } from "@/app/actions/marketplace/recurring-subscriptions"
 import { getPublicAvailableTimeSlots } from "@/app/actions/marketplace/services"
 import { getAddressesAction, createAddressAction, updateAddressAction } from "@/app/actions/shared/addresses"
@@ -67,8 +68,9 @@ import {
     MapPinIcon,
 } from "@/lib/icons"
 import { BillingRefundModal } from "@/components/billing/BillingRefundModal"
+import { SubscriptionReceiptModal } from "@/components/marketplace/SubscriptionReceiptModal"
 
-const HISTORY_PAGE_SIZE = 10
+const HISTORY_PAGE_SIZE = 8
 const PLACEHOLDER_STORE_IMAGE = "/images/Placeholder.png"
 
 export const getStatusConfig = (status: string) => {
@@ -130,13 +132,13 @@ interface MySubscriptionDetailPageProps {
     onBack: () => void
     onUpdate: (updated: any) => void
     userId: string
-    initialTab?: "details" | "credits" | "notes" | "history"
+    initialTab?: "details" | "credits" | "history"
 }
 
 export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, userId, initialTab }: MySubscriptionDetailPageProps) {
     const router = useRouter()
     const { toast } = useToast()
-    const [activeTab, setActiveTab] = useState<"details" | "credits" | "notes" | "history">(initialTab || "details")
+    const [activeTab, setActiveTab] = useState<"details" | "credits" | "history">(initialTab || "details")
     const [actionLoading, setActionLoading] = useState(false)
 
     const [credits, setCredits] = useState<any[]>([])
@@ -151,9 +153,10 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
     const [loadingSlots, setLoadingSlots] = useState(false)
     const [submittingBooking, setSubmittingBooking] = useState(false)
 
-    const [editNotes, setEditNotes] = useState("")
-    const [editingNotes, setEditingNotes] = useState(false)
-    const [savingDetails, setSavingDetails] = useState(false)
+    const [receiptOpen, setReceiptOpen] = useState(false)
+    const [receiptData, setReceiptData] = useState<any | null>(null)
+    const [receiptExecutionId, setReceiptExecutionId] = useState("")
+    const [loadingReceipt, setLoadingReceipt] = useState(false)
 
     const [addressModalOpen, setAddressModalOpen] = useState(false)
     const [addressFormOpen, setAddressFormOpen] = useState(false)
@@ -205,8 +208,12 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
         setLoadingHistory(true)
         const res = await getMyRecurringSubscriptionExecutionsAction(sub.id)
         setLoadingHistory(false)
-        if (res.success) setExecutions(res.data || [])
-        else toast({ title: "Erro", description: res.error, variant: "destructive" })
+        if (res.success) {
+            setExecutions(res.data || [])
+            setHistoryPage(1)
+        } else {
+            toast({ title: "Erro", description: res.error, variant: "destructive" })
+        }
     }
 
     useEffect(() => {
@@ -410,17 +417,18 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
         if (res.data) onUpdate(res.data)
     }
 
-    const handleSaveNotes = async () => {
-        setSavingDetails(true)
-        const res = await updateMySubscriptionDetailsAction(sub.id, { notes: editNotes })
-        setSavingDetails(false)
-        if (!res.success) {
-            toast({ title: "Erro", description: res.error, variant: "destructive" })
+    const handleOpenReceipt = async (executionId: string) => {
+        if (!executionId || loadingReceipt) return
+        setLoadingReceipt(true)
+        setReceiptExecutionId(executionId)
+        const res = await getMySubscriptionExecutionReceiptAction(executionId)
+        setLoadingReceipt(false)
+        if (!res.success || !res.data) {
+            toast({ title: "Erro", description: res.error || "Recibo não encontrado.", variant: "destructive" })
             return
         }
-        toast({ title: "Observações atualizadas com sucesso!" })
-        if (res.data) onUpdate(res.data)
-        setEditingNotes(false)
+        setReceiptData(res.data)
+        setReceiptOpen(true)
     }
 
     const openAddressModal = async () => {
@@ -636,10 +644,9 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
 
             <div className="max-w-3xl lg:max-w-[1400px] mx-auto w-full pb-32">
                 <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
-                    <TabsList className="mb-8">
+                    <TabsList className="mb-6 px-0">
                         <TabsTrigger value="details">Detalhes da Assinatura</TabsTrigger>
                         <TabsTrigger value="credits">Créditos</TabsTrigger>
-                        <TabsTrigger value="notes">Observações</TabsTrigger>
                         <TabsTrigger value="history">Histórico de Cobranças</TabsTrigger>
                     </TabsList>
 
@@ -807,6 +814,14 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                             label="Faturamento"
                                             value={sub.mpPreapprovalId ? "Automático (Mercado Pago)" : "Manual"}
                                         />
+                                        {sub.mpPreapprovalId && (
+                                            <DetailRow
+                                                label="ID Mercado Pago"
+                                                value={
+                                                    <span className="font-mono text-xs break-all">{sub.mpPreapprovalId}</span>
+                                                }
+                                            />
+                                        )}
                                         {sub.contractedAmount != null && (
                                             <DetailRow
                                                 label="Valor contratado"
@@ -821,6 +836,15 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                         )}
                                     </div>
                                 </FormSection>
+
+                                {/* Section: observações (somente leitura - edição é feita pela loja no ERP) */}
+                                {sub.notes && (
+                                    <FormSection title="Observações" hasSeparator>
+                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body whitespace-pre-wrap">
+                                            {sub.notes}
+                                        </p>
+                                    </FormSection>
+                                )}
 
                                 {/* Section: entrega */}
                                 <FormSection
@@ -907,44 +931,42 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                                 {sub.deliveryType === "delivery" ? formatCurrency(Number(sub.shippingAmount || 0)) : "Grátis"}
                                             </span>
                                         </div>
-
-                                        <div className="border-t border-brand-border dark:border-dark-border my-2 pt-3 space-y-2">
-                                            <div className="flex justify-between items-end gap-3">
-                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                    {isClosed ? "Valor final da assinatura" : "Próxima cobrança"}
-                                                </span>
-                                                <span className="font-bold text-lg text-brand-dark dark:text-dark-heading">
-                                                    {formatCurrency(cycleAmount)}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between text-xs text-brand-inactive-text dark:text-dark-body">
-                                                <span>{isClosed ? "Status" : "Data da próxima cobrança"}</span>
+                                        <div className="flex justify-between text-sm text-brand-inactive-text dark:text-dark-body">
+                                            <span>{isClosed ? "Status" : "Data da próxima cobrança"}</span>
+                                            <span className="font-semibold text-brand-dark dark:text-dark-heading">
+                                                {isClosed
+                                                    ? statusConfig.label
+                                                    : sub.nextExecutionAt
+                                                        ? formatDate(sub.nextExecutionAt)
+                                                        : "-"}
+                                            </span>
+                                        </div>
+                                        {sub.contractedAmount != null && Math.abs(Number(sub.contractedAmount) - cycleAmount) > 0.009 && (
+                                            <div className="flex justify-between text-sm text-brand-inactive-text dark:text-dark-body">
+                                                <span>Valor contratado</span>
                                                 <span className="font-semibold text-brand-dark dark:text-dark-heading">
-                                                    {isClosed
-                                                        ? statusConfig.label
-                                                        : sub.nextExecutionAt
-                                                            ? formatDate(sub.nextExecutionAt)
-                                                            : "-"}
+                                                    {formatCurrency(sub.contractedAmount)}
                                                 </span>
                                             </div>
-                                            {sub.contractedAmount != null && Math.abs(Number(sub.contractedAmount) - cycleAmount) > 0.009 && (
-                                                <div className="flex justify-between text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    <span>Valor contratado</span>
+                                        )}
+                                        {sub.contractedAmount != null &&
+                                            Math.abs(Number(sub.contractedAmount) - cycleAmount) <= 0.009 &&
+                                            !isClosed && (
+                                                <div className="flex justify-between text-sm text-brand-inactive-text dark:text-dark-body">
+                                                    <span>Valor atual contratado</span>
                                                     <span className="font-semibold text-brand-dark dark:text-dark-heading">
                                                         {formatCurrency(sub.contractedAmount)}
                                                     </span>
                                                 </div>
                                             )}
-                                            {sub.contractedAmount != null &&
-                                                Math.abs(Number(sub.contractedAmount) - cycleAmount) <= 0.009 &&
-                                                !isClosed && (
-                                                    <div className="flex justify-between text-xs text-brand-inactive-text dark:text-dark-body">
-                                                        <span>Valor atual contratado</span>
-                                                        <span className="font-semibold text-brand-dark dark:text-dark-heading">
-                                                            {formatCurrency(sub.contractedAmount)}
-                                                        </span>
-                                                    </div>
-                                                )}
+
+                                        <div className="border-t border-brand-border dark:border-dark-border my-2 pt-3 space-y-2">
+                                            <div className="flex justify-between text-sm text-brand-inactive-text dark:text-dark-body">
+                                                {isClosed ? "Valor final da assinatura" : "Próxima cobrança"}
+                                                <span className="text-brand-dark dark:text-dark-heading font-medium">
+                                                    {formatCurrency(cycleAmount)}
+                                                </span>
+                                            </div>
                                         </div>
 
                                         {isPriceFrozen && !isClosed && (
@@ -967,7 +989,7 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                         {sub.status === "active" && (
                                             <Button
                                                 variant="outline"
-                                                className="w-full h-12 font-bold"
+                                                className="w-full h-12"
                                                 leftIcon={<BlockedIcon size={16} />}
                                                 onClick={askPause}
                                                 disabled={actionLoading}
@@ -978,7 +1000,7 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                         {sub.status === "paused" && (
                                             <Button
                                                 variant="outline"
-                                                className="w-full h-12 font-bold"
+                                                className="w-full h-12"
                                                 leftIcon={<PlayIcon size={16} />}
                                                 onClick={askResume}
                                                 disabled={actionLoading}
@@ -1112,73 +1134,26 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                         </FormSection>
                     </TabsContent>
 
-                    <TabsContent value="notes" className="mt-0 focus-visible:ring-0">
-                        <FormSection
-                            title="Observações"
-                            headerRight={
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    leftIcon={<EditIcon size={16} />}
-                                    onClick={() => {
-                                        if (editingNotes) {
-                                            setEditingNotes(false)
-                                            setEditNotes(sub.notes || "")
-                                        } else {
-                                            setEditNotes(sub.notes || "")
-                                            setEditingNotes(true)
-                                        }
-                                    }}
-                                    disabled={savingDetails}
-                                >
-                                    {editingNotes ? "Fechar edição" : "Editar observações"}
-                                </Button>
-                            }
-                        >
-                            {editingNotes ? (
-                                <div className="space-y-3">
-                                    <textarea
-                                        value={editNotes}
-                                        onChange={(e) => setEditNotes(e.target.value)}
-                                        rows={4}
-                                        className="w-full bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-xl text-sm py-2 px-3 text-brand-dark dark:text-dark-heading focus:outline-none focus:ring-2 focus:ring-brand-green focus:border-brand-green"
-                                        placeholder="Instruções especiais ou observações para entrega/execução..."
-                                    />
-                                    <div className="flex gap-2 justify-end">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                setEditingNotes(false)
-                                                setEditNotes(sub.notes || "")
-                                            }}
-                                            disabled={savingDetails}
-                                        >
-                                            Cancelar
-                                        </Button>
-                                        <Button size="sm" onClick={handleSaveNotes} disabled={savingDetails}>
-                                            {savingDetails ? "Salvando..." : "Salvar observações"}
-                                        </Button>
-                                    </div>
-                                </div>
-                            ) : sub.notes ? (
-                                <p className="text-sm text-brand-inactive-text dark:text-dark-body whitespace-pre-wrap">
-                                    {sub.notes}
-                                </p>
-                            ) : (
-                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">
-                                    Nenhuma observação registrada.
-                                </p>
-                            )}
-                        </FormSection>
-                    </TabsContent>
-
                     <TabsContent value="history" className="mt-0 focus-visible:ring-0">
                         <div>
+                            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+                                <h3 className="text-base font-bold text-brand-dark dark:text-dark-heading">
+                                    Histórico de Cobranças
+                                </h3>
+                                {sub.mpPreapprovalId && (
+                                    <span className="text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                        Assinatura MP:{" "}
+                                        <span className="font-mono text-brand-dark dark:text-dark-heading break-all">
+                                            {sub.mpPreapprovalId}
+                                        </span>
+                                    </span>
+                                )}
+                            </div>
+
                             {loadingHistory ? (
                                 <div className="space-y-2">
                                     {[1, 2, 3].map((i) => (
-                                        <SkeletonLoader key={i} height={48} className="rounded-xl" />
+                                        <SkeletonLoader key={i} height={60} className="rounded-xl" />
                                     ))}
                                 </div>
                             ) : executions.length === 0 ? (
@@ -1193,30 +1168,61 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                                 <div className="space-y-2">
                                     {paginatedExecutions.map((exec) => {
                                         const execBadge = getExecutionBadge(exec.status)
+                                        const execOrder = Array.isArray(exec.orders) ? exec.orders[0] : exec.orders
+                                        const isGeneratingReceipt = loadingReceipt && receiptExecutionId === exec.id
                                         return (
                                             <div
                                                 key={exec.id}
-                                                className="text-sm flex items-center justify-between gap-3 border border-brand-border dark:border-dark-border rounded-xl p-3 bg-brand-gray/30 dark:bg-dark-surface"
+                                                className="text-sm border border-brand-border dark:border-dark-border rounded-xl p-3 bg-brand-gray/30 dark:bg-dark-surface"
                                             >
-                                                <div className="flex items-center gap-4 min-w-0 flex-wrap">
-                                                    <span className="font-semibold text-brand-dark dark:text-dark-heading whitespace-nowrap">
-                                                        {formatFullDate(exec.scheduled_for)}
-                                                    </span>
-                                                    {exec.orders?.order_number && (
-                                                        <Link
-                                                            href={`/pedidos?tab=details&order_number=${exec.orders.order_number}`}
-                                                            prefetch={false}
-                                                            className="text-brand-green font-medium hover:underline"
-                                                        >
-                                                            Pedido #{exec.orders.order_number}
-                                                        </Link>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center gap-3 shrink-0">
-                                                    {exec.error_message && (
-                                                        <span className="text-brand-red font-medium text-xs">{exec.error_message}</span>
-                                                    )}
-                                                    <Badge variant={execBadge.variant}>{execBadge.label}</Badge>
+                                                <div className="flex items-start justify-between gap-3 flex-wrap">
+                                                    <div className="min-w-0 space-y-1">
+                                                        <div className="flex items-center gap-3 flex-wrap">
+                                                            <span className="font-semibold text-brand-dark dark:text-dark-heading whitespace-nowrap">
+                                                                {formatFullDate(exec.scheduled_for)}
+                                                            </span>
+                                                            {execOrder?.order_number && (
+                                                                <Link
+                                                                    href={`/pedidos?tab=details&order_number=${execOrder.order_number}`}
+                                                                    prefetch={false}
+                                                                    className="text-brand-green font-medium hover:underline"
+                                                                >
+                                                                    Pedido #{execOrder.order_number}
+                                                                </Link>
+                                                            )}
+                                                        </div>
+                                                        <div className="flex items-center gap-3 flex-wrap text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                                            {execOrder?.mp_payment_id && (
+                                                                <span className="font-mono break-all">
+                                                                    Pagamento MP: {execOrder.mp_payment_id}
+                                                                </span>
+                                                            )}
+                                                            {exec.error_message && (
+                                                                <span className="text-brand-red font-medium">
+                                                                    {exec.error_message}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                                                        {execOrder?.total_amount != null && Number(execOrder.total_amount) > 0 && (
+                                                            <span className="font-semibold text-brand-dark dark:text-dark-heading">
+                                                                {formatCurrency(execOrder.total_amount)}
+                                                            </span>
+                                                        )}
+                                                        <Badge variant={execBadge.variant}>{execBadge.label}</Badge>
+                                                        {execOrder?.id && (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() => void handleOpenReceipt(exec.id)}
+                                                                disabled={loadingReceipt}
+                                                            >
+                                                                {isGeneratingReceipt ? "Carregando..." : "Recibo"}
+                                                            </Button>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
                                         )
@@ -1248,6 +1254,16 @@ export function MySubscriptionDetailPage({ subscription: sub, onBack, onUpdate, 
                 }}
                 purchase={refundPurchase}
                 partnerId={refundPurchase?.partnerId || refundPurchase?.partner_id || refundSub?.partnerId || ""}
+            />
+
+            <SubscriptionReceiptModal
+                isOpen={receiptOpen}
+                onClose={() => {
+                    setReceiptOpen(false)
+                    setReceiptData(null)
+                }}
+                receipt={receiptData}
+                executionId={receiptExecutionId}
             />
 
             <DefaultModal

@@ -157,6 +157,9 @@ export const AppointmentSheet = ({
     const [notifyClientOnCancel, setNotifyClientOnCancel] = useState(true);
     const [cancelNote, setCancelNote] = useState('');
 
+    // Track if initial appointment data has been loaded to prevent false hasChanges on mount
+    const [isInitialDataLoaded, setIsInitialDataLoaded] = useState(false);
+
     // Items state (for service resources)
     const [selectedItems, setSelectedItems] = useState<any[]>([]);
     const [isAddItemSheetOpen, setIsAddItemSheetOpen] = useState(false);
@@ -263,7 +266,7 @@ export const AppointmentSheet = ({
     })
 
     // Status & Notes State
-    const [status, setStatus] = useState(appointment?.status || 'Reservado');
+    const [status, setStatus] = useState<Appointment['status']>(appointment?.status || 'Reservado');
     const [notes, setNotes] = useState(appointment?.notes || '');
 
     // Activity log (kept locally so it refreshes right after saving without
@@ -329,6 +332,10 @@ export const AppointmentSheet = ({
 
     // Check for changes
     const hasChanges = useMemo(() => {
+        // Don't show unsaved changes modal until initial data is loaded
+        if (mode === 'view' && !isInitialDataLoaded) {
+            return false;
+        }
         if (mode === 'create') {
             return selectedServices.length > 0 || !!selectedClient || !!notes;
         }
@@ -410,7 +417,7 @@ export const AppointmentSheet = ({
             return hasStatusChanged || hasNotesChanged || hasServicesChanged || hasClientChanged || hasDateChanged || hasTimeChanged || hasStaffChanged || hasItemsChanged;
         }
         return false;
-    }, [mode, selectedServices, selectedClient, notes, status, appointment, selectedCalDate, editTime, selectedTimeSlot, savedAppointmentItems]);
+    }, [mode, selectedServices, selectedClient, notes, status, appointment, selectedCalDate, editTime, selectedTimeSlot, savedAppointmentItems, isInitialDataLoaded]);
 
     const handleCloseAttempt = () => {
         if (hasChanges) {
@@ -787,6 +794,8 @@ export const AppointmentSheet = ({
                 }
             }
         }
+        // Mark initial data as loaded after all state is set
+        setIsInitialDataLoaded(true);
     }, [mode, appointment, initialTimeSlot, initialDraft, selectedDate, initialStaffId]);
 
     // Ensure a staff member is selected once the staff list is available.
@@ -1601,9 +1610,27 @@ export const AppointmentSheet = ({
         { value: 'Ausência', label: 'Ausência' },
     ] as const;
 
+    // Status flow order for validation (lower index = earlier in flow)
+    const STATUS_FLOW_ORDER: Record<string, number> = {
+        'Reservado': 0,
+        'Confirmado': 1,
+        'Aguardando': 2,
+        'Em andamento': 3,
+        'Iniciado': 3, // Same level as Em andamento
+        'Concluído': 4,
+        'Pago': 4,
+        'Ausência': 5, // Terminal state
+        'Cancelado': 5, // Terminal state
+    };
+
     const statusOptions = mode === 'create'
         ? VIEW_STATUS_OPTIONS.filter(opt => opt.value !== 'Concluído' && opt.value !== 'Ausência' && opt.value !== 'Pago')
         : VIEW_STATUS_OPTIONS.filter(opt => opt.value !== 'Pago');
+
+    // State for status change reason modal
+    const [statusChangeReason, setStatusChangeReason] = useState('');
+    const [pendingStatusChange, setPendingStatusChange] = useState<Appointment['status'] | null>(null);
+    const [isStatusReasonModalOpen, setIsStatusReasonModalOpen] = useState(false);
 
     const calendarMonthYear = useMemo(() => {
         const formatted = baseCalDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -1728,9 +1755,47 @@ export const AppointmentSheet = ({
         if ((newStatus === 'Ausência' || newStatus === 'Cancelado') && onStatusChangeRequest && appointment) {
             // Trigger the special sheet in parent
             onStatusChangeRequest(newStatus === 'Ausência' ? 'absence' : 'cancel', appointment);
+            return;
+        }
+
+        const currentStatus = status;
+        const currentOrder = STATUS_FLOW_ORDER[currentStatus] ?? 0;
+        const newOrder = STATUS_FLOW_ORDER[newStatus] ?? 0;
+
+        // Check if this is a backward transition (going to an earlier status)
+        const isBackwardTransition = newOrder < currentOrder &&
+            currentStatus !== 'Ausência' &&
+            currentStatus !== 'Cancelado' &&
+            newStatus !== 'Ausência' &&
+            newStatus !== 'Cancelado';
+
+        if (isBackwardTransition && mode === 'view' && appointment) {
+            // Require reason for backward transition
+            setPendingStatusChange(newStatus);
+            setStatusChangeReason('');
+            setIsStatusReasonModalOpen(true);
         } else {
             setStatus(newStatus);
         }
+    };
+
+    const confirmStatusChangeWithReason = () => {
+        if (pendingStatusChange) {
+            setStatus(pendingStatusChange);
+            // The reason will be saved in the audit log via the server action
+            // We could also add it to notes here if needed
+            const reasonNote = statusChangeReason ? `\n[Motivo da alteração de status: ${statusChangeReason}]` : '';
+            setNotes(prev => prev + reasonNote);
+        }
+        setPendingStatusChange(null);
+        setStatusChangeReason('');
+        setIsStatusReasonModalOpen(false);
+    };
+
+    const cancelStatusChangeReason = () => {
+        setPendingStatusChange(null);
+        setStatusChangeReason('');
+        setIsStatusReasonModalOpen(false);
     };
 
     const handleRemoveServiceRequest = (index: number) => {
@@ -2704,6 +2769,10 @@ export const AppointmentSheet = ({
                                 const isPartiallyPaid = ['partially paid', 'pago parcialmente', 'parcialmente pago'].includes((status || '').toLowerCase()) || effPaymentStatus === 'partially_paid';
                                 const isPaidOrPartiallyPaid = isFullyPaid || isPartiallyPaid;
 
+                                // Allow rescheduling for all non-terminal statuses
+                                const terminalStatuses = ['concluído', 'concluido', 'pago', 'paid', 'pago parcialmente', 'parcialmente pago', 'partially paid', 'cancelado', 'canceled', 'cancelled'];
+                                const canReschedule = !terminalStatuses.includes((status || '').toLowerCase());
+
                                 if (isFullyPaid) {
                                     return (
                                         <div className="flex gap-2">
@@ -2768,7 +2837,7 @@ export const AppointmentSheet = ({
                                                     Ver pedido
                                                 </DropdownItem>
                                             )}
-                                            {!isPaidOrPartiallyPaid && (
+                                            {canReschedule && (
                                                 <>
                                                     <DropdownItem onClick={() => setIsRecurrenceOverlayOpen(true)}>
                                                         Recorrente
@@ -3415,6 +3484,38 @@ export const AppointmentSheet = ({
                             }}
                         >
                             Prosseguir mesmo assim
+                        </Button>
+                    </div>
+                </div>
+            </DefaultModal>
+
+            {/* Status Change Reason Modal */}
+            <DefaultModal
+                isOpen={isStatusReasonModalOpen}
+                onClose={cancelStatusChangeReason}
+                title="Motivo da alteração de status"
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                        Você está alterando o status para um estágio anterior. Informe o motivo:
+                    </p>
+                    <FormTextarea
+                        label="Motivo (obrigatório)"
+                        name="statusChangeReason"
+                        placeholder="Ex: Cliente remarcou, erro no status anterior, etc."
+                        value={statusChangeReason}
+                        onChange={(e) => setStatusChangeReason(e.target.value)}
+                        maxLength={500}
+                        showCharacterCount
+                    />
+                    <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={cancelStatusChangeReason}>Cancelar</Button>
+                        <Button
+                            variant="default"
+                            onClick={confirmStatusChangeWithReason}
+                            disabled={!statusChangeReason.trim()}
+                        >
+                            Confirmar alteração
                         </Button>
                     </div>
                 </div>

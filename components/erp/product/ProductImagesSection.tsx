@@ -21,6 +21,7 @@ interface ProductImagesSectionProps {
     isSaving?: boolean
     moderationStatus?: 'approved' | 'pending_moderation' | 'flagged' | 'rejected' | 'in_review' | 'needs_images'
     onImageClick?: (index: number) => void
+    hideUploadWhenReadOnly?: boolean
 }
 
 function ProductImagesSection({
@@ -34,6 +35,7 @@ function ProductImagesSection({
     isSaving = false,
     moderationStatus,
     onImageClick,
+    hideUploadWhenReadOnly = false,
 }: ProductImagesSectionProps) {
     const { toast } = useToast()
     const fileInputRef = useRef<HTMLInputElement>(null)
@@ -134,7 +136,7 @@ function ProductImagesSection({
                 relative shrink-0 w-48 h-48 rounded-lg bg-brand-gray 
                 border border-brand-border dark:border-dark-border 
                 overflow-hidden transition-all group
-                ${isEditing
+                ${isEditing || onImageClick
                                         ? "cursor-pointer hover:border-brand-green dark:hover:border-brand-green"
                                         : "opacity-50 cursor-not-allowed"
                                     }
@@ -204,7 +206,7 @@ function ProductImagesSection({
                             </div>
                         ))}
 
-                        {images.length < 10 && (
+                        {images.length < 10 && (isEditing || !hideUploadWhenReadOnly) && (
                             // CASO 2: Botão "Adicionar Mais"
                             <label className={`w-48 h-48 ${dropzoneClasses}`}>
                                 <IconPlaceholder

@@ -122,134 +122,134 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
     return (
         <div className="flex flex-col min-h-screen bg-white dark:bg-dark-surface transition-colors duration-300">
             <MarketplaceHeader simpleTitle={collection.name} />
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-24 lg:pb-20 mt-[78px] lg:mt-[108px] relative">
+            <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
 
-                    {/* Page Header */}
-                    <div className="mb-6 animate-fade-in">
-                        {/* Desktop: back button + title + subtitle + actions */}
-                        <div className="hidden lg:flex items-center gap-4">
-                            <Button
-                                variant="filled"
-                                onClick={handleBack}
-                                className="w-10 h-10 p-0 flex items-center justify-center shrink-0"
-                            >
-                                <ChevronLeftIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
-                            </Button>
+                {/* Page Header */}
+                <div className="mb-6 animate-fade-in">
+                    {/* Desktop: back button + title + subtitle + actions */}
+                    <div className="hidden lg:flex items-center gap-4">
+                        <Button
+                            variant="filled"
+                            onClick={handleBack}
+                            className="w-10 h-10 p-0 flex items-center justify-center shrink-0"
+                        >
+                            <ChevronLeftIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
+                        </Button>
 
-                            <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
-                                <div className="min-w-0">
-                                    <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading truncate">
-                                        {collection.name}
-                                    </h1>
-                                    <div className="flex items-center gap-2 mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
-                                        <UserProfileImage
-                                            fullName={authorName}
-                                            imageUrl={collection.author?.avatar_url || null}
-                                            className="w-6 h-6 shrink-0"
-                                        />
-                                        <span className="font-medium text-brand-dark dark:text-dark-heading whitespace-nowrap">{authorName}</span>
-                                        <span className="text-brand-inactive-text dark:text-dark-body">•</span>
-                                        <span className="whitespace-nowrap">{collection.items_count} {collection.items_count === 1 ? "item" : "itens"}</span>
-                                        <span className="text-brand-inactive-text dark:text-dark-body">•</span>
-                                        <span className="whitespace-nowrap">{collection.views_count} {collection.views_count === 1 ? "visualização" : "visualizações"}</span>
-                                    </div>
+                        <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                                <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading truncate">
+                                    {collection.name}
+                                </h1>
+                                <div className="flex items-center gap-2 mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                    <UserProfileImage
+                                        fullName={authorName}
+                                        imageUrl={collection.author?.avatar_url || null}
+                                        className="w-6 h-6 shrink-0"
+                                    />
+                                    <span className="font-medium text-brand-dark dark:text-dark-heading whitespace-nowrap">{authorName}</span>
+                                    <span className="text-brand-inactive-text dark:text-dark-body">•</span>
+                                    <span className="whitespace-nowrap">{collection.items_count} {collection.items_count === 1 ? "item" : "itens"}</span>
+                                    <span className="text-brand-inactive-text dark:text-dark-body">•</span>
+                                    <span className="whitespace-nowrap">{collection.views_count} {collection.views_count === 1 ? "visualização" : "visualizações"}</span>
                                 </div>
-
-                                {isOwner && (
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <Button
-                                            variant="outline"
-                                            onClick={() => {
-                                                setEditName(collection.name || "")
-                                                setEditDescription(collection.description || "")
-                                                setEditError(null)
-                                                setIsEditModalOpen(true)
-                                            }}
-                                            className="flex items-center gap-1.5"
-                                        >
-                                            <EditIcon className="w-4 h-4" />
-                                            <span>Editar</span>
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            onClick={() => setIsDeleteModalOpen(true)}
-                                            className="flex items-center gap-1.5 text-red-500 border-red-200 hover:bg-red-50"
-                                        >
-                                            <TrashIcon className="w-4 h-4" />
-                                            <span>Excluir</span>
-                                        </Button>
-                                    </div>
-                                )}
                             </div>
-                        </div>
 
-                        {/* Mobile/tablet: creator info line (top bar already shows back + title) */}
-                        <div className="lg:hidden flex items-center gap-2 text-sm text-brand-inactive-text dark:text-dark-body">
-                            <UserProfileImage
-                                fullName={authorName}
-                                imageUrl={collection.author?.avatar_url || null}
-                                className="w-6 h-6 shrink-0"
-                            />
-                            <span className="font-medium text-brand-dark dark:text-dark-heading truncate">{authorName}</span>
-                            <span className="text-brand-inactive-text dark:text-dark-body">|</span>
-                            <span className="whitespace-nowrap">{collection.items_count} {collection.items_count === 1 ? "item" : "itens"}</span>
-                            <span className="text-brand-inactive-text dark:text-dark-body">|</span>
-                            <span className="whitespace-nowrap">{collection.views_count} {collection.views_count === 1 ? "visualização" : "visualizações"}</span>
+                            {isOwner && (
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => {
+                                            setEditName(collection.name || "")
+                                            setEditDescription(collection.description || "")
+                                            setEditError(null)
+                                            setIsEditModalOpen(true)
+                                        }}
+                                        className="flex items-center gap-1.5"
+                                    >
+                                        <EditIcon className="w-4 h-4" />
+                                        <span>Editar</span>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setIsDeleteModalOpen(true)}
+                                        className="flex items-center gap-1.5 text-red-500 border-red-200 hover:bg-red-50"
+                                    >
+                                        <TrashIcon className="w-4 h-4" />
+                                        <span>Excluir</span>
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     </div>
 
-                    {/* Description Section */}
-                    {collection.description && (
-                        <div className="mb-8 animate-fade-in">
-                            <FormSection title="Descrição">
-                                <div className={`relative ${!isDescriptionExpanded ? "max-h-[150px] overflow-hidden" : ""}`}>
-                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body whitespace-pre-wrap leading-relaxed">
-                                        {collection.description}
-                                    </p>
-                                    {!isDescriptionExpanded && collection.description.length > 200 && (
-                                        <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent dark:from-gray-900 dark:to-transparent" />
-                                    )}
-                                </div>
-                                {collection.description.length > 200 && (
-                                    <button onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
-                                        className="flex items-center gap-1 text-brand-green font-bold text-sm mt-3 hover:underline">
-                                        {isDescriptionExpanded ? "Ver menos" : "Ver mais"}
-                                        <ChevronDownIcon size={16} className={`transition-transform ${isDescriptionExpanded ? "rotate-180" : ""}`} />
-                                    </button>
+                    {/* Mobile/tablet: creator info line (top bar already shows back + title) */}
+                    <div className="lg:hidden flex items-center gap-2 text-sm text-brand-inactive-text dark:text-dark-body">
+                        <UserProfileImage
+                            fullName={authorName}
+                            imageUrl={collection.author?.avatar_url || null}
+                            className="w-6 h-6 shrink-0"
+                        />
+                        <span className="font-medium text-brand-dark dark:text-dark-heading truncate">{authorName}</span>
+                        <span className="text-brand-inactive-text dark:text-dark-body">|</span>
+                        <span className="whitespace-nowrap">{collection.items_count} {collection.items_count === 1 ? "item" : "itens"}</span>
+                        <span className="text-brand-inactive-text dark:text-dark-body">|</span>
+                        <span className="whitespace-nowrap">{collection.views_count} {collection.views_count === 1 ? "visualização" : "visualizações"}</span>
+                    </div>
+                </div>
+
+                {/* Description Section */}
+                {collection.description && (
+                    <div className="mb-8 animate-fade-in">
+                        <FormSection title="Descrição">
+                            <div className={`relative ${!isDescriptionExpanded ? "max-h-[150px] overflow-hidden" : ""}`}>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body whitespace-pre-wrap leading-relaxed">
+                                    {collection.description}
+                                </p>
+                                {!isDescriptionExpanded && collection.description.length > 200 && (
+                                    <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent dark:from-gray-900 dark:to-transparent" />
                                 )}
-                            </FormSection>
+                            </div>
+                            {collection.description.length > 200 && (
+                                <button onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
+                                    className="flex items-center gap-1 text-brand-green font-bold text-sm mt-3 hover:underline">
+                                    {isDescriptionExpanded ? "Ver menos" : "Ver mais"}
+                                    <ChevronDownIcon size={16} className={`transition-transform ${isDescriptionExpanded ? "rotate-180" : ""}`} />
+                                </button>
+                            )}
+                        </FormSection>
+                    </div>
+                )}
+
+                {/* Items Section */}
+                <FormSection title={`Itens (${isLoading ? "..." : items.length})`}>
+                    {isLoading ? (
+                        <div className="flex items-center justify-center py-12">
+                            <ThreeDotsLoader />
+                        </div>
+                    ) : error ? (
+                        <IconPlaceholder
+                            placeholderType="image"
+                            imageSrc="/images/mascots/Ops.png"
+                            imageAlt="Erro"
+                            title="Ops! Algo deu errado"
+                            subtitle="Não foi possível carregar a coleção. Tente novamente mais tarde."
+                        />
+                    ) : items.length === 0 ? (
+                        <IconPlaceholder
+                            icon={CollectionsIcon}
+                            title="Coleção vazia"
+                            subtitle="Esta coleção está vazia. Tente adicionar itens a ela"
+                        />
+                    ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                            {items.map((item: any) => (
+                                <ItemCard key={`${item.itemType}-${item.id}`} product={item} className="w-full" />
+                            ))}
                         </div>
                     )}
-
-                    {/* Items Section */}
-                    <FormSection title={`Itens (${isLoading ? "..." : items.length})`}>
-                        {isLoading ? (
-                            <div className="flex items-center justify-center py-12">
-                                <ThreeDotsLoader />
-                            </div>
-                        ) : error ? (
-                            <IconPlaceholder
-                                placeholderType="image"
-                                imageSrc="/images/mascots/Ops.png"
-                                imageAlt="Erro"
-                                title="Ops! Algo deu errado"
-                                subtitle="Não foi possível carregar a coleção. Tente novamente mais tarde."
-                            />
-                        ) : items.length === 0 ? (
-                            <IconPlaceholder
-                                icon={CollectionsIcon}
-                                title="Coleção vazia"
-                                subtitle="Esta coleção está vazia. Tente adicionar itens a ela"
-                            />
-                        ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                                {items.map((item: any) => (
-                                    <ItemCard key={`${item.itemType}-${item.id}`} product={item} className="w-full" />
-                                ))}
-                            </div>
-                        )}
-                    </FormSection>
-                </div>
+                </FormSection>
+            </div>
             <MarketplaceFooter />
 
             {/* Edit Modal */}

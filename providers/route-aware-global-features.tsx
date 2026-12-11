@@ -47,6 +47,13 @@ function isMarketplaceSurface(pathname: string | null): boolean {
   // Keep the provider mounted while Next is resolving the pathname so
   // marketplace components never render without their required context.
   if (pathname === null) return true
+  // /colecoes (a própria listagem) renderiza sua barra inferior com "Nova Coleção",
+  // então não recebe o menu inferior do marketplace. Já a página de detalhes da
+  // coleção (/colecoes/[id]) usa o menu inferior para exibir as ações do dono
+  // (Editar/Excluir) em tablet/mobile.
+  if (matchesPath(pathname, "/colecoes")) {
+    return pathname !== "/colecoes"
+  }
   return !NON_MARKETPLACE_PREFIXES.some((prefix) => matchesPath(pathname, prefix))
 }
 

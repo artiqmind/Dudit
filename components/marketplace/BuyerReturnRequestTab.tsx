@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import { Badge, Button, FormSection } from "@/components/reusable"
+import { MediaLightbox, type MediaLightboxItem } from "@/components/reusable/MediaLightbox"
 import { formatCurrency, formatDateTime, formatDate } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
@@ -11,28 +12,19 @@ import {
     getReverseLogisticsMethodLabel,
     getReverseLogisticsStatusLabel,
     getReverseLogisticsCustomerDescription,
+    getReturnReasonLabel,
+    getReturnConditionLabel,
 } from "@/lib/returns/types"
 import { canReportReturnToDudit, getShippingPayerLabel } from "@/lib/returns/policy"
 
 const PLACEHOLDER_IMAGE = "/images/Placeholder.png"
 
 function getReasonLabel(reason?: string | null): string {
-    const raw = String(reason || "").toLowerCase()
-    if (raw === "wrong_item" || raw === "item errado" || raw === "recebi item errado") return "Item errado"
-    if (raw === "defective" || raw === "item com defeito" || raw === "defeito") return "Item com defeito"
-    if (raw === "damaged" || raw === "item danificado") return "Item danificado"
-    if (raw === "different_from_description" || raw === "not_as_described" || raw === "diferente da descrição") return "Diferente da descrição"
-    if (raw === "missing_parts" || raw === "faltam partes") return "Faltam partes"
-    if (raw === "arrived_late" || raw === "chegou atrasado") return "Chegou atrasado"
-    if (raw === "changed_mind" || raw === "buyer_remorse" || raw === "mudou de ideia" || raw === "arrependimento") return "Mudou de ideia"
-    return "Outro"
+    return getReturnReasonLabel(reason)
 }
 
-function getConditionLabel(condition?: string | null): string {
-    const raw = String(condition || "").toLowerCase()
-    if (raw === "sealed" || raw === "lacrado") return "Lacrado"
-    if (raw === "damaged" || raw === "danificado") return "Danificado"
-    return "Aberto"
+function getConditionLabel(condition?: string | null, isService?: boolean): string {
+    return getReturnConditionLabel(condition, isService)
 }
 
 function mapExchangeSubstatusToDeliveryStatus(substatus?: string | null): string {
@@ -163,6 +155,9 @@ export function BuyerReturnRequestTab({
         ? order.order_shipments.find((s: any) => s.kind === "return" && s.status !== "cancelled")
         : null
 
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxIndex, setLightboxIndex] = useState(0)
+
     const evidenceList = useMemo(() => {
         const rows = Array.isArray(returnRequest.return_evidence) ? returnRequest.return_evidence : []
         return rows
@@ -174,6 +169,22 @@ export function BuyerReturnRequestTab({
             }))
             .filter((ev: any) => Boolean(ev.url))
     }, [returnRequest.return_evidence])
+
+    const lightboxItems = useMemo<MediaLightboxItem[]>(() => {
+        return evidenceList
+            .filter((ev: any) => {
+                const isPdf = String(ev.type || "").includes("pdf") || String(ev.name || "").toLowerCase().endsWith(".pdf")
+                return !isPdf
+            })
+            .map((ev: any) => {
+                const isVideo = String(ev.type || "").startsWith("video/") || /\.(mp4|webm|mov)$/i.test(String(ev.name || ""))
+                return {
+                    type: isVideo ? ("video" as const) : ("image" as const),
+                    src: ev.url,
+                    alt: ev.name,
+                }
+            })
+    }, [evidenceList])
 
     const canReport = canReportReturnToDudit({
         status: returnRequest.status,
@@ -344,14 +355,10 @@ export function BuyerReturnRequestTab({
                                             <span>
                                                 Motivo: <strong className="text-brand-dark dark:text-dark-heading">{getReasonLabel(item.reason)}</strong>
                                             </span>
-                                            {!item.isService && (
-                                                <>
-                                                    <span>•</span>
-                                                    <span>
-                                                        Condição: <strong className="text-brand-dark dark:text-dark-heading">{getConditionLabel(item.condition)}</strong>
-                                                    </span>
-                                                </>
-                                            )}
+                                            <span>•</span>
+                                            <span>
+                                                Condição: <strong className="text-brand-dark dark:text-dark-heading">{getConditionLabel(item.condition, item.isService)}</strong>
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -469,7 +476,7 @@ export function BuyerReturnRequestTab({
                                     return (
                                         <div
                                             key={ev.id || idx}
-                                            className="relative aspect-square rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-black flex items-center justify-center"
+                                            className="relative aspect-square rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-black flex items-center justify-center group"
                                         >
                                             <video
                                                 src={ev.url}
@@ -478,29 +485,56 @@ export function BuyerReturnRequestTab({
                                                 preload="metadata"
                                                 className="w-full h-full object-cover"
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const mediaIdx = lightboxItems.findIndex((i) => i.src === ev.url)
+                                                    if (mediaIdx >= 0) {
+                                                        setLightboxIndex(mediaIdx)
+                                                        setLightboxOpen(true)
+                                                    }
+                                                }}
+                                                className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 hover:bg-black/90 text-white text-[11px] font-medium"
+                                            >
+                                                Ampliar
+                                            </button>
                                         </div>
                                     )
                                 }
-                                return (
-                                    <a
-                                        key={ev.id || idx}
-                                        href={ev.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="group relative aspect-square rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray/30 flex items-center justify-center"
-                                    >
-                                        {isPdf ? (
+                                if (isPdf) {
+                                    return (
+                                        <a
+                                            key={ev.id || idx}
+                                            href={ev.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="group relative aspect-square rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray/30 flex items-center justify-center"
+                                        >
                                             <span className="text-xs font-semibold text-brand-dark dark:text-dark-heading px-2 text-center truncate">
                                                 {ev.name}
                                             </span>
-                                        ) : (
-                                            <img
-                                                src={ev.url}
-                                                alt={ev.name}
-                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                            />
-                                        )}
-                                    </a>
+                                        </a>
+                                    )
+                                }
+                                return (
+                                    <button
+                                        key={ev.id || idx}
+                                        type="button"
+                                        onClick={() => {
+                                            const mediaIdx = lightboxItems.findIndex((i) => i.src === ev.url)
+                                            if (mediaIdx >= 0) {
+                                                setLightboxIndex(mediaIdx)
+                                                setLightboxOpen(true)
+                                            }
+                                        }}
+                                        className="group relative aspect-square rounded-xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray/30 flex items-center justify-center cursor-pointer"
+                                    >
+                                        <img
+                                            src={ev.url}
+                                            alt={ev.name}
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                        />
+                                    </button>
                                 )
                             })}
                         </div>
@@ -545,6 +579,14 @@ export function BuyerReturnRequestTab({
             <div className="hidden lg:block lg:col-span-4 pl-12 border-l border-brand-border dark:border-dark-border space-y-6">
                 {summaryCard}
             </div>
+
+            <MediaLightbox
+                items={lightboxItems}
+                activeIndex={lightboxIndex}
+                isOpen={lightboxOpen}
+                onClose={() => setLightboxOpen(false)}
+                onChangeIndex={setLightboxIndex}
+            />
         </div>
     )
 }

@@ -1,10 +1,13 @@
 "use client"
 
-import { Shirt, Tag, Barcode, CheckCircle2 } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     ShoppingBagIcon,
     MoneyIcon,
+    TagIcon,
+    CheckCircleIcon,
+    BarcodeIcon,
+    ShirtIcon
 } from "@/lib/icons"
 
 const softwareSchema = {
@@ -110,7 +113,7 @@ export default function LojasDeRoupasSegmentPage() {
 
                         <div className="pt-3 border-t border-gray-100 dark:border-dark-border flex justify-between items-center">
                             <span className="text-xs text-gray-400 dark:text-dark-body flex items-center gap-1">
-                                <Barcode className="w-3.5 h-3.5 text-gray-500 dark:text-dark-body" />
+                                <BarcodeIcon className="w-3.5 h-3.5 text-gray-500 dark:text-dark-body" />
                                 78910482019
                             </span>
                             <span className="text-sm font-extrabold text-brand-dark dark:text-dark-heading">R$ 139,90</span>
@@ -149,7 +152,7 @@ export default function LojasDeRoupasSegmentPage() {
                         mockup: (
                             <div className="bg-white dark:bg-dark-surface rounded-xl p-5 border border-gray-100 dark:border-dark-border shadow-sm space-y-3">
                                 <div className="flex items-center gap-2 text-xs font-bold text-brand-dark dark:text-dark-heading">
-                                    <Shirt className="w-4 h-4 text-brand-green" />
+                                    <ShirtIcon className="w-4 h-4 text-brand-green" />
                                     Variações de Tamanho
                                 </div>
                                 <div className="flex gap-2 text-xs">
@@ -170,7 +173,7 @@ export default function LojasDeRoupasSegmentPage() {
                             <div className="bg-white dark:bg-dark-surface rounded-xl p-5 border border-gray-100 dark:border-dark-border shadow-sm space-y-2 text-center">
                                 <span className="text-[11px] font-bold text-brand-dark dark:text-dark-heading block">Moda Exemplo</span>
                                 <div className="bg-gray-100 dark:bg-dark-border/50 p-2 rounded flex justify-center items-center">
-                                    <Barcode className="w-28 h-8 text-brand-dark dark:text-dark-heading" />
+                                    <BarcodeIcon className="w-28 h-8 text-brand-dark dark:text-dark-heading" />
                                 </div>
                                 <span className="text-xs font-extrabold text-brand-dark dark:text-dark-heading block">R$ 89,90</span>
                             </div>
@@ -188,12 +191,12 @@ export default function LojasDeRoupasSegmentPage() {
                         description: "Atenda por retirada no balcão, faça entregas na sua cidade ou envie pedidos para todo o Brasil.",
                     },
                     {
-                        icon: <CheckCircle2 className="w-5 h-5 text-brand-green" />,
+                        icon: <CheckCircleIcon className="w-5 h-5 text-brand-green" />,
                         title: "Estoque sempre atualizado",
                         description: "Vendeu no balcão ou pela vitrine online, o estoque dá baixa sozinho para você não vender peça que já acabou.",
                     },
                     {
-                        icon: <Tag className="w-5 h-5 text-brand-green" />,
+                        icon: <TagIcon className="w-5 h-5 text-brand-green" />,
                         title: "Caixa, trocas e devoluções",
                         description: "Passe vendas no caixa pelo celular e registre trocas de tamanho com retorno automático ao estoque.",
                     },

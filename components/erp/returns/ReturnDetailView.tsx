@@ -49,6 +49,8 @@ import {
   getReturnResolutionLabel,
   getReverseLogisticsMethodLabel,
   getReverseLogisticsStatusLabel,
+  getReturnReasonLabel,
+  getReturnConditionLabel,
 } from "@/lib/returns/types";
 import { getShippingPayerLabel } from "@/lib/returns/policy";
 import { useStore } from "@/lib/store-context";
@@ -365,11 +367,11 @@ export function ReturnDetailView({
                                 </div>
                                 <div>
                                   <span className="text-brand-inactive-text dark:text-dark-body">Motivo:</span>
-                                  <span className="font-medium text-brand-dark dark:text-dark-heading ml-1">{item.reason}</span>
+                                  <span className="font-medium text-brand-dark dark:text-dark-heading ml-1">{getReturnReasonLabel(item.reason)}</span>
                                 </div>
                                 <div>
                                   <span className="text-brand-inactive-text dark:text-dark-body">Condição:</span>
-                                  <span className="font-medium text-brand-dark dark:text-dark-heading ml-1">{item.condition}</span>
+                                  <span className="font-medium text-brand-dark dark:text-dark-heading ml-1">{getReturnConditionLabel(item.condition, item.lineType === "service_booking" || Boolean(item.serviceId))}</span>
                                 </div>
                                 <div>
                                   <span className="text-brand-inactive-text dark:text-dark-body">Valor:</span>

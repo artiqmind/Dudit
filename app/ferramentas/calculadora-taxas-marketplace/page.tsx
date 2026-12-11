@@ -12,7 +12,7 @@ import { MoneyInput } from "@/components/reusable/Inputs/MoneyInput"
 import { PercentageInput } from "@/components/reusable/Inputs/PercentageInput"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
-import { ArrowRight } from "lucide-react"
+import { ArrowRightIcon } from "@/lib/icons"
 
 export default function CalculadoraTaxasMarketplacePage() {
     const router = useRouter()
@@ -237,7 +237,7 @@ export default function CalculadoraTaxasMarketplacePage() {
                                             <Button asChild size="lg" className="w-full">
                                                 <Link href="/auth/login?mode=partner">
                                                     <span>Começar a vender com 0% de comissão</span>
-                                                    <ArrowRight className="w-4 h-4" />
+                                                    <ArrowRightIcon className="w-4 h-4" />
                                                 </Link>
                                             </Button>
                                             <p className="text-center text-xs text-gray-400 dark:text-dark-body mt-3">

@@ -200,7 +200,99 @@ export function canonicalDeliveryStatus(status?: string | null): string {
   return value === "pending" ? "not_sent" : value
 }
 
-/** Delivery status options offered by the orders filter. */
+export type OrderStageTone = "green" | "orange" | "blue" | "red" | "gray"
+
+export type OrderStageInfo = { label: string; tone: OrderStageTone }
+
+type OrderStageItem = {
+  service_id?: string | null
+  product_id?: string | null
+  line_type?: string | null
+  recurring_plan_id?: string | null
+}
+
+type OrderStageInput = {
+  situation?: string | null
+  delivery_status?: string | null
+  delivery_type?: string | null
+  order_items?: OrderStageItem[] | null
+}
+
+const STAGE_TONE_CLASS: Record<OrderStageTone, string> = {
+  green: "text-brand-green",
+  orange: "text-brand-orange",
+  blue: "text-brand-blue",
+  red: "text-brand-red",
+  gray: "text-gray-500 dark:text-dark-body",
+}
+
+export function getOrderStageTextColorClass(tone: OrderStageTone): string {
+  return STAGE_TONE_CLASS[tone] || STAGE_TONE_CLASS.gray
+}
+
+/**
+ * Etapa atual do pedido no fluxo canônico (compartilhado entre ERP e
+ * "Meus Pedidos"). Retorna null quando a situação não é de pedido pago — nesses
+ * casos o chamador mantém o rótulo de pagamento padrão.
+ *
+ * Fluxos:
+ *  - Serviços: Pago → Em andamento → Concluído
+ *  - Produtos (retirada): Pago → Em andamento → Pronto para retirada → Retirado
+ *  - Produtos (entrega): Pago → Em andamento → Enviado → Pedido entregue
+ *  - Produtos + serviços: Pago → Em progresso → Finalizado → Concluído
+ */
+export function getOrderStageInfo(order: OrderStageInput): OrderStageInfo | null {
+  const situation = String(order.situation || "").toLowerCase().trim()
+  if (situation !== "paid") return null
+
+  const items = Array.isArray(order.order_items) ? order.order_items : []
+  if (items.length === 0) return null
+
+  const hasServices = items.some(
+    (item) => Boolean(item.service_id) || item.line_type === "service_booking",
+  )
+  const hasProducts = items.some(
+    (item) =>
+      !item.service_id &&
+      !item.recurring_plan_id &&
+      item.line_type !== "service_booking" &&
+      item.line_type !== "subscription",
+  )
+  if (!hasServices && !hasProducts) return null
+
+  const status = canonicalDeliveryStatus(order.delivery_status)
+  const isPickup = String(order.delivery_type || "").toLowerCase() === "pickup"
+  const isPreparing = ["preparing", "sent", "delivered", "pickup_available", "delivery_failed"].includes(status)
+  const isSent = ["sent", "delivered", "pickup_available", "delivery_failed"].includes(status)
+  const isDelivered = status === "delivered"
+
+  if (hasServices && hasProducts) {
+    if (isDelivered) return { label: "Concluído", tone: "green" }
+    if (isSent) return { label: "Finalizado", tone: "blue" }
+    if (isPreparing) return { label: "Em andamento", tone: "orange" }
+    return { label: "Pago", tone: "green" }
+  }
+
+  if (hasServices) {
+    if (isDelivered) return { label: "Concluído", tone: "green" }
+    if (isPreparing) return { label: "Em andamento", tone: "orange" }
+    return { label: "Pago", tone: "green" }
+  }
+
+  // Produtos apenas
+  if (isPickup) {
+    if (isDelivered) return { label: "Retirado", tone: "green" }
+    if (status === "pickup_available" || isSent) return { label: "Pronto para retirada", tone: "blue" }
+    if (isPreparing) return { label: "Em andamento", tone: "orange" }
+    return { label: "Pago", tone: "green" }
+  }
+
+  if (isDelivered) return { label: "Pedido entregue", tone: "green" }
+  if (isSent) return { label: "Enviado", tone: "blue" }
+  if (isPreparing) return { label: "Em andamento", tone: "orange" }
+  return { label: "Pago", tone: "green" }
+}
+
 export const DELIVERY_STATUS_FILTER_OPTIONS: { value: string; label: string }[] = [
   { value: "not_sent", label: "Não enviado" },
   { value: "preparing", label: "Em preparação" },

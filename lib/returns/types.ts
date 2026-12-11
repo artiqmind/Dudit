@@ -37,18 +37,174 @@ export const REVERSE_LOGISTICS_STATUSES = [
 ] as const
 export type ReverseLogisticsStatus = (typeof REVERSE_LOGISTICS_STATUSES)[number]
 
+export const PRODUCT_RETURN_REASON_OPTIONS = [
+  { value: "not_shipped", label: "Pedido não enviado no prazo" },
+  { value: "not_delivered", label: "Não recebi o pedido" },
+  { value: "wrong_item", label: "Item errado" },
+  { value: "defective", label: "Item com defeito" },
+  { value: "damaged", label: "Item danificado" },
+  { value: "different_from_description", label: "Diferente da descrição" },
+  { value: "missing_parts", label: "Faltam partes" },
+  { value: "arrived_late", label: "Chegou atrasado" },
+  { value: "changed_mind", label: "Mudou de ideia" },
+  { value: "other", label: "Outro" },
+] as const
+
+export const SERVICE_RETURN_REASON_OPTIONS = [
+  { value: "service_not_performed", label: "Serviço não realizado" },
+  { value: "service_incomplete", label: "Serviço incompleto" },
+  { value: "service_poor_quality", label: "Serviço abaixo do esperado" },
+  { value: "different_from_description", label: "Diferente do combinado" },
+  { value: "service_delayed", label: "Atraso no atendimento" },
+  { value: "changed_mind", label: "Mudou de ideia" },
+  { value: "other", label: "Outro" },
+] as const
+
+export const PRODUCT_RETURN_CONDITION_OPTIONS = [
+  { value: "opened", label: "Aberto" },
+  { value: "sealed", label: "Lacrado" },
+  { value: "damaged", label: "Danificado" },
+] as const
+
+export const SERVICE_RETURN_CONDITION_OPTIONS = [
+  { value: "not_performed", label: "Não realizado" },
+  { value: "partially_performed", label: "Parcialmente realizado" },
+  { value: "performed_with_issues", label: "Realizado com problemas" },
+  { value: "performed", label: "Realizado" },
+] as const
+
+export const RETURN_CONDITIONS = [
+  "sealed",
+  "opened",
+  "damaged",
+  "not_performed",
+  "partially_performed",
+  "performed_with_issues",
+  "performed",
+] as const
+
+export type ReturnCondition = (typeof RETURN_CONDITIONS)[number]
+
 export const RETURN_REASONS = [
+  "not_shipped",
+  "not_delivered",
   "wrong_item",
   "defective",
   "damaged",
   "different_from_description",
   "missing_parts",
   "arrived_late",
+  "service_not_performed",
+  "service_incomplete",
+  "service_poor_quality",
+  "service_delayed",
+  "subscription_not_delivered",
   "changed_mind",
   "other",
 ] as const
 
 export type ReturnReason = (typeof RETURN_REASONS)[number]
+
+export type ReturnReasonCategory =
+  | "buyer_remorse"
+  | "size_fit"
+  | "wrong_item"
+  | "defective"
+  | "damaged"
+  | "not_as_described"
+  | "missing_parts"
+  | "arrived_late"
+  | "not_shipped"
+  | "not_delivered"
+  | "service_not_performed"
+  | "subscription_not_delivered"
+  | "other"
+
+export const RETURN_REASON_CATEGORY_MAP: Record<string, ReturnReasonCategory> = {
+  not_shipped: "not_shipped",
+  not_delivered: "not_delivered",
+  service_not_performed: "service_not_performed",
+  service_incomplete: "service_not_performed",
+  service_poor_quality: "not_as_described",
+  service_delayed: "arrived_late",
+  subscription_not_delivered: "subscription_not_delivered",
+  wrong_item: "wrong_item",
+  defective: "defective",
+  damaged: "damaged",
+  different_from_description: "not_as_described",
+  missing_parts: "missing_parts",
+  arrived_late: "arrived_late",
+  changed_mind: "buyer_remorse",
+  other: "other",
+}
+
+export function normalizeReturnReason(reason?: string | null): string {
+  const raw = String(reason || "").trim().toLowerCase()
+  if (!raw) return "other"
+  if (raw === "not_shipped" || raw === "pedido não enviado no prazo" || raw === "pedido nao enviado no prazo") return "not_shipped"
+  if (raw === "not_delivered" || raw === "não recebi o pedido" || raw === "nao recebi o pedido") return "not_delivered"
+  if (raw === "service_not_performed" || raw === "serviço não realizado" || raw === "servico nao realizado") return "service_not_performed"
+  if (raw === "service_incomplete" || raw === "serviço incompleto" || raw === "servico incompleto") return "service_incomplete"
+  if (raw === "service_poor_quality" || raw === "serviço abaixo do esperado" || raw === "servico abaixo do esperado") return "service_poor_quality"
+  if (raw === "service_delayed" || raw === "atraso no atendimento") return "service_delayed"
+  if (raw === "subscription_not_delivered" || raw === "assinatura / benefício não entregue") return "subscription_not_delivered"
+  if (raw === "wrong_item" || raw === "item errado" || raw === "recebi item errado") return "wrong_item"
+  if (raw === "defective" || raw === "item com defeito" || raw === "defeito") return "defective"
+  if (raw === "damaged" || raw === "item danificado") return "damaged"
+  if (raw === "different_from_description" || raw === "not_as_described" || raw === "diferente da descrição" || raw === "diferente da descricao" || raw === "diferente do combinado") return "different_from_description"
+  if (raw === "missing_parts" || raw === "faltam partes") return "missing_parts"
+  if (raw === "arrived_late" || raw === "chegou atrasado") return "arrived_late"
+  if (raw === "changed_mind" || raw === "buyer_remorse" || raw === "mudou de ideia" || raw === "mudei de ideia" || raw === "arrependimento") return "changed_mind"
+  if (raw === "other" || raw === "outro") return "other"
+  return "other"
+}
+
+export function getReturnReasonLabel(reason?: string | null): string {
+  const normalized = normalizeReturnReason(reason)
+  switch (normalized) {
+    case "not_shipped": return "Pedido não enviado no prazo"
+    case "not_delivered": return "Não recebi o pedido"
+    case "service_not_performed": return "Serviço não realizado"
+    case "service_incomplete": return "Serviço incompleto"
+    case "service_poor_quality": return "Serviço abaixo do esperado"
+    case "service_delayed": return "Atraso no atendimento"
+    case "subscription_not_delivered": return "Assinatura / benefício não entregue"
+    case "wrong_item": return "Item errado"
+    case "defective": return "Item com defeito"
+    case "damaged": return "Item danificado"
+    case "different_from_description": return "Diferente da descrição"
+    case "missing_parts": return "Faltam partes"
+    case "arrived_late": return "Chegou atrasado"
+    case "changed_mind": return "Mudou de ideia"
+    default: return "Outro"
+  }
+}
+
+export function normalizeReturnCondition(condition?: string | null, isService?: boolean): ReturnCondition {
+  const raw = String(condition || "").trim().toLowerCase()
+  if (raw === "sealed" || raw === "lacrado") return "sealed"
+  if (raw === "damaged" || raw === "danificado") return "damaged"
+  if (raw === "opened" || raw === "aberto") return isService ? "not_performed" : "opened"
+  if (raw === "not_performed" || raw === "não realizado" || raw === "nao realizado") return "not_performed"
+  if (raw === "partially_performed" || raw === "parcialmente realizado") return "partially_performed"
+  if (raw === "performed_with_issues" || raw === "realizado com problemas") return "performed_with_issues"
+  if (raw === "performed" || raw === "realizado") return "performed"
+  return isService ? "not_performed" : "opened"
+}
+
+export function getReturnConditionLabel(condition?: string | null, isService?: boolean): string {
+  const normalized = normalizeReturnCondition(condition, isService)
+  switch (normalized) {
+    case "sealed": return "Lacrado"
+    case "damaged": return "Danificado"
+    case "opened": return "Aberto"
+    case "not_performed": return "Não realizado"
+    case "partially_performed": return "Parcialmente realizado"
+    case "performed_with_issues": return "Realizado com problemas"
+    case "performed": return "Realizado"
+    default: return isService ? "Não realizado" : "Aberto"
+  }
+}
 
 export type ReturnEvidenceInput = {
   file_url: string
@@ -64,7 +220,7 @@ export type ReturnItemInput = {
   order_item_id: string
   quantity: number
   reason?: string | null
-  condition?: "sealed" | "opened" | "damaged" | null
+  condition?: ReturnCondition | null
   sku?: string | null
   metadata?: Record<string, unknown>
 }
@@ -79,6 +235,8 @@ export type ReturnRequestListItem = {
   customerEmail?: string
   customerPhone?: string
   customerAddress?: string
+  customerAvatarUrl?: string | null
+  customerAddresses?: any[]
   orderStatus?: string
   deliveryStatus?: string
   deliveryType?: string
@@ -137,6 +295,8 @@ export type ReturnRequestListItem = {
     id: string
     orderItemId: string
     productId?: string | null
+    serviceId?: string | null
+    lineType?: string | null
     variantId?: string | null
     productName: string
     sku?: string | null

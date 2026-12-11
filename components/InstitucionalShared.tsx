@@ -9,7 +9,7 @@ import {
 } from '@/lib/icons';
 import { Button } from '@/components/reusable/Button';
 import { Badge } from '@/components/reusable/Badge';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDownIcon } from '@/lib/icons';
 import Link from 'next/link';
 import MarketplaceFooter from '@/components/marketplace/MarketplaceFooter';
 import { trackEvent, getAcquisitionContext } from '@/lib/analytics';
@@ -110,7 +110,7 @@ export const FaqSection = ({ title = "Dúvidas Frequentes", description, items }
                                     <h3 className="font-semibold text-brand-dark dark:text-dark-heading text-lg">
                                         {item.question}
                                     </h3>
-                                    <ChevronDown
+                                    <ChevronDownIcon
                                         className={`w-5 h-5 text-brand-inactive-text shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
                                     />
                                 </button>

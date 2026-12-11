@@ -16,21 +16,9 @@ import {
     ListItem,
 } from "@/components/reusable"
 import { formatCurrency, formatDate } from "@/lib/utils"
-import { FileIcon } from "@/lib/icons"
+import { FileIcon, StoreIcon } from "@/lib/icons"
 import { adminProcessRefundAction, adminRejectRefundAction } from "@/app/actions/billing/refunds"
 import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
-import {
-    ShieldCheck,
-    AlertTriangle,
-    CheckCircle2,
-    XCircle,
-    Lock,
-    KeyRound,
-    FileText,
-    ExternalLink,
-    Store,
-    Eye,
-} from "lucide-react"
 
 function formatFileSize(bytes?: number): string {
     if (!bytes || bytes <= 0) return ""
@@ -222,7 +210,7 @@ export function AdminRefundReviewModal({ isOpen, onClose, refund, onSuccess }: A
                             {hqStore.logo_url ? (
                                 <img src={hqStore.logo_url} alt="" className="w-full h-full object-cover rounded-xl" />
                             ) : (
-                                <Store size={24} />
+                                <StoreIcon size={24} />
                             )}
                         </div>
                         <div>

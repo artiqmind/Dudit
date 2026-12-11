@@ -88,7 +88,7 @@ export function UserCollectionsPage({
         <div className="flex flex-col min-h-screen bg-white dark:bg-dark-surface transition-colors duration-300">
             <MarketplaceHeader simpleTitle="Minhas coleções" userProfile={userProfile} cartCount={cartCount} />
 
-            <div className="flex-1 flex flex-col container mx-auto px-4 max-w-[1400px] w-full md:pt-10 pb-24 lg:pb-20 mt-[78px] lg:mt-[108px] relative">
+            <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
                 {/* Header (desktop) */}
                 <div className="hidden lg:block mb-8">
                     <div className="flex items-center justify-between">

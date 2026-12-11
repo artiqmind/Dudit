@@ -9,6 +9,7 @@ import {
     MoneyNotFound04Icon,
     ShoppingBasket03Icon,
     Megaphone03Icon,
+    PercentIcon as PercentIcon01,
     Store01Icon,
     Notification01Icon,
     DeliveryBox01Icon,
@@ -43,11 +44,14 @@ import {
     WhatsappIcon as WhatsappIcon01,
     ComputerTerminal01Icon,
     DatabaseIcon as DatabaseIcon01,
+    BarcodeIcon as BarcodeIcon01,
     GlobeIcon as GlobeIcon01,
     ComputerIcon as ComputerIcon01,
+    Shirt01Icon,
     HelpCircleIcon as HelpCircle,
+    Message01Icon,
+    SendIcon as SendIcon01,
     ArrowLeftRightIcon as ArrowLeftRightIcon01,
-    Archive03Icon,
     Location01Icon,
     CardExchange01Icon,
     InstagramIcon as InstagramIcon01,
@@ -61,6 +65,7 @@ import {
     Search01Icon,
     BankIcon as BankIcon01,
     Cashier02Icon,
+    CompassIcon as CompassIcon01,
     Route01Icon,
     BitcoinWalletIcon as BitcoinWalletIcon01,
     FilterIcon as CoreFilterIcon,
@@ -79,6 +84,7 @@ import {
     ImageDelete02Icon,
     ImageNotFound01Icon,
     Image01Icon,
+    Calculator01Icon,
     Calendar03Icon,
     Camera01Icon,
     Facebook02Icon,
@@ -137,6 +143,7 @@ import {
     TextNumberSignIcon,
     TextFontIcon,
     MinusSignIcon,
+    FileCheckIcon as FileCheckIcon01,
     ReloadIcon as ReloadIcon01,
     CheckmarkCircle01Icon,
     Tick01Icon,
@@ -166,7 +173,8 @@ import {
     SettingsError01Icon,
     CircleUnlock01Icon,
     CustomerSupportIcon as CustomerSupportIcon01,
-    News01Icon
+    News01Icon,
+    Activity01Icon
 } from "@hugeicons/core-free-icons"
 
 
@@ -354,13 +362,14 @@ export const ListIcon = CreateIcon(ParagraphBulletsPoint01Icon)
 export const Square = CreateIcon(MenuSquare01)
 export const Circle = CreateIcon(MenuSquare01)
 export const MinusIcon = CreateIcon(MinusSignIcon)
-
+export const ActivityIcon = CreateIcon(Activity01Icon)
 export const MoreHorizontal = CreateIcon(MoreVerticalCircle01Icon)
 export const MoreHorizontalIcon = CreateIcon(MoreVerticalCircle01Icon)
 export const ThreeDotsIcon = CreateIcon(MoreVerticalCircle01Icon)
 export const ChartIcon = CreateIcon(Chart03Icon)
 export const TargetIcon = CreateIcon(Target02Icon)
-
+export const CompassIcon = CreateIcon(CompassIcon01)
+export const FileCheckIcon = CreateIcon(FileCheckIcon01)
 export const BoldIcon = CreateIcon(TextBoldIcon)
 export const ItalicIcon = CreateIcon(TextItalicIcon)
 export const LinkIcon = CreateIcon(Link02Icon)
@@ -389,6 +398,13 @@ export const BriefcaseIcon = CreateIcon(Briefcase01Icon)
 export const KeyIcon = CreateIcon(Key01Icon)
 export const EnergyIcon = CreateIcon(EnergyIcon01)
 export const FireIcon = CreateIcon(FireIcon01)
+export const PercentIcon = CreateIcon(PercentIcon01)
+export const CalculatorIcon = CreateIcon(Calculator01Icon)
+export const MessageCircleIcon = CreateIcon(Message01Icon)
+export const SendIcon = CreateIcon(SendIcon01)
+export const BarcodeIcon = CreateIcon(BarcodeIcon01)
+export const ShirtIcon = CreateIcon(Shirt01Icon)
+
 
 // ============================
 // SYSTEM / MISC

@@ -31,11 +31,10 @@ import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { toast } from "@/hooks/use-notification"
 import { useSidebar } from "@/lib/sidebar-context"
 import { AdminStoreCard } from "@/components/admin/AdminStoreCard"
-import { AdminBuyerCard } from "@/components/admin/AdminBuyerCard"
 import { AdminRefundReviewModal } from "@/components/admin/AdminRefundReviewModal"
 import { resolvePaymentMethodDetails } from "@/lib/billing/payment-method-helper"
 import { HistoryTimeline } from "@/components/erp/shared/HistoryTimeline"
-import { Copy } from "lucide-react"
+import { CopyIcon } from "@/lib/icons"
 
 function formatFileSize(bytes?: number): string {
     if (!bytes || bytes <= 0) return ""
@@ -477,7 +476,7 @@ export function AdminRefundDetailView({ detail, onBack }: AdminRefundDetailViewP
                                                                         onClick={handleCopyRefundProof}
                                                                         className="h-8 text-xs gap-1.5"
                                                                     >
-                                                                        <Copy className="w-3.5 h-3.5" />
+                                                                        <CopyIcon className="w-3.5 h-3.5" />
                                                                         Copiar resumo
                                                                     </Button>
                                                                 </div>
@@ -496,7 +495,7 @@ export function AdminRefundDetailView({ detail, onBack }: AdminRefundDetailViewP
                                                                                     className="text-brand-inactive-text hover:text-brand-dark dark:hover:text-white transition-colors"
                                                                                     title="Copiar ID do estorno"
                                                                                 >
-                                                                                    <Copy className="w-3.5 h-3.5" />
+                                                                                    <CopyIcon className="w-3.5 h-3.5" />
                                                                                 </button>
                                                                             )}
                                                                         </div>
@@ -515,7 +514,7 @@ export function AdminRefundDetailView({ detail, onBack }: AdminRefundDetailViewP
                                                                                     className="text-brand-inactive-text hover:text-brand-dark dark:hover:text-white transition-colors"
                                                                                     title="Copiar ID do pagamento"
                                                                                 >
-                                                                                    <Copy className="w-3.5 h-3.5" />
+                                                                                    <CopyIcon className="w-3.5 h-3.5" />
                                                                                 </button>
                                                                             )}
                                                                         </div>

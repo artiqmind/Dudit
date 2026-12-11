@@ -1,13 +1,14 @@
 "use client"
 
-import React from "react"
-import { Shield, Clock, TrendingUp } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     WrenchIcon,
     FileTextIcon,
     ServiceIcon,
     MoneyIcon,
+    ShieldIcon,
+    ClockIcon,
+    TrendingUpIcon
 } from "@/lib/icons"
 
 const softwareSchema = {
@@ -208,19 +209,19 @@ export default function OficinasETecnicosSegmentPage() {
                 title: "Menos papel, mais serviço fechado",
                 items: [
                     {
-                        icon: <Shield className="w-5 h-5 text-white" />,
+                        icon: <ShieldIcon className="w-5 h-5 text-white" />,
                         title: "Peças sob controle",
                         description:
                             "Saiba o que está no estoque e o que está acabando antes de o cliente chegar com o carro na oficina.",
                     },
                     {
-                        icon: <Clock className="w-5 h-5 text-white" />,
+                        icon: <ClockIcon className="w-5 h-5 text-white" />,
                         title: "Sem ida e volta",
                         description:
                             "O orçamento chega pelo WhatsApp e volta aprovado. Sem ligação perdida e sem esperar o cliente voltar na oficina.",
                     },
                     {
-                        icon: <TrendingUp className="w-5 h-5 text-white" />,
+                        icon: <TrendingUpIcon className="w-5 h-5 text-white" />,
                         title: "Faturamento no controle",
                         description:
                             "Veja o que entrou, o que saiu e quanto sobrou no fim do mês, sem depender de caderno ou planilha.",

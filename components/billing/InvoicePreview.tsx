@@ -29,6 +29,8 @@ interface InvoicePreviewProps {
     data: InvoiceData
     invoiceId?: string
     printMode?: boolean
+    /** Título do documento. Default: "Fatura". */
+    title?: string
 }
 
 function isInvoicePaid(data: InvoiceData): boolean {
@@ -67,7 +69,7 @@ function formatPeriod(start: string | null, end: string | null): string {
     return parts.length > 0 ? parts.join(" → ") : "-"
 }
 
-const InvoicePreview = ({ data, invoiceId, printMode = false }: InvoicePreviewProps) => {
+const InvoicePreview = ({ data, invoiceId, printMode = false, title = "Fatura" }: InvoicePreviewProps) => {
     const primary = data.primaryColor ?? DEFAULT_PRIMARY
     const secondary = data.secondaryColor ?? DEFAULT_SECONDARY
     const shortId = shortInvoiceId(invoiceId)
@@ -151,8 +153,8 @@ const InvoicePreview = ({ data, invoiceId, printMode = false }: InvoicePreviewPr
                         partnerAvatar={DUDIT_ISSUER.logoUrl}
                         primaryColor={primary}
                         secondaryColor={secondary}
-                        title="Fatura"
-                        subtitle={shortId ? `Fatura #${shortId}` : `Fatura #${data.invoice_number}`}
+                        title={title}
+                        subtitle={shortId ? `${title} #${shortId}` : `${title} #${data.invoice_number}`}
                     />
 
                     <div className={`flex-1 flex flex-col ${page.type !== "first" ? "pt-8" : ""}`}>

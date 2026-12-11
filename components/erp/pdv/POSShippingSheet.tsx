@@ -508,44 +508,52 @@ export default function POSShippingSheet({
                                         )}
                                     </div>
                                 )}
-                                {!carrierLoading && !carrierError && carrierOptions.map((opt) => {
-                                    const isSelected = !isCustomShipping && (effectiveCarrierOption?.serviceId === opt.serviceId)
-                                    return (
-                                        <ListItem
-                                            key={opt.serviceId}
-                                            onClick={() => setSelectedCarrierServiceId(opt.serviceId)}
-                                            className="px-4 py-3"
-                                            left={(
-                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
-                                                    <img
-                                                        src={getCarrierBrandIcon(opt.companyName, opt.serviceName)}
-                                                        alt={opt.companyName || "Transportadora"}
-                                                        className="h-7 w-7 object-contain"
-                                                    />
-                                                </div>
-                                            )}
-                                            title={[opt.companyName, opt.serviceName].filter(Boolean).join(" - ")}
-                                            description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
-                                            right={(
-                                                <div className="flex items-center gap-3">
-                                                    {opt.isFreeShipping || Number(opt.price) === 0 ? (
-                                                        <FreePriceStack originalPrice={opt.originalPrice} />
-                                                    ) : (
-                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                            {formatCurrency(opt.price)}
-                                                        </span>
+                                {!carrierLoading && !carrierError && (
+                                    <div>
+                                        {carrierOptions.map((opt, index) => {
+                                            const isSelected = !isCustomShipping && (effectiveCarrierOption?.serviceId === opt.serviceId)
+                                            return (
+                                                <ListItem
+                                                    key={opt.serviceId}
+                                                    onClick={() => setSelectedCarrierServiceId(opt.serviceId)}
+                                                    className={`!bg-transparent !shadow-none !px-0 py-3 rounded-none hover:!bg-transparent ${
+                                                        index === 0
+                                                            ? "!border-0"
+                                                            : "!border-x-0 !border-b-0 !border-t !border-brand-border dark:!border-dark-border"
+                                                    }`}
+                                                    left={(
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                                                            <img
+                                                                src={getCarrierBrandIcon(opt.companyName, opt.serviceName)}
+                                                                alt={opt.companyName || "Transportadora"}
+                                                                className="h-7 w-7 object-contain"
+                                                            />
+                                                        </div>
                                                     )}
-                                                    <RadioButton
-                                                        name="carrierFreightOption"
-                                                        value={String(opt.serviceId)}
-                                                        checked={isSelected}
-                                                        onChange={() => setSelectedCarrierServiceId(opt.serviceId)}
-                                                    />
-                                                </div>
-                                            )}
-                                        />
-                                    )
-                                })}
+                                                    title={[opt.companyName, opt.serviceName].filter(Boolean).join(" - ")}
+                                                    description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
+                                                    right={(
+                                                        <div className="flex items-center gap-3">
+                                                            {opt.isFreeShipping || Number(opt.price) === 0 ? (
+                                                                <FreePriceStack originalPrice={opt.originalPrice} />
+                                                            ) : (
+                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                    {formatCurrency(opt.price)}
+                                                                </span>
+                                                            )}
+                                                            <RadioButton
+                                                                name="carrierFreightOption"
+                                                                value={String(opt.serviceId)}
+                                                                checked={isSelected}
+                                                                onChange={() => setSelectedCarrierServiceId(opt.serviceId)}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                />
+                                            )
+                                        })}
+                                    </div>
+                                )}
                             </div>
                         )}
                         {deliveryError ? (

@@ -19,14 +19,11 @@ import {
     SearchIcon,
     ExportFileIcon,
     StoreIcon,
-    AlertTriangleIcon,
+    ShieldIcon,
+    ClockIcon,
+    CheckCircleIcon,
+    XIcon
 } from "@/lib/icons"
-import {
-    ShieldCheck,
-    Clock,
-    CheckCircle2,
-    XCircle,
-} from "lucide-react"
 import Link from "next/link"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
@@ -270,21 +267,21 @@ export function AdminRefundsPage() {
                     </div>
                     <div className="p-4 bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border">
                         <span className="text-xs text-brand-orange font-medium flex items-center gap-1">
-                            <Clock size={14} />
+                            <ClockIcon size={14} />
                             <span>Pendentes</span>
                         </span>
                         <p className="text-2xl font-bold text-brand-orange mt-1">{stats.pending}</p>
                     </div>
                     <div className="p-4 bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border">
                         <span className="text-xs text-brand-green font-medium flex items-center gap-1">
-                            <CheckCircle2 size={14} />
+                            <CheckCircleIcon size={14} />
                             <span>Estornados</span>
                         </span>
                         <p className="text-2xl font-bold text-brand-green mt-1">{stats.approved}</p>
                     </div>
                     <div className="p-4 bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border">
                         <span className="text-xs text-brand-red font-medium flex items-center gap-1">
-                            <XCircle size={14} />
+                            <XIcon size={14} />
                             <span>Recusados</span>
                         </span>
                         <p className="text-2xl font-bold text-brand-red mt-1">{stats.rejected}</p>
@@ -472,7 +469,7 @@ export function AdminRefundsPage() {
                                                             <td className="py-4 px-2 text-center">
                                                                 {r.is_within_7_days ? (
                                                                     <Badge variant="green" className="inline-flex items-center gap-1">
-                                                                        <ShieldCheck size={11} />
+                                                                        <ShieldIcon size={11} />
                                                                         <span>7d CDC</span>
                                                                     </Badge>
                                                                 ) : (

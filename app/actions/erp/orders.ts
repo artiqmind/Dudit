@@ -20,9 +20,14 @@ import {
   increment_usage_counter,
 } from "@/lib/services/subscription.service";
 import {
+  canonicalDeliveryStatus,
   getDeliveryStatusLabel,
   getPaymentStatusLabel,
 } from "@/lib/orders/status";
+import {
+  deriveServiceOrderDeliveryStatus,
+  isServiceOnlyOrderItems,
+} from "@/lib/orders/service-appointment-sync";
 import { resolveEffectiveDeliveryStatus } from "@/lib/delivery/status-resolver";
 import { isCarrierOrder } from "@/lib/orders/carrier-status";
 import {
@@ -3376,6 +3381,24 @@ export async function getOrderDetailsAction(
   if (data) {
     if (!opts?.adminBypass && data.store_id) {
       await requireStorePermission(data.store_id, partnerId, "orders", "view");
+    }
+    if (
+      String(data.situation || "").toLowerCase() !== "cancelled" &&
+      isServiceOnlyOrderItems(data.order_items)
+    ) {
+      const derivedStatus = deriveServiceOrderDeliveryStatus(data.appointments);
+      if (
+        derivedStatus &&
+        (canonicalDeliveryStatus(data.delivery_status) !== derivedStatus ||
+          !data.delivery_status)
+      ) {
+        data.delivery_status = derivedStatus;
+        await supabase
+          .from("orders")
+          .update({ delivery_status: derivedStatus })
+          .eq("id", data.id)
+          .eq("partner_id", partnerId);
+      }
     }
     // P3: resolve cliente e vendedor em paralelo (consultas independentes entre si)
     // em vez de sequencialmente, reduzindo round-trips na abertura do detalhe.

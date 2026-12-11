@@ -965,7 +965,8 @@ export async function scheduleSubscriptionServiceAction(input: {
         order_source: "Assinatura",
         delivery_type: "pickup",
         situation: "paid",
-        delivery_status: "delivered",
+        // Crédito consumido, serviço ainda pendente: não nasce concluído.
+        delivery_status: "not_sent",
         total_amount: 0,
         paid_amount: 0,
         discount_value: 0,

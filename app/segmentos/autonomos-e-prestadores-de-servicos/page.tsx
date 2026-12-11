@@ -1,12 +1,13 @@
 "use client"
 
-import React from "react"
-import { FileCheck2, CalendarDays, Globe2, Send } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     BriefcaseIcon,
     FileTextIcon,
     CalendarIcon,
+    GlobeIcon,
+    SendIcon,
+    FileCheckIcon,
     UserIcon,
 } from "@/lib/icons"
 
@@ -125,7 +126,7 @@ export default function AutonomosEPrestadoresSegmentPage() {
                                 <strong className="text-base text-brand-dark dark:text-dark-heading font-extrabold">R$ 1.850,00</strong>
                             </div>
                             <span className="text-[10px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-medium flex items-center gap-1">
-                                <Send className="w-3 h-3" /> Enviado
+                                <SendIcon className="w-3 h-3" /> Enviado
                             </span>
                         </div>
                     </div>
@@ -227,19 +228,19 @@ export default function AutonomosEPrestadoresSegmentPage() {
                 title: "Menos proposta perdida, mais serviço fechado",
                 items: [
                     {
-                        icon: <FileCheck2 className="w-5 h-5 text-white" />,
+                        icon: <FileCheckIcon className="w-5 h-5 text-white" />,
                         title: "Orçamento acompanhado",
                         description:
                             "Veja se o cliente abriu, aprovou ou recusou a proposta. Nada fica perdido na conversa do WhatsApp.",
                     },
                     {
-                        icon: <CalendarDays className="w-5 h-5 text-white" />,
+                        icon: <CalendarIcon className="w-5 h-5 text-white" />,
                         title: "Cliente que volta",
                         description:
                             "O histórico de atendimentos fica salvo e as Sugestões & Oportunidades mostram clientes que não voltam há um tempo.",
                     },
                     {
-                        icon: <Globe2 className="w-5 h-5 text-white" />,
+                        icon: <GlobeIcon className="w-5 h-5 text-white" />,
                         title: "Alcance local e nacional",
                         description:
                             "Atenda na sua cidade ou ofereça serviços para clientes de todo o Brasil pela sua vitrine online.",

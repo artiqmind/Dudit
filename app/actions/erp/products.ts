@@ -3084,7 +3084,7 @@ export async function batchUpdateProductsAction(updates: Array<{ id: string;[key
         await requirePermission(partnerId, "products", "edit", user)
         await requireBatchProductStorePermission(products, partnerId, "products", "edit")
 
-        const allowedFields = new Set(["price", "stock_quantity", "status", "is_active", "isActive", "images", "show_in_marketplace"])
+        const allowedFields = new Set(["price", "stock_quantity", "status", "is_active", "isActive", "images", "show_in_marketplace", "fulfillment_modes"])
         const normalizedUpdates: Array<{ id: string; data: Record<string, unknown> }> = []
         for (const update of updates) {
             if (!update || typeof update !== "object" || !sanitized.includes(update.id)) {
@@ -3123,6 +3123,17 @@ export async function batchUpdateProductsAction(updates: Array<{ id: string;[key
                     return { error: "Imagens inválidas" }
                 }
                 updateData.images = update.images
+            }
+            if (update.fulfillment_modes !== undefined) {
+                const validModes = new Set(["delivery", "pickup", "shipping"])
+                if (!Array.isArray(update.fulfillment_modes) || update.fulfillment_modes.length === 0) {
+                    return { error: "Selecione pelo menos uma forma de envio" }
+                }
+                const cleanedModes = Array.from(new Set(update.fulfillment_modes.filter((m: unknown): m is string => typeof m === "string" && validModes.has(m))))
+                if (cleanedModes.length === 0) {
+                    return { error: "Formas de envio inválidas" }
+                }
+                updateData.fulfillment_modes = cleanedModes
             }
             normalizedUpdates.push({ id: update.id, data: updateData })
         }

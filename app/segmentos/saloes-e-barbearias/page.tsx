@@ -1,7 +1,5 @@
 "use client"
 
-import React from "react"
-import { Users, Sparkles, CalendarDays } from "lucide-react"
 import SegmentLanding from "@/components/segmentos/SegmentLanding"
 import {
     CalendarIcon,
@@ -9,6 +7,7 @@ import {
     ShoppingBagIcon,
     SparklesIcon,
     MoneyIcon,
+    Users,
 } from "@/lib/icons"
 
 const softwareSchema = {
@@ -209,13 +208,13 @@ export default function SaloesEBarbeariasSegmentPage() {
                 title: "Agenda cheia, cabeça leve",
                 items: [
                     {
-                        icon: <CalendarDays className="w-5 h-5 text-white" />,
+                        icon: <CalendarIcon className="w-5 h-5 text-white" />,
                         title: "Menos faltas",
                         description:
                             "Lembretes automáticos no WhatsApp avisam o cliente antes do horário marcado.",
                     },
                     {
-                        icon: <Sparkles className="w-5 h-5 text-white" />,
+                        icon: <SparklesIcon className="w-5 h-5 text-white" />,
                         title: "Cliente que volta",
                         description:
                             "O histórico de atendimentos fica salvo para você chamar quem não aparece há um tempo.",
