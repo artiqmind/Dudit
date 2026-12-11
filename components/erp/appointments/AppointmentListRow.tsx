@@ -11,9 +11,9 @@ import {
     PartiallyPaidIcon,
     PlayIcon,
     BlockedIcon,
-    EyeOffIcon
+    EyeOffIcon,
+    AlertTriangleIcon
 } from "@/lib/icons";
-import { AlertTriangle } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils/formatters";
 import { Appointment } from "./types";
 import { getEndTime, checkAppointmentCollision, isMultiDay, formatDuration } from "./utils";
@@ -131,7 +131,7 @@ export const AppointmentListRow = React.memo(
                                         <Tooltip text="Conflito de horário detectado">
                                             <Badge
                                                 variant="red"
-                                                icon={<AlertTriangle size={12} />}
+                                                icon={<AlertTriangleIcon size={12} />}
                                                 className="whitespace-nowrap scale-90 shrink-0"
                                             />
                                         </Tooltip>
@@ -140,7 +140,7 @@ export const AppointmentListRow = React.memo(
                                         <Tooltip text="Fora do horário de expediente">
                                             <Badge
                                                 variant="orange"
-                                                icon={<AlertTriangle size={12} />}
+                                                icon={<AlertTriangleIcon size={12} />}
                                                 className="whitespace-nowrap scale-90 shrink-0"
                                             />
                                         </Tooltip>

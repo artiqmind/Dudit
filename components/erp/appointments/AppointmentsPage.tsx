@@ -7,14 +7,16 @@ import {
     Settings2Icon,
     UploadIcon,
     StarIcon,
+    CalendarOffIcon,
+    ReloadIcon,
+    ArrowUpIcon,
 } from '@/lib/icons';
 import { useErpExport } from '@/hooks/use-erp-export';
 import { usePermissions } from '@/lib/permission-context';
 import { useStore } from "@/lib/store-context";
 import ExportColumnSelectionModal from '@/components/erp/export/ExportColumnSelectionModal';
 import { Button, Checkbox, IconPlaceholder, Pagination, Dropdown, DropdownItem } from '@/components/reusable';
-import { Settings, CalendarOff, RefreshCw, ArrowUpDown, CalendarX } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 
 import {
     Appointment,
@@ -23,7 +25,6 @@ import {
     PopoverState,
     StaffMember
 } from './types';
-
 
 import {
     formatDateStr,
@@ -57,7 +58,6 @@ import { hasMinimumPlan } from '@/lib/subscription/plan-tier';
 import { AppointmentListRow } from './AppointmentListRow';
 import { SelectionBanner } from '@/components/reusable/SelectionBanner';
 import SavingStatusModal from '@/components/reusable/SavingStatusModal';
-import { text } from 'node:stream/consumers';
 import { useNotification } from '@/hooks/use-notification';
 
 /**
@@ -929,7 +929,7 @@ const AppointmentsPage = ({
                                         fullWidth={false}
                                     >
                                         <DropdownItem onClick={() => handleOpenUnavailable()}>
-                                            <CalendarOff size={16} /> Horário indisponível
+                                            <CalendarOffIcon size={16} /> Horário indisponível
                                         </DropdownItem>
                                         <DropdownItem onClick={() => {
                                             setCurrentDate(new Date());
@@ -937,7 +937,7 @@ const AppointmentsPage = ({
                                             setCalendarView('day');
                                             setAppointmentFilters({ teamIds: [] });
                                         }}>
-                                            <RefreshCw size={16} /> Redefinir visualização
+                                            <ReloadIcon size={16} /> Redefinir visualização
                                         </DropdownItem>
                                         <DropdownItem onClick={handleExport} >
                                             <ExportFileIcon size={16} /> {isExporting ? "Exportando..." : "Exportar"}

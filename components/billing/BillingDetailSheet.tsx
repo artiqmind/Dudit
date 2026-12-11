@@ -3,8 +3,7 @@
 import { useState } from "react"
 import { DefaultModal, Badge, Button, ThreeDotsLoader, FormSection, ListItem } from "@/components/reusable"
 import { formatCurrency, formatDate } from "@/lib/utils"
-import { XIcon, PrinterIcon, FileIcon } from "@/lib/icons"
-import { RotateCcw } from "lucide-react"
+import { XIcon, PrinterIcon, FileIcon, ReloadIcon } from "@/lib/icons"
 import { resolvePaymentMethodDetails } from "@/lib/billing/payment-method-helper"
 import type { PurchaseWithRelations, BillingInvoice } from "@/lib/billing/types"
 import { BillingRefundModal } from "./BillingRefundModal"
@@ -104,7 +103,7 @@ export function BillingDetailSheet({ isOpen, onClose, purchase, onInvoice, onCan
                         {purchase.status === "completed" && Number(purchase.total_amount || purchase.amount || 0) > 0 && (
                             <Button
                                 variant="outline"
-                                leftIcon={<RotateCcw className="w-4 h-4 text-brand-orange" />}
+                                leftIcon={<ReloadIcon className="w-4 h-4 text-brand-orange" />}
                                 onClick={() => setRefundModalOpen(true)}
                             >
                                 Solicitar Reembolso

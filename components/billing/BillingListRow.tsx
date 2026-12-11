@@ -5,7 +5,7 @@ import { motion } from "framer-motion"
 import { Badge, DropdownItem } from "@/components/reusable"
 import { ActionsDropdown } from "@/components/reusable/Accordion"
 import { formatCurrency, formatDate } from "@/lib/utils"
-import { Crown, Tag, CreditCard, ShoppingCart, Calendar, Wallet } from "lucide-react"
+import { CrownIcon, TagIcon, CreditCardIcon, ShoppingCartIcon, CalendarIcon, WalletIcon } from "@/lib/icons"
 import Image from "next/image"
 
 interface ColumnDef {
@@ -16,12 +16,12 @@ interface ColumnDef {
 }
 
 const TYPE_ICONS: Record<string, any> = {
-    subscription: Crown,
-    addon: Tag,
-    credit_pack: CreditCard,
-    order_payment: ShoppingCart,
-    marketplace_feature: Tag,
-    service: Calendar,
+    subscription: CrownIcon,
+    addon: TagIcon,
+    credit_pack: CreditCardIcon,
+    order_payment: ShoppingCartIcon,
+    marketplace_feature: TagIcon,
+    service: CalendarIcon,
 }
 
 interface BillingListRowProps {
@@ -69,7 +69,7 @@ const BillingListRow = React.memo(
     }: BillingListRowProps) => {
         const dateStr = formatDate(createdAt)
 
-        const TypeIcon = TYPE_ICONS[type] || Tag
+        const TypeIcon = TYPE_ICONS[type] || TagIcon
 
         const getAlignClass = (align?: string) => {
             if (align === "center") return "text-center"
@@ -137,7 +137,7 @@ const BillingListRow = React.memo(
                             >
                                 {onPay && (
                                     <DropdownItem onClick={onPay}>
-                                        <Wallet size={18} />
+                                        <WalletIcon size={18} />
                                         Pagar
                                     </DropdownItem>
                                 )}

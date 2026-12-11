@@ -1,8 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
-import { XIcon, SearchIcon, CheckCircleIcon, ClockIcon, UserIcon } from "@/lib/icons"
-import { AlertTriangle, CalendarCheck, CalendarSync, RotateCcw } from "lucide-react"
+import { XIcon, SearchIcon, CheckCircleIcon, CalendarCheckIcon } from "@/lib/icons"
 import {
     Button,
     IconPlaceholder,
@@ -422,7 +421,7 @@ export function AppointmentsSuggestionsSheet({
                                         className="h-8"
                                         disabled={confirmingId === item.id}
                                         onClick={(e) => handleConfirmAppointment(item.id, e)}
-                                        leftIcon={<CalendarCheck />}
+                                        leftIcon={<CalendarCheckIcon />}
                                     >
                                         {confirmingId === item.id ? (
                                             <Spinner />

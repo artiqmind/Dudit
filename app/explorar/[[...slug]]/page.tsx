@@ -339,7 +339,7 @@ export default async function ExplorarPage({
                 />
                 <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />
 
-                <main className="container mx-auto px-4 max-w-[1300px] mt-16 lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 space-y-10">
+                <main className="container mx-auto px-4 max-w-[1400px] mt-16 lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 space-y-10">
                     <div>
                         {/* Título e subtítulo: apenas desktop. Em tablet/mobile seguimos
                             o mesmo padrão da página de resultados, que oculta o cabeçalho. */}
@@ -472,8 +472,8 @@ export default async function ExplorarPage({
                 </main>
 
                 <div className="[overflow-anchor:none]">
-                <MarketplaceFooter />
-            </div>
+                    <MarketplaceFooter />
+                </div>
             </div>
         )
     }

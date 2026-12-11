@@ -5,16 +5,16 @@ import { motion } from "framer-motion"
 import { Badge, DropdownItem } from "@/components/reusable"
 import { ActionsDropdown } from "@/components/reusable/Accordion"
 import { formatCurrency, formatDate } from "@/lib/utils"
-import { Crown, Tag, CreditCard, ShoppingCart, Calendar, Wallet } from "lucide-react"
+import { CrownIcon, TagIcon, CreditCardIcon, ShoppingCartIcon, CalendarIcon, WalletIcon } from "@/lib/icons"
 import Image from "next/image"
 
 const TYPE_ICONS: Record<string, any> = {
-    subscription: Crown,
-    addon: Tag,
-    credit_pack: CreditCard,
-    order_payment: ShoppingCart,
-    marketplace_feature: Tag,
-    service: Calendar,
+    subscription: CrownIcon,
+    addon: TagIcon,
+    credit_pack: CreditCardIcon,
+    order_payment: ShoppingCartIcon,
+    marketplace_feature: TagIcon,
+    service: CalendarIcon,
 }
 
 interface BillingGridCardProps {
@@ -59,7 +59,7 @@ const BillingGridCard = React.memo(
         onInvoice,
         onPay,
     }: BillingGridCardProps) => {
-        const TypeIcon = TYPE_ICONS[type] || Tag
+        const TypeIcon = TYPE_ICONS[type] || TagIcon
         const dateStr = formatDate(createdAt)
 
         return (
@@ -97,30 +97,30 @@ const BillingGridCard = React.memo(
                     </div>
                 </div>
 
-                    <div className="mt-auto pt-3 border-t border-brand-border dark:border-dark-border flex flex-col gap-2">
-                        <div className="flex items-center justify-between">
-                            <div className="flex flex-col gap-0.5 items-end">
-                                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Data</span>
-                                <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">{dateStr}</span>
-                            </div>
+                <div className="mt-auto pt-3 border-t border-brand-border dark:border-dark-border flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                        <div className="flex flex-col gap-0.5 items-end">
+                            <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Data</span>
+                            <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">{dateStr}</span>
                         </div>
+                    </div>
 
-                        {(paymentMethodLabel || paymentMethodIcon) && (
-                            <div className="flex items-center gap-2 pt-1">
-                                {paymentMethodIcon && (
-                                    <Image
-                                        src={paymentMethodIcon}
-                                        alt=""
-                                        width={20}
-                                        height={20}
-                                        className="w-5 h-5 object-contain"
-                                    />
-                                )}
-                                <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
-                                    {paymentMethodLabel || "Não informado"}
-                                </span>
-                            </div>
-                        )}
+                    {(paymentMethodLabel || paymentMethodIcon) && (
+                        <div className="flex items-center gap-2 pt-1">
+                            {paymentMethodIcon && (
+                                <Image
+                                    src={paymentMethodIcon}
+                                    alt=""
+                                    width={20}
+                                    height={20}
+                                    className="w-5 h-5 object-contain"
+                                />
+                            )}
+                            <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
+                                {paymentMethodLabel || "Não informado"}
+                            </span>
+                        </div>
+                    )}
 
                     <div className="flex items-end justify-between mt-1">
                         <div />
@@ -133,7 +133,7 @@ const BillingGridCard = React.memo(
                             >
                                 {onPay && (
                                     <DropdownItem onClick={onPay}>
-                                        <Wallet size={18} />
+                                        <WalletIcon size={18} />
                                         Pagar
                                     </DropdownItem>
                                 )}

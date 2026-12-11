@@ -2,12 +2,11 @@
 
 import React, { useState, useRef, useEffect } from "react"
 import { supabaseBrowser as supabase } from "@/lib/supabase/browser-client"
-import { Upload, Briefcase, Tag, ChevronRight, Store } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/hooks/use-notification"
 import { cn, generateNameFromEmail, getEmailProvider } from "@/lib/utils"
-import { MailIcon } from "@/lib/icons"
+import { MailIcon, UploadIcon, BriefcaseIcon, TagIcon, ChevronRightIcon, StoreIcon } from "@/lib/icons"
 import { motion, AnimatePresence } from "framer-motion"
 import Input from "@/components/reusable/Input"
 import NumberInputWithCheckbox from "@/components/ui/number-input-with-checkbox"
@@ -72,19 +71,19 @@ const MODE_OPTIONS: Array<{
 }> = [
         {
             value: "desapego",
-            icon: Tag,
+            icon: TagIcon,
             title: "Anúncio Rápido / Desapego",
             description: "Venda itens ou serviços de forma rápida e sem burocracia",
         },
         {
             value: "quick",
-            icon: Store,
+            icon: StoreIcon,
             title: "Vitrine Online",
             description: "Crie uma vitrine com sua marca para divulgar e vender seus produtos",
         },
         {
             value: "erp",
-            icon: Briefcase,
+            icon: BriefcaseIcon,
             title: "Gerenciar meu negócio",
             description: "Controle completo do seu negócio, financeiro, equipe e relatórios",
         },
@@ -768,7 +767,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                             <div className="space-y-5">
                                 <div className="flex items-center gap-4 dark:bg-dark-background/50">
                                     <div onClick={() => fileInputRef.current?.click()} className="w-16 h-16 rounded-full bg-brand-gray dark:bg-dark-border shrink-0 flex items-center justify-center border border-brand-border dark:border-dark-border cursor-pointer">
-                                        {imagePreview ? <img src={imagePreview} alt="Logo" className="object-cover w-full h-full rounded-full" /> : <Upload className="text-brand-inactive-text w-5 h-5" />}
+                                        {imagePreview ? <img src={imagePreview} alt="Logo" className="object-cover w-full h-full rounded-full" /> : <UploadIcon className="text-brand-inactive-text w-5 h-5" />}
                                     </div>
                                     <div className="flex-1">
                                         <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading">Logo ou Imagem de Perfil (Opcional)</p>
@@ -794,7 +793,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="w-10 h-10 rounded-xl bg-green-50 dark:bg-brand-green/10 flex items-center justify-center text-brand-green shrink-0">
-                                            <Tag className="w-5 h-5" />
+                                            <TagIcon className="w-5 h-5" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading truncate">
@@ -805,7 +804,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                                             </p>
                                         </div>
                                     </div>
-                                    <ChevronRight className="w-5 h-5 text-brand-inactive-text shrink-0" />
+                                    <ChevronRightIcon className="w-5 h-5 text-brand-inactive-text shrink-0" />
                                 </button>
                             </div>
                         )}

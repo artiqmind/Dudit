@@ -7,7 +7,6 @@ import {
     Input,
     Pagination,
     IconPlaceholder,
-    ActionsDropdown,
     DefaultModal,
     FormTextarea,
     ThreeDotsLoader,
@@ -17,15 +16,12 @@ import FilterChip from "@/components/reusable/FilterChip"
 import { toast } from "@/hooks/use-notification"
 import {
     VideoIcon,
-    EditIcon,
-    EyeIcon,
     StoreIcon,
-    SearchIcon,
+    PlayIcon,
     ListIcon,
     GridIcon,
     FilterIcon,
 } from "@/lib/icons"
-import { Play } from "lucide-react"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatDate } from "@/lib/utils"
 import { useAdminActionModal } from "@/components/admin/AdminActionModal"
@@ -35,7 +31,6 @@ import {
     type AdminVideoStats,
 } from "@/app/actions/admin/community-videos"
 import { useEntityPage } from "@/hooks/use-entity-page"
-import { useDebouncedSearch } from "@/hooks/use-debounced-search"
 import {
     EMPTY_DATE_PERIOD,
     isDatePeriodFilterActive,
@@ -245,11 +240,10 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                                     setActiveTab(tab.id)
                                     setPage(1)
                                 }}
-                                className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
-                                    isActive
-                                        ? "bg-brand-dark dark:bg-white text-white dark:text-brand-dark shadow-sm"
-                                        : "bg-white dark:bg-dark-surface text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-white border border-brand-border dark:border-dark-border"
-                                }`}
+                                className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${isActive
+                                    ? "bg-brand-dark dark:bg-white text-white dark:text-brand-dark shadow-sm"
+                                    : "bg-white dark:bg-dark-surface text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-white border border-brand-border dark:border-dark-border"
+                                    }`}
                             >
                                 <span>{tab.label}</span>
                             </button>
@@ -293,22 +287,20 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                     <div className="flex items-center border border-brand-border dark:border-dark-border rounded-xl bg-white dark:bg-dark-surface p-0.5 ml-auto">
                         <button
                             onClick={() => setViewMode("list")}
-                            className={`p-2 rounded-lg transition-colors ${
-                                viewMode === "list"
-                                    ? "bg-brand-green-light dark:bg-dark-border text-brand-dark dark:text-white"
-                                    : "text-brand-inactive-text hover:text-brand-dark"
-                            }`}
+                            className={`p-2 rounded-lg transition-colors ${viewMode === "list"
+                                ? "bg-brand-green-light dark:bg-dark-border text-brand-dark dark:text-white"
+                                : "text-brand-inactive-text hover:text-brand-dark"
+                                }`}
                             title="Visualização em Lista"
                         >
                             <ListIcon className="w-4 h-4" />
                         </button>
                         <button
                             onClick={() => setViewMode("grid")}
-                            className={`p-2 rounded-lg transition-colors ${
-                                viewMode === "grid"
-                                    ? "bg-brand-green-light dark:bg-dark-border text-brand-dark dark:text-white"
-                                    : "text-brand-inactive-text hover:text-brand-dark"
-                            }`}
+                            className={`p-2 rounded-lg transition-colors ${viewMode === "grid"
+                                ? "bg-brand-green-light dark:bg-dark-border text-brand-dark dark:text-white"
+                                : "text-brand-inactive-text hover:text-brand-dark"
+                                }`}
                             title="Visualização em Grade"
                         >
                             <GridIcon className="w-4 h-4" />
@@ -400,7 +392,7 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                                                             <VideoIcon size={20} className="text-neutral-500" />
                                                         )}
                                                         <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                                            <Play size={16} className="text-white fill-current" />
+                                                            <PlayIcon size={16} className="text-white fill-current" />
                                                         </div>
                                                     </div>
                                                     <div>
@@ -443,7 +435,7 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                                                         className="text-xs h-8 px-2"
                                                         title="Assistir Vídeo"
                                                     >
-                                                        <Play size={14} />
+                                                        <PlayIcon size={14} />
                                                     </Button>
                                                     <Button
                                                         size="sm"
@@ -502,7 +494,7 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                                         )}
                                         <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
                                             <div className="w-10 h-10 rounded-full bg-white/90 text-brand-dark flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                                                <Play size={18} className="fill-current ml-0.5" />
+                                                <PlayIcon size={18} className="fill-current ml-0.5" />
                                             </div>
                                         </div>
                                         <div className="absolute top-3 right-3">

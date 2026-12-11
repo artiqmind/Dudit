@@ -16,8 +16,9 @@ import {
     ExportFileIcon,
     UploadIcon,
     StarIcon,
+    CalendarOffIcon,
+    ReloadIcon
 } from "@/lib/icons";
-import { CalendarOff, RefreshCw } from "lucide-react";
 
 interface AppointmentsFilters {
     teamIds: string[];
@@ -321,13 +322,13 @@ const AppointmentsPageControls: React.FC<AppointmentsPageControlsProps> = ({
                                     onClick={onOpenUnavailable}
                                     className="flex items-center gap-2 w-full text-left px-3 py-2 text-sm font-semibold text-gray-750 hover:bg-gray-50 dark:text-dark-body dark:hover:bg-zinc-800 rounded-md"
                                 >
-                                    <CalendarOff size={16} /> Horário indisponível
+                                    <CalendarOffIcon size={16} /> Horário indisponível
                                 </button>
                                 <button
                                     onClick={onResetView}
                                     className="flex items-center gap-2 w-full text-left px-3 py-2 text-sm font-semibold text-gray-750 hover:bg-gray-50 dark:text-dark-body dark:hover:bg-zinc-800 rounded-md"
                                 >
-                                    <RefreshCw size={16} /> Redefinir visualização
+                                    <ReloadIcon size={16} /> Redefinir visualização
                                 </button>
                                 <button
                                     onClick={onExport}

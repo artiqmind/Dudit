@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useState, useEffect } from "react"
 import { useTheme } from "next-themes"
-import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, CreditCardIcon, HelpCircleIcon, AlertTriangleIcon, ChevronsUpDown, ChevronRightIcon, CashierIcon } from "@/lib/icons"
+import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, CreditCardIcon, HelpCircleIcon, MessageCircleIcon, ChevronsUpDown, ChevronRightIcon, CashierIcon } from "@/lib/icons"
 import { Button } from "@/components/reusable"
 import Dropdown from "../reusable/Dropdown"
 import { supabaseBrowser as supabase } from "@/lib/supabase/browser-client"
@@ -23,7 +23,6 @@ import { Switch } from "../reusable/Switch"
 import { GeneralFeedbackModal } from "@/components/feedback/GeneralFeedbackModal"
 import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
-import { MessageSquare } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
 
@@ -368,7 +367,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                                         { label: "Meu Perfil", href: "/perfil", icon: <UserIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Minha Assinatura", href: "/erp/configuracoes?tab=assinatura", icon: <CreditCardIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Central de Ajuda", href: "/ajuda", icon: <HelpCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
-                                        { label: "Enviar Feedback", onClick: () => setIsFeedbackOpen(true), icon: <MessageSquare className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                        { label: "Enviar Feedback", onClick: () => setIsFeedbackOpen(true), icon: <MessageCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Sair da sessão", className: "brand-red", onClick: handleSignOut, icon: <LogoutIcon className="w-4 h-4 text-brand-red dark:text-brand-red" /> }
                                     ] as any[]).map((item, idx) => {
                                         const ItemWrapper: any = item.href ? Link : "div";
@@ -400,67 +399,67 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
             </div>
             {isProfileOpen && (
                 <BottomSheet isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)}>
-                <div className="pt-3 px-3 py-3">
-                    <div className="flex items-center space-x-3 pb-4 border-b border-brand-border dark:border-dark-border">
-                        <UserProfileImage
-                            fullName={userName}
-                            imageUrl={imageUrl}
-                            className="w-10 h-10 border border-brand-border dark:border-dark-border"
-                        />
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                                <p className="font-semibold text-sm text-brand-dark dark:text-dark-heading truncate">
-                                    {userName}
-                                </p>
+                    <div className="pt-3 px-3 py-3">
+                        <div className="flex items-center space-x-3 pb-4 border-b border-brand-border dark:border-dark-border">
+                            <UserProfileImage
+                                fullName={userName}
+                                imageUrl={imageUrl}
+                                className="w-10 h-10 border border-brand-border dark:border-dark-border"
+                            />
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <p className="font-semibold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                        {userName}
+                                    </p>
+                                </div>
+                                <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate mt-0.5">{userEmail}</p>
                             </div>
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate mt-0.5">{userEmail}</p>
+                            <div className="shrink-0" onClick={() => setIsProfileOpen(false)}>
+                                <NotificationBell variant="erp" controller={notifications} showSheet={false} />
+                            </div>
                         </div>
-                        <div className="shrink-0" onClick={() => setIsProfileOpen(false)}>
-                            <NotificationBell variant="erp" controller={notifications} showSheet={false} />
+
+                        <div className="border-b border-brand-border dark:border-dark-border">
+                            <div className="px-1 py-2.5 flex items-center justify-between">
+                                <span className="flex items-center gap-3">
+                                    <MoonIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
+                                    <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body">Modo escuro</span>
+                                </span>
+                                <Switch checked={mounted && theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
+                            </div>
+                        </div>
+
+                        <div className="pt-2">
+                            {([
+                                { label: "Meu Perfil", href: "/perfil", icon: <UserIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                { label: "Minha Assinatura", href: "/erp/configuracoes?tab=assinatura", icon: <CreditCardIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                { label: "Central de Ajuda", href: "/ajuda", icon: <HelpCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                { label: "Enviar Feedback", onClick: () => { setIsProfileOpen(false); setIsFeedbackOpen(true); }, icon: <MessageCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                { label: "Sair da sessão", className: "brand-red", onClick: handleSignOut, icon: <LogoutIcon className="w-4 h-4 text-brand-red dark:text-brand-red" /> }
+                            ] as any[]).map((item, idx) => {
+                                const ItemWrapper: any = item.href ? Link : "div";
+                                const wrapProps = item.href
+                                    ? { href: item.href, prefetch: false }
+                                    : { onClick: item.onClick };
+
+                                return (
+                                    <ItemWrapper
+                                        key={idx}
+                                        {...wrapProps}
+                                        className="px-1 py-2.5 hover:bg-brand-gray dark:hover:bg-dark-border/30 cursor-pointer transition-colors block w-full text-left"
+                                        onClick={() => {
+                                            if (wrapProps.onClick) wrapProps.onClick();
+                                        }}
+                                    >
+                                        <span className="flex items-center gap-3">
+                                            {item.icon}
+                                            <span className={`text-[14px] font-normal ${item.className ? `text-${item.className}` : "text-brand-inactive-text dark:text-dark-body"}`}>{item.label}</span>
+                                        </span>
+                                    </ItemWrapper>
+                                )
+                            })}
                         </div>
                     </div>
-
-                    <div className="border-b border-brand-border dark:border-dark-border">
-                        <div className="px-1 py-2.5 flex items-center justify-between">
-                            <span className="flex items-center gap-3">
-                                <MoonIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
-                                <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body">Modo escuro</span>
-                            </span>
-                            <Switch checked={mounted && theme === "dark"} onCheckedChange={() => handleThemeButtonClick(theme === "dark" ? "light" : "dark")} />
-                        </div>
-                    </div>
-
-                    <div className="pt-2">
-                        {([
-                            { label: "Meu Perfil", href: "/perfil", icon: <UserIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
-                            { label: "Minha Assinatura", href: "/erp/configuracoes?tab=assinatura", icon: <CreditCardIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
-                            { label: "Central de Ajuda", href: "/ajuda", icon: <HelpCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
-                            { label: "Enviar Feedback", onClick: () => { setIsProfileOpen(false); setIsFeedbackOpen(true); }, icon: <MessageSquare className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
-                            { label: "Sair da sessão", className: "brand-red", onClick: handleSignOut, icon: <LogoutIcon className="w-4 h-4 text-brand-red dark:text-brand-red" /> }
-                        ] as any[]).map((item, idx) => {
-                            const ItemWrapper: any = item.href ? Link : "div";
-                            const wrapProps = item.href
-                                ? { href: item.href, prefetch: false }
-                                : { onClick: item.onClick };
-
-                            return (
-                                <ItemWrapper
-                                    key={idx}
-                                    {...wrapProps}
-                                    className="px-1 py-2.5 hover:bg-brand-gray dark:hover:bg-dark-border/30 cursor-pointer transition-colors block w-full text-left"
-                                    onClick={() => {
-                                        if (wrapProps.onClick) wrapProps.onClick();
-                                    }}
-                                >
-                                    <span className="flex items-center gap-3">
-                                        {item.icon}
-                                        <span className={`text-[14px] font-normal ${item.className ? `text-${item.className}` : "text-brand-inactive-text dark:text-dark-body"}`}>{item.label}</span>
-                                    </span>
-                                </ItemWrapper>
-                            )
-                        })}
-                    </div>
-                </div>
                 </BottomSheet>
             )}
 

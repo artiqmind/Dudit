@@ -8,6 +8,7 @@ import {
     Money04Icon,
     MoneyNotFound04Icon,
     ShoppingBasket03Icon,
+    PauseIcon as PauseIcon01,
     Megaphone03Icon,
     PercentIcon as PercentIcon01,
     Store01Icon,
@@ -27,6 +28,7 @@ import {
     ManagerIcon as ManagerIcon01,
     TextFirstlineRightIcon as TextFirstlineRightIcon01,
     PackageDeliveredIcon,
+    UtensilsIcon as UtensilsIcon01,
     PackageReceiveIcon as PackageReceiveIcon01,
     PackageRemoveIcon,
     DashboardSquare01Icon,
@@ -79,6 +81,7 @@ import {
     ArrowLeft02Icon,
     ArrowLeftDoubleIcon as ArrowLeftDoubleIcon01,
     ArrowRightDoubleIcon as ArrowRightDoubleIcon01,
+    CalendarOffIcon as CalendarOffIcon01,
     FloppyDiskIcon,
     ImageUploadIcon,
     ImageDelete02Icon,
@@ -86,6 +89,7 @@ import {
     Image01Icon,
     Calculator01Icon,
     Calendar03Icon,
+    CalendarCheckIcon as CalendarCheckIcon01,
     Camera01Icon,
     Facebook02Icon,
     TelegramIcon as TelegramIcon01,
@@ -174,7 +178,8 @@ import {
     CircleUnlock01Icon,
     CustomerSupportIcon as CustomerSupportIcon01,
     News01Icon,
-    Activity01Icon
+    Activity01Icon,
+    Wallet01Icon
 } from "@hugeicons/core-free-icons"
 
 
@@ -374,6 +379,7 @@ export const BoldIcon = CreateIcon(TextBoldIcon)
 export const ItalicIcon = CreateIcon(TextItalicIcon)
 export const LinkIcon = CreateIcon(Link02Icon)
 export const DownloadIcon = CreateIcon(Download01Icon)
+export const PauseIcon = CreateIcon(PauseIcon01)
 export const EyeIcon = CreateIcon(ViewIcon)
 export const EyeOffIcon = CreateIcon(ViewOffSlashIcon)
 export const MailIcon = CreateIcon(Mail01Icon)
@@ -404,7 +410,7 @@ export const MessageCircleIcon = CreateIcon(Message01Icon)
 export const SendIcon = CreateIcon(SendIcon01)
 export const BarcodeIcon = CreateIcon(BarcodeIcon01)
 export const ShirtIcon = CreateIcon(Shirt01Icon)
-
+export const UtensilsIcon = CreateIcon(UtensilsIcon01)
 
 // ============================
 // SYSTEM / MISC
@@ -423,6 +429,7 @@ export const ClockArrowUpIcon = CreateIcon(ClockArrowUpIcon01)
 export const EstimateTimeIcon = CreateIcon(Clock04Icon)
 export const MapPinIcon = CreateIcon(Location01Icon)
 export const RouteIcon = CreateIcon(Route01Icon)
+export const CalendarCheckIcon = CreateIcon(CalendarCheckIcon01)
 
 export const QRCodeIcon = CreateIcon(QrCodeIcon01)
 
@@ -430,6 +437,7 @@ export const SparklesIcon = CreateIcon(CoreSparklesIcon)
 
 export const HeartIcon = CreateIcon(FavouriteIcon)
 export const StarIcon = CreateIcon(StarIcon1)
+export const CalendarOffIcon = CreateIcon(CalendarOffIcon01)
 
 export const WhatsappIcon = CreateIcon(WhatsappIcon01)
 export const FlagIcon = CreateIcon(Flag01Icon)
@@ -444,6 +452,7 @@ export const BankIcon = CreateIcon(BankIcon01)
 export const CashierIcon = CreateIcon(Cashier02Icon)
 export const DigitalWalletIcon = CreateIcon(BitcoinWalletIcon01)
 export const DiceIcon = CreateIcon(DiceFaces03Icon)
+export const WalletIcon = CreateIcon(Wallet01Icon)
 
 // ============================
 // BUSINESS / APP

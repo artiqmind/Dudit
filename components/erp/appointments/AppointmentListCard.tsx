@@ -2,8 +2,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Badge, Tooltip } from '@/components/reusable';
-import { MoneyIcon, BlockedIcon, EyeOffIcon, PartiallyPaidIcon, LikeIcon, ClockIcon, PlayIcon } from '@/lib/icons';
-import { AlertTriangle } from 'lucide-react';
+import { MoneyIcon, BlockedIcon, EyeOffIcon, PartiallyPaidIcon, LikeIcon, ClockIcon, PlayIcon, AlertTriangleIcon } from '@/lib/icons';
 import { Appointment } from './types';
 import { getAppointmentStyle, getEndTime, checkAppointmentCollision, isMultiDay, formatDuration } from './utils';
 
@@ -93,7 +92,7 @@ export const AppointmentListCard: React.FC<AppointmentListCardProps> = ({ appoin
                                 <Tooltip text="Conflito de horário detectado">
                                     <Badge
                                         variant="red"
-                                        icon={<AlertTriangle size={12} />}
+                                        icon={<AlertTriangleIcon size={12} />}
                                         className="whitespace-nowrap scale-75 shrink-0"
                                     />
                                 </Tooltip>
@@ -102,7 +101,7 @@ export const AppointmentListCard: React.FC<AppointmentListCardProps> = ({ appoin
                                 <Tooltip text="Agendado fora do horário de funcionamento">
                                     <Badge
                                         variant="orange"
-                                        icon={<AlertTriangle size={12} />}
+                                        icon={<AlertTriangleIcon size={12} />}
                                         className="whitespace-nowrap scale-75 shrink-0"
                                     />
                                 </Tooltip>

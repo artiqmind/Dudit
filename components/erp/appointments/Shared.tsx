@@ -3,7 +3,7 @@
 import { useState, useEffect, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { XIcon } from "@/lib/icons";
 import { Button, DatePicker, FormDropdown } from '../../reusable';
 import { HistoryTimeline } from '../shared/HistoryTimeline';
 import { SidebarContext } from '@/lib/sidebar-context';
@@ -194,7 +194,7 @@ export const NumpadModal = ({ title, total, remaining, onConfirm, onClose }: any
             >
                 <div className="flex justify-between items-start mb-6">
                     <h3 className="font-bold text-lg text-brand-dark dark:text-dark-heading pr-8 leading-tight">{title}</h3>
-                    <button onClick={onClose}><X size={20} /></button>
+                    <button onClick={onClose}><XIcon size={20} /></button>
                 </div>
 
                 <div className="text-center mb-6">
@@ -219,8 +219,7 @@ export const NumpadModal = ({ title, total, remaining, onConfirm, onClose }: any
                         </button>
                     ))}
                     <button onClick={handleBackspace} className="h-14 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:bg-gray-100">
-                        <X size={24} className="rotate-45" /> {/* Backspace icon sim */}
-                        ⌫
+                        <XIcon size={24} className="rotate-45" /> {/* Backspace icon sim */}
                     </button>
                 </div>
 

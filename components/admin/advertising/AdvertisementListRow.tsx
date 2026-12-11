@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/reusable"
 import type { AdminAdvertisementRow } from "@/app/actions/admin/advertisements"
-import { Megaphone, Pencil, Trash2, Play, Pause } from "lucide-react"
+import { MegaphoneIcon, EditIcon, TrashIcon, PlayIcon, PauseIcon } from "@/lib/icons"
 
 const STATUS_LABELS: Record<string, string> = {
     draft: "Rascunho",
@@ -78,7 +78,7 @@ export default function AdvertisementListRow({
                     className="p-2 rounded-lg border border-brand-border dark:border-dark-border hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors"
                     title="Editar"
                 >
-                    <Pencil className="w-4 h-4" />
+                    <EditIcon className="w-4 h-4" />
                 </button>
                 <button
                     type="button"
@@ -86,7 +86,7 @@ export default function AdvertisementListRow({
                     className="p-2 rounded-lg border border-brand-border dark:border-dark-border hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors"
                     title={ad.status === "active" ? "Pausar" : "Ativar"}
                 >
-                    {ad.status === "active" ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {ad.status === "active" ? <PauseIcon className="w-4 h-4" /> : <PlayIcon className="w-4 h-4" />}
                 </button>
                 <button
                     type="button"
@@ -94,7 +94,7 @@ export default function AdvertisementListRow({
                     className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
                     title="Excluir"
                 >
-                    <Trash2 className="w-4 h-4" />
+                    <TrashIcon className="w-4 h-4" />
                 </button>
             </div>
         </div>
@@ -104,7 +104,7 @@ export default function AdvertisementListRow({
 export function AdvertisementsEmptyState({ onCreate }: { onCreate: () => void }) {
     return (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Megaphone className="w-12 h-12 text-brand-inactive-text mb-4" />
+            <MegaphoneIcon className="w-12 h-12 text-brand-inactive-text mb-4" />
             <h3 className="text-lg font-semibold text-brand-dark dark:text-dark-heading mb-2">Nenhum anúncio cadastrado</h3>
             <p className="text-sm text-brand-inactive-text mb-6 max-w-md">
                 Crie campanhas patrocinadas locais para promover negócios, eventos e serviços na região dos usuários.

@@ -2,18 +2,18 @@
 
 import React, { useState, useCallback } from "react"
 import {
-  Search,
-  ShieldAlert,
-  Copy,
-  Check,
-  Eye,
-  Lock,
-  RefreshCw,
-  Building2,
-  Link2,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react"
+  SearchIcon,
+  ShieldIcon,
+  CopyIcon,
+  CheckIcon,
+  EyeIcon,
+  LockIcon,
+  ReloadIcon,
+  StoreIcon,
+  LinkIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "@/lib/icons"
 import { Badge, Button, InfoCard, Input } from "@/components/reusable"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import StepUpModal from "@/components/admin/StepUpModal"
@@ -174,7 +174,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
     <div className="p-4 md:p-6 space-y-5 max-w-[1400px] mx-auto">
       {/* Info banner */}
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+        <ShieldIcon className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
         <div className="text-xs md:text-sm text-brand-dark dark:text-dark-body space-y-1">
           <p className="font-semibold text-brand-dark dark:text-dark-heading">
             Cofre de Compliance & Antifraude (LGPD Art. 16 - Retenção de 5 anos)
@@ -191,7 +191,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
         className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-xl p-4"
       >
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-brand-inactive-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <SearchIcon className="w-4 h-4 text-brand-inactive-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
             value={search}
             onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -229,7 +229,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
             }}
             disabled={loading}
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <ReloadIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </form>
@@ -291,7 +291,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                               key={s.store_id}
                               className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-brand-gray dark:bg-dark-background text-brand-dark dark:text-dark-body"
                             >
-                              <Building2 className="w-3 h-3 opacity-60" />
+                              <StoreIcon className="w-3 h-3 opacity-60" />
                               {s.name || "Loja"}
                               {s.document_masked ? ` (${s.document_masked})` : ""}
                             </span>
@@ -361,7 +361,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                           openDetail(entry)
                         }}
                       >
-                        <Eye className="w-4 h-4 mr-1" />
+                        <EyeIcon className="w-4 h-4 mr-1" />
                         Detalhes
                       </Button>
                     </td>
@@ -385,7 +385,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
               disabled={page <= 1 || loading}
               onClick={() => fetchLogs(page - 1)}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeftIcon className="w-4 h-4" />
             </Button>
             <Button
               size="sm"
@@ -393,7 +393,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
               disabled={page >= totalPages || loading}
               onClick={() => fetchLogs(page + 1)}
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRightIcon className="w-4 h-4" />
             </Button>
           </div>
         </div>
@@ -460,7 +460,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
             {/* External Integrations Snapshot */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 font-semibold text-brand-dark dark:text-dark-heading">
-                <Link2 className="w-4 h-4" />
+                <LinkIcon className="w-4 h-4" />
                 Integrações Vinculadas (Atuais + Histórico)
               </div>
               {selected.integrations.length === 0 ? (
@@ -517,9 +517,9 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                                 title="Copiar ID"
                               >
                                 {copiedKey === copyIdKey ? (
-                                  <Check className="w-3.5 h-3.5 text-brand-green" />
+                                  <CheckIcon className="w-3.5 h-3.5 text-brand-green" />
                                 ) : (
-                                  <Copy className="w-3.5 h-3.5" />
+                                  <CopyIcon className="w-3.5 h-3.5" />
                                 )}
                               </button>
                             )}
@@ -552,7 +552,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
             {selected.stores.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center gap-2 font-semibold text-brand-dark dark:text-dark-heading">
-                  <Building2 className="w-4 h-4" />
+                  <StoreIcon className="w-4 h-4" />
                   Lojas e Documentos Fiscais
                 </div>
                 <div className="space-y-2">
@@ -585,7 +585,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
             {/* Break-glass PII Reveal Section */}
             <div className="rounded-xl border border-brand-red/30 bg-brand-red/5 p-4 space-y-3">
               <div className="flex items-center gap-2 font-semibold text-brand-dark dark:text-dark-heading">
-                <Lock className="w-4 h-4 text-brand-red" />
+                <LockIcon className="w-4 h-4 text-brand-red" />
                 Dados Pessoais Criptografados (Break-Glass)
               </div>
 
@@ -605,9 +605,9 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                         className="p-1 rounded hover:bg-brand-gray dark:hover:bg-dark-border/30"
                       >
                         {copiedKey === "pii-email" ? (
-                          <Check className="w-3.5 h-3.5 text-brand-green" />
+                          <CheckIcon className="w-3.5 h-3.5 text-brand-green" />
                         ) : (
-                          <Copy className="w-3.5 h-3.5" />
+                          <CopyIcon className="w-3.5 h-3.5" />
                         )}
                       </button>
                     )}
@@ -651,7 +651,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
                         onClick={handleStartReveal}
                         disabled={isRevealing}
                       >
-                        <Eye className="w-4 h-4 mr-1.5" />
+                        <EyeIcon className="w-4 h-4 mr-1.5" />
                         {isRevealing ? "Descriptografando..." : "Revelar Dados Sensíveis"}
                       </Button>
                     </div>

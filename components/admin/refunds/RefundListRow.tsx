@@ -3,9 +3,8 @@
 import React from "react"
 import { motion } from "framer-motion"
 import { Badge, Button } from "@/components/reusable"
-import { formatCurrency, formatDate } from "@/lib/utils"
+import { formatCurrency } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
-import { ShieldCheck } from "lucide-react"
 import { StoreIcon } from "@/lib/icons"
 
 interface RefundListRowProps {

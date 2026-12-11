@@ -1,7 +1,6 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Utensils, Briefcase } from 'lucide-react';
 import { Button, DefaultModal, Input as FormInput, Checkbox, Dropdown, DropdownItem, DatePicker, TimePicker, FormTextarea, RadioButton, FormDropdown, IconPlaceholder } from '@/components/reusable';
 import AlertModal from "@/components/reusable/AlertModal"
 import { Appointment } from '../types';
@@ -13,7 +12,7 @@ import { UserProfileImage } from '@/lib/utils/UserProfileImage';
 import BottomSheet from '@/components/BottomSheet';
 import { useMediaQuery } from '@/components/erp/hooks';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { XIcon, EditIcon, PlusIcon, ChevronDownIcon, InfoIcon, AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, SearchIcon, CalendarIcon } from '@/lib/icons';
+import { XIcon, UtensilsIcon, EditIcon, PlusIcon, ChevronDownIcon, BriefcaseIcon, InfoIcon, AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, SearchIcon, CalendarIcon } from '@/lib/icons';
 import { useRef } from 'react';
 import { useModalLayer, useMountedModalLayer } from '@/lib/modal-stack';
 
@@ -232,8 +231,8 @@ export const AddUnavailableSheet = ({
 
     const defaultTypes = [
         { label: 'Personalizar', icon: EditIcon, sub: 'Livre' },
-        { label: 'Almoço', icon: Utensils, sub: 'Intervalo' },
-        { label: 'Reunião', icon: Briefcase, sub: 'Evento' },
+        { label: 'Almoço', icon: UtensilsIcon, sub: 'Intervalo' },
+        { label: 'Reunião', icon: BriefcaseIcon, sub: 'Evento' },
     ];
 
     const toggleStaff = (id: string) => {

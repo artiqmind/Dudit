@@ -526,7 +526,7 @@ function buildVariantFromChildRow(
     const parentName = parentRow["name"]?.trim() || ""
     const childName = childRow["name"]?.trim() || ""
     if (parentName && childName && childName.toLowerCase().startsWith(parentName.toLowerCase())) {
-      const diff = childName.slice(parentName.length).replace(/^[\s\-–-:/]+/, "").trim()
+      const diff = childName.slice(parentName.length).replace(/^[\s\–\-:\/]+/, "").trim()
       if (diff) variantName = diff
     }
     if (!variantName) {
