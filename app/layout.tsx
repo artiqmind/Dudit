@@ -22,6 +22,7 @@ import { PostHogProvider } from "@/providers/posthog-provider"
 import { getBannedUserProfile, getCachedBanStatus } from "@/lib/auth/ban-check"
 import BannedView from "@/components/admin/BannedView"
 import { AuthHashErrorHandler } from "@/components/auth/AuthHashErrorHandler"
+import { versionedIconUrl } from "@/lib/pwa-icons"
 
 const plusJakartaSans = Plus_Jakarta_Sans({
     subsets: ["latin"],
@@ -112,11 +113,11 @@ export const metadata: Metadata = {
     },
     icons: {
         icon: [
-            { url: "/favicon.ico?v=4", sizes: "32x32" },
-            { url: "/icons/icon-192x192.png?v=4", sizes: "192x192", type: "image/png" },
-            { url: "/icons/icon-512x512.png?v=4", sizes: "512x512", type: "image/png" },
+            { url: versionedIconUrl("/favicon.ico"), sizes: "32x32" },
+            { url: versionedIconUrl("/icons/icon-192x192.png"), sizes: "192x192", type: "image/png" },
+            { url: versionedIconUrl("/icons/icon-512x512.png"), sizes: "512x512", type: "image/png" },
         ],
-        apple: [{ url: "/icons/apple-touch-icon.png?v=4", sizes: "180x180" }],
+        apple: [{ url: versionedIconUrl("/icons/apple-touch-icon.png"), sizes: "180x180" }],
     },
     manifest: "/manifest.webmanifest",
     other: {

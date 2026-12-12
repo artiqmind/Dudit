@@ -172,7 +172,7 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
             quantity,
             product_price,
             subtotal,
-            products (id, sku, unit, images, width, height, length),
+            products (id, sku, unit, images, product_logistics (width, height, length)),
             product_variants (id, sku, variant_options)
           )
         )
