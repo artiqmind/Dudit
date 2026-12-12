@@ -1747,8 +1747,15 @@ const PaymentModal = ({
         }
 
         let isCancelled = false;
+        const pollStartedAt = Date.now();
+        const MAX_PIX_POLL_MS = 15 * 60 * 1000;
         const intervalId = setInterval(async () => {
             if (isCancelled || isCheckingMpPixStatus) return;
+            if (typeof document !== "undefined" && document.hidden) return;
+            if (Date.now() - pollStartedAt > MAX_PIX_POLL_MS) {
+                clearInterval(intervalId);
+                return;
+            }
             try {
                 const res = await checkMercadoPagoPaymentStatusAction(mpPaymentId);
                 if (isCancelled) return;

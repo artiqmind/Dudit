@@ -19,7 +19,7 @@ export default async function QuotesPageServer() {
     // Parallelize permission check and data fetch
     const [{ allowed }, page] = await Promise.all([
         checkPermission(partnerId, "quotes", "view"),
-        getERPQuotesPageAction(partnerId, { cursor: null, limit: 100, storeId: activeStoreId }),
+        getERPQuotesPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId }),
     ])
 
     if (!allowed) return <AccessDenied />

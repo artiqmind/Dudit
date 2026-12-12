@@ -23,7 +23,7 @@ export default async function ReturnsPageServer() {
 
   const [plan, returnsRes] = await Promise.all([
     getPartnerPlan(partnerId),
-    getReturnRequestsPageAction(partnerId, { cursor: null, limit: 100 }),
+    getReturnRequestsPageAction(partnerId, { cursor: null, limit: 40 }),
   ])
   const isFreePlan = plan.slug.toLowerCase() === "free"
   const planGate = isFreePlan ? { requiredPlanSlug: "crescer" as const } : undefined

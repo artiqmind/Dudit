@@ -1,6 +1,5 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import OrdersPage from "@/components/erp/orders/OrdersPage"
-import { checkPermission } from "@/lib/permissions/access"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
@@ -22,13 +21,7 @@ export default async function OrdersPageServer() {
   const partnerId = context.partnerId
   const storeId = context.activeStoreId
 
-  // Parallelize permission check and data fetch
-  const [{ allowed }, page] = await Promise.all([
-    checkPermission(partnerId, "orders", "view"),
-    getERPOrdersPageAction(partnerId, { cursor: null, limit: 100, storeId: storeId || undefined }),
-  ])
-
-  if (!allowed) return <AccessDenied />
+  const page = await getERPOrdersPageAction(partnerId, { cursor: null, limit: 40, storeId: storeId || undefined })
   if (!page.success) {
     throw new Error(page.error || "Erro ao carregar pedidos.")
   }

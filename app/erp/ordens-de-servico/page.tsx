@@ -17,7 +17,7 @@ export default async function ServiceOrdersPageServer() {
 
   const [{ allowed }, page] = await Promise.all([
     checkPermission(partnerId, "service_orders", "view"),
-    getERPServiceOrdersPageAction(partnerId, { cursor: null, limit: 100, storeId: activeStoreId }),
+    getERPServiceOrdersPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId }),
   ])
 
   if (!allowed) return <AccessDenied />

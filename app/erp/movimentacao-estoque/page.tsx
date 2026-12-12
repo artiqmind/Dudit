@@ -12,7 +12,7 @@ export default async function StockMovementsPage() {
 
   const { partnerId, activeStoreId } = context
   const storeId = activeStoreId || undefined
-  const page = await getERPStockMovementsPageAction(partnerId, { cursor: null, limit: 100, storeId })
+  const page = await getERPStockMovementsPageAction(partnerId, { cursor: null, limit: 40, storeId })
   if (!page.success) {
     throw new Error(page.error || "Erro ao carregar movimentações de estoque.")
   }

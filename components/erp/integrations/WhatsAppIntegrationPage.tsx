@@ -255,6 +255,7 @@ export function WhatsAppIntegrationPage({
 
         const startTime = Date.now()
         const interval = setInterval(async () => {
+            if (typeof document !== "undefined" && document.hidden) return
             if (Date.now() - startTime > 5 * 60 * 1000) {
                 clearInterval(interval)
                 setEvoStatus("disconnected")

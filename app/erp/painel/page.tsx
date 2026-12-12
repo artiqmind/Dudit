@@ -7,7 +7,6 @@ import { GlobalPeriodFilter } from "@/components/erp/GlobalPeriodFilter"
 import { DashboardProvider } from "@/components/erp/dashboard/DashboardContext"
 import { ReportsSkeleton } from "@/components/erp/reports/ReportsSkeleton"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
-import { checkPermission } from "@/lib/permissions/access"
 import { IconPlaceholder } from "@/components/reusable"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { resolveActiveResources } from "@/lib/system-resources"
@@ -46,9 +45,6 @@ export default async function ERPDashboardPage(props: { searchParams?: Promise<{
             </>
         )
     }
-
-    const { allowed } = await checkPermission(partnerId, "dashboard", "view")
-    if (!allowed) return <AccessDenied />
 
     const businessInfo = normalizeBusinessInfo(context.businessInfo)
     const activeResources = resolveActiveResources(businessInfo)

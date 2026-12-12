@@ -21,7 +21,7 @@ export default async function ProductsPageServer() {
     const activeStoreId = context.activeStoreId || null
 
     const dataStartedAt = performance.now()
-    const page = await getERPProductsPageAction(partnerId, { cursor: null, limit: 100, storeId: activeStoreId || undefined, filters: { includeArchived: true } })
+    const page = await getERPProductsPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined, filters: { includeArchived: true } })
     await traceRequestPhase("erp.products.page_data", dataStartedAt, {
         success: page.success,
         resultCount: page.success ? page.items.length : 0,

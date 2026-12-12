@@ -39,9 +39,13 @@ import { ProductGeneralTab } from "./ProductGeneralTab"
 import { ProductVariationsTab } from "./ProductVariationsTab"
 import { ProductSuppliersTab } from "./ProductSuppliersTab"
 import { ProductMarketplaceTab } from "./ProductMarketplaceTab"
-import { ProductMetricsTab } from "./ProductMetricsTab"
 import { getStoreFulfillmentCapabilitiesAction } from "@/app/actions/shared/delivery"
 import { DEFAULT_STORE_FULFILLMENT_CAPABILITIES, type StoreFulfillmentCapabilities } from "@/lib/commerce/capabilities"
+
+const ProductMetricsTab = dynamic(
+    () => import("./ProductMetricsTab").then((mod) => mod.ProductMetricsTab),
+    { loading: () => null, ssr: false }
+)
 
 const ImageAnalysisModal = dynamic(
     () => import("./ImageAnalysisModal").then((mod) => mod.ImageAnalysisModal),

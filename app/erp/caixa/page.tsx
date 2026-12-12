@@ -30,7 +30,7 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
     )
   }
   const [historyResult, activeSessionResult] = await Promise.all([
-    getCashSessionsHistoryPageAction(partnerId, { cursor: null, limit: 100, storeId }),
+    getCashSessionsHistoryPageAction(partnerId, { cursor: null, limit: 40, storeId }),
     getActiveCashSessionAction(partnerId),
   ])
 

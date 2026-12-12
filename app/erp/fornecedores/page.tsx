@@ -19,7 +19,7 @@ export default async function SuppliersRoute() {
 
   const [{ allowed }, page] = await Promise.all([
     checkPermission(partnerId, "suppliers", "view"),
-    !isFreePlan ? getERPSuppliersPageAction(partnerId, { cursor: null, limit: 100, storeId: activeStoreId || undefined }) : { success: true as const, items: [] as any[], error: undefined as string | undefined },
+    !isFreePlan ? getERPSuppliersPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined }) : { success: true as const, items: [] as any[], error: undefined as string | undefined },
   ])
 
   if (!allowed) return <AccessDenied />

@@ -31,6 +31,7 @@ import {
 } from "@/lib/icons"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { recordUserInterest } from "@/lib/marketplace/user-interests"
+import { trackMarketplaceViewOnce } from "@/lib/marketplace/view-tracking"
 import { useFavorites } from "@/providers/favorites-provider"
 import { fetchCSRFTokenSingleton } from "@/hooks/use-csrf-token"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
@@ -234,11 +235,7 @@ export function ServiceDetailsPageClient({
     useEffect(() => {
         if (!service?.id) return
         const timer = setTimeout(() => {
-            fetch("/api/marketplace/view", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ entityType: "servico", entityId: service.id }),
-            }).catch(() => { })
+            trackMarketplaceViewOnce("servico", service.id)
 
             recordUserInterest({
                 action: "view",

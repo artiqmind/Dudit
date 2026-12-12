@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
+import dynamic from "next/dynamic"
 import { SaveIcon, EditIcon, PlusIcon, TrashIcon, SearchIcon, UserIcon, Package, WrenchIcon, TagIcon, GiftIcon } from "@/lib/icons"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
 import { Button, Input, Checkbox, Badge, Tabs, TabsList, TabsTrigger, FormDropdown, FormTextarea, DatePicker, FormSection, SidebarCard, Pagination, Separator, MoneyInput, PercentageInput, IconPlaceholder, UnsavedChangesDialog, InfoCard, ListItem, RadioButton } from "@/components/reusable"
@@ -19,8 +20,12 @@ import SelectPromotionCategoriesSheet from "./SelectPromotionCategoriesSheet"
 import SelectPromotionServicesSheet from "./SelectPromotionServicesSheet"
 import SelectPromotionGiftSheet from "./SelectPromotionGiftSheet"
 import SelectCustomerSheet from "@/components/erp/clientes/SelectCustomerSheet"
-import CampaignMetricsTab from "./CampaignMetricsTab"
 import { ChevronLeftIcon } from "@/lib/icons"
+
+const CampaignMetricsTab = dynamic(
+    () => import("./CampaignMetricsTab"),
+    { loading: () => null, ssr: false }
+)
 import { formatCurrency } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { AnimatePresence } from "framer-motion"

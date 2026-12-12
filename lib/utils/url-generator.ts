@@ -55,7 +55,7 @@ export function getPartnerUrl(partner: any): string {
 
 /**
  * Gera a URL canonica da loja (store-based vitrine)
- * /[cidade-uf]/[slug-gerado-de-store.name]/v/[short_id-ou-id-da-loja]
+ * /[cidade-uf]/[store.slug]/v/[short_id-ou-id-da-loja]
  */
 export function getStoreUrl(store: any): string {
     if (!store) return "/"
@@ -63,11 +63,19 @@ export function getStoreUrl(store: any): string {
     const s = (Array.isArray(store?.stores) ? store.stores[0] : store?.stores) || (Array.isArray(store?.store) ? store.store[0] : store?.store) || store
     const storeId = s?.short_id || store?.short_id || s?.id || store?.store_id || store?.id || ""
     const storeName = s?.name || store?.name || ""
-    const storeSlug = createSlug(storeName)
+    // O slug cadastrado é a fonte da verdade da rota (getStoreBySlug usa store.slug).
+    // Nunca derivar do nome em segundo lugar, senão a URL pode divergir após renomear a loja.
+    const storeSlug = s?.slug || store?.slug || createSlug(storeName)
+
+    // Objetos mapeados para cards (home, explorar, etc.) podem trazer a localização
+    // apenas em `partners`, sem `city`/`state` no topo. Sem esses fallbacks a URL
+    // caía no genérico "brasil" e forçava um redirect para a URL canônica.
+    const partner = firstOrSelf(s?.partners) || firstOrSelf(store?.partners) || firstOrSelf(s?.partner) || firstOrSelf(store?.partner) || {}
+    const partnerAddress = firstOrSelf(partner?.addresses) || partner?.address || partner
 
     const address = s?.addresses?.[0] || store?.addresses?.[0] || store?.address || s || store
-    const city = s?.city || store?.city || s?.store_city || store?.store_city || address?.city
-    const state = s?.state || store?.state || s?.store_state || store?.store_state || address?.state
+    const city = s?.city || store?.city || s?.store_city || store?.store_city || address?.city || partner?.city || partnerAddress?.city
+    const state = s?.state || store?.state || s?.store_state || store?.store_state || address?.state || partner?.state || partnerAddress?.state
 
     const cityStateSlug = formatCityStateSlug(city, state)
 

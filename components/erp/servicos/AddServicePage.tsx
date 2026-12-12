@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, type FC } from "react"
+import dynamic from "next/dynamic"
 import { AnimatePresence } from "framer-motion"
 import { Tabs, TabsList, TabsTrigger, Button, Badge, ActionsDropdown, DefaultModal, Input } from "@/components/reusable"
 import { ChevronLeftIcon, ThreeDotsIcon, EditIcon, SaveIcon } from "@/lib/icons"
@@ -28,7 +29,11 @@ import { ServiceGeneralTab } from "./ServiceGeneralTab"
 import { ServiceResourcesTab } from "./ServiceResourcesTab"
 import { ServiceStaffTab } from "./ServiceStaffTab"
 import { ServiceMarketplaceTab } from "./ServiceMarketplaceTab"
-import { ServiceMetricsTab } from "./ServiceMetricsTab"
+
+const ServiceMetricsTab = dynamic(
+    () => import("./ServiceMetricsTab").then((mod) => mod.ServiceMetricsTab),
+    { loading: () => null, ssr: false }
+)
 
 import { normalizeBusinessInfo, isQuickMode } from "@/lib/business-info"
 

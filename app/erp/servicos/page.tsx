@@ -13,7 +13,7 @@ export default async function ServicesPageServer() {
     const partnerId = context.partnerId
     const activeStoreId = context.activeStoreId || null
 
-    const page = await getERPServicesPageAction(partnerId, { cursor: null, limit: 100, storeId: activeStoreId || undefined, filters: { includeArchived: true } })
+    const page = await getERPServicesPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined, filters: { includeArchived: true } })
     if (!page.success) {
         throw new Error(page.error || "Erro ao carregar serviços.")
     }

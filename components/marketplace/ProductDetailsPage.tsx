@@ -24,6 +24,7 @@ import { ReviewsSection } from "./ReviewsSection"
 import { addToCartAction } from "@/app/actions/marketplace/cart"
 import { trackEvent } from "@/lib/analytics"
 import { recordUserInterest } from "@/lib/marketplace/user-interests"
+import { trackMarketplaceViewOnce } from "@/lib/marketplace/view-tracking"
 import { prepareProductBuyNowCheckoutAction, getGiftItemDetailsAction, checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import { useNotification } from "@/hooks/use-notification"
 import { invalidateCartCache } from "@/hooks/use-cart"
@@ -366,11 +367,7 @@ export function ProductDetailsPageClient({
                     .catch((e) => console.error("Error loading promotions:", e))
             }
 
-            fetch("/api/marketplace/view", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ entityType: "produto", entityId: product.id }),
-            }).catch(() => { })
+            trackMarketplaceViewOnce("produto", product.id)
 
             recordUserInterest({
                 action: "view",

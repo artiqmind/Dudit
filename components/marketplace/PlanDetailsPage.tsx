@@ -32,6 +32,7 @@ import { getStoreUrl, getPlanUrl, formatCityStateSlug } from "@/lib/utils/url-ge
 import { fetchCSRFTokenSingleton } from "@/hooks/use-csrf-token"
 import { normalizeFulfillmentModes } from "@/lib/commerce/capabilities"
 import { recordUserInterest } from "@/lib/marketplace/user-interests"
+import { trackMarketplaceViewOnce } from "@/lib/marketplace/view-tracking"
 
 interface PlanDetailsPageClientProps {
     plan: any
@@ -216,11 +217,7 @@ export function PlanDetailsPageClient({
     useEffect(() => {
         if (!plan?.id || isPlanOwner) return
         const timer = setTimeout(() => {
-            fetch("/api/marketplace/view", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ entityType: "plano", entityId: plan.id }),
-            }).catch(() => { })
+            trackMarketplaceViewOnce("plano", plan.id)
 
             recordUserInterest({
                 action: "view",
