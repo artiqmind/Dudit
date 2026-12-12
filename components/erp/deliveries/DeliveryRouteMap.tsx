@@ -29,6 +29,12 @@ export type RouteOrigin = {
   address?: string
 } | null | undefined
 
+export type RouteDriverLocation = {
+  lat: number
+  lng: number
+  quality?: "live" | "address" | "unknown"
+} | null | undefined
+
 interface RouteStats {
   distanceKm: number
   durationMinutes: number
@@ -43,6 +49,7 @@ const ROUTE_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 
 export function DeliveryRouteMap({
   points,
   origin,
+  driverLocation,
   initialLat,
   initialLng,
   onRouteStatsChange,
@@ -50,6 +57,7 @@ export function DeliveryRouteMap({
 }: {
   points: RoutePoint[]
   origin?: RouteOrigin
+  driverLocation?: RouteDriverLocation
   initialLat?: number | null
   initialLng?: number | null
   onRouteStatsChange?: (stats: RouteStats | null) => void
@@ -240,18 +248,53 @@ export function DeliveryRouteMap({
     const hasOrigin = origin?.lat != null && origin?.lng != null
       && Number.isFinite(Number(origin.lat)) && Number.isFinite(Number(origin.lng))
 
+    const hasDriver = driverLocation?.lat != null && driverLocation?.lng != null
+      && Number.isFinite(Number(driverLocation.lat)) && Number.isFinite(Number(driverLocation.lng))
+
     const validPoints = (points || []).filter(
       (p) => p?.latitude != null && p?.longitude != null
         && Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)),
     )
 
     const allCoords: [number, number][] = []
+    const fitCoords: [number, number][] = []
+
+    // Pin do entregador (posição atual / endereço)
+    if (hasDriver) {
+      const driverLng = Number(driverLocation.lng)
+      const driverLat = Number(driverLocation.lat)
+      fitCoords.push([driverLng, driverLat])
+
+      const driverEl = document.createElement("div")
+      driverEl.className = "relative flex items-center justify-center w-8 h-8 cursor-pointer"
+      driverEl.innerHTML = `
+        <span class="absolute inline-flex h-7 w-7 rounded-full bg-blue-500/30 animate-ping"></span>
+        <span class="relative inline-flex items-center justify-center w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-md"></span>
+      `
+
+      const qualityLabel = driverLocation.quality === "live"
+        ? "GPS ativo"
+        : driverLocation.quality === "address"
+          ? "Posição por endereço"
+          : "Sua localização"
+
+      const driverMarker = new mapboxgl.Marker({ element: driverEl, anchor: "center" })
+        .setLngLat([driverLng, driverLat])
+        .addTo(mapRef.current)
+
+      driverMarker.setPopup(
+        new mapboxgl.Popup({ offset: 14, closeButton: true, maxWidth: "220px" })
+          .setHTML(`<div style="font-family:system-ui,sans-serif;padding:2px 4px;"><div style="font-weight:700;font-size:12px;color:#0f172a;">Você (Entregador)</div><div style="font-size:11px;color:#475569;margin-top:2px;">${qualityLabel}</div></div>`),
+      )
+      markersRef.current.push(driverMarker)
+    }
 
     // Pin da loja (início da rota)
     if (hasOrigin) {
       const originLng = Number(origin.lng)
       const originLat = Number(origin.lat)
       allCoords.push([originLng, originLat])
+      fitCoords.push([originLng, originLat])
 
       const el = document.createElement("div")
       el.className = "flex items-center justify-center rounded-full w-9 h-9 bg-brand-green text-white shadow-sm border-2 border-white dark:border-dark-surface cursor-pointer"
@@ -282,6 +325,7 @@ export function DeliveryRouteMap({
       const pointLng = Number(p.longitude)
       const pointLat = Number(p.latitude)
       allCoords.push([pointLng, pointLat])
+      fitCoords.push([pointLng, pointLat])
 
       const el = document.createElement("div")
       const bgClass = isLast && !isSingle ? "bg-purple-600" : "bg-brand-dark"
@@ -392,6 +436,9 @@ export function DeliveryRouteMap({
             for (let i = 1; i < geometry.coordinates.length; i++) {
               bounds.extend(geometry.coordinates[i])
             }
+            for (const coord of fitCoords) {
+              bounds.extend(coord)
+            }
             map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 600 })
           }
 
@@ -417,17 +464,17 @@ export function DeliveryRouteMap({
     let cancelled = false
     const abortCtrl = new AbortController()
 
-    if (allCoords.length === 1) {
+    if (fitCoords.length === 1) {
       clearRouteLayer()
       setRouteStats(null)
       try {
-        mapRef.current.easeTo({ center: allCoords[0], zoom: 14, duration: 500 })
+        mapRef.current.easeTo({ center: fitCoords[0], zoom: 14, duration: 500 })
       } catch { }
-    } else if (allCoords.length >= 2) {
+    } else if (fitCoords.length >= 2) {
       try {
-        const bounds = new mapboxgl.LngLatBounds(allCoords[0], allCoords[0])
-        for (let i = 1; i < allCoords.length; i++) {
-          bounds.extend(allCoords[i])
+        const bounds = new mapboxgl.LngLatBounds(fitCoords[0], fitCoords[0])
+        for (let i = 1; i < fitCoords.length; i++) {
+          bounds.extend(fitCoords[i])
         }
         mapRef.current.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 500 })
       } catch (boundsErr) {
@@ -484,7 +531,7 @@ export function DeliveryRouteMap({
         }
       }
 
-      if (drawRoute) void fetchRoute()
+      if (drawRoute && allCoords.length >= 2) void fetchRoute()
       else {
         clearRouteLayer()
         setRouteStats(null)
@@ -498,7 +545,7 @@ export function DeliveryRouteMap({
       cancelled = true
       abortCtrl.abort()
     }
-  }, [points, origin, ready, token, drawRoute])
+  }, [points, origin, driverLocation, ready, token, drawRoute])
 
   if (!token) {
     return (
@@ -509,6 +556,8 @@ export function DeliveryRouteMap({
   }
 
   const hasMultipleStops = (origin?.lat != null && points && points.length > 0) || (points && points.length > 1)
+  const hasDriverPin = driverLocation?.lat != null && driverLocation?.lng != null
+    && Number.isFinite(Number(driverLocation.lat)) && Number.isFinite(Number(driverLocation.lng))
 
   return (
     <div className="w-full h-full rounded-2xl border border-brand-border dark:border-dark-border overflow-hidden relative min-h-[250px]">
@@ -538,6 +587,12 @@ export function DeliveryRouteMap({
       {ready && (
         <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-2 rounded-xl bg-white/95 dark:bg-dark-surface/95 px-3 py-2.5 shadow-md border border-brand-border dark:border-dark-border text-[11px] text-brand-dark dark:text-dark-heading backdrop-blur-sm max-w-[240px]">
           <div className="flex flex-col gap-1.5">
+            {hasDriverPin && (
+              <span className="flex items-center gap-2 font-medium">
+                <span className="w-3 h-3 rounded-full bg-blue-600 border border-white dark:border-dark-surface shadow-sm shrink-0" />
+                Você (Entregador)
+              </span>
+            )}
             <span className="flex items-center gap-2 font-medium">
               <span className="w-3 h-3 rounded-full bg-brand-green border border-white dark:border-dark-surface shadow-sm shrink-0" />
               Loja (Início)

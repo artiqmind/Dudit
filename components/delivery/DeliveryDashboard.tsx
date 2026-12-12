@@ -1,9 +1,9 @@
 "use client"
 
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useEffect } from "react"
 import Link from "next/link"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { Button, FormSection, IconPlaceholder, ListItem } from "@/components/reusable"
+import { Button, ListItem } from "@/components/reusable"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { ReferralHomeBanner } from "@/components/erp/quick-mode/ReferralHomeBanner"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
@@ -17,9 +17,7 @@ import {
 } from "./DriverLocationBeacon"
 import { CancelCircleIcon, CheckCircleIcon, ClockIcon, HelpCircleIcon, MessageCircleIcon, MoneyIcon, ReloadIcon, TruckIcon } from "@/lib/icons"
 import { formatCurrency } from "@/lib/utils"
-import DeliveryAssignmentListRow, {
-    type DeliveryAssignmentItem,
-} from "./DeliveryAssignmentListRow"
+import { type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 
 interface DeliveryDashboardProps {
     dashboard: {
@@ -40,7 +38,6 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
     const [availability, setAvailability] = useState<string>(String(dashboard?.availability || "offline"))
     const [positionQuality, setPositionQuality] = useState<DriverPositionQuality>(dashboard?.position_quality || "unknown")
     const [saving, setSaving] = useState(false)
-    const [recentTab, setRecentTab] = useState<"all" | "pending" | "in_progress" | "completed">("all")
 
     useEffect(() => {
         const handleLoc = (event: Event) => {
@@ -71,13 +68,6 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
         window.dispatchEvent(new CustomEvent(DRIVER_AVAILABILITY_EVENT, { detail: { status: value } }))
         toast.success(value === "available" ? "Você está online para receber entregas!" : "Você está offline.")
     }
-
-    const filteredDeliveries = useMemo(() => deliveries.filter((item) => {
-        if (recentTab === "pending") return ["assigned", "accepted"].includes(item.status)
-        if (recentTab === "in_progress") return ["picked_up", "out_for_delivery"].includes(item.status)
-        if (recentTab === "completed") return item.status === "delivered"
-        return true
-    }), [deliveries, recentTab])
 
     const isAvailable = availability === "available"
     const isOccupied = availability === "occupied"
@@ -127,41 +117,18 @@ export default function DeliveryDashboard({ dashboard, deliveries = [] }: Delive
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <Link href="/ajuda/entregas/regras-e-limites-entregas-dudit">
-                        <ListItem icon={<HelpCircleIcon className="h-5 w-5 text-brand-green" />} title="Ajuda e suporte" description="Consulte as regras de entrega ou fale com o suporte." showChevron className="rounded-2xl p-5 transition-colors hover:border-brand-green/60" />
+                        <ListItem icon={<HelpCircleIcon className="text-brand-green" />} title="Ajuda e suporte" description="Consulte as regras de entrega ou fale com o suporte." showChevron className="px-4 py-3" />
                     </Link>
                     <ListItem
-                        icon={<TruckIcon className="h-5 w-5 text-brand-green" />}
+                        icon={<TruckIcon className="text-brand-green" />}
                         title="Dica para entregas"
                         description={positionQuality === "live" ? "GPS ativo: sua posição está sendo atualizada para organizar as ofertas próximas." : "Mantenha o GPS ativo para receber ofertas próximas e atualizar o cliente sobre sua rota."}
-                        className="rounded-2xl border border-brand-border p-5 dark:border-dark-border"
+                        className="px-4 py-3"
                     />
                     <a href="mailto:suporte@dudit.com.br?subject=Feedback%20do%20entregador">
-                        <ListItem icon={<MessageCircleIcon className="h-5 w-5 text-brand-green" />} title="Envie seu feedback" description="Compartilhe uma sugestão para melhorar o portal do entregador." showChevron className="rounded-2xl p-5 transition-colors hover:border-brand-green/60" />
+                        <ListItem icon={<MessageCircleIcon className="text-brand-green" />} title="Envie seu feedback" description="Compartilhe uma sugestão para melhorar o portal do entregador." showChevron className="px-4 py-3" />
                     </a>
                 </div>
-
-                <FormSection title="Últimas Entregas Atribuídas">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-brand-gray p-1 text-xs font-semibold dark:bg-dark-border/50">
-                            {([ ["all", "Todas"], ["pending", "Pendentes"], ["in_progress", "Em Rota"], ["completed", "Concluídas"] ] as const).map(([key, label]) => (
-                                <button key={key} onClick={() => setRecentTab(key)} className={`rounded-lg px-3 py-1.5 transition-colors ${recentTab === key ? "bg-white text-brand-dark shadow-xs dark:bg-dark-surface dark:text-dark-heading" : "text-brand-inactive-text hover:text-brand-dark"}`}>{label}</button>
-                            ))}
-                        </div>
-                        <Link href="/entregadores/entregas"><Button variant="outline" size="sm">Ver todas</Button></Link>
-                    </div>
-                    {deliveries.length === 0 ? (
-                        <div className="py-8"><IconPlaceholder placeholderType="image" imageSrc="/images/mascots/Entregas.png" imageAlt="Sem entregas recentes" title="Nenhuma entrega atribuída" subtitle="Assim que novas entregas forem designadas, elas aparecerão aqui." /></div>
-                    ) : filteredDeliveries.length === 0 ? (
-                        <div className="py-8 text-center text-sm text-brand-inactive-text">Nenhuma entrega nesta categoria.</div>
-                    ) : (
-                        <div className="overflow-x-auto rounded-2xl border border-brand-border dark:border-dark-border">
-                            <table className="min-w-[700px] w-full border-collapse text-left">
-                                <thead><tr className="border-b border-brand-border bg-brand-gray/60 text-xs font-semibold text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/30"><th className="py-3 pl-5 pr-3">Pedido</th><th className="px-3 py-3">Loja</th><th className="px-3 py-3">Cliente</th><th className="px-3 py-3">Endereço</th><th className="px-3 py-3">Valores</th><th className="px-3 py-3 text-center">Status</th><th className="py-3 pl-3 pr-5 text-center">Ações</th></tr></thead>
-                                <tbody>{filteredDeliveries.slice(0, 6).map((item) => <DeliveryAssignmentListRow key={item.assignment_id} assignment={item} />)}</tbody>
-                            </table>
-                        </div>
-                    )}
-                </FormSection>
             </div>
         </FadeIn>
     )

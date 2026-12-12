@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useEffect, useRef, useState, useCallback } from "react"
-import { MapPinIcon } from "@/lib/icons"
+import { CompassIcon } from "@/lib/icons"
+import { Button } from "@/components/reusable"
 import { toast } from "@/hooks/use-notification"
 import { upsertMyDriverLocationAction } from "@/app/actions/delivery-drivers"
 
@@ -261,41 +262,35 @@ export default function DriverLocationBeacon({ isOnline, className = "" }: Drive
 
     const isLive = state.quality === "live"
     const isDenied = state.permission === "denied"
+    const statusLabel = isCapturing
+        ? "Atualizando localização..."
+        : isLive
+            ? "GPS ativo — clique para atualizar (intervalo mínimo de 5 min)."
+            : state.error || (isDenied
+                ? "GPS negado — usando endereço de cadastro. Clique para tentar novamente."
+                : "Posição por endereço — clique para atualizar pelo GPS.")
+
+    const statusBorderClass = isLive
+        ? "border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-500/70 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+        : isDenied
+            ? "border-orange-500 text-orange-600 hover:bg-orange-50 dark:border-orange-500/70 dark:text-orange-400 dark:hover:bg-orange-950/40"
+            : "border-brand-border text-brand-inactive-text dark:border-dark-border dark:text-dark-body"
 
     return (
-        <button
+        <Button
             type="button"
+            variant="outline"
+            size="icon"
             disabled={isCapturing}
             onClick={() => {
                 fallbackSentRef.current = false
                 captureOnce("manual")
             }}
-            title={
-                isLive
-                    ? "Localização atualizada. Clique para atualizar novamente (intervalo mínimo de 5 min)."
-                    : state.error || "Usando endereço de cadastro. Clique para atualizar pelo GPS."
-            }
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${isLive
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 hover:opacity-90"
-                : isDenied
-                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300 hover:opacity-90"
-                    : "border-brand-border bg-brand-gray text-brand-inactive-text dark:border-dark-border dark:bg-dark-border/50 dark:text-dark-body hover:opacity-90"
-                } ${className}`}
+            title={statusLabel}
+            aria-label={statusLabel}
+            className={`shrink-0 ${statusBorderClass} ${className}`}
         >
-            <span
-                className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-emerald-500" : isDenied ? "bg-orange-500" : "bg-gray-400"
-                    }`}
-            />
-            <MapPinIcon size={12} />
-            <span className="hidden sm:inline">
-                {isCapturing
-                    ? "Atualizando..."
-                    : isLive
-                        ? "GPS ativo"
-                        : isDenied
-                            ? "GPS negado (endereço)"
-                            : "Posição por endereço"}
-            </span>
-        </button>
+            <CompassIcon size={18} className={isCapturing ? "animate-spin" : ""} />
+        </Button>
     )
 }

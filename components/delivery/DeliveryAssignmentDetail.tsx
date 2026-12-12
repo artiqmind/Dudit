@@ -43,6 +43,7 @@ import {
 import { formatCurrency, formatDateTime, formatQuantityWithUnit } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
+import { buildGoogleMapsUrl } from "@/lib/utils/google-maps"
 import { getPaymentStatusMeta, getDeliveryStatusMeta } from "@/lib/orders/status"
 import { type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import PaymentStatusModal from "@/components/erp/orders/PaymentStatusModal"
@@ -189,9 +190,13 @@ export default function DeliveryAssignmentDetail({
 
     const cleanStorePhone = (assignment.store_phone || "").replace(/\D/g, "")
 
-    const storeMapsUrl = assignment.store_address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(assignment.store_address)}`
-        : null
+    const storeMapsUrl = buildGoogleMapsUrl({
+        address: assignment.store_address,
+        latitude: assignment.store_latitude ?? assignment.store_lat,
+        longitude: assignment.store_longitude ?? assignment.store_lon,
+        city: assignment.store_city,
+        state: assignment.store_state,
+    })
     const storeWhatsappUrl = cleanStorePhone ? `https://wa.me/55${cleanStorePhone}` : null
 
     const pageTitle = `Entrega ${assignment.delivery_number ? `#${assignment.delivery_number}` : orderNumberDisplay}`
@@ -315,11 +320,11 @@ export default function DeliveryAssignmentDetail({
                                             <div className="min-w-0">
                                                 <h1 className="truncate text-xl font-bold text-brand-dark dark:text-dark-heading md:text-2xl">{pageTitle}</h1>
                                                 <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body md:text-sm">
-                                                                            <span>Criado em {formatDateTime(assignment.created_at || assignment.assigned_at)} • </span>
-                                                                            <Tooltip text="Entregador da Rede Dudit">
-                                                                                <img src="/images/Icon.png" alt="Dudit" className="inline-block h-3.5 w-3.5 shrink-0 cursor-help object-contain align-[-2px]" />
-                                                                            </Tooltip>
-                                                                            <span>{assignment.driver_name || assignment.full_name || "Entregador"}</span>
+                                                    <span>Criado em {formatDateTime(assignment.created_at || assignment.assigned_at)} • </span>
+                                                    <Tooltip text="Entregador da Rede Dudit">
+                                                        <img src="/images/Icon.png" alt="Dudit" className="inline-block h-3.5 w-3.5 shrink-0 cursor-help object-contain align-[-2px]" />
+                                                    </Tooltip>
+                                                    <span>{assignment.driver_name || assignment.full_name || "Entregador"}</span>
                                                 </p>
                                             </div>
                                         </div>
@@ -472,29 +477,6 @@ export default function DeliveryAssignmentDetail({
                                                                 </>
                                                             )}
                                                         </div>
-                                                        {ordersList.length === 1 && hasUnpaidPayment && (
-                                                            <div className="pt-3 border-t border-brand-border dark:border-dark-border mt-4">
-                                                                {isSingleDelivered ? (
-                                                                    assignment.payment_confirmed_at ? (
-                                                                        <div className="rounded-xl bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
-                                                                            Recebimento confirmado
-                                                                        </div>
-                                                                    ) : (
-                                                                        <Button
-                                                                            variant="outline"
-                                                                            onClick={() => {
-                                                                                setSelectedPaymentOrder(buildOrderForModal(ordersList[0], assignment))
-                                                                                setShowPaymentModal(true)
-                                                                            }}
-                                                                            disabled={loading}
-                                                                            className="w-full"
-                                                                        >
-                                                                            Processar Pagamento
-                                                                        </Button>
-                                                                    )
-                                                                ) : null}
-                                                            </div>
-                                                        )}
                                                     </FormSection>
 
                                                     <FormSection title="Informações da Entrega" hasSeparator>
@@ -507,8 +489,8 @@ export default function DeliveryAssignmentDetail({
                                                                 ["Conclusão", assignment.completed_at || assignment.delivered_at],
                                                             ] as const).map(([label, value]) => value ? (
                                                                 <div key={label} className="flex items-center justify-between gap-3">
-                                                                    <span className="text-brand-inactive-text dark:text-dark-body">{label}</span>
-                                                                    <span className="text-right font-medium text-brand-dark dark:text-dark-heading">{formatDateTime(value)}</span>
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">{label}</span>
+                                                                    <span className="text-right font-bold text-brand-dark dark:text-dark-heading">{formatDateTime(value)}</span>
                                                                 </div>
                                                             ) : null)}
                                                         </div>

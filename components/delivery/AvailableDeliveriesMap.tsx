@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
+import { supabaseBrowser } from "@/lib/supabase/browser-client"
+import { DRIVER_LOCATION_EVENT } from "./DriverLocationBeacon"
+import { normalizeBrazilianAddressQuery } from "@/lib/utils/google-maps"
 
 type MapOffer = {
   id?: string
@@ -21,6 +24,8 @@ type MapOffer = {
   store_address?: string
   store_latitude?: number
   store_longitude?: number
+  store_lat?: number
+  store_lon?: number
   orders?: Array<{
     order_id?: string
     order_number?: string | number
@@ -52,7 +57,43 @@ export default function AvailableDeliveriesMap({
 }) {
   const [locations, setLocations] = useState<Record<string, { latitude: number; longitude: number }>>({})
   const [pickupLocation, setPickupLocation] = useState<{ latitude: number; longitude: number } | null>(null)
+  const [driverLocation, setDriverLocation] = useState<{ lat: number; lng: number; quality?: "live" | "address" | "unknown" } | null>(null)
   const pickupAddress = offers.find((offer) => offer.store_address)?.store_address || ""
+
+  useEffect(() => {
+    let cancelled = false
+    const fetchDriverPosition = async () => {
+      try {
+        const { data: { user } } = await supabaseBrowser.auth.getUser()
+        if (cancelled || !user) return
+        const { data } = await supabaseBrowser
+          .from("delivery_driver_presence")
+          .select("lat, lng, position_quality")
+          .eq("user_id", user.id)
+          .maybeSingle()
+        if (cancelled || !data) return
+        const lat = Number(data.lat)
+        const lng = Number(data.lng)
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          setDriverLocation({
+            lat,
+            lng,
+            quality: (data.position_quality as "live" | "address" | "unknown") || "unknown",
+          })
+        }
+      } catch {
+        // Silent fallback if presence query is unavailable
+      }
+    }
+
+    void fetchDriverPosition()
+    const handleLocationUpdate = () => { void fetchDriverPosition() }
+    window.addEventListener(DRIVER_LOCATION_EVENT, handleLocationUpdate)
+    return () => {
+      cancelled = true
+      window.removeEventListener(DRIVER_LOCATION_EVENT, handleLocationUpdate)
+    }
+  }, [])
   const addresses = useMemo(() => offers.flatMap((offer, index) => {
     const stops = offer.orders?.length ? offer.orders : [offer]
     return stops.map((stop, stopIndex) => ({
@@ -72,10 +113,17 @@ export default function AvailableDeliveriesMap({
     const unresolved = addresses.filter((item) => !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude))
     if (!token || unresolved.length === 0) return
 
+    const proximity = pickupLocation
+      ? `&proximity=${pickupLocation.longitude},${pickupLocation.latitude}`
+      : driverLocation
+        ? `&proximity=${driverLocation.lng},${driverLocation.lat}`
+        : ""
+
     void Promise.all(unresolved.map(async (item) => {
-      if (!item.address) return null
+      const query = normalizeBrazilianAddressQuery(item.address)
+      if (!query) return null
       try {
-        const response = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(item.address)}.json?limit=1&access_token=${token}`)
+        const response = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?limit=1&country=BR&language=pt${proximity}&access_token=${token}`)
         if (!response.ok) return null
         const result = await response.json()
         const [longitude, latitude] = result.features?.[0]?.center || []
@@ -93,21 +141,23 @@ export default function AvailableDeliveriesMap({
     })
 
     return () => { cancelled = true }
-  }, [addresses])
+  }, [addresses, pickupLocation, driverLocation])
 
   useEffect(() => {
     if (!includePickup) return
     const first = offers[0]
-    const lat = Number(first?.store_latitude)
-    const lng = Number(first?.store_longitude)
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    const lat = Number(first?.store_latitude ?? first?.store_lat)
+    const lng = Number(first?.store_longitude ?? first?.store_lon)
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
       setPickupLocation({ latitude: lat, longitude: lng })
       return
     }
     const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.replace(/[\'"]/g, "").trim()
-    if (!token || !pickupAddress) return
+    const query = normalizeBrazilianAddressQuery(pickupAddress)
+    if (!token || !query) return
+    const proximity = driverLocation ? `&proximity=${driverLocation.lng},${driverLocation.lat}` : ""
     let cancelled = false
-    void fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(pickupAddress)}.json?limit=1&access_token=${token}`)
+    void fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?limit=1&country=BR&language=pt${proximity}&access_token=${token}`)
       .then((response) => response.ok ? response.json() : null)
       .then((result) => {
         if (cancelled) return
@@ -116,7 +166,7 @@ export default function AvailableDeliveriesMap({
       })
       .catch(() => undefined)
     return () => { cancelled = true }
-  }, [includePickup, offers, pickupAddress])
+  }, [includePickup, offers, pickupAddress, driverLocation])
 
   const points = useMemo(() => addresses.flatMap((item, index) => {
     const position = Number.isFinite(item.latitude) && Number.isFinite(item.longitude)
@@ -135,9 +185,10 @@ export default function AvailableDeliveriesMap({
     }]
   }), [addresses, locations, offers])
 
-  const map = points.length || pickupLocation ? <DeliveryRouteMap
+  const map = points.length || pickupLocation || driverLocation ? <DeliveryRouteMap
     points={points}
     origin={pickupLocation ? { lat: pickupLocation.latitude, lng: pickupLocation.longitude, name: offers[0]?.store_name || offers[0]?.partner_name || "Local de coleta", address: pickupAddress } : undefined}
+    driverLocation={driverLocation}
     drawRoute={drawRoute}
   /> : (
     <div className="absolute inset-0 grid place-items-center px-8 text-center text-sm text-brand-inactive-text">

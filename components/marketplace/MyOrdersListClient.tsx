@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { MarketplaceHeader } from "@/components/marketplace/MarketplaceHeader";
 import Link from 'next/link';
@@ -12,8 +13,21 @@ import { Button, IconPlaceholder, Tooltip, Badge, Tabs, TabsList, TabsTrigger, I
 import { RadioButton } from "@/components/reusable/RadioButton";
 import Pagination from "@/components/reusable/Pagination";
 import { CheckCircleIcon, AlertCircleIcon, XIcon, ClockIcon, ReturnIcon, TruckIcon, MoneyIcon, SearchIcon, FilterIcon, ChevronDownIcon } from '@/lib/icons';
-import { MyOrderDetailPage } from './MyOrderDetailPage';
+import { getMoreMyOrdersAction, getMyOrderDetailAction } from '@/app/actions/marketplace/my-orders';
+import ThreeDotsLoader from '@/components/reusable/ThreeDotsLoader';
 import { motion, AnimatePresence } from 'framer-motion';
+
+const MyOrderDetailPage = dynamic(
+    () => import('./MyOrderDetailPage').then((m) => m.MyOrderDetailPage),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="flex-1 flex items-center justify-center py-24">
+                <ThreeDotsLoader />
+            </div>
+        ),
+    },
+);
 import { getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-generator";
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images";
 import { isOrderItemReviewable } from "@/lib/commerce/item-availability";
@@ -126,6 +140,9 @@ function calculateDiscountedPrice(item: any, order: any) {
 
 interface MyOrdersListClientProps {
     orders: any[];
+    initialHasMore?: boolean;
+    initialNextOffset?: number;
+    initialDetailedOrder?: any | null;
     reviewedItemsArray: any[];
     userId: string;
     initialOrderNumber?: string;
@@ -135,7 +152,10 @@ interface MyOrdersListClientProps {
 }
 
 export function MyOrdersListClient({
-    orders,
+    orders: initialOrders,
+    initialHasMore = false,
+    initialNextOffset,
+    initialDetailedOrder = null,
     reviewedItemsArray,
     userId,
     initialOrderNumber,
@@ -144,18 +164,70 @@ export function MyOrdersListClient({
     cartCount,
 }: MyOrdersListClientProps) {
     const searchParams = useSearchParams();
+    const [orders, setOrders] = useState<any[]>(initialOrders || []);
+    const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(initialHasMore);
+    const [nextOffset, setNextOffset] = useState<number>(initialNextOffset ?? (initialOrders?.length || 0));
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+    // Cache of fully hydrated order details (driver, OTP, signed return evidence) by order ID
+    const [detailedOrdersById, setDetailedOrdersById] = useState<Record<string, any>>(() =>
+        initialDetailedOrder?.id ? { [String(initialDetailedOrder.id)]: initialDetailedOrder } : {}
+    );
+    const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
 
     // Determine initial order id synchronously for instant SSR / hydration match
     const initialOrderId = useMemo(() => {
+        if (initialDetailedOrder?.id) return String(initialDetailedOrder.id);
         const orderNum = initialOrderNumber || (typeof window !== "undefined" ? (new URL(window.location.href).searchParams.get("order_number") || new URL(window.location.href).searchParams.get("order") || new URL(window.location.href).searchParams.get("view")) : null);
         const tab = initialTab || (typeof window !== "undefined" ? new URL(window.location.href).searchParams.get("tab") : null);
 
         if ((tab === "details" || !tab) && orderNum) {
-            const found = orders?.find((o: any) => o.order_number === orderNum || o.id === orderNum);
+            const found = initialOrders?.find((o: any) => o.order_number === orderNum || o.id === orderNum);
             return found ? found.id : null;
         }
         return null;
-    }, [initialOrderNumber, initialTab, orders]);
+    }, [initialDetailedOrder, initialOrderNumber, initialTab, initialOrders]);
+
+    const loadOrderDetail = useCallback(async (idOrNumber: string) => {
+        if (!idOrNumber) return;
+        setLoadingDetailId(idOrNumber);
+        try {
+            const res = await getMyOrderDetailAction(idOrNumber);
+            if (res.success && res.order?.id) {
+                const fullOrder = res.order;
+                setDetailedOrdersById((prev) => ({ ...prev, [String(fullOrder.id)]: fullOrder }));
+                setOrders((prev) => {
+                    const exists = prev.some((o: any) => String(o.id) === String(fullOrder.id));
+                    return exists
+                        ? prev.map((o: any) => (String(o.id) === String(fullOrder.id) ? fullOrder : o))
+                        : [fullOrder, ...prev];
+                });
+                activeOrderIdRef.current = String(fullOrder.id);
+                setActiveOrderId(String(fullOrder.id));
+            }
+        } finally {
+            setLoadingDetailId((curr) => (curr === idOrNumber ? null : curr));
+        }
+    }, []);
+
+    const handleLoadMoreOrders = useCallback(async () => {
+        if (isLoadingMore || !hasMoreOrders) return;
+        setIsLoadingMore(true);
+        try {
+            const res = await getMoreMyOrdersAction({ offset: nextOffset, limit: 20 });
+            if (res.success) {
+                setOrders((prev) => {
+                    const seen = new Set(prev.map((o: any) => String(o.id)));
+                    const appended = res.orders.filter((o: any) => o?.id && !seen.has(String(o.id)));
+                    return [...prev, ...appended];
+                });
+                setHasMoreOrders(res.hasMore);
+                setNextOffset(res.nextOffset);
+            }
+        } finally {
+            setIsLoadingMore(false);
+        }
+    }, [isLoadingMore, hasMoreOrders, nextOffset]);
 
     const [activeOrderId, setActiveOrderId] = useState<string | null>(initialOrderId);
     const activeOrderIdRef = useRef<string | null>(initialOrderId);
@@ -217,11 +289,15 @@ export function MyOrdersListClient({
         }
     }, [searchParams, orders]);
 
-    // ── Open details: Instant 0ms UI + pushState without RSC roundtrip ──
+    // ── Open details: Instant 0ms UI + lazy full hydration + pushState without RSC roundtrip ──
     const handleOpenDetails = useCallback((id: string, orderNumber: string) => {
         activeOrderIdRef.current = id;
         setActiveOrderId(id);
         const displayNum = orderNumber || id;
+
+        if (!detailedOrdersById[String(id)]) {
+            void loadOrderDetail(id);
+        }
 
         if (typeof window !== "undefined") {
             const url = new URL(window.location.href);
@@ -235,7 +311,7 @@ export function MyOrdersListClient({
                 pushUrl(nextRelative);
             }
         }
-    }, []);
+    }, [detailedOrdersById, loadOrderDetail]);
 
     // ── Close details: remove modal params without leaving the current route ──
     const handleCloseDetails = useCallback(() => {
@@ -303,7 +379,9 @@ export function MyOrdersListClient({
         setCurrentPage(1);
     };
 
-    const activeOrder = orders?.find((o: any) => o.id === activeOrderId);
+    const activeOrder = activeOrderId
+        ? (detailedOrdersById[String(activeOrderId)] || orders?.find((o: any) => String(o.id) === String(activeOrderId)))
+        : undefined;
 
     // Calculate tab counts
     const tabCounts = useMemo(() => {
@@ -409,9 +487,13 @@ export function MyOrdersListClient({
         <>
             <MarketplaceHeader simpleTitle={headerTitle} userProfile={userProfile} cartCount={cartCount} />
             <div className="flex-1 flex flex-col container mx-auto px-4 lg:px-2 max-w-[1400px] w-full md:pt-10 pb-20 mt-[70px] lg:mt-[108px] relative overflow-hidden">
-                <AnimatePresence mode="wait">
+                <AnimatePresence initial={false} mode="wait">
                     {activeOrderId && activeOrder ? (
                         <MyOrderDetailPage key="details" order={activeOrder} onBack={handleCloseDetails} />
+                    ) : loadingDetailId ? (
+                        <div key="detail-loading" className="flex-1 flex items-center justify-center py-24">
+                            <ThreeDotsLoader />
+                        </div>
                     ) : (
                         <motion.div
                             key="list"
@@ -796,6 +878,19 @@ export function MyOrdersListClient({
                                     totalPages={totalPages}
                                     onPageChange={handlePageChange}
                                 />
+                            )}
+
+                            {hasMoreOrders && (
+                                <div className="flex justify-center mt-6">
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleLoadMoreOrders}
+                                        isLoading={isLoadingMore}
+                                        disabled={isLoadingMore}
+                                    >
+                                        Carregar pedidos mais antigos
+                                    </Button>
+                                </div>
                             )}
                         </motion.div>
                     )}

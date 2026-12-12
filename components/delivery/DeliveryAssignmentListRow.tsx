@@ -2,6 +2,7 @@
 
 import React from "react"
 import { useRouter } from "next/navigation"
+import { buildGoogleMapsUrl } from "@/lib/utils/google-maps"
 import { motion } from "framer-motion"
 import { Badge, BadgeVariant, ActionsDropdown, DropdownItem } from "@/components/reusable"
 import {
@@ -100,9 +101,13 @@ export default function DeliveryAssignmentListRow({
         ? `#${assignment.order_number}`
         : `#${String(assignment.order_id).slice(0, 8)}`
 
-    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        assignment.delivery_address || ""
-    )}`
+    const mapsUrl = buildGoogleMapsUrl({
+        address: assignment.delivery_address,
+        latitude: assignment.latitude ?? assignment.lat,
+        longitude: assignment.longitude ?? assignment.lng,
+        city: assignment.store_city,
+        state: assignment.store_state,
+    }) || ""
 
     const handleView = () => {
         if (onView) {

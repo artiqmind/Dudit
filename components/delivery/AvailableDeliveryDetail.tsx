@@ -37,6 +37,7 @@ import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
 import { getMaskedDeliveryLocation } from "@/lib/utils/address"
+import { buildGoogleMapsUrl } from "@/lib/utils/google-maps"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -201,9 +202,13 @@ export default function AvailableDeliveryDetail({
         : `Oportunidade ${orderNumberDisplay}`
 
     const cleanStorePhone = (offer.store_phone || "").replace(/\D/g, "")
-    const storeMapsUrl = offer.store_address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(offer.store_address)}`
-        : null
+    const storeMapsUrl = buildGoogleMapsUrl({
+        address: offer.store_address,
+        latitude: offer.store_latitude ?? offer.store_lat,
+        longitude: offer.store_longitude ?? offer.store_lon,
+        city: offer.store_city,
+        state: offer.store_state,
+    })
     const storeWhatsappUrl = cleanStorePhone ? `https://wa.me/55${cleanStorePhone}` : null
 
     const handleBackClick = useCallback(() => {
@@ -407,8 +412,7 @@ export default function AvailableDeliveryDetail({
                                                                 {offer.store_name || offer.partner_name || "Estabelecimento Parceiro"}
                                                             </h3>
                                                             {offer.store_address && (
-                                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body flex items-start gap-1">
-                                                                    <MapPinIcon size={14} className="shrink-0 text-brand-inactive-text mt-0.5" />
+                                                                <p className="text-sm text-brand-inactive-text dark:text-dark-body flex items-start gap-1">
                                                                     <span>{offer.store_address}</span>
                                                                 </p>
                                                             )}
@@ -451,9 +455,13 @@ export default function AvailableDeliveryDetail({
 
                                                 {/* Paradas de Entrega */}
                                                 {ordersList.map((order: any, idx: number) => {
-                                                    const custMaps = order.delivery_address
-                                                        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`
-                                                        : null
+                                                    const custMaps = buildGoogleMapsUrl({
+                                                        address: order.delivery_address,
+                                                        latitude: order.latitude ?? order.lat,
+                                                        longitude: order.longitude ?? order.lng,
+                                                        city: offer.store_city,
+                                                        state: offer.store_state,
+                                                    })
                                                     const stopTitle = ordersList.length > 1
                                                         ? `Parada ${idx + 1} de ${ordersList.length} - Destino da Entrega (Pedido #${order.order_number || String(order.order_id).slice(0, 8)})`
                                                         : "Destino da Entrega"
@@ -555,22 +563,6 @@ export default function AvailableDeliveryDetail({
                                                             <span className="text-brand-inactive-text dark:text-dark-body font-medium">Valor Total dos Pedidos:</span>
                                                             <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(totalRouteAmount)}</span>
                                                         </div>
-                                                        {ordersList.length === 1 && (
-                                                            <>
-                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
-                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Forma de Pagamento:</span>
-                                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                        {formatPaymentMethodLabel(offer.payment_method, null) || "Não informada"}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
-                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Situação do Pagamento:</span>
-                                                                    <Badge variant={getPaymentStatusMeta(offer.payment_status || (offer as any).situation).variant} icon={<MoneyIcon />}>
-                                                                        {getPaymentStatusMeta(offer.payment_status || (offer as any).situation).label}
-                                                                    </Badge>
-                                                                </div>
-                                                            </>
-                                                        )}
                                                     </div>
                                                 </FormSection>
                                             </div>
@@ -746,7 +738,7 @@ export default function AvailableDeliveryDetail({
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
                                 <Tabs defaultValue="dados_gerais" className="w-full">
-                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border mb-6">
+                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="dados_gerais" className="px-0 pb-3 text-sm">
                                             Dados Gerais
                                         </TabsTrigger>

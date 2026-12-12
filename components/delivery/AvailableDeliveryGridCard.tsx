@@ -6,6 +6,7 @@ import { motion } from "framer-motion"
 import { Badge, Button, Tooltip } from "@/components/reusable"
 import { AlertTriangleIcon, ClockIcon, MapPinIcon, MotorbikeIcon, PackageIcon } from "@/lib/icons"
 import { getDeliveryLocality } from "@/lib/utils/address"
+import { buildGoogleMapsUrl } from "@/lib/utils/google-maps"
 import { formatCurrency } from "@/lib/utils"
 import { type AvailableDeliveryOffer } from "./AvailableDeliveryListRow"
 
@@ -53,8 +54,13 @@ export default function AvailableDeliveryGridCard({
             : `#${String(offer.order_id || assignmentId).slice(0, 8)}`
     const locality = getDeliveryLocality(offer.delivery_address)
     const destination = locality.neighborhood || offer.delivery_address || "Região local"
-    const mapQuery = [locality.neighborhood, locality.city, locality.state, "Brasil"].filter(Boolean).join(", ")
-    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery || offer.delivery_address || "Brasil")}`
+    const mapsUrl = buildGoogleMapsUrl({
+        address: offer.delivery_address,
+        latitude: offer.latitude ?? offer.lat,
+        longitude: offer.longitude ?? offer.lng,
+        city: locality.city || offer.store_city,
+        state: locality.state || offer.store_state,
+    }) || "https://www.google.com/maps/search/?api=1&query=Brasil"
 
     const handleView = () => {
         if (onView) onView(offer)

@@ -847,26 +847,34 @@ const Header: React.FC<HeaderProps> = ({
                     </div>
 
                     {/* Delivery Info */}
-                    {(!isScrolled && showDeliveryInfo && !isProductDetail) && (
-                        <div className="flex items-center justify-between mt-2.5 gap-2 min-w-0">
-                            <button
-                                type="button"
-                                onClick={() => setIsAddressModalOpen(true)}
-                                className="flex items-center gap-1.5 text-brand-inactive-text cursor-pointer overflow-hidden hover:opacity-80 transition-opacity min-w-0 flex-1 text-left"
-                            >
-                                <MapPinIcon size={14} className="shrink-0 text-white" />
-                                <span className="text-[12px] font-normal truncate text-white">
-                                    {deliveryLabel ? `Enviar para ${deliveryLabel}` : "Enviar para · Informar endereço"}
-                                </span>
-                                <ChevronRightIcon size={14} className="opacity-60 shrink-0 text-white" />
-                            </button>
-                            <IntentPrefetchLink
-                                href="/institucional/vender"
-                                className="shrink-0 text-brand-orange font-bold text-[12px] flex items-center gap-0.5 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
-                            >
-                                <PlusIcon size={14} />
-                                <span>Anunciar<span className="hidden min-[360px]:inline">&nbsp;grátis</span></span>
-                            </IntentPrefetchLink>
+                    {showDeliveryInfo && !isProductDetail && (
+                        <div
+                            className={`overflow-hidden transition-all duration-300 ease-out ${!isScrolled
+                                ? "max-h-12 opacity-100 mt-2.5"
+                                : "max-h-0 opacity-0 mt-0 pointer-events-none"
+                                }`}
+                            aria-hidden={isScrolled}
+                        >
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAddressModalOpen(true)}
+                                    className="flex items-center gap-1.5 text-brand-inactive-text cursor-pointer overflow-hidden hover:opacity-80 transition-opacity min-w-0 flex-1 text-left"
+                                >
+                                    <MapPinIcon size={14} className="shrink-0 text-white" />
+                                    <span className="text-[12px] font-normal truncate text-white">
+                                        {deliveryLabel ? `Enviar para ${deliveryLabel}` : "Enviar para · Informar endereço"}
+                                    </span>
+                                    <ChevronRightIcon size={14} className="opacity-60 shrink-0 text-white" />
+                                </button>
+                                <IntentPrefetchLink
+                                    href="/institucional/vender"
+                                    className="shrink-0 text-brand-orange font-bold text-[12px] flex items-center gap-0.5 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
+                                >
+                                    <PlusIcon size={14} />
+                                    <span>Anunciar<span className="hidden min-[360px]:inline">&nbsp;grátis</span></span>
+                                </IntentPrefetchLink>
+                            </div>
                         </div>
                     )}
                 </div>
