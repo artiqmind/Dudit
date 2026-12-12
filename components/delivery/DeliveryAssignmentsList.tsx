@@ -59,6 +59,7 @@ export default function DeliveryAssignmentsList() {
     // Detailed item state for ?view=id
     const [viewedAssignment, setViewedAssignment] = useState<any | null>(null)
     const [isLoadingViewed, setIsLoadingViewed] = useState(false)
+    const [viewedAssignmentError, setViewedAssignmentError] = useState<string | null>(null)
 
     // Availability State
     const [availability, setAvailability] = useState<string>("available")
@@ -111,12 +112,16 @@ export default function DeliveryAssignmentsList() {
     useEffect(() => {
         if (!viewedId) {
             setViewedAssignment(null)
+            setViewedAssignmentError(null)
             return
         }
 
         const local = allItems.find((it) => it.assignment_id === viewedId)
-        if (local) {
+        setViewedAssignmentError(null)
+        if (local && Number(local.order_count || 1) <= 1) {
             setViewedAssignment(local)
+        } else {
+            setViewedAssignment(null)
         }
 
         async function fetchDetails() {
@@ -125,9 +130,12 @@ export default function DeliveryAssignmentsList() {
                 const res = await getMyDeliveryAssignmentAction(viewedId!)
                 if (res.success && res.data) {
                     setViewedAssignment(res.data)
+                } else {
+                    setViewedAssignmentError(res.error || "Não foi possível carregar todos os pedidos desta rota.")
                 }
             } catch (err) {
                 console.error("Erro ao buscar detalhes da entrega:", err)
+                setViewedAssignmentError("Não foi possível carregar todos os pedidos desta rota.")
             } finally {
                 setIsLoadingViewed(false)
             }
@@ -331,6 +339,16 @@ export default function DeliveryAssignmentsList() {
                     assignment={viewedAssignment}
                     onBack={closeEntity}
                 />
+            )
+        }
+
+        if (viewedAssignmentError) {
+            return (
+                <div className="mx-auto flex min-h-[400px] max-w-xl flex-col items-center justify-center gap-3 p-6 text-center">
+                    <p className="font-semibold text-brand-dark dark:text-dark-heading">Não foi possível abrir os detalhes completos</p>
+                    <p className="text-sm text-brand-inactive-text">{viewedAssignmentError}</p>
+                    <Button variant="outline" onClick={() => { setViewedAssignmentError(null); setIsLoadingViewed(true); void getMyDeliveryAssignmentAction(viewedId).then((res) => { if (res.success && res.data) setViewedAssignment(res.data); else setViewedAssignmentError(res.error || "Tente novamente.") }).finally(() => setIsLoadingViewed(false)) }}>Tentar novamente</Button>
+                </div>
             )
         }
     }

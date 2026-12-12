@@ -779,8 +779,8 @@ export default function OrderDetailView({
   })();
   const appliedPromotionNames = Array.isArray(order.promotions_applied)
     ? order.promotions_applied
-        .map((p: any) => getPromotionDisplayName(p?.name))
-        .filter(Boolean)
+      .map((p: any) => getPromotionDisplayName(p?.name))
+      .filter(Boolean)
     : [];
   const paymentMethodDiscountAmount = Math.max(
     0,
@@ -936,10 +936,10 @@ export default function OrderDetailView({
   const rawCleanNotes = cleanOrderNotes(order.notes);
   const cleanNotes = rawCleanNotes
     ? rawCleanNotes
-        .split("\n")
-        .filter((line) => !/^Pedido gerado pela troca DVL-[A-Z0-9]+$/i.test(line.trim()))
-        .join("\n")
-        .trim() || null
+      .split("\n")
+      .filter((line) => !/^Pedido gerado pela troca DVL-[A-Z0-9]+$/i.test(line.trim()))
+      .join("\n")
+      .trim() || null
     : null;
   const cancelNote = (
     String(order.notes || "").match(/Pedido cancelado por:[\s\S]*$/)?.[0] || ""
@@ -2069,7 +2069,7 @@ export default function OrderDetailView({
                                                     Troca
                                                   </span>
                                                 </div>
-                                                <div className="space-y-2 divide-y divide-brand-border dark:divide-dark-border text-xs">
+                                                <div className="space-y-2 divide-y divide-dark-border dark:divide-brand-border text-xs">
                                                   {itemReturns.map(
                                                     (ret: any, idx: number) => {
                                                       const statusMeta =
@@ -2170,7 +2170,7 @@ export default function OrderDetailView({
                                                 <Badge
                                                   variant="purple"
                                                   icon={
-                                                    <ReturnIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                                                    <ReturnIcon className="w-3.5 h-3.5 text-brand-purple" />
                                                   }
                                                   className="cursor-pointer hover:opacity-90 px-1.5 py-0.5 min-w-0"
                                                 />

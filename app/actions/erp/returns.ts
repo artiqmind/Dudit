@@ -1142,6 +1142,18 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
         if (order.situation !== "paid" && order.situation !== "partially_paid") {
             throw new Error("Não é permitido criar solicitação para pedidos não pagos.")
         }
+
+        const { data: existingReturn } = await supabase
+            .from("return_requests")
+            .select("id")
+            .eq("order_id", base.orderId)
+            .is("deleted_at", null)
+            .limit(1)
+            .maybeSingle()
+
+        if (existingReturn) {
+            throw new Error("Já existe uma solicitação de troca ou devolução para este pedido.")
+        }
         const buyerCustomerId = await resolveBuyerCustomerId(order, user.id)
 
         // Check partner plan and returns module capability

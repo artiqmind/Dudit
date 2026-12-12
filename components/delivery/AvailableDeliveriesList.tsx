@@ -24,6 +24,7 @@ import { useMediaQuery } from "@/components/erp/hooks"
 import AvailableDeliveryGridCard from "./AvailableDeliveryGridCard"
 import AvailableDeliveryListRow, { type AvailableDeliveryOffer } from "./AvailableDeliveryListRow"
 import AvailableDeliveryDetail from "./AvailableDeliveryDetail"
+import AvailableDeliveryMapLayout from "./AvailableDeliveryMapLayout"
 import { triggerDriverLocationCapture } from "./DriverLocationBeacon"
 import { useSupabase } from "@/providers/supabase-provider"
 import { supabaseBrowser } from "@/lib/supabase/browser-client"
@@ -426,6 +427,19 @@ export default function AvailableDeliveriesList() {
             )
         }
     }
+
+    return (
+        <AvailableDeliveryMapLayout
+            offers={sortedOffers}
+            search={search}
+            onSearch={(value) => { setSearch(value); setCurrentPage(1) }}
+            onRefresh={() => loadOffers(true)}
+            onAccept={handleAccept}
+            onView={(offer) => openView(offer.assignment_id || offer.id || "")}
+            acceptingId={acceptingId}
+            refreshing={isRefreshing || isLoading || isCooldown}
+        />
+    )
 
     return (
         <FadeIn className="flex flex-col h-full bg-white dark:bg-dark-background transition-colors duration-300">

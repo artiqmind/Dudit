@@ -19,8 +19,13 @@ interface NavItem {
 const navItems: NavItem[] = [
     {
         icon: TruckIcon,
-        label: "Minhas Entregas",
+        label: "Início",
         href: "/entregadores",
+    },
+    {
+        icon: TruckIcon,
+        label: "Minhas Entregas",
+        href: "/entregadores/entregas",
     },
     {
         icon: Package,
@@ -54,6 +59,7 @@ export function DeliverySidebar({
 
     const isActivePath = useCallback((href: string) => {
         if (!pathname) return false
+        if (href === "/entregadores") return pathname === href
         if (pathname === href) return true
         return pathname.startsWith(href + "/")
     }, [pathname])

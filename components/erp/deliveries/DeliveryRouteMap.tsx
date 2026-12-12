@@ -46,12 +46,14 @@ export function DeliveryRouteMap({
   initialLat,
   initialLng,
   onRouteStatsChange,
+  drawRoute = true,
 }: {
   points: RoutePoint[]
   origin?: RouteOrigin
   initialLat?: number | null
   initialLng?: number | null
   onRouteStatsChange?: (stats: RouteStats | null) => void
+  drawRoute?: boolean
 }) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
@@ -482,7 +484,11 @@ export function DeliveryRouteMap({
         }
       }
 
-      void fetchRoute()
+      if (drawRoute) void fetchRoute()
+      else {
+        clearRouteLayer()
+        setRouteStats(null)
+      }
     } else {
       clearRouteLayer()
       setRouteStats(null)
@@ -492,7 +498,7 @@ export function DeliveryRouteMap({
       cancelled = true
       abortCtrl.abort()
     }
-  }, [points, origin, ready, token])
+  }, [points, origin, ready, token, drawRoute])
 
   if (!token) {
     return (

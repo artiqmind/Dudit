@@ -117,11 +117,11 @@ export default function AvailableDeliveryListRow({
             <td className="py-2.5 pl-6 pr-2 border-b border-brand-border dark:border-dark-border w-[160px]">
                 <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading group-hover:text-brand-green transition-colors font-mono">
+                        <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading group-hover:text-brand-green transition-colors">
                             {orderNumberDisplay}
                         </span>
                         {orderCount > 1 && (
-                            <Badge variant="purple" className="scale-90 origin-left">
+                            <Badge variant="purple" className="scale-90 origin-left" icon={null}>
                                 {orderCount} paradas
                             </Badge>
                         )}

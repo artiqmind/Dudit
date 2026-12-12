@@ -208,12 +208,6 @@ export function MySubscriptionsClient({
               <div className="hidden lg:block items-center mb-8">
                 <div>
                   <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading flex items-center gap-2">
-                    Minhas Assinaturas
-                    {items.length > 0 && (
-                      <span className="text-brand-inactive-text dark:text-dark-body font-bold text-base lg:text-lg ml-2">
-                        ({items.length})
-                      </span>
-                    )}
                   </h1>
                   <p className="text-md text-brand-inactive-text dark:text-dark-body mt-1">
                     Acompanhe seus planos recorrentes, entregas e créditos
@@ -227,6 +221,7 @@ export function MySubscriptionsClient({
                   <TabsList className="mb-6 px-0">
                     <TabsTrigger value="subscriptions">
                       Assinaturas
+                      {items.length > 0 && <span className="ml-1.5 text-xs font-normal">({items.length})</span>}
                     </TabsTrigger>
                     <TabsTrigger value="credits">
                       Meus Créditos{" "}

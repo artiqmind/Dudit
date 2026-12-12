@@ -46,6 +46,7 @@ import { useMediaQuery } from "@/components/erp/hooks"
 import { parseAddressString } from "@/components/erp/orders/CreateOrder"
 import type { DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import { triggerDriverLocationCapture } from "./DriverLocationBeacon"
+import AvailableDeliveriesMap from "./AvailableDeliveriesMap"
 
 const ITEMS_PER_PAGE = 10
 
@@ -288,7 +289,7 @@ export default function AvailableDeliveryDetail({
     return (
         <FadeIn className="h-full">
             <div className="flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
-                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)} className="flex flex-col h-full w-full">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full w-full">
                     <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
 
                         {/* Sticky Header */}
@@ -307,33 +308,29 @@ export default function AvailableDeliveryDetail({
                                     <div className="flex flex-col gap-1 overflow-hidden min-w-0">
                                         <h1 className={`font-bold transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
                                             <span className="hidden md:inline truncate">{pageTitle}</span>
-                                            <Badge variant="orange" className="shrink-0">Disponível</Badge>
+                                            <Badge variant="orange" className="shrink-0" icon={null}>Disponível</Badge>
                                             {ordersList.length > 1 && (
-                                                <Badge variant="gray" className="shrink-0">{ordersList.length} paradas</Badge>
+                                                <Badge variant="purple" className="shrink-0" icon={null}>{ordersList.length} paradas</Badge>
                                             )}
                                         </h1>
-                                        <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-300 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
+                                        <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
                                             <span>Loja: <strong className="text-brand-dark dark:text-dark-heading">{offer.store_name || offer.partner_name || "Estabelecimento"}</strong></span>
                                             {tierSecondsLeft !== null && tierSecondsLeft > 0 ? (
                                                 <>
-                                                    <span>•</span>
-                                                    <span className="flex items-center gap-1 font-semibold text-brand-inactive-text">
-                                                        fecha em {tierSecondsLeft}s
-                                                    </span>
+                                                    <span>• fecha em ${tierSecondsLeft}s</span>
                                                 </>
                                             ) : elapsedMinutes !== null ? (
                                                 <>
-                                                    <span>•</span>
-                                                    <span className="flex items-center gap-1 font-semibold text-brand-inactive-text">
-                                                        {elapsedMinutes === 0 ? "Solicitada agora" : `Aguardando há ${elapsedMinutes} min`}
-                                                    </span>
+                                                    <span>• {elapsedMinutes === 0 ? "Solicitada agora" : `Aguardando há ${elapsedMinutes} min`}</span>
                                                 </>
                                             ) : null}
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-3 shrink-0">
+                                    {/* Desktop action buttons */}
+                                    <div className="hidden md:flex items-center gap-3 shrink-0 ml-3">
                                         <Button
+                                            variant="destructive"
                                             onClick={handleDecline}
                                             disabled={loading || declining}
                                             isLoading={declining}
@@ -351,12 +348,15 @@ export default function AvailableDeliveryDetail({
                                 </div>
 
                                 <div className="pt-2 md:pt-4">
-                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border">
+                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="resumo" className="px-0 pb-3 text-sm">
                                             Resumo da Rota
                                         </TabsTrigger>
                                         <TabsTrigger value="itens" className="px-0 pb-3 text-sm">
                                             Itens do Pedido ({allItems.length})
+                                        </TabsTrigger>
+                                        <TabsTrigger value="mapa" className="px-0 pb-3 text-sm lg:hidden">
+                                            Mapa
                                         </TabsTrigger>
                                     </TabsList>
                                 </div>
@@ -575,6 +575,12 @@ export default function AvailableDeliveryDetail({
                                                 </SidebarCard>
                                             </div>
                                         </div>
+                                    </FadeIn>
+                                )}
+
+                                {activeTab === "mapa" && (
+                                    <FadeIn key="mapa" className="lg:hidden">
+                                        <AvailableDeliveriesMap offers={[offer]} />
                                     </FadeIn>
                                 )}
 

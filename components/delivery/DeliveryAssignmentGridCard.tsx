@@ -1,13 +1,11 @@
 "use client"
 
-import React from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
-import { Badge, ActionsDropdown, DropdownItem } from "@/components/reusable"
+import { Badge, ActionsDropdown, DropdownItem, Tooltip } from "@/components/reusable"
 import {
-    TruckIcon,
     MapPinIcon,
-    Package,
+    MotorbikeIcon,
 } from "@/lib/icons"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { type DeliveryAssignmentItem, statusConfig } from "./DeliveryAssignmentListRow"
@@ -53,7 +51,7 @@ export default function DeliveryAssignmentGridCard({ assignment, onView }: Deliv
             <div className="flex gap-4 mb-2">
                 {/* Avatar */}
                 <div className="w-12 h-12 rounded-full bg-brand-gray dark:bg-dark-border shrink-0 flex items-center justify-center border border-brand-border dark:border-dark-border">
-                    <TruckIcon className="w-6 h-6 text-brand-inactive-text dark:text-dark-body" />
+                    <MotorbikeIcon className="w-6 h-6 text-brand-inactive-text dark:text-dark-body" />
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -61,24 +59,21 @@ export default function DeliveryAssignmentGridCard({ assignment, onView }: Deliv
                     <div className="flex justify-between items-start gap-1">
                         <div className="flex items-center gap-2 min-w-0 pr-1 flex-nowrap">
                             <h3
-                                className="font-bold text-[14px] text-brand-dark dark:text-dark-heading leading-tight truncate shrink-0 font-mono"
+                                className="font-bold text-[14px] text-brand-dark dark:text-dark-heading leading-tight truncate shrink-0"
                                 title={String(orderNumberDisplay)}
                             >
                                 {orderNumberDisplay}
                             </h3>
                             <div className="flex items-center shrink-0">
-                                <Badge variant={statusMeta.variant} className="whitespace-nowrap scale-90 shrink-0">
-                                    {statusMeta.label}
-                                </Badge>
+                                <Tooltip text={statusMeta.label}>
+                                    <Badge variant={statusMeta.variant} className="object-contain"></Badge>
+                                </Tooltip>
                             </div>
                         </div>
 
                         {/* Ações */}
                         <div className="shrink-0 -mt-0.5 -mr-1" onClick={(e) => e.stopPropagation()}>
                             <ActionsDropdown>
-                                <DropdownItem onClick={() => handleView()}>
-                                    <TruckIcon size={16} /> Ver Detalhes
-                                </DropdownItem>
                                 <DropdownItem onClick={() => window.open(mapsUrl, "_blank")}>
                                     <MapPinIcon size={16} /> Abrir Rota no Maps
                                 </DropdownItem>

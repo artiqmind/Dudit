@@ -847,9 +847,9 @@ export default function CreateOrder({
         const customerAddrCep = String(customerAddr?.zipCode || customerAddr?.zip_code || "").replace(/\D/g, "")
         const destinationCoords =
             customerAddr &&
-            customerAddr.latitude != null &&
-            customerAddr.longitude != null &&
-            (!cleanCurrentCep || !customerAddrCep || cleanCurrentCep === customerAddrCep)
+                customerAddr.latitude != null &&
+                customerAddr.longitude != null &&
+                (!cleanCurrentCep || !customerAddrCep || cleanCurrentCep === customerAddrCep)
                 ? { lat: Number(customerAddr.latitude), lng: Number(customerAddr.longitude) }
                 : null
 
@@ -2552,7 +2552,8 @@ export default function CreateOrder({
                     isOpen={isDriverSheetOpen}
                     onClose={() => setIsDriverSheetOpen(false)}
                     partnerId={partnerId}
-                    orderId={editOrderId || (orderId !== "new" ? orderId : undefined)}
+                    // draftOrderId is only a client-side placeholder until save; never query delivery status with it.
+                    orderId={editOrderId}
                     orderNumber={editOrderId ? String(editOrderId).slice(0, 8) : undefined}
                     draftItems={items
                         .filter((item: any) => !item.isService && !item.serviceId && item.lineType !== "service_booking")
@@ -2566,6 +2567,11 @@ export default function CreateOrder({
                     onDeliveryRequested={() => {
                         setPlatformDriver({ id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
                         setSelectedDeliveryPersonId("platform:dudit_network")
+                    }}
+                    onDraftDeliverySelected={(deliveryNotes) => {
+                        setPlatformDriver({ id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
+                        setSelectedDeliveryPersonId("platform:dudit_network")
+                        if (deliveryNotes.trim()) setNotes(deliveryNotes)
                     }}
                     onSelect={(driverId: string, driver?: any) => {
                         if (driver) setPlatformDriver(driver)

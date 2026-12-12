@@ -124,7 +124,7 @@ export default function DeliveryAssignmentListRow({
             <td className="py-2.5 pl-6 pr-2 border-b border-brand-border dark:border-dark-border w-[180px]">
                 <div className="flex flex-col">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading group-hover:text-brand-green transition-colors font-mono">
+                        <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading group-hover:text-brand-green transition-colors">
                             {orderNumberDisplay}
                         </span>
                         {Number(assignment.order_count || 1) > 1 && (
@@ -185,9 +185,6 @@ export default function DeliveryAssignmentListRow({
             <td className="py-2.5 pr-6 pl-2 border-b border-brand-border dark:border-dark-border text-center w-[70px] rounded-r-lg" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-center action-btn">
                     <ActionsDropdown>
-                        <DropdownItem onClick={() => handleView()}>
-                            <TruckIcon size={16} /> Ver Detalhes
-                        </DropdownItem>
                         <DropdownItem onClick={() => window.open(mapsUrl, "_blank")}>
                             <MapPinIcon size={16} /> Abrir Rota no Maps
                         </DropdownItem>

@@ -15,7 +15,6 @@ import {
     Pagination,
     ListItem,
     Accordion,
-    CustomerCard,
     IconPlaceholder,
     SidebarCard,
     FormTextarea,
@@ -53,9 +52,9 @@ import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
 import { useMediaQuery } from "@/components/erp/hooks"
-import { parseAddressString } from "@/components/erp/orders/CreateOrder"
 import { statusConfig, type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import PaymentStatusModal from "@/components/erp/orders/PaymentStatusModal"
+import AvailableDeliveriesMap from "./AvailableDeliveriesMap"
 
 const STEPS = [
     { key: "assigned", label: "Atribuída" },
@@ -143,6 +142,7 @@ export default function DeliveryAssignmentDetail({
             },
         ]
     }, [assignment])
+    const routeMapOffers = React.useMemo(() => [assignment], [assignment])
 
     useEffect(() => {
         if (ordersList.length > 0) {
@@ -531,13 +531,15 @@ export default function DeliveryAssignmentDetail({
                                             <TabsTrigger value="resumo">Resumo</TabsTrigger>
                                             <TabsTrigger value="itens">Itens do Pedido ({items.length})</TabsTrigger>
                                             <TabsTrigger value="historico">Histórico</TabsTrigger>
+                                            <TabsTrigger value="mapa" className="lg:hidden">Mapa</TabsTrigger>
                                         </TabsList>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Tab Content */}
-                            <div className="px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px]">
+                            <div className="grid min-h-[calc(100dvh-170px)] grid-cols-1 gap-5 px-3 py-4 md:px-6 md:py-6 lg:grid-cols-2">
+                                <div className="min-w-0">
                                 <AnimatePresence mode="wait">
                                     {activeTab === "resumo" && (
                                         <FadeIn key="resumo" className="block">
@@ -905,8 +907,35 @@ export default function DeliveryAssignmentDetail({
                                                             </div>
                                                         )}
                                                     </SidebarCard>
+
+                                                    <SidebarCard hasSeparator title="Informações da Entrega">
+                                                        <div className="space-y-3 text-sm">
+                                                            {([
+                                                                ["Criada", assignment.assigned_at],
+                                                                ["Aceita", assignment.accepted_at],
+                                                                ["Retirada na loja", assignment.picked_up_at],
+                                                                ["Saída para entrega", assignment.out_for_delivery_at],
+                                                                ["Conclusão", assignment.completed_at || assignment.delivered_at],
+                                                            ] as const).map(([label, value]) => value ? (
+                                                                <div key={label} className="flex items-center justify-between gap-3">
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body">{label}</span>
+                                                                    <span className="text-right font-medium text-brand-dark dark:text-dark-heading">{formatDateTime(value)}</span>
+                                                                </div>
+                                                            ) : null)}
+                                                            <div className="flex items-center justify-between gap-3">
+                                                                <span className="text-brand-inactive-text dark:text-dark-body">Status</span>
+                                                                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                                                            </div>
+                                                        </div>
+                                                    </SidebarCard>
                                                 </div>
                                             </div>
+                                        </FadeIn>
+                                    )}
+
+                                    {activeTab === "mapa" && (
+                                        <FadeIn key="mapa" className="lg:hidden">
+                                            <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup />
                                         </FadeIn>
                                     )}
 
@@ -1067,6 +1096,11 @@ export default function DeliveryAssignmentDetail({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
+                                </div>
+                                <aside className="hidden min-h-[520px] lg:sticky lg:top-24 lg:block lg:h-[calc(100dvh-120px)]">
+                                    <div className="mb-3 text-sm font-semibold text-brand-dark dark:text-dark-heading">Mapa da rota</div>
+                                    <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup />
+                                </aside>
                             </div>
                         </div>
                     </Tabs>
@@ -1241,29 +1275,23 @@ export default function DeliveryAssignmentDetail({
                                                         {orderDate ? formatDateTime(orderDate) : "-"}
                                                     </span>
                                                 </div>
-                                                {order.delivery_address && (
-                                                    <div className="flex justify-between items-start text-sm gap-4">
-                                                        <span className="text-brand-inactive-text dark:text-dark-body font-medium shrink-0">Endereço de Entrega</span>
-                                                        <span className="font-bold text-brand-dark dark:text-dark-heading text-right flex items-start gap-1">
-                                                            <MapPinIcon size={14} className="shrink-0 mt-0.5 text-brand-inactive-text" />
-                                                            {order.delivery_address}
-                                                        </span>
-                                                    </div>
-                                                )}
                                             </div>
 
                                             <div className="border-t border-brand-border dark:border-dark-border w-full" />
 
-                                            <CustomerCard
-                                                customer={{
-                                                    name: order.customer_name || "Cliente",
-                                                    phone: order.customer_phone || "",
-                                                    email: order.customer_email || "",
-                                                }}
-                                                address={order.delivery_address ? parseAddressString(order.delivery_address) : null}
-                                                showMap={true}
-                                                chrome="minimal"
-                                            />
+                                            <div className="rounded-2xl border border-brand-border p-4 dark:border-dark-border">
+                                                <div>
+                                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Cliente</p>
+                                                    <p className="mt-1 font-semibold text-brand-dark dark:text-dark-heading">{order.customer_name || "Cliente"}</p>
+                                                </div>
+                                                <div className="mt-4 border-t border-brand-border pt-4 dark:border-dark-border">
+                                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Endereço de entrega</p>
+                                                    <p className="mt-1 flex items-start gap-2 text-sm font-medium text-brand-dark dark:text-dark-heading">
+                                                        <MapPinIcon size={16} className="mt-0.5 shrink-0 text-brand-green" />
+                                                        {order.delivery_address || "Endereço de entrega não informado"}
+                                                    </p>
+                                                </div>
+                                            </div>
 
                                             {order.notes && (
                                                 <div>

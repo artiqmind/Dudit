@@ -11,12 +11,13 @@ import {
     TabsList,
     TabsTrigger,
     TabsContent,
+    IconPlaceholder,
 } from "@/components/reusable"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer, useBodyScrollLock } from "@/lib/modal-stack"
-import { SearchIcon, TrashIcon, XIcon, ShoppingBagIcon, ChevronDownIcon } from "@/lib/icons"
+import { SearchIcon, TrashIcon, XIcon, ShoppingBagIcon, ChevronDownIcon, PackageIcon } from "@/lib/icons"
 import { formatCurrency } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import {
@@ -284,10 +285,10 @@ export function MarketplaceExchangeProductPicker({
                                                         {product.name}
                                                     </p>
                                                     {isFromOrder && (
-                                                        <Badge variant="gray" className="text-[10px]">Do seu pedido</Badge>
+                                                        <Badge variant="gray" icon={null}>Do seu pedido</Badge>
                                                     )}
                                                     {selectedVariantsCount > 0 && (
-                                                        <Badge variant="green" className="text-[10px]">{selectedVariantsCount} sel.</Badge>
+                                                        <Badge variant="green" icon={null}>{selectedVariantsCount} sel.</Badge>
                                                     )}
                                                 </div>
                                                 <div className="flex items-center gap-2 text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 flex-wrap">
@@ -348,11 +349,10 @@ export function MarketplaceExchangeProductPicker({
                                                         return (
                                                             <div
                                                                 key={variant.id}
-                                                                className={`inline-flex items-center gap-2 pr-2 py-1 pl-1 rounded-lg border transition-all ${
-                                                                    vQty > 0
-                                                                        ? "bg-brand-green/5 border-brand-green dark:bg-brand-green/10"
-                                                                        : "bg-white hover:bg-brand-gray dark:bg-dark-surface dark:hover:bg-zinc-800 border-brand-border dark:border-dark-border hover:border-brand-green dark:hover:border-brand-green"
-                                                                }`}
+                                                                className={`inline-flex items-center gap-2 pr-2 py-1 pl-1 rounded-lg border transition-all ${vQty > 0
+                                                                    ? "bg-brand-green/5 border-brand-green dark:bg-brand-green/10"
+                                                                    : "bg-white hover:bg-brand-gray dark:bg-dark-surface dark:hover:bg-zinc-800 border-brand-border dark:border-dark-border hover:border-brand-green dark:hover:border-brand-green"
+                                                                    }`}
                                                             >
                                                                 <button
                                                                     type="button"
@@ -408,17 +408,15 @@ export function MarketplaceExchangeProductPicker({
                 <TabsContent value="selected" className="flex-1 overflow-y-auto custom-scrollbar mt-0 p-4 space-y-3">
                     {selectedItems.length === 0 ? (
                         <div className="py-12 text-center space-y-3">
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body">
-                                Nenhum produto selecionado para a troca ainda.
-                            </p>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setActiveTab("products")}
-                            >
-                                Ver produtos disponíveis
-                            </Button>
+                            <IconPlaceholder
+                                icon={PackageIcon}
+                                title="Nenhum produto selecionado para a troca ainda."
+                                itemButton={{
+                                    text: "Ver produtos disponíveis",
+                                    action: () => setActiveTab("products"),
+                                    variant: "outline",
+                                }}
+                            />
                         </div>
                     ) : (
                         selectedItems.map((item, idx) => {
@@ -432,7 +430,7 @@ export function MarketplaceExchangeProductPicker({
                                     <img
                                         src={thumb}
                                         alt={item.product_name}
-                                        className="w-12 h-12 rounded-xl object-cover border border-brand-border dark:border-dark-border shrink-0"
+                                        className="w-12 h-12 rounded-full object-cover border border-brand-border dark:border-dark-border shrink-0"
                                         onError={(e: any) => { e.target.src = PLACEHOLDER_IMAGE }}
                                     />
                                     <div className="flex-1 min-w-0">

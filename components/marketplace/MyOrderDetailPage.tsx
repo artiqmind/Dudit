@@ -985,6 +985,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         isPaidOrPartiallyPaid &&
         (!canRequestOrderCancellation(order) || isPostingOverdue) &&
         !isCancelled &&
+        !latestReturnRequest &&
         hasReturnableItems &&
         !storeDeleted;
 
@@ -2785,7 +2786,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                     </Button>
                                                 )}
 
-                                                {!canCancelOrder && !showReturnRequestButton && order.situation !== "cancelled" && !hasActiveReturn && (
+                                                {!canCancelOrder && !showReturnRequestButton && order.situation !== "cancelled" && !latestReturnRequest && (
                                                     <InfoCard
                                                         message="Este pedido já está sendo processado. Assim que sair para entrega, você poderá solicitar devolução, troca ou reembolso."
                                                         color="gray"
@@ -2883,7 +2884,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                             </Button>
                                         )}
 
-                                        {!canCancelOrder && !showReturnRequestButton && order.situation !== "cancelled" && !hasActiveReturn && (
+                                        {!canCancelOrder && !showReturnRequestButton && order.situation !== "cancelled" && !latestReturnRequest && (
                                             <InfoCard
                                                 message="Este pedido já está sendo processado. Assim que sair para entrega, você poderá solicitar devolução, troca ou reembolso."
                                                 color="gray"

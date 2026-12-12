@@ -38,11 +38,14 @@ function normalizeError(error: any, fallback: string) {
 }
 
 export async function getDeliveryDashboardAction() {
-  await requireDeliveryDriver()
+  const driver = await requireDeliveryDriver()
   const supabase = await getSupabaseServerClient()
-  const { data, error } = await supabase.rpc("get_my_delivery_dashboard")
+  const [{ data, error }, driverStats] = await Promise.all([
+    supabase.rpc("get_my_delivery_dashboard"),
+    supabase.from("delivery_drivers").select("reject_streak").eq("user_id", driver.driverId).maybeSingle(),
+  ])
   if (error) return { success: false as const, error: normalizeError(error, "Não foi possível carregar o painel.") }
-  return { success: true as const, data }
+  return { success: true as const, data: { ...data, reject_streak: Number(driverStats.data?.reject_streak || 0) } }
 }
 
 export async function listMyDeliveryAssignmentsAction(params?: {
@@ -93,23 +96,52 @@ export async function listMyDeliveryAssignmentsAction(params?: {
 }
 
 export async function getMyDeliveryAssignmentAction(assignmentId: string) {
-  await requireDeliveryDriver()
+  const { driverId } = await requireDeliveryDriver()
   if (!assignmentId) return { success: false as const, error: "ID inválido." }
   const supabase = await getSupabaseServerClient()
   const { data, error } = await supabase.rpc("get_my_delivery_assignment", {
     p_assignment_id: assignmentId,
   })
 
-  if (error) return { success: false as const, error: normalizeError(error, "Não foi possível carregar a entrega.") }
-  if (!data) return { success: false as const, error: "Entrega não encontrada." }
+  const { getAdminClient } = await import("@/lib/supabase/admin")
+  const admin = getAdminClient()
+  const { data: ownedAssignment } = await admin
+    .from("delivery_assignments")
+    .select("id, delivery_id, order_id, partner_id, driver_id, status, assigned_at, accepted_at, picked_up_at, out_for_delivery_at, completed_at, failed_at, delivery_fee, failure_reason, notes, payment_confirmed_at")
+    .eq("id", assignmentId)
+    .eq("driver_id", driverId)
+    .maybeSingle()
 
-  // Garante que todas as paradas/pedidos vinculados ao delivery_id sejam hidratados corretamente
-  if (data?.delivery_id && (!Array.isArray(data.orders) || data.orders.length <= 1)) {
-    const { data: delOrders } = await supabase
+  if (!ownedAssignment) return { success: false as const, error: "Entrega não encontrada ou sem permissão." }
+  const detail: any = data || {
+    assignment_id: ownedAssignment.id,
+    id: ownedAssignment.id,
+    delivery_id: ownedAssignment.delivery_id,
+    order_id: ownedAssignment.order_id,
+    partner_id: ownedAssignment.partner_id,
+    status: ownedAssignment.status,
+    assigned_at: ownedAssignment.assigned_at,
+    accepted_at: ownedAssignment.accepted_at,
+    picked_up_at: ownedAssignment.picked_up_at,
+    out_for_delivery_at: ownedAssignment.out_for_delivery_at,
+    completed_at: ownedAssignment.completed_at,
+    failed_at: ownedAssignment.failed_at,
+    delivery_fee: ownedAssignment.delivery_fee,
+    failure_reason: ownedAssignment.failure_reason,
+    notes: ownedAssignment.notes,
+    payment_confirmed_at: ownedAssignment.payment_confirmed_at,
+    orders: [],
+  }
+
+  // Reidrata sempre pelo vínculo da rota: o RPC legado pode retornar apenas o pedido principal.
+  if (ownedAssignment.delivery_id) {
+    const { data: delOrders } = await admin
       .from("delivery_orders")
       .select(`
         order_id,
         position,
+        status,
+        delivered_at,
         orders (
           id,
           order_number,
@@ -135,19 +167,18 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
           )
         )
       `)
-      .eq("delivery_id", data.delivery_id)
+      .eq("delivery_id", ownedAssignment.delivery_id)
       .order("position", { ascending: true })
 
-    if (delOrders && delOrders.length > 1) {
-      const buyerIds = delOrders.map((d: any) => d.orders?.buyer_id).filter(Boolean)
+    if (delOrders?.length) {
+      const buyerIds = delOrders.map((row: any) => row.orders?.buyer_id).filter(Boolean)
       const { data: customerRows } = buyerIds.length > 0
-        ? await supabase.from("customers").select("id, name, phone, email").in("id", buyerIds)
+        ? await admin.from("customers").select("id, name, phone, email").in("id", buyerIds)
         : { data: [] }
-      const custMap = new Map((customerRows || []).map((c: any) => [c.id, c]))
-
-      data.orders = delOrders.map((d: any) => {
+      const customerById = new Map<string, any>((customerRows || []).map((customer: any) => [String(customer.id), customer]))
+      detail.orders = delOrders.map((d: any) => {
         const ord = d.orders || {}
-        const cust = ord.buyer_id ? custMap.get(ord.buyer_id) : null
+        const cust = ord.buyer_id ? customerById.get(String(ord.buyer_id)) : null
         const rawItems = ord.order_items || []
         return {
           order_id: ord.id || d.order_id,
@@ -162,7 +193,11 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
           payment_method: ord.payment_method || "",
           payment_status: ord.situation || "pending",
           situation: ord.situation || "pending",
-          delivery_status: ord.delivery_status || (data.status === "delivered" ? "delivered" : data.status === "out_for_delivery" ? "sent" : "preparing"),
+          delivery_status: d.status === "delivered" || ord.delivery_status === "delivered"
+            ? "delivered"
+            : (ord.delivery_status || (detail.status === "out_for_delivery" ? "sent" : "preparing")),
+          status: d.status || ord.delivery_status || "pending",
+          delivered_at: d.delivered_at || null,
           delivery_type: ord.delivery_type || "delivery",
           notes: ord.notes || "",
           created_at: ord.created_at || null,
@@ -183,15 +218,14 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
           })),
         }
       })
-      data.order_count = data.orders.length
+      detail.order_count = detail.orders.length
     }
   }
 
-  if (data) {
-    data.requires_delivery_otp = true
-  }
+  detail.requires_delivery_otp = true
 
-  return { success: true as const, data }
+  if (error && !data) console.warn("[getMyDeliveryAssignmentAction] RPC falhou; usando os dados da rota vinculada.", error)
+  return { success: true as const, data: detail }
 }
 
 export async function listAvailableDeliveryOffersAction(params?: { limit?: number }) {
@@ -1481,6 +1515,18 @@ export async function markSingleOrderDeliveredAction(params: {
     return { success: false as const, error: "A entrega precisa estar em retirada ou em rota para marcar pedidos individualmente." }
   }
 
+  if (assignment.delivery_id) {
+    const { data: linkedOrder } = await admin
+      .from("delivery_orders")
+      .select("order_id")
+      .eq("delivery_id", assignment.delivery_id)
+      .eq("order_id", params.orderId)
+      .maybeSingle()
+    if (!linkedOrder) return { success: false as const, error: "Este pedido não pertence a esta rota." }
+  } else if (assignment.order_id !== params.orderId) {
+    return { success: false as const, error: "Este pedido não pertence a esta entrega." }
+  }
+
   await ensureDeliveryRecordForAssignment(admin, params.assignmentId, user.id)
 
   // Validar código OTP se exigido
@@ -1512,7 +1558,7 @@ export async function markSingleOrderDeliveredAction(params: {
   const nowIso = new Date().toISOString()
 
   // Mark this specific order as delivered
-  await getAdminClient()
+  const { error: orderUpdateError } = await admin
     .from("orders")
     .update({
       delivery_status: "delivered",
@@ -1521,21 +1567,23 @@ export async function markSingleOrderDeliveredAction(params: {
     })
     .eq("id", params.orderId)
     .eq("partner_id", assignment.partner_id)
+  if (orderUpdateError) return { success: false as const, error: "Não foi possível atualizar o status deste pedido." }
 
   // Update delivery_orders for this specific order
   if (assignment.delivery_id) {
-    await getAdminClient()
+    const { error: stopUpdateError } = await admin
       .from("delivery_orders")
       .update({ status: "delivered", delivered_at: nowIso })
       .eq("delivery_id", assignment.delivery_id)
       .eq("order_id", params.orderId)
+    if (stopUpdateError) return { success: false as const, error: "Não foi possível atualizar esta parada da rota." }
 
-    // Check if all orders in this delivery are now delivered
-    const { data: pendingOrders } = await getAdminClient()
+    // Só finaliza a rota depois de todas as paradas estarem marcadas como entregues.
+    const { data: pendingOrders } = await admin
       .from("delivery_orders")
       .select("order_id")
       .eq("delivery_id", assignment.delivery_id)
-      .neq("status", "delivered")
+      .or("status.is.null,status.neq.delivered")
 
     if (!pendingOrders || pendingOrders.length === 0) {
       // All orders delivered - mark the whole delivery + assignment as delivered

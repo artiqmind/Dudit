@@ -39,6 +39,7 @@ export interface DeliveryDriverPickerSheetProps {
     destinationAddress?: string | null
     deliveryFee?: number
     onDeliveryRequested?: (assignmentId: string) => void
+    onDraftDeliverySelected?: (notes: string) => void
     onDeliveryCancelled?: () => void
     /** Backward compatibility */
     drivers?: any[]
@@ -57,6 +58,7 @@ export default function DeliveryDriverPickerSheet({
     destinationAddress,
     deliveryFee = 0,
     onDeliveryRequested,
+    onDraftDeliverySelected,
     onDeliveryCancelled,
     onSelect,
 }: DeliveryDriverPickerSheetProps) {
@@ -144,7 +146,20 @@ export default function DeliveryDriverPickerSheet({
     }, [isOpen, primaryOrderId, activeRequest, checkRequestStatus])
 
     const handleRequestDelivery = async () => {
-        if (targetOrderIds.length === 0 || !partnerId) {
+        if (!partnerId) {
+            toast.error("Não foi possível identificar o parceiro deste pedido.")
+            return
+        }
+
+        if (!primaryOrderId) {
+            onSelect?.("platform:dudit_network", { id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
+            onDraftDeliverySelected?.(notes)
+            toast.success("Rede Dudit selecionada. A solicitação será enviada ao salvar o pedido.")
+            onClose()
+            return
+        }
+
+        if (targetOrderIds.length === 0) {
             toast.error("Salve o pedido primeiro para poder solicitar um entregador Dudit.")
             return
         }
@@ -571,7 +586,11 @@ export default function DeliveryDriverPickerSheet({
                         )}
 
                         {!primaryOrderId && (
-                            <InfoCard message="Salve o pedido primeiro para poder disparar a solicitação para a rede." color="orange" />
+                            <InfoCard
+                                title="Pedido ainda não salvo"
+                                message="Você pode selecionar a rede agora. A solicitação será enviada automaticamente assim que salvar o pedido."
+                                color="blue"
+                            />
                         )}
                     </div>
                 )}
@@ -587,11 +606,10 @@ export default function DeliveryDriverPickerSheet({
                             onClick={handleRequestDelivery}
                             disabled={
                                 isSubmitting ||
-                                !primaryOrderId ||
-                                (Boolean(dimensionsCheck?.dimensionsUnknown) && !acknowledgeUnknownDimensions)
+                                (Boolean(primaryOrderId && dimensionsCheck?.dimensionsUnknown) && !acknowledgeUnknownDimensions)
                             }
                         >
-                            {isSubmitting ? "Solicitando..." : "Solicitar Entregador Dudit"}
+                            {isSubmitting ? "Solicitando..." : primaryOrderId ? "Solicitar Entregador Dudit" : "Selecionar rede Dudit"}
                         </Button>
                     </footer>
                 ) : null
