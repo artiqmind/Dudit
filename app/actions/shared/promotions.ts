@@ -1462,7 +1462,7 @@ export async function getPromotionScopeDataAction(partnerId: string, storeId?: s
   }
 }
 
-export async function listActivePromotionsInBatch(partnerIds: string[], customerId?: string | null) {
+async function _listActivePromotionsInBatchCore(partnerIds: string[], customerId?: string | null) {
   if (!partnerIds || partnerIds.length === 0) return {}
 
   const rawIds = Array.from(new Set(partnerIds.filter(Boolean)))
@@ -1642,6 +1642,25 @@ export async function listActivePromotionsInBatch(partnerIds: string[], customer
   }
 
   return result
+}
+
+export async function listActivePromotionsInBatch(partnerIds: string[], customerId?: string | null) {
+  if (!partnerIds || partnerIds.length === 0) return {}
+  const sortedIds = Array.from(new Set(partnerIds.filter(Boolean))).sort()
+  if (sortedIds.length === 0) return {}
+
+  if (customerId) {
+    return _listActivePromotionsInBatchCore(sortedIds, customerId)
+  }
+
+  return unstable_cache(
+    async () => _listActivePromotionsInBatchCore(sortedIds, null),
+    ["marketplace-active-promotions-batch", sortedIds.join(",")],
+    {
+      tags: ["promotions"],
+      revalidate: 60,
+    }
+  )()
 }
 
 

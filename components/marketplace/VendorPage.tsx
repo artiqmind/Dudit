@@ -2564,7 +2564,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
             <div ref={topRef} className={categoryView ? "hidden lg:block" : ""}>
                 <div className="w-full max-w-[1400px] mx-auto">
                     <div className="relative w-full max-w-[1400px] rounded-none md:rounded-xl lg:rounded-2xl overflow-hidden cursor-pointer select-none transition-all duration-300 bg-gray-100 aspect-[1400/300] dark:bg-dark-border/50 lg:mb-4">
-                        <img src={bannerImage} alt="Banner" className="w-full h-full object-cover object-center" />
+                        <img src={bannerImage} alt="Banner" fetchPriority="high" decoding="async" className="w-full h-full object-cover object-center" />
                     </div>
                 </div>
 

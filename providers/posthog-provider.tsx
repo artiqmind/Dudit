@@ -96,6 +96,7 @@ function initializePostHog(): void {
         capture_heatmaps: false,
         opt_out_capturing_by_default: false,
         disable_session_recording: false,
+        disable_surveys: true,
         // Client-side error tracking is kept here so every $exception can be
         // watched next to its session replay. Sentry stays responsible for
         // alerting and server-side stack traces.
@@ -132,7 +133,12 @@ function initializePostHog(): void {
         loaded: (ph) => {
             if (isAnalyticsAllowed()) {
                 ph.opt_in_capturing()
-                ph.startSessionRecording()
+                // Defer rrweb DOM snapshot so session recording never competes with LCP/hydration.
+                setTimeout(() => {
+                    if (isAnalyticsAllowed()) {
+                        ph.startSessionRecording()
+                    }
+                }, 1500)
                 try {
                     const sessionId = ph.get_session_id()
                     if (sessionId) Sentry.setTag("posthog_session_id", sessionId)
@@ -147,14 +153,23 @@ function initializePostHog(): void {
     })
 }
 
-if (isAnalyticsAllowed()) initializePostHog()
-
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
     const [isPreferencesOpen, setIsPreferencesOpen] = useState(false)
 
     useEffect(() => {
+        // Defer PostHog initialization until browser idle so third-party scripts
+        // never block React hydration or LCP on cold loads.
+        let idleId: number | null = null
+        let timeoutId: ReturnType<typeof setTimeout> | null = null
         if (isAnalyticsAllowed()) {
-            initializePostHog()
+            const start = () => {
+                if (isAnalyticsAllowed()) initializePostHog()
+            }
+            if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+                idleId = (window as any).requestIdleCallback(start, { timeout: 2500 })
+            } else {
+                timeoutId = setTimeout(start, 1500)
+            }
         }
 
         const reopen = () => setIsPreferencesOpen(true)
@@ -171,6 +186,10 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         window.addEventListener("dudit:privacy-settings", reopen)
         window.addEventListener("dudit:analytics-consent", sync)
         return () => {
+            if (idleId !== null && typeof window !== "undefined" && "cancelIdleCallback" in window) {
+                (window as any).cancelIdleCallback(idleId)
+            }
+            if (timeoutId !== null) clearTimeout(timeoutId)
             window.removeEventListener("dudit:privacy-settings", reopen)
             window.removeEventListener("dudit:analytics-consent", sync)
         }

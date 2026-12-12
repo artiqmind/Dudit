@@ -892,7 +892,7 @@ export function PlanDetailsPageClient({
         alt: string,
         layout: "inline" | "lightbox" = "inline",
     ) => {
-        return <motion.img key={item.src} src={item.src} className={className} alt={alt} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} />
+        return <motion.img key={item.src} src={item.src} fetchPriority={layout === "inline" ? "high" : "auto"} decoding="async" className={className} alt={alt} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} />
     }
 
     return (
@@ -1207,7 +1207,7 @@ export function PlanDetailsPageClient({
                                         <div key={i} onClick={() => goToImage(i)}
                                             className={`w-full aspect-square rounded-md border cursor-pointer overflow-hidden transition-all
                                                 ${activeImgIndex === i ? "border-brand-green ring-1 ring-brand-green" : "border-brand-border hover:border-brand-border"}`}>
-                                            <img src={item.src} className="w-full h-full object-cover" alt={`Foto de ${plan.name} em ${partner.city}`} />
+                                            <img src={item.src} className="w-full h-full object-cover" alt={`Foto de ${plan.name} em ${partner.city}`} loading="lazy" decoding="async" />
                                         </div>
                                     ))}
                                 </div>

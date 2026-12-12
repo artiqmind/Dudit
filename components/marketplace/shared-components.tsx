@@ -589,7 +589,7 @@ function getCachedPartnerPromotions(partnerId: string) {
         promotionsCache[partnerId] = new Promise<any[]>((resolve) => {
             pendingPromotions.set(partnerId, { resolve })
             if (promotionsBatchTimer === null) {
-                promotionsBatchTimer = setTimeout(flushPromotionsBatch, 0)
+                promotionsBatchTimer = setTimeout(flushPromotionsBatch, 150)
             }
         })
     }
