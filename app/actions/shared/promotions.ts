@@ -9,7 +9,7 @@ import { PromotionType, DiscountType, ApplyScope, PricingPromotion } from "@/lib
 import { calculateOrderPricing } from "@/lib/services/pricing-engine"
 import { validateCoupon } from "@/lib/services/coupons"
 import { setPromotionStores, getPromotionStoreIds } from "@/lib/services/promotions.service"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, unstable_cache } from "next/cache"
 import { sanitizeInput } from "@/lib/input-validator"
 import {
   resolveMarketplaceCapabilities,
@@ -1003,7 +1003,7 @@ export async function simulatePromotionsAction(
 // Marketplace Active Promotions Fetch (Bypassing ERP user permissions)
 // ---------------------------------------------------------------------------
 
-export async function listActivePromotionsForMarketplaceAction(
+async function _listActivePromotionsForMarketplaceCore(
   partnerId: string,
   customerId?: string | null,
   storeId?: string | null
@@ -1166,6 +1166,26 @@ export async function listActivePromotionsForMarketplaceAction(
   }
 
   return await filterRawPromotionsByGiftStock(activePromos, supabase)
+}
+
+export async function listActivePromotionsForMarketplaceAction(
+  partnerId: string,
+  customerId?: string | null,
+  storeId?: string | null
+) {
+  if (!partnerId) return []
+  if (customerId) {
+    return _listActivePromotionsForMarketplaceCore(partnerId, customerId, storeId)
+  }
+  const storeKey = storeId || "none"
+  return unstable_cache(
+    async () => _listActivePromotionsForMarketplaceCore(partnerId, null, storeId),
+    ["marketplace-active-promotions", partnerId, storeKey],
+    {
+      tags: ["promotions", `partner-${partnerId}`],
+      revalidate: 60,
+    }
+  )()
 }
 
 const ACTIVE_PROMOTIONS_CACHE_TTL_MS = 15_000

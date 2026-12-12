@@ -81,6 +81,8 @@ interface ProductDetailsPageClientProps {
     whatsappPhone?: string | null
     /** Fluxo configurado pelo vendedor (whatsapp ou dudit). */
     orderFlow?: "whatsapp" | "dudit"
+    initialPromotions?: any[]
+    initialDeliveryConfig?: any
 }
 
 const PLACEHOLDER = "/images/Placeholder.png"
@@ -201,6 +203,8 @@ export function ProductDetailsPageClient({
     ordersLimitReached = false,
     whatsappPhone = null,
     orderFlow = "dudit",
+    initialPromotions,
+    initialDeliveryConfig,
 }: ProductDetailsPageClientProps) {
     const router = useRouter()
     const showPrice = product.show_price_in_store !== false
@@ -232,7 +236,9 @@ export function ProductDetailsPageClient({
     const [isMounted, setIsMounted] = useState(false)
     const [showQuantityModal, setShowQuantityModal] = useState(false)
     const [customQuantity, setCustomQuantity] = useState("")
-    const [deliveryConfig, setDeliveryConfig] = useState<any>(null)
+    const [deliveryConfig, setDeliveryConfig] = useState<any>(
+        initialDeliveryConfig?.success ? initialDeliveryConfig : null
+    )
     const [showPaymentMethodsModal, setShowPaymentMethodsModal] = useState(false)
     const [showPoliciesModal, setShowPoliciesModal] = useState(false)
     const [deliveryFee, setDeliveryFee] = useState<number | null>(null)
@@ -320,6 +326,7 @@ export function ProductDetailsPageClient({
     })
 
     useEffect(() => {
+        if (!userId) return
         if (!partner?.partner_id && !partner?.id) return
         const targetPartnerId = partner.partner_id || partner.id
         const targetStoreId = product?.store_id || partner.store_id || partner.id
@@ -343,20 +350,21 @@ export function ProductDetailsPageClient({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [product?.id, isProductOwner])
 
-    const [activePromotions, setActivePromotions] = useState<any[]>([])
+    const [activePromotions, setActivePromotions] = useState<any[]>(initialPromotions || [])
 
     // Combined effect: promotions + view counter + delivery config
-    // Grouped into a single timer to reduce Server Action POST count on mount
+    // Skips Server Action POSTs when SSR already preloaded promotions/deliveryConfig.
     useEffect(() => {
         const targetPartnerId = partner?.partner_id || partner?.id
         if (!targetPartnerId || !product?.id || isProductOwner) return
         const timer = setTimeout(() => {
-            // Fire all deferred actions in parallel
-            listActivePromotionsForMarketplaceAction(targetPartnerId)
-                .then((res) => {
-                    if (Array.isArray(res)) setActivePromotions(res)
-                })
-                .catch((e) => console.error("Error loading promotions:", e))
+            if (initialPromotions === undefined) {
+                listActivePromotionsForMarketplaceAction(targetPartnerId)
+                    .then((res) => {
+                        if (Array.isArray(res)) setActivePromotions(res)
+                    })
+                    .catch((e) => console.error("Error loading promotions:", e))
+            }
 
             fetch("/api/marketplace/view", {
                 method: "POST",
@@ -377,12 +385,14 @@ export function ProductDetailsPageClient({
                 query: product.name || null,
             })
 
-            getPartnerDeliveryConfigAction(targetPartnerId, partner.store_id || product.store_id).then((res: any) => {
-                if (res.success) setDeliveryConfig(res)
-            })
+            if (initialDeliveryConfig === undefined) {
+                getPartnerDeliveryConfigAction(targetPartnerId, partner.store_id || product.store_id).then((res: any) => {
+                    if (res.success) setDeliveryConfig(res)
+                })
+            }
         }, 300)
         return () => clearTimeout(timer)
-    }, [partner?.partner_id, partner?.id, partner?.store_id, product?.id, product?.store_id, isProductOwner])
+    }, [partner?.partner_id, partner?.id, partner?.store_id, product?.id, product?.store_id, isProductOwner, initialPromotions, initialDeliveryConfig])
 
     const activePromo = useMemo(() => {
         return activePromotions.find((promo) => {
@@ -2892,7 +2902,7 @@ export function ProductDetailsPageClient({
                                                     }}
                                                     onMouseLeave={() => zoomScale.set(1)}
                                                     onClick={() => openLightbox(activeImgIndex)}>
-                                                    <AnimatePresence mode="popLayout" custom={slideDirection}>
+                                                    <AnimatePresence initial={false} mode="popLayout" custom={slideDirection}>
                                                         {galleryItems[activeImgIndex]?.type === "image" ? (
                                                             <motion.img key={activeImgIndex} src={galleryItems[activeImgIndex].src} fetchPriority="high" decoding="async"
                                                                 className="absolute inset-0 w-full h-full object-contain cursor-pointer" alt={`Foto de ${product.name} à venda em ${partner.city} - ${partner.state}`}
@@ -2931,7 +2941,7 @@ export function ProductDetailsPageClient({
                                                     openLightbox(activeImgIndex)
                                                 }}
                                             >
-                                                <AnimatePresence mode="wait" custom={slideDirection}>
+                                                <AnimatePresence initial={false} mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${product.name} à venda em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
                                                 {galleryItems.length > 1 && (

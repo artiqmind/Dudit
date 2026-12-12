@@ -1877,6 +1877,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
 
     useEffect(() => {
         setIsMounted(true)
+        if (initialPromotions !== undefined) return
         const targetPartnerId = partner?.partner_id || partner?.partnerId || partner?.id
         const targetStoreId = partner?.id || null
         if (targetPartnerId) {
@@ -1884,7 +1885,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                 .then(res => setPartnerPromotions(Array.isArray(res) ? res : []))
                 .catch(() => { })
         }
-    }, [partner?.id, partner?.partner_id, partner?.partnerId])
+    }, [partner?.id, partner?.partner_id, partner?.partnerId, initialPromotions])
 
     const campaignSections = useMemo(() => {
         if (!partnerPromotions || partnerPromotions.length === 0) return []

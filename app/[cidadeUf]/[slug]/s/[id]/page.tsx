@@ -12,6 +12,8 @@ import { getServiceUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/authorization"
 import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
+import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
+import { getPartnerDeliveryConfigAction } from "@/app/actions/shared/delivery"
 import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { buildServiceSeo } from "@/lib/seo/catalog-seo"
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
@@ -83,10 +85,10 @@ export default async function ServiceDetailsPage({
         }
     }
 
-    // Fetch staff + reviews + capabilities + user session + detail ads in parallel
+    // Fetch staff + reviews + capabilities + user session + detail ads + promotions + delivery config in parallel
     const partner = Array.isArray(service.partners) ? service.partners[0] : service.partners
     const resolvedPartnerId = partner?.id || service.partner_id
-    const [userSession, staff, reviews, capabilities, detailAds] = await Promise.all([
+    const [userSession, staff, reviews, capabilities, detailAds, initialPromotions, initialDeliveryConfig] = await Promise.all([
         userSessionPromise,
         getServiceStaffMembers(resolvedPartnerId, storeId),
         getServiceReviews(service.id, storeId),
@@ -100,6 +102,12 @@ export default async function ServiceDetailsPage({
             city: null,
             state: currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
         }).catch(() => []),
+        resolvedPartnerId
+            ? listActivePromotionsForMarketplaceAction(resolvedPartnerId, null, storeId).catch(() => [])
+            : Promise.resolve([]),
+        resolvedPartnerId
+            ? getPartnerDeliveryConfigAction(resolvedPartnerId, storeId).catch(() => null)
+            : Promise.resolve(null),
     ])
 
     const user = userSession.user
@@ -151,6 +159,8 @@ export default async function ServiceDetailsPage({
                 checkoutOpen={capabilities?.checkoutOpen ?? false}
                 whatsappPhone={capabilities?.whatsappPhone ?? null}
                 orderFlow={capabilities?.baseOrderFlow ?? "dudit"}
+                initialPromotions={initialPromotions}
+                initialDeliveryConfig={initialDeliveryConfig}
             />
 
             <MarketplaceFooter />

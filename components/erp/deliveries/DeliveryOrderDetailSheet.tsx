@@ -34,6 +34,8 @@ export interface DeliveryOrderDetailSheetProps {
     extraGeneralContent?: React.ReactNode
     /** Optional custom footer (defaults to a "Fechar" button) */
     footer?: React.ReactNode
+    /** Keep the ERP sheet layout while limiting courier view to customer name and delivery address. */
+    showCustomerContact?: boolean
 }
 
 export default function DeliveryOrderDetailSheet({
@@ -43,6 +45,7 @@ export default function DeliveryOrderDetailSheet({
     deliveryStatusOverride,
     extraGeneralContent,
     footer,
+    showCustomerContact = true,
 }: DeliveryOrderDetailSheetProps) {
     const isMobile = useMediaQuery("(max-width: 768px)")
     const sheetZIndex = useModalLayer(isOpen)
@@ -198,12 +201,25 @@ export default function DeliveryOrderDetailSheet({
 
                             <div className="border-t border-brand-border dark:border-dark-border w-full" />
 
-                            <CustomerCard
-                                customer={resolvedCustomer}
-                                address={resolvedAddress}
-                                showMap={true}
-                                chrome="minimal"
-                            />
+                            {showCustomerContact ? (
+                                <CustomerCard
+                                    customer={resolvedCustomer}
+                                    address={resolvedAddress}
+                                    showMap={true}
+                                    chrome="minimal"
+                                />
+                            ) : (
+                                <div className="rounded-2xl border border-brand-border p-4 dark:border-dark-border">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Cliente</p>
+                                    <p className="mt-1 font-semibold text-brand-dark dark:text-dark-heading">{resolvedCustomer.name}</p>
+                                    <div className="mt-4 border-t border-brand-border pt-4 dark:border-dark-border">
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Endereço de entrega</p>
+                                        <p className="mt-1 text-sm font-medium text-brand-dark dark:text-dark-heading">
+                                            {activeOrder.delivery_address || "Endereço de entrega não informado"}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
                             {activeOrder.notes && (
                                 <div>

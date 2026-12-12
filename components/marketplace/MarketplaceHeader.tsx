@@ -1130,7 +1130,6 @@ const Header: React.FC<HeaderProps> = ({
                             alt="Dudit"
                             width={120}
                             height={40}
-                            fetchPriority="high"
                             className="h-10 w-[120px] object-contain"
                         />
                     </IntentPrefetchLink>

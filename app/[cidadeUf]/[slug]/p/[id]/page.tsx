@@ -14,6 +14,8 @@ import { getCurrentUser } from "@/lib/auth/authorization"
 import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
+import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
+import { getPartnerDeliveryConfigAction } from "@/app/actions/shared/delivery"
 import { buildProductSeo } from "@/lib/seo/catalog-seo"
 
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
@@ -95,8 +97,8 @@ export default async function ProductDetailsPage({
   }
   // ------------------------------------------
 
-  // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads in parallel
-  const [userSession, variants, reviews, soldCount, capabilities, detailAds] = await Promise.all([
+  // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads + promotions + delivery config in parallel
+  const [userSession, variants, reviews, soldCount, capabilities, detailAds, initialPromotions, initialDeliveryConfig] = await Promise.all([
     userSessionPromise,
     getVariantsCached(product.id),
     getProductReviews(product.id, storeId),
@@ -111,6 +113,12 @@ export default async function ProductDetailsPage({
       city: null,
       state: currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
     }).catch(() => []),
+    product.partner_id
+      ? listActivePromotionsForMarketplaceAction(product.partner_id, null, storeId).catch(() => [])
+      : Promise.resolve([]),
+    product.partner_id
+      ? getPartnerDeliveryConfigAction(product.partner_id, storeId).catch(() => null)
+      : Promise.resolve(null),
   ])
 
   const user = userSession.user
@@ -187,6 +195,8 @@ export default async function ProductDetailsPage({
         ordersLimitReached={capabilities?.ordersLimitReached ?? false}
         whatsappPhone={capabilities?.whatsappPhone ?? null}
         orderFlow={capabilities?.baseOrderFlow ?? "dudit"}
+        initialPromotions={initialPromotions}
+        initialDeliveryConfig={initialDeliveryConfig}
       />
 
       <MarketplaceFooter />

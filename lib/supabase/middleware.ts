@@ -559,6 +559,17 @@ export async function middleware(request: NextRequest) {
       c.name === "dudit_coords" ||
       (pathname === "/explorar" && c.name === "dudit_city")
     )
+  const isHomepageAnonymousCacheable =
+    pathname === "/" &&
+    request.method === "GET" &&
+    !isServerAction &&
+    !request.headers.has("RSC") &&
+    !request.headers.has("Next-Router-Prefetch") &&
+    !request.cookies.getAll().some(c =>
+      (c.name.startsWith("sb-") && c.name.includes("-auth-token")) ||
+      c.name === "dudit_city" ||
+      c.name === "dudit_coords"
+    )
 
   if (isPrivatePage) {
     response.headers.set("Cache-Control", "private, no-store")
@@ -570,7 +581,7 @@ export async function middleware(request: NextRequest) {
     response.headers.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300")
     response.headers.set("CDN-Cache-Control", "public, max-age=60, stale-while-revalidate=300")
     response.headers.set("Vary", "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding")
-  } else if (isExploreAnonymousCacheable) {
+  } else if (isExploreAnonymousCacheable || isHomepageAnonymousCacheable) {
     response.headers.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=120")
     response.headers.set("CDN-Cache-Control", "public, max-age=30, stale-while-revalidate=120")
     response.headers.set("Vary", "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding")

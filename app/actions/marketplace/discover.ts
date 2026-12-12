@@ -2282,5 +2282,32 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
         }
     }
 
+    // Trim internal _allItems buffer before serializing into the RSC payload.
+    // Anonymous users have no personalized dedup on the client; logged-in users
+    // only need a small non-duplicate refill buffer (at most 10 items).
+    for (const section of sections) {
+        if (!ctx.userId || !Array.isArray(section._allItems) || section._allItems.length === 0) {
+            delete section._allItems
+        } else {
+            const existingIds = new Set(
+                (section.items || []).map((it: any) => `${it?.itemType || "produto"}-${it?.id}`)
+            )
+            const backup: any[] = []
+            for (const it of section._allItems) {
+                if (it?.id == null) continue
+                const k = `${it.itemType || "produto"}-${it.id}`
+                if (existingIds.has(k)) continue
+                existingIds.add(k)
+                backup.push(it)
+                if (backup.length >= 10) break
+            }
+            if (backup.length > 0) {
+                section._allItems = backup
+            } else {
+                delete section._allItems
+            }
+        }
+    }
+
     return sections
 }

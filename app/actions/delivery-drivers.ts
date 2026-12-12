@@ -40,12 +40,13 @@ function normalizeError(error: any, fallback: string) {
 export async function getDeliveryDashboardAction() {
   const driver = await requireDeliveryDriver()
   const supabase = await getSupabaseServerClient()
-  const [{ data, error }, driverStats] = await Promise.all([
+  const [{ data, error }, driverStats, declinedOffers] = await Promise.all([
     supabase.rpc("get_my_delivery_dashboard"),
     supabase.from("delivery_drivers").select("reject_streak").eq("user_id", driver.driverId).maybeSingle(),
+    supabase.from("delivery_offers").select("id", { count: "exact", head: true }).eq("driver_id", driver.driverId).eq("status", "declined"),
   ])
   if (error) return { success: false as const, error: normalizeError(error, "Não foi possível carregar o painel.") }
-  return { success: true as const, data: { ...data, reject_streak: Number(driverStats.data?.reject_streak || 0) } }
+  return { success: true as const, data: { ...data, reject_streak: Number(driverStats.data?.reject_streak || 0), declined: Number(declinedOffers.count || 0) } }
 }
 
 export async function listMyDeliveryAssignmentsAction(params?: {
@@ -113,6 +114,12 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
     .maybeSingle()
 
   if (!ownedAssignment) return { success: false as const, error: "Entrega não encontrada ou sem permissão." }
+  const [{ data: deliveryRecord }, { data: driverProfile }] = await Promise.all([
+    ownedAssignment.delivery_id
+      ? admin.from("deliveries").select("delivery_number, created_at").eq("id", ownedAssignment.delivery_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    admin.from("user_profiles").select("full_name").eq("user_id", driverId).maybeSingle(),
+  ])
   const detail: any = data || {
     assignment_id: ownedAssignment.id,
     id: ownedAssignment.id,
@@ -132,6 +139,9 @@ export async function getMyDeliveryAssignmentAction(assignmentId: string) {
     payment_confirmed_at: ownedAssignment.payment_confirmed_at,
     orders: [],
   }
+  detail.delivery_number = deliveryRecord?.delivery_number ?? detail.delivery_number ?? null
+  detail.created_at = detail.created_at || deliveryRecord?.created_at || ownedAssignment.assigned_at
+  detail.driver_name = driverProfile?.full_name?.trim() || detail.driver_name || "Entregador"
 
   // Reidrata sempre pelo vínculo da rota: o RPC legado pode retornar apenas o pedido principal.
   if (ownedAssignment.delivery_id) {

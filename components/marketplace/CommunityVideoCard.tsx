@@ -16,9 +16,10 @@ interface CommunityVideoCardProps {
   }
   onOpen: (videoId: string) => void
   className?: string
+  priority?: boolean
 }
 
-export function CommunityVideoCard({ video, onOpen, className = "w-[170px]" }: CommunityVideoCardProps) {
+export function CommunityVideoCard({ video, onOpen, className = "w-[170px]", priority = false }: CommunityVideoCardProps) {
   const handleOpen = useCallback(() => {
     recordVideoView(video.id).catch(() => { })
     onOpen(video.id)
@@ -40,7 +41,9 @@ export function CommunityVideoCard({ video, onOpen, className = "w-[170px]" }: C
           src={video.video_thumbnail}
           alt={video.title || "Vídeo"}
           className="w-full h-full object-cover"
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
         />
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
         <div className="absolute inset-0 flex items-center justify-center">
@@ -62,6 +65,7 @@ export function CommunityVideoCard({ video, onOpen, className = "w-[170px]" }: C
         {video.partner?.id && (
           <Link
             href={getStoreUrl(video.partner)}
+            prefetch={false}
             className="text-[11px] text-brand-inactive-text mt-1 dark:text-dark-body hover:underline"
             onClick={(e) => e.stopPropagation()}
           >

@@ -648,12 +648,9 @@ export default function DeliveryDetailPage({
     )
 
     const notesSection = delivery.notes ? (
-        <div>
-            <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-4">
-                Observações da Entrega
-            </h3>
+        <FormSection title="bservações da Entrega" hasSeparator>
             <InfoCard title="Observações" message={delivery.notes} color="gray" />
-        </div>
+        </FormSection>
     ) : null
 
     const mapContent = routeLoading ? (

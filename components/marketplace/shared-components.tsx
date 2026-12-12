@@ -129,8 +129,6 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
                         const image = (
                             <img
                                 src={banner.src}
-                                srcSet={`${banner.src} 750w, ${banner.src} 1400w`}
-                                sizes="(max-width: 768px) 100vw, 1400px"
                                 alt={banner.alt}
                                 width={1400}
                                 height={300}

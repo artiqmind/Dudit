@@ -23,6 +23,14 @@ function isStoreHiddenByAdminShowcase(store: any): boolean {
     return isShowcaseAdminSuspended(store) || isShowcaseAdminSuspended(partner)
 }
 
+const STORE_CACHE_MAP_MAX = 500
+function setBoundedCacheMap<K, V>(map: Map<K, V>, key: K, value: V) {
+    if (map.size >= STORE_CACHE_MAP_MAX) {
+        map.clear()
+    }
+    map.set(key, value)
+}
+
 const storeBySlugCacheMap = new Map<string, any>()
 const storeByIdCacheMap = new Map<string, any>()
 const storeProductsCacheMap = new Map<string, any>()
@@ -53,7 +61,7 @@ export const getCachedStoreBySlug = async (slug: string) => {
             [`store-slug-${slug}`],
             { tags: [`store-${slug}`], revalidate: 30 }
         )
-        storeBySlugCacheMap.set(slug, fn)
+        setBoundedCacheMap(storeBySlugCacheMap, slug, fn)
     }
     return fn()
 }
@@ -136,7 +144,7 @@ export const getCachedStoreById = async (storeId: string) => {
             [`store-profile-${storeId}`],
             { tags: ["store-profile", TAGS.storeProfile(storeId)], revalidate: 30 }
         )
-        storeByIdCacheMap.set(storeId, fn)
+        setBoundedCacheMap(storeByIdCacheMap, storeId, fn)
     }
     return fn()
 }
@@ -151,7 +159,7 @@ export const getCachedStoreProducts = async (storeId: string, partnerId: string)
             [`store-products-${storeId}`],
             { tags: ["store-products", `store-${storeId}`], revalidate: 30 }
         )
-        storeProductsCacheMap.set(mapKey, fn)
+        setBoundedCacheMap(storeProductsCacheMap, mapKey, fn)
     }
     return fn()
 }
@@ -165,7 +173,7 @@ export const getCachedStoreServices = async (storeId: string, partnerId: string)
             [`store-services-${storeId}`],
             { tags: ["store-services", `store-${storeId}`], revalidate: 30 }
         )
-        storeServicesCacheMap.set(mapKey, fn)
+        setBoundedCacheMap(storeServicesCacheMap, mapKey, fn)
     }
     return fn()
 }
@@ -295,7 +303,7 @@ export const getCachedStoreReviews = async (storeId: string) => {
             [`store-reviews-v2-${storeId}`],
             { tags: ["store-reviews", `store-${storeId}`] }
         )
-        storeReviewsCacheMap.set(storeId, fn)
+        setBoundedCacheMap(storeReviewsCacheMap, storeId, fn)
     }
     return fn()
 }
@@ -314,7 +322,7 @@ export const getCachedStoreStats = async (storeId: string) => {
             [`store-stats-${storeId}`],
             { tags: ["store-stats", `store-${storeId}`] }
         )
-        storeStatsCacheMap.set(storeId, fn)
+        setBoundedCacheMap(storeStatsCacheMap, storeId, fn)
     }
     return fn()
 }

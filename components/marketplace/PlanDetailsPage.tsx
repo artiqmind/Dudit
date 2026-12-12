@@ -194,6 +194,7 @@ export function PlanDetailsPageClient({
     })
 
     useEffect(() => {
+        if (!userId) return
         if (!partner?.partner_id && !partner?.id && !plan?.partner_id) return
         const targetPartnerId = plan?.partner_id || partner.partner_id || partner.id
         const targetStoreId = plan?.store_id || partner.store_id || partner.id
@@ -1236,8 +1237,8 @@ export function PlanDetailsPageClient({
                                                     }}
                                                     onMouseLeave={() => zoomScale.set(1)}
                                                     onClick={() => openLightbox(activeImgIndex)}>
-                                                    <AnimatePresence mode="popLayout" custom={slideDirection}>
-                                                        <motion.img key={activeImgIndex} src={galleryItems[activeImgIndex].src}
+                                                    <AnimatePresence initial={false} mode="popLayout" custom={slideDirection}>
+                                                        <motion.img key={activeImgIndex} src={galleryItems[activeImgIndex].src} fetchPriority="high" decoding="async"
                                                             className="absolute inset-0 w-full h-full object-contain cursor-pointer" alt={`Foto de ${plan.name} à venda em ${partner.city} - ${partner.state}`}
                                                             custom={slideDirection} variants={slideVariants}
                                                             initial="enter" animate="center" exit="exit"
@@ -1273,7 +1274,7 @@ export function PlanDetailsPageClient({
                                                     openLightbox(activeImgIndex)
                                                 }}
                                             >
-                                                <AnimatePresence mode="wait" custom={slideDirection}>
+                                                <AnimatePresence initial={false} mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${plan.name} à venda em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
                                                 {galleryItems.length > 1 && (

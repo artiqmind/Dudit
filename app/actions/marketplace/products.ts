@@ -253,45 +253,42 @@ async function _getProductReviews(productId: string, storeId?: string | null) {
   }
 
   const userIds = Array.from(new Set(reviewsData.map((r: any) => r.user_id).filter(Boolean)))
+  const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
   const profilesMap = new Map<string, { full_name: string }>()
+  const orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
 
-  if (userIds.length > 0) {
-    const { data: profilesData } = await supabase
-      .from("user_profiles")
-      .select("user_id, full_name")
-      .in("user_id", userIds)
+  const [profilesRes, itemsRes] = await Promise.all([
+    userIds.length > 0
+      ? supabase.from("user_profiles").select("user_id, full_name").in("user_id", userIds)
+      : Promise.resolve({ data: null }),
+    orderIds.length > 0
+      ? supabase
+          .from("order_items")
+          .select(`
+            id, order_id, quantity, product_id, service_id,
+            product_variants(id, variant_name, variant_options)
+          `)
+          .in("order_id", orderIds)
+      : Promise.resolve({ data: null }),
+  ])
 
-    if (profilesData) {
-      profilesData.forEach((p: any) => {
-        profilesMap.set(p.user_id, {
-          full_name: p.full_name,
-        })
+  if (profilesRes.data) {
+    profilesRes.data.forEach((p: any) => {
+      profilesMap.set(p.user_id, {
+        full_name: p.full_name,
       })
-    }
+    })
   }
 
-  const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
-  let orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
-
-  if (orderIds.length > 0) {
-    const { data: itemsData } = await supabase
-      .from("order_items")
-      .select(`
-        id, order_id, quantity, product_id, service_id,
-        product_variants(id, variant_name, variant_options)
-      `)
-      .in("order_id", orderIds)
-
-    if (itemsData) {
-      itemsData.forEach((item: any) => {
-        const key = `${item.order_id}_${item.product_id || item.service_id}`
-        orderItemsMap.set(key, {
-          quantity: item.quantity,
-          variant_name: item.product_variants?.variant_name || null,
-          variant_options: item.product_variants?.variant_options || null,
-        })
+  if (itemsRes.data) {
+    itemsRes.data.forEach((item: any) => {
+      const key = `${item.order_id}_${item.product_id || item.service_id}`
+      orderItemsMap.set(key, {
+        quantity: item.quantity,
+        variant_name: item.product_variants?.variant_name || null,
+        variant_options: item.product_variants?.variant_options || null,
       })
-    }
+    })
   }
 
   return reviewsData.map((r: any) => {
@@ -332,12 +329,11 @@ async function _getProductSoldCount(productId: string): Promise<number> {
         .from("order_items")
         .select("quantity, orders!inner(situation)")
         .eq("product_id", productId)
+        .eq("orders.situation", "paid")
 
       if (error || !data) return 0
 
-      return data
-        .filter((item: any) => item.orders?.situation === "paid")
-        .reduce((sum: number, item: any) => sum + (item.quantity || 0), 0)
+      return data.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0)
     },
     ["marketplace-product-sold-count", productId],
     {

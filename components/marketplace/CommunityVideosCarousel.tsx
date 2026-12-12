@@ -63,10 +63,11 @@ export function CommunityVideosCarousel({
         title={title}
         items={orderedVideos}
         itemWidthClass="w-[170px]"
-        renderItem={(video: any) => (
+        renderItem={(video: any, idx?: number) => (
           <CommunityVideoCard
             video={video}
             onOpen={handleOpen}
+            priority={(idx ?? orderedVideos.indexOf(video)) < 4}
           />
         )}
       />

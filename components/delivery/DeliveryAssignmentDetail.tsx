@@ -2,12 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence } from "framer-motion"
 import { FadeIn } from "@/components/animations/FadeIn"
 import {
     Badge,
     Button,
-    DefaultModal,
     FormSection,
     InfoCard,
     ActionsDropdown,
@@ -16,17 +15,14 @@ import {
     ListItem,
     Accordion,
     IconPlaceholder,
-    FormTextarea,
+    Tooltip,
 } from "@/components/reusable"
 import BottomSheet from "@/components/BottomSheet"
-import Portal from "@/components/Portal"
-import { useModalLayer } from "@/lib/modal-stack"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/reusable/Tabs"
 import { HistoryTimeline, type HistoryEntry } from "@/components/erp/shared/HistoryTimeline"
 import { useSidebar } from "@/lib/sidebar-context"
 import { toast } from "@/hooks/use-notification"
 import {
-    confirmDeliveryPaymentReceivedAction,
     transitionMyDeliveryAssignmentAction,
     markSingleOrderDeliveredAction,
 } from "@/app/actions/delivery-drivers"
@@ -40,38 +36,26 @@ import {
     PhoneIcon,
     WhatsappIcon,
     MapPinIcon,
-    XIcon,
-    EyeIcon,
     BoxIcon,
     MoneyIcon,
     StoreIcon,
 } from "@/lib/icons"
-import { formatCurrency, formatDate, formatDateTime, formatQuantityWithUnit } from "@/lib/utils"
+import { formatCurrency, formatDateTime, formatQuantityWithUnit } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
-import { getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
-import { useMediaQuery } from "@/components/erp/hooks"
-import { statusConfig, type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
+import { getPaymentStatusMeta, getDeliveryStatusMeta } from "@/lib/orders/status"
+import { type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import PaymentStatusModal from "@/components/erp/orders/PaymentStatusModal"
 import AvailableDeliveriesMap from "./AvailableDeliveriesMap"
+import DeliveryOrderDetailSheet from "@/components/erp/deliveries/DeliveryOrderDetailSheet"
 import { formatDeliveryItemDimensions } from "./item-dimensions"
-
-const STEPS = [
-    { key: "assigned", label: "Atribuída" },
-    { key: "accepted", label: "Aceita" },
-    { key: "picked_up", label: "Retirada" },
-    { key: "out_for_delivery", label: "Em Rota" },
-    { key: "delivered", label: "Entregue" },
-]
 
 const NEXT_STATUS: Record<
     string,
-    { status: "accepted" | "picked_up" | "out_for_delivery" | "delivered"; label: string; shortLabel: string }
+    { status: "picked_up" | "out_for_delivery"; label: string; shortLabel: string }
 > = {
-    assigned: { status: "accepted", label: "Aceitar Entrega", shortLabel: "Aceitar" },
     accepted: { status: "picked_up", label: "Confirmar Retirada na Loja", shortLabel: "Confirmar Retirada" },
     picked_up: { status: "out_for_delivery", label: "Iniciar Rota para o Cliente", shortLabel: "Iniciar Rota" },
-    out_for_delivery: { status: "delivered", label: "Confirmar Entrega ao Cliente", shortLabel: "Entregar" },
 }
 
 const ITEMS_PER_PAGE = 10
@@ -94,23 +78,11 @@ export default function DeliveryAssignmentDetail({
     const { setHeaderOverride } = useSidebar()
     const [assignment, setAssignment] = useState<any>(initial)
     const [loading, setLoading] = useState(false)
-    const [failureOpen, setFailureOpen] = useState(false)
-    const [failureReason, setFailureReason] = useState("")
-    const [isStepsSheetOpen, setIsStepsSheetOpen] = useState(false)
-    const [isOrdersSheetOpen, setIsOrdersSheetOpen] = useState(false)
     const [selectedOrderForDetail, setSelectedOrderForDetail] = useState<any>(null)
     const [isOrderDetailSheetOpen, setIsOrderDetailSheetOpen] = useState(false)
-    const [orderDetailLoading, setOrderDetailLoading] = useState(false)
     const [orderDeliveredMap, setOrderDeliveredMap] = useState<Record<string, boolean>>({})
     const [showPaymentModal, setShowPaymentModal] = useState(false)
     const [selectedPaymentOrder, setSelectedPaymentOrder] = useState<any>(null)
-
-    // z-index dinâmico: a sheet desktop de detalhes do pedido abre acima de
-    // tudo que já estava aberto (a variante mobile usa BottomSheet, que já
-    // registra a própria camada).
-    const orderDetailZIndex = useModalLayer(isOrderDetailSheetOpen && !!selectedOrderForDetail)
-
-    const isMobile = useMediaQuery("(max-width: 768px)")
 
     const [activeTab, setActiveTab] = useState("resumo")
     const [itemsPage, setItemsPage] = useState(1)
@@ -169,6 +141,10 @@ export default function DeliveryAssignmentDetail({
         return ordersList.reduce((sum: number, o: any) => sum + Number(o.total_amount || 0), 0)
     }, [ordersList])
 
+    const selectedOrderIsPaid = ["paid", "concluído", "concluido", "approved", "pago"].includes(
+        String(selectedOrderForDetail?.situation || selectedOrderForDetail?.payment_status || "").toLowerCase()
+    )
+
     const hasUnpaidPayment = React.useMemo(() => {
         return ordersList.some((o: any) => {
             const isPaid = ["paid", "concluído", "concluido", "approved", "pago"].includes(
@@ -207,11 +183,6 @@ export default function DeliveryAssignmentDetail({
         }
     }, [])
 
-    const statusMeta = statusConfig[assignment.status] || {
-        label: assignment.status,
-        variant: "gray" as const,
-    }
-
     const orderNumberDisplay = assignment.order_number
         ? `#${assignment.order_number}`
         : `#${String(assignment.order_id).slice(0, 8)}`
@@ -223,9 +194,7 @@ export default function DeliveryAssignmentDetail({
         : null
     const storeWhatsappUrl = cleanStorePhone ? `https://wa.me/55${cleanStorePhone}` : null
 
-    const pageTitle = ordersList.length > 1
-        ? `Rota com ${ordersList.length} pedidos`
-        : `Entrega ${orderNumberDisplay}`
+    const pageTitle = `Entrega ${assignment.delivery_number ? `#${assignment.delivery_number}` : orderNumberDisplay}`
 
     const handleBackClick = useCallback(() => {
         if (onBack) onBack()
@@ -241,93 +210,35 @@ export default function DeliveryAssignmentDetail({
         return () => setHeaderOverride(null)
     }, [pageTitle, handleBackClick, setHeaderOverride])
 
-    const allOrdersDelivered = React.useMemo(() => {
-        if (ordersList.length <= 1) return true
-        return ordersList.every((o: any) => orderDeliveredMap[o.order_id])
-    }, [ordersList, orderDeliveredMap])
-
-    const deliveredOrdersCount = React.useMemo(() => {
-        return ordersList.filter((o: any) => orderDeliveredMap[o.order_id]).length
-    }, [ordersList, orderDeliveredMap])
-
     const [otpModalState, setOtpModalState] = useState<{
         isOpen: boolean
         orderId?: string
         orderNumber?: string
         customerName?: string
-        isSingleOrderRoute?: boolean
     } | null>(null)
 
     const handleOtpConfirm = async (code: string) => {
         if (!otpModalState) return { success: false, error: "Pedido não selecionado." }
 
-        if (otpModalState.isSingleOrderRoute) {
-            setLoading(true)
-            const res = await transitionMyDeliveryAssignmentAction({
-                assignmentId: assignment.assignment_id,
-                status: "delivered",
-                deliveryOtp: code,
-            })
-            setLoading(false)
-            if (!res.success) {
-                return { success: false, error: res.error }
-            }
-            setAssignment((prev: any) => ({ ...prev, status: "delivered", delivered_at: new Date().toISOString() }))
-            triggerDriverLocationCapture("status_change")
-            toast.success("Entrega finalizada com sucesso!")
-            return { success: true }
-        } else {
-            setLoading(true)
-            const res = await markSingleOrderDeliveredAction({
-                assignmentId: assignment.assignment_id,
-                orderId: otpModalState.orderId!,
-                deliveryOtp: code,
-            })
-            setLoading(false)
-            if (!res.success) {
-                return { success: false, error: res.error }
-            }
-            setOrderDeliveredMap(prev => ({ ...prev, [otpModalState.orderId!]: true }))
-            triggerDriverLocationCapture("status_change")
-            toast.success(`Pedido #${otpModalState.orderNumber || ""} entregue com sucesso!`)
-            const allDone = ordersList.every((o: any) => o.order_id === otpModalState.orderId || orderDeliveredMap[o.order_id])
-            if (allDone) {
-                setAssignment((prev: any) => ({ ...prev, status: "delivered", delivered_at: new Date().toISOString() }))
-            }
-            return { success: true }
-        }
+        setLoading(true)
+        const res = await markSingleOrderDeliveredAction({
+            assignmentId: assignment.assignment_id,
+            orderId: otpModalState.orderId!,
+            deliveryOtp: code,
+        })
+        setLoading(false)
+        if (!res.success) return { success: false, error: res.error }
+        setOrderDeliveredMap((current) => ({ ...current, [otpModalState.orderId!]: true }))
+        triggerDriverLocationCapture("status_change")
+        toast.success(`Pedido #${otpModalState.orderNumber || ""} entregue com sucesso!`)
+        const allDone = ordersList.every((order: any) => String(order.order_id || order.id) === otpModalState.orderId || orderDeliveredMap[String(order.order_id || order.id)])
+        if (allDone) setAssignment((current: any) => ({ ...current, status: "delivered", delivered_at: new Date().toISOString() }))
+        return { success: true }
     }
 
     const advance = async () => {
         const next = NEXT_STATUS[assignment.status]
         if (!next) return
-
-        // Se estiver em rota e houver múltiplos pedidos, todas as paradas devem ser entregues antes de finalizar
-        if (assignment.status === "out_for_delivery" && ordersList.length > 1 && !allOrdersDelivered) {
-            toast.error(`Ainda restam ${ordersList.length - deliveredOrdersCount} paradas a serem entregues nesta rota.`)
-            return
-        }
-
-        // Se estiver finalizando rota de pedido único, verificar se exige código de confirmação
-        if (next.status === "delivered" && ordersList.length <= 1) {
-            const singleOrder = ordersList[0]
-            const targetOrderId = singleOrder?.order_id || assignment.order_id
-            if (targetOrderId) {
-                setLoading(true)
-                const otpCheck = await checkOrderDeliveryOtpRequirementAction({ orderId: String(targetOrderId) })
-                setLoading(false)
-                if (otpCheck.success && otpCheck.requiresOtp && !otpCheck.isConfirmed) {
-                    setOtpModalState({
-                        isOpen: true,
-                        orderId: targetOrderId,
-                        orderNumber: singleOrder?.order_number || assignment.order_number,
-                        customerName: singleOrder?.customer_name || assignment.customer_name,
-                        isSingleOrderRoute: true,
-                    })
-                    return
-                }
-            }
-        }
 
         setLoading(true)
         const res = await transitionMyDeliveryAssignmentAction({
@@ -345,88 +256,6 @@ export default function DeliveryAssignmentDetail({
         triggerDriverLocationCapture("status_change")
         toast.success(`Status atualizado para "${next.label}"!`)
     }
-
-    const reportFailure = async () => {
-        if (!failureReason.trim()) {
-            toast.error("Informe o motivo da falha.")
-            return
-        }
-        setLoading(true)
-        const res = await transitionMyDeliveryAssignmentAction({
-            assignmentId: assignment.assignment_id,
-            status: "failed",
-            failureReason: failureReason.trim(),
-        })
-        setLoading(false)
-
-        if (!res.success) {
-            toast.error(res.error || "Não foi possível registrar a falha.")
-            return
-        }
-
-        setAssignment((prev: any) => ({ ...prev, status: "failed", failure_reason: failureReason.trim() }))
-        setFailureOpen(false)
-        toast.success("Falha registrada.")
-    }
-
-    const confirmPayment = async () => {
-        setLoading(true)
-        const res = await confirmDeliveryPaymentReceivedAction(
-            assignment.assignment_id || assignment.id
-        )
-        setLoading(false)
-
-        if (!res.success) {
-            toast.error(res.error || "Não foi possível confirmar o recebimento.")
-            return
-        }
-
-        setAssignment((prev: any) => ({
-            ...prev,
-            payment_confirmed_at: new Date().toISOString(),
-        }))
-        toast.success("Recebimento em dinheiro confirmado!")
-    }
-
-    // Stepper logic
-    const currentStepIndex = STEPS.findIndex((s) => s.key === assignment.status)
-    const isTerminalFailed = ["failed", "cancelled"].includes(assignment.status)
-    const totalActiveSteps = isTerminalFailed ? STEPS.length : currentStepIndex + 1
-
-    const timelineSteps = React.useMemo(() => {
-        return STEPS.map((step, idx) => {
-            const isPassed = currentStepIndex >= idx
-            const isFailed = isTerminalFailed && idx >= currentStepIndex + 1
-            const isLastFailed = isTerminalFailed && idx === STEPS.length - 1
-            let date: string | undefined
-            let time: string | undefined
-            if (isPassed && !isFailed) {
-                const ts = step.key === "assigned" ? assignment.assigned_at
-                    : step.key === "accepted" ? assignment.accepted_at
-                        : step.key === "picked_up" ? assignment.picked_up_at
-                            : step.key === "out_for_delivery" ? assignment.out_for_delivery_at
-                                : step.key === "delivered" ? assignment.delivered_at
-                                    : undefined
-                if (ts) {
-                    const d = new Date(ts)
-                    date = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
-                    time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-                }
-            }
-            return {
-                label: step.label,
-                active: isPassed && !isFailed,
-                failed: isLastFailed,
-                date,
-                time,
-            }
-        })
-    }, [assignment, currentStepIndex, isTerminalFailed])
-
-    const currentActiveStep = React.useMemo(() => {
-        const active = timelineSteps.filter((s) => s.active)
-        return active[active.length - 1] || timelineSteps[0]
-    }, [timelineSteps])
 
     // Build history entries explicitly
     const historyEntries: HistoryEntry[] = []
@@ -478,54 +307,35 @@ export default function DeliveryAssignmentDetail({
                             <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out lg:col-start-1 lg:row-start-1 lg:mx-0 lg:max-w-none">
                                 <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4 lg:max-w-none">
 
-                                    {/* Back button - desktop only */}
-                                    <div className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}>
-                                        <Button variant="filled" onClick={handleBackClick} className="w-10 h-10 p-0 flex items-center justify-center">
-                                            <ChevronLeftIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
-                                        </Button>
-                                    </div>
-
-                                    {/* Title row */}
-                                    <div className="hidden md:flex items-start justify-between md:py-0 md:mb-0">
-                                        <div className="flex flex-col gap-1 overflow-hidden min-w-0">
-                                            <h1 className={`font-bold transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
-                                                <span className="hidden md:inline truncate">{pageTitle}</span>
-                                                <Badge variant={statusMeta.variant} className="shrink-0">{statusMeta.label}</Badge>
-                                                {ordersList.length > 1 && (
-                                                    <Badge variant="gray" className="shrink-0">{deliveredOrdersCount}/{ordersList.length} entregues</Badge>
-                                                )}
-                                            </h1>
-                                            <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-300 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                                {assignment.store_name || assignment.partner_name || "Loja"} • {assignment.assigned_at ? formatDate(assignment.assigned_at) : "Hoje"}
+                                    <div className="flex items-center justify-between gap-3 py-2 md:py-0">
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <Button variant="filled" onClick={handleBackClick} className="h-10 w-10 shrink-0 rounded-full p-0 flex items-center justify-center">
+                                                <ChevronLeftIcon className="h-5 w-5 text-brand-inactive-text dark:text-dark-body" />
+                                            </Button>
+                                            <div className="min-w-0">
+                                                <h1 className="truncate text-xl font-bold text-brand-dark dark:text-dark-heading md:text-2xl">{pageTitle}</h1>
+                                                <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body md:text-sm">
+                                                                            <span>Criado em {formatDateTime(assignment.created_at || assignment.assigned_at)} • </span>
+                                                                            <Tooltip text="Entregador da Rede Dudit">
+                                                                                <img src="/images/Icon.png" alt="Dudit" className="inline-block h-3.5 w-3.5 shrink-0 cursor-help object-contain align-[-2px]" />
+                                                                            </Tooltip>
+                                                                            <span>{assignment.driver_name || assignment.full_name || "Entregador"}</span>
+                                                </p>
                                             </div>
                                         </div>
-
-                                        <div className="hidden md:flex items-center gap-3 shrink-0 ml-3">
-                                            {["assigned", "accepted", "picked_up", "out_for_delivery"].includes(assignment.status) && (
-                                                <Button variant="outlinered" onClick={() => setFailureOpen(true)} disabled={loading}>
-                                                    Informar Falha
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            {NEXT_STATUS[assignment.status] && (
+                                                <Button variant="default" onClick={advance} disabled={loading} isLoading={loading}>
+                                                    {NEXT_STATUS[assignment.status].label}
                                                 </Button>
                                             )}
-                                            {assignment.status === "out_for_delivery" && ordersList.length > 1 ? (
-                                                allOrdersDelivered ? (
-                                                    <Button variant="default" onClick={advance} disabled={loading} isLoading={loading}>
-                                                        Finalizar Rota de Entrega
-                                                    </Button>
-                                                ) : (
-                                                    <Badge variant="orange">
-                                                        Entregue os pedidos individualmente ({deliveredOrdersCount}/{ordersList.length})
-                                                    </Badge>
-                                                )
-                                            ) : (
-                                                NEXT_STATUS[assignment.status] && (
-                                                    <Button variant="default" onClick={advance} disabled={loading} isLoading={loading}>
-                                                        {NEXT_STATUS[assignment.status].label}
-                                                    </Button>
-                                                )
-                                            )}
+                                            <ActionsDropdown>
+                                                {storeMapsUrl && <DropdownItem onClick={() => window.open(storeMapsUrl, "_blank")}><MapPinIcon size={16} /> Abrir local de coleta no Maps</DropdownItem>}
+                                                {cleanStorePhone && <DropdownItem onClick={() => window.open(`tel:${cleanStorePhone}`, "_self")}><PhoneIcon size={16} /> Ligar para o estabelecimento</DropdownItem>}
+                                                {storeWhatsappUrl && <DropdownItem onClick={() => window.open(storeWhatsappUrl, "_blank")}><WhatsappIcon size={16} /> WhatsApp do estabelecimento</DropdownItem>}
+                                            </ActionsDropdown>
                                         </div>
                                     </div>
-
                                     <div className="pt-2 md:pt-4">
                                         <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border">
                                             <TabsTrigger value="resumo">Dados Gerais</TabsTrigger>
@@ -545,93 +355,49 @@ export default function DeliveryAssignmentDetail({
                                             <div className="grid grid-cols-1 gap-y-8 relative">
                                                 {/* LEFT MAIN COLUMN */}
                                                 <div className="col-span-12 space-y-6">
-                                                    {/* STEPPER PROGRESS - Desktop */}
-                                                    <div className="hidden lg:block">
-                                                        {!isTerminalFailed ? (
-                                                            <div className="border border-brand-border dark:border-dark-border rounded-2xl overflow-hidden">
-                                                                <div className="bg-brand-gray dark:bg-dark-border/50 p-6 border-b border-brand-border dark:border-dark-border">
-                                                                    <div className="flex justify-between items-center">
-                                                                        <div className="flex items-center gap-1">
-                                                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">Responsável pela entrega:</span>
-                                                                            <div className="flex items-center gap-1.5 font-bold text-brand-dark dark:text-dark-heading text-sm">
-                                                                                {assignment.store_name || assignment.partner_name || "Loja"}
-                                                                            </div>
-                                                                        </div>
-                                                                        <div className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">
-                                                                            Status: <strong className="text-brand-dark dark:text-dark-heading">{statusMeta.label}</strong>
+                                                    {assignment.notes && <InfoCard title="Instruções do Pedido" message={assignment.notes} color="orange" />}
+                                                    <div className="overflow-hidden rounded-2xl border border-brand-border dark:border-dark-border">
+                                                        <div className="border-b border-brand-border bg-brand-gray p-6 dark:border-dark-border dark:bg-dark-border/50">
+                                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Pedidos Vinculados ({ordersList.length})</span>
+                                                        </div>
+                                                        <div className="divide-y divide-brand-border bg-white dark:divide-dark-border dark:bg-dark-surface">
+                                                            {ordersList.map((order: any, idx: number) => {
+                                                                const orderId = String(order.order_id || order.id || "")
+                                                                const isOrderDelivered = Boolean(orderDeliveredMap[orderId] || order.delivery_status === "delivered" || order.status === "delivered")
+                                                                const paymentMeta = getPaymentStatusMeta(order.payment_status || order.situation || "pending")
+                                                                const resolvedOrderStatus = isOrderDelivered
+                                                                    ? "delivered"
+                                                                    : (order.status && !["pending", "not_sent"].includes(String(order.status).toLowerCase()) ? order.status : (order.delivery_status || assignment.status))
+                                                                const deliveryMeta = getDeliveryStatusMeta(resolvedOrderStatus)
+                                                                const displayId = order.order_number || `#${orderId.slice(0, 8).toUpperCase()}`
+
+                                                                return (
+                                                                    <div key={orderId || idx} className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-gray-50 dark:hover:bg-dark-border/40">
+                                                                        <button onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }} className="min-w-0 flex-1 text-left">
+                                                                            <p className="truncate text-sm font-bold text-brand-dark dark:text-dark-heading">{displayId}</p>
+                                                                            <p className="truncate text-xs font-medium text-brand-inactive-text dark:text-dark-body">{order.customer_name || "Cliente"} • {formatCurrency(Number(order.total_amount || 0))}</p>
+                                                                            <p className="mt-1 truncate text-xs text-brand-inactive-text dark:text-dark-body">{order.delivery_address || "Endereço de entrega não informado"}</p>
+                                                                        </button>
+                                                                        <div className="flex shrink-0 items-center gap-2">
+                                                                            <Tooltip text={paymentMeta.label}>
+                                                                                <span className="inline-flex">
+                                                                                    <span className="hidden lg:inline-flex"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />}>{paymentMeta.label}</Badge></span>
+                                                                                    <span className="inline-flex lg:hidden"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />} /></span>
+                                                                                </span>
+                                                                            </Tooltip>
+                                                                            <Tooltip text={deliveryMeta.label}>
+                                                                                <span className="inline-flex">
+                                                                                    <span className="hidden lg:inline-flex"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />}>{deliveryMeta.label}</Badge></span>
+                                                                                    <span className="inline-flex lg:hidden"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />} /></span>
+                                                                                </span>
+                                                                            </Tooltip>
+
                                                                         </div>
                                                                     </div>
-                                                                </div>
-                                                                <div className="bg-white dark:bg-dark-surface px-12 pt-12 pb-12">
-                                                                    <div className="relative px-4">
-                                                                        <div className="relative h-1.5 w-full bg-gray-100 dark:bg-dark-border/50 rounded-full flex items-center justify-between">
-                                                                            <div
-                                                                                className={`absolute left-0 h-full rounded-full transition-all duration-500 ${isTerminalFailed ? "bg-brand-red" : "bg-brand-dark dark:bg-dark-heading"}`}
-                                                                                style={{ width: `${STEPS.length <= 1 ? 0 : ((totalActiveSteps - 1) / (STEPS.length - 1)) * 100}%` }}
-                                                                            />
-                                                                            {STEPS.map((step, idx) => {
-                                                                                const isPassed = currentStepIndex >= idx
-                                                                                const isLastFailed = isTerminalFailed && idx === STEPS.length - 1
-                                                                                const isFailed = isTerminalFailed && idx >= currentStepIndex + 1
-                                                                                return (
-                                                                                    <div key={step.key} className="relative flex flex-col items-center">
-                                                                                        <div className="absolute bottom-6 whitespace-nowrap flex flex-col items-center">
-                                                                                            <span className={`text-xs font-medium ${isPassed && !isFailed ? (isLastFailed ? "text-brand-red" : "text-brand-dark dark:text-dark-heading") : "text-gray-400 dark:text-dark-body"}`}>
-                                                                                                {step.label}
-                                                                                            </span>
-                                                                                        </div>
-                                                                                        <div className={`w-4 h-4 rounded-full border-2 z-10 transition-colors duration-300 flex items-center justify-center ${isPassed && !isFailed ? (isLastFailed ? "bg-brand-red border-brand-red" : "bg-brand-dark dark:bg-dark-heading border-brand-dark dark:border-dark-heading") : "bg-white dark:bg-dark-surface border-gray-300 dark:border-dark-border"}`}>
-                                                                                            {isPassed && !isFailed && <div className="w-1.5 h-1.5 bg-white dark:bg-dark-surface rounded-full" />}
-                                                                                        </div>
-                                                                                        <div className="absolute top-6 whitespace-nowrap flex flex-col items-center">
-                                                                                            {isPassed && !isFailed ? (
-                                                                                                <div className="text-xs font-medium text-gray-300 dark:text-dark-body/50">✓</div>
-                                                                                            ) : (
-                                                                                                <div className="text-xs font-medium text-gray-300 dark:text-dark-body/50">-</div>
-                                                                                            )}
-                                                                                        </div>
-                                                                                    </div>
-                                                                                )
-                                                                            })}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        ) : (
-                                                            <InfoCard
-                                                                title={assignment.status === "failed" ? "Entrega com Falha/Problema" : "Entrega Cancelada"}
-                                                                message="Esta rota não está mais em andamento. Caso tenha dúvidas, entre em contato com o estabelecimento."
-                                                                color="red"
-                                                            />
-                                                        )}
+                                                                )
+                                                            })}
+                                                        </div>
                                                     </div>
-
-                                                    {/* STEPPER PROGRESS - Mobile/Tablet */}
-                                                    <div className="lg:hidden">
-                                                        {!isTerminalFailed ? (
-                                                            <FormSection title="" className="mt-0">
-                                                                <ListItem
-                                                                    title={currentActiveStep.label}
-                                                                    description={currentActiveStep.date ? `${currentActiveStep.date} às ${currentActiveStep.time}` : undefined}
-                                                                    className="border-0 bg-transparent px-0 hover:bg-transparent"
-                                                                    showChevron={true}
-                                                                    onClick={() => setIsStepsSheetOpen(true)}
-                                                                    left={
-                                                                        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-brand-dark/10 dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading">
-                                                                            <TruckIcon size={18} />
-                                                                        </div>
-                                                                    }
-                                                                />
-                                                            </FormSection>
-                                                        ) : (
-                                                            <InfoCard
-                                                                title="Entrega Cancelada ou com Falha"
-                                                                message="Esta entrega não está mais em andamento."
-                                                                color="red"
-                                                            />
-                                                        )}
-                                                    </div>
-
                                                     {/* Store Section */}
                                                     <FormSection title="Local de Coleta (Estabelecimento)">
                                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -672,74 +438,10 @@ export default function DeliveryAssignmentDetail({
                                                         </div>
                                                     </FormSection>
 
-                                                    <div className="overflow-hidden rounded-2xl border border-brand-border dark:border-dark-border">
-                                                        <div className="border-b border-brand-border bg-brand-gray p-6 dark:border-dark-border dark:bg-dark-border/50">
-                                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Pedidos Vinculados ({ordersList.length})</span>
-                                                            <p className="text-[16px] font-bold text-brand-dark dark:text-dark-heading">Valor total da entrega: {formatCurrency(totalRouteDeliveryFee)}</p>
-                                                        </div>
-                                                        <div className="divide-y divide-brand-border bg-white dark:divide-dark-border dark:bg-dark-surface">
-                                                            {ordersList.map((order: any, idx: number) => {
-                                                                const orderId = String(order.order_id || order.id || "")
-                                                                const isOrderDelivered = Boolean(orderDeliveredMap[orderId] || order.delivery_status === "delivered" || order.status === "delivered")
-                                                                const paymentMeta = getPaymentStatusMeta(order.payment_status || order.situation || "pending")
-                                                                const deliveryMeta = getDeliveryStatusMeta(isOrderDelivered ? "delivered" : (order.delivery_status || assignment.status))
-                                                                const displayId = order.order_number || `#${orderId.slice(0, 8).toUpperCase()}`
-                                                                const mapsUrl = order.delivery_address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}` : null
-                                                                const wazeUrl = order.delivery_address ? `https://waze.com/ul?q=${encodeURIComponent(order.delivery_address)}` : null
-
-                                                                return (
-                                                                    <div key={orderId || idx} className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-gray-50 dark:hover:bg-dark-border/40">
-                                                                        <button onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }} className="min-w-0 flex-1 text-left">
-                                                                            <p className="truncate text-sm font-bold text-brand-dark dark:text-dark-heading">{displayId}</p>
-                                                                            <p className="truncate text-xs font-medium text-brand-inactive-text dark:text-dark-body">{order.customer_name || "Cliente"} • {formatCurrency(Number(order.total_amount || 0))}</p>
-                                                                            <p className="mt-1 truncate text-xs text-brand-inactive-text dark:text-dark-body">{order.delivery_address || "Endereço de entrega não informado"}</p>
-                                                                        </button>
-                                                                        <div className="flex shrink-0 items-center gap-2">
-                                                                            <span title={paymentMeta.label} className="hidden lg:inline-flex"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />}>{paymentMeta.label}</Badge></span>
-                                                                            <span title={paymentMeta.label} className="inline-flex lg:hidden"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />} /></span>
-                                                                            <span title={isOrderDelivered ? "Entregue" : deliveryMeta.label} className="hidden lg:inline-flex"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />}>{isOrderDelivered ? "Entregue" : deliveryMeta.label}</Badge></span>
-                                                                            <span title={isOrderDelivered ? "Entregue" : deliveryMeta.label} className="inline-flex lg:hidden"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />} /></span>
-                                                                            <ActionsDropdown trigger={<Button variant="outline" size="sm">Opções</Button>}>
-                                                                                <DropdownItem onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}><EyeIcon size={16} /> Ver Detalhes do Pedido</DropdownItem>
-                                                                                {assignment.status === "out_for_delivery" && !isOrderDelivered && <DropdownItem onClick={async () => {
-                                                                                    setLoading(true)
-                                                                                    const otpCheck = await checkOrderDeliveryOtpRequirementAction({ orderId })
-                                                                                    if (otpCheck.success && otpCheck.requiresOtp && !otpCheck.isConfirmed) {
-                                                                                        setLoading(false)
-                                                                                        setOtpModalState({ isOpen: true, orderId, orderNumber: order.order_number, customerName: order.customer_name, isSingleOrderRoute: false })
-                                                                                        return
-                                                                                    }
-                                                                                    const res = await markSingleOrderDeliveredAction({ assignmentId: assignment.assignment_id, orderId })
-                                                                                    setLoading(false)
-                                                                                    if (!res.success) {
-                                                                                        toast.error(res.error || "Não foi possível confirmar a entrega do pedido.")
-                                                                                        return
-                                                                                    }
-                                                                                    setOrderDeliveredMap((prev) => ({ ...prev, [orderId]: true }))
-                                                                                    triggerDriverLocationCapture("status_change")
-                                                                                    toast.success(`Pedido #${order.order_number || ""} entregue com sucesso!`)
-                                                                                    if (ordersList.every((item: any) => String(item.order_id || item.id) === orderId || orderDeliveredMap[String(item.order_id || item.id)])) {
-                                                                                        setAssignment((prev: any) => ({ ...prev, status: "delivered", delivered_at: new Date().toISOString() }))
-                                                                                    }
-                                                                                }}><CheckCircleIcon size={16} /> Confirmar entrega deste pedido</DropdownItem>}
-                                                                                {mapsUrl && <DropdownItem onClick={() => window.open(mapsUrl, "_blank")}><MapPinIcon size={16} /> Abrir no Maps</DropdownItem>}
-                                                                                {wazeUrl && <DropdownItem onClick={() => window.open(wazeUrl, "_blank")}><TruckIcon size={16} /> Abrir no Waze</DropdownItem>}
-                                                                            </ActionsDropdown>
-                                                                        </div>
-                                                                    </div>
-                                                                )
-                                                            })}
-                                                        </div>
-                                                    </div>
                                                 </div>
 
                                                 {/* RIGHT SIDEBAR COLUMN with divider */}
                                                 <div className="col-span-12 space-y-6">
-                                                    {/* Order Instructions */}
-                                                    {assignment.notes && (
-                                                        <InfoCard title="Instruções do Pedido" message={assignment.notes} color="orange" />
-                                                    )}
-
                                                     <FormSection title="Remuneração e Valores" hasSeparator>
                                                         <InfoCard
                                                             title="Sua Taxa de Entrega (Total)"
@@ -760,12 +462,12 @@ export default function DeliveryAssignmentDetail({
                                                                     <div className="flex justify-between items-center text-sm">
                                                                         <span className="text-brand-inactive-text dark:text-dark-body font-medium">Forma de Pagamento</span>
                                                                         <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                            {formatPaymentMethodLabel(assignment.payment_method, null) || "Não informada"}
+                                                                            {formatPaymentMethodLabel(ordersList[0]?.payment_method || assignment.payment_method, null) || "Não informada"}
                                                                         </span>
                                                                     </div>
                                                                     <div className="flex justify-between items-center text-sm">
                                                                         <span className="text-brand-inactive-text dark:text-dark-body font-medium">Situação do Pagamento</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading">{getPaymentStatusMeta(assignment.payment_status).label}</span>
+                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading">{getPaymentStatusMeta(ordersList[0]?.payment_status || ordersList[0]?.situation || assignment.payment_status).label}</span>
                                                                     </div>
                                                                 </>
                                                             )}
@@ -790,20 +492,7 @@ export default function DeliveryAssignmentDetail({
                                                                             Processar Pagamento
                                                                         </Button>
                                                                     )
-                                                                ) : (
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="sm"
-                                                                        onClick={() => {
-                                                                            setSelectedPaymentOrder(buildOrderForModal(ordersList[0], assignment))
-                                                                            setShowPaymentModal(true)
-                                                                        }}
-                                                                        disabled={loading}
-                                                                        className="w-full text-xs text-brand-muted dark:text-dark-muted hover:text-brand-dark"
-                                                                    >
-                                                                        Ver Detalhes do Pagamento (Aguardando Entrega)
-                                                                    </Button>
-                                                                )}
+                                                                ) : null}
                                                             </div>
                                                         )}
                                                     </FormSection>
@@ -822,10 +511,6 @@ export default function DeliveryAssignmentDetail({
                                                                     <span className="text-right font-medium text-brand-dark dark:text-dark-heading">{formatDateTime(value)}</span>
                                                                 </div>
                                                             ) : null)}
-                                                            <div className="flex items-center justify-between gap-3">
-                                                                <span className="text-brand-inactive-text dark:text-dark-body">Status</span>
-                                                                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                                                            </div>
                                                         </div>
                                                     </FormSection>
                                                 </div>
@@ -970,333 +655,65 @@ export default function DeliveryAssignmentDetail({
                         </div>
                     </Tabs>
 
-                    {/* Report Failure Modal */}
-                    <DefaultModal
-                        isOpen={failureOpen}
-                        onClose={() => setFailureOpen(false)}
-                        title="Informar Falha na Entrega"
-                        maxWidth="md"
-                        footer={
-                            <div className="flex justify-end gap-3 w-full">
-                                <Button variant="outline" onClick={() => setFailureOpen(false)}>Cancelar</Button>
-                                <Button variant="destructive" onClick={reportFailure} disabled={loading || !failureReason.trim()} isLoading={loading}>
-                                    Confirmar Falha
-                                </Button>
-                            </div>
-                        }
-                    >
-                        <div className="space-y-4">
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body">
-                                Informe o motivo pelo qual a entrega não pôde ser concluída (ex: endereço incorreto, cliente ausente, problema com o veículo).
-                            </p>
-                            <FormTextarea
-                                value={failureReason}
-                                onChange={(e) => setFailureReason(e.target.value)}
-                                placeholder="Descreva o motivo da falha..."
-                                maxLength={2000}
-                            />
-                        </div>
-                    </DefaultModal>
-
-                    {/* Mobile Stepper Sheet */}
-                    <BottomSheet isOpen={isStepsSheetOpen} onClose={() => setIsStepsSheetOpen(false)}>
-                        <div className="p-6 space-y-6">
-                            <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading">Progresso da Entrega</h3>
-                            <div className="rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border">
-                                <div className="bg-brand-gray dark:bg-dark-border/50 p-4 border-b border-brand-border dark:border-dark-border">
-                                    <div className="flex items-center justify-between flex-wrap gap-2">
-                                        <div className="flex items-center gap-1">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">Responsável pela entrega:</span>
-                                            <span className="font-bold text-brand-dark dark:text-dark-heading text-sm">{assignment.store_name || assignment.partner_name || "Loja"}</span>
-                                        </div>
-                                        <div className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">
-                                            Status: <strong className="text-brand-dark dark:text-dark-heading">{statusMeta.label}</strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="space-y-4">
-                                {timelineSteps.map((step, idx) => (
-                                    <div key={idx} className="flex items-start gap-4">
-                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${step.active ? (step.failed ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-700") : "bg-gray-100 dark:bg-dark-border/50 text-gray-400"}`}>
-                                            {step.active ? "✓" : idx + 1}
-                                        </div>
-                                        <div className="flex-1">
-                                            <p className={`text-sm font-semibold ${step.active ? "text-brand-dark dark:text-dark-heading" : "text-gray-400 dark:text-dark-body"}`}>
-                                                {step.label}
-                                            </p>
-                                            {step.date && (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    {step.date} às {step.time}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </BottomSheet>
-
-                    {/* EXACT SAME ORDER DETAILS SHEET AS ERP */}
-                    {(() => {
-                        const isOpen = isOrderDetailSheetOpen && !!selectedOrderForDetail
-                        const handleClose = () => {
-                            setIsOrderDetailSheetOpen(false)
-                            setSelectedOrderForDetail(null)
-                        }
-
-                        if (!selectedOrderForDetail) return null
-                        const order = selectedOrderForDetail
-                        const displayId = order.order_number ? `#${order.order_number}` : `#${String(order.order_id || order.id || "").slice(0, 8).toUpperCase()}`
-                        const isOrderDelivered = Boolean(orderDeliveredMap[order.order_id] || order.delivery_status === "delivered" || order.status === "delivered" || assignment.status === "delivered")
-                        const canMarkDelivered = assignment.status === "out_for_delivery" && !isOrderDelivered
-                        const paymentMeta = getPaymentStatusMeta(order.situation || order.payment_status || assignment.situation || assignment.payment_status || "pending")
-                        const resolvedDeliveryStatus = isOrderDelivered
-                            ? "delivered"
-                            : (assignment.status === "out_for_delivery"
-                                ? "sent"
-                                : (order.delivery_status || (assignment.status === "accepted" ? "accepted" : "preparing")))
-                        const deliveryMeta = getDeliveryStatusMeta(resolvedDeliveryStatus)
-                        const ordItems = order.items || []
-                        const orderDate = order.created_at || order.order_date || order.order_created_at || assignment.assigned_at
-                        const orderIsPaid = ["paid", "pago", "approved", "aprovado", "concluido", "concluído"].includes(String(order.situation || order.payment_status || "").toLowerCase())
-                        const orderNeedsPayment = !orderIsPaid
-
-                        const orderHistoryEntries: HistoryEntry[] = []
-                        if (order.created_at || order.order_date) {
-                            orderHistoryEntries.push({ id: "created", actor_name: "Sistema", change_lines: ["Pedido criado"], created_at: order.created_at || order.order_date, entry_type: "status" })
-                        }
-                        if (orderIsPaid) {
-                            orderHistoryEntries.push({ id: "paid", actor_name: "Sistema", change_lines: ["Pagamento confirmado"], created_at: order.updated_at || order.created_at, entry_type: "payment" })
-                        }
-                        if (isOrderDelivered) {
-                            orderHistoryEntries.push({ id: "delivered", actor_name: "Entregador", change_lines: ["Pedido entregue ao cliente"], created_at: assignment.delivered_at, entry_type: "status" })
-                        }
-
-                        const sheetContent = (
-                            <div className="flex h-full flex-col bg-white dark:bg-dark-surface">
-                                <header className="z-10 flex shrink-0 items-center justify-between border-b border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
-                                    <div>
-                                        <h2 className="text-xl font-bold text-brand-dark dark:text-dark-heading">Detalhes do Pedido</h2>
-                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">{displayId}</p>
-                                    </div>
-                                    <Button variant="filled" onClick={handleClose} size="icon">
-                                        <XIcon className="h-5 w-5" />
+                    {selectedOrderForDetail && (
+                        <DeliveryOrderDetailSheet
+                            isOpen={isOrderDetailSheetOpen}
+                            onClose={() => { setIsOrderDetailSheetOpen(false); setSelectedOrderForDetail(null) }}
+                            order={{
+                                ...selectedOrderForDetail,
+                                id: selectedOrderForDetail.order_id || selectedOrderForDetail.id,
+                                situation: selectedOrderForDetail.situation || selectedOrderForDetail.payment_status,
+                                order_items: selectedOrderForDetail.items || selectedOrderForDetail.order_items || [],
+                                delivery_address: selectedOrderForDetail.delivery_address,
+                            }}
+                            deliveryStatusOverride={orderDeliveredMap[String(selectedOrderForDetail.order_id || selectedOrderForDetail.id)]
+                                ? "delivered"
+                                : (selectedOrderForDetail.status && !["pending", "not_sent"].includes(String(selectedOrderForDetail.status).toLowerCase())
+                                    ? selectedOrderForDetail.status
+                                    : (selectedOrderForDetail.delivery_status || assignment.status))}
+                            showCustomerContact={false}
+                            footer={(
+                                <div className="flex gap-3">
+                                    <Button variant={selectedOrderForDetail?.delivery_type !== "pickup" && !selectedOrderIsPaid ? "default" : "outline"} className="h-12 flex-1" onClick={() => {
+                                        setSelectedPaymentOrder(buildOrderForModal(selectedOrderForDetail, assignment))
+                                        setShowPaymentModal(true)
+                                    }}>
+                                        {selectedOrderForDetail?.delivery_type !== "pickup" && !selectedOrderIsPaid ? "Receber Pagamento" : "Status de Pagamento"}
                                     </Button>
-                                </header>
-
-                                <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
-                                    <Tabs defaultValue="dados_gerais" className="w-full">
-                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border mb-6">
-                                            <TabsTrigger value="dados_gerais" className="px-0 pb-3 text-sm">
-                                                Dados Gerais
-                                            </TabsTrigger>
-                                            <TabsTrigger value="itens" className="px-0 pb-3 text-sm">
-                                                Itens do Pedido ({ordItems.length})
-                                            </TabsTrigger>
-                                            <TabsTrigger value="historico" className="px-0 pb-3 text-sm">
-                                                Histórico
-                                            </TabsTrigger>
-                                        </TabsList>
-
-                                        <TabsContent value="dados_gerais" className="mt-0 space-y-6">
-                                            <div className="space-y-4">
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Valor Total</span>
-                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                        {formatCurrency(order.total_amount || 0)}
-                                                    </span>
-                                                </div>
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Taxa de Entrega (Frete)</span>
-                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                        {formatCurrency(order.delivery_fee || 0)}
-                                                    </span>
-                                                </div>
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Forma de Pagamento</span>
-                                                    <span className="font-bold text-brand-dark dark:text-dark-heading text-right">
-                                                        {formatPaymentMethodLabel(order.payment_method, null) || "Não informado"}
-                                                    </span>
-                                                </div>
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Situação do Pagamento</span>
-                                                    <Badge variant={paymentMeta.variant} icon={<MoneyIcon />}>
-                                                        {paymentMeta.label}
-                                                    </Badge>
-                                                </div>
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Status de Entrega</span>
-                                                    <Badge
-                                                        variant={deliveryMeta.variant}
-                                                        icon={order.delivery_type === "pickup" ? <StoreIcon /> : getDeliveryStatusIcon(resolvedDeliveryStatus)}
-                                                    >
-                                                        {deliveryMeta.label}
-                                                    </Badge>
-                                                </div>
-                                                <div className="flex justify-between items-center text-sm">
-                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Data do Pedido</span>
-                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                        {orderDate ? formatDateTime(orderDate) : "-"}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            <div className="border-t border-brand-border dark:border-dark-border w-full" />
-
-                                            <div className="rounded-2xl border border-brand-border p-4 dark:border-dark-border">
-                                                <div>
-                                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Cliente</p>
-                                                    <p className="mt-1 font-semibold text-brand-dark dark:text-dark-heading">{order.customer_name || "Cliente"}</p>
-                                                </div>
-                                                <div className="mt-4 border-t border-brand-border pt-4 dark:border-dark-border">
-                                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-inactive-text">Endereço de entrega</p>
-                                                    <p className="mt-1 flex items-start gap-2 text-sm font-medium text-brand-dark dark:text-dark-heading">
-                                                        <MapPinIcon size={16} className="mt-0.5 shrink-0 text-brand-green" />
-                                                        {order.delivery_address || "Endereço de entrega não informado"}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {order.notes && (
-                                                <div>
-                                                    <h4 className="text-xs font-bold text-brand-dark dark:text-dark-heading mb-2 uppercase tracking-wide">Observações do Pedido</h4>
-                                                    <p className="text-sm text-brand-dark dark:text-dark-body bg-brand-gray/50 dark:bg-dark-border/20 rounded-xl p-3 border border-brand-border dark:border-dark-border">
-                                                        {order.notes}
-                                                    </p>
-                                                </div>
-                                            )}
-
-                                            {orderNeedsPayment && (
-                                                <div className="pt-2">
-                                                    {isOrderDelivered ? (
-                                                        assignment.payment_confirmed_at ? (
-                                                            <div className="rounded-xl bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
-                                                                Recebimento confirmado
-                                                            </div>
-                                                        ) : (
-                                                            <Button
-                                                                variant="outline"
-                                                                onClick={() => {
-                                                                    setSelectedPaymentOrder(buildOrderForModal(order, assignment))
-                                                                    setShowPaymentModal(true)
-                                                                }}
-                                                                disabled={loading}
-                                                                className="w-full"
-                                                            >
-                                                                Processar Pagamento
-                                                            </Button>
-                                                        )
-                                                    ) : (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => {
-                                                                setSelectedPaymentOrder(buildOrderForModal(order, assignment))
-                                                                setShowPaymentModal(true)
-                                                            }}
-                                                            disabled={loading}
-                                                            className="w-full text-xs text-brand-muted dark:text-dark-muted hover:text-brand-dark"
-                                                        >
-                                                            Ver Detalhes do Pagamento (Aguardando Entrega)
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {isOrderDelivered && (
-                                                <div className="rounded-xl bg-emerald-50 p-4 text-center text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
-                                                    <CheckCircleIcon size={16} className="inline mr-1" />
-                                                    Este pedido já foi entregue ao cliente
-                                                </div>
-                                            )}
-                                        </TabsContent>
-
-                                        <TabsContent value="itens" className="mt-0">
-                                            {ordItems.length === 0 ? (
-                                                <div className="flex items-center justify-center py-8">
-                                                    <IconPlaceholder
-                                                        icon={BoxIcon}
-                                                        title="Sem itens por aqui"
-                                                        subtitle="Nenhum item detalhado foi retornado para o pedido selecionado."
-                                                    />
-                                                </div>
-                                            ) : (
-                                                <div className="space-y-4">
-                                                    {ordItems.map((item: any, idx: number) => {
-                                                        const itemImage = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.services?.images || item.images || item.image || item.image_url || null, "thumbnail")
-                                                        const itemUnit = item.products?.unit || item.unit || "un"
-                                                        const itemQty = Number(item.quantity || 1)
-                                                        const dimensions = formatDeliveryItemDimensions(item)
-
-                                                        return (
-                                                            <div key={item.id || idx} className="flex items-start gap-4">
-                                                                <div className="w-14 h-14 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
-                                                                    <img
-                                                                        src={itemImage}
-                                                                        className="w-full h-full object-cover rounded-full"
-                                                                        alt={item.name || item.product_name || "Produto sem nome"}
-                                                                        onError={(e: any) => { e.currentTarget.src = "/images/Placeholder.png" }}
-                                                                    />
-                                                                </div>
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="mb-1">
-                                                                        <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
-                                                                            {item.name || item.product_name || "Produto sem nome"}
-                                                                        </h4>
-                                                                    </div>
-                                                                    <div className="text-sm text-brand-inactive-text dark:text-dark-body">
-                                                                        {formatQuantityWithUnit(itemQty, itemUnit)}{dimensions ? ` · ${dimensions}` : ""}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        )
-                                                    })}
-                                                </div>
-                                            )}
-                                        </TabsContent>
-
-                                        <TabsContent value="historico" className="mt-0">
-                                            <HistoryTimeline entries={orderHistoryEntries} />
-                                        </TabsContent>
-                                    </Tabs>
+                                    <Button
+                                        variant="outline"
+                                        className="h-12 flex-1"
+                                        disabled={loading || assignment.status !== "out_for_delivery" || Boolean(orderDeliveredMap[String(selectedOrderForDetail.order_id || selectedOrderForDetail.id)])}
+                                        onClick={async () => {
+                                            const orderId = String(selectedOrderForDetail.order_id || selectedOrderForDetail.id)
+                                            setLoading(true)
+                                            const otpCheck = await checkOrderDeliveryOtpRequirementAction({ orderId })
+                                            setLoading(false)
+                                            if (otpCheck.success && otpCheck.requiresOtp && !otpCheck.isConfirmed) {
+                                                setOtpModalState({ isOpen: true, orderId, orderNumber: selectedOrderForDetail.order_number, customerName: selectedOrderForDetail.customer_name })
+                                                return
+                                            }
+                                            setLoading(true)
+                                            const result = await markSingleOrderDeliveredAction({ assignmentId: assignment.assignment_id, orderId })
+                                            setLoading(false)
+                                            if (!result.success) {
+                                                toast.error(result.error || "Não foi possível confirmar a entrega do pedido.")
+                                                return
+                                            }
+                                            setOrderDeliveredMap((current) => ({ ...current, [orderId]: true }))
+                                            triggerDriverLocationCapture("status_change")
+                                            toast.success(`Pedido #${selectedOrderForDetail.order_number || ""} entregue com sucesso!`)
+                                            if (ordersList.every((item: any) => String(item.order_id || item.id) === orderId || orderDeliveredMap[String(item.order_id || item.id)])) {
+                                                setAssignment((current: any) => ({ ...current, status: "delivered", delivered_at: new Date().toISOString() }))
+                                            }
+                                        }}
+                                    >
+                                        Status de Entrega
+                                    </Button>
                                 </div>
-                            </div>
-                        )
-
-                        return isMobile ? (
-                            <BottomSheet isOpen={isOpen} onClose={handleClose}>
-                                {sheetContent}
-                            </BottomSheet>
-                        ) : (
-                            <Portal>
-                                <AnimatePresence>
-                                    {isOpen && (
-                                        <motion.div
-                                            className="fixed inset-0 z-[110] bg-black/50"
-                                            style={{ zIndex: orderDetailZIndex }}
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            exit={{ opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                            onClick={handleClose}
-                                        >
-                                            <motion.div
-                                                className="fixed right-4 top-4 bottom-4 w-[450px] overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-dark-surface"
-                                                initial={{ x: "120%", opacity: 0 }}
-                                                animate={{ x: 0, opacity: 1 }}
-                                                exit={{ x: "120%", opacity: 0 }}
-                                                transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                {sheetContent}
-                                            </motion.div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </Portal>
-                        )
-                    })()}
+                            )}
+                        />
+                    )}
                 </div>
             </FadeIn>
 
@@ -1310,6 +727,10 @@ export default function DeliveryAssignmentDetail({
                 onSuccess={() => {
                     setShowPaymentModal(false)
                     const paidOrderId = selectedPaymentOrder?.id || selectedPaymentOrder?.order_id
+                    setSelectedOrderForDetail((current: any) => {
+                        if (!current || String(current.order_id || current.id) !== String(paidOrderId)) return current
+                        return { ...current, payment_status: "paid", situation: "paid", paid_amount: current.total_amount }
+                    })
                     setAssignment((prev: any) => {
                         const updatedOrders = prev.orders?.map((o: any) => {
                             if (o.order_id === paidOrderId || o.id === paidOrderId) {

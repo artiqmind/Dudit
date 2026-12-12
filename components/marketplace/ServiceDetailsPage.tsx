@@ -101,6 +101,8 @@ interface ServiceDetailsPageClientProps {
     whatsappPhone?: string | null
     /** Fluxo configurado pelo vendedor (whatsapp ou dudit). */
     orderFlow?: "whatsapp" | "dudit"
+    initialPromotions?: any[]
+    initialDeliveryConfig?: any
 }
 
 type BookingStep = "info" | "schedule" | "confirm"
@@ -189,6 +191,8 @@ export function ServiceDetailsPageClient({
     checkoutOpen = false,
     whatsappPhone = null,
     orderFlow,
+    initialPromotions,
+    initialDeliveryConfig,
 }: ServiceDetailsPageClientProps) {
     const router = useRouter()
     const { user, supabase } = useSupabase()
@@ -268,7 +272,9 @@ export function ServiceDetailsPageClient({
     const [travelMaxKm, setTravelMaxKm] = useState<number | null>(null)
     const [calculatedAddress, setCalculatedAddress] = useState<string | null>(null)
     const [expandedAccordion, setExpandedAccordion] = useState<string | null>(null)
-    const [deliveryConfig, setDeliveryConfig] = useState<any>(null)
+    const [deliveryConfig, setDeliveryConfig] = useState<any>(
+        initialDeliveryConfig?.success ? initialDeliveryConfig : null
+    )
     const { isFavorited: isFav, toggleFavorite: toggleFav } = useFavorites()
 
     // Address flow states (checkout-like)
@@ -334,9 +340,10 @@ export function ServiceDetailsPageClient({
 
     const isClosedAndBlocking = partner.acceptOrdersWhenClosed === false && !isStoreOpenNow
 
-    const [activePromotions, setActivePromotions] = useState<any[]>([])
+    const [activePromotions, setActivePromotions] = useState<any[]>(initialPromotions || [])
 
     useEffect(() => {
+        if (initialPromotions !== undefined) return
         if (!partner?.id) return
         const timer = setTimeout(() => {
             listActivePromotionsForMarketplaceAction(partner.id)
@@ -346,7 +353,7 @@ export function ServiceDetailsPageClient({
                 .catch((e) => console.error("Error loading promotions:", e))
         }, 800)
         return () => clearTimeout(timer)
-    }, [partner?.id])
+    }, [partner?.id, initialPromotions])
 
     const activePromo = useMemo(() => {
         return activePromotions.find((promo) => {
@@ -414,6 +421,7 @@ export function ServiceDetailsPageClient({
     })
 
     useEffect(() => {
+        if (!userId) return
         if (!partner?.partner_id && !partner?.id && !service?.partner_id) return
         const targetPartnerId = service?.partner_id || partner.partner_id || partner.id
         const targetStoreId = service?.store_id || partner.store_id || partner.id
@@ -425,8 +433,9 @@ export function ServiceDetailsPageClient({
     const isProductOwner = !canBuyState.canBuy
     const isTeamMember = canBuyState.isTeamMember
 
-    // Load partner delivery configuration
+    // Load partner delivery configuration (skip if preloaded via SSR)
     useEffect(() => {
+        if (initialDeliveryConfig !== undefined) return
         if (!partner.id || isProductOwner) return
         const timer = setTimeout(() => {
             getPartnerDeliveryConfigAction(partner.id).then((res: any) => {
@@ -434,7 +443,7 @@ export function ServiceDetailsPageClient({
             })
         }, 500)
         return () => clearTimeout(timer)
-    }, [partner.id, isProductOwner])
+    }, [partner.id, isProductOwner, initialDeliveryConfig])
 
     // Load user addresses if logged in
     useEffect(() => {
@@ -2380,7 +2389,7 @@ export function ServiceDetailsPageClient({
                                                     }}
                                                     onMouseLeave={() => zoomScale.set(1)}
                                                 >
-                                                    <AnimatePresence mode="popLayout" custom={slideDirection}>
+                                                    <AnimatePresence initial={false} mode="popLayout" custom={slideDirection}>
                                                         {galleryItems[activeImgIndex]?.type === "image" ? (
                                                             <motion.img
                                                                 key={activeImgIndex}
@@ -2426,7 +2435,7 @@ export function ServiceDetailsPageClient({
                                                     openLightbox(activeImgIndex)
                                                 }}
                                             >
-                                                <AnimatePresence mode="wait" custom={slideDirection}>
+                                                <AnimatePresence initial={false} mode="wait" custom={slideDirection}>
                                                     {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${service.name} em ${partner.city} - ${partner.state}`)}
                                                 </AnimatePresence>
                                                 {galleryItems.length > 1 && (

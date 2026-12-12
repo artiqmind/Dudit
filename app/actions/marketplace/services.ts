@@ -201,47 +201,45 @@ export async function getServiceReviews(serviceId: string, storeId?: string | nu
 
   const { data: reviewsData, error } = await query
     .order("created_at", { ascending: false })
+    .limit(20)
 
   if (error || !reviewsData) return []
 
   const userIds = Array.from(new Set(reviewsData.map((r: any) => r.user_id).filter(Boolean)))
+  const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
   const profilesMap = new Map<string, { full_name: string }>()
+  const orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
 
-  if (userIds.length > 0) {
-    const { data: profilesData } = await supabase
-      .from("user_profiles")
-      .select("user_id, full_name")
-      .in("user_id", userIds)
+  const [profilesRes, itemsRes] = await Promise.all([
+    userIds.length > 0
+      ? supabase.from("user_profiles").select("user_id, full_name").in("user_id", userIds)
+      : Promise.resolve({ data: null }),
+    orderIds.length > 0
+      ? supabase
+          .from("order_items")
+          .select(`
+            id, order_id, quantity, product_id, service_id,
+            product_variants(id, variant_name, variant_options)
+          `)
+          .in("order_id", orderIds)
+      : Promise.resolve({ data: null }),
+  ])
 
-    if (profilesData) {
-      profilesData.forEach((p: any) => {
-        profilesMap.set(p.user_id, { full_name: p.full_name })
-      })
-    }
+  if (profilesRes.data) {
+    profilesRes.data.forEach((p: any) => {
+      profilesMap.set(p.user_id, { full_name: p.full_name })
+    })
   }
 
-  const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
-  let orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
-
-  if (orderIds.length > 0) {
-    const { data: itemsData } = await supabase
-      .from("order_items")
-      .select(`
-        id, order_id, quantity, product_id, service_id,
-        product_variants(id, variant_name, variant_options)
-      `)
-      .in("order_id", orderIds)
-
-    if (itemsData) {
-      itemsData.forEach((item: any) => {
-        const key = `${item.order_id}_${item.product_id || item.service_id}`
-        orderItemsMap.set(key, {
-          quantity: item.quantity,
-          variant_name: item.product_variants?.variant_name || null,
-          variant_options: item.product_variants?.variant_options || null,
-        })
+  if (itemsRes.data) {
+    itemsRes.data.forEach((item: any) => {
+      const key = `${item.order_id}_${item.product_id || item.service_id}`
+      orderItemsMap.set(key, {
+        quantity: item.quantity,
+        variant_name: item.product_variants?.variant_name || null,
+        variant_options: item.product_variants?.variant_options || null,
       })
-    }
+    })
   }
 
   return reviewsData.map((r: any) => {
@@ -282,57 +280,56 @@ export async function getServiceReviews(serviceId: string, storeId?: string | nu
 export async function getServiceStaffMembers(partnerId: string, storeId?: string) {
   if (!partnerId) return []
 
-  const supabase = getAdminClient()
+  const storeKey = storeId || "none"
+  return unstable_cache(
+    async () => {
+      const supabase = getAdminClient()
 
-  // If storeId provided, verify store belongs to partner
-  if (storeId) {
-    const { data: store } = await supabase
-      .from("stores")
-      .select("partner_id")
-      .eq("id", storeId)
-      .single()
-    if (store?.partner_id !== partnerId) {
-      console.warn(`[getServiceStaffMembers] Store ${storeId} does not belong to partner ${partnerId}`)
+      // Fetch partner owner and team members in parallel (avoids sequential waterfall)
+      const [{ data: partner }, { data: partnerUsers }] = await Promise.all([
+        supabase
+          .from("partners")
+          .select("user_id")
+          .eq("id", partnerId)
+          .maybeSingle(),
+        supabase
+          .from("partner_users")
+          .select("id, user_id, role_id")
+          .eq("partner_id", partnerId)
+          .order("created_at", { ascending: true }),
+      ])
+
+      if (!partnerUsers || partnerUsers.length === 0) return []
+
+      const ownerUserId = partner?.user_id
+      const userIds = partnerUsers.map((pu: any) => pu.user_id).filter(Boolean)
+      const profileMap: Record<string, string> = {}
+
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("user_profiles")
+          .select("user_id, full_name")
+          .in("user_id", userIds)
+
+        if (profiles) {
+          for (const p of profiles) {
+            if (p.full_name) profileMap[p.user_id] = p.full_name
+          }
+        }
+      }
+
+      return partnerUsers.map((pu: any) => ({
+        id: String(pu.id),
+        name: profileMap[pu.user_id] || "Profissional",
+        isOwner: pu.user_id === ownerUserId,
+      }))
+    },
+    ["marketplace-service-staff", partnerId, storeKey],
+    {
+      tags: ["marketplace-staff", `partner-${partnerId}`],
+      revalidate: 300,
     }
-  }
-
-  // Get partner owner
-  const { data: partner } = await supabase
-    .from("partners")
-    .select("user_id")
-    .eq("id", partnerId)
-    .single()
-
-  const ownerUserId = partner?.user_id
-
-  // Get all team members
-  const { data: partnerUsers } = await supabase
-    .from("partner_users")
-    .select("id, user_id, role_id")
-    .eq("partner_id", partnerId)
-    .order("created_at", { ascending: true })
-
-  if (!partnerUsers || partnerUsers.length === 0) return []
-
-  // Get display names
-  const userIds = partnerUsers.map((pu: any) => pu.user_id)
-  const { data: profiles } = await supabase
-    .from("user_profiles")
-    .select("user_id, full_name")
-    .in("user_id", userIds)
-
-  const profileMap: Record<string, string> = {}
-  if (profiles) {
-    for (const p of profiles) {
-      if (p.full_name) profileMap[p.user_id] = p.full_name
-    }
-  }
-
-  return partnerUsers.map((pu: any) => ({
-    id: String(pu.id),
-    name: profileMap[pu.user_id] || "Profissional",
-    isOwner: pu.user_id === ownerUserId,
-  }))
+  )()
 }
 
 /**
