@@ -105,7 +105,7 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
                 {/* DESKTOP HEADER */}
                 <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                     <div className="flex flex-col gap-1">
-                        <h1 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none">
+                        <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-tight">
                             Portal do Entregador
                         </h1>
                         <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
@@ -154,23 +154,23 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
 
                 {/* KPI METRIC CARDS */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Ganhos nas entregas recentes</span>
                         <p className="mt-4 text-3xl font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(completedEarnings)}</p>
                         <p className="mt-1 text-xs text-brand-inactive-text">Soma das entregas concluídas exibidas abaixo.</p>
                     </div>
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Entregas aceitas</span>
                         <p className="mt-4 text-3xl font-bold text-brand-dark dark:text-dark-heading">{acceptedCount}</p>
                         <p className="mt-1 text-xs text-brand-inactive-text">Pendentes, em andamento e concluídas.</p>
                     </div>
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Recusas seguidas</span>
                         <p className="mt-4 text-3xl font-bold text-brand-dark dark:text-dark-heading">{Number(dashboard?.reject_streak || 0)}</p>
                         <p className="mt-1 text-xs text-brand-inactive-text">Sequência atual de ofertas recusadas.</p>
                     </div>
                     {/* CARD 1: PENDENTES */}
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs transition hover:shadow-md dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
                                 Pendentes
@@ -188,7 +188,7 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
                     </div>
 
                     {/* CARD 2: EM ANDAMENTO */}
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs transition hover:shadow-md dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
                                 Em Andamento
@@ -206,7 +206,7 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
                     </div>
 
                     {/* CARD 3: CONCLUÍDAS */}
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs transition hover:shadow-md dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
                                 Concluídas
@@ -224,7 +224,7 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
                     </div>
 
                     {/* CARD 4: STATUS OPERACIONAL */}
-                    <div className="flex flex-col justify-between rounded-2xl border border-brand-border bg-white p-5 shadow-xs transition hover:shadow-md dark:border-dark-border dark:bg-dark-surface">
+                    <div className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">
                                 Status Operacional
@@ -266,25 +266,25 @@ export default function DeliveryDashboard({ dashboard, deliveries = [], referral
                 </div>
 
                 <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-                    <div className="relative overflow-hidden rounded-2xl bg-brand-green p-6 text-white">
+                    <div className="relative overflow-hidden rounded-[24px] bg-brand-green p-6 text-white">
                         <p className="text-sm font-semibold text-white/85">Indique e ganhe</p>
                         <h2 className="mt-2 max-w-md text-2xl font-bold leading-tight">Cresça junto com quem cresce com você.</h2>
                         <p className="mt-2 max-w-lg text-sm text-white/90">Indique lojas e prestadores para a Dudit e acompanhe suas indicações e comissões.</p>
                         {referral ? <div className="mt-5 flex flex-wrap items-center gap-3"><span className="rounded-xl bg-white/15 px-4 py-2 font-mono text-sm font-bold">{referral.referralCode}</span><button onClick={async () => { await navigator.clipboard.writeText(referral.referralLink); toast.success("Link copiado!") }} className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand-green">Copiar link</button><span className="text-xs text-white/85">{referral.summary.totalReferrals} indicações · {formatCurrency(referral.summary.paidAmount)} pagos</span></div> : <a href="/institucional/indique-e-ganhe" className="mt-5 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand-green">Saiba como participar</a>}
                     </div>
-                    <a href="/ajuda/entregas/regras-e-limites-entregas-dudit" target="_blank" rel="noreferrer" className="rounded-2xl border border-brand-border bg-white p-5 transition hover:border-brand-green dark:border-dark-border dark:bg-dark-surface">
+                    <a href="/ajuda/entregas/regras-e-limites-entregas-dudit" target="_blank" rel="noreferrer" className="rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Ajuda e suporte</span><h3 className="mt-3 text-lg font-bold text-brand-dark dark:text-dark-heading">Precisa de ajuda?</h3><p className="mt-2 text-sm text-brand-inactive-text">Consulte as regras de entregas e os limites do portal.</p><span className="mt-4 inline-block text-sm font-semibold text-brand-green">Abrir central de ajuda →</span>
                     </a>
-                    <div className="rounded-2xl border border-brand-border bg-white p-5 dark:border-dark-border dark:bg-dark-surface">
+                    <div className="rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Dica da rota</span><h3 className="mt-3 text-lg font-bold text-brand-dark dark:text-dark-heading">Deixe o GPS ativo</h3><p className="mt-2 text-sm text-brand-inactive-text">Sua posição atualizada ajuda a organizar as ofertas próximas e manter o cliente informado.</p>
                     </div>
-                    <a href="mailto:suporte@dudit.com.br?subject=Feedback%20do%20entregador" className="rounded-2xl border border-brand-border bg-white p-5 transition hover:border-brand-green dark:border-dark-border dark:bg-dark-surface">
+                    <a href="mailto:suporte@dudit.com.br?subject=Feedback%20do%20entregador" className="rounded-[24px] border border-brand-border bg-white p-6 dark:border-dark-border dark:bg-dark-surface">
                         <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Feedback</span><h3 className="mt-3 text-lg font-bold text-brand-dark dark:text-dark-heading">Sua experiência importa</h3><p className="mt-2 text-sm text-brand-inactive-text">Tem uma ideia para melhorar o portal? Envie sua sugestão para nossa equipe.</p><span className="mt-4 inline-block text-sm font-semibold text-brand-green">Enviar sugestão →</span>
                     </a>
                 </section>
 
                 {/* RECENT DELIVERIES SECTION */}
-                <section className="rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface shadow-xs overflow-hidden">
+                <section className="rounded-[24px] border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface overflow-hidden">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-border px-5 py-4 dark:border-dark-border">
                         <div>
                             <h2 className="font-bold text-lg text-brand-dark dark:text-dark-heading">

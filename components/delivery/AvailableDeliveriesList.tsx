@@ -9,6 +9,7 @@ import Pagination from "@/components/reusable/Pagination"
 import {
     listAvailableDeliveryOffersAction,
     acceptDeliveryOfferAction,
+    declineDeliveryOfferAction,
     getMyDeliveryAssignmentAction,
 } from "@/app/actions/delivery-drivers"
 import { toast } from "@/hooks/use-notification"
@@ -96,6 +97,7 @@ export default function AvailableDeliveriesList() {
     const [isLoading, setIsLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [acceptingId, setAcceptingId] = useState<string | null>(null)
+    const [decliningId, setDecliningId] = useState<string | null>(null)
     const refreshCooldownRef = useRef(false)
     const [isCooldown, setIsCooldown] = useState(false)
     const knownOfferIdsRef = useRef<Set<string>>(new Set())
@@ -336,6 +338,26 @@ export default function AvailableDeliveriesList() {
         }
     }
 
+    const handleDecline = async (assignmentId: string) => {
+        const offer = offers.find((item) => (item.assignment_id || item.id) === assignmentId)
+        setDecliningId(assignmentId)
+        try {
+            const result = await declineDeliveryOfferAction(assignmentId, offer?.offer_id || null)
+            if (!result.success) {
+                toast.error(result.error || "Não foi possível recusar a oferta.")
+                return
+            }
+            toast.info(result.data?.cooldown_applied
+                ? "Oferta recusada. Uma pausa temporária foi ativada após recusas consecutivas."
+                : "Oferta recusada.")
+            void loadOffers(true, true)
+        } catch (error: any) {
+            toast.error(error?.message || "Não foi possível recusar a oferta.")
+        } finally {
+            setDecliningId(null)
+        }
+    }
+
     // Filter by search
     const filteredOffers = useMemo(() => {
         if (!search.trim()) return offers
@@ -435,274 +457,12 @@ export default function AvailableDeliveriesList() {
             onSearch={(value) => { setSearch(value); setCurrentPage(1) }}
             onRefresh={() => loadOffers(true)}
             onAccept={handleAccept}
+            onDecline={handleDecline}
             onView={(offer) => openView(offer.assignment_id || offer.id || "")}
             acceptingId={acceptingId}
+            decliningId={decliningId}
             refreshing={isRefreshing || isLoading || isCooldown}
         />
     )
 
-    return (
-        <FadeIn className="flex flex-col h-full bg-white dark:bg-dark-background transition-colors duration-300">
-            <style>{`
-                .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; } 
-                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } 
-                .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 9999px; border: 2px solid #fff; }
-                .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border: 2px solid #1f2937; }
-                .dark .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-                .hide-scrollbar::-webkit-scrollbar { display: none; }
-                .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-            `}</style>
-
-            <div className="mx-auto w-full pt-4 flex flex-col h-full overflow-hidden relative">
-                {/* DESKTOP HEADER */}
-                <div className="hidden md:flex items-start justify-between mb-6 flex-none px-4 md:px-8">
-                    <div className="flex flex-col gap-2 pt-1">
-                        <div className="flex items-center gap-3">
-                            <h1 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none">
-                                Entregas Disponíveis
-                            </h1>
-                        </div>
-                        <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
-                            Ofertas de entrega em tempo real aguardando aceite na sua região.
-                        </p>
-                    </div>
-                </div>
-
-                {/* CONTROLS BAR: SEARCH & VIEW SWITCHER */}
-                <div className="w-full flex-none px-4 md:px-8 mb-4">
-                    {/* MOBILE CONTROLS */}
-                    <div className="flex md:hidden items-center gap-2 mb-3">
-                        <div className="flex-1 relative">
-                            <Input
-                                name="search"
-                                placeholder="Buscar ofertas..."
-                                value={search}
-                                onChange={(e) => {
-                                    setSearch(e.target.value)
-                                    setCurrentPage(1)
-                                }}
-                                className="h-[42px] w-full"
-                                variant="full-rounded"
-                                prefix={<SearchIcon size={18} className="text-brand-inactive-text shrink-0" />}
-                                label=""
-                            />
-                            {search && (
-                                <button
-                                    onClick={() => setSearch("")}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
-                                >
-                                    <XIcon size={14} />
-                                </button>
-                            )}
-                        </div>
-
-                        <Button
-                            variant="outline"
-                            onClick={() => loadOffers(true)}
-                            disabled={isRefreshing || isLoading || isCooldown}
-                            className="w-[42px] h-[42px] p-0 flex items-center justify-center shrink-0"
-                            aria-label="Atualizar ofertas"
-                        >
-                            <ReloadIcon size={16} className={isRefreshing ? "animate-spin" : ""} />
-                        </Button>
-                    </div>
-
-                    {/* DESKTOP CONTROLS */}
-                    <div className="hidden md:flex items-center w-full gap-4">
-                        <div className="flex items-center gap-3 shrink-0">
-                            <div className="w-80 relative">
-                                <Input
-                                    name="search"
-                                    placeholder="Buscar por loja, cliente, endereço ou pedido..."
-                                    prefix={<SearchIcon size={18} className="text-brand-inactive-text" />}
-                                    value={search}
-                                    onChange={(e) => {
-                                        setSearch(e.target.value)
-                                        setCurrentPage(1)
-                                    }}
-                                    className="h-[42px]"
-                                    variant="full-rounded"
-                                />
-                                {search && (
-                                    <button
-                                        onClick={() => setSearch("")}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
-                                    >
-                                        <XIcon size={14} />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* View Mode Toggles (ONLY VISIBLE ON DESKTOP) */}
-                        {!isTabletOrMobile && (
-                            <div className="flex items-center bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-full p-1 h-[42px] shrink-0 ml-auto">
-                                <button
-                                    onClick={() => setViewMode("list")}
-                                    className={`w-8 h-full flex items-center justify-center rounded-full transition-colors ${viewMode === "list"
-                                        ? "bg-gray-100 dark:bg-dark-border text-brand-dark dark:text-dark-heading"
-                                        : "text-gray-400 hover:text-gray-600 dark:text-dark-body"
-                                        }`}
-                                    title="Visualização em lista/tabela"
-                                    aria-label="Visualização em lista"
-                                >
-                                    <ListIcon className="w-[18px] h-[18px]" />
-                                </button>
-                                <button
-                                    onClick={() => setViewMode("grid")}
-                                    className={`w-8 h-full flex items-center justify-center rounded-full transition-colors ${viewMode === "grid"
-                                        ? "bg-gray-100 dark:bg-dark-border text-brand-dark dark:text-dark-heading"
-                                        : "text-gray-400 hover:text-gray-600 dark:text-dark-body"
-                                        }`}
-                                    title="Visualização em cards/grid"
-                                    aria-label="Visualização em grid"
-                                >
-                                    <GridIcon className="w-[18px] h-[18px]" />
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* CONTENT AREA */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-0 px-4 md:px-8">
-                    <AnimatePresence mode="wait">
-                        {isLoading ? (
-                            <FadeIn key="loading" className="flex items-center justify-center min-h-[400px]">
-                                <ThreeDotsLoader />
-                            </FadeIn>
-                        ) : !hasAnyOffers ? (
-                            <FadeIn
-                                key="empty-no-data"
-                                className="flex flex-col items-center justify-center h-[600px] text-center p-8 w-full"
-                            >
-                                <IconPlaceholder
-                                    placeholderType="image"
-                                    imageSrc="/images/mascots/Entregas.png"
-                                    imageAlt="Nenhuma oferta disponível"
-                                    title="Nenhuma entrega disponível no momento"
-                                    subtitle="Novas solicitações de entrega enviadas por lojas no seu raio de atendimento (até 20 km) aparecerão aqui em tempo real. Certifique-se de manter seu status 'Disponível' ativado no topo da página."
-                                    itemButton={{
-                                        text: "Verificar agora",
-                                        action: () => loadOffers(true),
-                                    }}
-                                />
-                            </FadeIn>
-                        ) : paginatedOffers.length === 0 ? (
-                            <FadeIn
-                                key="empty-search"
-                                className="flex flex-col items-center justify-center h-[600px] text-center p-8 w-full"
-                            >
-                                <IconPlaceholder
-                                    placeholderType="image"
-                                    imageSrc="/images/mascots/NaoEncontrado.png"
-                                    imageAlt="Nenhuma entrega encontrada"
-                                    title="Nenhuma entrega encontrada para a busca"
-                                    subtitle="Tente ajustar os termos pesquisados."
-                                    itemButton={{
-                                        text: "Limpar busca",
-                                        action: () => setSearch(""),
-                                        variant: "outline",
-                                    }}
-                                />
-                            </FadeIn>
-                        ) : effectiveViewMode === "grid" ? (
-                            /* GRID VIEW */
-                            <FadeIn key="grid" className="w-full">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-4">
-                                    {paginatedOffers.map((offer) => (
-                                        <AvailableDeliveryGridCard
-                                            key={offer.assignment_id || (offer as any).id}
-                                            offer={offer}
-                                            onAccept={handleAccept}
-                                            onView={(it) => openView(it.assignment_id || it.id || "")}
-                                            isAccepting={acceptingId === (offer.assignment_id || (offer as any).id)}
-                                        />
-                                    ))}
-                                </div>
-                            </FadeIn>
-                        ) : (
-                            /* LIST / TABLE VIEW */
-                            <FadeIn key="list" className="w-full">
-                                <div className="w-full overflow-hidden rounded-xl relative">
-                                    <div
-                                        className={`absolute top-0 left-0 h-full w-12 bg-gradient-to-r from-white dark:from-dark-background to-transparent z-10 pointer-events-none transition-opacity duration-300 ${scrollState.left ? "opacity-100" : "opacity-0"
-                                            }`}
-                                    />
-                                    <div
-                                        className={`absolute top-0 right-0 h-full w-12 bg-gradient-to-l from-white dark:from-dark-background to-transparent z-10 pointer-events-none transition-opacity duration-300 ${scrollState.right ? "opacity-100" : "opacity-0"
-                                            }`}
-                                    />
-
-                                    <div
-                                        className="overflow-x-auto pb-4 custom-scrollbar"
-                                        ref={tableContainerRef}
-                                        onScroll={handleScroll}
-                                    >
-                                        <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px]">
-                                            <thead>
-                                                <tr className="bg-brand-gray dark:bg-dark-border/50">
-                                                    {FIXED_COLUMNS.map((col) => {
-                                                        const isSorted = sortConfig.key === col.id
-                                                        return (
-                                                            <th
-                                                                key={col.id}
-                                                                className={`py-3 px-2 pl-6 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
-                                                                    } ${col.id !== "actions" ? "cursor-pointer hover:text-gray-900 dark:hover:text-dark-heading" : ""} group select-none transition-colors ${col.id === "actions" ? "rounded-r-lg" : col.id === "order" ? "rounded-l-lg" : ""
-                                                                    }`}
-                                                                style={{ width: col.width }}
-                                                                onClick={() => {
-                                                                    if (col.id === "actions") return
-                                                                    const sortKey = col.id as SortKey
-                                                                    handleSort(sortKey)
-                                                                }}
-                                                            >
-                                                                <div className={`relative flex items-center ${col.align === "right" ? "justify-end" : col.align === "center" ? "justify-center" : "justify-start"}`}>
-                                                                    <span>{col.label}</span>
-                                                                    {col.id !== "actions" && (
-                                                                        <div className={`flex items-center ${col.align === "center" ? "absolute -right-5" : "ml-1.5"}`}>
-                                                                            <ArrowUpDownIcon
-                                                                                size={14}
-                                                                                className={`transition-all duration-200 ${isSorted ? "text-brand-dark dark:text-dark-heading opacity-100 block" : "text-brand-inactive-text hidden group-hover:block opacity-40"} ${isSorted && sortConfig.direction === "desc" ? "rotate-180" : ""}`}
-                                                                            />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            </th>
-                                                        )
-                                                    })}
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {paginatedOffers.map((offer) => (
-                                                    <AvailableDeliveryListRow
-                                                        key={offer.assignment_id || (offer as any).id}
-                                                        offer={offer}
-                                                        onAccept={handleAccept}
-                                                        onView={(it) => openView(it.assignment_id || it.id || "")}
-                                                        isAccepting={acceptingId === (offer.assignment_id || (offer as any).id)}
-                                                    />
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </FadeIn>
-                        )}
-                    </AnimatePresence>
-
-                    {/* PAGINATION */}
-                    {!isLoading && hasAnyOffers && paginatedOffers.length > 0 && totalPages > 1 && (
-                        <div className="pt-4">
-                            <Pagination
-                                currentPage={currentPage}
-                                totalPages={totalPages}
-                                onPageChange={setCurrentPage}
-                            />
-                        </div>
-                    )}
-                </div>
-            </div>
-        </FadeIn>
-    )
 }

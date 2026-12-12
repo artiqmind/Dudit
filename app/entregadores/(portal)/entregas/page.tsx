@@ -1,7 +1,18 @@
-import { redirect } from "next/navigation"
+import type { Metadata } from "next"
+import { FadeIn } from "@/components/animations/FadeIn"
+import DeliveryAssignmentsList from "@/components/delivery/DeliveryAssignmentsList"
+
+export const metadata: Metadata = {
+  title: "Minhas Entregas",
+  robots: { index: false, follow: false },
+}
 
 export const dynamic = "force-dynamic"
 
-export default function DeliveryAssignmentsRedirectPage() {
-  redirect("/entregadores")
+export default function DeliveryAssignmentsPage() {
+  return (
+    <FadeIn className="p-4">
+      <DeliveryAssignmentsList />
+    </FadeIn>
+  )
 }

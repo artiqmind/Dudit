@@ -12,6 +12,12 @@ export interface ParsedAddress {
     zipCode: string
 }
 
+const BRAZILIAN_STATES = new Set([
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
+    "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR",
+    "SC", "SP", "SE", "TO",
+])
+
 export function parseAddressString(addressStr: string): ParsedAddress | null {
     if (!addressStr) return null
 
@@ -42,7 +48,7 @@ export function parseAddressString(addressStr: string): ParsedAddress | null {
         if (parts[i].includes("-")) {
             const dashParts = parts[i].split("-").map(p => p.trim())
             // Check if second part looks like a state (2 letters)
-            if (dashParts[dashParts.length - 1].length === 2) {
+            if (BRAZILIAN_STATES.has(dashParts[dashParts.length - 1].toUpperCase())) {
                 state = dashParts[dashParts.length - 1].toUpperCase()
                 city = dashParts.slice(0, -1).join("-").trim()
                 cityStateIndex = i
@@ -126,7 +132,19 @@ export function getMaskedDeliveryLocation(addressStr: string | null | undefined)
     const cleaned = addressStr.trim()
     if (!cleaned) return "Região local"
 
-    const parsed = parseAddressString(cleaned)
+    // Already-masked locality: "Bairro - Cidade/UF". Handle it before the
+    // generic parser so the city's first two letters are never mistaken for a UF.
+    const maskedLocality = cleaned.match(/^([^,]+?)\s+-\s+([^,\/]+?)\/([A-Za-z]{2})$/)
+    if (maskedLocality && BRAZILIAN_STATES.has(maskedLocality[3].toUpperCase())) {
+        return `${maskedLocality[1].trim()} - ${maskedLocality[2].trim()}/${maskedLocality[3].toUpperCase()}`
+    }
+
+    // Some saved addresses use "Cidade/UF" instead of "Cidade - UF".
+    const normalized = cleaned.replace(/([^,]+)\/([A-Za-z]{2})\s*$/, (_match, city: string, state: string) =>
+        BRAZILIAN_STATES.has(state.toUpperCase()) ? `${city.trim()} - ${state.toUpperCase()}` : `${city}/${state}`
+    )
+
+    const parsed = parseAddressString(normalized)
     if (parsed) {
         const neighborhood = parsed.neighborhood?.trim()
         const city = parsed.city?.trim()
@@ -140,11 +158,37 @@ export function getMaskedDeliveryLocation(addressStr: string | null | undefined)
     }
 
     // Fallback: se não conseguiu separar certinho por vírgulas, tenta extrair Cidade - UF ou Bairro
-    const dashMatch = cleaned.match(/([^,\-]+)\s*-\s*([A-Za-z]{2})/i)
-    if (dashMatch) {
-        return `${dashMatch[1].trim()} - ${dashMatch[2].toUpperCase()}`
-    }
+    const dashMatch = normalized.match(/([^,\-]+)\s*-\s*([A-Za-z]{2})\s*$/i)
+    if (dashMatch && BRAZILIAN_STATES.has(dashMatch[2].toUpperCase())) return dashMatch[1].trim()
 
     return "Região local"
+}
+
+export function getDeliveryLocality(addressStr: string | null | undefined): {
+    neighborhood: string
+    city: string
+    state: string
+} {
+    const cleaned = typeof addressStr === "string" ? addressStr.trim() : ""
+    if (!cleaned) return { neighborhood: "", city: "", state: "" }
+
+    const maskedLocality = cleaned.match(/^([^,]+?)\s+-\s+([^,\/]+?)\/([A-Za-z]{2})$/)
+    if (maskedLocality && BRAZILIAN_STATES.has(maskedLocality[3].toUpperCase())) {
+        return {
+            neighborhood: maskedLocality[1].trim(),
+            city: maskedLocality[2].trim(),
+            state: maskedLocality[3].toUpperCase(),
+        }
+    }
+
+    const normalized = cleaned.replace(/([^,]+)\/([A-Za-z]{2})\s*$/, (_match, city: string, state: string) =>
+        BRAZILIAN_STATES.has(state.toUpperCase()) ? `${city.trim()} - ${state.toUpperCase()}` : `${city}/${state}`
+    )
+    const parsed = parseAddressString(normalized)
+    return {
+        neighborhood: parsed?.neighborhood?.trim() || "",
+        city: parsed?.city?.trim() || "",
+        state: parsed?.state && BRAZILIAN_STATES.has(parsed.state.toUpperCase()) ? parsed.state.toUpperCase() : "",
+    }
 }
 

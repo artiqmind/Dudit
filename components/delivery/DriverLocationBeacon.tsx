@@ -21,6 +21,7 @@ export const DRIVER_AVAILABILITY_EVENT = "dudit:driver-availability-changed"
 export const DRIVER_LOCATION_TRIGGER_EVENT = "dudit:driver-location-trigger"
 
 const MANUAL_COOLDOWN_MS = 5 * 60 * 1000
+const MAX_ACCEPTABLE_ACCURACY_M = 1000
 const LAST_SENT_STORAGE_KEY = "dudit_driver_loc_last_sent_ms"
 const LAST_QUALITY_STORAGE_KEY = "dudit_driver_loc_last_quality"
 
@@ -174,26 +175,41 @@ export default function DriverLocationBeacon({ isOnline, className = "" }: Drive
                                 ? Math.round(coords.accuracy * 100) / 100
                                 : null
 
-                        const res = await upsertMyDriverLocationAction({
-                            lat: coords.latitude,
-                            lng: coords.longitude,
-                            accuracy: accuracyM,
-                            heading: headingDeg,
-                            speed: speedKmh,
-                            source: accuracyM != null && accuracyM > 150 ? "network" : "gps",
-                        })
+                        const isCoarseLocation = accuracyM != null && accuracyM > MAX_ACCEPTABLE_ACCURACY_M
+                        const res = await upsertMyDriverLocationAction(
+                            isCoarseLocation
+                                ? {
+                                    accuracy: accuracyM,
+                                    source: "address_fallback",
+                                }
+                                : {
+                                    lat: coords.latitude,
+                                    lng: coords.longitude,
+                                    accuracy: accuracyM,
+                                    heading: headingDeg,
+                                    speed: speedKmh,
+                                    source: accuracyM != null && accuracyM > 150 ? "network" : "gps",
+                                }
+                        )
 
                         if (res.success && res.data) {
                             fallbackSentRef.current = false
                             writeStoredLastSent(Date.now(), res.data.position_quality)
+                            const coarseMsg = isCoarseLocation
+                                ? `GPS impreciso (~${Math.max(1, Math.round(accuracyM / 1000))} km) - usando endereço de cadastro`
+                                : null
                             emitState({
                                 quality: res.data.position_quality,
                                 permission: "granted",
                                 lastSentAt: res.data.updated_at,
-                                error: null,
+                                error: coarseMsg,
                             })
                             if (reason === "manual") {
-                                toast.success("Localização atualizada!")
+                                if (isCoarseLocation) {
+                                    toast.info("Sinal de GPS impreciso neste dispositivo — usando seu endereço de cadastro.")
+                                } else {
+                                    toast.success("Localização atualizada!")
+                                }
                             }
                         }
                     } catch {

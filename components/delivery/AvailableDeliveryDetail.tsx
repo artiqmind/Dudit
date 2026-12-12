@@ -14,7 +14,6 @@ import {
     Pagination,
     IconPlaceholder,
     Accordion,
-    SidebarCard,
 } from "@/components/reusable"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/reusable/Tabs"
 import { useSidebar } from "@/lib/sidebar-context"
@@ -33,7 +32,7 @@ import {
     MoneyIcon,
     StoreIcon,
 } from "@/lib/icons"
-import { formatCurrency, formatDate, formatDateTime, formatQuantityWithUnit, formatUnitPriceWithUnit } from "@/lib/utils"
+import { formatCurrency, formatDate, formatDateTime, formatQuantityWithUnit } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
@@ -47,6 +46,7 @@ import { parseAddressString } from "@/components/erp/orders/CreateOrder"
 import type { DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import { triggerDriverLocationCapture } from "./DriverLocationBeacon"
 import AvailableDeliveriesMap from "./AvailableDeliveriesMap"
+import { formatDeliveryItemDimensions } from "./item-dimensions"
 
 const ITEMS_PER_PAGE = 10
 
@@ -288,13 +288,13 @@ export default function AvailableDeliveryDetail({
 
     return (
         <FadeIn className="h-full">
-            <div className="flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
+            <div className="relative flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full w-full">
-                    <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
+                    <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0 lg:w-1/2 lg:flex-none">
 
                         {/* Sticky Header */}
-                        <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out">
-                            <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4">
+                        <div className="sticky top-0 z-30 w-full bg-white dark:bg-dark-surface border-b border-brand-border dark:border-dark-border transition-all duration-500 ease-in-out">
+                            <div className="relative px-4 md:px-6 md:pt-4">
 
                                 {/* Back button - desktop only */}
                                 <div className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}>
@@ -306,7 +306,7 @@ export default function AvailableDeliveryDetail({
                                 {/* Title row */}
                                 <div className="hidden md:flex items-start justify-between md:py-0 md:mb-0">
                                     <div className="flex flex-col gap-1 overflow-hidden min-w-0">
-                                        <h1 className={`font-bold transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
+                                        <h1 className={`font-bold text-brand-dark dark:text-dark-heading transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-2xl"}`}>
                                             <span className="hidden md:inline truncate">{pageTitle}</span>
                                             <Badge variant="orange" className="shrink-0" icon={null}>Disponível</Badge>
                                             {ordersList.length > 1 && (
@@ -350,13 +350,13 @@ export default function AvailableDeliveryDetail({
                                 <div className="pt-2 md:pt-4">
                                     <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="resumo" className="px-0 pb-3 text-sm">
-                                            Resumo da Rota
+                                            Dados Gerais
                                         </TabsTrigger>
                                         <TabsTrigger value="itens" className="px-0 pb-3 text-sm">
                                             Itens do Pedido ({allItems.length})
                                         </TabsTrigger>
                                         <TabsTrigger value="mapa" className="px-0 pb-3 text-sm lg:hidden">
-                                            Mapa
+                                            Mapa da Rota
                                         </TabsTrigger>
                                     </TabsList>
                                 </div>
@@ -364,13 +364,13 @@ export default function AvailableDeliveryDetail({
                         </div>
 
                         {/* Content Body */}
-                        <div className="max-w-[1300px] mx-auto p-4 md:p-6 pb-28 md:pb-8">
+                        <div className="w-full p-4 md:p-6 pb-28 md:pb-8">
                             <AnimatePresence mode="wait">
                                 {activeTab === "resumo" && (
                                     <FadeIn key="resumo" className="block">
-                                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 md:gap-y-0 relative">
+                                        <div className="grid grid-cols-1 gap-y-8 md:gap-y-0 relative">
                                             {/* LEFT MAIN COLUMN */}
-                                            <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
+                                            <div className="col-span-12 space-y-6">
                                                 {offer.vehicle_compatible === false && (
                                                     <InfoCard
                                                         title="Pedido acima do limite recomendado para o seu veículo"
@@ -507,8 +507,8 @@ export default function AvailableDeliveryDetail({
                                             </div>
 
                                             {/* RIGHT SIDEBAR COLUMN with divider */}
-                                            <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 space-y-6 border-0 lg:border-l border-brand-border dark:border-dark-border">
-                                                <SidebarCard hasSeparator hasTopStrip title="Remuneração & Valores">
+                                            <div className="col-span-12 space-y-6">
+                                                <FormSection title="Remuneração e Valores" hasSeparator>
                                                     <InfoCard
                                                         title="Sua Taxa de Entrega (Total)"
                                                         message={formatCurrency(totalRouteDeliveryFee)}
@@ -572,15 +572,17 @@ export default function AvailableDeliveryDetail({
                                                             </>
                                                         )}
                                                     </div>
-                                                </SidebarCard>
+                                                </FormSection>
                                             </div>
                                         </div>
                                     </FadeIn>
                                 )}
 
                                 {activeTab === "mapa" && (
-                                    <FadeIn key="mapa" className="lg:hidden">
-                                        <AvailableDeliveriesMap offers={[offer]} />
+                                    <FadeIn key="mapa" className="h-full lg:hidden">
+                                        <div className="h-[calc(100dvh-190px)] w-full overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                                            <AvailableDeliveriesMap offers={[offer]} bare />
+                                        </div>
                                     </FadeIn>
                                 )}
 
@@ -604,7 +606,7 @@ export default function AvailableDeliveryDetail({
                                                                 key={order.order_id || oIdx}
                                                                 title={
                                                                     <span className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                        Parada {oIdx + 1}: Pedido #{order.order_number || String(order.order_id).slice(0, 8)} – {order.customer_name || "Cliente"} ({orderItems.length} {orderItems.length === 1 ? "item" : "itens"} • {formatCurrency(order.total_amount || 0)})
+                                                                        Parada {oIdx + 1} · {orderItems.length} {orderItems.length === 1 ? "item" : "itens"}
                                                                     </span>
                                                                 }
                                                                 defaultOpen={oIdx === 0}
@@ -612,16 +614,14 @@ export default function AvailableDeliveryDetail({
                                                                 <div className="divide-y divide-brand-border dark:divide-dark-border pt-2">
                                                                     {orderItems.map((item: any, idx: number) => {
                                                                         const itemImg = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.images || item.image_url || item.image || null, "thumbnail")
-                                                                        const itemSku = item.product_variants?.sku || item.products?.sku || item.sku || (item.sku !== "N/A" ? item.sku : null)
                                                                         const qty = Number(item.quantity || 1)
                                                                         const unit = item.unit || item.products?.unit || "un"
-                                                                        const price = Number(item.product_price || item.price || item.unit_price || 0)
-                                                                        const subtotal = Number(item.subtotal || price * qty)
+                                                                        const dimensions = formatDeliveryItemDimensions(item)
 
                                                                         return (
-                                                                            <div key={item.id || idx} className="py-3 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
+                                                                            <div key={item.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
                                                                                 <div className="flex items-center gap-4 min-w-0">
-                                                                                    <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                                    <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                         <img
                                                                                             src={itemImg}
                                                                                             alt={item.name || item.product_name || "Produto"}
@@ -630,28 +630,13 @@ export default function AvailableDeliveryDetail({
                                                                                         />
                                                                                     </div>
                                                                                     <div className="min-w-0">
-                                                                                        <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                                                                        <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                                             {item.name || item.product_name || "Produto sem nome"}
                                                                                         </h4>
-                                                                                        {itemSku && (
-                                                                                            <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                                                SKU: {itemSku}
-                                                                                            </div>
-                                                                                        )}
-                                                                                        <div className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-2 mt-0.5">
-                                                                                            <span>{formatQuantityWithUnit(qty, unit)}</span>
+                                                                                        <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                                            {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                                         </div>
                                                                                     </div>
-                                                                                </div>
-                                                                                <div className="text-right shrink-0">
-                                                                                    <div className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                                        {subtotal > 0 ? formatCurrency(subtotal) : (price > 0 ? formatCurrency(price * qty) : "-")}
-                                                                                    </div>
-                                                                                    {qty > 1 && price > 0 && (
-                                                                                        <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                                            {formatUnitPriceWithUnit(price, unit)}
-                                                                                        </div>
-                                                                                    )}
                                                                                 </div>
                                                                             </div>
                                                                         )
@@ -666,16 +651,14 @@ export default function AvailableDeliveryDetail({
                                                     <div className="divide-y divide-brand-border dark:divide-dark-border">
                                                         {paginatedItems.map((item: any, idx: number) => {
                                                             const itemImg = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.images || item.image_url || item.image || null, "thumbnail")
-                                                            const itemSku = item.product_variants?.sku || item.products?.sku || item.sku || (item.sku !== "N/A" ? item.sku : null)
                                                             const qty = Number(item.quantity || 1)
                                                             const unit = item.unit || item.products?.unit || "un"
-                                                            const price = Number(item.product_price || item.price || item.unit_price || 0)
-                                                            const subtotal = Number(item.subtotal || price * qty)
+                                                            const dimensions = formatDeliveryItemDimensions(item)
 
                                                             return (
-                                                                <div key={item.id || idx} className="py-4 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
+                                                                <div key={item.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
                                                                     <div className="flex items-center gap-4 min-w-0">
-                                                                        <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                        <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                             <img
                                                                                 src={itemImg}
                                                                                 alt={item.name || item.product_name || "Produto"}
@@ -684,34 +667,13 @@ export default function AvailableDeliveryDetail({
                                                                             />
                                                                         </div>
                                                                         <div className="min-w-0">
-                                                                            <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                                                            <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                                 {item.name || item.product_name || "Produto sem nome"}
                                                                             </h4>
-                                                                            {itemSku && (
-                                                                                <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                                    SKU: {itemSku}
-                                                                                </div>
-                                                                            )}
-                                                                            <div className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-2 mt-0.5">
-                                                                                <span>{formatQuantityWithUnit(qty, unit)}</span>
-                                                                                {item.order_number && (
-                                                                                    <span>• Pedido #{item.order_number}</span>
-                                                                                )}
-                                                                                {item.customer_name && (
-                                                                                    <span>• {item.customer_name}</span>
-                                                                                )}
+                                                                            <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                                {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                             </div>
                                                                         </div>
-                                                                    </div>
-                                                                    <div className="text-right shrink-0">
-                                                                        <div className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                            {subtotal > 0 ? formatCurrency(subtotal) : (price > 0 ? formatCurrency(price * qty) : "-")}
-                                                                        </div>
-                                                                        {qty > 1 && price > 0 && (
-                                                                            <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                                {formatUnitPriceWithUnit(price, unit)}
-                                                                            </div>
-                                                                        )}
                                                                     </div>
                                                                 </div>
                                                             )
@@ -735,6 +697,14 @@ export default function AvailableDeliveryDetail({
                             </AnimatePresence>
                         </div>
                     </div>
+                    <aside className="absolute inset-y-0 right-0 hidden w-1/2 flex-col overflow-hidden border-l border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/20 lg:flex">
+                        <div className="flex h-full min-h-0 flex-col p-6">
+                            <h3 className="mb-4 shrink-0 text-sm font-bold text-brand-dark dark:text-dark-heading">Mapa da Rota</h3>
+                            <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                                <AvailableDeliveriesMap offers={[offer]} bare />
+                            </div>
+                        </div>
+                    </aside>
                 </Tabs>
 
                 {/* EXACT SAME ORDER DETAILS SHEET AS ERP */}
@@ -876,15 +846,13 @@ export default function AvailableDeliveryDetail({
                                             <div className="space-y-4">
                                                 {ordItems.map((item: any, idx: number) => {
                                                     const itemImage = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.services?.images || item.images || item.image || item.image_url || null, "thumbnail")
-                                                    const itemSku = item.product_variants?.sku || item.products?.sku || item.sku || (item.sku !== "N/A" ? item.sku : null)
                                                     const itemUnit = item.products?.unit || item.unit || "un"
-                                                    const itemPrice = Number(item.product_price || item.price || item.unit_price || 0)
                                                     const itemQty = Number(item.quantity || 1)
-                                                    const itemSubtotal = Number(item.subtotal || itemPrice * itemQty)
+                                                    const dimensions = formatDeliveryItemDimensions(item)
 
                                                     return (
                                                         <div key={item.id || idx} className="flex items-start gap-4">
-                                                            <div className="w-12 h-12 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
+                                                            <div className="w-14 h-14 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
                                                                 <img
                                                                     src={itemImage}
                                                                     className="w-full h-full object-cover rounded-full"
@@ -893,21 +861,13 @@ export default function AvailableDeliveryDetail({
                                                                 />
                                                             </div>
                                                             <div className="flex-1 min-w-0">
-                                                                <div className="flex justify-between items-start mb-0.5">
-                                                                    <h4 className="font-bold text-[14px] text-brand-dark dark:text-dark-heading truncate">
+                                                                <div className="mb-1">
+                                                                    <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                         {item.name || item.product_name || "Produto sem nome"}
                                                                     </h4>
-                                                                    <span className="font-bold text-[14px] text-brand-dark dark:text-dark-heading">
-                                                                        {formatCurrency(itemSubtotal)}
-                                                                    </span>
                                                                 </div>
-                                                                {itemSku && (
-                                                                    <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase mb-1">
-                                                                        SKU: {itemSku}
-                                                                    </div>
-                                                                )}
-                                                                <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                    {formatQuantityWithUnit(itemQty, itemUnit)} • {formatUnitPriceWithUnit(itemPrice, itemUnit)}
+                                                                <div className="text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                    {formatQuantityWithUnit(itemQty, itemUnit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                 </div>
                                                             </div>
                                                         </div>

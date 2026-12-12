@@ -43,10 +43,12 @@ export default function AvailableDeliveriesMap({
   offers,
   drawRoute = false,
   includePickup = false,
+  bare = false,
 }: {
   offers: MapOffer[]
   drawRoute?: boolean
   includePickup?: boolean
+  bare?: boolean
 }) {
   const [locations, setLocations] = useState<Record<string, { latitude: number; longitude: number }>>({})
   const [pickupLocation, setPickupLocation] = useState<{ latitude: number; longitude: number } | null>(null)
@@ -133,17 +135,21 @@ export default function AvailableDeliveriesMap({
     }]
   }), [addresses, locations, offers])
 
+  const map = points.length || pickupLocation ? <DeliveryRouteMap
+    points={points}
+    origin={pickupLocation ? { lat: pickupLocation.latitude, lng: pickupLocation.longitude, name: offers[0]?.store_name || offers[0]?.partner_name || "Local de coleta", address: pickupAddress } : undefined}
+    drawRoute={drawRoute}
+  /> : (
+    <div className="absolute inset-0 grid place-items-center px-8 text-center text-sm text-brand-inactive-text">
+      {offers.length ? "Localizando os endereços das entregas…" : "O mapa aparecerá quando houver entregas disponíveis."}
+    </div>
+  )
+
+  if (bare) return <div className="relative h-full w-full overflow-hidden">{map}</div>
+
   return (
     <div className="relative h-full min-h-[420px] overflow-hidden rounded-2xl border border-brand-border bg-slate-50 dark:border-dark-border dark:bg-dark-surface">
-      {points.length || pickupLocation ? <DeliveryRouteMap
-        points={points}
-        origin={pickupLocation ? { lat: pickupLocation.latitude, lng: pickupLocation.longitude, name: offers[0]?.store_name || offers[0]?.partner_name || "Local de coleta", address: pickupAddress } : undefined}
-        drawRoute={drawRoute}
-      /> : (
-        <div className="absolute inset-0 grid place-items-center px-8 text-center text-sm text-brand-inactive-text">
-          {offers.length ? "Localizando os endereços das entregas…" : "O mapa aparecerá quando houver entregas disponíveis."}
-        </div>
-      )}
+      {map}
       {points.length > 0 && <div className="absolute bottom-4 left-4 z-10 rounded-xl border border-brand-border bg-white/95 px-3 py-2 text-xs shadow-sm dark:border-dark-border dark:bg-dark-surface/95">
         <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-brand-green" />{points.length} {points.length === 1 ? "entrega no mapa" : "entregas no mapa"}
       </div>}

@@ -16,7 +16,6 @@ import {
     ListItem,
     Accordion,
     IconPlaceholder,
-    SidebarCard,
     FormTextarea,
 } from "@/components/reusable"
 import BottomSheet from "@/components/BottomSheet"
@@ -47,7 +46,7 @@ import {
     MoneyIcon,
     StoreIcon,
 } from "@/lib/icons"
-import { formatCurrency, formatDate, formatDateTime, formatQuantityWithUnit, formatUnitPriceWithUnit } from "@/lib/utils"
+import { formatCurrency, formatDate, formatDateTime, formatQuantityWithUnit } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusIcon } from "@/lib/orders/status"
@@ -55,6 +54,7 @@ import { useMediaQuery } from "@/components/erp/hooks"
 import { statusConfig, type DeliveryAssignmentItem } from "./DeliveryAssignmentListRow"
 import PaymentStatusModal from "@/components/erp/orders/PaymentStatusModal"
 import AvailableDeliveriesMap from "./AvailableDeliveriesMap"
+import { formatDeliveryItemDimensions } from "./item-dimensions"
 
 const STEPS = [
     { key: "assigned", label: "Atribuída" },
@@ -472,11 +472,11 @@ export default function DeliveryAssignmentDetail({
             <FadeIn>
                 <div className="flex flex-col h-[calc(100vh-65px)] bg-white dark:bg-dark-background overflow-hidden">
                     <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)} className="flex flex-col h-full w-full">
-                        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto w-full relative pb-20 md:pb-0">
+                        <div ref={scrollContainerRef} onScroll={handleScroll} className="grid flex-1 grid-cols-1 overflow-y-auto w-full relative pb-20 md:pb-0 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
 
                             {/* Sticky Header */}
-                            <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out">
-                                <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4">
+                            <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out lg:col-start-1 lg:row-start-1 lg:mx-0 lg:max-w-none">
+                                <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4 lg:max-w-none">
 
                                     {/* Back button - desktop only */}
                                     <div className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}>
@@ -528,24 +528,23 @@ export default function DeliveryAssignmentDetail({
 
                                     <div className="pt-2 md:pt-4">
                                         <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border">
-                                            <TabsTrigger value="resumo">Resumo</TabsTrigger>
-                                            <TabsTrigger value="itens">Itens do Pedido ({items.length})</TabsTrigger>
-                                            <TabsTrigger value="historico">Histórico</TabsTrigger>
-                                            <TabsTrigger value="mapa" className="lg:hidden">Mapa</TabsTrigger>
+                                            <TabsTrigger value="resumo">Dados Gerais</TabsTrigger>
+                                            <TabsTrigger value="itens" className="hidden lg:inline-flex">Itens do Pedido ({items.length})</TabsTrigger>
+                                            <TabsTrigger value="historico" className="hidden lg:inline-flex">Histórico</TabsTrigger>
+                                            <TabsTrigger value="mapa" className="lg:hidden">Mapa da Rota</TabsTrigger>
                                         </TabsList>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Tab Content */}
-                            <div className="grid min-h-[calc(100dvh-170px)] grid-cols-1 gap-5 px-3 py-4 md:px-6 md:py-6 lg:grid-cols-2">
-                                <div className="min-w-0">
+                            <div className="min-w-0 px-3 py-4 md:px-6 md:py-6 lg:col-start-1 lg:row-start-2">
                                 <AnimatePresence mode="wait">
                                     {activeTab === "resumo" && (
                                         <FadeIn key="resumo" className="block">
-                                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-8 md:gap-y-0 relative">
+                                            <div className="grid grid-cols-1 gap-y-8 relative">
                                                 {/* LEFT MAIN COLUMN */}
-                                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
+                                                <div className="col-span-12 space-y-6">
                                                     {/* STEPPER PROGRESS - Desktop */}
                                                     <div className="hidden lg:block">
                                                         {!isTerminalFailed ? (
@@ -673,174 +672,75 @@ export default function DeliveryAssignmentDetail({
                                                         </div>
                                                     </FormSection>
 
-                                                    {/* Customer Section(s) / Paradas - Desktop */}
-                                                    <div className="hidden lg:block">
-                                                        {ordersList.map((order: any, idx: number) => {
-                                                            const cleanCustPhone = (order.customer_phone || "").replace(/\D/g, "")
-                                                            const custMaps = order.delivery_address
-                                                                ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`
-                                                                : null
-                                                            const custWaze = order.delivery_address
-                                                                ? `https://waze.com/ul?q=${encodeURIComponent(order.delivery_address)}`
-                                                                : null
-                                                            const custWhatsapp = cleanCustPhone ? `https://wa.me/55${cleanCustPhone}` : null
-                                                            const stopTitle = ordersList.length > 1
-                                                                ? `Parada ${idx + 1} de ${ordersList.length} - ${order.customer_name || "Cliente"} (Pedido #${order.order_number || String(order.order_id).slice(0, 8)})`
-                                                                : "Local de Entrega (Cliente)"
-                                                            const isOrderDelivered = orderDeliveredMap[order.order_id] || false
+                                                    <div className="overflow-hidden rounded-2xl border border-brand-border dark:border-dark-border">
+                                                        <div className="border-b border-brand-border bg-brand-gray p-6 dark:border-dark-border dark:bg-dark-border/50">
+                                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Pedidos Vinculados ({ordersList.length})</span>
+                                                            <p className="text-[16px] font-bold text-brand-dark dark:text-dark-heading">Valor total da entrega: {formatCurrency(totalRouteDeliveryFee)}</p>
+                                                        </div>
+                                                        <div className="divide-y divide-brand-border bg-white dark:divide-dark-border dark:bg-dark-surface">
+                                                            {ordersList.map((order: any, idx: number) => {
+                                                                const orderId = String(order.order_id || order.id || "")
+                                                                const isOrderDelivered = Boolean(orderDeliveredMap[orderId] || order.delivery_status === "delivered" || order.status === "delivered")
+                                                                const paymentMeta = getPaymentStatusMeta(order.payment_status || order.situation || "pending")
+                                                                const deliveryMeta = getDeliveryStatusMeta(isOrderDelivered ? "delivered" : (order.delivery_status || assignment.status))
+                                                                const displayId = order.order_number || `#${orderId.slice(0, 8).toUpperCase()}`
+                                                                const mapsUrl = order.delivery_address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}` : null
+                                                                const wazeUrl = order.delivery_address ? `https://waze.com/ul?q=${encodeURIComponent(order.delivery_address)}` : null
 
-                                                            return (
-                                                                <FormSection key={order.order_id || idx} title={stopTitle} hasSeparator>
-                                                                    <div
-                                                                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer rounded-xl hover:bg-brand-gray/30 dark:hover:bg-dark-border/10 transition-colors -mx-2 px-2 py-2"
-                                                                        onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}
-                                                                    >
-                                                                        <div className="space-y-1 min-w-0">
-                                                                            <h3 className="font-bold text-base text-brand-dark dark:text-dark-heading flex items-center gap-2 flex-wrap">
-                                                                                <span>{order.customer_name || "Cliente"}</span>
-                                                                                {order.total_amount && (
-                                                                                    <span className="text-xs font-normal text-brand-inactive-text">
-                                                                                        ({formatCurrency(order.total_amount)})
-                                                                                    </span>
-                                                                                )}
-                                                                                {isOrderDelivered && (
-                                                                                    <Badge variant="green" className="shrink-0">Entregue</Badge>
-                                                                                )}
-                                                                            </h3>
-                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body flex items-start gap-1">
-                                                                                <span>{order.delivery_address || "Endereço não informado"}</span>
-                                                                            </p>
-                                                                            {order.notes && (
-                                                                                <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                                                                                    <strong>Obs:</strong> {order.notes}
-                                                                                </p>
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="shrink-0 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                                                            <ActionsDropdown
-                                                                                trigger={
-                                                                                    <Button variant="outline" size="sm">Opções</Button>
-                                                                                }
-                                                                            >
-                                                                                <DropdownItem onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}>
-                                                                                    <EyeIcon size={16} /> Ver Detalhes do Pedido
-                                                                                </DropdownItem>
-                                                                                {assignment.status === "out_for_delivery" && !isOrderDelivered && (
-                                                                                    <DropdownItem onClick={async () => {
-                                                                                        setLoading(true)
-                                                                                        const otpCheck = await checkOrderDeliveryOtpRequirementAction({ orderId: String(order.order_id) })
-                                                                                        if (otpCheck.success && otpCheck.requiresOtp && !otpCheck.isConfirmed) {
-                                                                                            setLoading(false)
-                                                                                            setOtpModalState({
-                                                                                                isOpen: true,
-                                                                                                orderId: order.order_id,
-                                                                                                orderNumber: order.order_number,
-                                                                                                customerName: order.customer_name,
-                                                                                                isSingleOrderRoute: false,
-                                                                                            })
-                                                                                            return
-                                                                                        }
-                                                                                        const res = await markSingleOrderDeliveredAction({
-                                                                                            assignmentId: assignment.assignment_id,
-                                                                                            orderId: order.order_id,
-                                                                                        })
+                                                                return (
+                                                                    <div key={orderId || idx} className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-gray-50 dark:hover:bg-dark-border/40">
+                                                                        <button onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }} className="min-w-0 flex-1 text-left">
+                                                                            <p className="truncate text-sm font-bold text-brand-dark dark:text-dark-heading">{displayId}</p>
+                                                                            <p className="truncate text-xs font-medium text-brand-inactive-text dark:text-dark-body">{order.customer_name || "Cliente"} • {formatCurrency(Number(order.total_amount || 0))}</p>
+                                                                            <p className="mt-1 truncate text-xs text-brand-inactive-text dark:text-dark-body">{order.delivery_address || "Endereço de entrega não informado"}</p>
+                                                                        </button>
+                                                                        <div className="flex shrink-0 items-center gap-2">
+                                                                            <span title={paymentMeta.label} className="hidden lg:inline-flex"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />}>{paymentMeta.label}</Badge></span>
+                                                                            <span title={paymentMeta.label} className="inline-flex lg:hidden"><Badge variant={paymentMeta.variant} icon={<MoneyIcon />} /></span>
+                                                                            <span title={isOrderDelivered ? "Entregue" : deliveryMeta.label} className="hidden lg:inline-flex"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />}>{isOrderDelivered ? "Entregue" : deliveryMeta.label}</Badge></span>
+                                                                            <span title={isOrderDelivered ? "Entregue" : deliveryMeta.label} className="inline-flex lg:hidden"><Badge variant={deliveryMeta.variant} icon={<TruckIcon />} /></span>
+                                                                            <ActionsDropdown trigger={<Button variant="outline" size="sm">Opções</Button>}>
+                                                                                <DropdownItem onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}><EyeIcon size={16} /> Ver Detalhes do Pedido</DropdownItem>
+                                                                                {assignment.status === "out_for_delivery" && !isOrderDelivered && <DropdownItem onClick={async () => {
+                                                                                    setLoading(true)
+                                                                                    const otpCheck = await checkOrderDeliveryOtpRequirementAction({ orderId })
+                                                                                    if (otpCheck.success && otpCheck.requiresOtp && !otpCheck.isConfirmed) {
                                                                                         setLoading(false)
-                                                                                        if (!res.success) {
-                                                                                            toast.error(res.error || "Não foi possível confirmar a entrega do pedido.")
-                                                                                            return
-                                                                                        }
-                                                                                        setOrderDeliveredMap(prev => ({ ...prev, [order.order_id]: true }))
-                                                                                        triggerDriverLocationCapture("status_change")
-                                                                                        toast.success(`Pedido #${order.order_number || ""} entregue com sucesso!`)
-                                                                                        const allDone = ordersList.every((o: any) => o.order_id === order.order_id || orderDeliveredMap[o.order_id])
-                                                                                        if (allDone) {
-                                                                                            setAssignment((prev: any) => ({ ...prev, status: "delivered", delivered_at: new Date().toISOString() }))
-                                                                                        }
-                                                                                    }}>
-                                                                                        <CheckCircleIcon size={16} className="text-emerald-600" /> Confirmar Entrega deste Pedido
-                                                                                    </DropdownItem>
-                                                                                )}
-                                                                                {custMaps && (
-                                                                                    <DropdownItem onClick={() => window.open(custMaps, "_blank")}>
-                                                                                        <MapPinIcon size={16} /> Abrir Rota no Maps
-                                                                                    </DropdownItem>
-                                                                                )}
-                                                                                {custWaze && (
-                                                                                    <DropdownItem onClick={() => window.open(custWaze, "_blank")}>
-                                                                                        <TruckIcon size={16} /> Abrir no Waze
-                                                                                    </DropdownItem>
-                                                                                )}
-                                                                                {cleanCustPhone && (
-                                                                                    <DropdownItem onClick={() => window.open(`tel:${cleanCustPhone}`, "_self")}>
-                                                                                        <PhoneIcon size={16} /> Ligar para o Cliente
-                                                                                    </DropdownItem>
-                                                                                )}
-                                                                                {custWhatsapp && (
-                                                                                    <DropdownItem onClick={() => window.open(custWhatsapp, "_blank")}>
-                                                                                        <WhatsappIcon size={16} /> WhatsApp
-                                                                                    </DropdownItem>
-                                                                                )}
+                                                                                        setOtpModalState({ isOpen: true, orderId, orderNumber: order.order_number, customerName: order.customer_name, isSingleOrderRoute: false })
+                                                                                        return
+                                                                                    }
+                                                                                    const res = await markSingleOrderDeliveredAction({ assignmentId: assignment.assignment_id, orderId })
+                                                                                    setLoading(false)
+                                                                                    if (!res.success) {
+                                                                                        toast.error(res.error || "Não foi possível confirmar a entrega do pedido.")
+                                                                                        return
+                                                                                    }
+                                                                                    setOrderDeliveredMap((prev) => ({ ...prev, [orderId]: true }))
+                                                                                    triggerDriverLocationCapture("status_change")
+                                                                                    toast.success(`Pedido #${order.order_number || ""} entregue com sucesso!`)
+                                                                                    if (ordersList.every((item: any) => String(item.order_id || item.id) === orderId || orderDeliveredMap[String(item.order_id || item.id)])) {
+                                                                                        setAssignment((prev: any) => ({ ...prev, status: "delivered", delivered_at: new Date().toISOString() }))
+                                                                                    }
+                                                                                }}><CheckCircleIcon size={16} /> Confirmar entrega deste pedido</DropdownItem>}
+                                                                                {mapsUrl && <DropdownItem onClick={() => window.open(mapsUrl, "_blank")}><MapPinIcon size={16} /> Abrir no Maps</DropdownItem>}
+                                                                                {wazeUrl && <DropdownItem onClick={() => window.open(wazeUrl, "_blank")}><TruckIcon size={16} /> Abrir no Waze</DropdownItem>}
                                                                             </ActionsDropdown>
                                                                         </div>
                                                                     </div>
-                                                                </FormSection>
-                                                            )
-                                                        })}
-                                                    </div>
-
-                                                    {/* Customer Section(s) / Paradas - Mobile/Tablet */}
-                                                    <div className="lg:hidden">
-                                                        <FormSection title={`Pedidos Vinculados (${ordersList.length})`} hasSeparator>
-                                                            {ordersList.length === 1 ? (
-                                                                <ListItem
-                                                                    title={`${ordersList[0].customer_name || "Cliente"} • ${ordersList[0].total_amount ? formatCurrency(ordersList[0].total_amount) : ""}`}
-                                                                    description={ordersList[0].delivery_address || "Endereço não informado"}
-                                                                    className="border-0 bg-transparent px-0 hover:bg-transparent"
-                                                                    showChevron={true}
-                                                                    onClick={() => { setSelectedOrderForDetail(ordersList[0]); setIsOrderDetailSheetOpen(true) }}
-                                                                    left={
-                                                                        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-brand-dark/10 dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading">
-                                                                            <TruckIcon size={18} />
-                                                                        </div>
-                                                                    }
-                                                                />
-                                                            ) : (
-                                                                ordersList.map((order: any, idx: number) => {
-                                                                    const isOrderDelivered = orderDeliveredMap[order.order_id] || false
-                                                                    return (
-                                                                        <ListItem
-                                                                            key={order.order_id || idx}
-                                                                            title={
-                                                                                <span className="flex items-center gap-2">
-                                                                                    Parada {idx + 1} – {order.customer_name || "Cliente"}
-                                                                                    {isOrderDelivered && <Badge variant="green" className="text-[10px] px-1.5 py-0">Entregue</Badge>}
-                                                                                </span>
-                                                                            }
-                                                                            description={`${order.total_amount ? formatCurrency(order.total_amount) : ""} • ${order.delivery_address || ""}`}
-                                                                            className="border-0 bg-transparent px-0 hover:bg-transparent"
-                                                                            showChevron={true}
-                                                                            onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}
-                                                                            left={
-                                                                                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isOrderDelivered ? "bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400" : "bg-brand-dark/10 dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading"}`}>
-                                                                                    {isOrderDelivered ? <CheckCircleIcon size={18} /> : <span className="text-sm font-bold">{idx + 1}</span>}
-                                                                                </div>
-                                                                            }
-                                                                        />
-                                                                    )
-                                                                })
-                                                            )}
-                                                        </FormSection>
+                                                                )
+                                                            })}
+                                                        </div>
                                                     </div>
                                                 </div>
 
                                                 {/* RIGHT SIDEBAR COLUMN with divider */}
-                                                <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 space-y-6 border-0 lg:border-l border-brand-border dark:border-dark-border">
+                                                <div className="col-span-12 space-y-6">
                                                     {/* Order Instructions */}
                                                     {assignment.notes && (
                                                         <InfoCard title="Instruções do Pedido" message={assignment.notes} color="orange" />
                                                     )}
 
-                                                    <SidebarCard hasSeparator hasTopStrip title="Remuneração & Valores">
+                                                    <FormSection title="Remuneração e Valores" hasSeparator>
                                                         <InfoCard
                                                             title="Sua Taxa de Entrega (Total)"
                                                             message={formatCurrency(totalRouteDeliveryFee)}
@@ -906,9 +806,9 @@ export default function DeliveryAssignmentDetail({
                                                                 )}
                                                             </div>
                                                         )}
-                                                    </SidebarCard>
+                                                    </FormSection>
 
-                                                    <SidebarCard hasSeparator title="Informações da Entrega">
+                                                    <FormSection title="Informações da Entrega" hasSeparator>
                                                         <div className="space-y-3 text-sm">
                                                             {([
                                                                 ["Criada", assignment.assigned_at],
@@ -927,15 +827,17 @@ export default function DeliveryAssignmentDetail({
                                                                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
                                                             </div>
                                                         </div>
-                                                    </SidebarCard>
+                                                    </FormSection>
                                                 </div>
                                             </div>
                                         </FadeIn>
                                     )}
 
                                     {activeTab === "mapa" && (
-                                        <FadeIn key="mapa" className="lg:hidden">
-                                            <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup />
+                                        <FadeIn key="mapa" className="h-full lg:hidden">
+                                            <div className="h-[calc(100dvh-190px)] w-full overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                                                <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup bare />
+                                            </div>
                                         </FadeIn>
                                     )}
 
@@ -959,7 +861,7 @@ export default function DeliveryAssignmentDetail({
                                                                     key={order.order_id || oIdx}
                                                                     title={
                                                                         <span className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                            Parada {oIdx + 1}: Pedido #{order.order_number || String(order.order_id).slice(0, 8)} – {order.customer_name || "Cliente"} ({orderItems.length} {orderItems.length === 1 ? "item" : "itens"} • {formatCurrency(order.total_amount || 0)})
+                                                                            Parada {oIdx + 1} · {orderItems.length} {orderItems.length === 1 ? "item" : "itens"}
                                                                         </span>
                                                                     }
                                                                     defaultOpen={oIdx === 0}
@@ -967,16 +869,14 @@ export default function DeliveryAssignmentDetail({
                                                                     <div className="divide-y divide-brand-border dark:divide-dark-border pt-2">
                                                                         {orderItems.map((it: any, idx: number) => {
                                                                             const itemImg = getR2ImageUrl(it.product_variants?.variant_options?.image || it.products?.images || it.images || it.image_url || it.image || null, "thumbnail")
-                                                                            const itemSku = it.product_variants?.sku || it.products?.sku || it.sku || (it.sku !== "N/A" ? it.sku : null)
                                                                             const qty = Number(it.quantity || 1)
                                                                             const unit = it.unit || it.products?.unit || "un"
-                                                                            const unitPrice = Number(it.product_price || it.price || it.unit_price || 0)
-                                                                            const total = Number(it.subtotal || unitPrice * qty)
+                                                                            const dimensions = formatDeliveryItemDimensions(it)
 
                                                                             return (
-                                                                                <div key={it.id || idx} className="py-3 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
+                                                                                <div key={it.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
                                                                                     <div className="flex items-center gap-4 min-w-0">
-                                                                                        <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                                        <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                             <img
                                                                                                 src={itemImg}
                                                                                                 alt={it.name || it.product_name || "Produto"}
@@ -985,28 +885,13 @@ export default function DeliveryAssignmentDetail({
                                                                                             />
                                                                                         </div>
                                                                                         <div className="min-w-0">
-                                                                                            <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                                                                            <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                                                 {it.name || it.product_name || "Produto sem nome"}
                                                                                             </h4>
-                                                                                            {itemSku && (
-                                                                                                <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                                                    SKU: {itemSku}
-                                                                                                </div>
-                                                                                            )}
-                                                                                            <div className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-2 mt-0.5">
-                                                                                                <span>{formatQuantityWithUnit(qty, unit)}</span>
+                                                                                            <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                                                {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                                             </div>
                                                                                         </div>
-                                                                                    </div>
-                                                                                    <div className="text-right shrink-0">
-                                                                                        <div className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                                            {total > 0 ? formatCurrency(total) : (unitPrice > 0 ? formatCurrency(unitPrice * qty) : "-")}
-                                                                                        </div>
-                                                                                        {qty > 1 && unitPrice > 0 && (
-                                                                                            <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                                                {formatUnitPriceWithUnit(unitPrice, unit)}
-                                                                                            </div>
-                                                                                        )}
                                                                                     </div>
                                                                                 </div>
                                                                             )
@@ -1021,16 +906,14 @@ export default function DeliveryAssignmentDetail({
                                                         <div className="divide-y divide-brand-border dark:divide-dark-border">
                                                             {paginatedItems.map((it: any, idx: number) => {
                                                                 const itemImg = getR2ImageUrl(it.product_variants?.variant_options?.image || it.products?.images || it.images || it.image_url || it.image || null, "thumbnail")
-                                                                const itemSku = it.product_variants?.sku || it.products?.sku || it.sku || (it.sku !== "N/A" ? it.sku : null)
                                                                 const qty = Number(it.quantity || 1)
                                                                 const unit = it.unit || it.products?.unit || "un"
-                                                                const unitPrice = Number(it.product_price || it.price || it.unit_price || 0)
-                                                                const total = Number(it.subtotal || unitPrice * qty)
+                                                                const dimensions = formatDeliveryItemDimensions(it)
 
                                                                 return (
-                                                                    <div key={it.id || idx} className="py-4 flex items-center justify-between gap-4 first:pt-0 last:pb-0">
+                                                                    <div key={it.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
                                                                         <div className="flex items-center gap-4 min-w-0">
-                                                                            <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                            <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
                                                                                 <img
                                                                                     src={itemImg}
                                                                                     alt={it.name || it.product_name || "Produto"}
@@ -1039,34 +922,13 @@ export default function DeliveryAssignmentDetail({
                                                                                 />
                                                                             </div>
                                                                             <div className="min-w-0">
-                                                                                <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                                                                <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                                     {it.name || it.product_name || "Produto sem nome"}
                                                                                 </h4>
-                                                                                {itemSku && (
-                                                                                    <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                                        SKU: {itemSku}
-                                                                                    </div>
-                                                                                )}
-                                                                                <div className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-2 mt-0.5">
-                                                                                    <span>{formatQuantityWithUnit(qty, unit)}</span>
-                                                                                    {it.order_number && (
-                                                                                        <span>• Pedido #{it.order_number}</span>
-                                                                                    )}
-                                                                                    {it.customer_name && (
-                                                                                        <span>• {it.customer_name}</span>
-                                                                                    )}
+                                                                                <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                                    {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                                 </div>
                                                                             </div>
-                                                                        </div>
-                                                                        <div className="text-right shrink-0">
-                                                                            <div className="font-bold text-sm text-brand-dark dark:text-dark-heading">
-                                                                                {total > 0 ? formatCurrency(total) : (unitPrice > 0 ? formatCurrency(unitPrice * qty) : "-")}
-                                                                            </div>
-                                                                            {qty > 1 && unitPrice > 0 && (
-                                                                                <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                                    {formatUnitPriceWithUnit(unitPrice, unit)}
-                                                                                </div>
-                                                                            )}
                                                                         </div>
                                                                     </div>
                                                                 )
@@ -1096,12 +958,15 @@ export default function DeliveryAssignmentDetail({
                                         </FadeIn>
                                     )}
                                 </AnimatePresence>
-                                </div>
-                                <aside className="hidden min-h-[520px] lg:sticky lg:top-24 lg:block lg:h-[calc(100dvh-120px)]">
-                                    <div className="mb-3 text-sm font-semibold text-brand-dark dark:text-dark-heading">Mapa da rota</div>
-                                    <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup />
-                                </aside>
                             </div>
+                            <aside className="hidden h-[calc(100vh-65px)] min-h-0 flex-col overflow-hidden border-l border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/20 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:flex">
+                                <div className="flex h-full min-h-0 flex-col p-6">
+                                    <h3 className="mb-4 shrink-0 text-sm font-bold text-brand-dark dark:text-dark-heading">Mapa da Rota</h3>
+                                    <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                                        <AvailableDeliveriesMap offers={routeMapOffers as any} drawRoute includePickup bare />
+                                    </div>
+                                </div>
+                            </aside>
                         </div>
                     </Tabs>
 
@@ -1360,15 +1225,13 @@ export default function DeliveryAssignmentDetail({
                                                 <div className="space-y-4">
                                                     {ordItems.map((item: any, idx: number) => {
                                                         const itemImage = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.services?.images || item.images || item.image || item.image_url || null, "thumbnail")
-                                                        const itemSku = item.product_variants?.sku || item.products?.sku || item.sku || (item.sku !== "N/A" ? item.sku : null)
                                                         const itemUnit = item.products?.unit || item.unit || "un"
-                                                        const itemPrice = Number(item.product_price || item.price || item.unit_price || 0)
                                                         const itemQty = Number(item.quantity || 1)
-                                                        const itemSubtotal = Number(item.subtotal || itemPrice * itemQty)
+                                                        const dimensions = formatDeliveryItemDimensions(item)
 
                                                         return (
                                                             <div key={item.id || idx} className="flex items-start gap-4">
-                                                                <div className="w-12 h-12 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
+                                                                <div className="w-14 h-14 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
                                                                     <img
                                                                         src={itemImage}
                                                                         className="w-full h-full object-cover rounded-full"
@@ -1377,21 +1240,13 @@ export default function DeliveryAssignmentDetail({
                                                                     />
                                                                 </div>
                                                                 <div className="flex-1 min-w-0">
-                                                                    <div className="flex justify-between items-start mb-0.5">
-                                                                        <h4 className="font-bold text-[14px] text-brand-dark dark:text-dark-heading truncate">
+                                                                    <div className="mb-1">
+                                                                        <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
                                                                             {item.name || item.product_name || "Produto sem nome"}
                                                                         </h4>
-                                                                        <span className="font-bold text-[14px] text-brand-dark dark:text-dark-heading">
-                                                                            {formatCurrency(itemSubtotal)}
-                                                                        </span>
                                                                     </div>
-                                                                    {itemSku && (
-                                                                        <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase mb-1">
-                                                                            SKU: {itemSku}
-                                                                        </div>
-                                                                    )}
-                                                                    <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                                        {formatQuantityWithUnit(itemQty, itemUnit)} • {formatUnitPriceWithUnit(itemPrice, itemUnit)}
+                                                                    <div className="text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                        {formatQuantityWithUnit(itemQty, itemUnit)}{dimensions ? ` · ${dimensions}` : ""}
                                                                     </div>
                                                                 </div>
                                                             </div>
