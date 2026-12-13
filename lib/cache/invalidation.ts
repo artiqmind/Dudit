@@ -44,8 +44,16 @@ export async function invalidateProductCache(
 
   // 3. Purge Next.js Cache Layers
   try {
-    const { revalidateTag, revalidatePath } = await import('next/cache')
-    const safeRevalidateTag = (tag: string) => {
+    const { revalidateTag, revalidatePath, updateTag } = await import('next/cache')
+    const expireTagImmediately = (tag: string) => {
+      try {
+        if (typeof updateTag === 'function') {
+          updateTag(tag)
+          return
+        }
+      } catch {
+        // Fallback below when invoked outside a Server Action (e.g. Route Handler)
+      }
       try {
         (revalidateTag as any)(tag, 'max')
       } catch {
@@ -54,12 +62,12 @@ export async function invalidateProductCache(
     }
 
     // Always revalidate the specific product tag (for vitrine consistency)
-    safeRevalidateTag(`product-${productId}`)
+    expireTagImmediately(`product-${productId}`)
 
     // Always revalidate the list tags and path so that the ERP product list updates instantly
-    safeRevalidateTag(`partner-${partnerId}`)
-    safeRevalidateTag(TAGS.products(partnerId))
-    safeRevalidateTag('products')
+    expireTagImmediately(`partner-${partnerId}`)
+    expireTagImmediately(TAGS.products(partnerId))
+    expireTagImmediately('products')
 
     // Force the Next.js router cache to refresh the products page
     try {
@@ -96,8 +104,16 @@ export async function invalidateProductsBatchCache(
   }
 
   try {
-    const { revalidateTag, revalidatePath } = await import('next/cache')
-    const safeRevalidateTag = (tag: string) => {
+    const { revalidateTag, revalidatePath, updateTag } = await import('next/cache')
+    const expireTagImmediately = (tag: string) => {
+      try {
+        if (typeof updateTag === 'function') {
+          updateTag(tag)
+          return
+        }
+      } catch {
+        // Fallback below when invoked outside a Server Action
+      }
       try {
         (revalidateTag as any)(tag, 'max')
       } catch {
@@ -106,12 +122,12 @@ export async function invalidateProductsBatchCache(
     }
 
     for (const pid of productIds) {
-      safeRevalidateTag(`product-${pid}`)
+      expireTagImmediately(`product-${pid}`)
     }
 
-    safeRevalidateTag(`partner-${partnerId}`)
-    safeRevalidateTag(TAGS.products(partnerId))
-    safeRevalidateTag('products')
+    expireTagImmediately(`partner-${partnerId}`)
+    expireTagImmediately(TAGS.products(partnerId))
+    expireTagImmediately('products')
 
     try {
       revalidatePath('/erp/produtos')

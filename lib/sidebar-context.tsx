@@ -17,6 +17,7 @@ interface SidebarContextType {
     isSubPage?: boolean
   } | null
   setHeaderOverride: (override: SidebarContextType["headerOverride"]) => void
+  setBaseHeader: (header: SidebarContextType["headerOverride"]) => void
   sidebarCard: React.ReactNode | null
   setSidebarCard: (card: React.ReactNode | null) => void
 }
@@ -32,8 +33,20 @@ export function SidebarProvider({
 }) {
   const [isExpanded, setIsExpanded] = useState(initialExpanded)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
-  const [headerOverride, setHeaderOverride] = useState<SidebarContextType["headerOverride"]>(null)
+  const [baseHeader, setBaseHeaderState] = useState<SidebarContextType["headerOverride"]>(null)
+  const [subHeaderOverride, setSubHeaderOverride] = useState<SidebarContextType["headerOverride"]>(null)
   const [sidebarCard, setSidebarCard] = useState<React.ReactNode | null>(null)
+
+  const setBaseHeader = useCallback((header: SidebarContextType["headerOverride"]) => {
+    setBaseHeaderState(header)
+    setSubHeaderOverride(null)
+  }, [])
+
+  const setHeaderOverride = useCallback((override: SidebarContextType["headerOverride"]) => {
+    setSubHeaderOverride(override)
+  }, [])
+
+  const headerOverride = subHeaderOverride ?? baseHeader
 
   useEffect(() => {
     document.body.style.setProperty("--app-sidebar-width", isExpanded ? "16rem" : "68px")
@@ -57,9 +70,10 @@ export function SidebarProvider({
     setIsMobileOpen,
     headerOverride,
     setHeaderOverride,
+    setBaseHeader,
     sidebarCard,
     setSidebarCard,
-  }), [isExpanded, isMobileOpen, toggleSidebar, headerOverride, sidebarCard, setSidebarCard])
+  }), [isExpanded, isMobileOpen, toggleSidebar, headerOverride, setHeaderOverride, setBaseHeader, sidebarCard, setSidebarCard])
 
   return (
     <SidebarContext.Provider value={contextValue}>

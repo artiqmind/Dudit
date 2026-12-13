@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { EditProductWrapper } from "@/components/erp/product/edit-product-wrapper"
 import { getCachedProductById, getCachedSuppliers } from "@/app/actions/erp/products"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { checkPermission } from "@/lib/permissions/access"
 import { AccessDenied } from "@/components/erp/access-denied"
 
@@ -15,26 +15,21 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     }
 
     // Layout already guarantees auth + valid context
-    const context = await getCurrentPartnerContext()
+    const context = await getErpRequestContext()
     if (!context) return <AccessDenied />
 
     const partnerId = context.partnerId
 
-    const { allowed } = await checkPermission(partnerId, "products", "view")
+    const [{ allowed }, product, suppliers] = await Promise.all([
+        checkPermission(partnerId, "products", "view"),
+        getCachedProductById(id).catch(() => null),
+        getCachedSuppliers(partnerId).catch(() => []),
+    ])
     if (!allowed) return <AccessDenied />
-
-    let product
-    try {
-        product = await getCachedProductById(id)
-    } catch {
-        // Ignora erro de produto não encontrado para redirecionar abaixo
-    }
 
     if (!product || product.partner_id !== partnerId) {
         redirect("/erp/produtos")
     }
-
-    const suppliers = await getCachedSuppliers(partnerId)
 
     const productImages = Array.isArray(product.images) ? product.images : []
 

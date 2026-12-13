@@ -15,19 +15,21 @@ interface ERPPageHeaderProps {
  * Usage: <ERPPageHeader title="Products" backHref="/erp" />
  */
 export function ERPPageHeader({ title, backHref, onBack, isSubPage }: ERPPageHeaderProps) {
-  const { setHeaderOverride } = useSidebar()
+  const { setBaseHeader, setHeaderOverride } = useSidebar()
 
   useEffect(() => {
-    setHeaderOverride({
+    const config = {
       title,
       backHref,
       onBack,
       isSubPage,
-    })
-
-    // Optional: Cleanup if the page unmounts
-    // return () => setHeaderOverride(null)
-  }, [title, backHref, onBack, isSubPage, setHeaderOverride])
+    }
+    if (isSubPage) {
+      setHeaderOverride(config)
+      return () => setHeaderOverride(null)
+    }
+    setBaseHeader(config)
+  }, [title, backHref, onBack, isSubPage, setBaseHeader, setHeaderOverride])
 
   return null
 }
