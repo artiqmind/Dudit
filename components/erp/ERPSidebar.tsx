@@ -13,6 +13,8 @@ import { useSidebar } from "@/lib/sidebar-context"
 import { Drawer } from "vaul"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
+import { useQuery } from "@tanstack/react-query"
+import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { isSystemResourceActive } from "@/lib/system-resources"
 import { StoreSwitcher } from "@/components/store-switcher"
@@ -165,6 +167,7 @@ function ErpPlanGatedNavItem({
     href,
     label,
     planSlug,
+    hasSuperFreteAddon = false,
     itemClass,
     labelClass,
     onNavigate,
@@ -176,6 +179,7 @@ function ErpPlanGatedNavItem({
     href: string
     label: string
     planSlug: string
+    hasSuperFreteAddon?: boolean
     itemClass: string
     labelClass?: string
     onNavigate?: () => void
@@ -186,7 +190,12 @@ function ErpPlanGatedNavItem({
 }) {
     const { openPlanUpgrade } = usePlanUpgrade()
     const minimumPlan = PLAN_GATED_MINIMUM[href]
-    const required = minimumPlan && !hasMinimumPlan(planSlug, minimumPlan) ? minimumPlan : null
+    const unlockedByLogisticsAddon =
+        hasSuperFreteAddon && (href === "/erp/entregas" || href === "/erp/logistica")
+    const required =
+        minimumPlan && !unlockedByLogisticsAddon && !hasMinimumPlan(planSlug, minimumPlan)
+            ? minimumPlan
+            : null
     const star = required ? planStarIconForTarget(required) : null
 
     const content = (
@@ -235,7 +244,23 @@ export function ERPSidebar() {
     const pathname = usePathname()
     const { isExpanded, toggleSidebar, isMobileOpen, setIsMobileOpen, sidebarCard } = useSidebar()
     const isCollapsed = !isExpanded
-    const { canAccessPath: canAccess, businessInfo: contextBusinessInfo, planSlug, role, canRbac } = usePermissions()
+    const { canAccessPath: canAccess, businessInfo: contextBusinessInfo, planSlug, partnerId, role, canRbac } = usePermissions()
+
+    const { data: sidebarAddons = [] } = useQuery({
+        queryKey: ["erp", "partner-addons", partnerId],
+        queryFn: async () => {
+            const res = await getPartnerAddonsAction()
+            return res.success && res.data ? res.data : []
+        },
+        enabled: Boolean(partnerId && planSlug !== "escalar"),
+        staleTime: 2 * 60_000,
+        gcTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
+    })
+
+    const hasSuperFreteAddon = sidebarAddons.some(
+        (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
+    )
 
     const businessInfo = useMemo(() => normalizeBusinessInfo(contextBusinessInfo), [contextBusinessInfo])
 
@@ -591,6 +616,7 @@ export function ERPSidebar() {
                                                             href={item.href}
                                                             label={item.label}
                                                             planSlug={planSlug}
+                                                            hasSuperFreteAddon={hasSuperFreteAddon}
                                                             icon={Icon}
                                                             isActiveGroup={isActiveGroup}
                                                             itemClass={cn(
@@ -760,6 +786,7 @@ export function ERPSidebar() {
                                                                             href={subItem.href}
                                                                             label={subItem.label}
                                                                             planSlug={planSlug}
+                                                                            hasSuperFreteAddon={hasSuperFreteAddon}
                                                                             itemClass={cn(
                                                                                 "flex items-center px-3 py-2 rounded-lg text-sm transition-colors duration-200 relative z-10",
                                                                                 isActive ? activeClasses : inactiveClasses
@@ -815,6 +842,7 @@ export function ERPSidebar() {
                                                                         href={subItem.href}
                                                                         label={subItem.label}
                                                                         planSlug={planSlug}
+                                                                        hasSuperFreteAddon={hasSuperFreteAddon}
                                                                         itemClass="w-full text-left px-4 py-2.5 text-sm text-brand-inactive-text hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between group/sub"
                                                                         labelClass={isActive ? "text-brand-green font-medium" : undefined}
                                                                         onNavigate={() => {
@@ -953,6 +981,7 @@ export function ERPSidebar() {
                                                                 href={sub.href}
                                                                 label={sub.label}
                                                                 planSlug={planSlug}
+                                                                hasSuperFreteAddon={hasSuperFreteAddon}
                                                                 itemClass={cn(
                                                                     "py-2 px-3 rounded-lg text-sm transition-colors",
                                                                     isActivePath(sub.href) ? activeClasses : inactiveClasses

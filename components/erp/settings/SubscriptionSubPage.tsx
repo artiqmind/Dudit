@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
-import { Button, Badge, DefaultModal, AlertModal, InfoCard, Input, FormSection, IconPlaceholder, RadioButton, FormTextarea, ListItem, Tabs, TabsList, TabsTrigger, ActionsDropdown, DropdownItem } from "@/components/reusable"
+import { Button, Badge, DefaultModal, AlertModal, InfoCard, Input, FormSection, IconPlaceholder, RadioButton, FormTextarea, ListItem, Tabs, TabsList, TabsTrigger, ActionsDropdown, DropdownItem, EmailInput } from "@/components/reusable"
 import Portal from "@/components/Portal"
 import {
     CheckCircleIcon,
@@ -1602,24 +1602,22 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                         </>
                     }
                 >
-                    <div className="space-y-4">
+                    <div className="container mx-auto px-4 w-full py-8 relative flex flex-col space-y-4">
+                        {/* Header igual ao step pix */}
                         <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
-                            <img
-                                src="/images/icons/payments/MercadoPago.png"
-                                alt="Pix"
-                                className="w-8 h-8 object-contain"
-                                onError={(e) => {
-                                    // Fallback to text/blank if image fails to load
-                                    e.currentTarget.style.display = "none"
-                                }}
-                            />
+                            <img src="/images/icons/payments/MercadoPago.png" alt="Mercado Pago" className="w-8 h-8 object-contain" />
                         </div>
 
-                        <Input
+                        <h1 className="text-2xl font-bold text-brand-dark dark:text-dark-heading text-center mb-2">
+                            Finalizar Pagamento
+                        </h1>
+                        <p className="text-md text-brand-inactive-text text-center max-w-md">
+                            O pagamento é realizado com segurança pelo Mercado Pago. Seus dados ficam protegidos durante todo o processo.
+                        </p>
+
+                        <EmailInput
                             label="Email de faturamento"
                             name="billing_email"
-                            type="email"
-                            placeholder="seuemail@exemplo.com"
                             value={billingEmail}
                             onChange={(e) => {
                                 setBillingEmail(e.target.value)

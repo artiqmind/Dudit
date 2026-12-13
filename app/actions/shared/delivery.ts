@@ -7,6 +7,8 @@ import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { getPartnerCapabilities } from "@/lib/services/partner-capabilities"
 import { calculateDeliveryFee, getEffectiveMaxDeliveryKm, hasDeliveryRatesConfigured, type DeliveryFeeRule, type DeliverySettings } from "@/lib/delivery/fee"
 import { resolveDeliveryPlanCapability } from "@/lib/delivery/plan"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { calculateDistance, geocodeAddress } from "@/lib/services/location.service"
 import { findSuperFreteIntegration } from "@/lib/services/shipping/superfrete-integration"
 import type { StoreFulfillmentCapabilities } from "@/lib/commerce/capabilities"
@@ -264,13 +266,15 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
       rulesQuery = rulesQuery.is("store_id", null)
     }
 
-    const [settingsRow, { data: rules }, superFreteIntegration] = await Promise.all([
+    const [settingsRow, { data: rules }, superFreteIntegration, superFreteAllowed] = await Promise.all([
       resolveDeliverySettingsRow(supabase, partnerId, storeId),
       rulesQuery.order("start_time"),
       findSuperFreteIntegration(supabase, partnerId),
+      hasSuperFreteAccess(partnerId, plan.slug).catch(() => false),
     ])
 
     const hasSuperFrete = Boolean(
+      superFreteAllowed &&
       superFreteIntegration &&
       superFreteIntegration.status === "connected" &&
       superFreteIntegration.access_token_encrypted,
@@ -373,8 +377,10 @@ export async function upsertPartnerDeliveryConfigAction(input: {
     storeId: input.storeId || null,
     baseFee: Math.max(0, Number(input.settings.baseFee || 0)),
     includedKm: Math.max(0, Number(input.settings.includedKm || 0)),
-    extraKmPrice: Math.max(0, Number(input.settings.extraKmPrice || 0)),
-    maxDeliveryKm: input.settings.maxDeliveryKm == null ? null : Math.max(0, Number(input.settings.maxDeliveryKm)),
+    extraKmPrice: capability.advancedEnabled ? Math.max(0, Number(input.settings.extraKmPrice || 0)) : 0,
+    maxDeliveryKm: capability.advancedEnabled
+      ? (input.settings.maxDeliveryKm == null ? null : Math.max(0, Number(input.settings.maxDeliveryKm)))
+      : null,
     isDeliveryEnabled: Boolean(input.settings.isDeliveryEnabled),
     isPickupEnabled: Boolean(input.settings.isPickupEnabled),
     freeDeliveryThreshold: input.settings.freeDeliveryThreshold == null ? null : Math.max(0, Number(input.settings.freeDeliveryThreshold)),
@@ -444,7 +450,7 @@ export async function upsertDeliveryFeeRuleAction(input: {
   const plan = await getPartnerPlan(input.partnerId)
   const capability = resolveDeliveryPlanCapability(plan.slug)
   if (!capability.advancedEnabled) {
-    return { success: false as const, error: "Regras por horário disponíveis no plano Crescer." }
+    return { success: false as const, error: "Regras por horário disponíveis no plano Escalar." }
   }
 
   const payload = {
@@ -738,6 +744,14 @@ export async function upsertServiceAttendanceSettingsAction(input: {
   await requirePartnerAccessWithPermission(input.partnerId, "settings", "settings_delivery")
   if (input.storeId) {
     await requireStoreAccess(input.storeId, input.partnerId)
+  }
+
+  const plan = await getPartnerPlan(input.partnerId)
+  if (!hasMinimumPlan(plan.slug, "crescer")) {
+    return {
+      success: false as const,
+      error: "Atendimento a domicílio de serviços está disponível a partir do plano Crescer.",
+    }
   }
 
   const storeId = input.storeId || null

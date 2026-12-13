@@ -597,6 +597,73 @@ export async function checkIsAddonActive(
  * Ativa ou desativa um Add-on para o parceiro.
  * Bloqueia ativação se o parceiro não estiver no plano Escalar e não possuir assinatura paga ativa.
  */
+/**
+ * Ao ativar um add-on de venda online / frete nacional, garante que:
+ * - o fluxo de pedidos da loja (`partners.order_flow`) esteja em `"dudit"` (checkout online)
+ * - os recursos `"orders"` e `"deliveries"` estejam ativos em `business_info.activeResources`
+ * - o cache de capabilities do marketplace seja invalidado
+ */
+async function ensureLogisticsAddonOrderFlow(partnerId: string): Promise<void> {
+  try {
+    const admin = getAdminClient()
+    const { data: partner } = await admin
+      .from("partners")
+      .select("order_flow, business_info")
+      .eq("id", partnerId)
+      .maybeSingle()
+
+    if (!partner) return
+
+    const currentFlow = (partner as any).order_flow
+    const currentBusinessInfo =
+      (partner as any).business_info && typeof (partner as any).business_info === "object"
+        ? { ...(partner as any).business_info }
+        : {}
+
+    const updates: Record<string, unknown> = {}
+    if (currentFlow !== "dudit") {
+      updates.order_flow = "dudit"
+    }
+
+    if (Array.isArray(currentBusinessInfo.activeResources)) {
+      const resources = new Set<string>(currentBusinessInfo.activeResources)
+      let changed = false
+      if (!resources.has("orders")) {
+        resources.add("orders")
+        changed = true
+      }
+      if (!resources.has("deliveries")) {
+        resources.add("deliveries")
+        changed = true
+      }
+      if (changed) {
+        currentBusinessInfo.activeResources = Array.from(resources)
+        updates.business_info = currentBusinessInfo
+      }
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await admin.from("partners").update(updates).eq("id", partnerId)
+    }
+
+    try {
+      const { invalidateMarketplaceCapabilitiesCache } = await import("@/lib/marketplace-capabilities")
+      invalidateMarketplaceCapabilitiesCache(partnerId)
+    } catch {
+      // ignore
+    }
+  } catch (err: any) {
+    SecureLogger.warn("[addon.service] Failed to auto-enable dudit order_flow for logistics addon", {
+      partnerId,
+      error: err?.message || "Unknown",
+    })
+  }
+}
+
+function isLogisticsAddonSlug(slug: AddonSlug): boolean {
+  return slug === "national_selling_pack" || slug === "national_shipping"
+}
+
 export async function setPartnerAddonStatus(
   partnerId: string,
   addonSlug: AddonSlug,
@@ -629,6 +696,10 @@ export async function setPartnerAddonStatus(
       is_enabled: isEnabled,
       ...(Object.keys(settings).length > 0 ? { settings } : {}),
     })
+
+    if (isEnabled && isLogisticsAddonSlug(addonSlug)) {
+      await ensureLogisticsAddonOrderFlow(partnerId)
+    }
 
     return { success: true }
   } catch (err: any) {
@@ -769,6 +840,10 @@ export async function createAddonMpSubscription(
         cancel_at_period_end: false,
         cancelled_at: null,
       })
+
+      if (isLogisticsAddonSlug(addonSlug)) {
+        await ensureLogisticsAddonOrderFlow(partnerId)
+      }
 
       return {
         success: true,
@@ -998,6 +1073,9 @@ export async function syncAddonSubscriptionFromMp(params: {
     }
 
     await persistPartnerAddonRecord(partnerId, addonSlug, patch)
+    if (patch.subscription_status === "active" && isLogisticsAddonSlug(addonSlug)) {
+      await ensureLogisticsAddonOrderFlow(partnerId)
+    }
     anyUpdated = true
   }
 

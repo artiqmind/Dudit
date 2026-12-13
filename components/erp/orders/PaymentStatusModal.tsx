@@ -84,7 +84,8 @@ interface PaymentStatusModalProps {
   order: any;
   partnerId: string;
   onSuccess?: () => void;
-  driverMode?: boolean;
+    driverMode?: boolean;
+  canConfirm?: boolean;
   assignmentId?: string;
 }
 
@@ -306,6 +307,7 @@ export default function PaymentStatusModal({
   partnerId,
   onSuccess,
   driverMode = false,
+  canConfirm = true,
   assignmentId,
 }: PaymentStatusModalProps) {
   const { toast } = useToast();

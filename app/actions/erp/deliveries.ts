@@ -6,6 +6,7 @@ import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { createCommissionExpenseForEntity, reverseCommissionForEntity } from "@/lib/services/commission-ledger.service"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { resolveDeliveryPlanCapability } from "@/lib/delivery/plan"
+import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { resolveEffectiveDeliveryStatus } from "@/lib/delivery/status-resolver"
 import {
   calculateDistance,
@@ -443,12 +444,16 @@ async function enforceDeliveryPlanAccess(partnerId: string, orderCount: number) 
   const rule = resolveDeliveryLimitByPlanSlug(plan.slug)
 
   if (rule.blocked) {
-    return {
-      allowed: false as const,
-      error: "Seu plano atual não possui acesso ao módulo de entregas.",
-      maxOrders: rule.maxOrders,
-      planSlug: plan.slug,
+    const superFreteAllowed = await hasSuperFreteAccess(partnerId, plan.slug).catch(() => false)
+    if (!superFreteAllowed) {
+      return {
+        allowed: false as const,
+        error: "Seu plano atual não possui acesso ao módulo de entregas. Ative o plano Escalar ou o aplicativo de Frete Nacional.",
+        maxOrders: rule.maxOrders,
+        planSlug: plan.slug,
+      }
     }
+    return { allowed: true as const, maxOrders: Number.MAX_SAFE_INTEGER, planSlug: plan.slug }
   }
 
   if (orderCount > rule.maxOrders) {

@@ -178,7 +178,11 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
         if (res.success) {
             setPlanSlug(res.planSlug)
             setAdvancedEnabled(res.capability.advancedEnabled)
-            setHasSuperFrete(Boolean(res.hasSuperFrete))
+            const sfEnabled = Boolean(res.hasSuperFrete)
+            setHasSuperFrete(sfEnabled)
+            if (res.planSlug === "free" && sfEnabled) {
+                setActiveTab((prev) => (prev === "delivery" ? "carrier" : prev))
+            }
             setSettings({
                 baseFee: String(res.settings.baseFee || 0),
                 includedKm: String(res.settings.includedKm || 0),
@@ -333,6 +337,21 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 {/* Tab: Entrega */}
                                 <TabsContent value="delivery" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                        {isFree ? (
+                                            <div className="py-12">
+                                                <IconPlaceholder
+                                                    placeholderType="image"
+                                                    imageSrc="/images/mascots/Entregas.png"
+                                                    imageAlt="Recurso do plano Crescer"
+                                                    title="Entregas locais no plano Crescer"
+                                                    subtitle="A configuração de delivery próprio está disponível a partir do plano Crescer. Para envios pelos Correios e transportadoras, use a aba Transportadora."
+                                                    itemButton={{
+                                                        text: "Conhecer plano Crescer",
+                                                        action: () => openPlanUpgrade("crescer"),
+                                                    }}
+                                                />
+                                            </div>
+                                        ) : (
                                         <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                             {/* Main Content - Left Column */}
                                             <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
@@ -681,6 +700,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 </SidebarCard>
                                             </div>
                                         </div>
+                                        )}
                                     </motion.div>
                                 </TabsContent>
 
@@ -925,10 +945,25 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 {/* Tab: Atendimento a domicílio */}
                                 <TabsContent value="service" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                        {isFree ? (
+                                            <div className="py-12">
+                                                <IconPlaceholder
+                                                    placeholderType="image"
+                                                    imageSrc="/images/mascots/Servicos.png"
+                                                    imageAlt="Recurso do plano Crescer"
+                                                    title="Atendimento a domicílio no plano Crescer"
+                                                    subtitle="Configure distância máxima e taxas de deslocamento para serviços a domicílio a partir do plano Crescer."
+                                                    itemButton={{
+                                                        text: "Conhecer plano Crescer",
+                                                        action: () => openPlanUpgrade("crescer"),
+                                                    }}
+                                                />
+                                            </div>
+                                        ) : (
                                         <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                             {/* Main Content - Left Column */}
                                             <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
-                                                <FormSection title="Atendimento a domicílio de serviços" description={!serviceSettings.hasOverride ? "(padrão da loja)" : undefined}>
+                                                <FormSection title="Atendimento a domicílio de serviços">
                                                     <div className="space-y-6 pb-4">
                                                         <Input
                                                             label="Distância máxima de atendimento"
@@ -987,6 +1022,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 </SidebarCard>
                                             </div>
                                         </div>
+                                        )}
                                     </motion.div>
                                 </TabsContent>
                             </AnimatePresence>

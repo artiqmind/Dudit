@@ -291,11 +291,15 @@ export default function AvailableDeliveryDetail({
     const totalItemPages = Math.ceil(allItems.length / ITEMS_PER_PAGE) || 1
     const paginatedItems = allItems.slice((itemsPage - 1) * ITEMS_PER_PAGE, itemsPage * ITEMS_PER_PAGE)
 
+    const historyEntries: HistoryEntry[] = offer.assigned_at
+        ? [{ id: "assigned", actor_name: "Sistema", change_lines: ["Entrega ofertada"], created_at: offer.assigned_at, entry_type: "status" }]
+        : []
+
     return (
         <FadeIn className="h-full">
             <div className="relative flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
                 {/* DESKTOP (lg:): 50/50 Split View with CSS Grid - MAP FIXED ON RIGHT */}
-                <div className="hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] h-full w-full overflow-hidden">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] h-full w-full overflow-hidden">
                     {/* LEFT SIDE - HEADER & CONTENT */}
                     <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2 flex flex-col flex-1 min-h-0 shrink-0 h-full border-r border-brand-border dark:border-dark-border bg-white dark:bg-dark-background relative">
                         {/* Sticky Header confined to Left Half */}
@@ -678,6 +682,7 @@ export default function AvailableDeliveryDetail({
                             </AnimatePresence>
                         </div>
                     </div>
+                    </div>
 
                     {/* RIGHT SIDE - ROUTE MAP (Full height, fixed) */}
                     <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-gray dark:bg-dark-border/20 overflow-hidden flex flex-col h-full min-h-0">
@@ -688,7 +693,7 @@ export default function AvailableDeliveryDetail({
                             </div>
                         </div>
                     </div>
-                </div>
+                </Tabs>
 
                 {/* MOBILE / TABLET (< lg): Single-column Tabbed View with Map Tab */}
                 <div className="lg:hidden flex flex-col h-full w-full overflow-hidden">

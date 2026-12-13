@@ -1338,7 +1338,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                 return <span className="text-brand-green font-semibold">Grátis</span>
             }
             if (quote.fee > 0) {
-                return quote.breakdown?.isEstimate ? `${formatCurrency(quote.fee)} (A partir de)` : formatCurrency(quote.fee)
+                return quote.breakdown?.isEstimate ? `A partir de ${formatCurrency(quote.fee)}` : formatCurrency(quote.fee)
             }
             if (quote.fee === 0) {
                 return "A combinar"
@@ -1346,7 +1346,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         }
         const fee = Number(settings?.base_fee || 0)
         if (fee > 0) {
-            return hasDeliveryRatesConfigured(settings, []) ? `${formatCurrency(fee)} (A partir de)` : formatCurrency(fee)
+            return hasDeliveryRatesConfigured(settings, []) ? `A partir de ${formatCurrency(fee)}` : formatCurrency(fee)
         }
         return "A combinar"
     }

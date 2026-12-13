@@ -2,6 +2,8 @@
 
 import React, { useState } from "react"
 import { useSearchParams } from "next/navigation"
+import { useQuery } from "@tanstack/react-query"
+import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
 import { pushUrl, replaceUrl } from "@/lib/navigation/history"
 import { AnimatePresence } from "framer-motion"
 import { Tabs, TabsList, TabsTrigger, TabsContent, ListItem } from "@/components/reusable"
@@ -200,11 +202,30 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
   const canAccessResources = canRbac("settings.settings_resources")
   const hasAdditionalSettings = canAccessResources || canAccessIntegrations
+  const { data: partnerAddons = [] } = useQuery({
+    queryKey: ["erp", "partner-addons", partner.id],
+    queryFn: async () => {
+      const res = await getPartnerAddonsAction()
+      return res.success && res.data ? res.data : []
+    },
+    enabled: Boolean(partner.id && planSlug !== "escalar"),
+    staleTime: 2 * 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  })
+
+  const hasMpAddon = partnerAddons.some((a) => a.slug === "national_selling_pack" && a.hasAccess)
+  const hasSfAddon = partnerAddons.some(
+    (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
+  )
+
   const teamPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
-  const paymentsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
+  const paymentsPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasMpAddon
   const commissionsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
-  const deliveryPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
-  const integrationsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
+  const deliveryPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasSfAddon
+  // Integrações (e a aba Aplicativos/Add-ons) ficam sempre acessíveis para que
+  // parceiros no plano Grátis possam assinar add-ons e conectar MP/SuperFrete.
+  const integrationsPlanBlocked = false
 
   React.useEffect(() => {
     if (activePage === "subscription" && !canAccessSubscription) setActivePage("home")
