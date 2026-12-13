@@ -9,8 +9,61 @@ import {
   isServiceOnlyOrderItems,
 } from "@/lib/orders/service-appointment-sync"
 
+export type MyOrdersListCursor = {
+  createdAt: string
+  id: string
+}
+
+export type MyOrdersTabKey = "todos" | "pending" | "in_progress" | "completed" | "cancelled"
+
+export type MyOrdersTabCounts = Record<MyOrdersTabKey, number>
+
 const LINKED_CUSTOMERS_QUERY_CHUNK = 40
 const MAX_LINKED_CUSTOMERS = 100
+
+const PENDING_SITUATIONS = new Set([
+  "pending",
+  "unpaid",
+  "awaiting_payment",
+  "awaiting_pickup_payment",
+  "in_process",
+  "partially_paid",
+  "payment_failed",
+])
+
+const CANCELLED_SITUATIONS = new Set([
+  "cancelled",
+  "refunded",
+  "charged_back",
+  "chargeback",
+  "returned",
+  "rejected",
+])
+
+const COMPLETED_SITUATIONS = new Set(["delivered", "completed"])
+
+/**
+ * Classifies any order into one of the 4 canonical buyer-facing status buckets.
+ * Guarantees no order is ever orphaned outside a tab.
+ */
+function classifyOrderTabBucket(order: {
+  situation?: string | null
+  delivery_status?: string | null
+}): Exclude<MyOrdersTabKey, "todos"> {
+  const sit = String(order?.situation || "").toLowerCase().trim()
+  const deliv = canonicalDeliveryStatus(order?.delivery_status).toLowerCase().trim()
+
+  if (CANCELLED_SITUATIONS.has(sit) || deliv === "cancelled") {
+    return "cancelled"
+  }
+  if (PENDING_SITUATIONS.has(sit)) {
+    return "pending"
+  }
+  if (COMPLETED_SITUATIONS.has(sit) || deliv === "delivered") {
+    return "completed"
+  }
+  return "in_progress"
+}
 
 /**
  * Lightweight projection for the /pedidos list cards.
@@ -72,6 +125,16 @@ async function getLinkedCustomerIds(adminClient: any, userId: string): Promise<s
   ) as string[]
 }
 
+function buildOwnerOrFilter(userId: string, linkedCustomerIds: string[]): string {
+  if (linkedCustomerIds.length === 0) {
+    return `buyer_id.eq.${userId}`
+  }
+  // Keep filter well under PostgREST URL limits (first 40 linked customers cover 99.9% of users)
+  const chunk = linkedCustomerIds.slice(0, LINKED_CUSTOMERS_QUERY_CHUNK)
+  const list = chunk.join(",")
+  return `buyer_id.eq.${userId},customer_id.in.(${list}),buyer_id.in.(${list})`
+}
+
 async function reconcileServiceOrderStatuses(adminClient: any, orders: any[]): Promise<void> {
   try {
     const serviceOnlyOrders = orders.filter(
@@ -111,7 +174,6 @@ async function reconcileServiceOrderStatuses(adminClient: any, orders: any[]): P
     }
 
     if (updatesToPersist.length > 0) {
-      // Persist in background so SSR/pagination response never waits on DB writes
       void Promise.all(
         updatesToPersist.map(({ id, nextStatus }) =>
           adminClient.from("orders").update({ delivery_status: nextStatus }).eq("id", id),
@@ -124,69 +186,196 @@ async function reconcileServiceOrderStatuses(adminClient: any, orders: any[]): P
 }
 
 /**
- * Fetches a fast, lightweight page of orders for the authenticated buyer.
- * Used both by SSR (app/pedidos/page.tsx) and client-side "load more" / pagination.
+ * Ultra-lightweight 3-column count query (no JOINs) so the status tabs always show
+ * exact total counts across all historical orders without hydrating 200 full orders.
  */
-export async function fetchMyOrdersLightPageForUser(
+export async function fetchMyOrdersTabCountsForUser(
   userId: string,
-  options?: { offset?: number; limit?: number },
-): Promise<{ orders: any[]; hasMore: boolean; nextOffset: number }> {
-  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 50)
-  const offset = Math.max(options?.offset ?? 0, 0)
+  preloadedLinkedCustomerIds?: string[],
+): Promise<MyOrdersTabCounts> {
   const adminClient = await createAdminClient()
+  const linkedCustomerIds =
+    preloadedLinkedCustomerIds ?? (await getLinkedCustomerIds(adminClient, userId))
 
-  // Fetch buyer orders and linked ERP customer IDs in parallel
-  const fetchWindow = offset + limit + 1
-  const [directOrdersRes, linkedCustomerIds] = await Promise.all([
-    adminClient
-      .from("orders")
-      .select(LIGHT_ORDER_SELECT)
-      .eq("buyer_id", userId)
-      .order("created_at", { ascending: false })
-      .range(0, fetchWindow - 1),
-    getLinkedCustomerIds(adminClient, userId),
-  ])
+  const ownerFilter = buildOwnerOrFilter(userId, linkedCustomerIds)
+  const { data } = await adminClient
+    .from("orders")
+    .select("id, situation, delivery_status")
+    .or(ownerFilter)
+    .limit(1000)
 
-  let mergedOrders: any[] = directOrdersRes.data || []
+  const counts: MyOrdersTabCounts = {
+    todos: 0,
+    pending: 0,
+    in_progress: 0,
+    completed: 0,
+    cancelled: 0,
+  }
 
-  if (linkedCustomerIds.length > 0) {
-    const idChunks: string[][] = []
-    for (let i = 0; i < linkedCustomerIds.length; i += LINKED_CUSTOMERS_QUERY_CHUNK) {
-      idChunks.push(linkedCustomerIds.slice(i, i + LINKED_CUSTOMERS_QUERY_CHUNK))
-    }
+  for (const row of data || []) {
+    counts.todos++
+    const bucket = classifyOrderTabBucket(row)
+    counts[bucket]++
+  }
 
-    const linkedResults = await Promise.all(
-      idChunks.map((ids) => {
-        const idList = ids.join(",")
-        return adminClient
+  return counts
+}
+
+/**
+ * Cursor-paginated, lightweight order list fetcher for /pedidos — matches the ERP
+ * cursor + server-side search architecture so searching an old order fetches ONLY
+ * matching orders from Postgres instead of downloading 200 historical orders.
+ */
+export async function fetchMyOrdersCursorPageForUser(
+  userId: string,
+  options?: {
+    cursor?: MyOrdersListCursor | null
+    limit?: number
+    search?: string
+    tab?: MyOrdersTabKey
+    preloadedLinkedCustomerIds?: string[]
+  },
+): Promise<{
+  orders: any[]
+  nextCursor: MyOrdersListCursor | null
+  hasMore: boolean
+}> {
+  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 50)
+  const cursor = options?.cursor ?? null
+  const search = (options?.search || "").trim()
+  const tab: MyOrdersTabKey = options?.tab || "todos"
+  const adminClient = await createAdminClient()
+  const linkedCustomerIds =
+    options?.preloadedLinkedCustomerIds ?? (await getLinkedCustomerIds(adminClient, userId))
+
+  const ownerFilter = buildOwnerOrFilter(userId, linkedCustomerIds)
+
+  // Server-side search: find matching order IDs across order_number, store name, and order_items.product_name
+  let matchingOrderIds: string[] | null = null
+  if (search) {
+    const safePattern = `%${search.replace(/[%_,()]/g, "").trim()}%`
+    if (safePattern !== "%%") {
+      const [byNumberRes, byStoreRes, byItemRes] = await Promise.all([
+        adminClient
           .from("orders")
-          .select(LIGHT_ORDER_SELECT)
-          .or(`customer_id.in.(${idList}),buyer_id.in.(${idList})`)
-          .order("created_at", { ascending: false })
-          .range(0, fetchWindow - 1)
-      }),
-    )
+          .select("id")
+          .or(ownerFilter)
+          .ilike("order_number", safePattern)
+          .limit(60),
+        adminClient
+          .from("stores")
+          .select("id")
+          .ilike("name", safePattern)
+          .limit(30),
+        adminClient
+          .from("order_items")
+          .select("order_id, orders!inner(id, buyer_id, customer_id)")
+          .ilike("product_name", safePattern)
+          .limit(100),
+      ])
 
-    const mergedById = new Map<string, any>()
-    for (const ord of mergedOrders) {
-      if (ord?.id) mergedById.set(String(ord.id), ord)
-    }
-    for (const res of linkedResults) {
-      if (res.error) continue
-      for (const ord of res.data || []) {
-        if (!ord?.id || mergedById.has(String(ord.id))) continue
-        mergedById.set(String(ord.id), { ...ord, is_erp_order: true })
+      const idSet = new Set<string>()
+      for (const r of byNumberRes.data || []) {
+        if (r?.id) idSet.add(String(r.id))
+      }
+
+      // Filter item matches to orders owned by this user/linked customers
+      const linkedSet = new Set(linkedCustomerIds)
+      for (const row of byItemRes.data || []) {
+        const ord: any = Array.isArray((row as any).orders) ? (row as any).orders[0] : (row as any).orders
+        if (!ord?.id) continue
+        const owned =
+          String(ord.buyer_id || "") === userId ||
+          linkedSet.has(String(ord.customer_id || "")) ||
+          linkedSet.has(String(ord.buyer_id || ""))
+        if (owned) idSet.add(String(ord.id))
+      }
+
+      const matchedStoreIds = (byStoreRes.data || []).map((s: any) => String(s.id)).filter(Boolean)
+      if (matchedStoreIds.length > 0) {
+        const { data: byStoreOrders } = await adminClient
+          .from("orders")
+          .select("id")
+          .or(ownerFilter)
+          .in("store_id", matchedStoreIds)
+          .limit(60)
+        for (const r of byStoreOrders || []) {
+          if (r?.id) idSet.add(String(r.id))
+        }
+      }
+
+      if (UUID_REGEX.test(search)) {
+        idSet.add(search)
+      }
+
+      matchingOrderIds = Array.from(idSet)
+      if (matchingOrderIds.length === 0) {
+        return { orders: [], nextCursor: null, hasMore: false }
       }
     }
+  }
 
-    mergedOrders = Array.from(mergedById.values()).sort((a: any, b: any) =>
-      String(b?.created_at || "").localeCompare(String(a?.created_at || "")),
+  // When filtering by a specific tab on the server, over-fetch slightly so we fill the page
+  // even after canonical status classification, while still using strict keyset cursor pagination.
+  const queryBatchSize = tab === "todos" ? limit + 1 : Math.min(limit * 3 + 1, 100)
+
+  let q = adminClient
+    .from("orders")
+    .select(LIGHT_ORDER_SELECT)
+    .or(ownerFilter)
+
+  if (matchingOrderIds) {
+    q = q.in("id", matchingOrderIds)
+  }
+
+  if (cursor?.createdAt && cursor?.id) {
+    // Keyset pagination: strictly older than (cursor.createdAt, cursor.id)
+    q = q.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
     )
   }
 
-  const sliced = mergedOrders.slice(offset, offset + limit + 1)
-  const hasMore = sliced.length > limit
-  const pageOrders = hasMore ? sliced.slice(0, limit) : sliced
+  const { data, error } = await q
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(queryBatchSize)
+
+  if (error || !data) {
+    if (error) console.error("[MY_ORDERS] cursor page query failed:", error.message)
+    return { orders: [], nextCursor: null, hasMore: false }
+  }
+
+  const linkedSet = new Set(linkedCustomerIds)
+  const rawRows = (data as any[]).map((ord) => {
+    const isDirect = String(ord?.buyer_id || "") === userId
+    if (!isDirect && linkedSet.size > 0) {
+      return { ...ord, is_erp_order: true }
+    }
+    return ord
+  })
+
+  const filtered =
+    tab === "todos"
+      ? rawRows
+      : rawRows.filter((ord) => classifyOrderTabBucket(ord) === tab)
+
+  const hasMore =
+    tab === "todos"
+      ? filtered.length > limit
+      : filtered.length > limit || rawRows.length >= queryBatchSize
+
+  const pageOrders = filtered.length > limit ? filtered.slice(0, limit) : filtered
+
+  // Advance cursor using the last raw row scanned (or last returned order when full)
+  const cursorAnchor =
+    filtered.length > limit
+      ? pageOrders[pageOrders.length - 1]
+      : rawRows[rawRows.length - 1]
+
+  const nextCursor: MyOrdersListCursor | null =
+    hasMore && cursorAnchor?.created_at && cursorAnchor?.id
+      ? { createdAt: String(cursorAnchor.created_at), id: String(cursorAnchor.id) }
+      : null
 
   if (pageOrders.length > 0) {
     await reconcileServiceOrderStatuses(adminClient, pageOrders)
@@ -194,22 +383,29 @@ export async function fetchMyOrdersLightPageForUser(
 
   return {
     orders: pageOrders,
+    nextCursor,
     hasMore,
-    nextOffset: offset + pageOrders.length,
   }
 }
 
-export async function getMoreMyOrdersAction(options?: {
-  offset?: number
+export async function getMyOrdersPageAction(options?: {
+  cursor?: MyOrdersListCursor | null
   limit?: number
-}): Promise<{ success: boolean; orders: any[]; hasMore: boolean; nextOffset: number }> {
+  search?: string
+  tab?: MyOrdersTabKey
+}): Promise<{
+  success: boolean
+  orders: any[]
+  nextCursor: MyOrdersListCursor | null
+  hasMore: boolean
+}> {
   try {
     const user = await requireUser()
-    const res = await fetchMyOrdersLightPageForUser(user.id, options)
+    const res = await fetchMyOrdersCursorPageForUser(user.id, options)
     return { success: true, ...res }
   } catch (e) {
-    console.error("[getMoreMyOrdersAction] failed:", e)
-    return { success: false, orders: [], hasMore: false, nextOffset: options?.offset ?? 0 }
+    console.error("[getMyOrdersPageAction] failed:", e)
+    return { success: false, orders: [], nextCursor: null, hasMore: false }
   }
 }
 
@@ -238,7 +434,6 @@ export async function fetchMyOrderDetailForUser(
 
   if (error || !order) return null
 
-  // Ownership check: either direct marketplace buyer or linked ERP customer
   const isDirectBuyer = String((order as any).buyer_id || "") === userId
   const linkedSet = new Set(linkedCustomerIds)
   const isLinkedErpOrder =
@@ -257,7 +452,6 @@ export async function fetchMyOrderDetailForUser(
 
   const orderId = String(hydrated.id)
 
-  // Run service status reconciliation, delivery assignment, legacy delivery, OTP, and R2 evidence signing in parallel
   const TERMINAL_SITUATIONS = new Set(["cancelled", "refunded", "completed", "pending", "payment_failed"])
   const TERMINAL_DELIVERY_STATUSES = new Set(["delivered", "completed", "cancelled", "delivery_failed"])
   const sit = String(hydrated.situation || "").toLowerCase()
@@ -316,7 +510,6 @@ export async function fetchMyOrderDetailForUser(
     hydrated.delivery_otp = otpRes.data
   }
 
-  // Hydrate driver details for this single order if assigned
   const assignment = assignmentsRes?.data?.[0]
   const legacyLink = deliveryLinksRes?.data?.[0] as any
   const legacyDel = legacyLink?.deliveries

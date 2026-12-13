@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/auth/authorization"
 import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { MyOrdersListClient } from "@/components/marketplace/MyOrdersListClient"
 import {
-  fetchMyOrdersLightPageForUser,
+  fetchMyOrdersCursorPageForUser,
+  fetchMyOrdersTabCountsForUser,
   fetchMyOrderDetailForUser,
 } from "@/app/actions/marketplace/my-orders"
 import type { Metadata } from "next"
@@ -30,10 +31,25 @@ export default async function MyOrdersPage({
     resolvedParams?.order_number || resolvedParams?.order || resolvedParams?.view
   const initialTab = resolvedParams?.tab
 
-  // Parallelize lightweight first page of orders, reviews, session header data,
-  // and (only when deep-linking directly to an order) that single order's full details.
-  const [ordersPage, reviewsResult, sessionData, initialDetailedOrder] = await Promise.all([
-    fetchMyOrdersLightPageForUser(user.id, { offset: 0, limit: INITIAL_SSR_ORDERS_LIMIT }),
+  // Resolve linked ERP customer IDs once, then parallelize lightweight cursor page,
+  // 3-column tab counts, reviews, session data, and (if deep-linked) the single order detail.
+  const { data: linkedCustomers } = await adminClient
+    .from("customers")
+    .select("id")
+    .or(`user_id.eq.${user.id},marketplace_user_id.eq.${user.id}`)
+    .limit(100)
+
+  const linkedCustomerIds = Array.from(
+    new Set((linkedCustomers || []).map((c: any) => (c?.id ? String(c.id) : null)).filter(Boolean)),
+  ) as string[]
+
+  const [ordersPage, tabCounts, reviewsResult, sessionData, initialDetailedOrder] = await Promise.all([
+    fetchMyOrdersCursorPageForUser(user.id, {
+      cursor: null,
+      limit: INITIAL_SSR_ORDERS_LIMIT,
+      preloadedLinkedCustomerIds: linkedCustomerIds,
+    }),
+    fetchMyOrdersTabCountsForUser(user.id, linkedCustomerIds),
     adminClient.from("reviews").select("order_id, product_id, service_id").eq("user_id", user.id),
     getMarketplaceHomeSessionData(user.id),
     initialOrderNumber
@@ -58,8 +74,9 @@ export default async function MyOrdersPage({
     <div className="flex flex-col min-h-screen bg-white dark:bg-dark-surface transition-colors duration-300">
       <MyOrdersListClient
         orders={ordersPage.orders}
+        initialNextCursor={ordersPage.nextCursor}
         initialHasMore={ordersPage.hasMore}
-        initialNextOffset={ordersPage.nextOffset}
+        initialTabCounts={tabCounts}
         initialDetailedOrder={initialDetailedOrder}
         reviewedItemsArray={reviewedItemsArray}
         userId={user.id}

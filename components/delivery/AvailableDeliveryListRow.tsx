@@ -24,6 +24,8 @@ export interface AvailableDeliveryOffer {
     store_phone?: string
     store_logo_url?: string
     store_address?: string
+    store_city?: string
+    store_state?: string
     customer_name?: string
     customer_phone?: string
     delivery_address?: string
@@ -49,6 +51,11 @@ export interface AvailableDeliveryOffer {
     dimensions_unknown?: boolean
     package_weight_kg?: number | null
     package_volume_l?: number | null
+    // Coordinates for map links
+    latitude?: number | null
+    lat?: number | null
+    longitude?: number | null
+    lng?: number | null
 }
 
 interface AvailableDeliveryListRowProps {

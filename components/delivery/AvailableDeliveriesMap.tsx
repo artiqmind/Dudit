@@ -17,25 +17,25 @@ type MapOffer = {
   total_amount?: number
   store_name?: string
   partner_name?: string
-  latitude?: number
-  longitude?: number
-  lat?: number
-  lng?: number
+  latitude?: number | null
+  longitude?: number | null
+  lat?: number | null
+  lng?: number | null
   store_address?: string
-  store_latitude?: number
-  store_longitude?: number
-  store_lat?: number
-  store_lon?: number
+  store_latitude?: number | null
+  store_longitude?: number | null
+  store_lat?: number | null
+  store_lon?: number | null
   orders?: Array<{
     order_id?: string
     order_number?: string | number
     delivery_address?: string
     customer_name?: string
     total_amount?: number
-    latitude?: number
-    longitude?: number
-    lat?: number
-    lng?: number
+    latitude?: number | null
+    longitude?: number | null
+    lat?: number | null
+    lng?: number | null
   }>
 }
 

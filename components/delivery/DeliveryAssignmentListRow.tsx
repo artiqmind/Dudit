@@ -37,6 +37,14 @@ export interface DeliveryAssignmentItem {
     payment_confirmed_at?: string
     notes?: string
     items?: Array<{ name: string; quantity: number }>
+    // Store location for map links
+    store_city?: string
+    store_state?: string
+    // Coordinates for map links
+    latitude?: number | null
+    lat?: number | null
+    longitude?: number | null
+    lng?: number | null
 }
 
 export const statusConfig: Record<

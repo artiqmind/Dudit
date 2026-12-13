@@ -13,7 +13,13 @@ import { Button, IconPlaceholder, Tooltip, Badge, Tabs, TabsList, TabsTrigger, I
 import { RadioButton } from "@/components/reusable/RadioButton";
 import Pagination from "@/components/reusable/Pagination";
 import { CheckCircleIcon, AlertCircleIcon, XIcon, ClockIcon, ReturnIcon, TruckIcon, MoneyIcon, SearchIcon, FilterIcon, ChevronDownIcon } from '@/lib/icons';
-import { getMoreMyOrdersAction, getMyOrderDetailAction } from '@/app/actions/marketplace/my-orders';
+import {
+    getMyOrdersPageAction,
+    getMyOrderDetailAction,
+    type MyOrdersListCursor,
+    type MyOrdersTabKey,
+    type MyOrdersTabCounts,
+} from '@/app/actions/marketplace/my-orders';
 import ThreeDotsLoader from '@/components/reusable/ThreeDotsLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -138,10 +144,50 @@ function calculateDiscountedPrice(item: any, order: any) {
     return { discountedPrice: Math.round(basePrice * itemDiscountRatio * 100) / 100, hasItemDiscount: true, basePrice }
 }
 
+const PENDING_SITUATIONS = new Set([
+    "pending",
+    "unpaid",
+    "awaiting_payment",
+    "awaiting_pickup_payment",
+    "in_process",
+    "partially_paid",
+    "payment_failed",
+]);
+
+const CANCELLED_SITUATIONS = new Set([
+    "cancelled",
+    "refunded",
+    "charged_back",
+    "chargeback",
+    "returned",
+    "rejected",
+]);
+
+const COMPLETED_SITUATIONS = new Set(["delivered", "completed"]);
+
+function classifyOrderTabBucket(order: any): Exclude<MyOrdersTabKey, "todos"> {
+    const sit = String(order?.situation || "").toLowerCase().trim();
+    const deliv = canonicalDeliveryStatus(order?.delivery_status).toLowerCase().trim();
+    if (CANCELLED_SITUATIONS.has(sit) || deliv === "cancelled") return "cancelled";
+    if (PENDING_SITUATIONS.has(sit)) return "pending";
+    if (COMPLETED_SITUATIONS.has(sit) || deliv === "delivered") return "completed";
+    return "in_progress";
+}
+
+function normalizeInitialTab(tab?: string | null): MyOrdersTabKey {
+    if (!tab) return "todos";
+    if (tab === "pending") return "pending";
+    if (tab === "in_progress" || tab === "preparing" || tab === "sent") return "in_progress";
+    if (tab === "completed" || tab === "delivered") return "completed";
+    if (tab === "cancelled") return "cancelled";
+    return "todos";
+}
+
 interface MyOrdersListClientProps {
     orders: any[];
+    initialNextCursor?: MyOrdersListCursor | null;
     initialHasMore?: boolean;
-    initialNextOffset?: number;
+    initialTabCounts?: MyOrdersTabCounts;
     initialDetailedOrder?: any | null;
     reviewedItemsArray: any[];
     userId: string;
@@ -153,8 +199,9 @@ interface MyOrdersListClientProps {
 
 export function MyOrdersListClient({
     orders: initialOrders,
+    initialNextCursor = null,
     initialHasMore = false,
-    initialNextOffset,
+    initialTabCounts,
     initialDetailedOrder = null,
     reviewedItemsArray,
     userId,
@@ -165,9 +212,21 @@ export function MyOrdersListClient({
 }: MyOrdersListClientProps) {
     const searchParams = useSearchParams();
     const [orders, setOrders] = useState<any[]>(initialOrders || []);
+    const [nextCursor, setNextCursor] = useState<MyOrdersListCursor | null>(initialNextCursor);
     const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(initialHasMore);
-    const [nextOffset, setNextOffset] = useState<number>(initialNextOffset ?? (initialOrders?.length || 0));
-    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [isLoadingPage, setIsLoadingPage] = useState(false);
+
+    // Server search state (queries Postgres directly so old orders outside loaded pages are found immediately)
+    const [serverSearchResults, setServerSearchResults] = useState<any[] | null>(null);
+    const [isSearchingServer, setIsSearchingServer] = useState(false);
+    const searchRequestIdRef = useRef(0);
+
+    // Per-tab cursor cache so switching tabs doesn't lose already-fetched pages
+    const tabCacheRef = useRef<
+        Partial<Record<MyOrdersTabKey, { orders: any[]; nextCursor: MyOrdersListCursor | null; hasMore: boolean }>>
+    >({
+        todos: { orders: initialOrders || [], nextCursor: initialNextCursor, hasMore: initialHasMore },
+    });
 
     // Cache of fully hydrated order details (driver, OTP, signed return evidence) by order ID
     const [detailedOrdersById, setDetailedOrdersById] = useState<Record<string, any>>(() =>
@@ -187,6 +246,20 @@ export function MyOrdersListClient({
         }
         return null;
     }, [initialDetailedOrder, initialOrderNumber, initialTab, initialOrders]);
+
+    const [activeOrderId, setActiveOrderId] = useState<string | null>(initialOrderId);
+    const activeOrderIdRef = useRef<string | null>(initialOrderId);
+    activeOrderIdRef.current = activeOrderId;
+
+    const initialStatusTab = normalizeInitialTab(initialTab);
+    const [activeTab, setActiveTab] = useState<MyOrdersTabKey>(initialStatusTab);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [searchInput, setSearchInput] = useState("");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [sortBy, setSortBy] = useState<OrderSortType>("recentes");
+    const [typeFilter, setTypeFilter] = useState<OrderTypeFilter>("todos");
+    const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+    const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     const loadOrderDetail = useCallback(async (idOrNumber: string) => {
         if (!idOrNumber) return;
@@ -210,38 +283,110 @@ export function MyOrdersListClient({
         }
     }, []);
 
-    const handleLoadMoreOrders = useCallback(async () => {
-        if (isLoadingMore || !hasMoreOrders) return;
-        setIsLoadingMore(true);
+    const fetchNextCursorBatch = useCallback(async (tab: MyOrdersTabKey, cursorToUse: MyOrdersListCursor | null) => {
+        if (isLoadingPage || !cursorToUse) return;
+        setIsLoadingPage(true);
         try {
-            const res = await getMoreMyOrdersAction({ offset: nextOffset, limit: 20 });
+            const res = await getMyOrdersPageAction({ cursor: cursorToUse, limit: 20, tab });
             if (res.success) {
                 setOrders((prev) => {
                     const seen = new Set(prev.map((o: any) => String(o.id)));
                     const appended = res.orders.filter((o: any) => o?.id && !seen.has(String(o.id)));
-                    return [...prev, ...appended];
+                    const merged = [...prev, ...appended];
+                    tabCacheRef.current[tab] = {
+                        orders: merged,
+                        nextCursor: res.nextCursor,
+                        hasMore: res.hasMore,
+                    };
+                    return merged;
                 });
+                setNextCursor(res.nextCursor);
                 setHasMoreOrders(res.hasMore);
-                setNextOffset(res.nextOffset);
             }
         } finally {
-            setIsLoadingMore(false);
+            setIsLoadingPage(false);
         }
-    }, [isLoadingMore, hasMoreOrders, nextOffset]);
+    }, [isLoadingPage]);
 
-    const [activeOrderId, setActiveOrderId] = useState<string | null>(initialOrderId);
-    const activeOrderIdRef = useRef<string | null>(initialOrderId);
-    activeOrderIdRef.current = activeOrderId;
+    const handleTabChange = useCallback(async (nextTabRaw: string) => {
+        const nextTab = normalizeInitialTab(nextTabRaw);
+        setActiveTab(nextTab);
+        setCurrentPage(1);
 
-    const initialStatusTab = (initialTab && ["todos", "pending", "preparing", "sent", "delivered", "cancelled"].includes(initialTab)) ? initialTab : "todos";
-    const [activeTab, setActiveTab] = useState<string>(initialStatusTab);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [searchInput, setSearchInput] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
-    const [sortBy, setSortBy] = useState<OrderSortType>("recentes");
-    const [typeFilter, setTypeFilter] = useState<OrderTypeFilter>("todos");
-    const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-    const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+        // If searching, let the search effect re-query for the new tab
+        if (searchQuery.trim()) return;
+
+        const cached = tabCacheRef.current[nextTab];
+        if (cached) {
+            setOrders(cached.orders);
+            setNextCursor(cached.nextCursor);
+            setHasMoreOrders(cached.hasMore);
+            return;
+        }
+
+        // If we already loaded the entire history in "todos", derive the tab locally with 0 roundtrips
+        const todosCache = tabCacheRef.current.todos;
+        if (todosCache && !todosCache.hasMore) {
+            const derived = nextTab === "todos"
+                ? todosCache.orders
+                : todosCache.orders.filter((o: any) => classifyOrderTabBucket(o) === nextTab);
+            tabCacheRef.current[nextTab] = { orders: derived, nextCursor: null, hasMore: false };
+            setOrders(derived);
+            setNextCursor(null);
+            setHasMoreOrders(false);
+            return;
+        }
+
+        setIsLoadingPage(true);
+        try {
+            const res = await getMyOrdersPageAction({ cursor: null, limit: 20, tab: nextTab });
+            if (res.success) {
+                tabCacheRef.current[nextTab] = {
+                    orders: res.orders,
+                    nextCursor: res.nextCursor,
+                    hasMore: res.hasMore,
+                };
+                setOrders(res.orders);
+                setNextCursor(res.nextCursor);
+                setHasMoreOrders(res.hasMore);
+            }
+        } finally {
+            setIsLoadingPage(false);
+        }
+    }, [searchQuery]);
+
+    // Server-side search when user types a query (finds old orders not yet in cursor pages)
+    useEffect(() => {
+        const term = searchQuery.trim();
+        if (!term) {
+            setServerSearchResults(null);
+            setIsSearchingServer(false);
+            return;
+        }
+
+        // If the full history is already loaded locally, client-side filtering is instant and complete
+        const todosCache = tabCacheRef.current.todos;
+        if (todosCache && !todosCache.hasMore) {
+            setServerSearchResults(null);
+            setIsSearchingServer(false);
+            return;
+        }
+
+        const reqId = ++searchRequestIdRef.current;
+        setIsSearchingServer(true);
+        getMyOrdersPageAction({ search: term, limit: 30, tab: activeTab })
+            .then((res) => {
+                if (reqId !== searchRequestIdRef.current) return;
+                if (res.success) {
+                    setServerSearchResults(res.orders);
+                }
+            })
+            .finally(() => {
+                if (reqId === searchRequestIdRef.current) {
+                    setIsSearchingServer(false);
+                }
+            });
+    }, [searchQuery, activeTab]);
 
     const reviewedItemsSet = useMemo(() => {
         return new Set((reviewedItemsArray || []).map(r => `${r.order_id}:${r.product_id || r.service_id}`));
@@ -353,6 +498,11 @@ export function MyOrdersListClient({
     const handlePageChange = (page: number) => {
         setCurrentPage(page);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        // Auto-fetch next cursor batch when user reaches the last loaded page (same UX as ERP)
+        const loadedPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+        if (!searchQuery.trim() && hasMoreOrders && nextCursor && page >= loadedPages) {
+            void fetchNextCursorBatch(activeTab, nextCursor);
+        }
     };
 
     // Debounced search
@@ -380,60 +530,40 @@ export function MyOrdersListClient({
     };
 
     const activeOrder = activeOrderId
-        ? (detailedOrdersById[String(activeOrderId)] || orders?.find((o: any) => String(o.id) === String(activeOrderId)))
+        ? (
+            detailedOrdersById[String(activeOrderId)] ||
+            serverSearchResults?.find((o: any) => String(o.id) === String(activeOrderId)) ||
+            orders?.find((o: any) => String(o.id) === String(activeOrderId))
+        )
         : undefined;
 
-    // Calculate tab counts
-    const tabCounts = useMemo(() => {
-        if (!orders) return { todos: 0, pending: 0, preparing: 0, sent: 0, delivered: 0, cancelled: 0 };
-        const counts = { todos: orders.length, pending: 0, preparing: 0, sent: 0, delivered: 0, cancelled: 0 };
-        orders.forEach((order: any) => {
-            if (order.situation === "pending" || order.situation === "payment_failed") {
-                counts.pending++;
-            } else if (order.situation === "paid") {
-                const deliveryStatus = canonicalDeliveryStatus(order.delivery_status);
-                if (deliveryStatus === "not_sent" || deliveryStatus === "preparing") {
-                    counts.preparing++;
-                } else if (deliveryStatus === "sent") {
-                    counts.sent++;
-                } else if (deliveryStatus === "delivered" || deliveryStatus === "pickup_available") {
-                    counts.delivered++;
-                }
-                // paid but no delivery_status match → falls into "todos" only
-            } else if (["cancelled", "refunded", "charged_back", "returned"].includes(order.situation)) {
-                counts.cancelled++;
-            }
-        });
+    // Tab counts: prefer exact server-side totals across full history; fallback to local counts
+    const tabCounts: MyOrdersTabCounts = useMemo(() => {
+        if (initialTabCounts) return initialTabCounts;
+        const counts: MyOrdersTabCounts = { todos: 0, pending: 0, in_progress: 0, completed: 0, cancelled: 0 };
+        for (const order of orders || []) {
+            counts.todos++;
+            counts[classifyOrderTabBucket(order)]++;
+        }
         return counts;
-    }, [orders]);
+    }, [initialTabCounts, orders]);
 
-    // Filter orders
+    // Filter orders (uses serverSearchResults when searching against partial history)
     const filteredOrders = useMemo(() => {
-        if (!orders) return [];
+        const sourceOrders = serverSearchResults !== null ? serverSearchResults : (orders || []);
         const normalizedQuery = searchQuery.trim()
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "");
 
-        const result = orders.filter((order: any) => {
-            if (activeTab !== "todos") {
-                if (activeTab === "pending") {
-                    if (!(order.situation === "pending" || order.situation === "payment_failed")) return false;
-                } else if (activeTab === "preparing") {
-                    const deliveryStatus = canonicalDeliveryStatus(order.delivery_status);
-                    if (!(order.situation === "paid" && (deliveryStatus === "not_sent" || deliveryStatus === "preparing"))) return false;
-                } else if (activeTab === "sent") {
-                    if (!(order.situation === "paid" && order.delivery_status === "sent")) return false;
-                } else if (activeTab === "delivered") {
-                    if (!(order.situation === "paid" && (order.delivery_status === "delivered" || order.delivery_status === "pickup_available"))) return false;
-                } else if (activeTab === "cancelled") {
-                    if (!["cancelled", "refunded", "charged_back", "returned"].includes(order.situation)) return false;
-                }
+        const result = sourceOrders.filter((order: any) => {
+            if (activeTab !== "todos" && classifyOrderTabBucket(order) !== activeTab) {
+                return false;
             }
 
             if (!matchesOrderType(order, typeFilter)) return false;
 
-            if (normalizedQuery) {
+            if (normalizedQuery && serverSearchResults === null) {
                 const storeObj = Array.isArray(order.stores) ? order.stores[0] : order.stores;
                 const itemNames = (order.order_items || [])
                     .map((item: any) => item.products?.name || item.services?.name || item.recurring_plans?.name || item.product_name || "")
@@ -470,10 +600,14 @@ export function MyOrdersListClient({
         });
 
         return result;
-    }, [orders, activeTab, typeFilter, searchQuery, sortBy]);
+    }, [orders, serverSearchResults, activeTab, typeFilter, searchQuery, sortBy]);
 
-    // Client-side pagination
-    const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+    // Cursor-aware pagination: expose +1 page when more cursor batches exist on the server
+    const canPaginateMore = !searchQuery.trim() && hasMoreOrders && Boolean(nextCursor);
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredOrders.length / ORDERS_PER_PAGE) + (canPaginateMore ? 1 : 0),
+    );
     const paginatedOrders = useMemo(() => {
         const start = (currentPage - 1) * ORDERS_PER_PAGE;
         return filteredOrders.slice(start, start + ORDERS_PER_PAGE);
@@ -515,22 +649,19 @@ export function MyOrdersListClient({
 
                             {/* Tabs */}
                             <div>
-                                <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setCurrentPage(1); }} className="w-full">
+                                <Tabs value={activeTab} onValueChange={(v) => { void handleTabChange(v); }} className="w-full">
                                     <TabsList className="mb-6 px-0">
                                         <TabsTrigger value="todos">
                                             Todos <span className="ml-1.5 text-xs font-normal">({tabCounts.todos})</span>
                                         </TabsTrigger>
                                         <TabsTrigger value="pending">
-                                            Aguardando pagamento <span className="ml-1.5 text-xs font-normal">({tabCounts.pending})</span>
+                                            Pendentes <span className="ml-1.5 text-xs font-normal">({tabCounts.pending})</span>
                                         </TabsTrigger>
-                                        <TabsTrigger value="preparing">
-                                            Preparando <span className="ml-1.5 text-xs font-normal">({tabCounts.preparing})</span>
+                                        <TabsTrigger value="in_progress">
+                                            Em andamento <span className="ml-1.5 text-xs font-normal">({tabCounts.in_progress})</span>
                                         </TabsTrigger>
-                                        <TabsTrigger value="sent">
-                                            Enviado <span className="ml-1.5 text-xs font-normal">({tabCounts.sent})</span>
-                                        </TabsTrigger>
-                                        <TabsTrigger value="delivered">
-                                            Entregue <span className="ml-1.5 text-xs font-normal">({tabCounts.delivered})</span>
+                                        <TabsTrigger value="completed">
+                                            Concluídos <span className="ml-1.5 text-xs font-normal">({tabCounts.completed})</span>
                                         </TabsTrigger>
                                         <TabsTrigger value="cancelled">
                                             Cancelados <span className="ml-1.5 text-xs font-normal">({tabCounts.cancelled})</span>
@@ -540,7 +671,7 @@ export function MyOrdersListClient({
                             </div>
 
                             {/* Search & Filters Bar */}
-                            {orders && orders.length > 0 && (
+                            {(tabCounts.todos > 0 || (orders && orders.length > 0)) && (
                                 <div className="flex items-center gap-3 mb-6">
                                     <div className="relative flex-1 max-w-md">
                                         <Input
@@ -872,25 +1003,18 @@ export function MyOrdersListClient({
                                 )}
                             </div>
 
+                            {(isLoadingPage || isSearchingServer) && paginatedOrders.length === 0 ? (
+                                <div className="flex justify-center py-16">
+                                    <ThreeDotsLoader />
+                                </div>
+                            ) : null}
+
                             {totalPages > 1 && (
                                 <Pagination
                                     currentPage={currentPage}
                                     totalPages={totalPages}
                                     onPageChange={handlePageChange}
                                 />
-                            )}
-
-                            {hasMoreOrders && (
-                                <div className="flex justify-center mt-6">
-                                    <Button
-                                        variant="outline"
-                                        onClick={handleLoadMoreOrders}
-                                        isLoading={isLoadingMore}
-                                        disabled={isLoadingMore}
-                                    >
-                                        Carregar pedidos mais antigos
-                                    </Button>
-                                </div>
                             )}
                         </motion.div>
                     )}
