@@ -1,4 +1,4 @@
-import type { Browser } from "puppeteer-core"
+import type { Browser, Page } from "puppeteer-core"
 import { execSync } from "node:child_process"
 
 /**
@@ -8,8 +8,53 @@ import { execSync } from "node:child_process"
 let globalBrowserPromise: Promise<Browser> | null = null
 let globalBrowser: Browser | null = null
 
+/**
+ * O browser reaproveitado custa 100-200 MB de RSS. Num container pequeno ele não
+ * pode ficar residente para sempre só porque um PDF foi gerado ontem: com
+ * DUDIT_PDF_BROWSER_IDLE_MS definido, o Chromium é fechado após esse tempo sem
+ * nenhuma requisição. Sem a env, mantém o comportamento anterior (nunca fecha).
+ */
+const DEFAULT_PDF_BROWSER_IDLE_MS = 0
+let activePdfRequests = 0
+let idleCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+function getIdleCloseMs(): number {
+    const parsed = Number(process.env.DUDIT_PDF_BROWSER_IDLE_MS)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_PDF_BROWSER_IDLE_MS
+}
+
+function cancelIdleClose() {
+    if (idleCloseTimer) {
+        clearTimeout(idleCloseTimer)
+        idleCloseTimer = null
+    }
+}
+
+function scheduleIdleClose() {
+    const idleMs = getIdleCloseMs()
+    if (idleMs <= 0) return
+
+    cancelIdleClose()
+    idleCloseTimer = setTimeout(() => {
+        idleCloseTimer = null
+        if (activePdfRequests > 0) return
+
+        const browser = globalBrowser
+        globalBrowser = null
+        globalBrowserPromise = null
+        if (!browser) return
+
+        console.info(`[PDF] Fechando Chromium ocioso há ${idleMs} ms para liberar memória.`)
+        browser.close().catch(() => { })
+    }, idleMs)
+
+    // Não segura o processo vivo só por causa do timer.
+    idleCloseTimer.unref?.()
+}
+
 async function getBrowser(): Promise<Browser> {
     if (globalBrowser && globalBrowser.connected) {
+        cancelIdleClose()
         return globalBrowser
     }
     if (globalBrowserPromise) {
@@ -170,10 +215,13 @@ async function getBrowser(): Promise<Browser> {
  * navigates to the print template, and returns a binary PDF buffer.
  */
 export async function generatePdf(url: string, nextCookies: any[]): Promise<Buffer> {
-    const browser = await getBrowser()
-    const page = await browser.newPage()
+    activePdfRequests += 1
+    let page: Page | null = null
 
     try {
+        const browser = await getBrowser()
+        page = await browser.newPage()
+
         const urlObj = new URL(url)
         const formatParam = urlObj.searchParams.get("format")
         const isThermal58 = formatParam === "thermal-58"
@@ -409,6 +457,9 @@ export async function generatePdf(url: string, nextCookies: any[]): Promise<Buff
             return Buffer.from(pdfBuffer)
         }
     } finally {
-        await page.close().catch(() => { })
+        activePdfRequests = Math.max(0, activePdfRequests - 1)
+        if (page) await page.close().catch(() => { })
+        // Só agenda o fechamento quando nenhuma outra requisição está usando o browser.
+        if (activePdfRequests === 0) scheduleIdleClose()
     }
 }

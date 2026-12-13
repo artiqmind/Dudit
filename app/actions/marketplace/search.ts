@@ -1148,7 +1148,20 @@ const refreshedCatalogCache = new Map<string, { results: any[]; filteredIds: str
 const searchMemoryCache = new Map<string, { results: any[]; filteredIds: string[]; expiresAt: number }>()
 const inFlightSearches = new Map<string, Promise<{ results: any[]; filteredIds: string[] }>>()
 const inFlightCatalogRefreshes = new Map<string, Promise<{ results: any[]; filteredIds: string[] } | null>>()
-const MAX_SEARCH_MEMORY_ENTRIES = 500
+const DEFAULT_SEARCH_MEMORY_ENTRIES = 500
+/**
+ * Quantas buscas ficam no cache de processo. Cada entrada guarda o array de
+ * resultados, então 500 entradas custam dezenas de MB em catálogo grande.
+ * Reduza com DUDIT_SEARCH_CACHE_ENTRIES em containers pequenos: menos acertos
+ * locais, mas menos RSS.
+ */
+function resolveSearchMemoryEntries(): number {
+    const parsed = Number(process.env.DUDIT_SEARCH_CACHE_ENTRIES)
+    if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_SEARCH_MEMORY_ENTRIES
+    return Math.floor(parsed)
+}
+
+const MAX_SEARCH_MEMORY_ENTRIES = resolveSearchMemoryEntries()
 
 function setRefreshedCatalogCache(key: string, value: { results: any[]; filteredIds: string[] }) {
     const now = Date.now()

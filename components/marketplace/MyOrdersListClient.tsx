@@ -691,7 +691,6 @@ export function MyOrdersListClient({
                                         variant="outline"
                                         className="flex items-center gap-2 w-fit"
                                         leftIcon={<FilterIcon size={16} />}
-                                        rightIcon={<ChevronDownIcon size={14} />}
                                     >
                                         Filtros{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ""}
                                     </Button>
@@ -700,7 +699,7 @@ export function MyOrdersListClient({
 
                             <div className="flex-1">
                                 {paginatedOrders && paginatedOrders.length > 0 ? (
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
+                                    <div className="grid grid-cols-1 gap-6 items-start w-full">
                                         <BatchOrderStatusSyncOnLoad orders={orders} />
                                         {paginatedOrders.map((order: any) => {
                                             const carrierShipment = getOutboundCarrierShipment(order);
