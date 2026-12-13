@@ -288,13 +288,25 @@ export function BuyerReturnRequestTab({
                 </div>
 
                 {returnRequest.reported_to_dudit_at && (
-                    <p className="mt-4 text-xs text-brand-inactive-text dark:text-dark-body">
-                        Reporte enviado à Dudit em {formatDate(returnRequest.reported_to_dudit_at)}.
-                    </p>
+                    <div className="mt-4 pt-3 border-t border-brand-border/40 dark:border-dark-border/40 space-y-2.5">
+                        <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                            Reporte enviado à Dudit em {formatDate(returnRequest.reported_to_dudit_at)}.
+                        </p>
+                        {order?.id && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
+                                onClick={() => window.open(`/api/dossie/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+                            >
+                                Abrir Dossiê Oficial (PDF)
+                            </Button>
+                        )}
+                    </div>
                 )}
 
                 {canReport && (
-                    <div className="mt-4 pt-3 border-t border-brand-border/40 dark:border-dark-border/40">
+                    <div className="mt-4 pt-3 border-t border-brand-border/40 dark:border-dark-border/40 space-y-2">
                         <Button
                             type="button"
                             variant="outline"
@@ -303,6 +315,16 @@ export function BuyerReturnRequestTab({
                         >
                             Reportar à Dudit
                         </Button>
+                        {order?.id && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
+                                onClick={() => window.open(`/api/dossie/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+                            >
+                                Abrir Dossiê Oficial (PDF)
+                            </Button>
+                        )}
                     </div>
                 )}
             </div>

@@ -55,17 +55,22 @@ export async function GET(
     .from("orders")
     .select(`
       id, order_number, partner_id, store_id, buyer_id, customer_id,
-      customer_name, customer_email, customer_phone,
+      customer_name,
       total_amount, amount_paid, delivery_fee, delivery_type, delivery_status,
       situation, payment_method, payment_provider, mp_payment_id,
       posting_deadline_at, created_at, updated_at,
       order_items(id, product_name, quantity, product_price, subtotal),
-      order_shipments(id, kind, carrier_name, tracking_code, status, created_at, delivered_at)
+      order_shipments(id, kind, carrier, service_name, tracking_number, status, created_at, delivered_at)
     `)
     .eq("id", orderId)
     .maybeSingle()
 
-  if (orderErr || !order) {
+  if (orderErr) {
+    console.error("[DOSSIE] Failed to load order:", orderErr)
+    return NextResponse.json({ error: "Erro ao carregar dados do pedido" }, { status: 500 })
+  }
+
+  if (!order) {
     return NextResponse.json({ error: "Pedido não encontrado" }, { status: 404 })
   }
 
@@ -199,8 +204,8 @@ export async function GET(
       .map(
         (s) => `
           <li>
-            <strong>${escapeHtml(s.carrier_name || "Transportadora")}</strong> - Rastreio:
-            <code>${escapeHtml(s.tracking_code || "Não informado")}</code>
+            <strong>${escapeHtml(s.carrier || s.service_name || "Transportadora")}</strong> - Rastreio:
+            <code>${escapeHtml(s.tracking_number || "Não informado")}</code>
             (Status: ${escapeHtml(s.status || "-")} • Entregue em: ${escapeHtml(formatDateTimeBr(s.delivered_at))})
           </li>`
       )

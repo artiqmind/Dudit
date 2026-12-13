@@ -271,8 +271,11 @@ export function PlanUpgradeProvider({ children }: { children: React.ReactNode })
   const [plans, setPlans] = useState<any[]>([])
   const [subData, setSubData] = useState<any>(null)
   const [loading, setLoading] = useState(false)
+  const hasLoadedRef = React.useRef(false)
 
   const fetchPlansAndStatus = useCallback(async () => {
+    if (hasLoadedRef.current) return
+    hasLoadedRef.current = true
     setLoading(true)
     try {
       const [plansRes, statusRes] = await Promise.all([listPlansAction(), getSubscriptionStatusAction()])
@@ -283,21 +286,19 @@ export function PlanUpgradeProvider({ children }: { children: React.ReactNode })
         setSubData(statusRes.data)
       }
     } catch {
+      hasLoadedRef.current = false
       // toast.error("Não foi possível carregar os planos.")
     } finally {
       setLoading(false)
     }
   }, [])
 
-  useEffect(() => {
-    fetchPlansAndStatus()
-  }, [fetchPlansAndStatus])
-
   const openPlanUpgrade = useCallback((t: UpgradeTarget) => {
     if (t === "free") return
     setTarget(t)
     setOpen(true)
-  }, [])
+    void fetchPlansAndStatus()
+  }, [fetchPlansAndStatus])
 
   const close = useCallback(() => {
     setOpen(false)

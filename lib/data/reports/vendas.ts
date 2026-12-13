@@ -183,6 +183,7 @@ const getCachedSalesData = cache(async (partnerId: string, period: Period = "mon
         if (lower.includes("boleto")) return "Boleto"
         if (lower.includes("transfer")) return "Transferência"
         if (lower.includes("vale")) return "Vale"
+        if (lower.includes("exchange") || lower.includes("troca")) return "Troca"
         if (lower.includes("nao definido") || lower.includes("pendente") || lower.includes("outro")) return "Não Definido"
         return raw || "Não Definido"
       }

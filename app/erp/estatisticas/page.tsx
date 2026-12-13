@@ -29,6 +29,8 @@ import { normalizeBusinessInfo } from "@/lib/business-info"
 import { resolveActiveResources } from "@/lib/system-resources"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { redirect } from "next/navigation"
+import { getCachedErpPage } from "@/lib/data/erp-page-cache"
+import { TAGS } from "@/lib/utils/revalidation-tags"
 import type { Period, CompareMode } from "@/lib/period-types"
 
 export const dynamic = "force-dynamic"
@@ -134,14 +136,19 @@ async function ReportsContent({
         hasProductivity && hasPermission("appointments.view") ? getProductivityReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
         hasServiceOrders && hasPermission("service_orders.view") ? getServiceOrderReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
         hasGoals && hasPermission("appointments.view") ? getGoalReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
-        hasProducts && hasPermission("products.view") ? (async () => {
-            try {
-                const supabase = (await import("@/lib/supabase/server")).createAdminClient()
-                const r = await supabase.from("products").select("stock_quantity, cost_price").eq("partner_id", partnerId)
-                if (r.error || !r.data) return 0
-                return r.data.reduce((sum: number, p: any) => sum + (Number(p.stock_quantity || 0) * Number(p.cost_price || 0)), 0)
-            } catch { return 0 }
-        })() : Promise.resolve(0),
+        hasProducts && hasPermission("products.view") ? getCachedErpPage(
+            ["erp-stock-value", partnerId],
+            [TAGS.products(partnerId)],
+            async () => {
+                try {
+                    const supabase = (await import("@/lib/supabase/server")).createAdminClient()
+                    const r = await supabase.from("products").select("stock_quantity, cost_price").eq("partner_id", partnerId)
+                    if (r.error || !r.data) return 0
+                    return r.data.reduce((sum: number, p: any) => sum + (Number(p.stock_quantity || 0) * Number(p.cost_price || 0)), 0)
+                } catch { return 0 }
+            },
+            60,
+        ) : Promise.resolve(0),
         hasAppointments && hasPermission("appointments.view") ? getAppointmentsReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
     ])
 

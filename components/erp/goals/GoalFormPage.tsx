@@ -130,7 +130,7 @@ export default function GoalFormPage({ partnerId, mode, sellers, accounts, initi
             onBack: handleBack,
             isSubPage: true
         })
-        return () => setHeaderOverride(null)
+        return () => setHeaderOverride({ title: "Metas" })
     }, [pageTitle, handleBack, setHeaderOverride])
 
     const assignedSellerNames = useMemo(

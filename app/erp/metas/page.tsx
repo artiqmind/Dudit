@@ -1,7 +1,8 @@
+import { Suspense } from "react"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { normalizeToRoutePermissions } from "@/lib/permissions/route-permissions"
 import { canAccessRoute } from "@/lib/permissions/route-permissions"
 import type { PartnerRole } from "@/lib/permissions/types"
@@ -9,17 +10,42 @@ import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import GoalsPage from "@/components/erp/goals/GoalsPage"
 import { getSalesGoalsModuleAction, getSalesGoalsRankingAction, getSalesGoalsSummaryAction } from "@/app/actions/erp/goals"
+import { SkeletonLoader } from "@/components/reusable"
 
 export const dynamic = "force-dynamic"
 
 export default async function ProdutividadeMetasPage() {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
   const partnerId = context.partnerId
   const role = (context.role || "DELIVERY") as PartnerRole
   const routePermissions = normalizeToRoutePermissions(role, context.roleId === "owner" ? null : context.permissions)
   if (!canAccessRoute(routePermissions, "productivity_goals")) return <AccessDenied />
 
+  return (
+    <>
+      <ERPPageHeader title="Metas" />
+      <FadeIn className="p-4">
+        <Suspense
+          fallback={
+            <div className="space-y-4 p-4">
+              <SkeletonLoader className="h-10 w-64" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <SkeletonLoader className="h-32 rounded-2xl" />
+                <SkeletonLoader className="h-32 rounded-2xl" />
+                <SkeletonLoader className="h-32 rounded-2xl" />
+              </div>
+            </div>
+          }
+        >
+          <GoalsContent partnerId={partnerId} />
+        </Suspense>
+      </FadeIn>
+    </>
+  )
+}
+
+async function GoalsContent({ partnerId }: { partnerId: string }) {
   const [plan, goalsRes, rankingRes, summaryRes] = await Promise.all([
     getPartnerPlan(partnerId),
     getSalesGoalsModuleAction(partnerId),
@@ -36,18 +62,13 @@ export default async function ProdutividadeMetasPage() {
   const safeSummary = summaryRes.success ? summaryRes.summary : { total_sold: 0, total_commissions: 0, total_bonus_paid: 0, active_goals: 0, achieved_goals: 0 }
 
   return (
-    <>
-      <ERPPageHeader title="Metas" />
-      <FadeIn className="p-4">
-        <GoalsPage
-          partnerId={partnerId}
-          initialGoals={isFreePlan ? [] : safeGoals}
-          sellers={isFreePlan ? [] : safeSellers}
-          initialRanking={isFreePlan ? [] : safeRanking}
-          initialSummary={isFreePlan ? { total_sold: 0, total_commissions: 0, total_bonus_paid: 0, active_goals: 0, achieved_goals: 0 } : safeSummary}
-          planGate={planGate}
-        />
-      </FadeIn>
-    </>
+    <GoalsPage
+      partnerId={partnerId}
+      initialGoals={isFreePlan ? [] : safeGoals}
+      sellers={isFreePlan ? [] : safeSellers}
+      initialRanking={isFreePlan ? [] : safeRanking}
+      initialSummary={isFreePlan ? { total_sold: 0, total_commissions: 0, total_bonus_paid: 0, active_goals: 0, achieved_goals: 0 } : safeSummary}
+      planGate={planGate}
+    />
   )
 }

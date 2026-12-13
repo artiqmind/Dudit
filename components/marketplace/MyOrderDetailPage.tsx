@@ -2133,6 +2133,14 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                 Reportar à Dudit
                             </Button>
                         )}
+                        {(canReport || Boolean(activeReturnRequest.reported_to_dudit_at)) && order?.id && (
+                            <Button
+                                variant="link"
+                                onClick={() => window.open(`/api/dossie/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+                            >
+                                Abrir Dossiê Oficial (PDF)
+                            </Button>
+                        )}
                     </div>
                 }
             />

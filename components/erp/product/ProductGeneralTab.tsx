@@ -375,7 +375,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                                 ? `${productData.stock || 0} ${productData.unidade || "UN"} (${Math.max(0, (Number(productData.stock) || 0) - (Number(productData.stock_reserved) || 0))} disp. · ${productData.stock_reserved} reserv.)`
                                                 : `${productData.stock || 0} ${productData.unidade || "UN"}`
                                         }
-                                        className="p-4 cursor-default"
+                                        className="px-4 py-3"
                                         right={
                                             !isExternalErpLocked ? (
                                                 <Button

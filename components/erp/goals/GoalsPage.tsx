@@ -196,25 +196,29 @@ export default function GoalsPage(props: {
             }
 
             setIsLoadingFormOptions(true)
+            const targetId = editId || duplicateId
+            if (!targetId) {
+                setEditingGoal(null)
+            }
             try {
-                const optionsRes = await getGoalFormOptionsAction(props.partnerId)
+                const [optionsRes, goalRes] = await Promise.all([
+                    getGoalFormOptionsAction(props.partnerId),
+                    targetId ? getSalesGoalByIdAction(props.partnerId, targetId) : Promise.resolve(null),
+                ])
+
                 if (optionsRes.success) {
                     setFormAccounts(optionsRes.accounts)
                 } else {
                     toast({ title: "Erro", description: "Não foi possível carregar as contas.", variant: "destructive" })
                 }
 
-                const targetId = editId || duplicateId
-                if (targetId) {
-                    const goalRes = await getSalesGoalByIdAction(props.partnerId, targetId)
+                if (targetId && goalRes) {
                     if (goalRes.success) {
                         setEditingGoal(goalRes.goal)
                     } else {
                         toast({ title: "Erro", description: goalRes.error || "Meta não encontrada.", variant: "destructive" })
                         close()
                     }
-                } else {
-                    setEditingGoal(null)
                 }
             } catch (err) {
                 console.error("Error loading form data:", err)
@@ -505,9 +509,19 @@ export default function GoalsPage(props: {
 
     // Render Form Page instead of the list if formMode URL parameter is active
     if (formMode) {
+        const targetId = editId || duplicateId
+        const waitingForGoal = Boolean(targetId && (isLoadingFormOptions || !editingGoal || editingGoal.id !== targetId))
+        if (waitingForGoal || (isLoadingFormOptions && formAccounts === null)) {
+            return (
+                <div className="flex items-center justify-center min-h-[320px] w-full">
+                    <ThreeDotsLoader />
+                </div>
+            )
+        }
         return (
-            <FadeIn key={`goal-form-${formMode}`} className="w-full h-full">
+            <FadeIn key={`goal-form-${formMode}-${editingGoal?.id || "new"}`} className="w-full h-full">
                 <GoalFormPage
+                    key={`goal-form-inner-${formMode}-${editingGoal?.id || "new"}`}
                     partnerId={props.partnerId}
                     mode={formMode}
                     sellers={props.sellers}
