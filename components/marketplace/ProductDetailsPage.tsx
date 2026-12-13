@@ -84,6 +84,8 @@ interface ProductDetailsPageClientProps {
     orderFlow?: "whatsapp" | "dudit"
     initialPromotions?: any[]
     initialDeliveryConfig?: any
+    initialCanBuy?: { canBuy: boolean; isOwner: boolean; isTeamMember: boolean; reason?: string }
+    initialUserAddresses?: any[]
 }
 
 const PLACEHOLDER = "/images/Placeholder.png"
@@ -206,6 +208,8 @@ export function ProductDetailsPageClient({
     orderFlow = "dudit",
     initialPromotions,
     initialDeliveryConfig,
+    initialCanBuy,
+    initialUserAddresses,
 }: ProductDetailsPageClientProps) {
     const router = useRouter()
     const showPrice = product.show_price_in_store !== false
@@ -257,8 +261,12 @@ export function ProductDetailsPageClient({
     const { isFavorited: isFav, toggleFavorite: toggleFav } = useFavorites()
 
     // Address flow states (checkout-like)
-    const [userAddresses, setUserAddresses] = useState<any[]>([])
-    const [selectedAddressId, setSelectedAddressId] = useState<string>("")
+    const [userAddresses, setUserAddresses] = useState<any[]>(initialUserAddresses || [])
+    const [selectedAddressId, setSelectedAddressId] = useState<string>(() => {
+        const list = initialUserAddresses || []
+        const def = list.find((a: any) => a.is_default)
+        return def?.id || list[0]?.id || ""
+    })
     const selectedAddress = userAddresses.find(a => a.id === selectedAddressId)
     const [showAddressForm, setShowAddressForm] = useState(false)
     const [showAddressModal, setShowAddressModal] = useState(false)
@@ -317,6 +325,7 @@ export function ProductDetailsPageClient({
     const isClosedAndBlocking = partner.acceptOrdersWhenClosed === false && !isStoreOpenNow
 
     const [canBuyState, setCanBuyState] = useState<{ canBuy: boolean; isOwner: boolean; isTeamMember: boolean; reason?: string }>(() => {
+        if (initialCanBuy) return initialCanBuy
         const isOwner = !!(userId && partner?.user_id && userId === partner.user_id)
         return {
             canBuy: !isOwner,
@@ -328,13 +337,14 @@ export function ProductDetailsPageClient({
 
     useEffect(() => {
         if (!userId) return
+        if (initialCanBuy && userId === initialUserId) return
         if (!partner?.partner_id && !partner?.id) return
         const targetPartnerId = partner.partner_id || partner.id
         const targetStoreId = product?.store_id || partner.store_id || partner.id
         checkCanUserBuyFromStoreAction(targetPartnerId, targetStoreId).then(res => {
             setCanBuyState(res)
         })
-    }, [userId, partner?.partner_id, partner?.id, partner?.store_id, product?.store_id])
+    }, [userId, initialUserId, initialCanBuy, partner?.partner_id, partner?.id, partner?.store_id, product?.store_id])
 
     const isProductOwner = !canBuyState.canBuy
     const isTeamMember = canBuyState.isTeamMember
@@ -585,15 +595,22 @@ export function ProductDetailsPageClient({
         fetchGift()
     }, [activeGiftPromo, supabase])
 
-    // Load user addresses if logged in
+    // Load user addresses if logged in (skip initial roundtrip if preloaded via SSR)
     useEffect(() => {
         if (userId) {
+            if (initialUserAddresses !== undefined && userId === initialUserId) {
+                const storedActiveId = typeof window !== "undefined" ? localStorage.getItem(DUDIT_ACTIVE_ADDRESS_STORAGE_KEY) : null
+                if (storedActiveId && initialUserAddresses.some((a: any) => a.id === storedActiveId)) {
+                    setSelectedAddressId(storedActiveId)
+                }
+                return
+            }
             void loadUserAddresses()
         } else {
             setUserAddresses([])
             setSelectedAddressId("")
         }
-    }, [userId])
+    }, [userId, initialUserId, initialUserAddresses])
 
     useAddressSync(useCallback((updatedId?: string) => {
         loadUserAddresses(updatedId)
@@ -2353,7 +2370,7 @@ export function ProductDetailsPageClient({
                             <Link href={getStoreUrl(partner)} prefetch={false} className="block group">
                                 {/* Banner */}
                                 <div className="aspect-[1400/300] w-full relative bg-gray-100 dark:bg-dark-border/50 overflow-hidden select-none">
-                                    <img src={sellerBannerImage} alt={`Banner de ${partner.store_name}`} className="w-full h-full object-cover object-center" />
+                                    <img src={sellerBannerImage} alt={`Banner de ${partner.store_name}`} fetchPriority="high" decoding="async" className="w-full h-full object-cover object-center" />
                                     <div className="absolute inset-0" />
                                 </div>
 

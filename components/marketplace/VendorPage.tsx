@@ -2642,14 +2642,14 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                 </div>
             </div>
 
-            {categoryView && (contextItems.length > 0) && (
+            {categoryView && (
                 <div className="lg:hidden">
                     <ExplorarMobileControls
                         activeFiltersCount={categoryActiveFiltersCount}
                         onOpenFilters={() => setIsCategoryFiltersOpen(true)}
                         onOpenSort={() => setIsCategorySortOpen(true)}
+                        reserveHeaderSpace
                     />
-                    <div className="h-[46px]" />
                 </div>
             )}
 
@@ -2927,7 +2927,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                     </div>
                 </aside>
 
-                <main id="vendor-products" className="flex-1 min-w-0 w-full lg:w-auto px-5 lg:px-0 scroll-mt-[170px]">
+                <main id="vendor-products" className="flex-1 min-w-0 w-full lg:w-auto px-5 lg:px-0 scroll-mt-[104px] lg:scroll-mt-[200px]">
                     {!isShowcaseActive && categoryView && (
                         <div className="mb-4 lg:hidden">
                             <InfoCard title="Vitrine Inativa" message="Esta vitrine está temporariamente inativa e não está aceitando novos pedidos." color="orange" />

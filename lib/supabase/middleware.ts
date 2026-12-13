@@ -542,7 +542,14 @@ export async function middleware(request: NextRequest) {
     !isPrivatePage &&
     request.method === "GET" &&
     !isServerAction &&
-    (pathname.startsWith("/vitrine/") || /^\/[a-z0-9-]+\/[a-z0-9-]+\/(?:p|s|sub|v)\/[^/]+$/i.test(pathname)) &&
+    (
+      pathname.startsWith("/vitrine/") ||
+      /^\/[a-z0-9-]+\/[a-z0-9-]+\/(?:p|s|sub|v)\/[^/]+$/i.test(pathname) ||
+      (
+        /^\/[a-z0-9-]+-[a-z]{2}\/[a-z0-9-]+$/i.test(pathname) &&
+        !request.cookies.getAll().some(c => c.name === "dudit_coords")
+      )
+    ) &&
     !request.headers.has("RSC") &&
     !request.headers.has("Next-Router-Prefetch") &&
     !request.cookies.getAll().some(c => c.name.startsWith("sb-") && c.name.includes("-auth-token"))

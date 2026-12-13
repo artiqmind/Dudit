@@ -5,7 +5,7 @@ import { normalizeBusinessInfo } from "@/lib/business-info"
 import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
 import { VendorPageClient } from "@/components/marketplace/VendorPage"
 import { getCurrentUser } from "@/lib/auth/authorization"
-import { getUserSessionData } from "@/lib/data/user"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getStoreUrl } from "@/lib/utils/url-generator"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
@@ -16,8 +16,25 @@ export async function StorePage({ storeData }: { storeData: any }) {
     const storeId = storeData.id
     const partnerId = storeData.partner_id
 
-    const user = await getCurrentUser()
-    const sessionData = user ? await getUserSessionData(user.id) : null
+    const userSessionPromise = getCurrentUser()
+        .then(async (u) => {
+            if (!u) return { user: null, sessionData: null }
+            const sessionData = await getMarketplaceHomeSessionData(u.id)
+            return { user: u, sessionData }
+        })
+        .catch(() => ({ user: null, sessionData: null }))
+
+    const [userSession, products, services, reviews, stats, activePromotions] = await Promise.all([
+        userSessionPromise,
+        getCachedStoreProducts(storeId, partnerId),
+        getCachedStoreServices(storeId, partnerId),
+        getCachedStoreReviews(storeId),
+        getCachedStoreStats(storeId),
+        listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
+    ])
+
+    const user = userSession.user
+    const sessionData = userSession.sessionData
     const userProfile = sessionData?.profile ? {
         userId: user?.id,
         user_id: user?.id,
@@ -28,14 +45,6 @@ export async function StorePage({ storeData }: { storeData: any }) {
         longitude: sessionData.profile.longitude
     } : null
     const cartCount = sessionData?.cartCount || 0
-
-    const [products, services, reviews, stats, activePromotions] = await Promise.all([
-        getCachedStoreProducts(storeId, partnerId),
-        getCachedStoreServices(storeId, partnerId),
-        getCachedStoreReviews(storeId),
-        getCachedStoreStats(storeId),
-        listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
-    ])
 
     const filteredProducts = (products || []).filter((p: any) => p.store_is_active !== false)
     const filteredServices = (services || []).filter((s: any) => s.store_is_active !== false)

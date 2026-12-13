@@ -14,6 +14,10 @@ export type AddonSlug =
   | "order_bump"
   | "service_return"
   | "customer_birthday"
+  | "national_selling_pack"
+  | "national_shipping"
+
+export type AddonCategory = "vendas" | "retencao" | "fidelizacao" | "logistica"
 
 export interface AddonDefinition {
   slug: AddonSlug
@@ -22,7 +26,9 @@ export interface AddonDefinition {
   fullDescription: string
   price: number // Preço mensal em R$
   imageSrc: string
-  category: "vendas" | "retencao" | "fidelizacao"
+  category: AddonCategory
+  /** Planos não-Escalar elegíveis para assinar este aplicativo. Se omitido, disponível em free e crescer. */
+  eligiblePlans?: Array<"free" | "crescer">
   features: string[]
   metricsLabels: {
     sentLabel: string
@@ -121,6 +127,52 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
       revenueLabel: "Faturamento Gerado com Cupons",
     },
   },
+  national_selling_pack: {
+    slug: "national_selling_pack",
+    name: "Venda Online & Frete Nacional",
+    shortDescription: "Receba online com Mercado Pago e envie pro Brasil todo com SuperFrete sem precisar trocar para um plano de ERP.",
+    fullDescription:
+      "Ideal para quem usa a Dudit como vitrine para vender para todo o Brasil. Libera checkout online com Mercado Pago, cotação e etiquetas da SuperFrete e amplia seus limites do plano Grátis para 30 itens e 50 pedidos/mês.",
+    price: 19.9,
+    imageSrc: "/images/icons/brands/Superfrete.png",
+    category: "logistica",
+    eligiblePlans: ["free"],
+    features: [
+      "Pagamentos online na vitrine com Mercado Pago (Pix, cartão e boleto)",
+      "Frete nacional automático com Correios, JadLog, Loggi e J&T (SuperFrete)",
+      "Emissão de etiquetas com desconto e rastreamento automático",
+      "Bônus de vitrine: até 30 itens no catálogo e 50 pedidos/mês",
+    ],
+    metricsLabels: {
+      sentLabel: "Cotações de Frete",
+      clickedLabel: "Etiquetas Emitidas",
+      conversionLabel: "Pedidos Enviados",
+      revenueLabel: "Faturamento Nacional",
+    },
+  },
+  national_shipping: {
+    slug: "national_shipping",
+    name: "Frete Nacional (SuperFrete)",
+    shortDescription: "Calcule fretes automaticamente no checkout e emita etiquetas com Correios e transportadoras para todo o Brasil.",
+    fullDescription:
+      "Conecte sua conta SuperFrete ao seu plano Crescer para oferecer cálculo automático de frete no checkout e emitir etiquetas com desconto pelos Correios, JadLog, Loggi e J&T. Já incluso gratuitamente no plano Escalar.",
+    price: 9.9,
+    imageSrc: "/images/icons/brands/Superfrete.png",
+    category: "logistica",
+    eligiblePlans: ["crescer"],
+    features: [
+      "Cálculo automático de frete nacional direto no checkout da vitrine",
+      "Emissão de etiquetas com desconto (Correios, JadLog, Loggi e J&T)",
+      "Rastreamento automático de postagem e entrega via webhook",
+      "Incluso gratuitamente no plano Escalar",
+    ],
+    metricsLabels: {
+      sentLabel: "Cotações de Frete",
+      clickedLabel: "Etiquetas Emitidas",
+      conversionLabel: "Pedidos Enviados",
+      revenueLabel: "Faturamento Nacional",
+    },
+  },
 }
 
 export type AddonSubscriptionStatus =
@@ -138,7 +190,8 @@ export interface PartnerAddonStatus {
   fullDescription: string
   price: number
   imageSrc: string
-  category: "vendas" | "retencao" | "fidelizacao"
+  category: AddonCategory
+  eligiblePlans?: Array<"free" | "crescer">
   features: string[]
   metricsLabels: {
     sentLabel: string
@@ -177,7 +230,16 @@ const VALID_ADDON_SLUGS = new Set<string>([
   "order_bump",
   "service_return",
   "customer_birthday",
+  "national_selling_pack",
+  "national_shipping",
 ])
+
+/** Pisos de limite concedidos no plano Grátis pelo pacote "Venda Online & Frete Nacional". */
+export const NATIONAL_SELLING_PACK_LIMIT_FLOORS = {
+  items: 30,
+  monthly_orders: 50,
+  images_per_item: 5,
+} as const
 
 export function isValidAddonSlug(slug: string): slug is AddonSlug {
   return VALID_ADDON_SLUGS.has(slug)
@@ -293,7 +355,7 @@ const PARTNER_ADDON_CACHE_TTL_MS = 60_000
 const PARTNER_ADDON_CACHE_MAX = 1000
 const partnerAddonRecordCache = new Map<string, { data: StoredAddonRecord | null; expiresAt: number }>()
 
-function invalidatePartnerAddonCache(partnerId: string, addonSlug?: AddonSlug): void {
+export function invalidatePartnerAddonCache(partnerId: string, addonSlug?: AddonSlug): void {
   if (addonSlug) {
     partnerAddonRecordCache.delete(`${partnerId}:${addonSlug}`)
     return
@@ -603,15 +665,41 @@ export async function createAddonMpSubscription(
   const addon = ADDON_REGISTRY[addonSlug]
 
   try {
-    // 1. Verificar se já está incluso no plano Escalar
+    // 1. Verificar plano atual (inclusão no Escalar + elegibilidade por plano)
+    let currentPlanSlug = "free"
     try {
       const plan = await getPartnerPlan(partnerId)
-      if (plan?.slug === "escalar") {
+      currentPlanSlug = plan?.slug || "free"
+      if (currentPlanSlug === "escalar") {
         await persistPartnerAddonRecord(partnerId, addonSlug, { is_enabled: true })
         return { success: true, alreadyIncluded: true }
       }
     } catch {
       // ignore
+    }
+
+    if (
+      addon.eligiblePlans &&
+      !addon.eligiblePlans.includes(currentPlanSlug as "free" | "crescer")
+    ) {
+      if (addonSlug === "national_selling_pack" && currentPlanSlug === "crescer") {
+        return {
+          success: false,
+          error:
+            "Seu plano Crescer já inclui Mercado Pago. Assine o aplicativo Frete Nacional (SuperFrete) por R$ 9,90/mês.",
+        }
+      }
+      if (addonSlug === "national_shipping" && currentPlanSlug === "free") {
+        return {
+          success: false,
+          error:
+            "No plano Grátis, assine o pacote Venda Online & Frete Nacional (R$ 19,90/mês) para liberar Mercado Pago e SuperFrete.",
+        }
+      }
+      return {
+        success: false,
+        error: "Este aplicativo não está disponível para o seu plano atual.",
+      }
     }
 
     // 2. Verificar se já tem assinatura ativa (não cancelada) deste add-on
@@ -1372,7 +1460,14 @@ export async function getAllPartnerAddons(
   }
 
   const isEscalar = planSlug === "escalar"
-  const slugs: AddonSlug[] = ["cart_abandonment", "order_bump", "service_return", "customer_birthday"]
+  const slugs: AddonSlug[] = [
+    "national_selling_pack",
+    "national_shipping",
+    "cart_abandonment",
+    "order_bump",
+    "service_return",
+    "customer_birthday",
+  ]
   const now = Date.now()
 
   const recordsBySlug = new Map<AddonSlug, StoredAddonRecord | null>()
@@ -1445,7 +1540,23 @@ export async function getAllPartnerAddons(
   for (const slug of slugs) {
     const def = ADDON_REGISTRY[slug]
     const record = recordsBySlug.get(slug) ?? null
-    const hasAccess = isEscalar || hasPaidAddonAccess(record)
+    const hasPaidAccess = hasPaidAddonAccess(record)
+    const isPending = record?.subscription_status === "pending"
+
+    // Filtrar pacotes específicos por plano para não exibir opções redundantes:
+    // - Grátis vê "Venda Online & Frete Nacional" (R$ 19,90)
+    // - Crescer vê "Frete Nacional (SuperFrete)" (R$ 9,90)
+    // - Escalar vê "Frete Nacional (SuperFrete)" como incluso (e oculta o pack do Grátis, salvo se houver assinatura paga vigente)
+    if (def.eligiblePlans) {
+      const visibleForPlan = isEscalar
+        ? slug === "national_shipping"
+        : def.eligiblePlans.includes(planSlug as "free" | "crescer")
+      if (!visibleForPlan && !hasPaidAccess && !isPending) {
+        continue
+      }
+    }
+
+    const hasAccess = isEscalar || hasPaidAccess
     const isEnabled = hasAccess
       ? record && typeof record.is_enabled === "boolean"
         ? record.is_enabled
@@ -1468,4 +1579,112 @@ export async function getAllPartnerAddons(
   }
 
   return results
+}
+
+/**
+ * Verifica se o parceiro tem acesso pago (ou via plano Escalar) a um add-on específico.
+ */
+export async function hasPartnerAddonAccess(
+  partnerId: string,
+  addonSlug: AddonSlug,
+  knownPlanSlug?: string,
+): Promise<boolean> {
+  let planSlug = knownPlanSlug
+  if (!planSlug) {
+    try {
+      const plan = await getPartnerPlan(partnerId)
+      planSlug = plan?.slug || "free"
+    } catch {
+      planSlug = "free"
+    }
+  }
+  if (planSlug === "escalar") return true
+  const record = await getPartnerAddonRecord(partnerId, addonSlug)
+  return hasPaidAddonAccess(record)
+}
+
+/**
+ * Verifica se o parceiro tem acesso à SuperFrete (frete nacional):
+ * - Plano Escalar (incluso)
+ * - Add-on "national_shipping" (R$ 9,90 no Crescer)
+ * - Add-on "national_selling_pack" (R$ 19,90 no Grátis)
+ */
+export async function hasSuperFreteAccess(
+  partnerId: string,
+  knownPlanSlug?: string,
+): Promise<boolean> {
+  let planSlug = knownPlanSlug
+  if (!planSlug) {
+    try {
+      const plan = await getPartnerPlan(partnerId)
+      planSlug = plan?.slug || "free"
+    } catch {
+      planSlug = "free"
+    }
+  }
+  if (planSlug === "escalar") return true
+
+  const [shippingRec, packRec] = await Promise.all([
+    getPartnerAddonRecord(partnerId, "national_shipping"),
+    getPartnerAddonRecord(partnerId, "national_selling_pack"),
+  ])
+  return hasPaidAddonAccess(shippingRec) || hasPaidAddonAccess(packRec)
+}
+
+/**
+ * Verifica se o parceiro tem acesso ao checkout online Mercado Pago:
+ * - Planos Crescer ou Escalar (incluso)
+ * - Add-on "national_selling_pack" (R$ 19,90 no Grátis)
+ */
+export async function hasMercadoPagoAccess(
+  partnerId: string,
+  knownPlanSlug?: string,
+): Promise<boolean> {
+  let planSlug = knownPlanSlug
+  if (!planSlug) {
+    try {
+      const plan = await getPartnerPlan(partnerId)
+      planSlug = plan?.slug || "free"
+    } catch {
+      planSlug = "free"
+    }
+  }
+  if (planSlug === "crescer" || planSlug === "escalar") return true
+
+  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack")
+  return hasPaidAddonAccess(packRec)
+}
+
+/**
+ * Retorna o piso de limite adicional concedido por add-ons ativos (ex: national_selling_pack no plano Grátis).
+ * Retorna `null` se não houver bônus aplicável para o recurso informado.
+ */
+export async function getAddonLimitFloor(
+  partnerId: string,
+  limitName: string,
+  knownPlanSlug?: string,
+): Promise<number | null> {
+  let floor: number | null = null
+  if (limitName === "items" || limitName === "products" || limitName === "services") {
+    floor = NATIONAL_SELLING_PACK_LIMIT_FLOORS.items
+  } else if (limitName === "monthly_orders" || limitName === "orders_per_month") {
+    floor = NATIONAL_SELLING_PACK_LIMIT_FLOORS.monthly_orders
+  } else if (limitName === "images_per_item") {
+    floor = NATIONAL_SELLING_PACK_LIMIT_FLOORS.images_per_item
+  }
+  if (floor === null) return null
+
+  let planSlug = knownPlanSlug
+  if (!planSlug) {
+    try {
+      const plan = await getPartnerPlan(partnerId)
+      planSlug = plan?.slug || "free"
+    } catch {
+      planSlug = "free"
+    }
+  }
+  if (planSlug !== "free") return null
+
+  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack")
+  return hasPaidAddonAccess(packRec) ? floor : null
 }

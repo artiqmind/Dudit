@@ -7,11 +7,11 @@ import { usePermissions } from "@/lib/permission-context"
 import { CepInput } from "@/components/reusable/Inputs/CepInput"
 import { StateComboBox } from "@/components/reusable/Inputs/StateComboBox"
 import { NumberInputWithCheckbox } from "@/components/reusable/Inputs/NumberInputWithCheckbox"
-import { getDeliveryStatusMeta } from "@/lib/orders/status"
+import { getDeliveryStatusLabelForType } from "@/lib/orders/status"
 import { formatDeliveryDaysRange } from "@/lib/utils/formatters"
 import { formatCurrency } from "@/lib/utils"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
-import { TruckIcon } from "@/lib/icons"
+import { TruckIcon, MotorbikeIcon } from "@/lib/icons"
 
 const formatDateString = (dateStr: string) => {
     if (!dateStr) return "-"
@@ -36,6 +36,7 @@ interface AddressTabProps {
     deliveryTime: string
     deliveryPeopleOptions: Array<{ value: string; label: string }>
     onOpenDeliveryDriverSheet?: () => void
+    onOpenShippingSheet?: () => void
     setDeliveryStatus: (val: string) => void
     setSelectedDeliveryPersonId: (val: string) => void
     setDeliveryDate: (val: string) => void
@@ -78,6 +79,7 @@ export const AddressTab: React.FC<AddressTabProps> = ({
     deliveryTime,
     deliveryPeopleOptions,
     onOpenDeliveryDriverSheet,
+    onOpenShippingSheet,
     setDeliveryStatus,
     setSelectedDeliveryPersonId,
     setDeliveryDate,
@@ -103,7 +105,7 @@ export const AddressTab: React.FC<AddressTabProps> = ({
     adminContext = false,
 }) => {
     const { canRbac } = usePermissions()
-    const selectedStatusMeta = getDeliveryStatusMeta(deliveryStatus)
+    const selectedStatusLabel = getDeliveryStatusLabelForType(deliveryStatus, deliveryMethod)
     const showDispatchFields = deliveryMethod === "pickup"
         || ["sent", "delivered", "delivery_failed", "cancelled"].includes(deliveryStatus)
     const carrier = (deliveryBreakdown || {}) as Record<string, any>
@@ -255,7 +257,7 @@ export const AddressTab: React.FC<AddressTabProps> = ({
                         ) : isPaidOrder ? (
                             <div>
                                 <InfoRow label="Entregador" value={deliveryPeopleOptions.find(opt => opt.value === selectedDeliveryPersonId)?.label || "Entrega própria"} />
-                                <InfoRow label="Status" value={selectedStatusMeta.label} />
+                                <InfoRow label="Status" value={selectedStatusLabel} />
                                 {showDispatchFields && (
                                     <>
                                         <InfoRow label="Data de saída" value={formatDateString(deliveryDate)} />
@@ -265,6 +267,19 @@ export const AddressTab: React.FC<AddressTabProps> = ({
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 gap-4">
+                                {deliveryMethod === "delivery" && deliveryBreakdown && (
+                                    <ListItem
+                                        icon={MotorbikeIcon}
+                                        title="Entrega"
+                                        description={
+                                            deliveryBreakdown.distanceKm != null
+                                                ? `${Number(deliveryBreakdown.distanceKm).toFixed(2)} km de distância`
+                                                : "Entrega a combinar"
+                                        }
+                                        onClick={isDeliveryLocked ? undefined : onOpenShippingSheet}
+                                        className={`px-4 py-3 gap-4 ${isDeliveryLocked ? 'opacity-50 pointer-events-none' : ''}`}
+                                    />
+                                )}
                                 {!deliveryBreakdown && onOpenDeliveryDriverSheet && (
                                     <ListItem
                                         icon={TruckIcon}

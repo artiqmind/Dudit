@@ -1136,7 +1136,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                             {/* Title hidden on mobile, shown on md+ */}
                                             <span className="hidden md:inline truncate">{pageTitle}</span>
                                             {internalMode === "edit" && (
-                                                <Badge variant="orange" icon={<EditIcon />} className="text-sm font-normal h-fit whitespace-nowrap px-2 py-0.5 hidden md:inline-flex">
+                                                <Badge variant="orange" icon={<EditIcon />}>
                                                     Editando
                                                 </Badge>
                                             )}

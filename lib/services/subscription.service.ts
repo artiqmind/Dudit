@@ -146,6 +146,7 @@ export async function expirePastDueSubscription(sub: {
   }
 
   partnerPlanCache.delete(sub.partner_id)
+  partnerPlanInFlight.delete(sub.partner_id)
   partnerBannerCache.delete(sub.partner_id)
 }
 
@@ -168,15 +169,19 @@ const ALL_PLANS_TTL_MS = 600_000       // 10 minutes
 const USAGE_COUNTERS_TTL_MS = 45_000   // 45 seconds (mutations invalidate immediately)
 
 const partnerPlanCache = new Map<string, CacheEntry<Plan>>()
+const partnerPlanInFlight = new Map<string, Promise<Plan>>()
 const partnerBannerCache = new Map<string, CacheEntry<SubscriptionBannerInfo | null>>()
 const usageCountersCache = new Map<string, CacheEntry<UsageCounters | null>>()
+const usageCountersInFlight = new Map<string, Promise<UsageCounters | null>>()
 const allPlansCache: { entry: CacheEntry<Plan[]> | null } = { entry: null }
 
 export function invalidateUsageCountersCache(partnerId?: string): void {
   if (partnerId) {
     usageCountersCache.delete(partnerId)
+    usageCountersInFlight.delete(partnerId)
   } else {
     usageCountersCache.clear()
+    usageCountersInFlight.clear()
   }
 }
 
@@ -210,10 +215,10 @@ export async function getFreePlan(): Promise<Plan> {
       name: "Começar",
       slug: "free",
       price: 0,
-      // Keep aligned with DB migration 20260504 (Começar/Crescer/Escalar "limits_json").
+      // Keep aligned with DB migration 20261213 (Começar/Crescer/Escalar "limits_json").
       limits_json: {
         items: 15,
-        images_per_item: 2,
+        images_per_item: 5,
         monthly_orders: 25,
         monthly_appointments: 30,
         monthly_quotes: 10,
@@ -571,26 +576,38 @@ export const getPartnerPlan = cache(async (partnerId: string): Promise<Plan> => 
   const cached = getCached(partnerPlanCache.get(partnerId))
   if (cached) return cached
 
-  const admin = getAdminClient()
+  const existing = partnerPlanInFlight.get(partnerId)
+  if (existing) return existing
 
-  // SINGLE atomic query: fetch ALL potentially qualifying subscriptions at once.
-  // This eliminates the race condition where a webhook could change status
-  // between two sequential queries.
-  const { data: candidates, error } = await admin
-    .from("subscriptions")
-    .select("*, plan:plans!plan_id(*)")
-    .eq("partner_id", partnerId)
-    .in("status", ["active", "trialing", "past_due"])
-    .order("created_at", { ascending: false })
+  const pending = (async (): Promise<Plan> => {
+    const admin = getAdminClient()
 
-  if (error) {
-    console.error("[SUBSCRIPTION] Error fetching subscriptions for plan resolution:", error.message)
-  }
+    // SINGLE atomic query: fetch ALL potentially qualifying subscriptions at once.
+    // This eliminates the race condition where a webhook could change status
+    // between two sequential queries.
+    const { data: candidates, error } = await admin
+      .from("subscriptions")
+      .select("*, plan:plans!plan_id(*)")
+      .eq("partner_id", partnerId)
+      .in("status", ["active", "trialing", "past_due"])
+      .order("created_at", { ascending: false })
 
-  const plan = await resolvePlanFromCandidates(partnerId, candidates)
+    if (error) {
+      console.error("[SUBSCRIPTION] Error fetching subscriptions for plan resolution:", error.message)
+    }
 
-  partnerPlanCache.set(partnerId, { data: plan, expiresAt: Date.now() + PARTNER_PLAN_TTL_MS })
-  return plan
+    const plan = await resolvePlanFromCandidates(partnerId, candidates)
+
+    partnerPlanCache.set(partnerId, { data: plan, expiresAt: Date.now() + PARTNER_PLAN_TTL_MS })
+    return plan
+  })().finally(() => {
+    if (partnerPlanInFlight.get(partnerId) === pending) {
+      partnerPlanInFlight.delete(partnerId)
+    }
+  })
+
+  partnerPlanInFlight.set(partnerId, pending)
+  return pending
 })
 
 /**
@@ -730,7 +747,18 @@ export async function getPartnerPlansBatch(partnerIds: string[]): Promise<Map<st
  */
 export async function canUseFeature(partnerId: string, featureName: string): Promise<boolean> {
   const plan = await getPartnerPlan(partnerId)
-  return plan.features_json.includes(featureName)
+  if (plan.features_json.includes(featureName)) return true
+
+  if (featureName === "mercado_pago_checkout") {
+    const { hasMercadoPagoAccess } = await import("@/lib/services/addon.service")
+    return hasMercadoPagoAccess(partnerId, plan.slug)
+  }
+  if (featureName === "national_shipping") {
+    const { hasSuperFreteAccess } = await import("@/lib/services/addon.service")
+    return hasSuperFreteAccess(partnerId, plan.slug)
+  }
+
+  return false
 }
 
 /**
@@ -741,20 +769,39 @@ export async function getLimit(partnerId: string, limitName: string): Promise<nu
   const plan = await getPartnerPlan(partnerId)
   const value = plan.limits_json[limitName]
 
+  let baseLimit: number | "unlimited"
+
   if (value === undefined || value === null) {
     if (limitName === "customers") return "unlimited"
     if (limitName === "services" && plan.limits_json["items"] !== undefined) {
       const itemsVal = plan.limits_json["items"]
       if (itemsVal === "unlimited") return "unlimited"
-      return typeof itemsVal === "number" ? itemsVal : parseInt(String(itemsVal), 10) || 0
+      baseLimit = typeof itemsVal === "number" ? itemsVal : parseInt(String(itemsVal), 10) || 0
+    } else {
+      // Unknown limit - default to 0 (deny by default)
+      console.warn(`[SUBSCRIPTION] Unknown limit "${limitName}" for plan "${plan.slug}"`)
+      return 0
     }
-    // Unknown limit - default to 0 (deny by default)
-    console.warn(`[SUBSCRIPTION] Unknown limit "${limitName}" for plan "${plan.slug}"`)
-    return 0
+  } else if (value === "unlimited") {
+    return "unlimited"
+  } else {
+    baseLimit = typeof value === "number" ? value : parseInt(String(value), 10) || 0
   }
 
-  if (value === "unlimited") return "unlimited"
-  return typeof value === "number" ? value : parseInt(String(value), 10) || 0
+  // Apply add-on limit floors (e.g. national_selling_pack on free plan bumps items/monthly_orders/images)
+  if (plan.slug === "free") {
+    try {
+      const { getAddonLimitFloor } = await import("@/lib/services/addon.service")
+      const addonFloor = await getAddonLimitFloor(partnerId, limitName, plan.slug)
+      if (addonFloor !== null && addonFloor > baseLimit) {
+        return addonFloor
+      }
+    } catch {
+      // ignore add-on lookup errors
+    }
+  }
+
+  return baseLimit
 }
 
 /**
@@ -767,7 +814,11 @@ export const getUsageCounters = cache(async (partnerId: string): Promise<UsageCo
     return cachedEntry.data
   }
 
-  const admin = getAdminClient()
+  const existing = usageCountersInFlight.get(partnerId)
+  if (existing) return existing
+
+  const pending = (async (): Promise<UsageCounters | null> => {
+    const admin = getAdminClient()
   const { data, error } = await admin
     .from("usage_counters")
     .select("partner_id, products_count, users_count, images_count, services_count, quotes_month_count, quotes_month_reset, orders_month_count, orders_month_reset, appointments_month_count, appointments_month_reset, service_orders_month_count, service_orders_month_reset, xml_imports_month_count, xml_imports_month_reset")
@@ -837,6 +888,14 @@ export const getUsageCounters = cache(async (partnerId: string): Promise<UsageCo
 
   usageCountersCache.set(partnerId, { data: finalCounters, expiresAt: Date.now() + USAGE_COUNTERS_TTL_MS })
   return finalCounters
+  })().finally(() => {
+    if (usageCountersInFlight.get(partnerId) === pending) {
+      usageCountersInFlight.delete(partnerId)
+    }
+  })
+
+  usageCountersInFlight.set(partnerId, pending)
+  return pending
 })
 
 // ─── Counter name → usage_counters column mapping ───────────────────────────
@@ -945,8 +1004,10 @@ export async function checkLimit(
  */
 export function invalidatePartnerPlanCache(partnerId: string): void {
   partnerPlanCache.delete(partnerId)
+  partnerPlanInFlight.delete(partnerId)
   partnerBannerCache.delete(partnerId)
   usageCountersCache.delete(partnerId)
+  usageCountersInFlight.delete(partnerId)
   import("@/lib/marketplace-capabilities")
     .then((m) => m.invalidateMarketplaceCapabilitiesCache?.(partnerId))
     .catch(() => {})
@@ -958,8 +1019,10 @@ export function invalidatePartnerPlanCache(partnerId: string): void {
  */
 export function invalidateAllPlanCaches(): void {
   partnerPlanCache.clear()
+  partnerPlanInFlight.clear()
   partnerBannerCache.clear()
   usageCountersCache.clear()
+  usageCountersInFlight.clear()
   allPlansCache.entry = null
   freePlanCache = null
   import("@/lib/marketplace-capabilities")

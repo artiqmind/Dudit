@@ -53,12 +53,22 @@ import {
     TruckIcon,
     MoneyIcon,
 } from "@/lib/icons"
-import { getDeliveryStatusMeta, getPaymentStatusMeta } from "@/lib/orders/status"
+import { getDeliveryStatusMeta, getPaymentStatusMeta, PLATFORM_DRIVER_STATUS_OPTIONS, isPlatformDriverStatus } from "@/lib/orders/status"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import DeliveryDriverPickerSheet from "@/components/erp/deliveries/DeliveryDriverPickerSheet"
 
 type DeliveryPerson = { id: string; userId?: string; fullName: string; source?: "legacy" | "platform"; vehicleType?: string }
+
+const DELIVERY_PAGE_STATUS_OPTIONS = [
+    { value: "pending", label: "Não enviado" },
+    { value: "preparing", label: "Em preparação" },
+    { value: "pickup_available", label: "Pronto para entrega" },
+    { value: "sent", label: "Enviado" },
+    { value: "delivered", label: "Entregue" },
+    { value: "delivery_failed", label: "Falha na entrega" },
+    { value: "cancelled", label: "Cancelada" },
+]
 
 type OrderPickerItem = {
     id: string
@@ -175,6 +185,13 @@ export default function CreateDeliveryPage({
     const [orderToRemove, setOrderToRemove] = useState<string | null>(null)
 
     const showDispatchDateTime = ["sent", "delivered", "cancelled", "delivery_failed"].includes(status)
+
+    const isDuditDriverSelected = selectedDeliveryPersonId.startsWith("platform:")
+    const deliveryStatusOptions = useMemo(() => {
+        if (!isDuditDriverSelected) return DELIVERY_PAGE_STATUS_OPTIONS
+        if (PLATFORM_DRIVER_STATUS_OPTIONS.some((option) => option.value === status)) return PLATFORM_DRIVER_STATUS_OPTIONS
+        return [...PLATFORM_DRIVER_STATUS_OPTIONS, { value: status, label: getDeliveryStatusMeta(status).label }]
+    }, [isDuditDriverSelected, status])
 
     const initialOrderIdsKey = useMemo(
         () =>
@@ -464,6 +481,7 @@ export default function CreateDeliveryPage({
         }
 
         setSelectedDeliveryPersonId(targetId)
+        if (targetId.startsWith("platform:") && !isPlatformDriverStatus(status)) setStatus("preparing")
     }
 
     const handleConfirmUnassign = async () => {
@@ -893,14 +911,7 @@ export default function CreateDeliveryPage({
                                                                     label="Status"
                                                                     value={status}
                                                                     setValue={setStatus}
-                                                                    options={[
-                                                                        { value: "pending", label: "Não enviado" },
-                                                                        { value: "preparing", label: "Em preparação" },
-                                                                        { value: "sent", label: "Enviado" },
-                                                                        { value: "delivered", label: "Entregue" },
-                                                                        { value: "delivery_failed", label: "Falha na entrega" },
-                                                                        { value: "cancelled", label: "Cancelada" },
-                                                                    ]}
+                                                                    options={deliveryStatusOptions}
                                                                 />
 
                                                                 {showDispatchDateTime && (
@@ -966,14 +977,7 @@ export default function CreateDeliveryPage({
                                                             label="Status"
                                                             value={status}
                                                             setValue={setStatus}
-                                                            options={[
-                                                                { value: "pending", label: "Não enviado" },
-                                                                { value: "preparing", label: "Em preparação" },
-                                                                { value: "sent", label: "Enviado" },
-                                                                { value: "delivered", label: "Entregue" },
-                                                                { value: "delivery_failed", label: "Falha na entrega" },
-                                                                { value: "cancelled", label: "Cancelada" },
-                                                            ]}
+                                                            options={deliveryStatusOptions}
                                                         />
 
                                                         {showDispatchDateTime && (
@@ -1105,10 +1109,12 @@ export default function CreateDeliveryPage({
                 onDeliveryRequested={() => {
                     setPlatformDriver({ id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
                     setSelectedDeliveryPersonId("platform:dudit_network")
+                    if (!isPlatformDriverStatus(status)) setStatus("preparing")
                 }}
                 onSelect={(driverId: string, driver?: any) => {
                     if (driver) setPlatformDriver(driver)
                     setSelectedDeliveryPersonId(driverId)
+                    if (driverId.startsWith("platform:") && !isPlatformDriverStatus(status)) setStatus("preparing")
                 }}
             />
 

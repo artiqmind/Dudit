@@ -61,7 +61,7 @@ const PricingCards = () => {
             "Controle simples de estoque e clientes",
          ],
          limits: [
-            "Até 15 itens no catálogo",
+            "Até 15 itens no catálogo · 5 imagens/item",
             "Até 25 pedidos/mês · 30 agendamentos/mês",
             "1 usuário"
          ],
@@ -85,7 +85,7 @@ const PricingCards = () => {
             "Financeiro com visão do lucro, trocas e ordens de serviço (OS)",
          ],
          limits: [
-            "Até 100 itens no catálogo",
+            "Até 200 itens no catálogo · 8 imagens/item",
             "Até 150 pedidos/mês · 150 agendamentos/mês",
             "3 usuários"
          ],
@@ -106,6 +106,7 @@ const PricingCards = () => {
             "Controle de expedição e envios",
             "Fluxo de caixa, DRE, metas de equipe e importação de XML",
             "Lembretes via WhatsApp, campanhas e planos recorrentes",
+            "Todos os aplicativos inclusos (Sacola, Order Bump, Recall e Aniversário)",
          ],
          limits: [
             "Itens, pedidos, OS e agendamentos ilimitados",
@@ -215,6 +216,50 @@ const PricingCards = () => {
                   </motion.div>
                ))}
             </div>
+            <div className="mt-10 rounded-3xl border border-brand-border bg-brand-gray/30 dark:bg-dark-border/20 p-6 md:p-8">
+               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+                  <div>
+                     <p className="text-xs font-bold uppercase tracking-wider text-brand-green mb-1">
+                        Aplicativos opcionais (Add-ons)
+                     </p>
+                     <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">
+                        Quer vender pro Brasil todo sem precisar do ERP completo?
+                     </h3>
+                     <p className="text-sm text-brand-inactive-text mt-1">
+                        Adicione recursos avulsos ao seu plano atual. Todos já vêm inclusos gratuitamente no plano Escalar.
+                     </p>
+                  </div>
+               </div>
+               <div className="grid md:grid-cols-3 gap-4">
+                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
+                     <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Venda Online &amp; Frete Nacional</span>
+                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 19,90/mês</span>
+                     </div>
+                     <p className="text-xs text-brand-inactive-text leading-relaxed">
+                        Para quem está no plano Grátis: libera Mercado Pago, frete nacional com SuperFrete e amplia seus limites para 30 itens e 50 pedidos/mês.
+                     </p>
+                  </div>
+                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
+                     <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Frete Nacional (SuperFrete)</span>
+                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 9,90/mês</span>
+                     </div>
+                     <p className="text-xs text-brand-inactive-text leading-relaxed">
+                        Para quem está no plano Crescer (que já inclui Mercado Pago): libera cotação automática e etiquetas com Correios, JadLog, Loggi e J&amp;T.
+                     </p>
+                  </div>
+                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
+                     <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Aceleradores de Vendas</span>
+                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 4,99/mês cada</span>
+                     </div>
+                     <p className="text-xs text-brand-inactive-text leading-relaxed">
+                        Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Cupom de Aniversário. Todos inclusos grátis no Escalar.
+                     </p>
+                  </div>
+               </div>
+            </div>
             <p className="text-xs text-brand-inactive-text text-center mt-8 max-w-2xl mx-auto leading-relaxed">
                0% de comissão da Dudit em todos os planos. Cancele quando quiser sem multas ou contratos.
             </p>
@@ -231,9 +276,9 @@ const ComparisonTable = () => {
             { name: "Vitrine online", g: "check", v: "check", c: "check" },
             { name: "Pedidos via WhatsApp", g: "check", v: "check", c: "check" },
             { name: "Pedidos pelo sistema", g: "x", v: "check", c: "check" },
-            { name: "Checkout online (Mercado Pago)", g: "x", v: "check", c: "check" },
+            { name: "Checkout online (Mercado Pago)", g: "Add-on", v: "check", c: "check" },
             { name: "Caixa para vendas no balcão", g: "Básico", v: "Completo", c: "Completo" },
-            { name: "Pedidos/mês", g: "25", v: "150", c: "Ilimitado" },
+            { name: "Pedidos/mês", g: "25 (50 c/ add-on)", v: "150", c: "Ilimitado" },
          ]
       },
       {
@@ -242,8 +287,8 @@ const ComparisonTable = () => {
             { name: "Cadastro de produtos", g: "check", v: "check", c: "check" },
             { name: "Variações (tamanho, cor, etc.)", g: "x", v: "check", c: "check" },
             { name: "Complementos e adicionais", g: "x", v: "check", c: "check" },
-            { name: "Itens no catálogo", g: "15", v: "100", c: "Ilimitado" },
-            { name: "Imagens por item", g: "2", v: "5", c: "Até 15" },
+            { name: "Itens no catálogo", g: "15 (30 c/ add-on)", v: "200", c: "Ilimitado" },
+            { name: "Imagens por item", g: "5", v: "8", c: "Até 15" },
          ]
       },
       {
@@ -258,7 +303,7 @@ const ComparisonTable = () => {
          title: "Entrega",
          items: [
             { name: "Configuração de entregas locais", g: "x", v: "check", c: "check" },
-            { name: "Frete nacional automático (Correios e transportadoras)", g: "x", v: "x", c: "check" },
+            { name: "Frete nacional automático (Correios e transportadoras)", g: "Add-on", v: "Add-on", c: "check" },
             { name: "Controle de expedição", g: "x", v: "x", c: "check" },
          ]
       },
@@ -280,7 +325,8 @@ const ComparisonTable = () => {
             { name: "Trocas e devoluções", g: "x", v: "check", c: "check" },
             { name: "Fornecedores", g: "x", v: "check", c: "check" },
             { name: "Lembretes via WhatsApp", g: "x", v: "x", c: "check" },
-            { name: "Importação de nota fiscal (XML)", g: "x", v: "x", c: "check" },
+            { name: "Importação de nota fiscal (XML)", g: "x", v: "20/mês", c: "Ilimitado" },
+            { name: "Aplicativos de vendas (Sacola, Order Bump, Recall, Aniversário)", g: "Add-on", v: "Add-on", c: "check" },
          ]
       },
       {

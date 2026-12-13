@@ -14,6 +14,8 @@ import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
 import { getPartnerDeliveryConfigAction } from "@/app/actions/shared/delivery"
+import { getCachedAddresses } from "@/app/actions/shared/addresses"
+import { checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { buildServiceSeo } from "@/lib/seo/catalog-seo"
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
@@ -60,11 +62,14 @@ export default async function ServiceDetailsPage({
 
     const userSessionPromise = getCurrentUser()
         .then(async (u) => {
-            if (!u) return { user: null, sessionData: null }
-            const sessionData = await getMarketplaceHomeSessionData(u.id)
-            return { user: u, sessionData }
+            if (!u) return { user: null, sessionData: null, addresses: undefined as any[] | undefined }
+            const [sessionData, addresses] = await Promise.all([
+                getMarketplaceHomeSessionData(u.id),
+                getCachedAddresses(u.id, "user").catch(() => []),
+            ])
+            return { user: u, sessionData, addresses }
         })
-        .catch(() => ({ user: null, sessionData: null }))
+        .catch(() => ({ user: null, sessionData: null, addresses: undefined as any[] | undefined }))
 
     const service = await getServiceCached(id)
 
@@ -88,7 +93,7 @@ export default async function ServiceDetailsPage({
     // Fetch staff + reviews + capabilities + user session + detail ads + promotions + delivery config in parallel
     const partner = Array.isArray(service.partners) ? service.partners[0] : service.partners
     const resolvedPartnerId = partner?.id || service.partner_id
-    const [userSession, staff, reviews, capabilities, detailAds, initialPromotions, initialDeliveryConfig] = await Promise.all([
+    const [userSession, staff, reviews, capabilities, detailAds, initialPromotions, initialDeliveryConfig, initialCanBuy] = await Promise.all([
         userSessionPromise,
         getServiceStaffMembers(resolvedPartnerId, storeId),
         getServiceReviews(service.id, storeId),
@@ -108,6 +113,9 @@ export default async function ServiceDetailsPage({
         resolvedPartnerId
             ? getPartnerDeliveryConfigAction(resolvedPartnerId, storeId).catch(() => null)
             : Promise.resolve(null),
+        resolvedPartnerId
+            ? checkCanUserBuyFromStoreAction(resolvedPartnerId, storeId).catch(() => undefined)
+            : Promise.resolve(undefined),
     ])
 
     const user = userSession.user
@@ -161,6 +169,8 @@ export default async function ServiceDetailsPage({
                 orderFlow={capabilities?.baseOrderFlow ?? "dudit"}
                 initialPromotions={initialPromotions}
                 initialDeliveryConfig={initialDeliveryConfig}
+                initialCanBuy={user ? initialCanBuy : undefined}
+                initialUserAddresses={userSession.addresses}
             />
 
             <MarketplaceFooter />

@@ -15,6 +15,12 @@ interface ExplorarMobileControlsProps {
     isVisible?: boolean
     /** Classe de posicionamento vertical fixa. Quando omitida, a barra se posiciona logo abaixo do header. */
     topClassName?: string
+    /**
+     * Reserva no fluxo da página o espaço ocupado pelo header fixo + pela barra.
+     * Necessário em páginas cujo conteúdo começa no topo do documento (sem
+     * padding para o header), como a vitrine do vendedor no modo "Ver tudo".
+     */
+    reserveHeaderSpace?: boolean
 }
 
 export function ExplorarMobileControls({
@@ -23,6 +29,7 @@ export function ExplorarMobileControls({
     onOpenSort,
     isVisible: explicitIsVisible,
     topClassName,
+    reserveHeaderSpace,
 }: ExplorarMobileControlsProps) {
     const [scrolled, setScrolled] = useState(true)
     const lastScrollY = useRef(0)
@@ -97,38 +104,48 @@ export function ExplorarMobileControls({
     const isVisible = explicitIsVisible !== undefined ? explicitIsVisible : scrolled
 
     return (
-        <div
-            style={topClassName ? undefined : { top: `${headerHeight}px` }}
-            className={`lg:hidden fixed ${topClassName ?? ""} left-0 right-0 h-[46px] z-40 bg-brand-dark dark:bg-dark-surface border-b border-white/10 flex items-center px-4 gap-2 transition-all duration-200 ${
-                isVisible
-                    ? "opacity-100 translate-y-0 pointer-events-auto"
-                    : "opacity-0 -translate-y-2 pointer-events-none"
-            }`}
-        >
-            {/* Filtros Button */}
-            <Button
-                variant="outline"
-                onClick={onOpenFilters}
-                className="h-9 flex-1 flex items-center justify-center gap-2 relative bg-white/10 border-white/20 text-white hover:bg-white/20 hover:border-white/30 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
+        <>
+            {/* Espaço reservado (no fluxo) para o header fixo + esta barra. */}
+            {reserveHeaderSpace && (
+                <div
+                    aria-hidden
+                    className="lg:hidden"
+                    style={{ height: headerHeight + 46 }}
+                />
+            )}
+            <div
+                style={topClassName ? undefined : { top: `${headerHeight}px` }}
+                className={`lg:hidden fixed ${topClassName ?? ""} left-0 right-0 h-[46px] z-40 bg-brand-dark dark:bg-dark-surface border-b border-white/10 flex items-center px-4 gap-2 transition-all duration-200 ${
+                    isVisible
+                        ? "opacity-100 translate-y-0 pointer-events-auto"
+                        : "opacity-0 -translate-y-2 pointer-events-none"
+                }`}
             >
-                <SlidersHorizontal className="w-4 h-4" />
-                <span className="text-xs font-medium">Filtros</span>
-                {activeFiltersCount > 0 && (
-                    <Badge variant="green" className="absolute top-0 right-0 transform translate-x-1 -translate-y-1 h-5 w-5 flex items-center justify-center p-0 text-[10px]">
-                        {activeFiltersCount}
-                    </Badge>
-                )}
-            </Button>
+                {/* Filtros Button */}
+                <Button
+                    variant="outline"
+                    onClick={onOpenFilters}
+                    className="h-9 flex-1 flex items-center justify-center gap-2 relative bg-white/10 border-white/20 text-white hover:bg-white/20 hover:border-white/30 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
+                >
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span className="text-xs font-medium">Filtros</span>
+                    {activeFiltersCount > 0 && (
+                        <Badge variant="green" className="absolute top-0 right-0 transform translate-x-1 -translate-y-1 h-5 w-5 flex items-center justify-center p-0 text-[10px]">
+                            {activeFiltersCount}
+                        </Badge>
+                    )}
+                </Button>
 
-            {/* Ordenar Button */}
-            <Button
-                variant="outline"
-                onClick={onOpenSort}
-                className="h-9 flex-1 flex items-center justify-center gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:border-white/30 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
-            >
-                <ListOrdered className="w-4 h-4" />
-                <span className="text-xs font-medium">Ordenar</span>
-            </Button>
-        </div>
+                {/* Ordenar Button */}
+                <Button
+                    variant="outline"
+                    onClick={onOpenSort}
+                    className="h-9 flex-1 flex items-center justify-center gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:border-white/30 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
+                >
+                    <ListOrdered className="w-4 h-4" />
+                    <span className="text-xs font-medium">Ordenar</span>
+                </Button>
+            </div>
+        </>
     )
 }

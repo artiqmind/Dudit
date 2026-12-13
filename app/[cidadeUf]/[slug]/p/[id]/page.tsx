@@ -16,6 +16,8 @@ import { resolveMarketplaceCapabilities } from "@/lib/marketplace-capabilities"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
 import { getPartnerDeliveryConfigAction } from "@/app/actions/shared/delivery"
+import { getCachedAddresses } from "@/app/actions/shared/addresses"
+import { checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import { buildProductSeo } from "@/lib/seo/catalog-seo"
 
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
@@ -69,11 +71,14 @@ export default async function ProductDetailsPage({
   // Start user session chain in parallel with product lookup (no sequential waterfall)
   const userSessionPromise = getCurrentUser()
     .then(async (u) => {
-      if (!u) return { user: null, sessionData: null }
-      const sessionData = await getMarketplaceHomeSessionData(u.id)
-      return { user: u, sessionData }
+      if (!u) return { user: null, sessionData: null, addresses: undefined as any[] | undefined }
+      const [sessionData, addresses] = await Promise.all([
+        getMarketplaceHomeSessionData(u.id),
+        getCachedAddresses(u.id, "user").catch(() => []),
+      ])
+      return { user: u, sessionData, addresses }
     })
-    .catch(() => ({ user: null, sessionData: null }))
+    .catch(() => ({ user: null, sessionData: null, addresses: undefined as any[] | undefined }))
 
   const product = await getProductCached(id)
 
@@ -97,8 +102,8 @@ export default async function ProductDetailsPage({
   }
   // ------------------------------------------
 
-  // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads + promotions + delivery config in parallel
-  const [userSession, variants, reviews, soldCount, capabilities, detailAds, initialPromotions, initialDeliveryConfig] = await Promise.all([
+  // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads + promotions + delivery config + canBuy in parallel
+  const [userSession, variants, reviews, soldCount, capabilities, detailAds, initialPromotions, initialDeliveryConfig, initialCanBuy] = await Promise.all([
     userSessionPromise,
     getVariantsCached(product.id),
     getProductReviews(product.id, storeId),
@@ -119,6 +124,9 @@ export default async function ProductDetailsPage({
     product.partner_id
       ? getPartnerDeliveryConfigAction(product.partner_id, storeId).catch(() => null)
       : Promise.resolve(null),
+    product.partner_id
+      ? checkCanUserBuyFromStoreAction(product.partner_id, storeId).catch(() => undefined)
+      : Promise.resolve(undefined),
   ])
 
   const user = userSession.user
@@ -197,6 +205,8 @@ export default async function ProductDetailsPage({
         orderFlow={capabilities?.baseOrderFlow ?? "dudit"}
         initialPromotions={initialPromotions}
         initialDeliveryConfig={initialDeliveryConfig}
+        initialCanBuy={user ? initialCanBuy : undefined}
+        initialUserAddresses={userSession.addresses}
       />
 
       <MarketplaceFooter />

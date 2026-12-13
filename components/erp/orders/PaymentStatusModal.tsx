@@ -23,6 +23,7 @@ import {
   MoneyIcon,
   PrinterIcon,
   CopyIcon,
+  CreditCardIcon,
 } from "@/lib/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/components/ui/use-toast";
@@ -805,6 +806,14 @@ export default function PaymentStatusModal({
   const lockedMethod = isCustomerChosenMarketplaceMethod && !isChangingMethod
     ? customerChosenRemainingMethod
     : driverLockedMethod;
+
+  // Detect if the locked method is a credit/debit card (no "valor a receber" input needed)
+  const isCardMethod = useMemo(() => {
+    if (!lockedMethod) return false;
+    const norm = String(lockedMethod).toLowerCase().trim();
+    return norm.includes("crédito") || norm.includes("credito") || norm.includes("credit") ||
+           norm.includes("débito") || norm.includes("debito") || norm.includes("debit");
+  }, [lockedMethod]);
 
   const pendingNewAmount = useMemo(
     () =>
@@ -2009,7 +2018,8 @@ export default function PaymentStatusModal({
                   {!isFullyPaid &&
                     totalRemaining > 0.009 &&
                     manualBalanceAllowed &&
-                    (!(isMpOrder && !depositSummary?.usesDeposit) || isChangingMethod) ? (
+                    (!(isMpOrder && !depositSummary?.usesDeposit) || isChangingMethod) &&
+                    !(isDriver && isCardMethod) ? (
                     <BalancePaymentCollector
                       partnerId={partnerId}
                       storeId={targetOrder?.store_id}
@@ -2031,6 +2041,51 @@ export default function PaymentStatusModal({
                       storePixKeyType={driverStorePixKeyType}
                       hideMethodSelection={hideMethodSelection}
                     />
+                  ) : isDriver && isCardMethod && !isFullyPaid && totalRemaining > 0.009 && manualBalanceAllowed ? (
+                    // Credit/Debit card confirmation for driver (no amount input needed)
+                    <div className="flex flex-col gap-4 rounded-xl border border-brand-border dark:border-dark-border p-5 bg-white dark:bg-dark-surface">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/30 flex items-center justify-center shrink-0 border border-purple-100 dark:border-purple-900/30">
+                          <CreditCardIcon size={24} className="text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading flex items-center gap-1.5">
+                            {lockedMethod || "Cartão"}
+                            <Badge variant="orange" className="text-[10px] scale-90">Na Maquininha</Badge>
+                          </h4>
+                          <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                            Cobrança no ato da entrega
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-5 rounded-xl bg-brand-gray dark:bg-dark-border/50 text-center my-1">
+                        <span className="text-xs text-brand-inactive-text dark:text-dark-body block mb-1">Valor a cobrar na maquininha</span>
+                        <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block">
+                          {formatCurrency(totalRemaining)}
+                        </span>
+                      </div>
+
+                      <InfoCard
+                        color="blue"
+                        message="Aproxime ou insira o cartão do cliente na maquininha. Após a aprovação, confirme abaixo."
+                      />
+
+                      {canConfirm ? (
+                        <Button
+                          variant="default"
+                          className="w-full h-11 font-bold"
+                          onClick={() => handleSaveReceipt()}
+                        >
+                          Confirmar Recebimento no {lockedMethod?.includes("Débito") || lockedMethod?.includes("debito") ? "Débito" : "Crédito"}
+                        </Button>
+                      ) : (
+                        <InfoCard
+                          color="blue"
+                          message="O recebimento do pagamento poderá ser confirmado após a entrega do pedido."
+                        />
+                      )}
+                    </div>
                   ) : isFullyPaid ? (
                     <div className="my-auto py-10">
                       <IconPlaceholder

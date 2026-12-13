@@ -43,6 +43,8 @@ interface PlanDetailsPageClientProps {
     sponsoredAd?: SponsoredAd | null
     /** Fluxo configurado pelo vendedor (whatsapp ou dudit). */
     orderFlow?: "whatsapp" | "dudit"
+    initialCanBuy?: { canBuy: boolean; isOwner: boolean; isTeamMember: boolean; reason?: string }
+    initialUserAddresses?: any[]
 }
 
 const PLACEHOLDER = "/images/Placeholder.png"
@@ -61,6 +63,8 @@ export function PlanDetailsPageClient({
     hideHeaderAndFooter = false,
     sponsoredAd = null,
     orderFlow = "dudit",
+    initialCanBuy,
+    initialUserAddresses,
 }: PlanDetailsPageClientProps) {
     const router = useRouter()
     const { user, supabase } = useSupabase()
@@ -113,8 +117,12 @@ export function PlanDetailsPageClient({
     const transformOrigin = useTransform([zoomOriginX, zoomOriginY], ([x, y]) => `${x}% ${y}%`)
 
     // Address states
-    const [userAddresses, setUserAddresses] = useState<any[]>([])
-    const [selectedAddressId, setSelectedAddressId] = useState<string>("")
+    const [userAddresses, setUserAddresses] = useState<any[]>(initialUserAddresses || [])
+    const [selectedAddressId, setSelectedAddressId] = useState<string>(() => {
+        const list = initialUserAddresses || []
+        const def = list.find((a: any) => a.is_default)
+        return def?.id || list[0]?.id || ""
+    })
     const selectedAddress = userAddresses.find(a => a.id === selectedAddressId)
     const [showAddressForm, setShowAddressForm] = useState(false)
     const [loadingAddresses, setLoadingAddresses] = useState(false)
@@ -185,6 +193,7 @@ export function PlanDetailsPageClient({
     }, [planImages])
 
     const [canBuyState, setCanBuyState] = useState<{ canBuy: boolean; isOwner: boolean; isTeamMember: boolean; reason?: string }>(() => {
+        if (initialCanBuy) return initialCanBuy
         const isOwner = !!(userId && partner?.user_id && userId === partner.user_id)
         return {
             canBuy: !isOwner,
@@ -196,13 +205,14 @@ export function PlanDetailsPageClient({
 
     useEffect(() => {
         if (!userId) return
+        if (initialCanBuy && userId === initialUserId) return
         if (!partner?.partner_id && !partner?.id && !plan?.partner_id) return
         const targetPartnerId = plan?.partner_id || partner.partner_id || partner.id
         const targetStoreId = plan?.store_id || partner.store_id || partner.id
         checkCanUserBuyFromStoreAction(targetPartnerId, targetStoreId).then(res => {
             setCanBuyState(res)
         })
-    }, [userId, partner?.partner_id, partner?.id, partner?.store_id, plan?.partner_id, plan?.store_id])
+    }, [userId, initialUserId, initialCanBuy, partner?.partner_id, partner?.id, partner?.store_id, plan?.partner_id, plan?.store_id])
 
     const isPlanOwner = !canBuyState.canBuy
     const isTeamMember = canBuyState.isTeamMember
@@ -234,12 +244,13 @@ export function PlanDetailsPageClient({
 
     useEffect(() => {
         if (userId) {
+            if (initialUserAddresses !== undefined && userId === initialUserId) return
             loadUserAddresses()
         } else {
             setUserAddresses([])
             setSelectedAddressId("")
         }
-    }, [userId])
+    }, [userId, initialUserId, initialUserAddresses])
 
     const loadUserAddresses = async () => {
         if (!userId) return

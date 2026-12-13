@@ -31,7 +31,7 @@ import {
   SUPERFRETE_LABEL_STATUS_TO_DELIVERY_STATUS,
   buildCarrierTrackingUrl,
 } from "@/lib/services/shipping/superfrete"
-import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { clearCarrierQuoteCache } from "@/lib/services/shipping/carrier-checkout"
 import { cancelCarrierLabelForOrder } from "@/lib/services/shipping/superfrete-label-cancel"
@@ -95,7 +95,7 @@ export async function getSuperFreteStatusAction(): Promise<{
 
     const plan = await getPartnerPlan(ctx.partnerId)
     const planSlug = plan?.slug || "free"
-    const planAllowed = hasMinimumPlan(planSlug, "escalar")
+    const planAllowed = await hasSuperFreteAccess(ctx.partnerId, planSlug)
 
     const connected = integration?.status === "connected" && Boolean(integration?.access_token_encrypted)
 
@@ -162,8 +162,11 @@ export async function connectSuperFreteAction(payload: {
 
   const plan = await getPartnerPlan(ctx.partnerId)
   const planSlug = plan?.slug || "free"
-  if (!hasMinimumPlan(planSlug, "escalar")) {
-    return { success: false, error: "Recursos de entrega nacional exigem o plano Escalar." }
+  if (!(await hasSuperFreteAccess(ctx.partnerId, planSlug))) {
+    return {
+      success: false,
+      error: "Recursos de entrega nacional exigem o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete).",
+    }
   }
 
   const token = payload.token.trim()
@@ -1670,8 +1673,11 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
     getPartnerPlan(ctx.partnerId),
     loadShippingOrderContext(payload.orderId, ctx.partnerId),
   ])
-  if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
-    return { success: false, error: "Entrega nacional exige o plano Escalar." }
+  if (!(await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free"))) {
+    return {
+      success: false,
+      error: "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete).",
+    }
   }
 
   try {
@@ -1756,8 +1762,11 @@ export async function createOrderShippingLabelAction(payload: {
   await requirePartnerAccessWithPermission(ctx.partnerId, "orders", "edit", user)
 
   const plan = await getPartnerPlan(ctx.partnerId)
-  if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
-    return { success: false, error: "Entrega nacional exige o plano Escalar." }
+  if (!(await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free"))) {
+    return {
+      success: false,
+      error: "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete).",
+    }
   }
 
   try {
@@ -2184,10 +2193,12 @@ export async function getOrderCarrierLabelStateAction(payload: { orderId: string
         .maybeSingle(),
     ])
 
+    const planAllowed = await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free")
+
     return {
       success: true,
       connected: integration?.status === "connected" && Boolean(integration?.access_token_encrypted),
-      planAllowed: hasMinimumPlan(plan?.slug || "free", "escalar"),
+      planAllowed,
       shipment: mapShipmentSummary(shipmentRes.data),
     }
   } catch (err: any) {
@@ -2251,7 +2262,7 @@ export async function getOrderShippingGateAction(): Promise<{
 
   try {
     const plan = await getPartnerPlan(ctx.partnerId)
-    const planAllowed = hasMinimumPlan(plan?.slug || "free", "escalar")
+    const planAllowed = await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free")
 
     const supabase = getAdminClient()
     const integration = await getSuperFreteIntegration(supabase, ctx.partnerId)
@@ -2446,9 +2457,9 @@ export async function getReturnShippingStateAction(payload: {
         getPartnerPlan(ctx.partnerId),
         getSuperFreteIntegration(supabase, ctx.partnerId),
       ])
-      if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
+      if (!(await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free"))) {
         canGenerate = false
-        reason = "Entrega nacional exige o plano Escalar."
+        reason = "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete)."
       } else if (!integration || integration.status !== "connected" || !integration.access_token_encrypted) {
         canGenerate = false
         reason = "SuperFrete não conectado."
@@ -2604,8 +2615,11 @@ export async function getReturnShippingQuotesAction(payload: {
       getPartnerPlan(ctx.partnerId),
       loadReturnShippingRequest(payload.returnRequestId, ctx.partnerId),
     ])
-    if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
-      return { success: false, error: "Entrega nacional exige o plano Escalar." }
+    if (!(await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free"))) {
+      return {
+        success: false,
+        error: "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete).",
+      }
     }
     if ("error" in loaded && loaded.error) return { success: false, error: loaded.error }
     const { returnRequest } = loaded as { returnRequest: { id: string; order_id: string } }
@@ -2670,8 +2684,11 @@ export async function createReturnShippingLabelAction(payload: {
       getPartnerPlan(ctx.partnerId),
       loadReturnShippingRequest(payload.returnRequestId, ctx.partnerId),
     ])
-    if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
-      return { success: false, error: "Entrega nacional exige o plano Escalar." }
+    if (!(await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free"))) {
+      return {
+        success: false,
+        error: "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete).",
+      }
     }
     if ("error" in loaded && loaded.error) return { success: false, error: loaded.error }
     const { returnRequest } = loaded as { returnRequest: { id: string; order_id: string } }

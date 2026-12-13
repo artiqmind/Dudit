@@ -142,7 +142,7 @@ const DELIVERY_LABELS: Record<string, string> = {
   preparing: "Em preparação",
   sent: "Enviado",
   delivered: "Entregue",
-  pickup_available: "Pronto para retirada",
+  pickup_available: "Pronto para entrega",
   delivery_failed: "Falha na entrega",
   cancelled: "Cancelada",
 }
@@ -167,6 +167,7 @@ export function getDeliveryStatusLabelForType(status?: string | null, deliveryTy
 export const DELIVERY_STATUS_OPTIONS = [
   { value: "not_sent", label: "Não enviado" },
   { value: "preparing", label: "Em preparação" },
+  { value: "pickup_available", label: "Pronto para entrega" },
   { value: "sent", label: "Enviado" },
   { value: "delivered", label: "Entregue" },
   { value: "delivery_failed", label: "Falha na entrega" },
@@ -190,6 +191,21 @@ export const MIXED_STATUS_OPTIONS = [
   { value: "delivery_failed", label: "Falha na entrega/Não retirado" },
   { value: "cancelled", label: "Cancelada" },
 ]
+
+/**
+ * Com um entregador Dudit (plataforma) atribuído, o acompanhamento da entrega
+ * acontece no módulo de entregas. No ERP o pedido só pode ficar em preparação
+ * ou enviado.
+ */
+export const PLATFORM_DRIVER_STATUS_OPTIONS = [
+  { value: "preparing", label: "Em preparação" },
+  { value: "sent", label: "Enviado" },
+]
+
+export function isPlatformDriverStatus(status?: string | null): boolean {
+  const key = String(status || "").toLowerCase().trim()
+  return PLATFORM_DRIVER_STATUS_OPTIONS.some((option) => option.value === key)
+}
 
 /**
  * Canonical delivery status used for filtering/grouping.
@@ -288,6 +304,7 @@ export function getOrderStageInfo(order: OrderStageInput): OrderStageInfo | null
   }
 
   if (isDelivered) return { label: "Pedido entregue", tone: "green" }
+  if (status === "pickup_available") return { label: "Pronto para entrega", tone: "blue" }
   if (isSent) return { label: "Enviado", tone: "blue" }
   if (isPreparing) return { label: "Em andamento", tone: "orange" }
   return { label: "Pago", tone: "green" }

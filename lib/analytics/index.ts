@@ -49,6 +49,9 @@ export type ErpEvent =
     | "plan_upgrade_started"
     | "plan_upgrade_completed"
     | "subscription_cancelled"
+    | "dino_tip_shown"
+    | "dino_tip_cta_clicked"
+    | "dino_tip_dismissed"
 
 /**
  * Account lifecycle events.

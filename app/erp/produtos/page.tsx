@@ -1,10 +1,13 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import ProductsPage from "@/components/erp/product/ProductsPage"
+import { DinoNationalTipWidget } from "@/components/erp/DinoNationalTipWidget"
 import { getERPProductsPageAction } from "@/app/actions/erp/products"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { traceRequestPhase } from "@/lib/observability/request-trace"
+import { getPartnerPlan } from "@/lib/services/subscription.service"
+import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 
 export const dynamic = "force-dynamic"
 
@@ -21,7 +24,15 @@ export default async function ProductsPageServer() {
     const activeStoreId = context.activeStoreId || null
 
     const dataStartedAt = performance.now()
-    const page = await getERPProductsPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined, filters: { includeArchived: true } })
+    const [page, plan] = await Promise.all([
+        getERPProductsPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined, filters: { includeArchived: true } }),
+        getPartnerPlan(partnerId).catch(() => null),
+    ])
+    const planSlug = plan?.slug || "free"
+    const superFreteAccess =
+        planSlug === "escalar"
+            ? true
+            : await hasSuperFreteAccess(partnerId, planSlug).catch(() => false)
     await traceRequestPhase("erp.products.page_data", dataStartedAt, {
         success: page.success,
         resultCount: page.success ? page.items.length : 0,
@@ -50,6 +61,12 @@ export default async function ProductsPageServer() {
                     suppliers={[]}
                 />
             </FadeIn>
+            {!superFreteAccess && (planSlug === "free" || planSlug === "crescer") && (
+                <DinoNationalTipWidget
+                    planSlug={planSlug}
+                    hasSuperFreteAccess={superFreteAccess}
+                />
+            )}
         </>
     )
 }

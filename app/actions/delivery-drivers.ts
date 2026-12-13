@@ -466,7 +466,65 @@ export async function listAvailableDeliveryOffersAction(params?: { limit?: numbe
     }
   })
 
+  // A RPC de ofertas não devolve as medidas dos produtos. O entregador precisa
+  // vê-las antes do aceite (cabe no veículo?), então hidratamos width/height/length
+  // de product_logistics em todos os itens das ofertas.
+  await hydrateOfferItemDimensions(items)
+
   return { success: true as const, items }
+}
+
+async function hydrateOfferItemDimensions(offers: any[]) {
+  const orderIds = new Set<string>()
+  for (const offer of offers) {
+    const orders = Array.isArray(offer.orders) && offer.orders.length > 0 ? offer.orders : [offer]
+    for (const order of orders) {
+      const orderId = order?.order_id || offer?.order_id
+      if (orderId) orderIds.add(String(orderId))
+    }
+  }
+  if (orderIds.size === 0) return
+
+  try {
+    const { getAdminClient } = await import("@/lib/supabase/admin")
+    const admin = getAdminClient()
+    const { data: rows, error } = await admin
+      .from("order_items")
+      .select("id, order_id, products(product_logistics(width, height, length))")
+      .in("order_id", Array.from(orderIds))
+
+    if (error || !rows?.length) return
+
+    const dimensionsByItemId = new Map<string, { width: number; height: number; length: number }>()
+    for (const row of rows as any[]) {
+      const rawLogistics = row?.products?.product_logistics
+      const logistics = Array.isArray(rawLogistics) ? rawLogistics[0] : rawLogistics
+      if (!logistics) continue
+      dimensionsByItemId.set(String(row.id), {
+        width: Number(logistics.width || 0),
+        height: Number(logistics.height || 0),
+        length: Number(logistics.length || 0),
+      })
+    }
+    if (dimensionsByItemId.size === 0) return
+
+    const withDimensions = (item: any) => {
+      const dims = dimensionsByItemId.get(String(item?.id))
+      if (!dims) return item
+      return { ...item, ...dims, product_logistics: dims }
+    }
+
+    for (const offer of offers) {
+      if (Array.isArray(offer.items)) offer.items = offer.items.map(withDimensions)
+      if (Array.isArray(offer.orders)) {
+        offer.orders = offer.orders.map((order: any) =>
+          Array.isArray(order.items) ? { ...order, items: order.items.map(withDimensions) } : order,
+        )
+      }
+    }
+  } catch (err) {
+    console.warn("[listAvailableDeliveryOffersAction] Não foi possível carregar medidas dos itens:", err)
+  }
 }
 
 import { revalidateOrderHistory } from "@/lib/utils/revalidation"

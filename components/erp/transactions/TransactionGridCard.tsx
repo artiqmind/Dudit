@@ -69,9 +69,7 @@ const TransactionGridCard = React.memo(
                                     </Tooltip>
                                 )}
                                 {!transaction.isInstallmentGroup && transaction.installmentNumber && transaction.installmentTotalCount && (
-                                    <Tooltip text={`Parcela: ${transaction.installmentNumber}/${transaction.installmentTotalCount}`}>
-                                        <Badge variant="gray" icon={<InstallmentIcon />} className="whitespace-nowrap scale-90 shrink-0" />
-                                    </Tooltip>
+                                    <Badge variant="gray" icon={<InstallmentIcon />} className="whitespace-nowrap scale-90 shrink-0">{`${transaction.installmentNumber}/${transaction.installmentTotalCount}`}</Badge>
                                 )}
                                 {isRecurring && (
                                     <Tooltip text="Faturamento: Recorrente">

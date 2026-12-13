@@ -23,6 +23,7 @@ export function useInfiniteScrollObserver(
   options: UseInfiniteScrollObserverOptions,
 ) {
   const inFlightRef = useRef(false)
+  const lastFetchEndedAtRef = useRef(0)
   const fetchNextPageRef = useRef(options.fetchNextPage)
   fetchNextPageRef.current = options.fetchNextPage
 
@@ -43,16 +44,20 @@ export function useInfiniteScrollObserver(
     // Reset local gate when outer fetching state is idle.
     if (!isFetchingNextPage) inFlightRef.current = false
 
+    const MIN_COOLDOWN_MS = 350
+
     const observer = new IntersectionObserver(
       (entries) => {
         const first = entries[0]
         if (!first?.isIntersecting) return
         if (inFlightRef.current) return
         if (isFetchingNextPage) return
+        if (Date.now() - lastFetchEndedAtRef.current < MIN_COOLDOWN_MS) return
 
         inFlightRef.current = true
         void Promise.resolve(fetchNextPageRef.current()).finally(() => {
           inFlightRef.current = false
+          lastFetchEndedAtRef.current = Date.now()
         })
       },
       { rootMargin, threshold },

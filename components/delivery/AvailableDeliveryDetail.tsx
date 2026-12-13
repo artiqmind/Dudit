@@ -294,46 +294,35 @@ export default function AvailableDeliveryDetail({
     return (
         <FadeIn className="h-full">
             <div className="relative flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full w-full">
-                    <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0 lg:w-1/2 lg:flex-none">
-
-                        {/* Sticky Header */}
-                        <div className="sticky top-0 z-30 w-full bg-white dark:bg-dark-surface border-b border-brand-border dark:border-dark-border transition-all duration-500 ease-in-out">
-                            <div className="relative px-4 md:px-6 md:pt-4">
-
-                                {/* Back button - desktop only */}
-                                <div className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}>
-                                    <Button variant="filled" onClick={handleBackClick} className="w-10 h-10 p-0 flex items-center justify-center">
-                                        <ChevronLeftIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
-                                    </Button>
-                                </div>
-
-                                {/* Title row */}
-                                <div className="hidden md:flex items-start justify-between md:py-0 md:mb-0">
-                                    <div className="flex flex-col gap-1 overflow-hidden min-w-0">
-                                        <h1 className={`font-bold text-brand-dark dark:text-dark-heading transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-2xl"}`}>
-                                            <span className="hidden md:inline truncate">{pageTitle}</span>
-                                            <Badge variant="orange" className="shrink-0" icon={null}>Disponível</Badge>
-                                            {ordersList.length > 1 && (
-                                                <Badge variant="purple" className="shrink-0" icon={null}>{ordersList.length} paradas</Badge>
-                                            )}
-                                        </h1>
-                                        <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                            <span>Loja: <strong className="text-brand-dark dark:text-dark-heading">{offer.store_name || offer.partner_name || "Estabelecimento"}</strong></span>
-                                            {tierSecondsLeft !== null && tierSecondsLeft > 0 ? (
-                                                <>
-                                                    <span>• fecha em ${tierSecondsLeft}s</span>
-                                                </>
-                                            ) : elapsedMinutes !== null ? (
-                                                <>
-                                                    <span>• {elapsedMinutes === 0 ? "Solicitada agora" : `Aguardando há ${elapsedMinutes} min`}</span>
-                                                </>
-                                            ) : null}
+                {/* DESKTOP (lg:): 50/50 Split View with CSS Grid - MAP FIXED ON RIGHT */}
+                <div className="hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] h-full w-full overflow-hidden">
+                    {/* LEFT SIDE - HEADER & CONTENT */}
+                    <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2 flex flex-col flex-1 min-h-0 shrink-0 h-full border-r border-brand-border dark:border-dark-border bg-white dark:bg-dark-background relative">
+                        {/* Sticky Header confined to Left Half */}
+                        <div className={`sticky top-0 z-30 w-full bg-white dark:bg-dark-surface border-b border-brand-border dark:border-dark-border transition-all duration-500 ease-in-out ${isScrolled ? "py-2.5 shadow-sm" : "py-4"}`}>
+                            <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4">
+                                <div className="flex items-center justify-between gap-3 py-2 md:py-0">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <Button variant="filled" onClick={handleBackClick} className="h-10 w-10 shrink-0 rounded-full p-0 flex items-center justify-center">
+                                            <ChevronLeftIcon className="h-5 w-5 text-brand-inactive-text dark:text-dark-body" />
+                                        </Button>
+                                        <div className="min-w-0">
+                                            <h1 className="truncate text-xl font-bold text-brand-dark dark:text-dark-heading md:text-2xl">{pageTitle}</h1>
+                                            <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body md:text-sm">
+                                                <span>Loja: <strong className="text-brand-dark dark:text-dark-heading">{offer.store_name || offer.partner_name || "Estabelecimento"}</strong></span>
+                                                {tierSecondsLeft !== null && tierSecondsLeft > 0 ? (
+                                                    <>
+                                                        <span> • fecha em ${tierSecondsLeft}s</span>
+                                                    </>
+                                                ) : elapsedMinutes !== null ? (
+                                                    <>
+                                                        <span> • {elapsedMinutes === 0 ? "Solicitada agora" : `Aguardando há ${elapsedMinutes} min`}</span>
+                                                    </>
+                                                ) : null}
+                                            </p>
                                         </div>
                                     </div>
-
-                                    {/* Desktop action buttons */}
-                                    <div className="hidden md:flex items-center gap-3 shrink-0 ml-3">
+                                    <div className="flex shrink-0 items-center gap-2">
                                         <Button
                                             variant="destructive"
                                             onClick={handleDecline}
@@ -351,7 +340,6 @@ export default function AvailableDeliveryDetail({
                                         </Button>
                                     </div>
                                 </div>
-
                                 <div className="pt-2 md:pt-4">
                                     <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="resumo" className="px-0 pb-3 text-sm">
@@ -360,22 +348,23 @@ export default function AvailableDeliveryDetail({
                                         <TabsTrigger value="itens" className="px-0 pb-3 text-sm">
                                             Itens do Pedido ({allItems.length})
                                         </TabsTrigger>
-                                        <TabsTrigger value="mapa" className="px-0 pb-3 text-sm lg:hidden">
-                                            Mapa da Rota
+                                        <TabsTrigger value="historico" className="px-0 pb-3 text-sm">
+                                            Histórico
                                         </TabsTrigger>
                                     </TabsList>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Content Body */}
-                        <div className="w-full p-4 md:p-6 pb-28 md:pb-8">
-                            <AnimatePresence mode="wait">
-                                {activeTab === "resumo" && (
-                                    <FadeIn key="resumo" className="block">
-                                        <div className="grid grid-cols-1 gap-y-8 md:gap-y-0 relative">
-                                            {/* LEFT MAIN COLUMN */}
-                                            <div className="col-span-12 space-y-6">
+                        {/* Scrollable details */}
+                        <div className="flex-1 overflow-y-auto custom-scrollbar relative" ref={scrollContainerRef} onScroll={handleScroll}>
+                            <div className="pt-4 pb-12 px-6 space-y-8">
+                                <AnimatePresence mode="wait">
+                                    {activeTab === "resumo" && (
+                                        <FadeIn key="resumo" className="block">
+                                            <div className="grid grid-cols-1 gap-y-8 relative">
+                                                {/* LEFT MAIN COLUMN */}
+                                                <div className="col-span-12 space-y-6">
                                                 {offer.vehicle_compatible === false && (
                                                     <InfoCard
                                                         title="Pedido acima do limite recomendado para o seu veículo"
@@ -689,15 +678,411 @@ export default function AvailableDeliveryDetail({
                             </AnimatePresence>
                         </div>
                     </div>
-                    <aside className="absolute inset-y-0 right-0 hidden w-1/2 flex-col overflow-hidden border-l border-brand-border bg-brand-gray dark:border-dark-border dark:bg-dark-border/20 lg:flex">
-                        <div className="flex h-full min-h-0 flex-col p-6">
+
+                    {/* RIGHT SIDE - ROUTE MAP (Full height, fixed) */}
+                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-gray dark:bg-dark-border/20 overflow-hidden flex flex-col h-full min-h-0">
+                        <div className="p-6 flex flex-col h-full min-h-0">
                             <h3 className="mb-4 shrink-0 text-sm font-bold text-brand-dark dark:text-dark-heading">Mapa da Rota</h3>
-                            <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface">
+                            <div className="flex-1 min-h-0 w-full rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface overflow-hidden">
                                 <AvailableDeliveriesMap offers={[offer]} bare />
                             </div>
                         </div>
-                    </aside>
-                </Tabs>
+                    </div>
+                </div>
+
+                {/* MOBILE / TABLET (< lg): Single-column Tabbed View with Map Tab */}
+                <div className="lg:hidden flex flex-col h-full w-full overflow-hidden">
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full w-full">
+                        <div className="shrink-0 z-30 w-full bg-white dark:bg-dark-surface border-b border-brand-border dark:border-dark-border">
+                            <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4">
+                                <div className="flex items-center justify-between gap-3 py-2 md:py-0">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <Button variant="filled" onClick={handleBackClick} className="h-10 w-10 shrink-0 rounded-full p-0 flex items-center justify-center">
+                                            <ChevronLeftIcon className="h-5 w-5 text-brand-inactive-text dark:text-dark-body" />
+                                        </Button>
+                                        <div className="min-w-0">
+                                            <h1 className="truncate text-xl font-bold text-brand-dark dark:text-dark-heading md:text-2xl">{pageTitle}</h1>
+                                            <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body md:text-sm">
+                                                <span>Loja: <strong className="text-brand-dark dark:text-dark-heading">{offer.store_name || offer.partner_name || "Estabelecimento"}</strong></span>
+                                                {tierSecondsLeft !== null && tierSecondsLeft > 0 ? (
+                                                    <>
+                                                        <span> • fecha em ${tierSecondsLeft}s</span>
+                                                    </>
+                                                ) : elapsedMinutes !== null ? (
+                                                    <>
+                                                        <span> • {elapsedMinutes === 0 ? "Solicitada agora" : `Aguardando há ${elapsedMinutes} min`}</span>
+                                                    </>
+                                                ) : null}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <Button
+                                            variant="destructive"
+                                            onClick={handleDecline}
+                                            disabled={loading || declining}
+                                            isLoading={declining}
+                                        >
+                                            Recusar
+                                        </Button>
+                                        <Button
+                                            onClick={handleAccept}
+                                            disabled={loading || declining}
+                                            isLoading={loading}
+                                        >
+                                            Aceitar Entrega
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="pt-2 md:pt-4">
+                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
+                                        <TabsTrigger value="resumo" className="px-0 pb-3 text-sm">
+                                            Dados Gerais
+                                        </TabsTrigger>
+                                        <TabsTrigger value="itens" className="px-0 pb-3 text-sm">
+                                            Itens do Pedido ({allItems.length})
+                                        </TabsTrigger>
+                                        <TabsTrigger value="mapa" className="px-0 pb-3 text-sm">
+                                            Mapa da Rota
+                                        </TabsTrigger>
+                                        <TabsTrigger value="historico" className="px-0 pb-3 text-sm">
+                                            Histórico
+                                        </TabsTrigger>
+                                    </TabsList>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Mobile/Tablet Content */}
+                        <div className="flex-1 overflow-hidden relative">
+                            <TabsContent value="resumo" className="flex-1 h-full overflow-y-auto no-scrollbar custom-scrollbar mt-0 pb-20">
+                                <div className="max-w-[1300px] mx-auto w-full p-4 md:p-6 space-y-8 relative">
+                                    <AnimatePresence mode="wait">
+                                        <FadeIn key="resumo" className="block">
+                                            <div className="grid grid-cols-1 gap-y-8 relative">
+                                                {/* LEFT MAIN COLUMN */}
+                                                <div className="col-span-12 space-y-6">
+                                                    {offer.vehicle_compatible === false && (
+                                                        <InfoCard
+                                                            title="Pedido acima do limite recomendado para o seu veículo"
+                                                            message="O peso ou volume estimado deste pedido excede o padrão do seu veículo cadastrado. Verifique os itens antes de aceitar."
+                                                            color="red"
+                                                        />
+                                                    )}
+
+                                                    {offer.dimensions_unknown && (
+                                                        <InfoCard
+                                                            title="Itens sem dimensão informada"
+                                                            message="O estabelecimento não informou peso ou dimensões de todos os itens. Confirme se o pedido cabe no seu veículo antes de aceitar."
+                                                            color="orange"
+                                                        />
+                                                    )}
+
+                                                    {offer.position_quality === "address" && (
+                                                        <InfoCard
+                                                            title="Estimativa calculada pelo seu endereço de cadastro"
+                                                            message="Ative a localização GPS no topo da página para receber distâncias e tempos calculados a partir da sua posição atual."
+                                                            color="blue"
+                                                        />
+                                                    )}
+
+                                                    {offer.notes && (
+                                                        <InfoCard title="Instruções do Estabelecimento" message={offer.notes} color="orange" />
+                                                    )}
+
+                                                    {/* Local de Coleta */}
+                                                    <FormSection title="Local de Coleta (Estabelecimento)">
+                                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                                            <div className="space-y-1 min-w-0">
+                                                                <h3 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
+                                                                    {offer.store_name || offer.partner_name || "Estabelecimento Parceiro"}
+                                                                </h3>
+                                                                {offer.store_address && (
+                                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body flex items-start gap-1">
+                                                                        <span>{offer.store_address}</span>
+                                                                    </p>
+                                                                )}
+                                                                {offer.pickup_distance_km != null && (
+                                                                    <p className="text-xs font-semibold text-brand-green flex items-center gap-1 flex-wrap">
+                                                                        <span>
+                                                                            📍 {offer.pickup_distance_km === 0
+                                                                                ? "No seu local"
+                                                                                : `${offer.pickup_distance_km} km${offer.pickup_minutes != null ? ` · ${offer.pickup_minutes} min até a loja` : ""}`}
+                                                                            {offer.delivery_minutes != null ? ` · {offer.delivery_minutes} min até o cliente` : ""}
+                                                                        </span>
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                            <div className="shrink-0">
+                                                                <ActionsDropdown
+                                                                    trigger={
+                                                                        <Button variant="outline" size="sm">Opções</Button>
+                                                                    }
+                                                                >
+                                                                    {storeMapsUrl && (
+                                                                        <DropdownItem onClick={() => window.open(storeMapsUrl, "_blank")}>
+                                                                            <MapPinIcon size={16} /> Abrir Rota no Maps
+                                                                        </DropdownItem>
+                                                                    )}
+                                                                    {cleanStorePhone && (
+                                                                        <DropdownItem onClick={() => window.open(`tel:${cleanStorePhone}`, "_self")}>
+                                                                            <PhoneIcon size={16} /> Ligar para o Estabelecimento
+                                                                        </DropdownItem>
+                                                                    )}
+                                                                    {storeWhatsappUrl && (
+                                                                        <DropdownItem onClick={() => window.open(storeWhatsappUrl, "_blank")}>
+                                                                            <WhatsappIcon size={16} /> WhatsApp
+                                                                        </DropdownItem>
+                                                                    )}
+                                                                </ActionsDropdown>
+                                                            </div>
+                                                        </div>
+                                                    </FormSection>
+
+                                                    {/* Paradas de Entrega */}
+                                                    {ordersList.map((order: any, idx: number) => {
+                                                        const custMaps = buildGoogleMapsUrl({
+                                                            address: order.delivery_address,
+                                                            latitude: order.latitude ?? order.lat,
+                                                            longitude: order.longitude ?? order.lng,
+                                                            city: offer.store_city,
+                                                            state: offer.store_state,
+                                                        })
+                                                        const stopTitle = ordersList.length > 1
+                                                            ? `Parada ${idx + 1} de ${ordersList.length} - Destino da Entrega (Pedido #${order.order_number || String(order.order_id).slice(0, 8)})`
+                                                            : "Destino da Entrega"
+
+                                                        return (
+                                                            <FormSection key={order.order_id || idx} title={stopTitle} hasSeparator>
+                                                                <div
+                                                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer rounded-xl hover:bg-brand-gray/30 dark:hover:bg-dark-border/10 transition-colors -mx-2 px-2 py-2"
+                                                                    onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}
+                                                                >
+                                                                    <div className="space-y-1 min-w-0">
+                                                                        <h3 className="font-bold text-base text-brand-dark dark:text-dark-heading flex items-center gap-2 flex-wrap">
+                                                                            <span>{order.delivery_address || "Região local"}</span>
+                                                                            {order.total_amount && (
+                                                                                <span className="text-xs font-normal text-brand-inactive-text">
+                                                                                    ({formatCurrency(order.total_amount)})
+                                                                                </span>
+                                                                            )}
+                                                                        </h3>
+                                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body flex items-center gap-1.5 mt-0.5">
+                                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-gray dark:bg-dark-border/50 text-brand-dark dark:text-dark-heading">
+                                                                                🔒 Rua, número e contato liberados após aceite
+                                                                            </span>
+                                                                        </p>
+                                                                        {order.notes && (
+                                                                            <p className="text-xs text-brand-orange mt-1">
+                                                                                <strong>Obs:</strong> {order.notes}
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="shrink-0 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                                                        <ActionsDropdown
+                                                                            trigger={
+                                                                                <Button variant="outline" size="sm">Opções</Button>
+                                                                            }
+                                                                        >
+                                                                            <DropdownItem onClick={() => { setSelectedOrderForDetail(order); setIsOrderDetailSheetOpen(true) }}>
+                                                                                <EyeIcon size={16} /> Ver Resumo do Pedido
+                                                                            </DropdownItem>
+                                                                            {custMaps && (
+                                                                                <DropdownItem onClick={() => window.open(custMaps, "_blank")}>
+                                                                                    <MapPinIcon size={16} /> Ver Região no Maps
+                                                                                </DropdownItem>
+                                                                            )}
+                                                                        </ActionsDropdown>
+                                                                    </div>
+                                                                </div>
+                                                            </FormSection>
+                                                        )
+                                                    })}
+                                                </div>
+
+                                                {/* RIGHT SIDEBAR COLUMN with divider */}
+                                                <div className="col-span-12 space-y-6">
+                                                    <FormSection title="Remuneração e Valores" hasSeparator>
+                                                        <InfoCard
+                                                            title="Sua Taxa de Entrega (Total)"
+                                                            message={formatCurrency(totalRouteDeliveryFee)}
+                                                            color="green"
+                                                        />
+                                                        <div className="space-y-3 text-sm mt-4">
+                                                            {offer.bonus_amount != null && Number(offer.bonus_amount) > 0 && (
+                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Bônus autorizado:</span>
+                                                                    <span className="font-bold text-brand-green font-mono">
+                                                                        + {formatCurrency(Number(offer.bonus_amount))}
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            {offer.rs_per_km != null && offer.rs_per_km > 0 && (
+                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Valor por km:</span>
+                                                                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                                                                        {formatCurrency(offer.rs_per_km)}/km
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            {offer.eta_total_minutes != null && (
+                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Tempo total estimado:</span>
+                                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
+                                                                        ~{offer.eta_total_minutes} min
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            {offer.route_km != null && offer.route_km > 0 && (
+                                                                <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                    <span className="text-brand-inactive-text dark:text-dark-body font-medium">Distância estimada:</span>
+                                                                    <span className="font-bold text-brand-dark dark:text-dark-heading">
+                                                                        {offer.route_km} km
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                            <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                <span className="text-brand-inactive-text dark:text-dark-body font-medium">Total de Paradas:</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{ordersList.length}</span>
+                                                            </div>
+                                                            <div className="flex items-center justify-between text-brand-dark dark:text-dark-heading">
+                                                                <span className="text-brand-inactive-text dark:text-dark-body font-medium">Valor Total dos Pedidos:</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(totalRouteAmount)}</span>
+                                                            </div>
+                                                        </div>
+                                                    </FormSection>
+                                                </div>
+                                            </div>
+                                        </FadeIn>
+                                    </AnimatePresence>
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="mapa" className="flex-1 h-full overflow-hidden mt-0 p-4 md:p-6 pb-20">
+                                <div className="h-full w-full rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface overflow-hidden">
+                                    <AvailableDeliveriesMap offers={[offer]} bare />
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="itens" className="flex-1 h-full overflow-y-auto no-scrollbar custom-scrollbar mt-0 pb-20">
+                                <div className="max-w-[1300px] mx-auto w-full p-4 md:p-6 space-y-8 relative">
+                                    <FormSection title={`Itens a serem entregues (${allItems.length})`} description="Confira todos os itens antes de sair do estabelecimento">
+                                        {allItems.length === 0 ? (
+                                            <div className="py-12 flex flex-col items-center justify-center text-center">
+                                                <IconPlaceholder
+                                                    icon={BoxIcon}
+                                                    title="Nenhum item detalhado"
+                                                    subtitle="Os itens individuais não foram especificados para este pedido."
+                                                />
+                                            </div>
+                                        ) : ordersList.length > 1 ? (
+                                            <div className="space-y-4">
+                                                {ordersList.map((order: any, oIdx: number) => {
+                                                    const orderItems = order.items || []
+                                                    return (
+                                                        <Accordion
+                                                            key={order.order_id || oIdx}
+                                                            title={
+                                                                <span className="font-bold text-sm text-brand-dark dark:text-dark-heading">
+                                                                    Parada {oIdx + 1} · {orderItems.length} {orderItems.length === 1 ? "item" : "itens"}
+                                                                </span>
+                                                            }
+                                                            defaultOpen={oIdx === 0}
+                                                        >
+                                                            <div className="divide-y divide-brand-border dark:divide-dark-border pt-2">
+                                                                {orderItems.map((item: any, idx: number) => {
+                                                                    const itemImg = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.images || item.image_url || item.image || null, "thumbnail")
+                                                                    const qty = Number(item.quantity || 1)
+                                                                    const unit = item.unit || item.products?.unit || "un"
+                                                                    const dimensions = formatDeliveryItemDimensions(item)
+
+                                                                    return (
+                                                                        <div key={item.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
+                                                                            <div className="flex items-center gap-4 min-w-0">
+                                                                                <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                                    <img
+                                                                                        src={itemImg}
+                                                                                        alt={item.name || item.product_name || "Produto"}
+                                                                                        className="w-full h-full object-cover"
+                                                                                        onError={(e: any) => { e.currentTarget.src = "/images/Placeholder.png" }}
+                                                                                    />
+                                                                                </div>
+                                                                                <div className="min-w-0">
+                                                                                    <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
+                                                                                        {item.name || item.product_name || "Produto sem nome"}
+                                                                                    </h4>
+                                                                                    <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                                        {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : " · Item sem medidas fornecidas"}
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    )
+                                                                })}
+                                                            </div>
+                                                        </Accordion>
+                                                    )
+                                                })}
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-4">
+                                                <div className="divide-y divide-brand-border dark:divide-dark-border">
+                                                    {paginatedItems.map((item: any, idx: number) => {
+                                                        const itemImg = getR2ImageUrl(item.product_variants?.variant_options?.image || item.products?.images || item.images || item.image_url || item.image || null, "thumbnail")
+                                                        const qty = Number(item.quantity || 1)
+                                                        const unit = item.unit || item.products?.unit || "un"
+                                                        const dimensions = formatDeliveryItemDimensions(item)
+
+                                                        return (
+                                                            <div key={item.id || idx} className="py-4 flex items-center gap-4 first:pt-0 last:pb-0">
+                                                                <div className="flex items-center gap-4 min-w-0">
+                                                                    <div className="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center">
+                                                                        <img
+                                                                            src={itemImg}
+                                                                            alt={item.name || item.product_name || "Produto"}
+                                                                            className="w-full h-full object-cover"
+                                                                            onError={(e: any) => { e.currentTarget.src = "/images/Placeholder.png" }}
+                                                                        />
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <h4 className="font-bold text-base text-brand-dark dark:text-dark-heading truncate">
+                                                                            {item.name || item.product_name || "Produto sem nome"}
+                                                                        </h4>
+                                                                        <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
+                                                                            {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : " · Item sem medidas fornecidas"}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        )
+                                                    })}
+                                                </div>
+
+                                                {totalItemPages > 1 && (
+                                                    <div className="pt-4 border-t border-brand-border dark:border-dark-border">
+                                                        <Pagination
+                                                            currentPage={itemsPage}
+                                                            totalPages={totalItemPages}
+                                                            onPageChange={setItemsPage}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </FormSection>
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="historico" className="flex-1 h-full overflow-y-auto no-scrollbar custom-scrollbar mt-0 pb-20">
+                                <div className="max-w-[1300px] mx-auto w-full p-4 md:p-6 space-y-8 relative">
+                                    <div className="space-y-6">
+                                        <HistoryTimeline entries={historyEntries} />
+                                    </div>
+                                </div>
+                            </TabsContent>
+                        </div>
+                    </Tabs>
+                </div>
 
                 {/* EXACT SAME ORDER DETAILS SHEET AS ERP */}
                 {(() => {

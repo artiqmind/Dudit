@@ -4,7 +4,7 @@ import { redirect, permanentRedirect, notFound } from 'next/navigation'
 import { isValidCitySlug } from '@/lib/validation/city'
 import { searchMarketplaceDirect } from '@/app/actions/marketplace/search'
 import ExplorarPage from '@/app/explorar/[[...slug]]/page'
-import { getStoreBySlug } from '@/app/actions/marketplace/stores'
+import { getCachedStoreBySlug } from '@/app/actions/marketplace/stores'
 import { buildStoreCitySlug } from '@/app/actions/marketplace/stores-utils'
 import { resolveCityAndStateFromSlug } from '@/app/actions/marketplace/products'
 import { CATEGORY_SLUG_MAP } from '@/components/marketplace/explorar-constants'
@@ -24,7 +24,7 @@ function isStoreInCity(store: any, cidadeUf: string): boolean {
 }
 
 const getStoreForPage = cache(async (slug: string, cidadeUf: string) => {
-  const store = await getStoreBySlug(slug)
+  const store = await getCachedStoreBySlug(slug)
   if (!store) return null
   if (!isStoreInCity(store, cidadeUf)) return null
   return store

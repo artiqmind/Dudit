@@ -97,6 +97,11 @@ import {
   cancelAddonMpSubscription,
   cancelPartnerAddonSubscriptionsForPlanInclusion,
   syncAddonSubscriptionFromMp,
+  getAllPartnerAddons,
+  hasSuperFreteAccess,
+  hasMercadoPagoAccess,
+  getAddonLimitFloor,
+  invalidatePartnerAddonCache,
 } from "./addon.service"
 
 describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
@@ -107,6 +112,7 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     for (const k of Object.keys(mockPartnerAddonsState)) {
       delete mockPartnerAddonsState[k]
     }
+    invalidatePartnerAddonCache(partnerId)
     mockPartnerPlanSlug = "crescer"
     mockCancelMpPreapproval.mockClear()
     mockRecordAddonBundleCharge.mockClear()
@@ -271,5 +277,58 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     // Add-ons must remain enabled for the Escalar plan
     expect(mockPartnerAddonsState[`${partnerId}:cart_abandonment`].is_enabled).toBe(true)
     expect(mockPartnerAddonsState[`${partnerId}:order_bump`].is_enabled).toBe(true)
+  })
+
+  it("enforces plan eligibility for logistics add-ons (national_selling_pack on free, national_shipping on crescer)", async () => {
+    const uniqueFreePartner = "22222222-2222-2222-2222-222222222222"
+    mockPartnerPlanSlug = "free"
+
+    const blockedOnFree = await createAddonMpSubscription(
+      uniqueFreePartner,
+      "national_shipping",
+      "free@example.com",
+    )
+    expect(blockedOnFree.success).toBe(false)
+    expect(blockedOnFree.error).toContain("19,90")
+
+    const freeAddons = await getAllPartnerAddons(uniqueFreePartner, "free")
+    expect(freeAddons.some((a) => a.slug === "national_selling_pack")).toBe(true)
+    expect(freeAddons.some((a) => a.slug === "national_shipping")).toBe(false)
+
+    const uniqueCrescerPartner = "33333333-3333-3333-3333-333333333333"
+    mockPartnerPlanSlug = "crescer"
+
+    const blockedOnCrescer = await createAddonMpSubscription(
+      uniqueCrescerPartner,
+      "national_selling_pack",
+      "crescer@example.com",
+    )
+    expect(blockedOnCrescer.success).toBe(false)
+    expect(blockedOnCrescer.error).toContain("9,90")
+
+    const crescerAddons = await getAllPartnerAddons(uniqueCrescerPartner, "crescer")
+    expect(crescerAddons.some((a) => a.slug === "national_shipping")).toBe(true)
+    expect(crescerAddons.some((a) => a.slug === "national_selling_pack")).toBe(false)
+  })
+
+  it("grants Mercado Pago, SuperFrete and bumped limit floors for active national_selling_pack on free plan", async () => {
+    const packPartner = "44444444-4444-4444-4444-444444444444"
+    mockPartnerPlanSlug = "free"
+
+    mockPartnerAddonsState[`${packPartner}:national_selling_pack`] = {
+      partner_id: packPartner,
+      addon_slug: "national_selling_pack",
+      is_enabled: true,
+      subscription_status: "active",
+      mp_preapproval_id: "mp-pack-1",
+      current_period_end: futurePeriodEnd,
+      cancel_at_period_end: false,
+    }
+
+    expect(await hasMercadoPagoAccess(packPartner, "free")).toBe(true)
+    expect(await hasSuperFreteAccess(packPartner, "free")).toBe(true)
+    expect(await getAddonLimitFloor(packPartner, "items", "free")).toBe(30)
+    expect(await getAddonLimitFloor(packPartner, "monthly_orders", "free")).toBe(50)
+    expect(await getAddonLimitFloor(packPartner, "images_per_item", "free")).toBe(5)
   })
 })

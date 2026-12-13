@@ -88,9 +88,45 @@ const getCachedActiveAds = (roundedNow: string) => unstable_cache(
     }
 )
 
+const ACTIVE_ADS_MEM_TTL_MS = 5 * 60 * 1000 // 5 minutes in-process shield against unstable_cache stampedes
+let activeAdsMemCache: { roundedNow: string; data: Advertisement[]; expiresAt: number } | null = null
+const activeAdsInFlight = new Map<string, Promise<Advertisement[]>>()
+
+async function loadActiveAdsCoalesced(roundedNow: string): Promise<Advertisement[]> {
+    const now = Date.now()
+    if (
+        activeAdsMemCache &&
+        activeAdsMemCache.roundedNow === roundedNow &&
+        now < activeAdsMemCache.expiresAt
+    ) {
+        return activeAdsMemCache.data
+    }
+
+    const existing = activeAdsInFlight.get(roundedNow)
+    if (existing) return existing
+
+    const pending = getCachedActiveAds(roundedNow)()
+        .then((ads) => {
+            activeAdsMemCache = {
+                roundedNow,
+                data: ads,
+                expiresAt: Date.now() + ACTIVE_ADS_MEM_TTL_MS,
+            }
+            return ads
+        })
+        .finally(() => {
+            if (activeAdsInFlight.get(roundedNow) === pending) {
+                activeAdsInFlight.delete(roundedNow)
+            }
+        })
+
+    activeAdsInFlight.set(roundedNow, pending)
+    return pending
+}
+
 async function selectAdsUncached(context: UserAdLocationContext, limit: number): Promise<SponsoredAd[]> {
     const roundedNow = getRoundedNowString()
-    const activeAds = await getCachedActiveAds(roundedNow)()
+    const activeAds = await loadActiveAdsCoalesced(roundedNow)
 
     const tierResults: Record<AdTargetMode, Advertisement[]> = {
         cities: [],

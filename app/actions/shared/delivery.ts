@@ -220,11 +220,17 @@ async function resolveDeliveryContext(
 const PARTNER_DELIVERY_CONFIG_TTL_MS = 60_000
 const PARTNER_DELIVERY_CONFIG_MAX = 500
 const partnerDeliveryConfigCache = new Map<string, { data: any; expiresAt: number }>()
+const partnerDeliveryConfigInFlight = new Map<string, Promise<any>>()
 
 function clearPartnerDeliveryConfigCache(partnerId: string): void {
   for (const key of partnerDeliveryConfigCache.keys()) {
     if (key.startsWith(`${partnerId}|`)) {
       partnerDeliveryConfigCache.delete(key)
+    }
+  }
+  for (const key of partnerDeliveryConfigInFlight.keys()) {
+    if (key.startsWith(`${partnerId}|`)) {
+      partnerDeliveryConfigInFlight.delete(key)
     }
   }
 }
@@ -243,48 +249,60 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
     }
   }
 
-  const supabase = getAdminClient()
-  const plan = await getPartnerPlan(partnerId)
-  const capability = resolveDeliveryPlanCapability(plan.slug)
+  const existing = partnerDeliveryConfigInFlight.get(cacheKey)
+  if (existing) return existing
 
-  let rulesQuery = supabase.from("delivery_fee_rules").select("*").eq("partner_id", partnerId)
-  if (storeId) {
-    rulesQuery = rulesQuery.or(`store_id.eq.${storeId},store_id.is.null`)
-  } else {
-    rulesQuery = rulesQuery.is("store_id", null)
-  }
+  const pending = (async () => {
+    const supabase = getAdminClient()
+    const plan = await getPartnerPlan(partnerId)
+    const capability = resolveDeliveryPlanCapability(plan.slug)
 
-  const [settingsRow, { data: rules }, superFreteIntegration] = await Promise.all([
-    resolveDeliverySettingsRow(supabase, partnerId, storeId),
-    rulesQuery.order("start_time"),
-    findSuperFreteIntegration(supabase, partnerId),
-  ])
+    let rulesQuery = supabase.from("delivery_fee_rules").select("*").eq("partner_id", partnerId)
+    if (storeId) {
+      rulesQuery = rulesQuery.or(`store_id.eq.${storeId},store_id.is.null`)
+    } else {
+      rulesQuery = rulesQuery.is("store_id", null)
+    }
 
-  const hasSuperFrete = Boolean(
-    superFreteIntegration &&
-    superFreteIntegration.status === "connected" &&
-    superFreteIntegration.access_token_encrypted,
-  )
+    const [settingsRow, { data: rules }, superFreteIntegration] = await Promise.all([
+      resolveDeliverySettingsRow(supabase, partnerId, storeId),
+      rulesQuery.order("start_time"),
+      findSuperFreteIntegration(supabase, partnerId),
+    ])
 
-  const normalizedSettings = mapSettingsRow(settingsRow)
-  const normalizedRules = (rules || []).map(mapRuleRow)
-  const result = {
-    success: true as const,
-    planSlug: capability.planSlug,
-    capability,
-    hasSuperFrete,
-    settings: normalizedSettings,
-    rules: normalizedRules,
-  }
+    const hasSuperFrete = Boolean(
+      superFreteIntegration &&
+      superFreteIntegration.status === "connected" &&
+      superFreteIntegration.access_token_encrypted,
+    )
 
-  if (partnerDeliveryConfigCache.size >= PARTNER_DELIVERY_CONFIG_MAX) {
-    partnerDeliveryConfigCache.clear()
-  }
-  partnerDeliveryConfigCache.set(cacheKey, {
-    data: result,
-    expiresAt: Date.now() + PARTNER_DELIVERY_CONFIG_TTL_MS,
+    const normalizedSettings = mapSettingsRow(settingsRow)
+    const normalizedRules = (rules || []).map(mapRuleRow)
+    const result = {
+      success: true as const,
+      planSlug: capability.planSlug,
+      capability,
+      hasSuperFrete,
+      settings: normalizedSettings,
+      rules: normalizedRules,
+    }
+
+    if (partnerDeliveryConfigCache.size >= PARTNER_DELIVERY_CONFIG_MAX) {
+      partnerDeliveryConfigCache.clear()
+    }
+    partnerDeliveryConfigCache.set(cacheKey, {
+      data: result,
+      expiresAt: Date.now() + PARTNER_DELIVERY_CONFIG_TTL_MS,
+    })
+    return result
+  })().finally(() => {
+    if (partnerDeliveryConfigInFlight.get(cacheKey) === pending) {
+      partnerDeliveryConfigInFlight.delete(cacheKey)
+    }
   })
-  return result
+
+  partnerDeliveryConfigInFlight.set(cacheKey, pending)
+  return pending
 }
 
 /**

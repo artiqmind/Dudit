@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { Badge, FormSection, Tooltip } from "@/components/reusable"
+import { Badge, Button, FormSection, Tooltip } from "@/components/reusable"
 import type { ParsedSearchIntent } from "@/lib/search/intent-parser"
 import type { ProximityRingsResult } from "@/lib/search/proximity-rings"
 import { SparklesIcon } from "@/lib/icons"
@@ -106,14 +106,14 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
   const showVitrines = currentType === "tudo" || currentType === "vitrines" || currentType === "negocios"
 
   const loadButton = (scope: "regional" | "national", onClick: () => void, label: string) => (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       onClick={onClick}
       disabled={loadingScope !== null}
-      className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-border px-4 py-2 text-sm font-semibold text-brand-dark transition hover:border-brand-primary hover:text-brand-primary disabled:cursor-wait disabled:opacity-60 dark:border-dark-border dark:text-dark-heading"
+      className="mt-4"
     >
       {loadingScope === scope ? "Buscando..." : label}
-    </button>
+    </Button>
   )
 
   if (!rings) {

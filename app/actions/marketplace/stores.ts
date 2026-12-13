@@ -59,7 +59,7 @@ export const getCachedStoreBySlug = async (slug: string) => {
                 return withPartnerMpFields(data)
             },
             [`store-slug-${slug}`],
-            { tags: [`store-${slug}`], revalidate: 30 }
+            { tags: [`store-${slug}`], revalidate: 120 }
         )
         setBoundedCacheMap(storeBySlugCacheMap, slug, fn)
     }
@@ -142,7 +142,7 @@ export const getCachedStoreById = async (storeId: string) => {
                 return withPartnerMpFields(data)
             },
             [`store-profile-${storeId}`],
-            { tags: ["store-profile", TAGS.storeProfile(storeId)], revalidate: 30 }
+            { tags: ["store-profile", TAGS.storeProfile(storeId)], revalidate: 120 }
         )
         setBoundedCacheMap(storeByIdCacheMap, storeId, fn)
     }
@@ -157,7 +157,7 @@ export const getCachedStoreProducts = async (storeId: string, partnerId: string)
         fn = unstable_cache(
             async () => listStoreProducts(partnerId, storeId, { isActive: true, includeVariants: true }),
             [`store-products-${storeId}`],
-            { tags: ["store-products", `store-${storeId}`], revalidate: 30 }
+            { tags: ["store-products", `store-${storeId}`], revalidate: 120 }
         )
         setBoundedCacheMap(storeProductsCacheMap, mapKey, fn)
     }
@@ -171,7 +171,7 @@ export const getCachedStoreServices = async (storeId: string, partnerId: string)
         fn = unstable_cache(
             async () => listStoreServices(partnerId, storeId, { isActive: true, publicOnly: true }),
             [`store-services-${storeId}`],
-            { tags: ["store-services", `store-${storeId}`], revalidate: 30 }
+            { tags: ["store-services", `store-${storeId}`], revalidate: 120 }
         )
         setBoundedCacheMap(storeServicesCacheMap, mapKey, fn)
     }
@@ -201,11 +201,33 @@ export const getCachedStoreReviews = async (storeId: string) => {
 
                 // A URL canônica do item usa a cidade/estado da LOJA (não do parceiro,
                 // que muitas vezes não possui endereço). Sem isso o item caía em /brasil/.
-                const { data: storeRow } = await supabase
-                    .from("stores")
-                    .select("addresses!store_id!left(city, state)")
-                    .eq("id", storeId)
-                    .maybeSingle()
+                const userIds = Array.from(new Set(reviewsData.map((r: any) => r.user_id).filter(Boolean)))
+                const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
+
+                const [storeRowRes, profilesRes, itemsRes] = await Promise.all([
+                    supabase
+                        .from("stores")
+                        .select("addresses!store_id!left(city, state)")
+                        .eq("id", storeId)
+                        .maybeSingle(),
+                    userIds.length > 0
+                        ? supabase
+                            .from("user_profiles")
+                            .select("user_id, full_name")
+                            .in("user_id", userIds)
+                        : Promise.resolve({ data: null }),
+                    orderIds.length > 0
+                        ? supabase
+                            .from("order_items")
+                            .select(`
+                                id, order_id, quantity, product_id, service_id,
+                                product_variants(id, variant_name, variant_options)
+                            `)
+                            .in("order_id", orderIds)
+                        : Promise.resolve({ data: null }),
+                ])
+
+                const storeRow = storeRowRes.data
                 const storeAddr = Array.isArray((storeRow as any)?.addresses)
                     ? (storeRow as any).addresses[0]
                     : (storeRow as any)?.addresses
@@ -215,47 +237,26 @@ export const getCachedStoreReviews = async (storeId: string) => {
                     ? { city: storeCity, state: storeState, addresses: storeAddr ? [storeAddr] : [] }
                     : null
 
-                const userIds = Array.from(new Set(reviewsData.map((r: any) => r.user_id).filter(Boolean)))
                 const profilesMap = new Map<string, { full_name: string | null; avatar_url: string | null }>()
-
-                if (userIds.length > 0) {
-                    const { data: profilesData } = await supabase
-                        .from("user_profiles")
-                        .select("user_id, full_name")
-                        .in("user_id", userIds)
-
-                    if (profilesData) {
-                        profilesData.forEach((p: any) => {
-                            profilesMap.set(p.user_id, {
-                                full_name: p.full_name,
-                                avatar_url: null,
-                            })
+                if (profilesRes.data) {
+                    profilesRes.data.forEach((p: any) => {
+                        profilesMap.set(p.user_id, {
+                            full_name: p.full_name,
+                            avatar_url: null,
                         })
-                    }
+                    })
                 }
 
-                const orderIds = Array.from(new Set(reviewsData.map((r: any) => r.order_id).filter(Boolean)))
-                let orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
-
-                if (orderIds.length > 0) {
-                    const { data: itemsData } = await supabase
-                        .from("order_items")
-                        .select(`
-                            id, order_id, quantity, product_id, service_id,
-                            product_variants(id, variant_name, variant_options)
-                        `)
-                        .in("order_id", orderIds)
-
-                    if (itemsData) {
-                        itemsData.forEach((item: any) => {
-                            const key = `${item.order_id}_${item.product_id || item.service_id}`
-                            orderItemsMap.set(key, {
-                                quantity: item.quantity,
-                                variant_name: item.product_variants?.variant_name || null,
-                                variant_options: item.product_variants?.variant_options || null,
-                            })
+                const orderItemsMap = new Map<string, { quantity: number | null; variant_name: string | null; variant_options: any }>()
+                if (itemsRes.data) {
+                    itemsRes.data.forEach((item: any) => {
+                        const key = `${item.order_id}_${item.product_id || item.service_id}`
+                        orderItemsMap.set(key, {
+                            quantity: item.quantity,
+                            variant_name: item.product_variants?.variant_name || null,
+                            variant_options: item.product_variants?.variant_options || null,
                         })
-                    }
+                    })
                 }
 
                 const { getProductUrl, getServiceUrl } = await import("@/lib/utils/url-generator")

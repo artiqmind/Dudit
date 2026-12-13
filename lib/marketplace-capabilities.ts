@@ -4,6 +4,11 @@ import { cache } from "react"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { getUsageCounters, getPartnerPlan, getPartnerPlansBatch, type Plan, type UsageCounters } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+import {
+  hasMercadoPagoAccess,
+  hasSuperFreteAccess,
+  getAddonLimitFloor,
+} from "@/lib/services/addon.service"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { resolveActiveResources, type SystemResourceId } from "@/lib/system-resources"
 
@@ -61,6 +66,7 @@ interface CacheEntry<T> {
 const CAPABILITIES_CACHE_TTL_MS = 60_000 // 60 seconds (invalidated on plan/settings changes)
 const CAPABILITIES_CACHE_MAX = 1000
 const capabilitiesCache = new Map<string, CacheEntry<MarketplaceCapabilities>>()
+const capabilitiesInFlight = new Map<string, Promise<MarketplaceCapabilities>>()
 const campaignEligibilityCache = new Map<string, CacheEntry<boolean>>()
 const campaignEligibilityInflight = new Map<string, Promise<string[]>>()
 
@@ -75,8 +81,14 @@ export function invalidateMarketplaceCapabilitiesCache(partnerId?: string): void
         capabilitiesCache.delete(key)
       }
     }
+    for (const key of capabilitiesInFlight.keys()) {
+      if (key.startsWith(`${partnerId}:`)) {
+        capabilitiesInFlight.delete(key)
+      }
+    }
   } else {
     capabilitiesCache.clear()
+    capabilitiesInFlight.clear()
     campaignEligibilityCache.clear()
   }
 }
@@ -111,16 +123,18 @@ function evaluateMonthlyLimitReached(
   countersFailed: boolean,
   limitName: "monthly_orders" | "monthly_quotes" | "monthly_appointments",
   counterField: "orders_month_count" | "quotes_month_count" | "appointments_month_count",
+  addonLimitFloor?: number | null,
 ): boolean {
   if (!plan || countersFailed) return false
   const rawLimit = plan.limits_json?.[limitName]
   if (rawLimit === "unlimited") return false
-  const limit =
+  const baseLimit =
     rawLimit === undefined || rawLimit === null
       ? 0
       : typeof rawLimit === "number"
         ? rawLimit
         : parseInt(String(rawLimit), 10) || 0
+  const limit = addonLimitFloor && addonLimitFloor > baseLimit ? addonLimitFloor : baseLimit
   const current = counters ? Number(counters[counterField] ?? 0) : 0
   return current >= limit
 }
@@ -151,8 +165,13 @@ export const resolveMarketplaceCapabilities = cache(
       if (cached && Date.now() <= cached.expiresAt) {
         return cached.data
       }
+      const existing = capabilitiesInFlight.get(cacheKey)
+      if (existing) {
+        return existing
+      }
     }
 
+    const loadCapabilities = async (): Promise<MarketplaceCapabilities> => {
     const admin = getAdminClient()
 
     const storeQuery = (storeId
@@ -197,10 +216,24 @@ export const resolveMarketplaceCapabilities = cache(
 
     const whatsappPhone = storePhone || null
 
+    const [mpAddonAccess, superFreteAddonAccess, ordersAddonFloor] =
+      planSlug === "escalar"
+        ? [true, true, null]
+        : await Promise.all([
+            planHasFeature("mercado_pago_checkout")
+              ? Promise.resolve(true)
+              : hasMercadoPagoAccess(partnerId, planSlug).catch(() => false),
+            hasSuperFreteAccess(partnerId, planSlug).catch(() => false),
+            planSlug === "free"
+              ? getAddonLimitFloor(partnerId, "monthly_orders", planSlug).catch(() => null)
+              : Promise.resolve(null),
+          ])
+
     const productsEnabled = hasResource("products")
     const servicesEnabled = hasResource("services")
     const appointmentsEnabled = hasResource("appointments") && servicesEnabled
-    const deliveriesEnabled = hasResource("deliveries") && hasMinimumPlan(planSlug, "crescer")
+    const deliveriesEnabled =
+      hasResource("deliveries") && (hasMinimumPlan(planSlug, "crescer") || superFreteAddonAccess)
     const couponsEnabled = hasResource("coupons") && hasMinimumPlan(planSlug, "crescer")
     const campaignsEnabled = hasResource("campaigns") && hasMinimumPlan(planSlug, "escalar")
     const recurringPlansEnabled = hasResource("recurringPlans") && hasMinimumPlan(planSlug, "escalar")
@@ -230,6 +263,7 @@ export const resolveMarketplaceCapabilities = cache(
       countersFailed,
       "monthly_orders",
       "orders_month_count",
+      ordersAddonFloor,
     )
     const quotesLimitReached = evaluateMonthlyLimitReached(
       plan,
@@ -251,9 +285,10 @@ export const resolveMarketplaceCapabilities = cache(
     if (appointmentsLimitReached) reasons.push("appointments_limit_reached")
 
     const checkoutViaDudit = baseOrderFlow === "dudit" && hasResource("orders")
-    // Mercado Pago é feature paga: sem ela a loja só oferece os métodos
-    // manuais ("a combinar", PIX, dinheiro) dentro do checkout da Dudit.
-    const mercadoPagoEnabled = checkoutViaDudit && planHasFeature("mercado_pago_checkout")
+    // Mercado Pago é feature paga (plano Crescer+ ou add-on Venda Online & Frete Nacional):
+    // sem ela a loja só oferece os métodos manuais ("a combinar", PIX, dinheiro) dentro do checkout da Dudit.
+    const mercadoPagoEnabled =
+      checkoutViaDudit && (planHasFeature("mercado_pago_checkout") || mpAddonAccess)
     if (!mercadoPagoEnabled) reasons.push("mercado_pago_unavailable")
 
     const quotesViaDudit =
@@ -304,6 +339,15 @@ export const resolveMarketplaceCapabilities = cache(
     }
 
     if (!options?.bypassCache) {
+      if (capabilitiesCache.size >= CAPABILITIES_CACHE_MAX) {
+        const now = Date.now()
+        for (const [k, entry] of capabilitiesCache.entries()) {
+          if (entry.expiresAt <= now) capabilitiesCache.delete(k)
+        }
+        if (capabilitiesCache.size >= CAPABILITIES_CACHE_MAX) {
+          capabilitiesCache.clear()
+        }
+      }
       capabilitiesCache.set(cacheKey, {
         data: result,
         expiresAt: Date.now() + CAPABILITIES_CACHE_TTL_MS,
@@ -311,6 +355,19 @@ export const resolveMarketplaceCapabilities = cache(
     }
 
     return result
+    }
+
+    if (options?.bypassCache) {
+      return loadCapabilities()
+    }
+
+    const pending = loadCapabilities().finally(() => {
+      if (capabilitiesInFlight.get(cacheKey) === pending) {
+        capabilitiesInFlight.delete(cacheKey)
+      }
+    })
+    capabilitiesInFlight.set(cacheKey, pending)
+    return pending
   },
 )
 

@@ -41,7 +41,7 @@ import type { PartnerRole } from "@/lib/permissions/types"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import SavingStatusModal from "@/components/reusable/SavingStatusModal"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
-import { TagIcon, MoneyIcon, FileIcon, TruckIcon, MotorbikeIcon } from "@/lib/icons"
+import { TagIcon, MoneyIcon, FileIcon } from "@/lib/icons"
 import SelectCouponSheet from "@/components/erp/pdv/SelectCouponSheet"
 import POSShippingSheet from "@/components/erp/pdv/POSShippingSheet"
 import { quoteDeliveryFeeAction } from "@/app/actions/shared/delivery"
@@ -61,13 +61,12 @@ import { OrderObservationsTab } from "./OrderObservationsTab"
 import { OrderAttachmentsTab } from "./OrderAttachmentsTab"
 import { uploadAndSavePendingAttachments } from "@/lib/utils/attachment-uploader"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { formatCurrency, formatDeliveryDaysRange } from "@/lib/utils"
-import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
+import { formatCurrency } from "@/lib/utils"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getPromotionDisplayName } from "@/lib/utils/promotion-name"
 import { calculateOrderPricing, type PricingCoupon } from "@/lib/services/pricing-engine"
 import { cleanOrderNotes } from "@/lib/orders/order-utils"
-import { DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, getDeliveryStatusMeta } from "@/lib/orders/status"
+import { DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, PLATFORM_DRIVER_STATUS_OPTIONS, getDeliveryStatusMeta, isPlatformDriverStatus } from "@/lib/orders/status"
 import { CARRIER_SHIPMENT_STATUS_OPTIONS } from "@/lib/services/shipping/superfrete"
 import { getCarrierStatusLabel, getDeliveryStatusForCarrier } from "@/lib/orders/carrier-status"
 import { updateOrderCarrierStatusAction } from "@/app/actions/shipping/superfrete"
@@ -422,6 +421,7 @@ export default function CreateOrder({
     const isPaidOrder = !adminContext && (originalPaymentStatus === 'paid' || originalPaymentStatus === 'partially_paid')
     const isCarrierDelivery = (deliveryBreakdown as any)?.source === "superfrete"
         || Boolean(existingCarrierShipment)
+    const isPlatformDriverSelected = selectedDeliveryPersonId.startsWith("platform:")
     const isDeliveredOrder = originalDeliveryStatus === 'delivered'
     const isMarketplaceLocked = isMarketplaceOrder && isPaidOrder
 
@@ -1827,10 +1827,15 @@ export default function CreateOrder({
             if (!deliveryStatus || base.some((o) => o.value === deliveryStatus)) return base
             return [...base, { value: deliveryStatus, label: getCarrierStatusLabel(deliveryStatus) }]
         }
+        if (isPlatformDriverSelected) {
+            const base = PLATFORM_DRIVER_STATUS_OPTIONS
+            if (!deliveryStatus || base.some((o) => o.value === deliveryStatus)) return base
+            return [...base, { value: deliveryStatus, label: getDeliveryStatusMeta(deliveryStatus).label }]
+        }
         const base = DELIVERY_STATUS_OPTIONS
         if (!deliveryStatus || base.some((o) => o.value === deliveryStatus)) return base
         return [...base, { value: deliveryStatus, label: getDeliveryStatusMeta(deliveryStatus).label }]
-    }, [deliveryMethod, isCarrierDelivery, deliveryStatus])
+    }, [deliveryMethod, isCarrierDelivery, deliveryStatus, isPlatformDriverSelected])
 
     const responsibleOptions = useMemo(() => {
         const opts = teamMembers.map((m) => {
@@ -1864,16 +1869,24 @@ export default function CreateOrder({
                     const isValid = CARRIER_SHIPMENT_STATUS_OPTIONS.some(o => o.value === prev)
                     return isValid ? prev : (existingCarrierShipment?.status || "pending")
                 }
-                if (prev === "pickup_available") return "sent"
                 const isValid = DELIVERY_STATUS_OPTIONS.some(o => o.value === prev)
-                return isValid ? prev : "not_sent"
+                if (!isValid) return "not_sent"
+                if (isPlatformDriverSelected && !isPlatformDriverStatus(prev)) return "preparing"
+                return prev
             } else {
                 if (prev === "sent" || prev === "posted" || prev === "in_transit") return "pickup_available"
                 const isValid = PICKUP_STATUS_OPTIONS.some(o => o.value === prev)
                 return isValid ? prev : "not_sent"
             }
         })
-    }, [isCarrierDelivery, existingCarrierShipment?.status, isFreePlan, openPlanUpgrade])
+    }, [isCarrierDelivery, existingCarrierShipment?.status, isFreePlan, openPlanUpgrade, isPlatformDriverSelected])
+
+    const handleSetDeliveryPerson = useCallback((personId: string) => {
+        setSelectedDeliveryPersonId(personId)
+        if (personId.startsWith("platform:") && deliveryMethod === "delivery" && !isCarrierDelivery) {
+            setDeliveryStatus((prev) => (isPlatformDriverStatus(prev) ? prev : "preparing"))
+        }
+    }, [deliveryMethod, isCarrierDelivery])
 
     useEffect(() => {
         if (deliveryMethod === "delivery") {
@@ -2345,41 +2358,6 @@ export default function CreateOrder({
                                                                             className={`px-4 py-3 gap-4 ${isMarketplaceLocked ? 'opacity-50 pointer-events-none' : ''}`}
                                                                         />
                                                                     )}
-                                                                    {deliveryMethod === "delivery" && (() => {
-                                                                        const savedDelivery = deliveryBreakdown as any | null
-                                                                        const isCarrier = savedDelivery?.source === "superfrete"
-                                                                        const carrierIcon = isCarrier
-                                                                            ? getCarrierBrandIcon(savedDelivery?.companyName, savedDelivery?.serviceName, savedDelivery?.carrier)
-                                                                            : null
-                                                                        if (savedDelivery) {
-                                                                            return (
-                                                                                <ListItem
-                                                                                    icon={
-                                                                                        isCarrier ? (
-                                                                                            <img src={carrierIcon || ""} alt="Transportadora" className="object-contain" />
-                                                                                        ) : (
-                                                                                            <MotorbikeIcon className="text-brand-dark dark:text-dark-heading" />
-                                                                                        )
-                                                                                    }
-                                                                                    title={
-                                                                                        isCarrier
-                                                                                            ? [savedDelivery?.companyName, savedDelivery?.serviceName].filter(Boolean).join(" - ") || "Transportadora"
-                                                                                            : "Entrega"
-                                                                                    }
-                                                                                    description={
-                                                                                        isCarrier
-                                                                                            ? formatDeliveryDaysRange(savedDelivery?.deliveryMinDays, savedDelivery?.deliveryMaxDays)
-                                                                                            : savedDelivery?.distanceKm != null
-                                                                                                ? `${Number(savedDelivery.distanceKm).toFixed(2)} km de distância`
-                                                                                                : "Entrega a combinar"
-                                                                                    }
-                                                                                    onClick={isMarketplaceLocked ? undefined : handleOpenShippingSheet}
-                                                                                    className={`px-4 py-3 gap-4 ${isMarketplaceLocked ? 'opacity-50 pointer-events-none' : ''}`}
-                                                                                />
-                                                                            )
-                                                                        }
-                                                                        return null
-                                                                    })()}
                                                                 </>
                                                             )}
                                                             <MoneyInput
@@ -2479,8 +2457,9 @@ export default function CreateOrder({
                                             deliveryTime={deliveryTime}
                                             deliveryPeopleOptions={deliveryPeopleOptions}
                                             onOpenDeliveryDriverSheet={() => setIsDriverSheetOpen(true)}
+                                            onOpenShippingSheet={handleOpenShippingSheet}
                                             setDeliveryStatus={setDeliveryStatus}
-                                            setSelectedDeliveryPersonId={setSelectedDeliveryPersonId}
+                                            setSelectedDeliveryPersonId={handleSetDeliveryPerson}
                                             setDeliveryDate={setDeliveryDate}
                                             setDeliveryTime={setDeliveryTime}
                                             deliveryStatusOptions={deliveryStatusOptions}
@@ -2566,16 +2545,16 @@ export default function CreateOrder({
                     deliveryFee={Number(shippingFee) || 0}
                     onDeliveryRequested={() => {
                         setPlatformDriver({ id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
-                        setSelectedDeliveryPersonId("platform:dudit_network")
+                        handleSetDeliveryPerson("platform:dudit_network")
                     }}
                     onDraftDeliverySelected={(deliveryNotes) => {
                         setPlatformDriver({ id: "dudit_network", fullName: "Rede de Entregadores Dudit", isPlatformDriver: true })
-                        setSelectedDeliveryPersonId("platform:dudit_network")
+                        handleSetDeliveryPerson("platform:dudit_network")
                         if (deliveryNotes.trim()) setNotes(deliveryNotes)
                     }}
                     onSelect={(driverId: string, driver?: any) => {
                         if (driver) setPlatformDriver(driver)
-                        setSelectedDeliveryPersonId(driverId)
+                        handleSetDeliveryPerson(driverId)
                     }}
                 />
 

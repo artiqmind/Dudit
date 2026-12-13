@@ -23,6 +23,7 @@ import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
+import { formatDeliveryItemDimensions } from "@/components/delivery/item-dimensions"
 
 export interface DeliveryOrderDetailSheetProps {
     isOpen: boolean
@@ -254,10 +255,10 @@ export default function DeliveryOrderDetailSheet({
                                                 null,
                                             "thumbnail",
                                         )
-                                        const itemSku = item.product_variants?.sku || item.products?.sku || item.sku || "N/A"
                                         const itemUnit = item.products?.unit || item.unit || "un"
                                         const itemPrice = Number(item.product_price || item.price || item.unit_price || 0)
                                         const itemSubtotal = Number(item.subtotal || itemPrice * Number(item.quantity || 0))
+                                        const dimensions = formatDeliveryItemDimensions(item)
 
                                         return (
                                             <div key={item.id} className="flex items-start gap-4">
@@ -280,11 +281,10 @@ export default function DeliveryOrderDetailSheet({
                                                             {formatCurrency(itemSubtotal)}
                                                         </span>
                                                     </div>
-                                                    <div className="text-[10px] text-brand-inactive-text dark:text-dark-body uppercase mb-1">
-                                                        SKU: {itemSku}
+                                                    <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                                        {formatQuantityWithUnit(item.quantity, itemUnit)}{dimensions ? ` · ${dimensions}` : " · Item sem medidas fornecidas"}
                                                     </div>
                                                     <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                                                        {formatQuantityWithUnit(item.quantity, itemUnit)} •{" "}
                                                         {formatUnitPriceWithUnit(itemPrice, itemUnit)}
                                                     </div>
                                                 </div>

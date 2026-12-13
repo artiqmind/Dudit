@@ -1083,11 +1083,6 @@ export default function DriverPaymentModal({
                               <span className="text-3xl font-black text-brand-dark dark:text-dark-heading block">
                                 {formatCurrency(totalRemaining)}
                               </span>
-                              {breakdown[0]?.installmentNumber > 1 && (
-                                <span className="text-xs font-semibold text-brand-primary block mt-1.5">
-                                  {breakdown[0].installmentNumber}x de {formatCurrency(totalRemaining / breakdown[0].installmentNumber)}
-                                </span>
-                              )}
                             </div>
 
                             <InfoCard

@@ -63,7 +63,13 @@ const PromotionSchema = z.object({
 
 // Helper to revalidate promotions routes
 async function revalidatePromotions(partnerId: string) {
-  activeMarketplacePromotionsCache.clear()
+  if (partnerId) {
+    activePromotionsByPartnerCache.delete(partnerId)
+    activePromotionsByPartnerInFlight.delete(partnerId)
+  } else {
+    activePromotionsByPartnerCache.clear()
+    activePromotionsByPartnerInFlight.clear()
+  }
   revalidatePath("/erp/promocoes")
   revalidatePath(`/erp/promocoes/${partnerId}`)
 }
@@ -1188,10 +1194,27 @@ export async function listActivePromotionsForMarketplaceAction(
   )()
 }
 
-const ACTIVE_PROMOTIONS_CACHE_TTL_MS = 15_000
-const ACTIVE_PROMOTIONS_CACHE_MAX = 300
-const activeMarketplacePromotionsCache = new Map<string, { data: Map<string, PricingPromotion[]>; expiresAt: number }>()
-const activeMarketplacePromotionsInFlight = new Map<string, Promise<Map<string, PricingPromotion[]>>>()
+const ACTIVE_PROMOTIONS_CACHE_TTL_MS = 60_000
+const ACTIVE_PROMOTIONS_CACHE_MAX = 500
+const activePromotionsByPartnerCache = new Map<string, { data: PricingPromotion[]; expiresAt: number }>()
+const activePromotionsByPartnerInFlight = new Map<string, Promise<PricingPromotion[]>>()
+
+function setActivePartnerPromotionsCache(partnerId: string, promos: PricingPromotion[], now: number): void {
+  if (activePromotionsByPartnerCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
+    for (const [k, entry] of activePromotionsByPartnerCache.entries()) {
+      if (entry.expiresAt <= now) activePromotionsByPartnerCache.delete(k)
+    }
+    while (activePromotionsByPartnerCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
+      const oldest = activePromotionsByPartnerCache.keys().next().value
+      if (!oldest) break
+      activePromotionsByPartnerCache.delete(oldest)
+    }
+  }
+  activePromotionsByPartnerCache.set(partnerId, {
+    data: promos,
+    expiresAt: now + ACTIVE_PROMOTIONS_CACHE_TTL_MS,
+  })
+}
 
 export async function listActivePromotionsForPartnersAction(partnerIds: string[]): Promise<Map<string, PricingPromotion[]>> {
   if (!partnerIds?.length) return new Map()
@@ -1199,49 +1222,77 @@ export async function listActivePromotionsForPartnersAction(partnerIds: string[]
   const uniquePartnerIds = Array.from(new Set(partnerIds.filter(Boolean)))
   if (uniquePartnerIds.length === 0) return new Map()
 
-  const key = [...uniquePartnerIds].sort().join(":")
   const now = Date.now()
-  const cached = activeMarketplacePromotionsCache.get(key)
-  if (cached && cached.expiresAt > now) {
-    return cached.data
+  const resultMap = new Map<string, PricingPromotion[]>()
+  const waitEntries: Array<{ partnerId: string; promise: Promise<PricingPromotion[]> }> = []
+  const missingPartnerIds: string[] = []
+
+  for (const pid of uniquePartnerIds) {
+    const cached = activePromotionsByPartnerCache.get(pid)
+    if (cached && cached.expiresAt > now) {
+      if (cached.data.length > 0) resultMap.set(pid, cached.data)
+      continue
+    }
+    const existing = activePromotionsByPartnerInFlight.get(pid)
+    if (existing) {
+      waitEntries.push({ partnerId: pid, promise: existing })
+      continue
+    }
+    missingPartnerIds.push(pid)
   }
 
-  const existing = activeMarketplacePromotionsInFlight.get(key)
-  if (existing) {
+  let batchPromise: Promise<Map<string, PricingPromotion[]>> | null = null
+  if (missingPartnerIds.length > 0) {
+    batchPromise = loadActivePromotionsForPartners(missingPartnerIds).then((fetchedMap) => {
+      const ts = Date.now()
+      for (const pid of missingPartnerIds) {
+        const promos = fetchedMap.get(pid) ?? []
+        setActivePartnerPromotionsCache(pid, promos, ts)
+      }
+      return fetchedMap
+    })
+
+    for (const pid of missingPartnerIds) {
+      const perPartnerPromise = batchPromise.then((fetchedMap) => fetchedMap.get(pid) ?? [])
+      activePromotionsByPartnerInFlight.set(pid, perPartnerPromise)
+      void perPartnerPromise.finally(() => {
+        if (activePromotionsByPartnerInFlight.get(pid) === perPartnerPromise) {
+          activePromotionsByPartnerInFlight.delete(pid)
+        }
+      }).catch(() => {})
+    }
+  }
+
+  if (waitEntries.length > 0) {
     const waitStartedAt = performance.now()
-    const result = await existing
+    const [waitedResults, fetchedMap] = await Promise.all([
+      Promise.all(waitEntries.map((entry) => entry.promise.catch(() => [] as PricingPromotion[]))),
+      batchPromise ? batchPromise.catch(() => new Map<string, PricingPromotion[]>()) : Promise.resolve(null),
+    ])
     await traceRequestPhase("promotions.coalesced", waitStartedAt, {
-      partnerCount: uniquePartnerIds.length,
+      partnerCount: waitEntries.length,
       shared: true,
     })
-    return result
+    waitEntries.forEach((entry, index) => {
+      const promos = waitedResults[index]
+      if (promos && promos.length > 0) resultMap.set(entry.partnerId, promos)
+    })
+    if (fetchedMap) {
+      for (const [pid, promos] of fetchedMap.entries()) {
+        if (promos.length > 0) resultMap.set(pid, promos)
+      }
+    }
+    return resultMap
   }
 
-  const pending = loadActivePromotionsForPartners(uniquePartnerIds).then((result) => {
-    const ts = Date.now()
-    if (activeMarketplacePromotionsCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
-      for (const [k, entry] of activeMarketplacePromotionsCache.entries()) {
-        if (entry.expiresAt <= ts) activeMarketplacePromotionsCache.delete(k)
-      }
-      while (activeMarketplacePromotionsCache.size >= ACTIVE_PROMOTIONS_CACHE_MAX) {
-        const oldest = activeMarketplacePromotionsCache.keys().next().value
-        if (!oldest) break
-        activeMarketplacePromotionsCache.delete(oldest)
-      }
+  if (batchPromise) {
+    const fetchedMap = await batchPromise
+    for (const [pid, promos] of fetchedMap.entries()) {
+      if (promos.length > 0) resultMap.set(pid, promos)
     }
-    activeMarketplacePromotionsCache.set(key, {
-      data: result,
-      expiresAt: ts + ACTIVE_PROMOTIONS_CACHE_TTL_MS,
-    })
-    return result
-  })
-  activeMarketplacePromotionsInFlight.set(key, pending)
-  void pending.finally(() => {
-    if (activeMarketplacePromotionsInFlight.get(key) === pending) {
-      activeMarketplacePromotionsInFlight.delete(key)
-    }
-  }).catch(() => {})
-  return pending
+  }
+
+  return resultMap
 }
 
 async function loadActivePromotionsForPartners(partnerIds: string[]): Promise<Map<string, PricingPromotion[]>> {

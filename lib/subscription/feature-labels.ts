@@ -71,7 +71,7 @@ export const HARDCODED_PLANS: Record<string, { name: string; objective: string; 
       "Cadastro rápido de produtos e serviços",
     ],
     limits: [
-      "Até 15 itens no catálogo",
+      "Até 15 itens no catálogo (até 5 fotos/item)",
       "Até 25 pedidos por mês",
       "1 usuário",
     ],
@@ -94,7 +94,7 @@ export const HARDCODED_PLANS: Record<string, { name: string; objective: string; 
       "Importação XML (NF-e) - até 20/mês",
     ],
     limits: [
-      "Até 100 itens no catálogo",
+      "Até 200 itens no catálogo (até 8 fotos/item)",
       "Até 150 pedidos por mês",
       "Até 20 importações XML por mês",
       "3 usuários",
@@ -111,7 +111,8 @@ export const HARDCODED_PLANS: Record<string, { name: string; objective: string; 
       "Metas e desempenho da equipe",
       "Lembretes e envios automáticos via WhatsApp",
       "Importação de XML (NF-e)",
-      "Planos e assinaturas recorrentes"
+      "Planos e assinaturas recorrentes",
+      "Todos os aplicativos de vendas e logística inclusos",
     ],
     limits: [
       "Itens e pedidos ilimitados",

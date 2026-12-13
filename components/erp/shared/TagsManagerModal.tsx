@@ -64,7 +64,6 @@ export const TagsManagerModal: React.FC<TagsManagerModalProps> = ({
                         <Button
                             onClick={handleSave}
                             disabled={disabled}
-                            leftIcon={<PlusIcon className="w-4 h-4" />}
                         >
                             Salvar
                         </Button>

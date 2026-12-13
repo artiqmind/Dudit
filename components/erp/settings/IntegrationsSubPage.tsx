@@ -316,6 +316,8 @@ export const IntegrationsSubPage = ({
     const [isLoading, setIsLoading] = useState(false)
     const [isCheckingPlan, setIsCheckingPlan] = useState(!contextPlanSlug)
     const [planSlug, setPlanSlug] = useState<string>(contextPlanSlug || "free")
+    const [mpAllowedFromOverview, setMpAllowedFromOverview] = useState<boolean>(false)
+    const [sfAllowedFromOverview, setSfAllowedFromOverview] = useState<boolean>(false)
     const { openPlanUpgrade } = usePlanUpgrade()
 
     const [activeModal, setActiveModal] = useState<"knowMore" | "mpConfig" | "superfreteConfig" | "sfKnowMore" | "tinyConfig" | "tinyKnowMore" | "blingConfig" | "blingKnowMore" | "addonKnowMore" | "addonSubscribe" | null>(null)
@@ -876,8 +878,27 @@ export const IntegrationsSubPage = ({
         }
     }
 
+    const canUseMercadoPago =
+        hasMinimumPlan(planSlug, "crescer") ||
+        mpAllowedFromOverview ||
+        addons.some((a) => a.slug === "national_selling_pack" && a.hasAccess)
+
+    const canUseSuperFrete =
+        hasMinimumPlan(planSlug, "escalar") ||
+        sfAllowedFromOverview ||
+        addons.some(
+            (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
+        )
+
+    const canAccessIntegration = (integration: ConnectFlowIntegration): boolean => {
+        if (integration === "mercadopago") return canUseMercadoPago
+        if (integration === "superfrete") return canUseSuperFrete
+        const requiredPlan = INTEGRATION_CONNECT_META[integration].requiredPlan
+        return !requiredPlan || hasMinimumPlan(planSlug, requiredPlan)
+    }
+
     const fetchSfStatus = useCallback(async () => {
-        if (!hasMinimumPlan(planSlug, "escalar")) return
+        if (!canUseSuperFrete) return
         try {
             const res = await getSuperFreteStatusAction()
             if (res.success) {
@@ -900,10 +921,10 @@ export const IntegrationsSubPage = ({
         } catch (err) {
             console.error("Error fetching SuperFrete status:", err)
         }
-    }, [planSlug, queryClient])
+    }, [canUseSuperFrete, queryClient])
 
     const handleSfConnect = async () => {
-        if (!hasMinimumPlan(planSlug, "escalar")) {
+        if (!canUseSuperFrete) {
             openPlanUpgrade("escalar")
             return
         }
@@ -1318,6 +1339,8 @@ export const IntegrationsSubPage = ({
         if (overviewData.planSlug) {
             setPlanSlug(overviewData.planSlug)
         }
+        setMpAllowedFromOverview(Boolean(overviewData.mercadoPagoAllowed))
+        setSfAllowedFromOverview(Boolean(overviewData.superFreteAllowed))
         setIsCheckingPlan(false)
 
         if (overviewData.mpAcceptedPaymentMethods) {
@@ -1393,7 +1416,7 @@ export const IntegrationsSubPage = ({
 
     const openConnectInfoModal = (integration: ConnectFlowIntegration) => {
         const requiredPlan = INTEGRATION_CONNECT_META[integration].requiredPlan
-        if (requiredPlan && !hasMinimumPlan(planSlug, requiredPlan)) {
+        if (requiredPlan && !canAccessIntegration(integration)) {
             openPlanUpgrade(requiredPlan)
             return
         }
@@ -1436,7 +1459,7 @@ export const IntegrationsSubPage = ({
     }
 
     const handleStartOAuth = async () => {
-        if (!hasMinimumPlan(planSlug, "crescer")) {
+        if (!canUseMercadoPago) {
             setConnectFlow(null)
             openPlanUpgrade("crescer")
             return
@@ -1454,7 +1477,7 @@ export const IntegrationsSubPage = ({
         if (!connectFlow) return
         const { integration } = connectFlow
         const requiredPlan = INTEGRATION_CONNECT_META[integration].requiredPlan
-        if (requiredPlan && !hasMinimumPlan(planSlug, requiredPlan)) {
+        if (requiredPlan && !canAccessIntegration(integration)) {
             setConnectFlow(null)
             openPlanUpgrade(requiredPlan)
             return
@@ -1801,10 +1824,10 @@ export const IntegrationsSubPage = ({
                                                         <span className="font-bold text-brand-dark dark:text-dark-heading text-[17px] leading-tight">Mercado Pago</span>
                                                         {mpConnected ? (
                                                             <Badge variant="green"></Badge>
-                                                        ) : !hasMinimumPlan(planSlug, "crescer") ? (
+                                                        ) : !canUseMercadoPago ? (
                                                             <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 cursor-pointer" onClick={() => openPlanUpgrade("crescer")}>
                                                                 <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Crescer</span>
+                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Crescer ou Add-on</span>
                                                             </div>
                                                         ) : (
                                                             <Badge variant="gray"></Badge>
@@ -2005,10 +2028,10 @@ export const IntegrationsSubPage = ({
                                                         </span>
                                                         {(sfStatus?.connected || superfreteConnected) ? (
                                                             <Badge variant="green"></Badge>
-                                                        ) : !hasMinimumPlan(planSlug, "escalar") ? (
+                                                        ) : !canUseSuperFrete ? (
                                                             <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 cursor-pointer" onClick={() => openPlanUpgrade("escalar")}>
                                                                 <img src={planStarIconForTarget("escalar")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Escalar</span>
+                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Escalar ou Add-on</span>
                                                             </div>
                                                         ) : (
                                                             <Badge variant="gray"></Badge>
@@ -2709,7 +2732,7 @@ export const IntegrationsSubPage = ({
                                         <Button
                                             className="flex-1 h-[46px]"
                                             onClick={() => {
-                                                if (!hasMinimumPlan(planSlug, "escalar")) {
+                                                if (!canUseSuperFrete) {
                                                     setKnowMoreReturnIntegration(null)
                                                     setActiveModal(null)
                                                     openPlanUpgrade("escalar")
@@ -3018,7 +3041,7 @@ export const IntegrationsSubPage = ({
                                                 <Button
                                                     className="flex-1 h-[46px]"
                                                     onClick={() => {
-                                                        if (meta.requiredPlan && !hasMinimumPlan(planSlug, meta.requiredPlan)) {
+                                                        if (meta.requiredPlan && !canAccessIntegration(connectFlow.integration)) {
                                                             setConnectFlow(null)
                                                             openPlanUpgrade(meta.requiredPlan)
                                                             return
@@ -3111,7 +3134,7 @@ export const IntegrationsSubPage = ({
                                         <Button
                                             className="flex-1 h-[46px]"
                                             onClick={() => {
-                                                if (!hasMinimumPlan(planSlug, "crescer")) {
+                                                if (!canUseMercadoPago) {
                                                     setKnowMoreReturnIntegration(null)
                                                     setActiveModal(null)
                                                     openPlanUpgrade("crescer")

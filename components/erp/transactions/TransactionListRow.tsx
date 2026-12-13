@@ -55,9 +55,7 @@ const TransactionListItem = React.memo(
                                     </Tooltip>
                                 )}
                                 {!transaction.isInstallmentGroup && transaction.installmentNumber && transaction.installmentTotalCount && (
-                                    <Tooltip text={`Parcela: ${transaction.installmentNumber}/${transaction.installmentTotalCount}`}>
-                                        <Badge variant="gray" icon={<InstallmentIcon />} className="whitespace-nowrap scale-90 shrink-0" />
-                                    </Tooltip>
+                                    <Badge variant="gray" icon={<InstallmentIcon />} className="whitespace-nowrap scale-90 shrink-0">{`${transaction.installmentNumber}/${transaction.installmentTotalCount}`}</Badge>
                                 )}
                                 {(transaction.recurringId || transaction.isRecurringOccurrence) && (
                                     <Tooltip text="Faturamento: Recorrente">

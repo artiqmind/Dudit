@@ -321,10 +321,6 @@ export default function DeliveryAssignmentDetail({
                                                 <h1 className="truncate text-xl font-bold text-brand-dark dark:text-dark-heading md:text-2xl">{pageTitle}</h1>
                                                 <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body md:text-sm">
                                                     <span>Criado em {formatDateTime(assignment.created_at || assignment.assigned_at)} • </span>
-                                                    <Tooltip text="Entregador da Rede Dudit">
-                                                        <img src="/images/Icon.png" alt="Dudit" className="inline-block h-3.5 w-3.5 shrink-0 cursor-help object-contain align-[-2px]" />
-                                                    </Tooltip>
-                                                    <span>{assignment.driver_name || assignment.full_name || "Entregador"}</span>
                                                 </p>
                                             </div>
                                         </div>
@@ -342,7 +338,7 @@ export default function DeliveryAssignmentDetail({
                                         </div>
                                     </div>
                                     <div className="pt-2 md:pt-4">
-                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b border-brand-border dark:border-dark-border">
+                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                             <TabsTrigger value="resumo">Dados Gerais</TabsTrigger>
                                             <TabsTrigger value="itens" className="hidden lg:inline-flex">Itens do Pedido ({items.length})</TabsTrigger>
                                             <TabsTrigger value="historico" className="hidden lg:inline-flex">Histórico</TabsTrigger>
@@ -412,7 +408,6 @@ export default function DeliveryAssignmentDetail({
                                                                 </h3>
                                                                 {assignment.store_address && (
                                                                     <p className="text-xs text-brand-inactive-text dark:text-dark-body flex items-start gap-1">
-                                                                        <MapPinIcon size={14} className="shrink-0 text-brand-inactive-text mt-0.5" />
                                                                         <span>{assignment.store_address}</span>
                                                                     </p>
                                                                 )}
@@ -556,7 +551,7 @@ export default function DeliveryAssignmentDetail({
                                                                                                 {it.name || it.product_name || "Produto sem nome"}
                                                                                             </h4>
                                                                                             <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
-                                                                                                {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
+                                                                                                {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : " · Item sem medidas fornecidas"}
                                                                                             </div>
                                                                                         </div>
                                                                                     </div>
@@ -593,7 +588,7 @@ export default function DeliveryAssignmentDetail({
                                                                                     {it.name || it.product_name || "Produto sem nome"}
                                                                                 </h4>
                                                                                 <div className="mt-1 text-sm text-brand-inactive-text dark:text-dark-body">
-                                                                                    {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : ""}
+                                                                                    {formatQuantityWithUnit(qty, unit)}{dimensions ? ` · ${dimensions}` : " · Item sem medidas fornecidas"}
                                                                                 </div>
                                                                             </div>
                                                                         </div>

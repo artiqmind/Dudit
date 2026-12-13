@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { captureError } from "@/lib/monitoring/sentry"
 import { redis } from "@/lib/redis"
 import { CircuitOpenError, withCircuitBreaker } from "@/lib/resilience/circuit-breaker"
-import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import {
   SERVICE_LABELS,
@@ -71,7 +71,7 @@ export type CarrierQuoteResult =
 export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
   switch (reason) {
     case "plan":
-      return "Entrega nacional exige o plano Escalar."
+      return "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete)."
     case "origin_missing":
       return "Frete indisponível: cadastre o CEP de origem nas configurações do SuperFrete."
     case "invalid_destination":
@@ -202,7 +202,8 @@ async function loadCarrierContext(
     getPartnerPlan(partnerId),
     findSuperFreteIntegration(supabase, partnerId),
   ])
-  if (!hasMinimumPlan(plan?.slug || "free", "escalar")) {
+  const superFreteAllowed = await hasSuperFreteAccess(partnerId, plan?.slug || "free")
+  if (!superFreteAllowed) {
     return { ok: false, reason: "plan" }
   }
   if (!integration || integration.status !== "connected" || !integration.access_token_encrypted) {

@@ -5,7 +5,12 @@ import { requirePartnerAccessWithPermission, requireUser } from "@/lib/auth/auth
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
-import { getAllPartnerAddons, type PartnerAddonStatus } from "@/lib/services/addon.service"
+import {
+  getAllPartnerAddons,
+  hasMercadoPagoAccess,
+  hasSuperFreteAccess,
+  type PartnerAddonStatus,
+} from "@/lib/services/addon.service"
 import {
   BLING_PROVIDER,
   resolveBlingOAuthAppCredentials,
@@ -45,6 +50,8 @@ const DEFAULT_MP_ACCEPTED_PAYMENT_METHODS: MpAcceptedPaymentMethods = {
 
 export interface IntegrationsOverviewData {
   planSlug: string
+  mercadoPagoAllowed: boolean
+  superFreteAllowed: boolean
   mpAcceptedPaymentMethods: MpAcceptedPaymentMethods | null
   superfrete: SuperFreteStatus | null
   tiny: TinyStatus
@@ -89,6 +96,10 @@ export async function getIntegrationsOverviewAction(): Promise<{
 
     const planSlug = plan?.slug || "free"
     const isEscalar = hasMinimumPlan(planSlug, "escalar")
+    const [mercadoPagoAllowed, superFreteAllowed] = await Promise.all([
+      hasMercadoPagoAccess(partnerId, planSlug),
+      hasSuperFreteAccess(partnerId, planSlug),
+    ])
 
     const bySlug = new Map<string, PartnerIntegrationRow>()
     for (const row of (integrationsRes.data || []) as PartnerIntegrationRow[]) {
@@ -103,7 +114,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
         ? getWhatsappIntegrationAction().catch(() => null)
         : Promise.resolve(null),
       (async (): Promise<SuperFreteStatus | null> => {
-        if (!isEscalar) return null
+        if (!superFreteAllowed) return null
         const integration = bySlug.get(SUPERFRETE_PROVIDER) ?? null
         const connected = integration?.status === "connected" && Boolean(integration?.access_token_encrypted)
         let balance: number | undefined
@@ -134,7 +145,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
             (integration.config as Record<string, any> | null)?.webhook_version ===
               SUPERFRETE_WEBHOOK_SETUP_VERSION,
           ),
-          planAllowed: isEscalar,
+          planAllowed: superFreteAllowed,
           config: (integration?.config as SuperFreteConfig) || null,
         }
       })(),
@@ -220,6 +231,8 @@ export async function getIntegrationsOverviewAction(): Promise<{
       success: true,
       data: {
         planSlug,
+        mercadoPagoAllowed,
+        superFreteAllowed,
         mpAcceptedPaymentMethods,
         superfrete,
         tiny,

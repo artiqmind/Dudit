@@ -9,6 +9,8 @@ import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
+import { getCachedAddresses } from "@/app/actions/shared/addresses"
+import { checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
 
 export const dynamic = 'force-dynamic'
@@ -94,15 +96,25 @@ export default async function PlanDetailsPage({
 
     const userSessionPromise = getCurrentUser()
         .then(async (u) => {
-            if (!u) return { user: null, sessionData: null }
-            const sessionData = await getMarketplaceHomeSessionData(u.id)
-            return { user: u, sessionData }
+            if (!u) return { user: null, sessionData: null, addresses: undefined as any[] | undefined }
+            const [sessionData, addresses] = await Promise.all([
+                getMarketplaceHomeSessionData(u.id),
+                getCachedAddresses(u.id, "user").catch(() => []),
+            ])
+            return { user: u, sessionData, addresses }
         })
-        .catch(() => ({ user: null, sessionData: null }))
+        .catch(() => ({ user: null, sessionData: null, addresses: undefined as any[] | undefined }))
 
-    const [userSession, plan] = await Promise.all([
+    const [userSession, plan, detailAds] = await Promise.all([
         userSessionPromise,
         getPlanCached(id),
+        getSponsoredAdsForSlot("detail", {
+            lat: null,
+            lng: null,
+            citySlug: currentCidadeUf,
+            city: null,
+            state: currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
+        }).catch(() => []),
     ])
 
     if (!plan) {
@@ -134,15 +146,11 @@ export default async function PlanDetailsPage({
     }
 
     const partner = plan.partners || {}
-
-    const detailAds = await getSponsoredAdsForSlot("detail", {
-        lat: userProfile?.latitude ?? null,
-        lng: userProfile?.longitude ?? null,
-        citySlug: currentCidadeUf,
-        city: userProfile?.city ?? null,
-        state: userProfile?.state ?? currentCidadeUf.split("-").pop()?.toUpperCase() ?? null,
-    })
     const detailAd = detailAds[0] ?? null
+    const resolvedPlanPartnerId = plan.partner_id || (partner as any)?.id || null
+    const initialCanBuy = user && resolvedPlanPartnerId
+        ? await checkCanUserBuyFromStoreAction(resolvedPlanPartnerId, plan.store_id || null).catch(() => undefined)
+        : undefined
 
     // Schema.org JSON-LD for Product/Service/Plan
     const storeAddr = (plan as any)?.stores?.addresses?.[0] || partner?.addresses?.[0] || {}
@@ -187,6 +195,8 @@ export default async function PlanDetailsPage({
                 cartCount={cartCount}
                 sponsoredAd={detailAd}
                 orderFlow={plan.orderFlow}
+                initialCanBuy={initialCanBuy}
+                initialUserAddresses={userSession.addresses}
             />
 
             <MarketplaceFooter />
