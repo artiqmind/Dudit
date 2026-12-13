@@ -14,6 +14,7 @@ import { cookies } from "next/headers"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
+import { isValidCitySlug } from "@/lib/validation/city"
 import * as Sentry from "@sentry/nextjs"
 
 const homeJsonLd = {
@@ -197,7 +198,11 @@ function HomePageInitialSkeleton() {
     )
 }
 
-export default function HomePage() {
+export default function HomePage({
+    searchParams,
+}: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
     return (
         <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[80px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
             <script
@@ -208,19 +213,38 @@ export default function HomePage() {
                 Dudit - Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil
             </h1>
             <Suspense fallback={<HomePageInitialSkeleton />}>
-                <HomePageContent />
+                <HomePageContent searchParams={searchParams} />
             </Suspense>
         </div>
     )
 }
 
-async function HomePageContent() {
-    // Resolve auth and cookies together. The outer Suspense boundary can stream
+async function HomePageContent({
+    searchParams,
+}: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+    // Resolve auth, cookies, and optional ?cidade= param together. The outer Suspense boundary can stream
     // the public skeleton while personalized context is being prepared.
-    const [user, cookieStore] = await Promise.all([getCurrentUser(), cookies()])
+    const [user, cookieStore, resolvedSearchParams] = await Promise.all([
+        getCurrentUser(),
+        cookies(),
+        searchParams ?? Promise.resolve({} as Record<string, string | string[] | undefined>),
+    ])
+
+    const rawQueryCity = typeof resolvedSearchParams?.cidade === "string"
+        ? resolvedSearchParams.cidade.trim().toLowerCase()
+        : null
+    const validQueryCity = rawQueryCity && (
+        rawQueryCity === "brasil" ||
+        (rawQueryCity.startsWith("estado-") && Boolean(ESTADO_MAP[rawQueryCity.replace("estado-", "")])) ||
+        isValidCitySlug(rawQueryCity)
+    )
+        ? rawQueryCity
+        : null
 
     const rawCookieCity = cookieStore.get("dudit_city")?.value
-    const cookieCity = rawCookieCity ? decodeURIComponent(rawCookieCity).trim().toLowerCase() : null
+    const cookieCity = validQueryCity || (rawCookieCity ? decodeURIComponent(rawCookieCity).trim().toLowerCase() : null)
 
     const rawCookieCoords = cookieStore.get("dudit_coords")?.value
     let cookieCoords: { lat: number; lng: number } | null = null

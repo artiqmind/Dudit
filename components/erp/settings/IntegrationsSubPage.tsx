@@ -1749,6 +1749,44 @@ export const IntegrationsSubPage = ({
                 description: "Clientes cadastrados que possuem data de nascimento recebem os parabéns todo ano de forma 100% automatizada. Se houver cupom ativo configurado para aniversariantes, o código é enviado junto.",
             },
         ],
+        national_selling_pack: [
+            {
+                title: "O que é o Venda Online & Frete Nacional?",
+                description: "É o pacote pensado para quem usa a Dudit no plano Grátis e quer vender para todo o Brasil sem precisar assinar um plano completo de gestão.\n\nCom ele, sua vitrine passa a aceitar pagamentos online com Mercado Pago e calcula frete nacional automático com a SuperFrete.",
+            },
+            {
+                title: "O que está incluso por R$ 19,90/mês?",
+                list: [
+                    "💳 Checkout online na vitrine com Mercado Pago (Pix, cartão de crédito, débito e boleto)",
+                    "📦 Frete nacional automático via SuperFrete (Correios, JadLog, Loggi e J&T) com emissão de etiquetas",
+                    "🚚 Acesso à tela de Expedição e Entregas e configuração de frete grátis por estado",
+                    "📈 Bônus de limites no plano Grátis: de 15 para 30 itens no catálogo e de 25 para 50 pedidos/mês",
+                ],
+            },
+            {
+                title: "Como começar a vender pro Brasil todo?",
+                description: "Assim que você ativa o pacote, seus pedidos passam automaticamente para o checkout da Dudit. Depois, basta conectar sua conta do Mercado Pago e da SuperFrete na aba Integrações e já sair vendendo com 0% de comissão.",
+            },
+        ],
+        national_shipping: [
+            {
+                title: "O que é o Frete Nacional (SuperFrete)?",
+                description: "O adicional de Frete Nacional libera a integração completa com a SuperFrete no seu plano Crescer — sem precisar trocar de plano.\n\nComo o Crescer já inclui pagamentos online via Mercado Pago, falta apenas o frete automático para você enviar pedidos para todo o Brasil.",
+            },
+            {
+                title: "O que está incluso por R$ 9,90/mês?",
+                list: [
+                    "📦 Cotação automática de frete direto na página do produto, carrinho e checkout",
+                    "🏷️ Emissão de etiquetas com desconto (Correios, JadLog, Loggi e J&T)",
+                    "📍 Rastreamento automático de postagem e entrega atualizado no pedido",
+                    "🎁 Regras de frete grátis por estado e acesso completo à aba Transportadora em Entregas",
+                ],
+            },
+            {
+                title: "Como funciona na prática?",
+                description: "Após ativar, conecte seu token da SuperFrete na aba Integrações e configure seu CEP de origem e dimensões padrão. Já incluso gratuitamente para quem está no plano Escalar.",
+            },
+        ],
     }
 
     return (
@@ -2268,104 +2306,161 @@ export const IntegrationsSubPage = ({
                             </TabsContent>
 
                             <TabsContent value="aplicativos" className="mt-0 focus-visible:outline-none">
-                                <h3 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-4">
-                                    Aceleradores de Vendas
-                                </h3>
-
                                 {loadingAddons && addons.length === 0 ? (
                                     <div className="py-12 flex items-center justify-center">
                                         <Spinner size={24} />
                                     </div>
                                 ) : (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                        {addons.map((item) => {
-                                            const isToggling = togglingSlug === item.slug
-                                            return (
-                                                <div
-                                                    key={item.slug}
-                                                    className="border border-brand-border dark:border-dark-border rounded-2xl p-5 bg-white dark:bg-dark-surface flex flex-col justify-between transition-all"
-                                                >
-                                                    <div>
-                                                        <div className="flex gap-4 items-start">
-                                                            <img
-                                                                src={item.imageSrc}
-                                                                alt={item.name}
-                                                                className="w-12 h-12 rounded-xl object-contain shrink-0"
-                                                            />
-                                                            <div className="flex-1 min-w-0">
-                                                                <div className="flex items-center gap-2 flex-wrap">
-                                                                    <span className="font-bold text-brand-dark dark:text-dark-heading text-[17px] leading-tight block">
-                                                                        {item.name}
-                                                                    </span>
-                                                                    {item.isEnabled ? (
-                                                                        <Badge variant="green"></Badge>
-                                                                    ) : (
-                                                                        <Badge variant="gray"></Badge>
-                                                                    )}
-                                                                </div>
-                                                                <span className="text-xs text-brand-green font-medium block mt-1">
-                                                                    {item.isIncludedInPlan
-                                                                        ? "Incluso no plano Escalar"
-                                                                        : item.subscriptionStatus === "active"
-                                                                            ? `Assinatura ativa • ${formatCurrency(item.price)}/mês`
-                                                                            : item.subscriptionStatus === "pending"
-                                                                                ? `Pagamento pendente • ${formatCurrency(item.price)}/mês`
-                                                                                : item.subscriptionStatus === "cancelled" && item.hasAccess && item.currentPeriodEnd
-                                                                                    ? `Ativo até ${new Date(item.currentPeriodEnd).toLocaleDateString("pt-BR")}`
-                                                                                    : `${formatCurrency(item.price)}/mês • Incluso no plano Escalar`}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-4 leading-relaxed font-normal">
-                                                            {item.shortDescription}
-                                                        </p>
-                                                    </div>
+                                    <div className="space-y-8">
+                                        {(() => {
+                                            const logisticsAddons = addons.filter((a) => a.category === "logistica")
+                                            const salesAddons = addons.filter((a) => a.category !== "logistica")
 
-                                                    <div className="mt-4">
-                                                        <hr className="my-4 border-brand-border dark:border-dark-border" />
-                                                        <div className="flex items-center justify-between gap-3">
-                                                            <div className="flex justify-start gap-2">
-                                                                <Button
-                                                                    variant="link"
-                                                                    onClick={() => {
-                                                                        setSelectedAddonForModal(item)
-                                                                        setAddonKnowMoreStep(0)
-                                                                        setActiveModal("addonKnowMore")
-                                                                    }}
-                                                                >
-                                                                    Saber mais
-                                                                </Button>
-                                                                {item.hasAccess && item.isEnabled && (
+                                            const renderAddonCard = (item: PartnerAddonStatus) => {
+                                                const isToggling = togglingSlug === item.slug
+                                                const isLogistics = item.category === "logistica"
+                                                return (
+                                                    <div
+                                                        key={item.slug}
+                                                        className="border border-brand-border dark:border-dark-border rounded-2xl p-5 bg-white dark:bg-dark-surface flex flex-col justify-between transition-all"
+                                                    >
+                                                        <div>
+                                                            <div className="flex gap-4 items-start">
+                                                                {item.slug === "national_selling_pack" ? (
+                                                                    <div className="flex items-center -space-x-2 shrink-0">
+                                                                        <img
+                                                                            src="/images/icons/payments/MercadoPago.png"
+                                                                            alt="Mercado Pago"
+                                                                            className="w-10 h-10 rounded-xl object-contain bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-1"
+                                                                        />
+                                                                        <img
+                                                                            src="/images/icons/brands/Superfrete.png"
+                                                                            alt="SuperFrete"
+                                                                            className="w-10 h-10 rounded-xl object-contain bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-1"
+                                                                        />
+                                                                    </div>
+                                                                ) : (
+                                                                    <img
+                                                                        src={item.imageSrc}
+                                                                        alt={item.name}
+                                                                        className="w-12 h-12 rounded-xl object-contain shrink-0"
+                                                                    />
+                                                                )}
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading text-[17px] leading-tight block">
+                                                                            {item.name}
+                                                                        </span>
+                                                                        {item.isEnabled ? (
+                                                                            <Badge variant="green"></Badge>
+                                                                        ) : (
+                                                                            <Badge variant="gray"></Badge>
+                                                                        )}
+                                                                    </div>
+                                                                    <span className="text-xs text-brand-green font-medium block mt-1">
+                                                                        {item.isIncludedInPlan
+                                                                            ? "Incluso no plano Escalar"
+                                                                            : item.subscriptionStatus === "active"
+                                                                                ? `Assinatura ativa • ${formatCurrency(item.price)}/mês`
+                                                                                : item.subscriptionStatus === "pending"
+                                                                                    ? `Pagamento pendente • ${formatCurrency(item.price)}/mês`
+                                                                                    : item.subscriptionStatus === "cancelled" && item.hasAccess && item.currentPeriodEnd
+                                                                                        ? `Ativo até ${new Date(item.currentPeriodEnd).toLocaleDateString("pt-BR")}`
+                                                                                        : `${formatCurrency(item.price)}/mês • Incluso no plano Escalar`}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                            <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-4 leading-relaxed font-normal">
+                                                                {item.shortDescription}
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="mt-4">
+                                                            <hr className="my-4 border-brand-border dark:border-dark-border" />
+                                                            <div className="flex items-center justify-between gap-3">
+                                                                <div className="flex justify-start gap-2">
                                                                     <Button
                                                                         variant="link"
                                                                         onClick={() => {
-                                                                            setSelectedAddonForSheet(item)
-                                                                            setIsMetricsSheetOpen(true)
+                                                                            setSelectedAddonForModal(item)
+                                                                            setAddonKnowMoreStep(0)
+                                                                            setActiveModal("addonKnowMore")
                                                                         }}
                                                                     >
-                                                                        Métricas
+                                                                        Saber mais
                                                                     </Button>
-                                                                )}
-                                                                {!item.isIncludedInPlan && item.subscriptionStatus === "active" && (
-                                                                    <Button
-                                                                        variant="link"
-                                                                        onClick={() => setConfirmAddonCancelItem(item)}
-                                                                    >
-                                                                        Cancelar
-                                                                    </Button>
-                                                                )}
+                                                                    {item.hasAccess && item.isEnabled && !isLogistics && (
+                                                                        <Button
+                                                                            variant="link"
+                                                                            onClick={() => {
+                                                                                setSelectedAddonForSheet(item)
+                                                                                setIsMetricsSheetOpen(true)
+                                                                            }}
+                                                                        >
+                                                                            Métricas
+                                                                        </Button>
+                                                                    )}
+                                                                    {item.hasAccess && item.isEnabled && isLogistics && (
+                                                                        <Button
+                                                                            variant="link"
+                                                                            onClick={() => setIntegrationsTab("integracoes")}
+                                                                        >
+                                                                            Conectar
+                                                                        </Button>
+                                                                    )}
+                                                                    {!item.isIncludedInPlan && item.subscriptionStatus === "active" && (
+                                                                        <Button
+                                                                            variant="link"
+                                                                            onClick={() => setConfirmAddonCancelItem(item)}
+                                                                        >
+                                                                            Cancelar
+                                                                        </Button>
+                                                                    )}
+                                                                </div>
+                                                                <Switch
+                                                                    checked={item.isEnabled}
+                                                                    onCheckedChange={(checked) => handleToggleAddon(item, checked)}
+                                                                    disabled={isToggling}
+                                                                    className={isToggling ? "opacity-50 cursor-not-allowed" : ""}
+                                                                />
                                                             </div>
-                                                            <Switch
-                                                                checked={item.isEnabled}
-                                                                onCheckedChange={(checked) => handleToggleAddon(item, checked)}
-                                                                disabled={isToggling}
-                                                                className={isToggling ? "opacity-50 cursor-not-allowed" : ""}
-                                                            />
                                                         </div>
                                                     </div>
-                                                </div>
+                                                )
+                                            }
+
+                                            return (
+                                                <>
+                                                    {logisticsAddons.length > 0 && (
+                                                        <FormSection
+                                                            title="Venda Online e Envio Nacional"
+                                                            description={
+                                                                planSlug === "crescer"
+                                                                    ? "Seu plano Crescer já inclui pagamentos online com Mercado Pago. Adicione o frete nacional abaixo para enviar para todo o Brasil."
+                                                                    : planSlug === "escalar"
+                                                                        ? "Seu plano Escalar já inclui Mercado Pago e Frete Nacional (SuperFrete) sem custo adicional."
+                                                                        : "Receba pagamentos online com Mercado Pago e envie para todo o Brasil com SuperFrete sem precisar assinar um plano completo de gestão."
+                                                            }
+                                                        >
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                                {logisticsAddons.map(renderAddonCard)}
+                                                            </div>
+                                                        </FormSection>
+                                                    )}
+
+                                                    {salesAddons.length > 0 && (
+                                                        <FormSection
+                                                            title="Aceleradores de Vendas"
+                                                            description="Automações inteligentes para recuperar sacolas abandonadas, aumentar seu ticket médio e trazer clientes de volta."
+                                                        >
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                                {salesAddons.map(renderAddonCard)}
+                                                            </div>
+                                                        </FormSection>
+                                                    )}
+                                                </>
                                             )
-                                        })}
+                                        })()}
                                     </div>
                                 )}
                             </TabsContent>
@@ -4105,7 +4200,11 @@ export const IntegrationsSubPage = ({
                                     ? "O que é o Aproveite e Leve Junto?"
                                     : selectedAddonForModal?.slug === "service_return"
                                         ? "O que é o Lembrete de Retorno?"
-                                        : "O que é o Aniversário com Cupom?"
+                                        : selectedAddonForModal?.slug === "national_selling_pack"
+                                            ? "O que é o Venda Online & Frete Nacional?"
+                                            : selectedAddonForModal?.slug === "national_shipping"
+                                                ? "O que é o Frete Nacional (SuperFrete)?"
+                                                : "O que é o Aniversário com Cupom?"
                         }
                         maxWidth="lg"
                     >

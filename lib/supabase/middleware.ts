@@ -566,6 +566,7 @@ export async function middleware(request: NextRequest) {
       c.name === "dudit_coords" ||
       (pathname === "/explorar" && c.name === "dudit_city")
     )
+  const hasExplicitHomeCityParam = pathname === "/" && Boolean(request.nextUrl.searchParams.get("cidade")?.trim())
   const isHomepageAnonymousCacheable =
     pathname === "/" &&
     request.method === "GET" &&
@@ -574,7 +575,7 @@ export async function middleware(request: NextRequest) {
     !request.headers.has("Next-Router-Prefetch") &&
     !request.cookies.getAll().some(c =>
       (c.name.startsWith("sb-") && c.name.includes("-auth-token")) ||
-      c.name === "dudit_city" ||
+      (!hasExplicitHomeCityParam && c.name === "dudit_city") ||
       c.name === "dudit_coords"
     )
 

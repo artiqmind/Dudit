@@ -2,6 +2,7 @@ import "server-only"
 import { syncToExploreRedis, removeFromExploreRedis } from "@/lib/redis-sync"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 import { invalidateInMemoryVersionCache } from "@/app/actions/marketplace/search"
+import { invalidateSharedHomeSectionsCache } from "@/app/actions/marketplace/discover"
 
 let localCacheVersion = 1
 
@@ -11,6 +12,7 @@ export async function getCacheVersion(): Promise<number> {
 
 export async function incrementCacheVersion(): Promise<number> {
   localCacheVersion++
+  invalidateSharedHomeSectionsCache()
   await invalidateInMemoryVersionCache()
   return localCacheVersion
 }

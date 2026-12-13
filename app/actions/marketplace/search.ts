@@ -1364,6 +1364,8 @@ export async function invalidateInMemoryVersionCache(): Promise<void> {
     refreshedCatalogCache.clear()
     cityStoreScopeCache.clear()
     inFlightSearches.clear()
+    ftsRpcCache.clear()
+    hydratedSearchRecordCache.clear()
 
     if (!SEARCH_REDIS_CONFIGURED) return
     try {
@@ -1607,6 +1609,24 @@ async function _searchMarketplaceInternal(
 // Lógica de FTS (Full-Text Search) - PostgreSQL ts_rank_cd via RPC
 type MarketplaceSearchHit = { item_type: string; id: string; partner_id?: string; rank: number; created_at: string }
 
+const HYDRATED_RECORD_TTL_MS = 60_000 // 60s per-item hydration cache (cleared on catalog invalidation)
+const HYDRATED_RECORD_MAX = 2000
+const hydratedSearchRecordCache = new Map<string, { data: any; expiresAt: number }>()
+
+function setHydratedSearchRecord(key: string, data: any, now: number): void {
+    if (hydratedSearchRecordCache.size >= HYDRATED_RECORD_MAX) {
+        for (const [k, entry] of hydratedSearchRecordCache.entries()) {
+            if (entry.expiresAt <= now) hydratedSearchRecordCache.delete(k)
+        }
+        while (hydratedSearchRecordCache.size >= HYDRATED_RECORD_MAX) {
+            const oldest = hydratedSearchRecordCache.keys().next().value
+            if (!oldest) break
+            hydratedSearchRecordCache.delete(oldest)
+        }
+    }
+    hydratedSearchRecordCache.set(key, { data, expiresAt: now + HYDRATED_RECORD_TTL_MS })
+}
+
 async function hydrateMarketplaceSearchHits(
     hits: MarketplaceSearchHit[],
     supabase: ReturnType<typeof getAdminClient>
@@ -1617,19 +1637,30 @@ async function hydrateMarketplaceSearchHits(
         return []
     }
 
-    // Hidratação direta via Postgres com chaves primárias (3-5ms, ZERO comandos no Redis)
-    const hitRankMap = new Map(hits.map(h => [`${h.item_type}:${h.id}`, h.rank]))
-    const produtosIds = hits.filter(h => h.item_type === "produto").map(h => h.id)
-    const servicosIds = hits.filter(h => h.item_type === "servico").map(h => h.id)
-    const lojasIds = hits.filter(h => h.item_type === "loja").map(h => h.id)
-    const planosIds = hits.filter(h => h.item_type === "plano").map(h => h.id)
+    // Hidratação direta via Postgres com chaves primárias + cache L1 por item (60s)
+    const now = Date.now()
+    const recordMap = new Map<string, any>()
+    const produtosIds: string[] = []
+    const servicosIds: string[] = []
+    const lojasIds: string[] = []
+    const planosIds: string[] = []
 
-    const promises = []
+    for (const h of hits) {
+        const cacheKey = `${h.item_type}:${h.id}`
+        const cached = hydratedSearchRecordCache.get(cacheKey)
+        if (cached && cached.expiresAt > now) {
+            recordMap.set(String(h.id), cached.data)
+            continue
+        }
+        if (h.item_type === "produto") produtosIds.push(h.id)
+        else if (h.item_type === "servico") servicosIds.push(h.id)
+        else if (h.item_type === "loja") lojasIds.push(h.id)
+        else if (h.item_type === "plano") planosIds.push(h.id)
+    }
 
-    let _hydrateProdIdx = -1, _hydrateServIdx = -1
+    const promises: Array<PromiseLike<{ type: string; data: any[] | null }>> = []
 
     if (produtosIds.length > 0) {
-        _hydrateProdIdx = promises.length
         promises.push(
             supabase.from("products").select(`
                 id, short_id, status, moderation_status, moderation_reason, name, price, promotional_price, stock_available, stock_quantity, images, video_thumbnail, rating,
@@ -1646,10 +1677,10 @@ async function hydrateMarketplaceSearchHits(
                 .in("id", produtosIds)
                 .eq("status", "ativo")
                 .eq("show_in_marketplace", true)
+                .then((res: { data: any[] | null }) => ({ type: "produto", data: res.data }))
         )
     }
     if (servicosIds.length > 0) {
-        _hydrateServIdx = promises.length
         promises.push(
             supabase.from("services").select(`
                 id, short_id, status, moderation_status, moderation_reason, name, price, promotional_price, images, video_thumbnail, rating, category_id, duration_minutes, billing_unit, price_type, created_at,
@@ -1664,6 +1695,7 @@ async function hydrateMarketplaceSearchHits(
                 .in("status", ["ativo", "active"])
                 .is("deleted_at", null)
                 .eq("show_in_marketplace", true)
+                .then((res: { data: any[] | null }) => ({ type: "servico", data: res.data }))
         )
     }
     if (lojasIds.length > 0) {
@@ -1672,6 +1704,7 @@ async function hydrateMarketplaceSearchHits(
                 id, short_id, name, slug, description, logo_url, banner_url, rating, created_at, is_showcase_active, partner_id, marketplace_reputation, addresses!store_id!left(city, state, neighborhood, latitude, longitude), delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
                 partners!inner(id, created_at, category_id, category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
             `).in("id", lojasIds)
+                .then((res: { data: any[] | null }) => ({ type: "loja", data: res.data }))
         )
     }
     if (planosIds.length > 0) {
@@ -1691,16 +1724,19 @@ async function hydrateMarketplaceSearchHits(
                 .eq("status", "active")
                 .eq("show_in_marketplace", true)
                 .or("moderation_status.eq.approved,moderation_status.is.null")
+                .then((res: { data: any[] | null }) => ({ type: "plano", data: res.data }))
         )
     }
 
-    const queryResults = await Promise.all(promises)
-    const recordMap = new Map<string, any>()
+    const queryResults = promises.length > 0 ? await Promise.all(promises) : []
+    const fetchedAt = Date.now()
 
     queryResults.forEach((res) => {
         if (res.data) {
             for (const row of res.data) {
-                recordMap.set(String(row.id), row)
+                const rowId = String(row.id)
+                recordMap.set(rowId, row)
+                setHydratedSearchRecord(`${res.type}:${rowId}`, row, fetchedAt)
             }
         }
     })

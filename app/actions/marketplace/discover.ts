@@ -2126,7 +2126,15 @@ function fetchPersonalized(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<HomeS
 }
 
 
+const SHARED_HOME_MEM_TTL_MS = 60_000 // 60s in-process L1 shield (avoids unstable_cache JSON deserialization per hit)
+const SHARED_HOME_MEM_MAX = 150
+const sharedHomeSectionsMemCache = new Map<string, { data: HomeSection[]; expiresAt: number }>()
 const inFlightSharedHomeSections = new Map<string, Promise<HomeSection[]>>()
+
+export function invalidateSharedHomeSectionsCache(): void {
+    sharedHomeSectionsMemCache.clear()
+    inFlightSharedHomeSections.clear()
+}
 
 // Bloco privado "Você pode gostar" da home. Desativado por enquanto: evita as
 // consultas de favoritos/compras por usuário a cada carregamento da home.
@@ -2154,27 +2162,52 @@ const getSharedHomeSections = (
 
 export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> {
     const sharedKey = `${ctx.scope}:${ctx.citySlug}:${ctx.stateOnly ? "state" : "city"}`
-    let sharedPromise = inFlightSharedHomeSections.get(sharedKey)
-    if (!sharedPromise) {
-        sharedPromise = getSharedHomeSections(
-            ctx.scope,
-            ctx.citySlug,
-            ctx.stateOnly,
-            ctx
-        )().finally(() => {
-            if (inFlightSharedHomeSections.get(sharedKey) === sharedPromise) {
-                inFlightSharedHomeSections.delete(sharedKey)
-            }
-        })
-        inFlightSharedHomeSections.set(sharedKey, sharedPromise)
-    }
-    const shared = await sharedPromise
+    const now = Date.now()
+    const memCached = sharedHomeSectionsMemCache.get(sharedKey)
+    let shared: HomeSection[]
 
-    // Clone section objects so per-user enrichment/filtering never mutates unstable_cache entries in memory
+    if (memCached && now < memCached.expiresAt) {
+        shared = memCached.data
+    } else {
+        let sharedPromise = inFlightSharedHomeSections.get(sharedKey)
+        if (!sharedPromise) {
+            sharedPromise = getSharedHomeSections(
+                ctx.scope,
+                ctx.citySlug,
+                ctx.stateOnly,
+                ctx
+            )().then((result) => {
+                const ts = Date.now()
+                if (sharedHomeSectionsMemCache.size >= SHARED_HOME_MEM_MAX) {
+                    for (const [k, entry] of sharedHomeSectionsMemCache.entries()) {
+                        if (entry.expiresAt <= ts) sharedHomeSectionsMemCache.delete(k)
+                    }
+                    if (sharedHomeSectionsMemCache.size >= SHARED_HOME_MEM_MAX) {
+                        sharedHomeSectionsMemCache.clear()
+                    }
+                }
+                sharedHomeSectionsMemCache.set(sharedKey, {
+                    data: result,
+                    expiresAt: ts + SHARED_HOME_MEM_TTL_MS,
+                })
+                return result
+            }).finally(() => {
+                if (inFlightSharedHomeSections.get(sharedKey) === sharedPromise) {
+                    inFlightSharedHomeSections.delete(sharedKey)
+                }
+            })
+            inFlightSharedHomeSections.set(sharedKey, sharedPromise)
+        }
+        shared = await sharedPromise
+    }
+
+    // Clone section objects so per-user enrichment/filtering never mutates cached entries in memory.
+    // Skip copying `_allItems` when neither coords nor userId are present (it is stripped before RSC serialization).
+    const needsAllItems = Boolean(ctx.coords || ctx.userId)
     const sections: HomeSection[] = shared.map((section) => ({
         ...section,
         items: Array.isArray(section.items) ? [...section.items] : [],
-        _allItems: Array.isArray(section._allItems) ? [...section._allItems] : undefined,
+        ...(needsAllItems && Array.isArray(section._allItems) ? { _allItems: [...section._allItems] } : { _allItems: undefined }),
     }))
 
     // Enriquecer distância em todas as seções quando temos coordenadas do usuário
