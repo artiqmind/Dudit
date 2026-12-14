@@ -23,6 +23,7 @@ import OrderPageControls from "./OrderPageControls"
 import CreateOrder from "./CreateOrder"
 import OrderDetailView from "./OrderDetailView"
 import PaymentStatusModal from "./PaymentStatusModal"
+import ErpDeliveryOtpSection from "@/components/erp/deliveries/ErpDeliveryOtpSection"
 
 // Icons
 import {
@@ -65,7 +66,7 @@ import DefaultModal from "@/components/reusable/DefaultModal"
 import { BulkEditActionsModal, BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
 import NotesSheet from "@/components/erp/shared/NotesSheet"
 import { updateOrderNotesAction, updateOrdersStatusInBatchAction, getERPOrdersPageAction, getOrderDetailsAction, getOrderCancelRefundContextAction, type ERPOrderListCursor } from "@/app/actions/erp/orders"
-import { getDeliveryStatusMeta, getDeliveryStatusLabelForType, DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, MIXED_STATUS_OPTIONS, getDeliveryStatusLabel, canonicalDeliveryStatus, DELIVERY_STATUS_FILTER_OPTIONS, getFulfillmentModeLabel, getOrderStageInfo } from "@/lib/orders/status"
+import { getDeliveryStatusMeta, getDeliveryStatusLabelForType, DELIVERY_STATUS_OPTIONS, PICKUP_STATUS_OPTIONS, MIXED_STATUS_OPTIONS, getDeliveryStatusLabel, canonicalDeliveryStatus, DELIVERY_STATUS_FILTER_OPTIONS, getFulfillmentModeLabel } from "@/lib/orders/status"
 import { getCarrierStatusLabel, getCarrierStatusVariant, getDeliveryStatusForCarrier, getOutboundShipments, isCarrierOrder, isCarrierBoundForLocalDelivery } from "@/lib/orders/carrier-status"
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
@@ -169,7 +170,7 @@ const sortDeliveryTypes = (values: string[]) =>
         return (ai === -1 ? DELIVERY_TYPE_ORDER.length : ai) - (bi === -1 ? DELIVERY_TYPE_ORDER.length : bi)
     })
 
-const STATUS_FILTER_OPTIONS = ["Pago", "Pendente", "Enviado", "Cancelado", "Em análise", "Parcialmente Pago", "Entregue"]
+const STATUS_FILTER_OPTIONS = ["Pago", "Aguardando pagamento", "Em análise", "Parcialmente Pago", "Cancelado"]
 
 const COLUMNS: { id: string; label: string; align: "left" | "center" | "right"; width: string }[] = [
     { id: "order_id", label: "Pedido", align: "left", width: "200px" },
@@ -255,7 +256,7 @@ export default function OrdersPage({
     const router = useRouter()
     const [initialDetailTab, setInitialDetailTab] = useState<string | undefined>(undefined)
 
-    const { planSlug } = usePermissions()
+    const { planSlug, role } = usePermissions()
     const { openPlanUpgrade } = usePlanUpgrade()
     const hasEscalarPlan = hasMinimumPlan(planSlug, "escalar")
     const [showSuggestions, setShowSuggestions] = useState(false)
@@ -351,6 +352,9 @@ export default function OrdersPage({
     const [orderRequiresOtp, setOrderRequiresOtp] = useState(false)
     const [orderRequiresMutualConfirmation, setOrderRequiresMutualConfirmation] = useState(false)
     const [checkingOtpRequirement, setCheckingOtpRequirement] = useState(false)
+    const [deliveryOtpModalOpen, setDeliveryOtpModalOpen] = useState(false)
+    const normalizedRole = String(role || "").toLowerCase()
+    const canBypassDeliveryOtp = normalizedRole === "owner" || normalizedRole === "admin"
     const [paymentStatusModal, setPaymentStatusModal] = useState<{ open: boolean; order: Order | null }>({ open: false, order: null })
     const [paymentStatusValue, setPaymentStatusValue] = useState("pending")
     const [sinalActionModal, setSinalActionModal] = useState<{ open: boolean; order: Order | null }>({ open: false, order: null })
@@ -489,10 +493,14 @@ export default function OrdersPage({
 
         const result = effectiveOrders
             .map((o: any): Order => {
+                // A primeira badge da lista é o status de PAGAMENTO do pedido.
+                // Ela nunca deve repetir o andamento de entrega (que tem badge
+                // própria ao lado). Situações de fulfillment legado
+                // (shipped/delivered) já pressupõem pagamento confirmado.
                 const statusMap: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
                     paid: { label: "Pago", icon: <CheckCircleIcon size={12} />, color: "green" },
-                    shipped: { label: "Enviado", icon: <DeliverySentIcon size={12} />, color: "blue" },
-                    delivered: { label: "Entregue", icon: <CheckCircleIcon size={12} />, color: "green" },
+                    shipped: { label: "Pago", icon: <CheckCircleIcon size={12} />, color: "green" },
+                    delivered: { label: "Pago", icon: <CheckCircleIcon size={12} />, color: "green" },
                     cancelled: { label: "Cancelado", icon: <CancelCircleIcon size={12} />, color: "red" },
                     in_process: { label: "Em análise", icon: <ClockIcon size={12} />, color: "yellow" },
                     pending: { label: "Aguardando pagamento", icon: <ClockIcon size={12} />, color: "gray" },
@@ -522,30 +530,6 @@ export default function OrdersPage({
                 const hasOnlyServices = o.order_source === "admin_service_order" || o.order_source === "Ordem de Serviço" || (orderItems.length > 0 && orderItems.every((item: any) => item.service_id || item.line_type === "service_booking"))
                 const deliveryType = o.delivery_type || "delivery"
 
-                // Etapa canônica compartilhada com "Meus Pedidos" (Pago → Em
-                // andamento → … → Concluído). A badge da lista passa a refletir
-                // o andamento real do pedido, não apenas a situação do pagamento.
-                const stageInfo = getOrderStageInfo({
-                    situation: o.situation,
-                    delivery_status: o.delivery_status,
-                    delivery_type: deliveryType,
-                    order_items: orderItems,
-                })
-                if (stageInfo) {
-                    const stageIcons: Record<string, React.ReactNode> = {
-                        "Em andamento": <ClockIcon size={12} />,
-                        "Em progresso": <ClockIcon size={12} />,
-                        "Finalizado": <DeliverySentIcon size={12} />,
-                        "Enviado": <DeliverySentIcon size={12} />,
-                        "Pronto para retirada": <DeliveryPickupIcon size={12} />,
-                        "Concluído": <CheckCircleIcon size={12} />,
-                        "Retirado": <CheckCircleIcon size={12} />,
-                        "Pedido entregue": <CheckCircleIcon size={12} />,
-                    }
-                    statusInfo.label = stageInfo.label
-                    statusInfo.color = stageInfo.tone
-                    statusInfo.icon = stageIcons[stageInfo.label] || statusInfo.icon
-                }
                 const cust = Array.isArray(o.customers) ? o.customers[0] : o.customers
                 const resolvedCustomerName = (o.customer_name && o.customer_name !== "Consumidor final")
                     ? o.customer_name
@@ -850,6 +834,7 @@ export default function OrdersPage({
         }
 
         setDeliveryStatusModal({ open: true, order })
+        setDeliveryOtpModalOpen(false)
         setDeliveryOtpInput("")
         setBypassDeliveryOtp(false)
         setBypassReasonInput("")
@@ -978,6 +963,28 @@ export default function OrdersPage({
             setDeliveryStatusModal({ open: false, order: null })
             await saveDeliveryStatusChange(targetOrder, nextStatus)
         }
+    }
+
+    const handleDeliveryStatusSave = () => {
+        // OTP obrigatório: a confirmação de entrega acontece em um modal dedicado,
+        // aberto por cima deste (evita o código ficar espremido no mesmo formulário).
+        if (deliveryStatusValue === "delivered" && orderRequiresOtp && !(canBypassDeliveryOtp && bypassDeliveryOtp)) {
+            setDeliveryOtpModalOpen(true)
+            return
+        }
+        void submitDeliveryStatusChange()
+    }
+
+    const closeDeliveryOtpModal = () => {
+        setDeliveryOtpModalOpen(false)
+        // Ao cancelar, descarta a intenção de bypass para não submeter sem confirmação.
+        setBypassDeliveryOtp(false)
+        setBypassReasonInput("")
+    }
+
+    const confirmDeliveryOtpAndSave = () => {
+        setDeliveryOtpModalOpen(false)
+        void submitDeliveryStatusChange()
     }
 
     const openPaymentStatusModal = (order: Order) => {
@@ -1972,8 +1979,8 @@ export default function OrdersPage({
                             Cancelar
                         </Button>
                         <Button
-                            onClick={submitDeliveryStatusChange}
-                            disabled={deliveryStatusValue === "delivered" && orderRequiresOtp && !bypassDeliveryOtp && deliveryOtpInput.trim().length !== 6}
+                            onClick={handleDeliveryStatusSave}
+                            disabled={deliveryStatusValue === "delivered" && orderRequiresOtp && !canBypassDeliveryOtp && checkingOtpRequirement}
                         >
                             Salvar
                         </Button>
@@ -2017,44 +2024,6 @@ export default function OrdersPage({
                         />
                     )}
 
-                    {deliveryStatusValue === "delivered" && orderRequiresOtp && (
-                        <div className="flex flex-col gap-3 p-3 bg-brand-primary/5 dark:bg-brand-primary/10 rounded-lg border border-brand-primary/20">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-brand-primary">
-                                <ShieldIcon size={18} />
-                                <span>Confirmação de Entrega (OTP)</span>
-                            </div>
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                Este pedido exige o código de 6 dígitos fornecido pelo cliente para confirmar a entrega.
-                            </p>
-                            {!bypassDeliveryOtp ? (
-                                <Input
-                                    label="Código de 6 dígitos"
-                                    placeholder="000000"
-                                    value={deliveryOtpInput}
-                                    onChange={(e) => setDeliveryOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                                    maxLength={6}
-                                    className="tracking-widest font-mono text-center text-lg font-bold"
-                                />
-                            ) : (
-                                <Input
-                                    label="Motivo do Bypass Administrativo"
-                                    placeholder="Ex: Cliente sem celular / autorizado por telefone"
-                                    value={bypassReasonInput}
-                                    onChange={(e) => setBypassReasonInput(e.target.value)}
-                                />
-                            )}
-                            <div className="flex items-center gap-2 pt-1 border-t border-brand-border dark:border-dark-border">
-                                <Checkbox
-                                    label="Bypassar código (Autorização de Administrador)"
-                                    id="erp-bypass-otp-orders"
-                                    checked={bypassDeliveryOtp}
-                                    onChange={(checked) => setBypassDeliveryOtp(checked)}
-                                    className="h-4 w-4"
-                                />
-                            </div>
-                        </div>
-                    )}
-
                     {deliveryStatusValue === "delivered" && !orderRequiresOtp && orderRequiresMutualConfirmation && (
                         <div className="flex flex-col gap-3 border-t border-brand-border dark:border-dark-border">
                             <div className="flex items-center gap-2 text-sm font-semibold text-brand-primary">
@@ -2084,6 +2053,43 @@ export default function OrdersPage({
                         </div>
                     )}
                 </div>
+            </DefaultModal>
+
+            <DefaultModal
+                isOpen={deliveryOtpModalOpen && Boolean(deliveryStatusModal.order)}
+                onClose={closeDeliveryOtpModal}
+                title="Código de Entrega Obrigatório"
+                maxWidth="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="outline" onClick={closeDeliveryOtpModal}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={confirmDeliveryOtpAndSave}
+                            disabled={
+                                canBypassDeliveryOtp && bypassDeliveryOtp
+                                    ? !bypassReasonInput.trim()
+                                    : deliveryOtpInput.trim().length !== 6
+                            }
+                        >
+                            Confirmar Entrega
+                        </Button>
+                    </div>
+                }
+            >
+                <ErpDeliveryOtpSection
+                    code={deliveryOtpInput}
+                    onCodeChange={setDeliveryOtpInput}
+                    bypassOtp={bypassDeliveryOtp}
+                    onBypassOtpChange={setBypassDeliveryOtp}
+                    bypassReason={bypassReasonInput}
+                    onBypassReasonChange={setBypassReasonInput}
+                    canBypass={canBypassDeliveryOtp}
+                    orderNumber={deliveryStatusModal.order?.displayId}
+                    customerName={deliveryStatusModal.order?.customer_name}
+                    checkboxId="erp-bypass-otp-orders"
+                />
             </DefaultModal>
 
             <DefaultModal

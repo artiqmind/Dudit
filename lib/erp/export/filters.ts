@@ -4,8 +4,9 @@ import { resolveDatePeriodBounds, type DatePeriodFilterValue } from "@/lib/utils
 import type { OrdersExportFilters } from "./types"
 
 const ORDER_STATUS_LABELS: Record<string, string[]> = {
-  Pago: ["paid", "delivered"],
+  Pago: ["paid", "delivered", "shipped"],
   Pendente: ["pending", "unpaid"],
+  "Aguardando pagamento": ["pending", "unpaid"],
   Enviado: ["shipped"],
   Cancelado: ["cancelled"],
   "Em análise": ["in_process"],
