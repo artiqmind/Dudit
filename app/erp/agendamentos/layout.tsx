@@ -1,11 +1,11 @@
 import { hasBusinessCapability } from "@/lib/auth/authorization"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { AccessDenied } from "@/components/erp/access-denied"
 
 export const dynamic = "force-dynamic"
 
 export default async function AgendamentosLayout({ children }: { children: React.ReactNode }) {
-    const context = await getCurrentPartnerContext()
+    const context = await getErpRequestContext()
     
     if (!context) {
         return <AccessDenied />

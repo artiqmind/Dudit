@@ -215,8 +215,16 @@ export async function invalidateServiceCache(
   }
 
   try {
-    const { revalidateTag, revalidatePath } = await import('next/cache')
-    const safeRevalidateTag = (tag: string) => {
+    const { revalidateTag, revalidatePath, updateTag } = await import('next/cache')
+    const expireTagImmediately = (tag: string) => {
+      try {
+        if (typeof updateTag === 'function') {
+          updateTag(tag)
+          return
+        }
+      } catch {
+        // Fallback below when invoked outside a Server Action (e.g. Route Handler)
+      }
       try {
         (revalidateTag as any)(tag, 'max')
       } catch {
@@ -224,11 +232,11 @@ export async function invalidateServiceCache(
       }
     }
 
-    safeRevalidateTag(`service-${serviceId}`)
-    safeRevalidateTag(`partner-${partnerId}`)
-    safeRevalidateTag(TAGS.services(partnerId))
-    safeRevalidateTag('services')
-    safeRevalidateTag(TAGS.marketplace)
+    expireTagImmediately(`service-${serviceId}`)
+    expireTagImmediately(`partner-${partnerId}`)
+    expireTagImmediately(TAGS.services(partnerId))
+    expireTagImmediately('services')
+    expireTagImmediately(TAGS.marketplace)
 
     try {
       revalidatePath('/erp/servicos')
@@ -248,8 +256,16 @@ export async function invalidateRecurringPlanCache(
   await incrementCacheVersion()
 
   try {
-    const { revalidateTag, revalidatePath } = await import('next/cache')
-    const safeRevalidateTag = (tag: string) => {
+    const { revalidateTag, revalidatePath, updateTag } = await import('next/cache')
+    const expireTagImmediately = (tag: string) => {
+      try {
+        if (typeof updateTag === 'function') {
+          updateTag(tag)
+          return
+        }
+      } catch {
+        // Fallback below when invoked outside a Server Action (e.g. Route Handler)
+      }
       try {
         (revalidateTag as any)(tag, 'max')
       } catch {
@@ -257,12 +273,12 @@ export async function invalidateRecurringPlanCache(
       }
     }
 
-    safeRevalidateTag(`recurring-plan-${planId}`)
-    safeRevalidateTag(`partner-${partnerId}`)
-    safeRevalidateTag(TAGS.partner(partnerId))
-    safeRevalidateTag('recurring-plans')
-    safeRevalidateTag('marketplace-search')
-    safeRevalidateTag(TAGS.marketplace)
+    expireTagImmediately(`recurring-plan-${planId}`)
+    expireTagImmediately(`partner-${partnerId}`)
+    expireTagImmediately(TAGS.partner(partnerId))
+    expireTagImmediately('recurring-plans')
+    expireTagImmediately('marketplace-search')
+    expireTagImmediately(TAGS.marketplace)
 
     try {
       revalidatePath('/erp/recorrentes/planos')

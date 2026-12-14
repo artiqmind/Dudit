@@ -158,18 +158,29 @@ export default async function PlanDetailsPage({
     const planState = (partner as any)?.state || storeAddr?.state || ""
     const planStoreName = (plan as any)?.stores?.name || partner?.store_name || "Dudit"
 
+    const planCreatedAt = (plan as any)?.created_at ? new Date((plan as any).created_at) : null
+    const planValidFrom = planCreatedAt && !Number.isNaN(planCreatedAt.getTime())
+        ? planCreatedAt.toISOString()
+        : undefined
+
     const schemaJsonLd = {
         '@context': 'https://schema.org',
-        '@type': 'Product',
+        '@type': 'Service',
         name: plan.name,
+        serviceType: 'Assinatura recorrente',
         description: plan.description || `Plano de assinatura ${plan.name} disponível em ${planCity} na Dudit.`,
         image: (plan.images && plan.images[0]) || partner?.store_image_url || absoluteAsset('/images/Logo.png'),
         keywords: `${plan.name}, assinatura em ${planCity}, planos em ${planCity}, dudit`,
+        provider: {
+            '@type': 'Organization',
+            name: planStoreName,
+        },
         offers: {
             '@type': 'Offer',
             url: `https://dudit.com.br${getPlanUrl(plan)}`,
             priceCurrency: 'BRL',
             price: plan.price,
+            ...(planValidFrom ? { validFrom: planValidFrom } : {}),
             availability: 'https://schema.org/InStock',
             areaServed: planCity === 'Brasil'
                 ? { '@type': 'Country', name: 'Brasil' }

@@ -213,10 +213,13 @@ export default async function VendorPage({
   const storeState = address?.state || store.state || ""
   const storeRating = Number(store.rating ?? 0)
 
+  const storeOfferCategories = Array.from(new Set([...productCategories, ...serviceCategories])).slice(0, 12)
+
   const schemaJsonLd = {
     '@context': 'https://schema.org',
     '@type': ['Store', 'LocalBusiness', 'Organization'],
     name: store.name,
+    url: `https://dudit.com.br${canonicalUrl}`,
     image: store.logo_url || absoluteAsset('/images/Logo.png'),
     description: store.description || '',
     address: {
@@ -228,45 +231,25 @@ export default async function VendorPage({
       addressCountry: 'BR',
     },
     telephone: store.phone || store.whatsapp_phone || '',
-    aggregateRating: storeRating > 0 ? {
-      '@type': 'AggregateRating',
-      ratingValue: storeRating.toFixed(1),
-      reviewCount: statsBase?.reviewsCount || 1,
-    } : undefined,
-    makesOffer: [
-      ...(filteredProducts || []).slice(0, 3).map((p: any) => ({
-        '@type': 'Offer',
-        price: p.price,
-        priceCurrency: 'BRL',
-        availability: 'https://schema.org/InStock',
-        itemOffered: {
-          '@type': 'Product',
-          name: p.name,
-          offers: {
-            '@type': 'Offer',
-            price: p.price,
-            priceCurrency: 'BRL',
-            availability: 'https://schema.org/InStock',
-          },
-        },
-      })),
-      ...(filteredServices || []).slice(0, 3).map((s: any) => ({
-        '@type': 'Offer',
-        price: s.price,
-        priceCurrency: 'BRL',
-        availability: 'https://schema.org/InStock',
-        itemOffered: {
-          '@type': 'Service',
-          name: s.name,
-          offers: {
-            '@type': 'Offer',
-            price: s.price,
-            priceCurrency: 'BRL',
-            availability: 'https://schema.org/InStock',
-          },
-        },
-      })),
-    ],
+    // Catálogo por categoria (sem Offer/Product aninhados) — evita que a página
+    // da loja seja interpretada pelo Google como listing de produto.
+    ...(storeOfferCategories.length > 0 ? {
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: `Catálogo de ${store.name}`,
+        itemListElement: storeOfferCategories.map((categoryName: string) => ({
+          '@type': 'OfferCatalog',
+          name: categoryName,
+        })),
+      },
+    } : {}),
+    ...(storeRating > 0 && (statsBase?.reviewsCount || 0) > 0 ? {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: storeRating.toFixed(1),
+        reviewCount: statsBase?.reviewsCount || 0,
+      },
+    } : {}),
   }
 
   const partnerData = {

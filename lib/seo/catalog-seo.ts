@@ -315,6 +315,28 @@ export function buildProductSeo({
   const storeData = (Array.isArray(product.stores) ? product.stores[0] : product.stores) || {}
   const storeName = storeData.name || (product.partner_id ? "Loja Parceira Dudit" : "Dudit")
 
+  // Política de devolução real do vendedor (partner_return_policies).
+  // Fallbacks espelham DEFAULT_POLICY de lib/returns/policy.ts.
+  const partnerRecord = Array.isArray(product.partners) ? product.partners[0] : product.partners
+  const rawReturnPolicy = partnerRecord?.partner_return_policies
+  const returnPolicyRow = Array.isArray(rawReturnPolicy) ? rawReturnPolicy[0] : rawReturnPolicy
+  const acceptsShippingReturn = returnPolicyRow?.accepts_shipping_return !== false
+  const acceptsInPersonReturn = returnPolicyRow?.accepts_in_person_return !== false
+  const rawReturnDays = Number(returnPolicyRow?.commercial_deadline_days)
+  const merchantReturnDays = Number.isFinite(rawReturnDays) && rawReturnDays > 0 ? rawReturnDays : 30
+  const shippingPayer = String(returnPolicyRow?.shipping_payer || "case_by_case")
+  const returnMethods: string[] = []
+  if (acceptsShippingReturn) returnMethods.push("https://schema.org/ReturnByMail")
+  if (acceptsInPersonReturn) returnMethods.push("https://schema.org/ReturnInStore")
+  const returnFees = shippingPayer === "seller"
+    ? "https://schema.org/FreeReturn"
+    : "https://schema.org/ReturnFeesCustomerResponsibility"
+
+  const createdAt = product.created_at ? new Date(product.created_at) : null
+  const validFrom = createdAt && !Number.isNaN(createdAt.getTime())
+    ? createdAt.toISOString()
+    : undefined
+
   const schemaJsonLd: Record<string, any> = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -322,7 +344,7 @@ export function buildProductSeo({
     description: cleanDesc || metaDescription,
     image: productImages,
     sku: product.sku || product.short_id || product.id,
-    ...(validGtin ? { gtin: validGtin } : {}),
+    ...(validGtin ? { gtin: validGtin } : { mpn: product.sku || product.short_id || product.id }),
     brand: {
       "@type": "Brand",
       name: brandName || storeName,
@@ -344,6 +366,7 @@ export function buildProductSeo({
       url: productUrl,
       priceCurrency: "BRL",
       price: activePrice,
+      ...(validFrom ? { validFrom } : {}),
       priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
       availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: product.condition === "used"
@@ -366,7 +389,9 @@ export function buildProductSeo({
         "@type": "MerchantReturnPolicy",
         applicableCountry: "BR",
         returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-        merchantReturnDays: 7,
+        merchantReturnDays,
+        ...(returnMethods.length > 0 ? { returnMethod: returnMethods } : {}),
+        returnFees,
       },
       seller: {
         "@type": "Organization",

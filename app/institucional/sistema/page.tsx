@@ -269,7 +269,7 @@ export default function InstitucionalSistemaPage() {
                                     Cadastrou no sistema? Já pode vender online também.
                                 </h2>
                                 <p className="mb-6 max-w-xl text-base leading-relaxed text-gray-300 md:text-lg">
-                                    Você não precisa cadastrar tudo duas vezes. Quando quiser, ativa sua vitrine no marketplace local e nacional da Dudit - pra vender com retirada, delivery na cidade ou envio pelos Correios e transportadoras, com 0% de comissão. E se preferir usar só internamente, é só deixar no privado.
+                                    Sem cadastrar nada duas vezes: ative sua vitrine na cidade e pro Brasil todo com 0% de comissão — ou deixe no privado pra usar só na gestão.
                                 </p>
                                 <Link
                                     href="/institucional/vender"

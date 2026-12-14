@@ -1,6 +1,6 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { checkPermission } from "@/lib/permissions/access"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { getServiceOrderDetailsAction } from "@/app/actions/erp/service-orders"
@@ -14,7 +14,7 @@ export default async function ServiceOrderDetailPageServer({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
 
   const partnerId = context.partnerId

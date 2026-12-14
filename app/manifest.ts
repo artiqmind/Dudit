@@ -4,7 +4,7 @@ import { versionedIconUrl } from '@/lib/pwa-icons'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Dudit | Descubra. Anuncie. Organize.',
+    name: 'Dudit | Comprou, Vendeu, Resolveu!',
     short_name: 'Dudit',
     description:
       'Sistema completo de gestão comercial e vendas com 0% de comissão: venda no balcão (PDV), online na sua cidade ou envie para todo o Brasil via transportadoras e Correios.',

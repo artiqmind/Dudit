@@ -100,13 +100,13 @@ export function getShowcaseSlaPausedEmailHtml({
     }
     .ctaButton {
       display: inline-block;
-      background-color: #16A34A;
+      background-color: #79c325;
       color: #FFFFFF !important;
       text-decoration: none;
       font-weight: 700;
       font-size: 15px;
       padding: 14px 28px;
-      border-radius: 12px;
+      border-radius: 50%;
     }
     .footerContent {
       background-color: #F9FAFB;
@@ -160,7 +160,7 @@ export function getShowcaseSlaPausedEmailHtml({
             </tr>
             <tr>
               <td class="footerContent">
-                <p style="margin: 0 0 6px 0;">© 2026 Dudit - Descubra. Anuncie. Organize.</p>
+                <p style="margin: 0 0 6px 0;">© 2026 Dudit - Comprou, Vendeu, Resolveu!</p>
                 <p style="margin: 0;">Mensagem automática para manter sua loja sempre em dia.</p>
               </td>
             </tr>
@@ -225,13 +225,13 @@ export function getShowcaseRestoredEmailHtml({
     @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
     body, table, td, p, a, li { font-family: 'Montserrat', Arial, sans-serif; }
     body { margin: 0; padding: 0; background-color: #F4F4F5; width: 100% !important; }
-    #bodyCell { padding: 30px 15px; border-top: 4px solid #16A34A; }
+    #bodyCell { padding: 30px 15px; border-top: 4px solid #79c325; }
     #templateContainer { max-width: 560px; width: 100%; background-color: #FFFFFF; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); overflow: hidden; }
     .headerContent { padding: 28px 32px 20px; text-align: center; border-bottom: 1px solid #F3F4F6; }
     .bodyContent { padding: 32px; color: #1F2937; font-size: 15px; line-height: 1.65; }
     h1 { color: #111827; font-size: 21px; font-weight: 700; margin: 0 0 16px; }
     .ctaWrapper { text-align: center; margin: 28px 0 18px; }
-    .ctaButton { display: inline-block; background-color: #16A34A; color: #FFFFFF !important; text-decoration: none; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 12px; }
+    .ctaButton { display: inline-block; background-color: #79c325; color: #FFFFFF !important; text-decoration: none; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 12px; }
     .footerContent { background-color: #F9FAFB; padding: 20px 32px; text-align: center; color: #9CA3AF; font-size: 12px; border-top: 1px solid #F3F4F6; }
   </style>
 </head>
@@ -250,7 +250,7 @@ export function getShowcaseRestoredEmailHtml({
               <td class="bodyContent">
                 <h1>${greeting} Sua vitrine voltou ao ar</h1>
                 <p style="margin-top: 0;">
-                  Obrigado por responder as solicitações dos clientes! A vitrine da <strong>${safeStoreName}</strong>, junto com seus produtos e serviços, já voltou a aparecer normalmente na Dudit.
+                  Obrigado por responder as solicitações dos clientes! A vitrine <strong>${safeStoreName}</strong>, junto com seus produtos e serviços, já voltou a aparecer normalmente na Dudit.
                 </p>
                 <div class="ctaWrapper">
                   <a href="${escapeHtml(erpUrl)}" class="ctaButton">Ir para o meu ERP</a>
@@ -259,7 +259,7 @@ export function getShowcaseRestoredEmailHtml({
             </tr>
             <tr>
               <td class="footerContent">
-                <p style="margin: 0;">© 2026 Dudit - Descubra. Anuncie. Organize.</p>
+                <p style="margin: 0;">© 2026 Dudit - Comprou, Vendeu, Resolveu!</p>
               </td>
             </tr>
           </table>

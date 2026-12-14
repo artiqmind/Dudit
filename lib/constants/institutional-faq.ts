@@ -96,11 +96,11 @@ export const PLANOS_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Posso usar só como vitrine ou só como sistema?",
-        answer: "Sim! O plano libera os dois mundos, mas você usa apenas o que precisa. Quem já tem outro sistema pode usar só a vitrine (com integração Tiny/Bling a partir do Crescer).",
+        answer: "Sim! Você usa só o que fizer sentido pro seu negócio. Quem já tem outro sistema não precisa trocar nada: pode entrar no Grátis e assinar apenas o add-on Venda Online & Frete Nacional (R$ 19,90/mês) para vender online com pagamento e envio pro Brasil todo — ou integrar Tiny/Bling a partir do Crescer.",
     },
     {
         question: "Em qual plano entra entrega na cidade e envio pro Brasil?",
-        answer: "No Grátis você atende por retirada e combina a entrega pelo WhatsApp. No Crescer entram as entregas locais configuradas e pagamento online. No Escalar entra o frete automático pelos Correios e transportadoras pro Brasil inteiro.",
+        answer: "No Grátis você combina a entrega pelo WhatsApp — ou ativa o add-on Venda Online & Frete Nacional (R$ 19,90/mês) pra liberar Mercado Pago, frete nacional com SuperFrete e gestão de envios sem precisar de ERP. No Crescer (R$ 29,90/mês) entram as entregas locais configuradas (delivery próprio) e pagamento online, podendo somar só o SuperFrete por R$ 9,90/mês. No Escalar (R$ 49,90/mês) tudo já vem incluso e ilimitado, incluindo cobrança por km adicional e regras por horário.",
     },
     {
         question: "Tem fidelidade ou multa se eu cancelar?",

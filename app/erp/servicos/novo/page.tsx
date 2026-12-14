@@ -1,16 +1,14 @@
 import { redirect } from "next/navigation"
-import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { requireUser } from "@/lib/auth/authorization"
 import Link from "next/link"
 import { Button } from "@/components/reusable"
 import { ServiceForm } from "@/components/erp/service-form"
 
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 
 export const dynamic = "force-dynamic"
 
 export default async function NewServicePage() {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
 
   if (!context) {
     redirect("/select-erp")

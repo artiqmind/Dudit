@@ -175,7 +175,7 @@ export function getStoreDeletionEmailHtml(
             </tr>
             <tr>
               <td class="footerContent">
-                <p style="margin: 0 0 6px 0;">© 2026 Dudit - Descubra. Anuncie. Organize.</p>
+                <p style="margin: 0 0 6px 0;">© 2026 Dudit - Comprou, Vendeu, Resolveu!</p>
                 <p style="margin: 0;">Esta é uma mensagem automática de segurança. Não responda a este e-mail.</p>
               </td>
             </tr>

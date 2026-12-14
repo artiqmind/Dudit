@@ -88,9 +88,13 @@ export async function getERPServicesPageAction(
 > {
     try {
         // await requireMinimumPlan(partnerId, "crescer")
-        await requirePermission(partnerId, "services", "view")
         if (options?.storeId) {
-            await requireStorePermission(options.storeId, partnerId, "services", "view")
+            await Promise.all([
+                requirePermission(partnerId, "services", "view"),
+                requireStorePermission(options.storeId, partnerId, "services", "view"),
+            ])
+        } else {
+            await requirePermission(partnerId, "services", "view")
         }
 
         const cursor = options?.cursor ?? null

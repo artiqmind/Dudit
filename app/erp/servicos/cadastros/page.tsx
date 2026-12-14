@@ -1,8 +1,6 @@
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getServiceMetadataAction } from "@/app/actions/erp/service-metadata"
 import ServiceCategoriesPage from "@/components/erp/servicos/cadastros/ServiceCategoriesPage"
-import { redirect } from "next/navigation"
-import { getCurrentUser } from "@/lib/auth/authorization"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { FadeIn } from "@/components/animations/FadeIn"
@@ -12,13 +10,8 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function Page() {
-  const user = await getCurrentUser()
-  if (!user) return <AccessDenied />
-
-  const context = await getCurrentPartnerContext()
-  if (!context) {
-    redirect("/select-erp")
-  }
+  const context = await getErpRequestContext()
+  if (!context) return <AccessDenied />
   const partnerId = context.partnerId
 
   const [result, plan] = await Promise.all([

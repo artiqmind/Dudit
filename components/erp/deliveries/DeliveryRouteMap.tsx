@@ -422,7 +422,7 @@ export function DeliveryRouteMap({
                 "line-cap": "round",
               },
               paint: {
-                "line-color": "#16a34a",
+                "line-color": "#79c325",
                 "line-width": 4,
               },
             })

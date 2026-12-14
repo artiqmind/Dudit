@@ -9,9 +9,12 @@ import {
    XIcon,
    ChevronDownIcon,
    MoneyIcon,
-   ArrowRightIcon
+   ArrowRightIcon,
+   GlobeIcon,
+   StoreManagementIcon,
+   MoneyBagIcon
 } from '@/lib/icons';
-import { GridLines, Navbar, Footer, CTA } from '../../../components/InstitucionalShared';
+import { GridLines, SectionHeader, Navbar, Footer, CTA } from '../../../components/InstitucionalShared';
 import { PLANOS_FAQ } from '@/lib/constants/institutional-faq';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/reusable/Badge';
@@ -216,52 +219,102 @@ const PricingCards = () => {
                   </motion.div>
                ))}
             </div>
-            <div className="mt-10 rounded-3xl border border-brand-border bg-brand-gray/30 dark:bg-dark-border/20 p-6 md:p-8">
-               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
-                  <div>
-                     <p className="text-xs font-bold uppercase tracking-wider text-brand-green mb-1">
-                        Aplicativos opcionais (Add-ons)
-                     </p>
-                     <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">
-                        Quer vender pro Brasil todo sem precisar do ERP completo?
-                     </h3>
-                     <p className="text-sm text-brand-inactive-text mt-1">
-                        Adicione recursos avulsos ao seu plano atual. Todos já vêm inclusos gratuitamente no plano Escalar.
-                     </p>
-                  </div>
-               </div>
-               <div className="grid md:grid-cols-3 gap-4">
-                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
-                     <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Venda Online &amp; Frete Nacional</span>
-                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 19,90/mês</span>
-                     </div>
-                     <p className="text-xs text-brand-inactive-text leading-relaxed">
-                        Para quem está no plano Grátis: libera Mercado Pago, frete nacional com SuperFrete e amplia seus limites para 30 itens e 50 pedidos/mês.
-                     </p>
-                  </div>
-                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
-                     <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Frete Nacional (SuperFrete)</span>
-                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 9,90/mês</span>
-                     </div>
-                     <p className="text-xs text-brand-inactive-text leading-relaxed">
-                        Para quem está no plano Crescer (que já inclui Mercado Pago): libera cotação automática e etiquetas com Correios, JadLog, Loggi e J&amp;T.
-                     </p>
-                  </div>
-                  <div className="rounded-2xl border border-brand-border bg-white dark:bg-dark-surface p-5">
-                     <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Aceleradores de Vendas</span>
-                        <span className="text-sm font-bold text-brand-green whitespace-nowrap">R$ 4,99/mês cada</span>
-                     </div>
-                     <p className="text-xs text-brand-inactive-text leading-relaxed">
-                        Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Cupom de Aniversário. Todos inclusos grátis no Escalar.
-                     </p>
-                  </div>
-               </div>
-            </div>
             <p className="text-xs text-brand-inactive-text text-center mt-8 max-w-2xl mx-auto leading-relaxed">
                0% de comissão da Dudit em todos os planos. Cancele quando quiser sem multas ou contratos.
+            </p>
+         </div>
+      </section>
+   );
+};
+
+const AddonsSection = () => {
+   const addons = [
+      {
+         title: "Venda Online & Frete Nacional",
+         price: "R$ 19,90/mês",
+         tag: "Pra quem tá no Grátis ou já tem sistema",
+         description:
+            "Já usa outro sistema e não quer trocar nada? Fique no Grátis e assine só este add-on: libera Mercado Pago, frete nacional com SuperFrete, gestão de envios e sobe o limite pra 30 itens e 50 pedidos/mês — com 0% de comissão.",
+         icon: GlobeIcon,
+      },
+      {
+         title: "Frete Nacional (SuperFrete)",
+         price: "R$ 9,90/mês",
+         tag: "Pra quem já está no Crescer",
+         description:
+            "O plano Crescer já inclui Mercado Pago e delivery próprio na cidade. Some só o SuperFrete para cotar e gerar etiquetas pelos Correios, JadLog, Loggi e J&T sem precisar mudar de plano.",
+         icon: StoreManagementIcon,
+      },
+      {
+         title: "Aceleradores de Vendas",
+         price: "R$ 4,99/mês cada",
+         tag: "Inclusos grátis no Escalar",
+         description:
+            "Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Cupom de Aniversário rodando no automático para recuperar vendas e aumentar seu ticket médio.",
+         icon: MoneyBagIcon,
+      },
+   ];
+
+   return (
+      <section className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
+         <GridLines />
+         <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
+            <SectionHeader
+               subtitle="Sem precisar trocar de sistema"
+               title="Já tem sistema ou só quer vender online?"
+            />
+            <p className="-mt-8 mb-10 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
+               Você não precisa abandonar o sistema que já usa. Comece no Grátis e ative só o add-on que precisa — ou libere tudo incluso no Escalar.
+            </p>
+
+            <div className="grid gap-6 md:grid-cols-3">
+               {addons.map(({ title, price, tag, description, icon: Icon }) => (
+                  <article
+                     key={title}
+                     className="flex flex-col rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green dark:border-dark-border dark:bg-dark-surface"
+                  >
+                     <div className="mb-4 flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/50">
+                              <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                           </div>
+                           <div className="min-w-0">
+                              <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                                 {title}
+                              </h3>
+                              <p className="text-xs font-medium text-brand-green mt-0.5">{tag}</p>
+                           </div>
+                        </div>
+                     </div>
+
+                     <p className="text-sm leading-relaxed text-brand-inactive-text flex-1">
+                        {description}
+                     </p>
+
+                     <div className="mt-5 pt-4 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-3">
+                        <span className="text-base font-bold text-brand-dark dark:text-dark-heading">
+                           {price}
+                        </span>
+                        <Link
+                           href="/auth/login?mode=partner"
+                           prefetch={false}
+                           onClick={() => trackEvent("cta_clicked", {
+                              source: "planos_addons_card",
+                              target: "start_selling",
+                              addon: title,
+                              ...getAcquisitionContext(),
+                           })}
+                           className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green hover:underline"
+                        >
+                           Começar agora <ArrowRightIcon size={14} />
+                        </Link>
+                     </div>
+                  </article>
+               ))}
+            </div>
+
+            <p className="mt-8 text-sm text-brand-inactive-text">
+               Precisa configurar <strong className="text-brand-dark dark:text-dark-heading">delivery próprio na cidade</strong> (taxas locais e atendimento a domicílio)? Está incluso a partir do plano <strong className="text-brand-dark dark:text-dark-heading">Crescer (R$ 29,90/mês)</strong>, com cobrança por km adicional e regras por horário no Escalar.
             </p>
          </div>
       </section>
@@ -523,6 +576,7 @@ export default function PricingPage() {
          <main>
             <PricingHero />
             <PricingCards />
+            <AddonsSection />
             <ComparisonTable />
             <FAQ />
             <CTA onNavigate={onNavigate} />

@@ -48,7 +48,8 @@ async function _getMarketplaceProductBase(id: string, storeId?: string | null) {
         id, user_id, created_at, is_showcase_active, showcase_suspended_at, showcase_suspended_until,
         partner_integrations(provider_slug, status, account_id, connected_at, config, metadata),
         addresses(city, state),
-        payment_methods(*)
+        payment_methods(*),
+        partner_return_policies(shipping_payer, commercial_deadline_days, accepts_shipping_return, accepts_in_person_return)
       ),
       stores!left(
         id, short_id, name, slug, description, logo_url, banner_url,
