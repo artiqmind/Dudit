@@ -3,7 +3,7 @@
 import React from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { BriefcaseIcon, UserIcon, CheckCircleIcon, LogoutIcon, AlertCircleIcon } from "@/lib/icons"
+import { BriefcaseIcon, CheckCircleIcon, LogoutIcon, AlertCircleIcon } from "@/lib/icons"
 import { Button, InfoCard } from "@/components/reusable"
 import MarketplaceFooter from "./marketplace/MarketplaceFooter"
 

@@ -74,8 +74,23 @@ export async function GET(
     return NextResponse.json({ error: "Pedido não encontrado" }, { status: 404 })
   }
 
-  // Verificar permissão: comprador dono do pedido OU membro do parceiro
-  const isBuyer = order.buyer_id === user.id
+  // Verificar permissão: comprador dono do pedido (direto ou via customers vinculado) OU membro do parceiro
+  let isBuyer = String(order.buyer_id || "") === user.id
+  if (!isBuyer) {
+    const candidateCustomerIds = Array.from(
+      new Set([order.customer_id, order.buyer_id].filter((v): v is string => Boolean(v)))
+    )
+    if (candidateCustomerIds.length > 0) {
+      const { data: linkedCustomer } = await admin
+        .from("customers")
+        .select("id")
+        .in("id", candidateCustomerIds)
+        .or(`user_id.eq.${user.id},marketplace_user_id.eq.${user.id}`)
+        .limit(1)
+        .maybeSingle()
+      isBuyer = Boolean(linkedCustomer)
+    }
+  }
   let isPartnerMember = false
   if (order.partner_id) {
     const { data: pu } = await admin
