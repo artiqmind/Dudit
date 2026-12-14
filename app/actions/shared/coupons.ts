@@ -66,9 +66,11 @@ const CouponSchema = z.object({
 })
 
 export async function listCouponsAction(partnerId: string, params?: { search?: string; isActive?: string; type?: string; page?: number; limit?: number; storeId?: string | null }) {
-    await requireUser()
-    await requirePermission(partnerId, "coupons", "view")
-    const supabase = await getSupabaseServerClient()
+    const user = await requireUser()
+    const [, supabase] = await Promise.all([
+        requirePermission(partnerId, "coupons", "view", user),
+        getSupabaseServerClient(),
+    ])
 
     const page = Math.max(1, Number(params?.page || 1))
     const limit = Math.max(1, Math.min(100, Number(params?.limit || 20)))
@@ -100,10 +102,12 @@ export async function createCouponAction(input: z.infer<typeof CouponSchema>) {
     const parsed = CouponSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message || "Dados inválidos." }
     const data = parsed.data
-    await requireUser()
-    await requireMinimumPlan(data.partnerId, "crescer")
-    await requirePermission(data.partnerId, "coupons", "create")
-    const supabase = await getSupabaseServerClient()
+    const user = await requireUser()
+    const [, , supabase] = await Promise.all([
+        requireMinimumPlan(data.partnerId, "crescer"),
+        requirePermission(data.partnerId, "coupons", "create", user),
+        getSupabaseServerClient(),
+    ])
 
     const { data: inserted, error } = await supabase
         .from("coupons")
@@ -153,10 +157,12 @@ export async function updateCouponAction(couponId: string, input: z.infer<typeof
     const parsed = CouponSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message || "Dados inválidos." }
     const data = parsed.data
-    await requireUser()
-    await requireMinimumPlan(data.partnerId, "crescer")
-    await requirePermission(data.partnerId, "coupons", "edit")
-    const supabase = await getSupabaseServerClient()
+    const user = await requireUser()
+    const [, , supabase] = await Promise.all([
+        requireMinimumPlan(data.partnerId, "crescer"),
+        requirePermission(data.partnerId, "coupons", "edit", user),
+        getSupabaseServerClient(),
+    ])
 
     const { data: current } = await supabase
         .from("coupons")
@@ -214,9 +220,11 @@ export async function updateCouponAction(couponId: string, input: z.infer<typeof
 }
 
 export async function toggleCouponStatusAction(partnerId: string, couponId: string, isActive: boolean) {
-    await requireUser()
-    await requirePermission(partnerId, "coupons", "edit")
-    const supabase = await getSupabaseServerClient()
+    const user = await requireUser()
+    const [, supabase] = await Promise.all([
+        requirePermission(partnerId, "coupons", "edit", user),
+        getSupabaseServerClient(),
+    ])
     const { error } = await supabase
         .from("coupons")
         .update({ is_active: isActive })
@@ -228,10 +236,12 @@ export async function toggleCouponStatusAction(partnerId: string, couponId: stri
 }
 
 export async function deleteCouponAction(partnerId: string, couponId: string) {
-    await requireUser()
-    await requireMinimumPlan(partnerId, "crescer")
-    await requirePermission(partnerId, "coupons", "delete")
-    const supabase = await getSupabaseServerClient()
+    const user = await requireUser()
+    const [, , supabase] = await Promise.all([
+        requireMinimumPlan(partnerId, "crescer"),
+        requirePermission(partnerId, "coupons", "delete", user),
+        getSupabaseServerClient(),
+    ])
     const { error } = await supabase.from("coupons").delete().eq("id", couponId).eq("partner_id", partnerId)
     if (error) return { success: false, error: getErrorMessage(error) }
     await revalidateCoupons(partnerId)

@@ -39,7 +39,7 @@ const COLUMNS = [
     { id: "actions", label: "Ações", align: "center" as const, width: "80px" },
 ]
 
-export default function VideosManagement() {
+export default function VideosManagement({ initialVideos }: { initialVideos?: CommunityVideoItem[] } = {}) {
     const { toast } = useToast()
     const { businessInfo, planSlug, partnerId } = usePermissions()
     const { selectedStore } = useStore()
@@ -78,9 +78,12 @@ export default function VideosManagement() {
             const { items } = await getPartnerCommunityVideos(partnerId)
             return items ?? []
         },
+        initialData: initialVideos,
         staleTime: 30000,
+        refetchOnMount: initialVideos !== undefined ? false : true,
         refetchOnWindowFocus: false,
-        placeholderData: [],
+        enabled: Boolean(partnerId),
+        placeholderData: initialVideos ?? [],
     })
 
     const videos = videosData ?? []

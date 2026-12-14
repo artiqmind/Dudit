@@ -446,9 +446,15 @@ const NewCustomerPage: FC<NewCustomerPageProps> = ({ onBack, partnerId, customer
             if (res.error) {
                 notifyError("Erro ao salvar: " + res.error)
             } else {
-                notifySuccess("Cliente cadastrado com sucesso!")
-                onSuccess?.("Cliente salvo com sucesso.", res.data)
-                if (!onSuccess) onBack()
+                const successMessage = customerId
+                    ? "Cliente atualizado com sucesso!"
+                    : "Cliente cadastrado com sucesso!"
+                if (onSuccess) {
+                    onSuccess(successMessage, res.data)
+                } else {
+                    notifySuccess(successMessage)
+                    onBack()
+                }
             }
         } catch (e) {
             console.error(e)
@@ -497,7 +503,7 @@ const NewCustomerPage: FC<NewCustomerPageProps> = ({ onBack, partnerId, customer
                                         </h1>
 
                                         <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                            Preencha as informações para cadastrar o novo cliente
+                                            {customerId ? "Atualize as informações do cliente" : "Preencha as informações para cadastrar o novo cliente"}
                                         </div>
                                     </div>
 

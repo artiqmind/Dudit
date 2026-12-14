@@ -162,6 +162,7 @@ export async function createComprehensiveSupplierAction(data: {
     await supabase.from("addresses").insert(addrData)
   }
 
+  await revalidateSuppliers(data.partnerId)
   revalidatePath("/erp/fornecedores")
   redirect("/erp/fornecedores")
 }
@@ -216,6 +217,7 @@ export async function createSupplierAction(data: {
     return { error: error.message }
   }
 
+  await revalidateSuppliers(data.partnerId)
   revalidatePath("/erp/fornecedores")
 
   redirect("/erp/fornecedores")
@@ -258,6 +260,7 @@ export async function updateSupplierAction(
     return { error: error.message }
   }
 
+  await revalidateSuppliers(partnerId)
   revalidatePath("/erp/fornecedores")
 
   redirect("/erp/fornecedores")
@@ -279,6 +282,7 @@ export async function deleteSupplierAction(supplierId: string, csrf_token?: stri
     return { error: error.message }
   }
 
+  await revalidateSuppliers(partnerId)
   revalidatePath("/erp/fornecedores")
 
   redirect("/erp/fornecedores")
@@ -416,6 +420,7 @@ export async function updateComprehensiveSupplierAction(data: {
     }
   }
 
+  await revalidateSuppliers(data.partnerId)
   revalidatePath("/erp/fornecedores")
   return { success: true }
 }
@@ -477,6 +482,7 @@ export async function duplicateSupplierAction(supplierId: string) {
     return { error: createError.message }
   }
 
+  await revalidateSuppliers(originalSupplier.partner_id)
   revalidatePath("/erp/fornecedores")
   return { success: true }
 }
@@ -527,7 +533,7 @@ export async function getERPSuppliersPageAction(
           .eq("partner_id", partnerId)
 
         if (storeId) {
-          q = q.eq("store_id", storeId)
+          q = q.or(`store_id.is.null,store_id.eq.${storeId}`)
         }
 
         if (search) {
@@ -552,11 +558,18 @@ export async function getERPSuppliersPageAction(
         const supplierIds = items.map((s: any) => s.id).filter(Boolean)
 
         if (supplierIds.length > 0) {
-          // Fetch address info (city, state) for all suppliers on this page
-          const { data: addrRows } = await supabase
-            .from("addresses")
-            .select("supplier_id, city, state")
-            .in("supplier_id", supplierIds)
+          // Fetch address info and XML import stats in parallel for the visible page
+          const [{ data: addrRows }, { data: xmlAgg }] = await Promise.all([
+            supabase
+              .from("addresses")
+              .select("supplier_id, city, state")
+              .in("supplier_id", supplierIds),
+            supabase
+              .from("xml_imports")
+              .select("supplier_id, total_value, created_at, id")
+              .in("supplier_id", supplierIds)
+              .neq("status", "reversed"),
+          ])
 
           if (addrRows) {
             const addrMap = new Map<string, { city: string | null; state: string | null }>()
@@ -571,13 +584,6 @@ export async function getERPSuppliersPageAction(
               item.state = addr?.state || null
             }
           }
-
-          // Aggregate XML import stats only for the visible page.
-          const { data: xmlAgg } = await supabase
-            .from("xml_imports")
-            .select("supplier_id, total_value, created_at, id")
-            .in("supplier_id", supplierIds)
-            .neq("status", "reversed")
 
           if (xmlAgg) {
             const statsMap = new Map<string, { xml_count: number; total_value: number; last_import_at: string | null }>()
@@ -805,6 +811,9 @@ export async function createSupplierQuickAction(input: {
     .single()
 
   if (error) return { success: false as const, error: error.message }
+
+  await revalidateSuppliers(input.partnerId)
+  revalidatePath("/erp/fornecedores")
 
   return {
     success: true as const,

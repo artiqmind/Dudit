@@ -407,7 +407,7 @@ const NewSupplierPage: FC<NewSupplierPageProps> = ({ onBack, partnerId, supplier
                                         </h1>
 
                                         <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                            Preencha as informações para cadastrar o novo fornecedor
+                                            {supplierId ? "Atualize as informações do fornecedor" : "Preencha as informações para cadastrar o novo fornecedor"}
                                         </div>
                                     </div>
 

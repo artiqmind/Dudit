@@ -224,22 +224,48 @@ export async function getPartnerCommunityVideos(partnerId: string, cursor?: stri
 
   if (items.length > 0) {
     const collectionItems = items.filter(i => i.linked_item_type === "collection" && i.linked_item_id)
-    if (collectionItems.length > 0) {
-      const colUuids = collectionItems.map(i => i.linked_item_id!).filter(isUuid)
-      const colShortIds = collectionItems.map(i => i.linked_item_id!).filter(id => !isUuid(id))
+    const productItems = items.filter(i => i.linked_item_type === "product" && i.linked_item_id && isUuid(i.linked_item_id))
+    const serviceItems = items.filter(i => i.linked_item_type === "service" && i.linked_item_id && isUuid(i.linked_item_id))
 
-      let colQuery = supabase.from("collections").select("id, name, short_id, cover_url")
-      if (colUuids.length > 0 && colShortIds.length > 0) {
-        colQuery = colQuery.or(`id.in.(${colUuids.join(",")}),short_id.in.(${colShortIds.join(",")})`)
-      } else if (colUuids.length > 0) {
-        colQuery = colQuery.in("id", colUuids)
-      } else if (colShortIds.length > 0) {
-        colQuery = colQuery.in("short_id", colShortIds)
-      }
+    const [collectionsRes, productsRes, servicesRes] = await Promise.all([
+      (async () => {
+        if (collectionItems.length === 0) return null
+        const colUuids = collectionItems.map(i => i.linked_item_id!).filter(isUuid)
+        const colShortIds = collectionItems.map(i => i.linked_item_id!).filter(id => !isUuid(id))
+        let colQuery = supabase.from("collections").select("id, name, short_id, cover_url")
+        if (colUuids.length > 0 && colShortIds.length > 0) {
+          colQuery = colQuery.or(`id.in.(${colUuids.join(",")}),short_id.in.(${colShortIds.join(",")})`)
+        } else if (colUuids.length > 0) {
+          colQuery = colQuery.in("id", colUuids)
+        } else if (colShortIds.length > 0) {
+          colQuery = colQuery.in("short_id", colShortIds)
+        }
+        const { data } = await colQuery
+        return data || []
+      })(),
+      (async () => {
+        if (productItems.length === 0) return null
+        const pIds = [...new Set(productItems.map(i => i.linked_item_id!))]
+        const { data } = await supabase
+          .from("products")
+          .select("id, name, price, promotional_price, images")
+          .in("id", pIds)
+        return data || []
+      })(),
+      (async () => {
+        if (serviceItems.length === 0) return null
+        const sIds = [...new Set(serviceItems.map(i => i.linked_item_id!))]
+        const { data } = await supabase
+          .from("services")
+          .select("id, name, price, promotional_price, images")
+          .in("id", sIds)
+        return data || []
+      })(),
+    ])
 
-      const { data: collections } = await colQuery
-      const colById = new Map((collections || []).map(c => [c.id, c]))
-      const colByShort = new Map((collections || []).map(c => [c.short_id, c]))
+    if (collectionsRes) {
+      const colById = new Map(collectionsRes.map(c => [c.id, c]))
+      const colByShort = new Map(collectionsRes.map(c => [c.short_id, c]))
 
       for (const item of collectionItems) {
         const c = colById.get(item.linked_item_id!) || colByShort.get(item.linked_item_id!)
@@ -255,15 +281,8 @@ export async function getPartnerCommunityVideos(partnerId: string, cursor?: stri
       }
     }
 
-    const productItems = items.filter(i => i.linked_item_type === "product" && i.linked_item_id && isUuid(i.linked_item_id))
-    if (productItems.length > 0) {
-      const pIds = [...new Set(productItems.map(i => i.linked_item_id!))]
-      const { data: products } = await supabase
-        .from("products")
-        .select("id, name, price, promotional_price, images")
-        .in("id", pIds)
-
-      const prodMap = new Map((products || []).map(p => [p.id, p]))
+    if (productsRes) {
+      const prodMap = new Map(productsRes.map(p => [p.id, p]))
       for (const item of productItems) {
         const p = prodMap.get(item.linked_item_id!)
         if (p) {
@@ -285,15 +304,8 @@ export async function getPartnerCommunityVideos(partnerId: string, cursor?: stri
       }
     }
 
-    const serviceItems = items.filter(i => i.linked_item_type === "service" && i.linked_item_id && isUuid(i.linked_item_id))
-    if (serviceItems.length > 0) {
-      const sIds = [...new Set(serviceItems.map(i => i.linked_item_id!))]
-      const { data: services } = await supabase
-        .from("services")
-        .select("id, name, price, promotional_price, images")
-        .in("id", sIds)
-
-      const servMap = new Map((services || []).map(s => [s.id, s]))
+    if (servicesRes) {
+      const servMap = new Map(servicesRes.map(s => [s.id, s]))
       for (const item of serviceItems) {
         const s = servMap.get(item.linked_item_id!)
         if (s) {

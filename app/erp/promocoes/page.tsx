@@ -1,10 +1,7 @@
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { listCampaignsAction, listPromotionsAction } from "@/app/actions/shared/promotions"
-import { getPartnerProfile } from "@/app/actions/marketplace/partners"
 import PromotionsPage from "@/components/erp/promotions/PromotionsPage"
 import { redirect } from "next/navigation"
-import { getCurrentUser } from "@/lib/auth/authorization"
-import { AccessDenied } from "@/components/erp/access-denied"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
@@ -13,21 +10,17 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export default async function PromotionsRoute() {
-  const user = await getCurrentUser()
-  if (!user) return <AccessDenied />
-
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) {
     redirect("/select-erp")
   }
   const partnerId = context.partnerId
   const activeStoreId = context.activeStoreId || null
 
-  const [campaignsResult, promotionsResult, plan, partner] = await Promise.all([
+  const [campaignsResult, promotionsResult, plan] = await Promise.all([
     listCampaignsAction(partnerId, { page: 1, limit: 100, storeId: activeStoreId }),
     listPromotionsAction(partnerId, undefined, activeStoreId),
     getPartnerPlan(partnerId),
-    getPartnerProfile(partnerId)
   ])
 
   if (!campaignsResult.success) {
@@ -49,7 +42,6 @@ export default async function PromotionsRoute() {
       <FadeIn className="p-4">
         <PromotionsPage
           partnerId={partnerId}
-          partner={partner}
           initialCampaigns={isFreePlan ? [] : (campaignsResult.data || [])}
           initialPromotions={isFreePlan ? [] : (promotionsResult.data || [])}
           initialTotal={isFreePlan ? 0 : (campaignsResult.total || 0)}

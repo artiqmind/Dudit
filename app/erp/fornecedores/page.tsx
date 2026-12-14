@@ -13,14 +13,14 @@ export default async function SuppliersRoute() {
   const partnerId = context.partnerId
   const activeStoreId = context.activeStoreId || null
 
-  const plan = await getPartnerPlan(partnerId)
+  const [plan, { allowed }, page] = await Promise.all([
+    getPartnerPlan(partnerId),
+    checkPermission(partnerId, "suppliers", "view"),
+    getERPSuppliersPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined }),
+  ])
+
   const isFreePlan = plan.slug.toLowerCase() === "free"
   const planGate = isFreePlan ? { requiredPlanSlug: "crescer" as const } : undefined
-
-  const [{ allowed }, page] = await Promise.all([
-    checkPermission(partnerId, "suppliers", "view"),
-    !isFreePlan ? getERPSuppliersPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined }) : { success: true as const, items: [] as any[], error: undefined as string | undefined },
-  ])
 
   if (!allowed) return <AccessDenied />
   if (!isFreePlan && !page.success) {
@@ -33,6 +33,7 @@ export default async function SuppliersRoute() {
       <FadeIn className="p-4">
         <SuppliersPage
           partnerId={partnerId}
+          storeId={activeStoreId}
           initialSuppliers={!isFreePlan ? (page as any).items || [] : []}
           initialNextCursor={!isFreePlan ? (page as any).nextCursor : null}
           initialHasMore={!isFreePlan ? (page as any).hasMore : false}

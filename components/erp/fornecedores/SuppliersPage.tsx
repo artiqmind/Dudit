@@ -75,12 +75,14 @@ const COLUMNS = [
 
 export default function SuppliersPage({
     partnerId,
+    storeId,
     initialSuppliers = [],
     initialNextCursor,
     initialHasMore,
     planGate,
 }: {
     partnerId: string
+    storeId?: string | null
     initialSuppliers?: any[]
     initialNextCursor: ERPSupplierListCursor | null
     initialHasMore: boolean
@@ -103,12 +105,12 @@ export default function SuppliersPage({
         initialNextCursor,
         initialHasMore,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPSuppliersPageAction(partnerId, { cursor, limit: 100 })
+            const res = await getERPSuppliersPageAction(partnerId, { cursor, limit: 100, storeId: storeId || undefined })
             if (!res.success) throw new Error(res.error || "Erro ao carregar fornecedores.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
         searchPageFn: async (term) => {
-            const res = await getERPSuppliersPageAction(partnerId, { limit: 100, search: term })
+            const res = await getERPSuppliersPageAction(partnerId, { limit: 100, storeId: storeId || undefined, search: term })
             return res.success ? res.items : []
         },
         dedupeKey: useCallback((c: any) => String(c?.id || ""), []),

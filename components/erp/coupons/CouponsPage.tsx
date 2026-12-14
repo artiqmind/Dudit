@@ -43,7 +43,6 @@ import {
 } from "@/lib/types/coupon"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { SelectionBanner } from "@/components/reusable/SelectionBanner"
-import { getPartnerProfile } from "@/app/actions/marketplace/partners"
 import { usePermissions } from "@/lib/permission-context"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { useSearchParams } from "next/navigation"
@@ -138,15 +137,6 @@ export default function CouponsPage({
     const [isDeleting, setIsDeleting] = useState(false)
     const [selection, setSelection] = useState({ ids: new Set<string>() })
     const [actionModal, setActionModal] = useState<{ open: boolean; text: string }>({ open: false, text: "" })
-    const [localPartner, setLocalPartner] = useState<any>(partner || null)
-
-    useEffect(() => {
-        if (partner) {
-            setLocalPartner(partner)
-        } else if (partnerId) {
-            getPartnerProfile(partnerId).then(setLocalPartner).catch(console.error)
-        }
-    }, [partner, partnerId])
 
     const tableContainerRef = useRef<HTMLDivElement>(null)
     const [scrollState, setScrollState] = useState({ left: false, right: false })
@@ -214,7 +204,7 @@ export default function CouponsPage({
         if (applyScopeOptions.length > 0) {
             sections.push({
                 id: "applyScope",
-                title: "Escopo do catalogo",
+                title: "Escopo do catálogo",
                 type: "checkbox-list",
                 options: applyScopeOptions,
             })
@@ -850,7 +840,7 @@ export default function CouponsPage({
                                             </h1>
                                         </div>
                                         <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
-                                            Gerencie cupons, regras promocionais e escopos de aplicacao.
+                                            Gerencie cupons, regras promocionais e escopos de aplicação.
                                         </p>
                                     </div>
 

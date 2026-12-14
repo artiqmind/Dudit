@@ -236,13 +236,19 @@ export default function PromotionsPage({
     }
   }
 
-  // Load scope data
+  // Lazy-load scope data only when opening the campaign/promotion form
+  const loadedScopeKeyRef = useRef<string | null>(null)
   useEffect(() => {
+    if (!entityState.isOpen) return
+    const scopeKey = `${partnerId}:${storeId || "all"}`
+    if (loadedScopeKeyRef.current === scopeKey) return
+    let cancelled = false
     async function loadScope() {
       setIsLoadingScope(true)
       try {
         const res = await getPromotionScopeDataAction(partnerId, storeId)
-        if (res.success) {
+        if (!cancelled && res.success) {
+          loadedScopeKeyRef.current = scopeKey
           setScopeData({
             products: res.products || [],
             services: res.services || [],
@@ -255,11 +261,12 @@ export default function PromotionsPage({
       } catch (err) {
         console.error("Error loading scope data:", err)
       } finally {
-        setIsLoadingScope(false)
+        if (!cancelled) setIsLoadingScope(false)
       }
     }
     loadScope()
-  }, [partnerId, storeId])
+    return () => { cancelled = true }
+  }, [entityState.isOpen, partnerId, storeId])
 
   useEffect(() => {
     setPage(1)
