@@ -72,18 +72,18 @@ export function ReportReturnModal({ open, onClose, returnRequestId, orderId, mpP
         {orderId && (
           <div className="border border-brand-border dark:border-dark-border rounded-xl p-3.5 bg-brand-gray/40 dark:bg-dark-border/30 space-y-2">
             <p className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
-              Dossiê Oficial e Contestação
+              Resumo Oficial do Pedido
             </p>
             <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
-              Baixe o dossiê completo da transação (com dados da loja, pagamento{mpPaymentId ? ` #${mpPaymentId}` : ""}, mensagens e registro de SLA) para abrir reclamação no Mercado Pago, contestar no cartão, solicitar MED (em caso de golpe via Pix) ou protocolar no Consumidor.gov.br / Procon.
+              Baixe o resumo completo do pedido (com dados da loja, pagamento{mpPaymentId ? ` #${mpPaymentId}` : ""}, entrega, mensagens e prazo de resposta) para abrir reclamação no Mercado Pago, contestar no cartão, solicitar MED (em caso de golpe via Pix) ou protocolar no Consumidor.gov.br / Procon.
             </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => window.open(`/api/dossie/${encodeURIComponent(orderId)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+              onClick={() => window.open(`/print/resumo-pedido/${encodeURIComponent(orderId)}?mode=buyer`, "_blank", "noopener,noreferrer")}
             >
-              Abrir Dossiê Oficial (PDF)
+              Abrir Resumo Oficial (PDF)
             </Button>
           </div>
         )}

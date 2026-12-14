@@ -73,6 +73,16 @@ export function getNotificationHref(params: {
     return "/erp/configuracoes?tab=dados-do-negocio&fiscal=1"
   }
 
+  if (type === "delivery_available" || entityType === "delivery_assignment") {
+    if (typeof data?.href === "string" && data.href.startsWith("/entregadores")) {
+      return data.href
+    }
+    if (entityId) {
+      return `/entregadores/entregas-disponiveis?view=${encodeURIComponent(entityId)}`
+    }
+    return "/entregadores/entregas-disponiveis"
+  }
+
   if (entityType === "quote") {
     if (audience === "seller" || audience === "admin") {
       return entityId ? `/erp/orcamentos?view=${encodeURIComponent(entityId)}` : `/erp/orcamentos`

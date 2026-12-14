@@ -1,11 +1,16 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { after } from "next/server"
 import { requirePartnerRouteAccess, requireUser } from "@/lib/auth/authorization"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { getCachedErpPage } from "@/lib/data/erp-page-cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
+import {
+  notifyDriverOfDirectAssignment,
+  notifyEligibleDriversForAvailableDeliveries,
+} from "@/lib/services/delivery-driver-notifications.service"
 
 interface OrderPackageDimensionsSummary {
   dimensionsUnknown: boolean
@@ -331,6 +336,17 @@ export async function assignPlatformDriverToDeliveryAction(input: {
 
     try { await admin.rpc("dispatch_tick") } catch { }
 
+    const insertedIds = (inserted || []).map((row: any) => String(row.id)).filter(Boolean)
+    if (insertedIds.length > 0) {
+      after(async () => {
+        await notifyEligibleDriversForAvailableDeliveries({
+          partnerId: input.partnerId,
+          assignmentIds: insertedIds,
+          deliveryId: input.deliveryId,
+        })
+      })
+    }
+
     revalidatePath("/erp/entregas")
     revalidatePath("/erp/logistica")
     revalidatePath("/erp/pedidos")
@@ -375,6 +391,22 @@ export async function assignPlatformDriverToDeliveryAction(input: {
     metadata: { deliveryId: input.deliveryId, driverId: input.driverId, orderCount: rows.length },
     source: "erp",
   })
+
+  if (inserted?.[0]?.id) {
+    const totalFee = rows.reduce((acc: number, row: any) => acc + Number(row.delivery_fee || 0), 0)
+    const primaryAssignmentId = String(inserted[0].id)
+    after(async () => {
+      await notifyDriverOfDirectAssignment({
+        partnerId: input.partnerId,
+        driverId: input.driverId,
+        assignmentId: primaryAssignmentId,
+        deliveryId: input.deliveryId,
+        orderCount: rows.length,
+        deliveryFee: totalFee,
+      })
+    })
+  }
+
   revalidatePath("/erp/entregas")
   revalidatePath("/erp/logistica")
   revalidatePath("/entregadores")
@@ -501,6 +533,17 @@ export async function requestDuditDeliveryAction(input: {
   })
 
   try { await admin.rpc("dispatch_tick") } catch { }
+
+  const insertedIds = inserted.map((row: any) => String(row.id)).filter(Boolean)
+  if (insertedIds.length > 0) {
+    after(async () => {
+      await notifyEligibleDriversForAvailableDeliveries({
+        partnerId: input.partnerId,
+        assignmentIds: insertedIds,
+        deliveryId: input.deliveryId || null,
+      })
+    })
+  }
 
   revalidatePath("/erp/entregas")
   revalidatePath("/erp/logistica")
@@ -637,6 +680,15 @@ export async function getDuditDeliveryRequestStatusAction(input: {
         assignment.dispatch_exhausted_at = refreshed.dispatch_exhausted_at
         assignment.dispatch_exhausted_reason = refreshed.dispatch_exhausted_reason
       }
+      if (!assignment.dispatch_exhausted_at) {
+        after(async () => {
+          await notifyEligibleDriversForAvailableDeliveries({
+            partnerId: input.partnerId,
+            assignmentIds: [String(assignment.id)],
+            deliveryId: assignment.delivery_id || null,
+          })
+        })
+      }
     } catch { }
   }
 
@@ -731,6 +783,15 @@ export async function authorizeDeliveryBonusAction(input: {
   }
 
   try { await admin.rpc("dispatch_tick") } catch { }
+
+  after(async () => {
+    await notifyEligibleDriversForAvailableDeliveries({
+      partnerId: input.partnerId,
+      assignmentIds: [input.assignmentId],
+      isBonusUpdate: true,
+      bonusAmount: amount,
+    })
+  })
 
   await logAuditEvent({
     partnerId: input.partnerId,
@@ -851,6 +912,14 @@ export async function reassignDuditDeliveryDriverAction(input: {
 
   // 5. Evitar que o mesmo entregador que atrasou pegue imediatamente se foi no-show
   try { await admin.rpc("dispatch_tick") } catch { }
+
+  after(async () => {
+    await notifyEligibleDriversForAvailableDeliveries({
+      partnerId: input.partnerId,
+      assignmentIds: [String(created.id)],
+      deliveryId: current.delivery_id || null,
+    })
+  })
 
   await logAuditEvent({
     partnerId: input.partnerId,

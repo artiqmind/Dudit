@@ -29,6 +29,7 @@ import {
     Combobox,
     Tooltip,
     ThreeDotsLoader,
+    ListItem,
 } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { GenericAttachmentsTab, type StagedVideoFile } from "../shared/GenericAttachmentsTab"
@@ -2734,193 +2735,192 @@ export default function CreateReturnPage({
                                             <FadeIn key="delivery" className="space-y-8">
                                                 {(returnRequest || selectedOrder) ? (
                                                     <FormSection title="Logística reversa (devolução do item)">
-                                                    {!canEditReverseLogistics ? (
-                                                        <div className="space-y-1">
-                                                            <PaymentRow
-                                                                label="Como o item será devolvido"
-                                                                value={getReverseLogisticsMethodLabel(reverseLogisticsMethod)}
-                                                            />
-                                                            {reverseLogisticsMethod !== "not_required" && (
-                                                                <>
-                                                                    <PaymentRow
-                                                                        label="Status da devolução física"
-                                                                        value={getReverseLogisticsStatusLabel(reverseLogisticsStatus)}
+                                                        {!canEditReverseLogistics ? (
+                                                            <div className="space-y-1">
+                                                                <PaymentRow
+                                                                    label="Como o item será devolvido"
+                                                                    value={getReverseLogisticsMethodLabel(reverseLogisticsMethod)}
+                                                                />
+                                                                {reverseLogisticsMethod !== "not_required" && (
+                                                                    <>
+                                                                        <PaymentRow
+                                                                            label="Status da devolução física"
+                                                                            value={getReverseLogisticsStatusLabel(reverseLogisticsStatus)}
+                                                                        />
+                                                                        {(reverseLogisticsMethod === "carrier_label" || reverseLogisticsMethod === "customer_shipping" || reverseLogisticsMethod === "own_pickup") && (
+                                                                            <PaymentRow
+                                                                                label="Quem paga o frete"
+                                                                                value={getShippingPayerLabel(returnFreightPayer)}
+                                                                            />
+                                                                        )}
+                                                                        {reverseLogisticsTrackingCode && (
+                                                                            <PaymentRow
+                                                                                label="Código de rastreio / referência"
+                                                                                value={reverseLogisticsTrackingCode}
+                                                                            />
+                                                                        )}
+                                                                        {returnShipping && returnShipping.status !== "cancelled" && (
+                                                                            <PaymentRow
+                                                                                label="Etiqueta SuperFrete"
+                                                                                value={
+                                                                                    <div className="flex items-center justify-end gap-2">
+                                                                                        <span>{returnShipping.tracking_number || SUPERFRETE_LABEL_STATUS[returnShipping.status] || returnShipping.status}</span>
+                                                                                        <Button
+                                                                                            type="button"
+                                                                                            variant="outline"
+                                                                                            size="sm"
+                                                                                            onClick={handleOpenReturnShipping}
+                                                                                        >
+                                                                                            Ver etiqueta
+                                                                                        </Button>
+                                                                                    </div>
+                                                                                }
+                                                                            />
+                                                                        )}
+                                                                        {reverseLogisticsNotes && (
+                                                                            <PaymentRow
+                                                                                label="Instruções"
+                                                                                value={<span className="font-normal whitespace-pre-wrap">{reverseLogisticsNotes}</span>}
+                                                                            />
+                                                                        )}
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="space-y-5">
+                                                                {isViewOnly && canEditReverseLogistics && (
+                                                                    <InfoCard
+                                                                        color="blue"
+                                                                        title="Atualização de logística reversa"
+                                                                        message="A solicitação já foi aprovada, mas você ainda pode atualizar a forma de devolução, código de rastreio e marcar como 'Recebido na loja' para restaurar os itens ao estoque."
                                                                     />
+                                                                )}
+                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                                                    <FormDropdown
+                                                                        label="Como o item será devolvido"
+                                                                        disabled={!canEditReverseLogistics}
+                                                                        value={reverseLogisticsMethod}
+                                                                        setValue={(val) => {
+                                                                            const nextMethod = val as ReverseLogisticsMethod
+                                                                            setReverseLogisticsMethod(nextMethod)
+                                                                            if (nextMethod === "not_required") {
+                                                                                setReverseLogisticsStatus("not_required")
+                                                                            } else if (reverseLogisticsStatus === "not_required") {
+                                                                                setReverseLogisticsStatus("pending")
+                                                                            }
+                                                                        }}
+                                                                        options={[
+                                                                            { value: "not_required", label: "Não precisa devolver" },
+                                                                            { value: "in_person", label: "Devolução presencial na loja" },
+                                                                            { value: "own_pickup", label: "Coleta própria / motoboy" },
+                                                                            { value: "carrier_label", label: "Transportadora / Correios (Etiqueta)" },
+                                                                            { value: "customer_shipping", label: "Envio por conta do cliente" },
+                                                                        ]}
+                                                                    />
+
+                                                                    {reverseLogisticsMethod !== "not_required" && (
+                                                                        <FormDropdown
+                                                                            label="Status da devolução física"
+                                                                            disabled={!canEditReverseLogistics}
+                                                                            value={reverseLogisticsStatus === "not_required" ? "pending" : reverseLogisticsStatus}
+                                                                            setValue={(val) => setReverseLogisticsStatus(val as ReverseLogisticsStatus)}
+                                                                            options={[
+                                                                                { value: "pending", label: "Aguardando devolução" },
+                                                                                { value: "scheduled", label: "Coleta / entrega agendada" },
+                                                                                { value: "in_transit", label: "Em trânsito" },
+                                                                                { value: "received", label: "Recebido na loja" },
+                                                                            ]}
+                                                                        />
+                                                                    )}
+
                                                                     {(reverseLogisticsMethod === "carrier_label" || reverseLogisticsMethod === "customer_shipping" || reverseLogisticsMethod === "own_pickup") && (
-                                                                        <PaymentRow
-                                                                            label="Quem paga o frete"
-                                                                            value={getShippingPayerLabel(returnFreightPayer)}
+                                                                        <FormDropdown
+                                                                            label="Quem paga o frete da devolução"
+                                                                            disabled={!canEditReverseLogistics}
+                                                                            value={returnFreightPayer}
+                                                                            setValue={(val) => setReturnFreightPayer(val as ReturnShippingPayer)}
+                                                                            options={[
+                                                                                { value: "seller", label: getShippingPayerLabel("seller") },
+                                                                                { value: "customer", label: getShippingPayerLabel("customer") },
+                                                                                { value: "case_by_case", label: getShippingPayerLabel("case_by_case") },
+                                                                            ]}
                                                                         />
                                                                     )}
-                                                                    {reverseLogisticsTrackingCode && (
-                                                                        <PaymentRow
-                                                                            label="Código de rastreio / referência"
+
+                                                                    {(reverseLogisticsMethod === "customer_shipping" || reverseLogisticsMethod === "own_pickup") && (
+                                                                        <Input
+                                                                            label={reverseLogisticsMethod === "own_pickup" ? "Entregador / referência da coleta" : "Código de rastreio"}
+                                                                            disabled={!canEditReverseLogistics}
                                                                             value={reverseLogisticsTrackingCode}
+                                                                            onChange={(e) => setReverseLogisticsTrackingCode(e.target.value)}
+                                                                            placeholder={reverseLogisticsMethod === "own_pickup" ? "Ex.: Motoboy João • Coleta amanhã 14h" : "Ex.: BR123456789BR"}
                                                                         />
                                                                     )}
-                                                                    {returnShipping && returnShipping.status !== "cancelled" && (
-                                                                        <PaymentRow
-                                                                            label="Etiqueta SuperFrete"
-                                                                            value={
-                                                                                <div className="flex items-center justify-end gap-2">
-                                                                                    <span>{returnShipping.tracking_number || SUPERFRETE_LABEL_STATUS[returnShipping.status] || returnShipping.status}</span>
+
+
+                                                                    {reverseLogisticsMethod === "carrier_label" && (
+                                                                        <ListItem
+                                                                            icon={<TruckIcon />}
+                                                                            title="Etiqueta de devolução"
+                                                                            description={
+                                                                                mode === "create" ? (
+                                                                                    "Salve a solicitação para cotar e gerar a etiqueta de devolução"
+                                                                                ) : returnShipping && returnShipping.status !== "cancelled" ? (
+                                                                                    `${returnShipping.service_name || "SuperFrete"} • ${SUPERFRETE_LABEL_STATUS[returnShipping.status] || returnShipping.status
+                                                                                    }${returnShipping.tracking_number
+                                                                                        ? ` • Rastreio: ${returnShipping.tracking_number}`
+                                                                                        : ""
+                                                                                    }`
+                                                                                ) : (
+                                                                                    returnShippingGate.reason ||
+                                                                                    "Nenhuma etiqueta gerada ainda. Clique ao lado para cotar e gerar."
+                                                                                )
+                                                                            }
+                                                                            right={
+                                                                                mode !== "create" && (
                                                                                     <Button
-                                                                                        type="button"
                                                                                         variant="outline"
-                                                                                        size="sm"
+                                                                                        leftIcon={<TruckIcon size={16} />}
                                                                                         onClick={handleOpenReturnShipping}
                                                                                     >
-                                                                                        Ver etiqueta
+                                                                                        {returnShipping && returnShipping.status !== "cancelled"
+                                                                                            ? "Gerenciar etiqueta"
+                                                                                            : "Gerar etiqueta"}
                                                                                     </Button>
-                                                                                </div>
+                                                                                )
                                                                             }
                                                                         />
                                                                     )}
-                                                                    {reverseLogisticsNotes && (
-                                                                        <PaymentRow
-                                                                            label="Instruções"
-                                                                            value={<span className="font-normal whitespace-pre-wrap">{reverseLogisticsNotes}</span>}
-                                                                        />
+
+                                                                    {reverseLogisticsMethod !== "not_required" && (
+                                                                        <div className="md:col-span-2">
+                                                                            <FormTextarea
+                                                                                name="reverseLogisticsNotes"
+                                                                                label="Instruções de devolução / coleta (visível ao cliente)"
+                                                                                placeholder="Ex.: Motoboy passará entre 14h e 17h, ou entregar na loja em horário comercial com o número do pedido."
+                                                                                disabled={!canEditReverseLogistics}
+                                                                                value={reverseLogisticsNotes}
+                                                                                onChange={(e) => setReverseLogisticsNotes(e.target.value)}
+                                                                                maxLength={500}
+                                                                                rows={2}
+                                                                                showCharacterCount={true}
+                                                                            />
+                                                                        </div>
                                                                     )}
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    ) : (
-                                                        <div className="space-y-5">
-                                                            {isViewOnly && canEditReverseLogistics && (
-                                                                <InfoCard
-                                                                    color="blue"
-                                                                    title="Atualização de logística reversa"
-                                                                    message="A solicitação já foi aprovada, mas você ainda pode atualizar a forma de devolução, código de rastreio e marcar como 'Recebido na loja' para restaurar os itens ao estoque."
-                                                                />
-                                                            )}
-                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                                            <FormDropdown
-                                                                label="Como o item será devolvido"
-                                                                disabled={!canEditReverseLogistics}
-                                                                value={reverseLogisticsMethod}
-                                                                setValue={(val) => {
-                                                                    const nextMethod = val as ReverseLogisticsMethod
-                                                                    setReverseLogisticsMethod(nextMethod)
-                                                                    if (nextMethod === "not_required") {
-                                                                        setReverseLogisticsStatus("not_required")
-                                                                    } else if (reverseLogisticsStatus === "not_required") {
-                                                                        setReverseLogisticsStatus("pending")
-                                                                    }
-                                                                }}
-                                                                options={[
-                                                                    { value: "not_required", label: "Não precisa devolver" },
-                                                                    { value: "in_person", label: "Devolução presencial na loja" },
-                                                                    { value: "own_pickup", label: "Coleta própria / motoboy" },
-                                                                    { value: "carrier_label", label: "Transportadora / Correios (Etiqueta)" },
-                                                                    { value: "customer_shipping", label: "Envio por conta do cliente" },
-                                                                ]}
-                                                            />
-
-                                                            {reverseLogisticsMethod !== "not_required" && (
-                                                                <FormDropdown
-                                                                    label="Status da devolução física"
-                                                                    disabled={!canEditReverseLogistics}
-                                                                    value={reverseLogisticsStatus === "not_required" ? "pending" : reverseLogisticsStatus}
-                                                                    setValue={(val) => setReverseLogisticsStatus(val as ReverseLogisticsStatus)}
-                                                                    options={[
-                                                                        { value: "pending", label: "Aguardando devolução" },
-                                                                        { value: "scheduled", label: "Coleta / entrega agendada" },
-                                                                        { value: "in_transit", label: "Em trânsito" },
-                                                                        { value: "received", label: "Recebido na loja" },
-                                                                    ]}
-                                                                />
-                                                            )}
-
-                                                            {(reverseLogisticsMethod === "carrier_label" || reverseLogisticsMethod === "customer_shipping" || reverseLogisticsMethod === "own_pickup") && (
-                                                                <FormDropdown
-                                                                    label="Quem paga o frete da devolução"
-                                                                    disabled={!canEditReverseLogistics}
-                                                                    value={returnFreightPayer}
-                                                                    setValue={(val) => setReturnFreightPayer(val as ReturnShippingPayer)}
-                                                                    options={[
-                                                                        { value: "seller", label: getShippingPayerLabel("seller") },
-                                                                        { value: "customer", label: getShippingPayerLabel("customer") },
-                                                                        { value: "case_by_case", label: getShippingPayerLabel("case_by_case") },
-                                                                    ]}
-                                                                />
-                                                            )}
-
-                                                            {(reverseLogisticsMethod === "customer_shipping" || reverseLogisticsMethod === "own_pickup") && (
-                                                                <Input
-                                                                    label={reverseLogisticsMethod === "own_pickup" ? "Entregador / referência da coleta" : "Código de rastreio"}
-                                                                    disabled={!canEditReverseLogistics}
-                                                                    value={reverseLogisticsTrackingCode}
-                                                                    onChange={(e) => setReverseLogisticsTrackingCode(e.target.value)}
-                                                                    placeholder={reverseLogisticsMethod === "own_pickup" ? "Ex.: Motoboy João • Coleta amanhã 14h" : "Ex.: BR123456789BR"}
-                                                                />
-                                                            )}
-
-                                                            {reverseLogisticsMethod === "carrier_label" && (
-                                                                <div className="md:col-span-2 rounded-xl border border-brand-border dark:border-dark-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                                    <div className="text-sm">
-                                                                        <p className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                            Etiqueta de devolução (SuperFrete)
-                                                                        </p>
-                                                                        {mode === "create" ? (
-                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                                                                                Salve a solicitação para cotar e gerar a etiqueta de devolução pela SuperFrete.
-                                                                            </p>
-                                                                        ) : returnShipping && returnShipping.status !== "cancelled" ? (
-                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                                                                                {returnShipping.service_name || "SuperFrete"} • {SUPERFRETE_LABEL_STATUS[returnShipping.status] || returnShipping.status}
-                                                                                {returnShipping.tracking_number ? ` • Rastreio: ${returnShipping.tracking_number}` : ""}
-                                                                            </p>
-                                                                        ) : (
-                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                                                                                {returnShippingGate.reason || "Nenhuma etiqueta gerada ainda. Clique ao lado para cotar e gerar."}
-                                                                            </p>
-                                                                        )}
-                                                                    </div>
-                                                                    {mode !== "create" && (
+                                                                </div>
+                                                                {isViewOnly && canEditReverseLogistics && (
+                                                                    <div className="flex justify-end pt-2">
                                                                         <Button
-                                                                            type="button"
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            leftIcon={<TruckIcon size={16} />}
-                                                                            onClick={handleOpenReturnShipping}
+                                                                            onClick={handleSavePostApprovalLogistics}
+                                                                            disabled={isSavingLogistics}
+                                                                            leftIcon={<SaveIcon size={18} />}
                                                                         >
-                                                                            {returnShipping && returnShipping.status !== "cancelled" ? "Gerenciar etiqueta" : "Gerar etiqueta"}
+                                                                            {isSavingLogistics ? "Salvando..." : "Salvar logística reversa"}
                                                                         </Button>
-                                                                    )}
-                                                                </div>
-                                                            )}
-
-                                                            {reverseLogisticsMethod !== "not_required" && (
-                                                                <div className="md:col-span-2">
-                                                                    <FormTextarea
-                                                                        name="reverseLogisticsNotes"
-                                                                        label="Instruções de devolução / coleta (visível ao cliente)"
-                                                                        placeholder="Ex.: Motoboy passará entre 14h e 17h, ou entregar na loja em horário comercial com o número do pedido."
-                                                                        disabled={!canEditReverseLogistics}
-                                                                        value={reverseLogisticsNotes}
-                                                                        onChange={(e) => setReverseLogisticsNotes(e.target.value)}
-                                                                        maxLength={500}
-                                                                        rows={2}
-                                                                        showCharacterCount={true}
-                                                                    />
-                                                                </div>
-                                                            )}
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                            {isViewOnly && canEditReverseLogistics && (
-                                                                <div className="flex justify-end pt-2">
-                                                                    <Button
-                                                                        type="button"
-                                                                        onClick={handleSavePostApprovalLogistics}
-                                                                        disabled={isSavingLogistics}
-                                                                        leftIcon={<SaveIcon size={18} />}
-                                                                    >
-                                                                        {isSavingLogistics ? "Salvando..." : "Salvar logística reversa"}
-                                                                    </Button>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    )}
+                                                        )}
                                                     </FormSection>
                                                 ) : (
                                                     <InfoCard color="gray" title="Sem Pedido Selecionado" message="Selecione um pedido na aba Dados gerais para configurar a logística reversa." />
@@ -3020,50 +3020,52 @@ export default function CreateReturnPage({
             </div >
 
             {/* Mobile Bottom Action Bar */}
-            {(!isViewOnly || showReturnShippingButton || Boolean(returnRequest)) && (
-                <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-brand-border dark:border-dark-border bg-white dark:bg-dark-background p-4 flex gap-3" >
-                    {isViewOnly ? (
-                        <ActionsDropdown
-                            fullWidth
-                            onEdit={onEdit}
-                            onPrint={returnRequest ? () => setIsPrintModalOpen(true) : undefined}
-                            trigger={
-                                <Button variant="outline" className="w-full h-12" leftIcon={<ThreeDotsIcon size={18} />}>
-                                    Opções
-                                </Button>
-                            }
-                        >
-                            {showReturnShippingButton && (
-                                <DropdownItem onClick={handleOpenReturnShipping}>
-                                    <TruckIcon size={18} /> Etiqueta de devolução
-                                </DropdownItem>
-                            )}
-                        </ActionsDropdown>
-                    ) : (
-                        <>
-                            <Button variant="outline" onClick={handleBack} className="flex-1" disabled={isSaving || isUploading}>
-                                Cancelar
-                            </Button>
-                            {showReturnShippingButton && (
-                                <ActionsDropdown
-                                    trigger={
-                                        <Button variant="outline" className="h-12 px-4" leftIcon={<ThreeDotsIcon size={18} />}>
-                                            Opções
-                                        </Button>
-                                    }
-                                >
+            {
+                (!isViewOnly || showReturnShippingButton || Boolean(returnRequest)) && (
+                    <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-brand-border dark:border-dark-border bg-white dark:bg-dark-background p-4 flex gap-3" >
+                        {isViewOnly ? (
+                            <ActionsDropdown
+                                fullWidth
+                                onEdit={onEdit}
+                                onPrint={returnRequest ? () => setIsPrintModalOpen(true) : undefined}
+                                trigger={
+                                    <Button variant="outline" className="w-full h-12" leftIcon={<ThreeDotsIcon size={18} />}>
+                                        Opções
+                                    </Button>
+                                }
+                            >
+                                {showReturnShippingButton && (
                                     <DropdownItem onClick={handleOpenReturnShipping}>
                                         <TruckIcon size={18} /> Etiqueta de devolução
                                     </DropdownItem>
-                                </ActionsDropdown>
-                            )}
-                            <Button onClick={handleFormSubmit} className="flex-1" disabled={isSaveDisabled}>
-                                {isSaving || isUploading ? "Salvando..." : "Salvar"}
-                            </Button>
-                        </>
-                    )}
-                </div >
-            )}
+                                )}
+                            </ActionsDropdown>
+                        ) : (
+                            <>
+                                <Button variant="outline" onClick={handleBack} className="flex-1" disabled={isSaving || isUploading}>
+                                    Cancelar
+                                </Button>
+                                {showReturnShippingButton && (
+                                    <ActionsDropdown
+                                        trigger={
+                                            <Button variant="outline" className="h-12 px-4" leftIcon={<ThreeDotsIcon size={18} />}>
+                                                Opções
+                                            </Button>
+                                        }
+                                    >
+                                        <DropdownItem onClick={handleOpenReturnShipping}>
+                                            <TruckIcon size={18} /> Etiqueta de devolução
+                                        </DropdownItem>
+                                    </ActionsDropdown>
+                                )}
+                                <Button onClick={handleFormSubmit} className="flex-1" disabled={isSaveDisabled}>
+                                    {isSaving || isUploading ? "Salvando..." : "Salvar"}
+                                </Button>
+                            </>
+                        )}
+                    </div >
+                )
+            }
 
             <DefaultModal
                 isOpen={isReturnShippingOpen}
@@ -3413,26 +3415,30 @@ export default function CreateReturnPage({
                 onConfirm={handleReplacementVariantsConfirm}
             />
 
-            {isPrintModalOpen && returnRequest && (
-                <ReturnPrintModal
-                    isOpen={isPrintModalOpen}
-                    onClose={() => setIsPrintModalOpen(false)}
-                    returnId={returnRequest.id}
-                    partnerId={partnerId}
-                />
-            )}
+            {
+                isPrintModalOpen && returnRequest && (
+                    <ReturnPrintModal
+                        isOpen={isPrintModalOpen}
+                        onClose={() => setIsPrintModalOpen(false)}
+                        returnId={returnRequest.id}
+                        partnerId={partnerId}
+                    />
+                )
+            }
 
-            {returnRequest?.orderId && (
-                <RecipientNameModal
-                    isOpen={isSenderNameModalOpen}
-                    onClose={() => setIsSenderNameModalOpen(false)}
-                    partnerId={partnerId}
-                    orderId={returnRequest.orderId}
-                    initialName={incompleteSenderName}
-                    role="remetente"
-                    onSaved={handleGenerateReturnLabel}
-                />
-            )}
+            {
+                returnRequest?.orderId && (
+                    <RecipientNameModal
+                        isOpen={isSenderNameModalOpen}
+                        onClose={() => setIsSenderNameModalOpen(false)}
+                        partnerId={partnerId}
+                        orderId={returnRequest.orderId}
+                        initialName={incompleteSenderName}
+                        role="remetente"
+                        onSaved={handleGenerateReturnLabel}
+                    />
+                )
+            }
         </FadeIn >
     )
 }

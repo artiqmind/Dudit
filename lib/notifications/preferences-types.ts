@@ -67,6 +67,7 @@ export const NOTIFICATION_CATEGORIES: Record<string, NotificationCategory> = {
       "appointment_confirmed",
       "subscription_created",
       "subscription_renewed",
+      "delivery_available",
     ],
   },
 }
@@ -108,4 +109,5 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   service_return_reminder: "Lembrete de retorno",
   cart_abandoned: "Lembretes da sacola",
   revenue_limit_alert: "Limite de faturamento",
+  delivery_available: "Novas entregas disponíveis",
 }

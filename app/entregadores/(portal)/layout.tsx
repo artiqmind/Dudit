@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { DeliveryPortalHeader } from "@/components/delivery/DeliveryPortalChrome"
 import { DeliverySidebar } from "@/components/delivery/DeliverySidebar"
 import { DeliveryAccessDenied } from "@/components/delivery/DeliveryAccessDenied"
+import { DriverPushNotificationBanner } from "@/components/delivery/DriverPushNotificationBanner"
 import { SidebarProvider } from "@/lib/sidebar-context"
 import { NotificationsRealtimeProvider } from "@/providers/notifications-realtime-provider"
 
@@ -49,6 +50,7 @@ export default async function DeliveryPortalLayout({ children }: { children: Rea
               userProfile={userProfile}
               initialOnline={driverData?.availability_status === "available"}
             />
+            {isDriver && <DriverPushNotificationBanner />}
             {isDriver ? children : <DeliveryAccessDenied userEmail={user.email || ""} />}
           </div>
         </div>

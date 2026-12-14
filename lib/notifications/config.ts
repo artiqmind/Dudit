@@ -50,6 +50,9 @@ export const NOTIFICATION_TYPE_URGENCY_MAP: Record<NotificationType, Notificatio
 
   // Fiscal / compliance
   revenue_limit_alert: "high",
+
+  // Entregadores (Push como canal primário, sem WhatsApp)
+  delivery_available: "medium",
 }
 
 export function getNotificationUrgency(type: NotificationType): NotificationUrgency {

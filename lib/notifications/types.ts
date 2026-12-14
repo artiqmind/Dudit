@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   "service_return_reminder",
   "cart_abandoned",
   "revenue_limit_alert",
+  "delivery_available",
 ] as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
@@ -34,6 +35,7 @@ export type NotificationEntityType =
   | "product"
   | "quote"
   | "cart"
+  | "delivery_assignment"
   | null
 
 export interface NotificationRecord {
@@ -79,4 +81,4 @@ export interface NotificationsPageResult {
   hasMore: boolean
 }
 
-export type NotificationAudience = "customer" | "seller" | "admin"
+export type NotificationAudience = "customer" | "seller" | "admin" | "driver"

@@ -71,6 +71,9 @@ export const NOTIFICATION_RECIPIENT_ROLES: Record<NotificationType, PartnerRole[
 
   // Limite fiscal (MEI/nano) é risco do negócio: gestão.
   revenue_limit_alert: MANAGEMENT_ROLES,
+
+  // Entregas disponíveis vão apenas para entregadores elegíveis, nunca para o time da loja.
+  delivery_available: [],
 }
 
 /**

@@ -297,9 +297,9 @@ export function BuyerReturnRequestTab({
                                 type="button"
                                 variant="outline"
                                 className="w-full"
-                                onClick={() => window.open(`/api/dossie/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+                                onClick={() => window.open(`/print/resumo-pedido/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
                             >
-                                Abrir Dossiê Oficial (PDF)
+                                Abrir Resumo Oficial (PDF)
                             </Button>
                         )}
                     </div>
@@ -320,9 +320,9 @@ export function BuyerReturnRequestTab({
                                 type="button"
                                 variant="outline"
                                 className="w-full"
-                                onClick={() => window.open(`/api/dossie/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
+                                onClick={() => window.open(`/print/resumo-pedido/${encodeURIComponent(order.id)}?mode=buyer`, "_blank", "noopener,noreferrer")}
                             >
-                                Abrir Dossiê Oficial (PDF)
+                                Abrir Resumo Oficial (PDF)
                             </Button>
                         )}
                     </div>

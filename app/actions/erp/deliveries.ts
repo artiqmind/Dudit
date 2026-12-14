@@ -23,6 +23,7 @@ import { revalidateOrderHistory } from "@/lib/utils/revalidation"
 import { getCachedErpPage } from "@/lib/data/erp-page-cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 import { createNotification } from "@/lib/services/notification.service"
+import { notifyEligibleDriversForAvailableDeliveries } from "@/lib/services/delivery-driver-notifications.service"
 import { checkPermission } from "@/lib/permissions/access"
 import { isCarrierBoundForLocalDelivery } from "@/lib/orders/carrier-status"
 
@@ -2148,7 +2149,21 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       }))
 
       if (assignmentRows.length > 0) {
-        await getAdminClient().from("delivery_assignments").insert(assignmentRows)
+        const { data: insertedAssignments } = await getAdminClient()
+          .from("delivery_assignments")
+          .insert(assignmentRows)
+          .select("id")
+        const insertedIds = (insertedAssignments || []).map((row: any) => String(row.id)).filter(Boolean)
+        if (insertedIds.length > 0) {
+          after(async () => {
+            try { await getAdminClient().rpc("dispatch_tick") } catch { }
+            await notifyEligibleDriversForAvailableDeliveries({
+              partnerId: payload.partnerId,
+              assignmentIds: insertedIds,
+              deliveryId: finalDeliveryId,
+            })
+          })
+        }
       }
     } else if (!hasPlatformDriver) {
       // Se for entrega própria / equipe / outro entregador, CANCELA qualquer solicitação de plataforma pendente
@@ -3742,7 +3757,21 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
         assigned_at: nowIso,
       }))
       if (assignmentRows.length > 0) {
-        await getAdminClient().from("delivery_assignments").insert(assignmentRows)
+        const { data: insertedAssignments } = await getAdminClient()
+          .from("delivery_assignments")
+          .insert(assignmentRows)
+          .select("id")
+        const insertedIds = (insertedAssignments || []).map((row: any) => String(row.id)).filter(Boolean)
+        if (insertedIds.length > 0) {
+          after(async () => {
+            try { await getAdminClient().rpc("dispatch_tick") } catch { }
+            await notifyEligibleDriversForAvailableDeliveries({
+              partnerId: payload.partnerId,
+              assignmentIds: insertedIds,
+              deliveryId: payload.deliveryId,
+            })
+          })
+        }
       }
     }
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useTheme } from "next-themes"
-import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, HelpCircleIcon, TruckIcon } from "@/lib/icons"
+import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, HelpCircleIcon, TruckIcon, BellIcon } from "@/lib/icons"
 import Dropdown from "@/components/reusable/Dropdown"
 import { supabaseBrowser as supabase } from "@/lib/supabase/browser-client"
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
@@ -12,6 +12,8 @@ import { useSidebar } from "@/lib/sidebar-context"
 import BottomSheet from "@/components/BottomSheet"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
 import { NotificationsSheet } from "@/components/notifications/NotificationsSheet"
+import { usePushNotificationStatus } from "@/components/notifications/PushNotificationManager"
+import { isFirebaseClientConfigured } from "@/lib/notifications/firebase-config"
 import { useNotifications } from "@/hooks/use-notifications"
 import { Switch } from "../reusable/Switch"
 import { setMyDeliveryAvailabilityAction } from "@/app/actions/delivery-drivers"
@@ -74,6 +76,8 @@ export function DeliveryPortalHeader({
     // perfil, que desmonta ao abrir as notificações. Se o estado ficasse no
     // botão, a sheet de notificações fecharia junto com o menu do perfil.
     const notifications = useNotifications()
+    const pushStatus = usePushNotificationStatus()
+    const pushAvailable = pushStatus.isSupported && isFirebaseClientConfigured()
     const { setIsMobileOpen, headerOverride } = useSidebar()
     const searchParams = useSearchParams()
 
@@ -157,6 +161,20 @@ export function DeliveryPortalHeader({
             toast.error("Erro ao alterar disponibilidade.")
         } finally {
             setIsTogglingAvailability(false)
+        }
+    }
+
+    const handleEnablePushFromMenu = async () => {
+        if (pushStatus.permission === "denied") {
+            toast.info("Notificações bloqueadas no navegador. Libere nas configurações do site para receber alertas.")
+            return
+        }
+        if (pushStatus.permission === "granted" || pushStatus.isEnabling) return
+        const ok = await pushStatus.requestEnable()
+        if (ok) {
+            toast.success("Alertas de entregas ativados neste aparelho!")
+        } else if (typeof Notification !== "undefined" && Notification.permission === "denied") {
+            toast.info("Notificações bloqueadas no navegador. Libere nas configurações do site.")
         }
     }
 
@@ -286,6 +304,33 @@ export function DeliveryPortalHeader({
                                     </div>
                                 </div>
 
+                                {pushAvailable && (
+                                    <div className="border-b border-brand-border dark:border-dark-border">
+                                        <div className="px-1 py-2.5 flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-3 min-w-0">
+                                                <BellIcon className="w-4 h-4 shrink-0 text-brand-inactive-text dark:text-dark-body" />
+                                                <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body truncate">Alertas no aparelho</span>
+                                            </span>
+                                            {pushStatus.isGranted ? (
+                                                <span className="text-xs font-medium text-brand-green shrink-0">Ativo</span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleEnablePushFromMenu}
+                                                    disabled={pushStatus.isEnabling}
+                                                    className="text-xs font-semibold text-brand-green hover:underline shrink-0 disabled:opacity-50"
+                                                >
+                                                    {pushStatus.isEnabling
+                                                        ? "Ativando..."
+                                                        : pushStatus.permission === "denied"
+                                                            ? "Bloqueado"
+                                                            : "Ativar"}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className="border-b border-brand-border dark:border-dark-border">
                                     <div className="px-1 py-2.5 flex items-center justify-between">
                                         <span className="flex items-center gap-3">
@@ -360,6 +405,33 @@ export function DeliveryPortalHeader({
                             <Switch checked={isOnline} onCheckedChange={handleToggleAvailability} disabled={isTogglingAvailability} />
                         </div>
                     </div>
+
+                    {pushAvailable && (
+                        <div className="border-b border-brand-border dark:border-dark-border">
+                            <div className="px-1 py-2.5 flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-3 min-w-0">
+                                    <BellIcon className="w-4 h-4 shrink-0 text-brand-inactive-text dark:text-dark-body" />
+                                    <span className="text-[14px] font-normal text-brand-inactive-text dark:text-dark-body truncate">Alertas no aparelho</span>
+                                </span>
+                                {pushStatus.isGranted ? (
+                                    <span className="text-xs font-medium text-brand-green shrink-0">Ativo</span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={handleEnablePushFromMenu}
+                                        disabled={pushStatus.isEnabling}
+                                        className="text-xs font-semibold text-brand-green hover:underline shrink-0 disabled:opacity-50"
+                                    >
+                                        {pushStatus.isEnabling
+                                            ? "Ativando..."
+                                            : pushStatus.permission === "denied"
+                                                ? "Bloqueado"
+                                                : "Ativar"}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     <div className="border-b border-brand-border dark:border-dark-border">
                         <div className="px-1 py-2.5 flex items-center justify-between">

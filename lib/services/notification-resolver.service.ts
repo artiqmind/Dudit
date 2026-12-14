@@ -118,8 +118,8 @@ export async function resolveAndDeliverNotification(input: DeliveryResolverInput
     checkedAlternatives.push(channel)
 
     if (channel === "whatsapp") {
-      // WhatsApp is for customer communications, not internal seller/admin alerts
-      if (audience === "seller" || audience === "admin") {
+      // WhatsApp is for customer communications, not internal seller/admin/driver alerts
+      if (audience === "seller" || audience === "admin" || audience === "driver") {
         result.skippedChannels.push({ channel: "whatsapp", reason: "whatsapp_reserved_for_customers" })
         continue
       }
