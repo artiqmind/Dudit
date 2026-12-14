@@ -3,6 +3,7 @@ import "server-only"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { createNotification } from "@/lib/services/notification.service"
 import { SMTP2GOService } from "@/lib/services/smtp2go.service"
+import { TAGS } from "@/lib/utils/revalidation-tags"
 import {
   getShowcaseSlaPausedEmailHtml,
   getShowcaseSlaPausedEmailText,
@@ -229,4 +230,136 @@ export async function notifyShowcaseSlaChanges(params: {
   }
 
   return { notificationsSent, emailsSent }
+}
+
+export async function revalidateShowcaseSlaStores(
+  stores: Array<{ store_id?: string | null; partner_id?: string | null }>,
+  supabase?: any
+): Promise<void> {
+  if (!Array.isArray(stores) || stores.length === 0) return
+
+  const uniqueStoreIds = Array.from(
+    new Set(stores.map((s) => s?.store_id).filter((id): id is string => Boolean(id)))
+  )
+  const uniquePartnerIds = Array.from(
+    new Set(stores.map((s) => s?.partner_id).filter((id): id is string => Boolean(id)))
+  )
+
+  if (uniqueStoreIds.length === 0 && uniquePartnerIds.length === 0) return
+
+  const uniqueUserIds = new Set<string>()
+  if (uniquePartnerIds.length > 0) {
+    try {
+      const admin = supabase ?? getAdminClient()
+      const [ownersRes, teamRes] = await Promise.all([
+        admin.from("partners").select("user_id").in("id", uniquePartnerIds),
+        admin.from("partner_users").select("user_id").in("partner_id", uniquePartnerIds),
+      ])
+      for (const row of ownersRes?.data || []) {
+        if (row?.user_id) uniqueUserIds.add(row.user_id)
+      }
+      for (const row of teamRes?.data || []) {
+        if (row?.user_id) uniqueUserIds.add(row.user_id)
+      }
+    } catch (err) {
+      console.error("[showcase-sla] Failed to resolve users for cache revalidation:", err)
+    }
+  }
+
+  try {
+    const {
+      revalidateUserAccess,
+      safeRevalidateTag,
+      safeRevalidatePath,
+      revalidateExploreSearch,
+      revalidateMarketplace,
+    } = await import("@/lib/utils/revalidation")
+
+    const tasks: Promise<unknown>[] = []
+    for (const uid of uniqueUserIds) {
+      tasks.push(revalidateUserAccess(uid))
+    }
+    for (const pid of uniquePartnerIds) {
+      tasks.push(safeRevalidateTag(TAGS.partner(pid)))
+      tasks.push(safeRevalidateTag(TAGS.partnerProfile(pid)))
+    }
+    if (uniquePartnerIds.length > 0) {
+      tasks.push(safeRevalidatePath("/select-erp"))
+      tasks.push(safeRevalidatePath("/erp", "layout"))
+    }
+    tasks.push(revalidateExploreSearch({ silent: true }))
+    tasks.push(revalidateMarketplace())
+
+    if (uniqueStoreIds.length > 0) {
+      const { syncToExploreRedis } = await import("@/lib/redis-sync")
+      for (const storeId of uniqueStoreIds) {
+        tasks.push(syncToExploreRedis({ id: storeId, type: "loja", data: {} }))
+      }
+    }
+
+    await Promise.allSettled(tasks)
+  } catch (err) {
+    console.error("[showcase-sla] Cache/Redis revalidation failed:", err)
+  }
+}
+
+export interface RestoreResolvedSlaShowcasesResult {
+  restoredCount: number
+  restoredStores: RestoredStoreSlaInfo[]
+  notificationsSent: number
+  emailsSent: number
+}
+
+/**
+ * Checks and automatically restores storefronts paused due to `auto_sla_overdue`
+ * once all overdue marketplace return requests (`PENDING_REVIEW`) have been answered.
+ * Safe to call immediately on return response or from periodic crons (uses DB row locking).
+ */
+export async function tryRestoreResolvedSlaShowcases(options?: {
+  storeId?: string | null
+  supabase?: any
+}): Promise<RestoreResolvedSlaShowcasesResult> {
+  try {
+    const admin = options?.supabase ?? getAdminClient()
+    const { data, error } = await admin.rpc("restore_resolved_sla_showcases", {
+      p_store_id: options?.storeId ?? null,
+    })
+
+    if (error) {
+      console.error("[showcase-sla] Failed to restore resolved SLA showcases:", error.message)
+      return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
+    }
+
+    const rpcResult = (data as any) ?? {}
+    const restoredStores: RestoredStoreSlaInfo[] = Array.isArray(rpcResult.restored_stores)
+      ? rpcResult.restored_stores
+      : []
+
+    if (restoredStores.length === 0) {
+      return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
+    }
+
+    const [notifResult] = await Promise.allSettled([
+      notifyShowcaseSlaChanges({
+        restoredStores,
+        processedAt: rpcResult.processed_at,
+      }),
+      revalidateShowcaseSlaStores(restoredStores, admin),
+    ])
+
+    const stats =
+      notifResult.status === "fulfilled"
+        ? notifResult.value
+        : { notificationsSent: 0, emailsSent: 0 }
+
+    return {
+      restoredCount: restoredStores.length,
+      restoredStores,
+      notificationsSent: stats.notificationsSent,
+      emailsSent: stats.emailsSent,
+    }
+  } catch (err) {
+    console.error("[showcase-sla] Unexpected error restoring resolved SLA showcases:", err)
+    return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
+  }
 }

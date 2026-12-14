@@ -1,7 +1,7 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { PlanGatePage } from "@/components/erp/PlanGatePage"
 import { getActiveCashSessionAction, getCashSessionsHistoryPageAction } from "@/app/actions/erp/cash-register"
@@ -10,16 +10,22 @@ import CashRegisterPage from "@/components/erp/cash-register/CashRegisterPage"
 export const dynamic = "force-dynamic"
 
 export default async function CashRegisterPageServer(props: { searchParams?: Promise<{ view?: string }> }) {
-  const searchParams = await props.searchParams
+  const [searchParams, context] = await Promise.all([
+    props.searchParams,
+    getErpRequestContext(),
+  ])
   const viewId = searchParams?.view || null
 
-  const context = await getCurrentPartnerContext()
   if (!context) return <AccessDenied />
   if (context.businessInfo?.mode === "quick") return <AccessDenied />
 
   const { partnerId, activeStoreId } = context
   const storeId = activeStoreId || undefined
-  const plan = await getPartnerPlan(partnerId)
+  const [plan, historyResult, activeSessionResult] = await Promise.all([
+    getPartnerPlan(partnerId),
+    getCashSessionsHistoryPageAction(partnerId, { cursor: null, limit: 40, storeId }),
+    getActiveCashSessionAction(partnerId, storeId),
+  ])
   if (plan.slug.toLowerCase() === "free") {
     return (
       <PlanGatePage
@@ -29,10 +35,6 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
       />
     )
   }
-  const [historyResult, activeSessionResult] = await Promise.all([
-    getCashSessionsHistoryPageAction(partnerId, { cursor: null, limit: 40, storeId }),
-    getActiveCashSessionAction(partnerId),
-  ])
 
   if (!historyResult.success || !activeSessionResult.success) return <AccessDenied />
 

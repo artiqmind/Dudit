@@ -303,6 +303,7 @@ function isItemInScope(
 }
 
 interface CartUnit {
+  itemIndex: number
   productId?: string | null
   serviceId?: string | null
   recurringPlanId?: string | null
@@ -332,7 +333,8 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
 
   const units: CartUnit[] = []
 
-  for (const item of items) {
+  for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+    const item = items[itemIndex]
     const qty = clampMin0(Number(item.quantity) || 0)
     const unitP = clampMin0(Number(item.unitPrice) || 0)
     const baseP = item.basePrice != null ? clampMin0(Number(item.basePrice) || 0) : unitP
@@ -346,6 +348,7 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
 
     for (let i = 0; i < qty; i++) {
       units.push({
+        itemIndex,
         productId: item.productId || null,
         serviceId: item.serviceId || null,
         recurringPlanId: item.recurringPlanId || null,
@@ -645,11 +648,10 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
   let ineligibleItemsCount = 0
   let couponApplicability: "full" | "partial" | "none" = "none"
 
-  const lineUnitsMap = new Map<string, CartUnit[]>()
+  const lineUnitsMap = new Map<number, CartUnit[]>()
   for (const u of units) {
-    const key = u.productId || u.serviceId || u.recurringPlanId || ""
-    if (!lineUnitsMap.has(key)) lineUnitsMap.set(key, [])
-    lineUnitsMap.get(key)!.push(u)
+    if (!lineUnitsMap.has(u.itemIndex)) lineUnitsMap.set(u.itemIndex, [])
+    lineUnitsMap.get(u.itemIndex)!.push(u)
   }
 
   if (input.coupon) {
@@ -664,9 +666,10 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
     let eligibleItemsCountScenarioA = 0
     let ineligibleItemsCountScenarioA = 0
 
-    for (const item of items) {
+    for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+      const item = items[itemIndex]
       const key = item.productId || item.serviceId || item.recurringPlanId || ""
-      const lineUnits = lineUnitsMap.get(key) || []
+      const lineUnits = lineUnitsMap.get(itemIndex) || []
       const lineBestPriceTotal = lineUnits.reduce((sum, u) => sum + u.currentPrice, 0)
 
       let lineEligible = true
@@ -789,9 +792,10 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
       let eligibleItemsCountScenarioB = 0
       let ineligibleItemsCountScenarioB = 0
 
-      for (const item of items) {
+      for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+        const item = items[itemIndex]
         const key = item.productId || item.serviceId || item.recurringPlanId || ""
-        const lineUnits = lineUnitsMap.get(key) || []
+        const lineUnits = lineUnitsMap.get(itemIndex) || []
         const lineOriginalTotal = lineUnits.reduce((sum, u) => sum + u.originalPrice, 0)
 
         let scopeEligible = true
@@ -871,7 +875,7 @@ export function calculateOrderPricing(input: PricingInput): PricingResult {
         scenarioCouponTotal = totalScenarioB
       } else {
         // Scenario A wins!
-        if (coupon.allowCombination === true && eligibleItemsCountScenarioA > 0) {
+        if (eligibleItemsCountScenarioA > 0 && couponDiscountScenarioA > 0) {
           eligibleSubtotal = eligibleSubtotalScenarioA
           ineligibleSubtotal = ineligibleSubtotalScenarioA
           eligibleItemIds = eligibleItemIdsScenarioA

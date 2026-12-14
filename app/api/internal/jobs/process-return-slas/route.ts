@@ -6,7 +6,10 @@ import {
   releaseExecutionLock,
   cronLogger,
 } from "@/lib/internal-cron"
-import { notifyShowcaseSlaChanges } from "@/lib/services/showcase-sla-notifications.service"
+import {
+  notifyShowcaseSlaChanges,
+  revalidateShowcaseSlaStores,
+} from "@/lib/services/showcase-sla-notifications.service"
 
 const JOB_NAME = "process-return-slas"
 export const maxDuration = 120
@@ -46,11 +49,17 @@ export async function POST(req: Request) {
 
     let notificationStats = { notificationsSent: 0, emailsSent: 0 }
     if (suspendedStores.length > 0 || restoredStores.length > 0) {
-      notificationStats = await notifyShowcaseSlaChanges({
-        suspendedStores,
-        restoredStores,
-        processedAt: rpcResult.processed_at,
-      })
+      const [notifRes] = await Promise.allSettled([
+        notifyShowcaseSlaChanges({
+          suspendedStores,
+          restoredStores,
+          processedAt: rpcResult.processed_at,
+        }),
+        revalidateShowcaseSlaStores([...suspendedStores, ...restoredStores], admin),
+      ])
+      if (notifRes.status === "fulfilled") {
+        notificationStats = notifRes.value
+      }
     }
 
     cronLogger.info(JOB_NAME, "Processed return SLAs and sanctions", {

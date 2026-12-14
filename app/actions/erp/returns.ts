@@ -2602,6 +2602,35 @@ export async function processReturnRequestAction(
             }
         }
 
+        // If a marketplace return request left PENDING_REVIEW, immediately check whether
+        // the store's showcase was paused for overdue SLAs and can be restored right now.
+        let showcaseRestored = false
+        if (request.source === "marketplace" && data.nextStatus && data.nextStatus !== "PENDING_REVIEW") {
+            const storeId = request.store_id || (request as any).orders?.store_id
+            if (storeId) {
+                postTasks.push(
+                    (async () => {
+                        try {
+                            const { tryRestoreResolvedSlaShowcases } = await import(
+                                "@/lib/services/showcase-sla-notifications.service"
+                            )
+                            const restoreRes = await tryRestoreResolvedSlaShowcases({ storeId })
+                            if (restoreRes.restoredCount > 0) {
+                                showcaseRestored = true
+                            } else {
+                                // Keep live overdue SLA count fresh in ERP store cache if showcase is still paused
+                                const { safeRevalidateTag } = await import("@/lib/utils/revalidation")
+                                const { TAGS } = await import("@/lib/utils/revalidation-tags")
+                                await safeRevalidateTag(TAGS.partner(data.partnerId))
+                            }
+                        } catch (slaErr) {
+                            console.error("[processReturnRequest] Auto-SLA showcase restore check failed:", slaErr)
+                        }
+                    })()
+                )
+            }
+        }
+
         await Promise.allSettled(postTasks)
 
         // ─── Admin edit: registra na timeline da devolução + auditoria ────────
@@ -2710,7 +2739,11 @@ export async function processReturnRequestAction(
             }
         }
 
-        return successResponse(result)
+        return successResponse(
+            result && typeof result === "object"
+                ? { ...result, showcaseRestored }
+                : { result, showcaseRestored }
+        )
     } catch (e: any) {
         return errorResponse(e?.message || "Erro ao processar devolução")
     }

@@ -52,6 +52,9 @@ interface Store {
   partner_showcase_suspended_at?: string | null
   partner_showcase_suspended_until?: string | null
   partner_showcase_suspended_reason?: string | null
+  /** Live SLA suspension diagnostics (populated when showcase_suspended_reason === "auto_sla_overdue") */
+  overdue_return_slas_count?: number
+  auto_sla_restore_blocked?: boolean
 }
 
 export function isStoreShowcaseSuspended(store?: Pick<

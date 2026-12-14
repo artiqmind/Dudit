@@ -771,15 +771,23 @@ export default function CreateOrder({
         setIsCustomerSheetOpen(true)
     }, [selectedCustomer, partnerId, isFreePlan, openPlanUpgrade])
 
+    const fetchedCustomerDetailsIdRef = useRef<string | null>(null)
+    const lastDeliveryQuoteKeyRef = useRef<string | null>(null)
+
     useEffect(() => {
         let active = true
         async function maybeAutoFillAddress() {
             if (deliveryMethod !== "delivery") return
             if (!selectedCustomer?.id) return
+            if (fetchedCustomerDetailsIdRef.current === selectedCustomer.id) return
+            fetchedCustomerDetailsIdRef.current = selectedCustomer.id
 
             const details = await getPOSCustomerDetailsAction({ partnerId, customerId: selectedCustomer.id })
             if (!active) return
-            if (!details.success || !details.data) return
+            if (!details.success || !details.data) {
+                fetchedCustomerDetailsIdRef.current = null
+                return
+            }
 
             setSelectedCustomer((prev: any) => normalizeCustomerForCard({ ...prev, ...details.data }))
 
@@ -806,8 +814,12 @@ export default function CreateOrder({
         [items],
     )
 
+    const customerAddrForQuote = (selectedCustomer as any)?.address || (selectedCustomer as any)?.addresses?.[0] || null
+    const customerAddrCoordsKey = `${customerAddrForQuote?.zipCode || customerAddrForQuote?.zip_code || ""}:${customerAddrForQuote?.latitude ?? ""}:${customerAddrForQuote?.longitude ?? ""}`
+
     useEffect(() => {
         if (deliveryMethod === "pickup") {
+            lastDeliveryQuoteKeyRef.current = null
             setShippingFee("0")
             setDeliveryBreakdown(null)
             setIsCustomShipping(false)
@@ -819,6 +831,7 @@ export default function CreateOrder({
         }
         let active = true
         if (allItemsAreServices) {
+            lastDeliveryQuoteKeyRef.current = null
             setShippingFee("0")
             setDeliveryBreakdown(null)
             return
@@ -833,6 +846,7 @@ export default function CreateOrder({
         const hasUf = !!uf?.trim()
 
         if (!hasStreet || !hasCity || !hasNeighborhood || !hasUf) {
+            lastDeliveryQuoteKeyRef.current = null
             setShippingFee("0")
             setDeliveryBreakdown(null)
             return
@@ -843,7 +857,7 @@ export default function CreateOrder({
         // Reaproveita lat/lng do endereço do cliente quando o CEP coincide,
         // evitando lookup no banco / geocoding externo no servidor.
         const cleanCurrentCep = String(cep || "").replace(/\D/g, "")
-        const customerAddr = (selectedCustomer as any)?.address || (selectedCustomer as any)?.addresses?.[0] || null
+        const customerAddr = customerAddrForQuote
         const customerAddrCep = String(customerAddr?.zipCode || customerAddr?.zip_code || "").replace(/\D/g, "")
         const destinationCoords =
             customerAddr &&
@@ -853,7 +867,13 @@ export default function CreateOrder({
                 ? { lat: Number(customerAddr.latitude), lng: Number(customerAddr.longitude) }
                 : null
 
+        const quoteKey = `${partnerId}|${selectedStore?.id || ""}|${destinationAddress}|${destinationCoords ? `${destinationCoords.lat},${destinationCoords.lng}` : ""}|${subtotal}`
+        if (lastDeliveryQuoteKeyRef.current === quoteKey) {
+            return
+        }
+
         const timer = setTimeout(async () => {
+            lastDeliveryQuoteKeyRef.current = quoteKey
             const quote = await quoteDeliveryFeeAction({
                 partnerId,
                 storeId: selectedStore?.id || null,
@@ -882,13 +902,13 @@ export default function CreateOrder({
                 setShippingFee("0")
                 setDeliveryBreakdown(null)
             }
-        }, 250)
+        }, 450)
 
         return () => {
             active = false
             clearTimeout(timer)
         }
-    }, [deliveryMethod, cep, street, number, neighborhood, city, uf, partnerId, isCustomShipping, selectedStore?.id, editOrderId, allItemsAreServices, subtotal, selectedCustomer])
+    }, [deliveryMethod, cep, street, number, neighborhood, city, uf, partnerId, isCustomShipping, selectedStore?.id, editOrderId, allItemsAreServices, subtotal, customerAddrCoordsKey])
 
     // --- Handlers ---
     const handleScroll = useCallback(() => {

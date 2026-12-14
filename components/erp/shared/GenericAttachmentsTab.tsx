@@ -530,20 +530,41 @@ export function GenericAttachmentsTab({
         ...currentStagedImages
     ]
 
+    const stagedBlobUrlMapRef = useRef<Map<File, string>>(new Map())
     const [stagedImagePreviewUrls, setStagedImagePreviewUrls] = useState<string[]>([])
     useEffect(() => {
-        const urls = currentStagedImages.map((img) =>
-            img instanceof File ? URL.createObjectURL(img) : img
-        )
-        setStagedImagePreviewUrls(urls)
-        return () => {
-            urls.forEach((u, i) => {
-                if (currentStagedImages[i] instanceof File && u.startsWith("blob:")) {
-                    URL.revokeObjectURL(u)
+        const map = stagedBlobUrlMapRef.current
+        const activeFiles = new Set<File>()
+        const urls = currentStagedImages.map((img) => {
+            if (img instanceof File) {
+                activeFiles.add(img)
+                let url = map.get(img)
+                if (!url) {
+                    url = URL.createObjectURL(img)
+                    map.set(img, url)
                 }
-            })
+                return url
+            }
+            return img
+        })
+        for (const [file, url] of map.entries()) {
+            if (!activeFiles.has(file)) {
+                URL.revokeObjectURL(url)
+                map.delete(file)
+            }
         }
+        setStagedImagePreviewUrls(urls)
     }, [currentStagedImages])
+
+    useEffect(() => {
+        const map = stagedBlobUrlMapRef.current
+        return () => {
+            for (const url of map.values()) {
+                URL.revokeObjectURL(url)
+            }
+            map.clear()
+        }
+    }, [])
 
     const lightboxItems = useMemo<MediaLightboxItem[]>(() => {
         const imageItems: MediaLightboxItem[] = [

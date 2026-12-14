@@ -76,6 +76,48 @@ export async function listStoresAction(partnerId: string) {
             const { data, error } = await query.order("created_at", { ascending: true })
             if (error) throw new Error(error.message)
 
+            const autoSlaStoreIds = (data || [])
+                .filter((s: any) => Boolean(s.showcase_suspended_at) && s.showcase_suspended_reason === "auto_sla_overdue")
+                .map((s: any) => s.id as string)
+
+            const overdueCountByStore = new Map<string, number>()
+            const suspendCount90dByStore = new Map<string, number>()
+
+            if (autoSlaStoreIds.length > 0) {
+                const nowIso = new Date().toISOString()
+                const since90dIso = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString()
+                const [overdueRes, suspLogsRes] = await Promise.all([
+                    admin
+                        .from("return_requests")
+                        .select("store_id, sla_status, sla_due_at")
+                        .in("store_id", autoSlaStoreIds)
+                        .is("deleted_at", null)
+                        .eq("source", "marketplace")
+                        .eq("status", "PENDING_REVIEW")
+                        .in("sla_status", ["vencido", "aguardando_vendedor"]),
+                    admin
+                        .from("audit_logs")
+                        .select("store_id")
+                        .in("store_id", autoSlaStoreIds)
+                        .eq("action", "AUTO_SUSPEND_SHOWCASE")
+                        .gt("created_at", since90dIso),
+                ])
+
+                for (const rr of overdueRes.data || []) {
+                    const isOverdue =
+                        rr.sla_status === "vencido" ||
+                        (rr.sla_status === "aguardando_vendedor" && Boolean(rr.sla_due_at) && rr.sla_due_at < nowIso)
+                    if (isOverdue && rr.store_id) {
+                        overdueCountByStore.set(rr.store_id, (overdueCountByStore.get(rr.store_id) || 0) + 1)
+                    }
+                }
+                for (const al of suspLogsRes.data || []) {
+                    if (al.store_id) {
+                        suspendCount90dByStore.set(al.store_id, (suspendCount90dByStore.get(al.store_id) || 0) + 1)
+                    }
+                }
+            }
+
             const stores: any[] = []
             for (const store of data || []) {
                 const { addresses, ...rest } = store
@@ -101,6 +143,10 @@ export async function listStoresAction(partnerId: string) {
                 merged.partner_showcase_suspended_at = partnerRes.data?.showcase_suspended_at ?? null
                 merged.partner_showcase_suspended_until = partnerRes.data?.showcase_suspended_until ?? null
                 merged.partner_showcase_suspended_reason = partnerRes.data?.showcase_suspended_reason ?? null
+                if (Boolean(store.showcase_suspended_at) && store.showcase_suspended_reason === "auto_sla_overdue") {
+                    merged.overdue_return_slas_count = overdueCountByStore.get(store.id) || 0
+                    merged.auto_sla_restore_blocked = (suspendCount90dByStore.get(store.id) || 0) >= 3
+                }
                 // Attach user's effective role for this store
                 if (isPartnerOwner || roleId === "owner") {
                     merged.user_role = "owner"

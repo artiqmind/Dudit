@@ -23,6 +23,11 @@ export function ShowcaseSuspendedBanner() {
     selectedStore.partner_showcase_suspended_reason ||
     null
   const isAutoSla = reason === "auto_sla_overdue"
+  const isAutoRestoreBlocked = Boolean(selectedStore.auto_sla_restore_blocked)
+  const overdueCount =
+    typeof selectedStore.overdue_return_slas_count === "number"
+      ? selectedStore.overdue_return_slas_count
+      : null
   const storeName = selectedStore.name || "sua loja"
 
   return (
@@ -33,16 +38,36 @@ export function ShowcaseSuspendedBanner() {
           ? "Oi! Sua vitrine na Dudit está pausada rapidinho"
           : "Sua vitrine na Dudit está pausada no momento"}
         description={isAutoSla ? (
-          <>
-            A gente pausou a vitrine da <strong>{storeName}</strong> porque existem solicitações de devolução do marketplace aguardando sua resposta há mais de 2 dias úteis. Fica tranquilo(a): seu ERP continua funcionando normalmente! Assim que você responder quem está aguardando, sua loja, seus produtos e seus serviços voltam ao ar automaticamente.
-          </>
+          isAutoRestoreBlocked ? (
+            <>
+              A vitrine da <strong>{storeName}</strong> foi pausada por devoluções do marketplace sem resposta dentro de 2 dias úteis e atingiu o limite de reativações automáticas nos últimos 90 dias. Seu ERP continua funcionando normalmente — fale com a nossa equipe para liberar a vitrine novamente.
+            </>
+          ) : (
+            <>
+              A gente pausou a vitrine da <strong>{storeName}</strong> porque{" "}
+              {overdueCount !== null && overdueCount > 0 ? (
+                <>
+                  ainda {overdueCount === 1 ? "existe" : "existem"}{" "}
+                  <strong>
+                    {overdueCount} {overdueCount === 1 ? "solicitação" : "solicitações"} de devolução do marketplace
+                  </strong>{" "}
+                  com prazo de 2 dias úteis vencido aguardando sua resposta.
+                </>
+              ) : (
+                <>
+                  existem solicitações de devolução do marketplace aguardando sua resposta há mais de 2 dias úteis.
+                </>
+              )}{" "}
+              Fica tranquilo(a): seu ERP continua funcionando normalmente! Assim que você responder todas as pendências vencidas, sua loja, seus produtos e seus serviços voltam ao ar automaticamente.
+            </>
+          )
         ) : (
           <>
             A vitrine online da <strong>{storeName}</strong> está temporariamente fora do ar no marketplace, mas seu ERP continua liberado normalmente. Se precisar de ajuda pra entender o motivo ou reativar, é só falar com a gente.
           </>
         )}
         className="px-4 py-3"
-        right={isAutoSla ? (
+        right={isAutoSla && !isAutoRestoreBlocked ? (
           <Button
             leftIcon={<ArrowRightIcon />}
             onClick={() => router.push("/erp/devolucoes")}

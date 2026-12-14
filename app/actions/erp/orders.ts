@@ -2310,45 +2310,45 @@ export async function createERPOrderAction(data: ERPOrderPayload) {
     return { error: "O parceiro informado não corresponde ao contexto ativo" };
   }
   data.storeId = data.storeId || context.activeStoreId || undefined;
-  const permissionPromise = requirePermission(partnerId, "orders", "create");
-  if (data.storeId) await requireStorePermission(data.storeId, partnerId, "orders", "create");
-  if (Number(data.paidAmount || 0) > 0.009 || data.paymentStatus === "paid" || data.paymentStatus === "partially_paid") {
-    await requirePermission(partnerId, "financial", "create", user);
-    if (data.storeId) await requireStorePermission(data.storeId, partnerId, "financial", "create");
-  }
-  const capabilitiesPromise = getPartnerCapabilities(partnerId, {
-    storeId: data.storeId,
-  });
-
-  // Validate discount permission if a discount is being applied
-  if (data.discountValue > 0 || data.couponCode) {
-    await requirePermission(partnerId, "orders", "can_apply_discount");
-    if (data.storeId) {
-      await requireStorePermission(
-        data.storeId,
-        partnerId,
-        "orders",
-        "can_apply_discount",
-      );
-    }
-  }
-
-  if (!data.skipCSRF) {
-    const { requireCSRF } = await import("@/lib/security/csrf-action-wrapper");
-    const csrfValidation = await requireCSRF(data.csrf_token);
-    if (!csrfValidation.valid)
-      return { error: csrfValidation.error || "Token CSRF inválido" };
-  }
+  const needsFinancialPerm =
+    Number(data.paidAmount || 0) > 0.009 ||
+    data.paymentStatus === "paid" ||
+    data.paymentStatus === "partially_paid";
+  const needsDiscountPerm = Boolean(data.discountValue > 0 || data.couponCode);
 
   const sanitizedItemsResult = sanitizeERPItems(data.items);
   if ("error" in sanitizedItemsResult)
     return { error: sanitizedItemsResult.error };
   const sanitizedItems = sanitizedItemsResult.items;
 
-  const [capabilities] = await Promise.all([
-    capabilitiesPromise,
-    permissionPromise,
+  // Run all independent authorization, capability, and CSRF checks in parallel
+  const [capabilities, csrfValidation] = await Promise.all([
+    getPartnerCapabilities(partnerId, { storeId: data.storeId }),
+    !data.skipCSRF
+      ? import("@/lib/security/csrf-action-wrapper").then(({ requireCSRF }) =>
+          requireCSRF(data.csrf_token),
+        )
+      : Promise.resolve({ valid: true as const, error: undefined }),
+    requirePermission(partnerId, "orders", "create", user),
+    data.storeId
+      ? requireStorePermission(data.storeId, partnerId, "orders", "create")
+      : Promise.resolve(),
+    needsFinancialPerm
+      ? requirePermission(partnerId, "financial", "create", user)
+      : Promise.resolve(),
+    needsFinancialPerm && data.storeId
+      ? requireStorePermission(data.storeId, partnerId, "financial", "create")
+      : Promise.resolve(),
+    needsDiscountPerm
+      ? requirePermission(partnerId, "orders", "can_apply_discount", user)
+      : Promise.resolve(),
+    needsDiscountPerm && data.storeId
+      ? requireStorePermission(data.storeId, partnerId, "orders", "can_apply_discount")
+      : Promise.resolve(),
   ]);
+
+  if (!csrfValidation.valid)
+    return { error: csrfValidation.error || "Token CSRF inválido" };
   data.financeAccountId =
     capabilities.hasFinancial && data.financeAccountId?.trim()
       ? data.financeAccountId.trim()
@@ -8771,6 +8771,7 @@ export async function saveOrderAttachmentAction(
   fileType: string,
   fileSize: number,
   fileHash?: string,
+  options?: { skipRevalidate?: boolean },
 ): Promise<{ success: true; data: any } | { success: false; error: string }> {
   try {
     await requireRateLimit(RateLimitCategory.ERP_GENERAL);
@@ -8853,37 +8854,41 @@ export async function saveOrderAttachmentAction(
     const data = Array.isArray(insertedRows) ? insertedRows[0] : insertedRows;
     if (!data) throw new Error("Não foi possível registrar o anexo.");
 
-    // 4. Audit Log
-    const { auditLog } = await import("@/lib/security/audit-logger");
-    await auditLog({
-      action: "document.uploaded",
-      actorUserId: user.id,
-      partnerId,
-      metadata: {
-        documentType: "Anexo de Pedido",
-        fileName,
-        fileSize,
-        orderId,
-        fileKey,
-        fileHash: finalHash,
-        fileType: validatedFileType,
-      },
-    });
+    // 4 & 5. Audit Log + Timeline Audit Log in parallel
+    const [{ auditLog }, { logAuditEvent }] = await Promise.all([
+      import("@/lib/security/audit-logger"),
+      import("@/lib/services/timeline.service"),
+    ]);
+    await Promise.all([
+      auditLog({
+        action: "document.uploaded",
+        actorUserId: user.id,
+        partnerId,
+        metadata: {
+          documentType: "Anexo de Pedido",
+          fileName,
+          fileSize,
+          orderId,
+          fileKey,
+          fileHash: finalHash,
+          fileType: validatedFileType,
+        },
+      }),
+      logAuditEvent({
+        partnerId,
+        actorUserId: user.id,
+        entityType: "order",
+        entityId: orderId,
+        actionType: "attachment_created",
+        source: "erp",
+        changeLines: [`Anexo adicionado: ${fileName}`],
+      }),
+    ]);
 
-    // 5. Timeline Audit Log (Order History)
-    const { logAuditEvent } = await import("@/lib/services/timeline.service");
-    await logAuditEvent({
-      partnerId,
-      actorUserId: user.id,
-      entityType: "order",
-      entityId: orderId,
-      actionType: "attachment_created",
-      source: "erp",
-      changeLines: [`Anexo adicionado: ${fileName}`],
-    });
-
-    const { revalidatePath } = await import("next/cache");
-    revalidatePath("/erp/pedidos");
+    if (!options?.skipRevalidate) {
+      const { revalidatePath } = await import("next/cache");
+      revalidatePath("/erp/pedidos");
+    }
     return { success: true, data };
   } catch (err: any) {
     console.error("[saveOrderAttachmentAction] Erro:", err);

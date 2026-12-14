@@ -295,10 +295,18 @@ export default function POSShippingSheet({
         ? { lat: Number(activeAddress.latitude), lng: Number(activeAddress.longitude) }
         : null
 
+    const lastDeliveryQuoteKeyRef = useRef<string | null>(null)
     useEffect(() => {
         let active = true
-        if (!isOpen || !hasSelectedCustomer || !activeHasStreet) return
+        if (!isOpen) {
+            lastDeliveryQuoteKeyRef.current = null
+            return
+        }
+        if (!hasSelectedCustomer || !activeHasStreet) return
         const destinationAddress = `${activeAddress?.street || ""}, ${activeAddress?.number || ""} - ${activeAddress?.neighborhood || ""}, ${activeAddress?.city || ""} - ${activeAddress?.state || ""}, ${activeAddress?.zipCode || ""}`
+        const quoteKey = `${partnerId}|${storeId || ""}|${destinationAddress}|${activeCoords ? `${activeCoords.lat},${activeCoords.lng}` : ""}|${Math.round(orderSubtotalNumber * 100)}`
+        if (lastDeliveryQuoteKeyRef.current === quoteKey) return
+        lastDeliveryQuoteKeyRef.current = quoteKey
         setIsQuoteLoading(true)
         setDeliveryError(null)
         // Não limpamos o aviso de raio antes da resposta: se a cotação for
@@ -700,7 +708,6 @@ export default function POSShippingSheet({
                                 distanceKm,
                                 breakdown: carrier
                                     ? {
-                                        ...breakdown,
                                         source: "superfrete",
                                         carrier: "SuperFrete",
                                         serviceId: carrier.serviceId,

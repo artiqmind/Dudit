@@ -56,26 +56,31 @@ const SelectCouponSheet = ({
   // z-index dinâmico: esta sheet abre acima de tudo que já estava aberto.
   const zIndex = useModalLayer(isOpen)
 
-  // Fetch coupons when sheet opens
-  const fetchCoupons = useCallback(async () => {
+  // Fetch coupons when sheet opens (debounced when typing search)
+  useEffect(() => {
     if (!isOpen || !partnerId) return
-    setLoading(true)
-    try {
-      const res = await listCouponsAction(partnerId, {
-        limit: 50,
-        search: search.trim() || undefined,
-      })
-      if (res.success) {
-        setCoupons(res.data || [])
+    let active = true
+    const trimmed = search.trim()
+    const delayMs = trimmed ? 300 : 0
+    const timer = setTimeout(async () => {
+      setLoading(true)
+      try {
+        const res = await listCouponsAction(partnerId, {
+          limit: 50,
+          search: trimmed || undefined,
+        })
+        if (active && res.success) {
+          setCoupons(res.data || [])
+        }
+      } finally {
+        if (active) setLoading(false)
       }
-    } finally {
-      setLoading(false)
+    }, delayMs)
+    return () => {
+      active = false
+      clearTimeout(timer)
     }
   }, [isOpen, partnerId, search])
-
-  useEffect(() => {
-    fetchCoupons()
-  }, [fetchCoupons])
 
   const formatDiscount = (coupon: CouponItem) => {
     if (coupon.discount_type === "percentage") return `${Number(coupon.discount_value || 0)}% off`

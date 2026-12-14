@@ -586,8 +586,7 @@ export default function QuotesPage({
 
     return (
         <>
-            <AnimatePresence mode="wait">
-                {isViewing && activeQuote ? (
+            {isViewing && activeQuote ? (
                     <FadeIn key="view-quote" className="w-full h-full">
                         <QuoteDetail
                             partnerId={partnerId}
@@ -599,14 +598,15 @@ export default function QuotesPage({
                         />
                     </FadeIn>
                 ) : (isCreating || isEditing || isDuplicating) ? (
-                    <FadeIn key="create-quote" className="w-full h-full">
+                    <FadeIn key={`create-quote-${entityState.action}-${entityState.entityId || "new"}`} className="w-full h-full">
                         <CreateQuote
                             partnerId={partnerId}
                             existingQuote={activeQuote}
                             mode={isCreating ? 'create' : isEditing ? 'edit' : isDuplicating ? 'duplicate' : 'view'}
                             onBack={() => {
-                                afterMutation(entityState.entityId || undefined)
+                                const savedId = entityState.entityId || undefined
                                 closeEntity()
+                                afterMutation(savedId)
                             }}
                         />
                     </FadeIn>
@@ -855,7 +855,6 @@ export default function QuotesPage({
                         </div>
                     </FadeIn>
                 )}
-            </AnimatePresence>
             <FilterSheet
                 isOpen={modals.filter}
                 onClose={() => setModals(prev => ({ ...prev, filter: false }))}

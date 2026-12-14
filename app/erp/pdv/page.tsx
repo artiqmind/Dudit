@@ -1,7 +1,7 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import POSPage from "@/components/erp/pdv/POSPage"
 import { getPOSInitialDataAction } from "@/app/actions/erp/pdv"
 import { getActiveCashSessionAction, getCashSessionsHistoryPageAction } from "@/app/actions/erp/cash-register"
@@ -12,7 +12,7 @@ import { getPartnerCapabilities } from "@/lib/services/partner-capabilities"
 export const dynamic = "force-dynamic"
 
 export default async function POSPageServer() {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
   if (context.businessInfo?.mode === "quick") return <AccessDenied />
 

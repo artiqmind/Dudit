@@ -25,7 +25,13 @@ import CreateReturnPage from "./CreateReturnPage"
 import ReturnPageControls from "./ReturnPageControls"
 import type { ReturnRequest } from "./types"
 import { createReturnRequestAction, getReturnRequestsPageAction, processReturnRequestAction, updateReturnReverseLogisticsAction } from "@/app/actions/erp/returns"
-import { getReturnResolutionLabel } from "@/lib/returns/types"
+import {
+    getReturnResolutionLabel,
+    PRODUCT_RETURN_REASON_OPTIONS,
+    SERVICE_RETURN_REASON_OPTIONS,
+    PRODUCT_RETURN_CONDITION_OPTIONS,
+    SERVICE_RETURN_CONDITION_OPTIONS,
+} from "@/lib/returns/types"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 
 type ActiveTab = "Todos" | "Pendentes" | "Analise" | "AguardandoCliente" | "Aprovados" | "Finalizados"
@@ -354,7 +360,19 @@ export default function ReturnsPage({
                     setShowMpPaymentNotFoundModal(true)
                     return
                 }
-                toast({ title: "Sucesso", description: "Solicitação atualizada com sucesso." })
+                const showcaseRestored = Boolean((response as any).data?.showcaseRestored)
+                if (showcaseRestored) {
+                    toast({
+                        title: "Vitrine reativada!",
+                        description: "Todas as devoluções vencidas foram respondidas e sua vitrine já voltou ao ar.",
+                    })
+                    void refreshStores()
+                } else {
+                    toast({ title: "Sucesso", description: "Solicitação atualizada com sucesso." })
+                    if (selectedStore?.showcase_suspended_reason === "auto_sla_overdue") {
+                        void refreshStores()
+                    }
+                }
             }
             await queryClient.invalidateQueries({ queryKey: ['erp', 'returns', partnerId] })
             closeEntity()
@@ -481,12 +499,25 @@ export default function ReturnsPage({
         // Has store credit values
         const hasStoreCredit = data.some(item => Number(item.storeCreditValue || 0) > 0)
 
+        const reasonOptionLabels: Record<string, string> = Object.fromEntries([
+            ...PRODUCT_RETURN_REASON_OPTIONS.map((o) => [o.value, o.label]),
+            ...SERVICE_RETURN_REASON_OPTIONS.map((o) => [o.value, o.label]),
+            ["subscription_not_delivered", "Assinatura não entregue"],
+            ["buyer_remorse", "Arrependimento"],
+            ["size_fit", "Tamanho / caimento"],
+            ["not_as_described", "Diferente da descrição"],
+        ])
+        const conditionOptionLabels: Record<string, string> = Object.fromEntries([
+            ...PRODUCT_RETURN_CONDITION_OPTIONS.map((o) => [o.value, o.label]),
+            ...SERVICE_RETURN_CONDITION_OPTIONS.map((o) => [o.value, o.label]),
+        ])
+
         const sections: FilterSectionConfig[] = []
 
         if (statusLabels.length > 1) sections.push({ id: "status", title: "Status", type: "checkbox-list", options: statusLabels })
         if (resolutionLabels.length > 1) sections.push({ id: "resolutionType", title: "Tipo de Resolução", type: "checkbox-list", options: resolutionLabels })
-        if (reasons.length > 1) sections.push({ id: "reason", title: "Motivo", type: "checkbox-list", options: reasons })
-        if (conditions.length > 1) sections.push({ id: "condition", title: "Condição do Item", type: "checkbox-list", options: conditions })
+        if (reasons.length > 1) sections.push({ id: "reason", title: "Motivo", type: "checkbox-list", options: reasons, optionLabels: reasonOptionLabels })
+        if (conditions.length > 1) sections.push({ id: "condition", title: "Condição do Item", type: "checkbox-list", options: conditions, optionLabels: conditionOptionLabels })
         if (hasRefund) sections.push({ id: "refundRange", title: "Valor Reembolso", type: "range", rangeConfig: { minKey: "min", maxKey: "max", minPlaceholder: "Mín (R$)", maxPlaceholder: "Máx (R$)" } })
         if (hasStoreCredit) sections.push({ id: "storeCreditRange", title: "Valor Vale-Compra", type: "range", rangeConfig: { minKey: "min", maxKey: "max", minPlaceholder: "Mín (R$)", maxPlaceholder: "Máx (R$)" } })
         if (hasEvidence) sections.push({ id: "hasEvidence", title: "Tem Evidências", type: "switch", switchLabel: "Apenas com evidências" })
@@ -523,7 +554,7 @@ export default function ReturnsPage({
         setFilters(INITIAL_FILTERS)
     }, [setSearch])
 
-    const { selectedStore } = useStore()
+    const { selectedStore, refreshStores } = useStore()
 
     const handleExport = useCallback(() => {
         void exportData({
@@ -557,9 +588,21 @@ export default function ReturnsPage({
                 skipMpPaymentCheck: true,
             })
             if (!retryResponse.success) throw new Error(retryResponse.error)
+            const showcaseRestored = Boolean((retryResponse as any).data?.showcaseRestored)
             await queryClient.invalidateQueries({ queryKey: ['erp', 'returns', partnerId] })
             closeEntity()
-            toast({ title: "Sucesso", description: "Solicitação atualizada com sucesso." })
+            if (showcaseRestored) {
+                toast({
+                    title: "Vitrine reativada!",
+                    description: "Todas as devoluções vencidas foram respondidas e sua vitrine já voltou ao ar.",
+                })
+                void refreshStores()
+            } else {
+                toast({ title: "Sucesso", description: "Solicitação atualizada com sucesso." })
+                if (selectedStore?.showcase_suspended_reason === "auto_sla_overdue") {
+                    void refreshStores()
+                }
+            }
         } catch (err: any) {
             toast({ title: "Erro", description: err?.message || "Erro ao salvar devolução.", variant: "destructive" })
         } finally {

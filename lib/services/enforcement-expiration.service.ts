@@ -633,6 +633,22 @@ export async function expireAllExpiredEnforcements(
                 console.error("[ENFORCEMENT_EXPIRATION] Marketplace revalidation failed:", err)
             }
         }
+
+        // Also restore any stores paused by `auto_sla_overdue` whose overdue marketplace returns
+        // have all been answered (safety net running every 10m alongside the hourly SLA job).
+        if (typeof admin?.rpc === "function") {
+            try {
+                const { tryRestoreResolvedSlaShowcases } = await import(
+                    "@/lib/services/showcase-sla-notifications.service"
+                )
+                const slaRestore = await tryRestoreResolvedSlaShowcases({ supabase: admin })
+                if (slaRestore.restoredCount > 0) {
+                    expiredStoreShowcases += slaRestore.restoredCount
+                }
+            } catch (err) {
+                console.error("[ENFORCEMENT_EXPIRATION] Auto-SLA showcase restore check failed:", err)
+            }
+        }
     } catch (err) {
         console.error("[ENFORCEMENT_EXPIRATION] Unexpected sweep error:", err)
     }

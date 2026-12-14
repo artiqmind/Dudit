@@ -1452,5 +1452,43 @@ describe("computeItemCampaignPricing", () => {
       expect(r.couponReplacedCampaign).toBe(true)
       expect(r.appliedPromotionIds).toEqual([]) // campaigns reverted
     })
+
+    it("does NOT multiply coupon discount when multiple cart lines share the same productId (variants)", () => {
+      const r = calculateOrderPricing({
+        items: [
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+          { productId: "p-variant-parent", unitPrice: 100, quantity: 1 },
+        ],
+        shippingCost: 0,
+        coupon: coupon({ discountValue: 10, discountType: "percentage", allowCombination: true }),
+      })
+      // 9 lines × R$100 = R$900 subtotal -> 10% coupon MUST be R$90 (not 9 × R$90 = R$810!)
+      expect(r.subtotal).toBe(900)
+      expect(r.couponDiscountAmount).toBe(90)
+      expect(r.finalTotal).toBe(810)
+    })
+
+    it("does NOT multiply coupon discount when multiple manual items have null productId (Scenario B non-combinable)", () => {
+      const r = calculateOrderPricing({
+        items: [
+          { productId: null, unitPrice: 50, quantity: 2 },
+          { productId: null, unitPrice: 100, quantity: 1 },
+          { productId: null, unitPrice: 200, quantity: 1 },
+        ],
+        shippingCost: 0,
+        coupon: coupon({ discountValue: 10, discountType: "percentage", allowCombination: false }),
+      })
+      // Total = 100 + 100 + 200 = 400 -> 10% coupon MUST be R$40
+      expect(r.subtotal).toBe(400)
+      expect(r.couponDiscountAmount).toBe(40)
+      expect(r.finalTotal).toBe(360)
+    })
   })
 })

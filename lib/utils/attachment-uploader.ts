@@ -61,11 +61,12 @@ async function saveAttachmentRecord(
     fileName: string,
     fileType: string,
     fileSize: number,
-    fileHash: string
+    fileHash: string,
+    skipRevalidate?: boolean,
 ) {
     switch (entityType) {
         case "order":
-            return saveOrderAttachmentAction(partnerId, entityId, fileKey, fileName, fileType, fileSize, fileHash)
+            return saveOrderAttachmentAction(partnerId, entityId, fileKey, fileName, fileType, fileSize, fileHash, skipRevalidate ? { skipRevalidate: true } : undefined)
         case "service_order":
             return saveAttachmentAction(partnerId, entityId, fileKey, fileName, fileType, fileSize, "normal", fileHash)
         case "stock_movement":
@@ -88,11 +89,13 @@ export async function uploadSingleFile({
     entityId,
     entityType,
     file,
+    skipRevalidate,
 }: {
     partnerId: string
     entityId: string
     entityType: AttachmentEntityType
     file: File
+    skipRevalidate?: boolean
 }): Promise<{ success: boolean; error?: string }> {
     try {
         if (isGifFile(file)) {
@@ -135,7 +138,8 @@ export async function uploadSingleFile({
             file.name,
             file.type || "application/octet-stream",
             file.size,
-            fileHash
+            fileHash,
+            skipRevalidate
         )
 
         return saveRes
@@ -177,7 +181,7 @@ export async function uploadAndSavePendingAttachments({
     }
 
     const results = await Promise.all(
-        allFileTasks.map((file) => uploadSingleFile({ partnerId, entityId, entityType, file }))
+        allFileTasks.map((file) => uploadSingleFile({ partnerId, entityId, entityType, file, skipRevalidate: true }))
     )
 
     const errors: string[] = []
