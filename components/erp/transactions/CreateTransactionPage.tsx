@@ -914,14 +914,18 @@ export default function CreateTransactionPage({
                     }
                     // Only allow financial fields if NOT locked
                     if (!lockFinancialFields) {
-                        patch.amount = amount
+                        if (!lockAmountField) {
+                            patch.amount = amount
+                        }
                         patch.accountId = accountId || null
                         patch.contactId = cp.contactId
                         patch.customerId = cp.customerId
                         patch.contactType = cp.contactTypeResolved
                         patch.paymentMethodId = paymentMethodId
                         patch.dueDate = isSalesOrigin ? null : dueDate
-                        patch.transactionDate = isSalesOrigin ? (paymentDate ? formatLocalYmdToIso(paymentDate) : null) : (dueDate ? toMiddayIsoFromYmd(dueDate) : null)
+                        if (!isPendingTransaction) {
+                            patch.transactionDate = isSalesOrigin ? (paymentDate ? formatLocalYmdToIso(paymentDate) : null) : (dueDate ? toMiddayIsoFromYmd(dueDate) : null)
+                        }
                     }
                 }
                 const res = await updateManualTransactionAction(

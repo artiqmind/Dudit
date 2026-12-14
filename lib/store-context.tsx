@@ -57,6 +57,17 @@ interface Store {
   auto_sla_restore_blocked?: boolean
 }
 
+export const SHOWCASE_SLA_HELP_URL = "/ajuda/vitrine-online/vitrine-pausada-prazo-devolucoes"
+
+export function formatShowcaseSuspensionReason(reason?: string | null): string | null {
+  const normalized = (reason || "").trim()
+  if (!normalized) return null
+  if (normalized === "auto_sla_overdue") {
+    return "Devoluções do marketplace sem resposta há mais de 2 dias úteis"
+  }
+  return normalized
+}
+
 export function isStoreShowcaseSuspended(store?: Pick<
   Store,
   | "showcase_suspended_at"

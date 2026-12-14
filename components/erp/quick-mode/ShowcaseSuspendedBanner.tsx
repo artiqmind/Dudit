@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AlertTriangleIcon, ArrowRightIcon } from "@/lib/icons"
 import { Button, ListItem } from "@/components/reusable"
 import { SupportModal } from "@/components/support/SupportModal"
-import { useStore, isStoreShowcaseSuspended } from "@/lib/store-context"
+import { useStore, isStoreShowcaseSuspended, SHOWCASE_SLA_HELP_URL } from "@/lib/store-context"
 import { useSupabase } from "@/providers/supabase-provider"
 
 export function ShowcaseSuspendedBanner() {
@@ -58,7 +59,23 @@ export function ShowcaseSuspendedBanner() {
                   existem solicitações de devolução do marketplace aguardando sua resposta há mais de 2 dias úteis.
                 </>
               )}{" "}
-              Fica tranquilo(a): seu ERP continua funcionando normalmente! Assim que você responder todas as pendências vencidas, sua loja, seus produtos e seus serviços voltam ao ar automaticamente.
+              Fica tranquilo(a): seu ERP continua funcionando normalmente! Assim que você responder todas as pendências vencidas, sua loja, seus produtos e seus serviços voltam ao ar automaticamente.{" "}
+              <Link
+                href={SHOWCASE_SLA_HELP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium underline underline-offset-2 text-brand-primary hover:opacity-80"
+              >
+                Saiba mais
+              </Link>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setIsSupportOpen(true)}
+                className="font-medium underline underline-offset-2 text-brand-primary hover:opacity-80 cursor-pointer"
+              >
+                Preciso de ajuda
+              </button>
             </>
           )
         ) : (

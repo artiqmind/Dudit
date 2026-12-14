@@ -1,12 +1,19 @@
 "use server"
 
-import { revalidateTag, revalidatePath } from "next/cache"
+import { revalidateTag, revalidatePath, updateTag } from "next/cache"
 import { TAGS } from "./revalidation-tags"
 import { DASHBOARD_TAGS } from "@/lib/data/dashboard"
 import { REPORT_TAGS } from "@/lib/data/reports/cache"
 
-// Helper interno para evitar repetição do "max"
+// Helper interno para expiração imediata em Server Actions (read-your-own-writes)
+// com fallback para revalidateTag("max") fora de Server Actions.
 export async function safeRevalidateTag(tag: string) {
+    try {
+        updateTag(tag)
+        return
+    } catch {
+        // updateTag só é permitido dentro de Server Actions; fora delas usamos revalidateTag.
+    }
     try {
         // @ts-ignore - Ignora erro se a tipagem local mudar, mas garante o envio do 'max'
         revalidateTag(tag, "max")

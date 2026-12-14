@@ -1,5 +1,4 @@
 "use server"
-"use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -501,112 +500,121 @@ export type RecurringOccurrence = {
  * that already have any ledger row for this recurring_id (paid or legacy pending).
  */
 export async function generateRecurringOccurrencesAction(partnerId: string) {
-  const actionStart = performance.now()
   try {
-    const authStart = performance.now()
-    await requirePermission(partnerId, "financial", "view")
-    const supabase = await getSupabaseServerClient()
-    const customerAccess = await requireAuthorizedCustomerContext(partnerId, "view")
-
-    // ── Single bulk RPC call replaces N×400 serial round trips ─────────
-    const t1 = performance.now()
-    const { data: bulkRows, error: rpcErr } = await createAdminClient().rpc(
-      "generate_recurring_occurrences_bulk",
-      {
-        p_partner_id: partnerId,
-        p_ceiling_date: toYmdFromTs(
-          new Date(new Date().setMonth(new Date().getMonth() + 3)),
-        ),
-      },
-    )
-    if (rpcErr) throw rpcErr
-
-    if (!bulkRows || bulkRows.length === 0) {
-      return { success: true, data: [] as RecurringOccurrence[] }
-    }
-
-    // ── Resolve display names via batched lookups ──────────────────────
-    const t2 = performance.now()
-    const categoryIds = [...new Set(bulkRows.map((r: any) => r.category_id).filter(Boolean))] as string[]
-    const contactIds = [...new Set(bulkRows.map((r: any) => r.contact_id).filter(Boolean))] as string[]
-    const customerIds = [...new Set(bulkRows.map((r: any) => r.customer_id).filter(Boolean))] as string[]
-    const pmIds = [...new Set(bulkRows.map((r: any) => r.payment_method_id).map(sanitizeUUID).filter(Boolean))] as string[]
-
-    const [{ data: cats }, { data: tcontacts }, { data: customers }, { data: pms }] = await Promise.all([
-      categoryIds.length
-        ? supabase.from("financial_categories").select("id,name").in("id", categoryIds)
-        : Promise.resolve({ data: [] as { id: string; name: string }[] }),
-      contactIds.length
-        ? supabase.from("transaction_contacts").select("id,name").in("id", contactIds)
-        : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
-customerIds.length
-        ? customerAccess.admin.from("customers").select("id,name").in("id", customerIds).eq("partner_id", customerAccess.partnerId)
-        : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
-      pmIds.length
-        ? supabase.from("payment_methods").select("id,name,payment_type").in("id", pmIds).eq("partner_id", partnerId)
-        : Promise.resolve({ data: [] as { id: string; name: string; payment_type: string | null }[] }),
+    const [, customerAccess] = await Promise.all([
+      requirePermission(partnerId, "financial", "view"),
+      requireAuthorizedCustomerContext(partnerId, "view"),
     ])
 
-    const catById = new Map<string, string>((cats || []).map((c: { id: string; name: string }) => [c.id, c.name]))
-    const contactById = new Map<string, string>(
-      (tcontacts || []).map((c: { id: string; name: string | null }) => [c.id, c.name || "-"]),
-    )
-    const customerById = new Map<string, string>(
-      (customers || []).map((c: { id: string; name: string | null }) => [c.id, c.name || "Cliente"]),
-    )
-    const pmById = new Map<string, { id: string; name: string; payment_type: string | null }>(
-      (pms || []).map((p: { id: string; name: string; payment_type: string | null }) => [p.id, p]),
+    const ceilingDate = toYmdFromTs(
+      new Date(new Date().setMonth(new Date().getMonth() + 3)),
     )
 
-    // ── Map bulk rows to RecurringOccurrence[] ─────────────────────────
-    const allOccurrences: RecurringOccurrence[] = (bulkRows as any[]).map((row) => {
-      const rid = String(row.recurring_id)
-      const ymd = typeof row.occurrence_date === "string"
-        ? row.occurrence_date.slice(0, 10)
-        : toYmdFromTs(row.occurrence_date)
+    const allOccurrences = await getCachedErpPage(
+      ["erp-recurring-occurrences", partnerId, ceilingDate],
+      [TAGS.recurringTransactions(partnerId), TAGS.transactions(partnerId)],
+      async () => {
+        const admin = createAdminClient()
+        // ── Single bulk RPC call replaces N×400 serial round trips ─────────
+        const { data: bulkRows, error: rpcErr } = await admin.rpc(
+          "generate_recurring_occurrences_bulk",
+          {
+            p_partner_id: partnerId,
+            p_ceiling_date: ceilingDate,
+          },
+        )
+        if (rpcErr) throw rpcErr
 
-      const categoryName = row.category_id
-        ? (catById.get(String(row.category_id)) || "-")
-        : "-"
+        if (!bulkRows || bulkRows.length === 0) {
+          return [] as RecurringOccurrence[]
+        }
 
-      let contactName = "-"
-      if (row.customer_id) {
-        contactName = customerById.get(String(row.customer_id)) || "Cliente"
-      } else if (row.contact_id) {
-        contactName = contactById.get(String(row.contact_id)) || "-"
-      }
+        // ── Resolve display names via batched lookups ──────────────────────
+        const categoryIds = [...new Set(bulkRows.map((r: any) => r.category_id).filter(Boolean))] as string[]
+        const contactIds = [...new Set(bulkRows.map((r: any) => r.contact_id).filter(Boolean))] as string[]
+        const customerIds = [...new Set(bulkRows.map((r: any) => r.customer_id).filter(Boolean))] as string[]
+        const pmIds = [...new Set(bulkRows.map((r: any) => r.payment_method_id).map(sanitizeUUID).filter(Boolean))] as string[]
 
-      const pmRow = row.payment_method_id ? pmById.get(String(row.payment_method_id)) : undefined
-      const paymentDisplay = pmRow
-        ? formatPaymentMethodLabel(pmRow.name, pmRow.payment_type) || "Não informado"
-        : "Não informado"
+        const [{ data: cats }, { data: tcontacts }, { data: customers }, { data: pms }] = await Promise.all([
+          categoryIds.length
+            ? admin.from("financial_categories").select("id,name").eq("partner_id", partnerId).in("id", categoryIds)
+            : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+          contactIds.length
+            ? admin.from("transaction_contacts").select("id,name").eq("partner_id", partnerId).in("id", contactIds)
+            : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
+          customerIds.length
+            ? customerAccess.admin.from("customers").select("id,name").in("id", customerIds).eq("partner_id", customerAccess.partnerId)
+            : Promise.resolve({ data: [] as { id: string; name: string | null }[] }),
+          pmIds.length
+            ? admin.from("payment_methods").select("id,name,payment_type").in("id", pmIds).eq("partner_id", partnerId)
+            : Promise.resolve({ data: [] as { id: string; name: string; payment_type: string | null }[] }),
+        ])
 
-      return {
-        recurringId: rid,
-        recurringTemplateId: rid,
-        occurrenceDate: ymd,
-        dueDate: ymd,
-        isVirtual: true as const,
-        description: String(row.description || ""),
-        amount: Number(row.amount),
-        type: row.type as RecurringType,
-        frequency: row.frequency as RecurringFrequency,
-        accountId: row.account_id || null,
-        categoryId: row.category_id || null,
-        subcategoryId: row.subcategory_id || null,
-        categoryName,
-        contactId: row.contact_id || null,
-        customerId: row.customer_id || null,
-        contactType: (row.contact_type as RecurringContactType | null) || null,
-        contactName,
-        paymentMethodId: row.payment_method_id || null,
-        storeId: row.store_id || null,
-        paymentDisplay,
-      }
-    })
+        const catById = new Map<string, string>((cats || []).map((c: { id: string; name: string }) => [c.id, c.name]))
+        const contactById = new Map<string, string>(
+          (tcontacts || []).map((c: { id: string; name: string | null }) => [c.id, c.name || "-"]),
+        )
+        const customerById = new Map<string, string>(
+          (customers || []).map((c: { id: string; name: string | null }) => [c.id, c.name || "Cliente"]),
+        )
+        const pmById = new Map<string, { id: string; name: string; payment_type: string | null }>(
+          (pms || []).map((p: { id: string; name: string; payment_type: string | null }) => [p.id, p]),
+        )
 
-    allOccurrences.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
-    logRecurring("occurrences_generated", { partnerId, count: allOccurrences.length })
+        // ── Map bulk rows to RecurringOccurrence[] ─────────────────────────
+        const occurrences: RecurringOccurrence[] = (bulkRows as any[]).map((row) => {
+          const rid = String(row.recurring_id)
+          const ymd = typeof row.occurrence_date === "string"
+            ? row.occurrence_date.slice(0, 10)
+            : toYmdFromTs(row.occurrence_date)
+
+          const categoryName = row.category_id
+            ? (catById.get(String(row.category_id)) || "-")
+            : "-"
+
+          let contactName = "-"
+          if (row.customer_id) {
+            contactName = customerById.get(String(row.customer_id)) || "Cliente"
+          } else if (row.contact_id) {
+            contactName = contactById.get(String(row.contact_id)) || "-"
+          }
+
+          const pmRow = row.payment_method_id ? pmById.get(String(row.payment_method_id)) : undefined
+          const paymentDisplay = pmRow
+            ? formatPaymentMethodLabel(pmRow.name, pmRow.payment_type) || "Não informado"
+            : "Não informado"
+
+          return {
+            recurringId: rid,
+            recurringTemplateId: rid,
+            occurrenceDate: ymd,
+            dueDate: ymd,
+            isVirtual: true as const,
+            description: String(row.description || ""),
+            amount: Number(row.amount),
+            type: row.type as RecurringType,
+            frequency: row.frequency as RecurringFrequency,
+            accountId: row.account_id || null,
+            categoryId: row.category_id || null,
+            subcategoryId: row.subcategory_id || null,
+            categoryName,
+            contactId: row.contact_id || null,
+            customerId: row.customer_id || null,
+            contactType: (row.contact_type as RecurringContactType | null) || null,
+            contactName,
+            paymentMethodId: row.payment_method_id || null,
+            storeId: row.store_id || null,
+            paymentDisplay,
+          }
+        })
+
+        occurrences.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
+        logRecurring("occurrences_generated", { partnerId, count: occurrences.length })
+        return occurrences
+      },
+      60,
+    )
+
     return { success: true, data: allOccurrences }
   } catch (e: any) {
     return { success: false, error: e.message }

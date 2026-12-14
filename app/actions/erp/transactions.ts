@@ -585,9 +585,10 @@ export async function getFinancialTransactionsAction(
     ({ success: true } & FinancialTransactionsPageSuccess) | { success: false; error: string }
 > {
     try {
-        await requirePermission(partnerId, "financial", "view")
-
-        const context = await getCurrentPartnerContext()
+        const [, context] = await Promise.all([
+            requirePermission(partnerId, "financial", "view"),
+            getCurrentPartnerContext(),
+        ])
         if (!context?.partnerId || context.partnerId !== partnerId) {
             throw new Error("Parceiro ativo inválido.")
         }
@@ -664,6 +665,31 @@ export async function getFinancialTransactionsAction(
         const lastRow = txs[txs.length - 1]
         const nextCursor: FinancialTransactionCursor | null =
             hasMore && lastRow ? { createdAt: lastRow.created_at, id: lastRow.id } : null
+
+        // If an installment group straddles the page boundary, include its sibling
+        // installments so collapsed group totals are never truncated.
+        const pageGroupIds = [...new Set(txs.map((t) => t.installment_group_id).filter(Boolean))] as string[]
+        if (hasMore && pageGroupIds.length > 0) {
+            const existingIds = new Set(txs.map((t) => t.id))
+            let siblingQuery = supabase
+                .from("transactions")
+                .select(FINANCIAL_TX_LIST_SELECT)
+                .eq("partner_id", partnerId)
+                .in("installment_group_id", pageGroupIds)
+                .or("kind.is.null,kind.eq.settlement,kind.eq.refund,kind.eq.chargeback")
+            if (storeId) {
+                siblingQuery = siblingQuery.eq("store_id", storeId)
+            }
+            const { data: siblingRows } = await siblingQuery
+            if (siblingRows && siblingRows.length > 0) {
+                for (const row of siblingRows as unknown as DbTransaction[]) {
+                    if (!existingIds.has(row.id)) {
+                        existingIds.add(row.id)
+                        txs.push(row)
+                    }
+                }
+            }
+        }
 
         // ── Step 2: Collect all IDs for secondary lookups ───────────────
         const salesOrderNumbers: string[] = []
@@ -1453,6 +1479,7 @@ export async function updateManualTransactionAction(
             "paymentMethodId",
             "dueDate",
             "paymentDate",
+            "transactionDate",
             "status",
             "notes",
             "storeId",
@@ -1472,6 +1499,15 @@ export async function updateManualTransactionAction(
             : (paid ? ALLOWED_PAID_KEYS : ALLOWED_PENDING_KEYS)
         for (const key of patchKeys) {
             if (!allowedKeys.has(key)) {
+                // Ignore unchanged amount on pending transactions (legacy/cached clients may still echo it)
+                if (
+                    key === "amount" &&
+                    !paid &&
+                    !isInstallmentTransaction &&
+                    Math.abs(Number(patch.amount) - Number(current.amount || 0)) < 0.005
+                ) {
+                    continue
+                }
                 throw new Error(`Campo "${key}" não pode ser editado quando status é ${paid ? "paid" : "pending"}.`)
             }
         }
@@ -1521,6 +1557,7 @@ export async function updateManualTransactionAction(
             }
             if (patch.dueDate !== undefined) payload.due_date = patch.dueDate
             if (patch.paymentDate !== undefined) payload.payment_date = patch.paymentDate
+            if (patch.transactionDate !== undefined) payload.transaction_date = patch.transactionDate
             if (patch.status !== undefined) payload.status = patch.status
             if (patch.notes !== undefined) payload.notes = patch.notes
             if (patch.storeId !== undefined) payload.store_id = patch.storeId

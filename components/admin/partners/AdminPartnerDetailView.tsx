@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef, useCallback, useTransition } from "react"
+import { formatShowcaseSuspensionReason } from "@/lib/store-context"
 import {
     ChevronLeftIcon,
     StoreIcon,
@@ -708,7 +709,7 @@ export function AdminPartnerDetailView({
                                                 title={isPartnerShowcaseAdminSuspended
                                                     ? "Vitrine Online Desativada (Todas as Lojas do ERP)"
                                                     : "Vitrine Online Desativada pela Administração"}
-                                                message={`Motivo: ${store.showcase_suspended_reason || partner?.showcase_suspended_reason || "Sem motivo informado."}${(store.showcase_suspended_until || partner?.showcase_suspended_until) ? ` • Vigência até: ${formatDate(store.showcase_suspended_until || partner?.showcase_suspended_until)}` : " • Permanente"} • Oculta 100% no marketplace; ERP continua liberado.`}
+                                                message={`Motivo: ${formatShowcaseSuspensionReason(store.showcase_suspended_reason || partner?.showcase_suspended_reason) || "Sem motivo informado."}${(store.showcase_suspended_until || partner?.showcase_suspended_until) ? ` • Vigência até: ${formatDate(store.showcase_suspended_until || partner?.showcase_suspended_until)}` : " • Permanente"} • Oculta 100% no marketplace; ERP continua liberado.`}
                                                 color="orange"
                                                 bottomElement={
                                                     <div className="flex flex-wrap items-center gap-3">

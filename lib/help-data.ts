@@ -3127,6 +3127,79 @@ Lojas cadastradas há menos de 30 dias que ainda não passaram pela verificaçã
 Todas as lojas na Dudit seguem um prazo padrão de **até 2 dias úteis** para responder solicitações de troca, devolução ou ocorrências. Além do Selo Dudit, exibimos os indicadores reais dos últimos 90 dias:
 - **Sem problemas (90d):** percentual de pedidos concluídos sem falhas atribuíveis ao vendedor.
 - **Respostas no prazo:** percentual de solicitações respondidas dentro do prazo de 2 dias úteis.
+
+> [!NOTE]
+> Deixar devoluções do marketplace sem resposta após o prazo de 2 dias úteis pode pausar temporariamente a sua vitrine. Veja todas as regras em **[Vitrine pausada por devoluções sem resposta](/ajuda/vitrine-online/vitrine-pausada-prazo-devolucoes)**.
+`
+            },
+            {
+                id: "vitrine-pausada-prazo-devolucoes",
+                title: "Vitrine pausada por devoluções sem resposta (prazo de 2 dias úteis)",
+                description: "Entenda quando a vitrine é pausada automaticamente por devoluções vencidas, o que continua funcionando e como reativar sua loja.",
+                slug: "vitrine-pausada-prazo-devolucoes",
+                category: "vitrine-online",
+                content: `
+## Por que a vitrine pode ser pausada automaticamente?
+Para proteger os compradores e manter a confiança no marketplace da Dudit, toda solicitação de troca ou devolução feita pelo cliente na vitrine online tem um prazo padrão de **até 2 dias úteis** para receber uma resposta da loja.
+
+Quando solicitações do marketplace ficam sem resposta após esse prazo, o sistema pode **pausar temporariamente a sua vitrine** até que você responda as pendências.
+
+## O que entra (e o que não entra) na contagem do prazo
+- **Entra no prazo:** apenas solicitações de troca ou devolução originadas no **marketplace (vitrine online)**.
+- **Não entra no prazo:** devoluções criadas manualmente por você dentro do **ERP / PDV**.
+- **Como os 2 dias úteis são contados:** de segunda a sexta-feira (sábados e domingos não contam), no horário de Brasília.
+- **Quando o prazo para de contar:** assim que você analisa e responde a solicitação (aprovando, rejeitando ou avançando o status para fora de **Pendente análise**).
+
+## Quando a vitrine é pausada?
+A pausa automática acontece quando a loja atinge **qualquer um** destes dois critérios em devoluções do marketplace ainda em **Pendente análise**:
+
+| Situação | O que acontece |
+| :--- | :--- |
+| **2 ou mais** devoluções com o prazo de 2 dias úteis vencido | Vitrine pausada automaticamente |
+| **1 devolução** vencida há **mais de 48 horas extras** (além dos 2 dias úteis iniciais) | Vitrine pausada automaticamente |
+
+Assim que a pausa acontece, o sistema envia uma **notificação no painel** e um **e-mail** para o responsável da loja.
+
+## O que fica pausado e o que continua funcionando?
+- **Fica pausado temporariamente:** sua página de vitrine, seus produtos, seus serviços e o checkout online no marketplace deixam de aparecer para novos pedidos.
+- **Continua funcionando normalmente:** todo o seu **ERP** segue liberado sem restrições — você continua acessando o PDV, vendas, estoque, financeiro, pedidos em andamento e a tela de **Devoluções** para responder seus clientes.
+
+## Como reativar a vitrine automaticamente
+Você não precisa abrir chamado nem esperar aprovação manual:
+
+1. No menu do ERP, acesse **Vendas > Devoluções** (ou clique no botão **Responder devoluções** no aviso exibido no topo do painel).
+2. Filtre pelas solicitações pendentes vindas do **marketplace** que estão com o **prazo vencido**.
+3. Responda **todas** as devoluções vencidas (aprovando ou rejeitando com justificativa).
+
+> [!TIP]
+> Devoluções que ainda estão **dentro do prazo de 2 dias úteis** não impedem a reativação. Você só precisa zerar as que já venceram.
+
+Assim que a última devolução vencida for respondida:
+- Sua vitrine, seus produtos e seus serviços **voltam ao ar automaticamente na hora**.
+- O aviso de pausa some do painel e você recebe uma confirmação por notificação e por e-mail.
+
+## Limite de reativações automáticas (reincidência)
+Se a mesma loja tiver **3 ou mais pausas automáticas nos últimos 90 dias**, a reativação deixa de acontecer sozinha por segurança.
+
+Nesse caso, o aviso no painel informa que o limite foi atingido e mostra o botão **Falar com a ajuda** para que a equipe da Dudit analise e libere a vitrine manualmente após a regularização.
+
+## Impacto nos indicadores da loja
+- Responder dentro dos 2 dias úteis mantém alta a taxa de **Respostas no prazo (90d)** exibida na sua vitrine.
+- Responder uma solicitação depois que o prazo já venceu reativa a vitrine normalmente, mas aquela ocorrência continua registrada como respondida fora do prazo nos indicadores dos últimos 90 dias.
+
+## Perguntas frequentes
+
+**Respondi algumas devoluções, mas a vitrine continua pausada. Por quê?**
+A reativação exige que **todas** as devoluções do marketplace com prazo vencido sejam respondidas. Se você tinha 4 vencidas e respondeu 2, ainda restam 2 bloqueando a vitrine. O próprio aviso no topo do ERP mostra exatamente quantas solicitações vencidas ainda faltam responder.
+
+**Se eu recusar uma devolução, isso conta como resposta?**
+Sim. Tanto aprovar quanto recusar (com justificativa) tira a solicitação do status **Pendente análise** e conta como respondida para liberar a vitrine.
+
+**Devoluções criadas no ERP ou PDV pausam a vitrine?**
+Não. A regra de 2 dias úteis e a pausa automática valem exclusivamente para solicitações abertas por clientes no marketplace.
+
+**Quanto tempo demora para a vitrine voltar ao ar depois que eu respondo tudo?**
+A reativação é imediata assim que você salva a resposta da última devolução vencida. Caso algo impeça a atualização na hora, o sistema também roda uma verificação automática a cada 10 minutos para garantir o desbloqueio.
 `
             },
             {
@@ -3158,7 +3231,7 @@ A tela tem três abas: **Geral**, **Endereço** e a **Galeria de Fotos**.
 - **Vitrine Inativa**: seus anúncios ficam ocultos por um tempo. Útil quando você vai parar por alguns dias.
 
 > [!NOTE]
-> Se aparecer o aviso **Vitrine Online Desativada pela Administração**, quem ocultou a vitrine foi a equipe da Dudit, não você. O aviso mostra o motivo e até quando vale. O ERP continua funcionando normalmente. Para entender o caso, fale com o suporte.
+> Se aparecer o aviso **Vitrine Online Desativada pela Administração**, quem ocultou a vitrine foi a equipe da Dudit, não você. O aviso mostra o motivo e até quando vale. O ERP continua funcionando normalmente. Para entender o caso, fale com o suporte. Se a vitrine foi pausada por devoluções do marketplace sem resposta, veja como reativar em **[Vitrine pausada por devoluções sem resposta](/ajuda/vitrine-online/vitrine-pausada-prazo-devolucoes)**.
 
 ### Banner da Vitrine
 É a faixa larga que fica no topo da página da loja.

@@ -214,6 +214,16 @@ export default function FinancialCategoriesPage({
         adjustBalanceModal.saving ||
         deleteModal.isDeleting
 
+    const refreshCategories = useCallback(async () => {
+        const catsRes = await getFinancialCategoriesAction(partnerId)
+        if (catsRes.success && catsRes.data) setCategories(catsRes.data.categories)
+    }, [partnerId])
+
+    const refreshAccounts = useCallback(async () => {
+        const accRes = await getFinanceAccountsAction(partnerId)
+        if (accRes.success && accRes.data) setAccounts(accRes.data.accounts as FinanceAccountRow[])
+    }, [partnerId])
+
     const refreshData = useCallback(async () => {
         const [catsRes, accRes] = await Promise.all([
             getFinancialCategoriesAction(partnerId),
@@ -413,7 +423,7 @@ export default function FinancialCategoriesPage({
 
             if (result.success) {
                 success("Cadastro salvo com sucesso!")
-                refreshData()
+                await refreshCategories()
                 setModal((prev) => ({ ...prev, isOpen: false }))
             } else {
                 error(result.error || "Erro ao salvar")
@@ -472,7 +482,7 @@ export default function FinancialCategoriesPage({
 
             if (result.success) {
                 success("Cadastro salvo com sucesso!")
-                refreshData()
+                await refreshAccounts()
                 debouncedRefresh()
                 setAccountModal((prev) => ({ ...prev, isOpen: false }))
             } else {
@@ -574,7 +584,11 @@ export default function FinancialCategoriesPage({
                     : await deleteFinanceAccountAction(item.id, partnerId)
             if (result.success) {
                 success("Item excluído com sucesso!")
-                refreshData()
+                if (item.kind === "category") {
+                    await refreshCategories()
+                } else {
+                    await refreshAccounts()
+                }
                 setDeleteModal({ isOpen: false, item: null, isDeleting: false })
             } else {
                 error(result.error || "Erro ao excluir")

@@ -100,12 +100,13 @@ export async function resolveMarketplaceOrderFinanceAccountId(
 
 export async function getFinanceAccountsAction(partnerId: string, storeId?: string | null) {
   try {
-    const user = await requireUser()
-    const context = await getCurrentPartnerContext(user)
+    const [context] = await Promise.all([
+      getCurrentPartnerContext(),
+      requirePermission(partnerId, "financial", "view"),
+    ])
     if (!context?.partnerId || context.partnerId !== partnerId) {
       throw new Error("O parceiro informado não corresponde ao contexto ativo")
     }
-    await requirePermission(partnerId, "financial", "view", user)
     const effectiveStoreId = storeId === undefined ? context.activeStoreId : storeId
     if (effectiveStoreId) {
       await requireStorePermission(effectiveStoreId, partnerId, "financial", "view")

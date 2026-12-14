@@ -1,6 +1,8 @@
 ﻿"use client"
 
 import React, { useState, useCallback, useRef, useTransition, useMemo, useEffect } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
     Button,
     RadioButton,
@@ -36,6 +38,9 @@ import { isGifFile } from "@/lib/security/file-validator"
 import { supabaseBrowser as supabase } from "@/lib/supabase/browser-client"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
+import { SupportModal } from "@/components/support/SupportModal"
+import { useSupabase } from "@/providers/supabase-provider"
+import { formatShowcaseSuspensionReason, SHOWCASE_SLA_HELP_URL } from "@/lib/store-context"
 
 export const ShowcaseSubPage = ({
     store,
@@ -49,6 +54,9 @@ export const ShowcaseSubPage = ({
     onBack: () => void
 }) => {
     const { success: notifySuccess, error: notifyError } = useNotification()
+    const router = useRouter()
+    const { user, sessionData } = useSupabase()
+    const [isSupportOpen, setIsSupportOpen] = useState(false)
     const [isPending, startTransition] = useTransition()
     const [isLoading, setIsLoading] = useState(false)
     const [isScrolled, setIsScrolled] = useState(false)
@@ -506,8 +514,40 @@ export const ShowcaseSubPage = ({
                                                     <div className="mb-3">
                                                         <InfoCard
                                                             color="orange"
-                                                            title="Vitrine Online Desativada pela Administração"
-                                                            message={`Sua vitrine está temporariamente oculta no marketplace${adminShowcaseSuspension.reason ? ` • Motivo: ${adminShowcaseSuspension.reason}` : ""}${adminShowcaseSuspension.until ? ` • Vigência até: ${new Date(adminShowcaseSuspension.until).toLocaleDateString("pt-BR")}` : ""}${adminShowcaseSuspension.caseId ? ` • Protocolo: ${adminShowcaseSuspension.caseId}` : ""}. O uso do ERP continua liberado normalmente.`}
+                                                            title={adminShowcaseSuspension.reason === "auto_sla_overdue"
+                                                                ? "Vitrine Online Pausada Automaticamente"
+                                                                : "Vitrine Online Desativada pela Administração"}
+                                                            message={`Sua vitrine está temporariamente oculta no marketplace${formatShowcaseSuspensionReason(adminShowcaseSuspension.reason) ? ` • Motivo: ${formatShowcaseSuspensionReason(adminShowcaseSuspension.reason)}` : ""}${adminShowcaseSuspension.until ? ` • Vigência até: ${new Date(adminShowcaseSuspension.until).toLocaleDateString("pt-BR")}` : ""}${adminShowcaseSuspension.caseId ? ` • Protocolo: ${adminShowcaseSuspension.caseId}` : ""}. O uso do ERP continua liberado normalmente.`}
+                                                            bottomElement={
+                                                                <div className="flex flex-wrap items-center gap-3 pt-1">
+                                                                    {adminShowcaseSuspension.reason === "auto_sla_overdue" && (
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() => router.push("/erp/devolucoes")}
+                                                                        >
+                                                                            Responder devoluções
+                                                                        </Button>
+                                                                    )}
+                                                                    <Button
+                                                                        variant="link"
+                                                                        size="sm"
+                                                                        onClick={() => setIsSupportOpen(true)}
+                                                                    >
+                                                                        Falar com a ajuda
+                                                                    </Button>
+                                                                    <Link
+                                                                        href={adminShowcaseSuspension.reason === "auto_sla_overdue"
+                                                                            ? SHOWCASE_SLA_HELP_URL
+                                                                            : "/ajuda/vitrine-online/visao-geral-vitrine-online"}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-sm font-medium underline underline-offset-2 text-brand-primary hover:opacity-80"
+                                                                    >
+                                                                        Saiba mais na Central de Ajuda
+                                                                    </Link>
+                                                                </div>
+                                                            }
                                                         />
                                                     </div>
                                                 )}
@@ -763,8 +803,40 @@ export const ShowcaseSubPage = ({
                                             <div className="mb-3">
                                                 <InfoCard
                                                     color="orange"
-                                                    title="Vitrine Online Desativada pela Administração"
-                                                    message={`Sua vitrine está temporariamente oculta no marketplace${adminShowcaseSuspension.reason ? ` • Motivo: ${adminShowcaseSuspension.reason}` : ""}${adminShowcaseSuspension.until ? ` • Vigência até: ${new Date(adminShowcaseSuspension.until).toLocaleDateString("pt-BR")}` : ""}${adminShowcaseSuspension.caseId ? ` • Protocolo: ${adminShowcaseSuspension.caseId}` : ""}. O uso do ERP continua liberado normalmente.`}
+                                                    title={adminShowcaseSuspension.reason === "auto_sla_overdue"
+                                                        ? "Vitrine Online Pausada Automaticamente"
+                                                        : "Vitrine Online Desativada pela Administração"}
+                                                    message={`Sua vitrine está temporariamente oculta no marketplace${formatShowcaseSuspensionReason(adminShowcaseSuspension.reason) ? ` • Motivo: ${formatShowcaseSuspensionReason(adminShowcaseSuspension.reason)}` : ""}${adminShowcaseSuspension.until ? ` • Vigência até: ${new Date(adminShowcaseSuspension.until).toLocaleDateString("pt-BR")}` : ""}${adminShowcaseSuspension.caseId ? ` • Protocolo: ${adminShowcaseSuspension.caseId}` : ""}. O uso do ERP continua liberado normalmente.`}
+                                                    bottomElement={
+                                                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                                                            {adminShowcaseSuspension.reason === "auto_sla_overdue" && (
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => router.push("/erp/devolucoes")}
+                                                                >
+                                                                    Responder devoluções
+                                                                </Button>
+                                                            )}
+                                                            <Button
+                                                                variant="link"
+                                                                size="sm"
+                                                                onClick={() => setIsSupportOpen(true)}
+                                                            >
+                                                                Falar com a ajuda
+                                                            </Button>
+                                                            <Link
+                                                                href={adminShowcaseSuspension.reason === "auto_sla_overdue"
+                                                                    ? SHOWCASE_SLA_HELP_URL
+                                                                    : "/ajuda/vitrine-online/visao-geral-vitrine-online"}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-sm font-medium underline underline-offset-2 text-brand-primary hover:opacity-80"
+                                                            >
+                                                                Saiba mais na Central de Ajuda
+                                                            </Link>
+                                                        </div>
+                                                    }
                                                 />
                                             </div>
                                         )}
@@ -1010,6 +1082,15 @@ export const ShowcaseSubPage = ({
                     imageFile={tempGalleryImageFile}
                     onCropComplete={handleGalleryCropComplete}
                     aspectRatio={1}
+                />
+
+                <SupportModal
+                    isOpen={isSupportOpen}
+                    onClose={() => setIsSupportOpen(false)}
+                    userEmail={user?.email}
+                    partnerId={partnerId}
+                    partnerPlan={sessionData?.partner?.plan ?? sessionData?.plan ?? null}
+                    userRole={store?.user_role}
                 />
             </div>
         </FadeIn>

@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { AnimatePresence } from "framer-motion"
-import { Button, ThreeDotsLoader, Dropdown, DropdownItem } from "@/components/reusable"
+import { Button, ThreeDotsLoader, Dropdown, DropdownItem, InfoCard } from "@/components/reusable"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import { DashboardSectionCard } from "@/components/erp/dashboard/cards/DashboardSectionCard"
 import { formatCurrency, formatDate } from "@/lib/utils"
@@ -25,8 +25,7 @@ import type { DreReportData, DreRegime, DreNode } from "@/lib/services/dre.servi
 import { useNotification } from "@/hooks/use-notification"
 import { DrePageControls, type DreViewTab, type DreFilterState } from "./DrePageControls"
 import {
-  resolveDatePeriodBounds,
-  EMPTY_DATE_PERIOD,
+  resolveDatePeriodBounds
 } from "@/lib/utils/filter-date-period"
 
 import { exportDreToXLSX } from "@/lib/utils/export-dre-excel"
@@ -42,6 +41,7 @@ interface DreViewProps {
   partnerId: string
   stores?: StoreOption[]
   activeStoreId?: string | null
+  initialReport?: DreReportData | null
 }
 
 function resolvePresetDates(datePeriod: DreFilterState["datePeriod"]): { startDate: string; endDate: string } {
@@ -67,7 +67,7 @@ function resolvePresetDates(datePeriod: DreFilterState["datePeriod"]): { startDa
   }
 }
 
-export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps) {
+export function DreView({ partnerId, stores = [], activeStoreId, initialReport = null }: DreViewProps) {
   const { error: notifyError, success: notifySuccess } = useNotification()
 
   const [activeTab, setActiveTab] = useState<DreViewTab>("structure")
@@ -92,8 +92,9 @@ export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps)
 
   const comparePrevious = filters.comparePrevious
 
-  const [loading, setLoading] = useState<boolean>(true)
-  const [report, setReport] = useState<DreReportData | null>(null)
+  const [loading, setLoading] = useState<boolean>(!initialReport)
+  const [report, setReport] = useState<DreReportData | null>(initialReport)
+  const skippedInitialFetchRef = useRef<boolean>(Boolean(initialReport))
   const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false)
   const [isInsightsSheetOpen, setIsInsightsSheetOpen] = useState<boolean>(false)
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
@@ -139,6 +140,10 @@ export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps)
   }, [partnerId, selectedStoreId, dates, regime, comparePrevious, notifyError])
 
   useEffect(() => {
+    if (skippedInitialFetchRef.current) {
+      skippedInitialFetchRef.current = false
+      return
+    }
     fetchReport()
   }, [fetchReport])
 
@@ -459,14 +464,11 @@ export function DreView({ partnerId, stores = [], activeStoreId }: DreViewProps)
                       </div>
                     </div>
 
-                    <div className="p-3.5 bg-brand-green-light dark:bg-emerald-950/20 border border-brand-green/30 rounded-xl">
-                      <p className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
-                        Ticket Médio Operacional: {formatCurrency(kpis?.averageTicketAmount || 0)}
-                      </p>
-                      <p className="text-[11px] text-brand-inactive-text dark:text-dark-body mt-0.5">
-                        Calculado sobre {kpis?.totalSalesAndOrdersCount || 0} operações no período.
-                      </p>
-                    </div>
+                    <InfoCard
+                      color="green"
+                      title={`Ticket Médio Operacional: ${formatCurrency(kpis?.averageTicketAmount || 0)}`}
+                      message={`Calculado sobre ${kpis?.totalSalesAndOrdersCount || 0} operações no período.`}
+                    />
                   </div>
                 </DashboardSectionCard>
               </div>
