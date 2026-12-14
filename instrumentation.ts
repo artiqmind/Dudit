@@ -45,17 +45,33 @@ export async function register() {
     // peaks with Node.js heap and native allocations. Disabled unless explicitly
     // enabled in the deployment environment; emits no request or user data.
     if (process.env.DUDIT_MEMORY_DIAGNOSTICS === "true") {
+      const parsedInterval = Number(process.env.DUDIT_MEMORY_DIAGNOSTICS_INTERVAL_MS);
+      const intervalMs = Number.isFinite(parsedInterval) && parsedInterval >= 1_000
+        ? parsedInterval
+        : 10_000;
+      // pid + replica tornam visível quando duas amostras intercaladas são, na
+      // verdade, dois processos diferentes (réplicas ou deploy antigo drenando)
+      // em vez de um único processo oscilando.
+      const replica = process.env.RAILWAY_REPLICA_ID
+        || process.env.RAILWAY_DEPLOYMENT_ID
+        || process.env.HOSTNAME
+        || null;
+      const toMiB = (bytes: number) => Math.round((bytes / 1_048_576) * 10) / 10;
+
       const memorySampleInterval = setInterval(() => {
         const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
         console.info("[DUDIT_MEMORY]", JSON.stringify({
           timestamp: new Date().toISOString(),
-          rssBytes: rss,
-          heapTotalBytes: heapTotal,
-          heapUsedBytes: heapUsed,
-          externalBytes: external,
-          arrayBuffersBytes: arrayBuffers,
+          pid: process.pid,
+          replica,
+          uptimeSeconds: Math.round(process.uptime()),
+          rssMiB: toMiB(rss),
+          heapTotalMiB: toMiB(heapTotal),
+          heapUsedMiB: toMiB(heapUsed),
+          externalMiB: toMiB(external),
+          arrayBuffersMiB: toMiB(arrayBuffers),
         }));
-      }, 10_000);
+      }, intervalMs);
 
       memorySampleInterval.unref();
     }

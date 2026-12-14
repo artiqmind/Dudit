@@ -410,17 +410,20 @@ export function ReceiptA4StoreData({
 type ReceiptA4FooterProps = {
     primaryColor?: string
     printMode?: boolean
+    /** Mensagem exibida à esquerda do rodapé (opcional). */
+    leftMessage?: string
     /** Mensagem exibida à direita do rodapé. */
     message?: string
 }
 
-export function ReceiptA4Footer({ primaryColor, message, printMode = false }: ReceiptA4FooterProps) {
+export function ReceiptA4Footer({ primaryColor, leftMessage, message, printMode = false }: ReceiptA4FooterProps) {
     const resolvedPrimary = primaryColor || QUOTE_PREVIEW_PRIMARY_COLOR
     return (
         <div
-            className="text-white/80 px-8 py-2 text-[10px] flex justify-end items-center w-full h-[40px] shrink-0"
+            className={`text-white/80 px-8 py-2 text-[10px] flex items-center w-full h-[40px] shrink-0 ${leftMessage ? "justify-between" : "justify-end"}`}
             style={{ backgroundColor: resolvedPrimary }}
         >
+            {leftMessage && <span>{leftMessage}</span>}
             <span>{message ?? "Criado via Dudit - dudit.com.br"}</span>
         </div>
     )

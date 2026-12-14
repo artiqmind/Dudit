@@ -13,7 +13,8 @@ exatamente o de antes.
 | `DUDIT_MAX_SEMI_SPACE_MB` | desligado | Tamanho do young gen. `16` reduz pico sem custo perceptível. |
 | `DUDIT_PDF_BROWSER_IDLE_MS` | `0` (nunca fecha) | Fecha o Chromium depois de N ms sem gerar PDF. |
 | `DUDIT_SEARCH_CACHE_ENTRIES` | `500` | Entradas do cache de busca em memória. |
-| `DUDIT_MEMORY_DIAGNOSTICS` | `false` | Log `[DUDIT_MEMORY]` (RSS/heap/external) a cada 10 s. |
+| `DUDIT_MEMORY_DIAGNOSTICS` | `false` | Log `[DUDIT_MEMORY]` com RSS/heap/external, `pid`, réplica e uptime. |
+| `DUDIT_MEMORY_DIAGNOSTICS_INTERVAL_MS` | `10000` | Intervalo entre amostras (mínimo 1000). |
 | `SENTRY_TRACES_SAMPLE_RATE` | `0` | Fração de requests rastreada pelo Sentry (APM). `0` = sem traces. |
 | `SENTRY_DISABLED` | `false` | Para o envio ao Sentry (o SDK continua carregado). |
 
@@ -49,7 +50,9 @@ geração abre um novo (custo de ~1 s).
 ## Rollout
 
 1. `DUDIT_MEMORY_DIAGNOSTICS=true` — subir e observar `[DUDIT_MEMORY]` por ~30 min
-   com tráfego, para ter a linha de base do RSS.
+   com tráfego, para ter a linha de base do RSS. Se aparecerem amostras com `pid`
+   diferentes intercaladas, são processos distintos (réplicas ou deploy drenando),
+   não um processo oscilando.
 2. `DUDIT_MAX_OLD_SPACE_MB` — reduz o piso; é aqui que o OOM normalmente some.
 3. `DUDIT_PDF_BROWSER_IDLE_MS` — reduz o pico depois de gerar PDF.
 4. `DUDIT_SEARCH_CACHE_ENTRIES` — só se o RSS continuar subindo ao longo do dia

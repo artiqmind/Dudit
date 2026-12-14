@@ -11,6 +11,7 @@ import { getSlaStatusLabel } from "@/lib/returns/policy"
 import PrintLayout from "@/components/erp/shared/PrintLayout"
 import OrderSummaryA4Preview, {
     type OrderSummaryA4Data,
+    type OrderSummaryPaymentLine,
 } from "@/components/marketplace/OrderSummaryA4Preview"
 
 export const dynamic = "force-dynamic"
@@ -199,8 +200,13 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
         .from("orders")
         .select(`
             id, order_number, partner_id, store_id, buyer_id, customer_id,
-            customer_name,
-            total_amount, amount_paid, delivery_fee, delivery_type, delivery_status,
+            customer_name, delivery_address,
+            subtotal_original, total_amount, amount_paid, paid_amount,
+            delivery_fee, shipping_total, delivery_payer, delivery_type, delivery_status,
+            discount_total, discount_amount, discount_value,
+            payment_method_discount_amount, payment_method_extra_amount,
+            payment_method_interest_amount, payment_method_fee_amount, payment_method_fixed_fee_amount,
+            additional_costs, payment_breakdown,
             situation, payment_method, payment_provider, mp_payment_id,
             posting_deadline_at, created_at, updated_at,
             order_items(id, product_name, quantity, product_price, subtotal),
@@ -272,12 +278,27 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
                     ? "seller"
                     : "buyer"
 
-    const [storeRes, returnsRes, otpRes, chargebackRes] = await Promise.all([
+    const [storeRes, customerRes, returnsRes, otpRes, assignmentRes, chargebackRes] = await Promise.all([
         order.store_id
             ? admin
                 .from("stores")
-                .select("id, name, logo_url, image_url, cnpj, cpf, phone, addresses!store_id!left(street, number, neighborhood, city, state, zip_code)")
+                .select("id, name, logo_url, cnpj, cpf, phone, inscricao_estadual, ie_isento, inscricao_municipal")
                 .eq("id", order.store_id)
+                .maybeSingle()
+            : order.partner_id
+                ? admin
+                    .from("stores")
+                    .select("id, name, logo_url, cnpj, cpf, phone, inscricao_estadual, ie_isento, inscricao_municipal")
+                    .eq("partner_id", order.partner_id)
+                    .order("is_headquarters", { ascending: false })
+                    .limit(1)
+                    .maybeSingle()
+                : Promise.resolve({ data: null }),
+        order.customer_id
+            ? admin
+                .from("customers")
+                .select("id, name, phone, email")
+                .eq("id", order.customer_id)
                 .maybeSingle()
             : Promise.resolve({ data: null }),
         admin
@@ -288,7 +309,14 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
             .order("created_at", { ascending: false }),
         admin
             .from("order_delivery_otps")
-            .select("delivery_mode, confirmed_at, created_at")
+            .select("delivery_mode, confirmed_at, confirmed_by, created_at")
+            .eq("order_id", order.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        admin
+            .from("delivery_assignments")
+            .select("driver_id, status")
             .eq("order_id", order.id)
             .order("created_at", { ascending: false })
             .limit(1)
@@ -302,21 +330,53 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
     ])
 
     const store = storeRes.data as any
+    const customer = customerRes.data as any
     const returns = (returnsRes.data || []) as any[]
     const otp = otpRes.data as any
+    const assignment = assignmentRes.data as any
     const chargebacks = (chargebackRes.data || []) as any[]
 
+    // Buscar endereço da loja (store_id -> fallback partner_id) + nome do entregador + mensagens
+    const effectiveStoreId = store?.id || order.store_id
+    const driverUserId = assignment?.driver_id || otp?.confirmed_by || null
     const returnIds = returns.map((r) => r.id)
-    let messages: any[] = []
-    if (returnIds.length > 0) {
-        const { data: msgRows } = await admin
-            .from("return_messages")
-            .select("sender_role, message, created_at")
-            .in("return_request_id", returnIds)
-            .order("created_at", { ascending: true })
-            .limit(50)
-        messages = msgRows || []
-    }
+
+    const [storeAddrRes, partnerAddrRes, driverProfileRes, messagesRes] = await Promise.all([
+        effectiveStoreId
+            ? admin
+                .from("addresses")
+                .select("street, number, complement, neighborhood, city, state, zip_code")
+                .eq("store_id", effectiveStoreId)
+                .limit(1)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        order.partner_id
+            ? admin
+                .from("addresses")
+                .select("street, number, complement, neighborhood, city, state, zip_code")
+                .eq("partner_id", order.partner_id)
+                .order("is_default", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        driverUserId
+            ? admin
+                .from("user_profiles")
+                .select("full_name")
+                .eq("user_id", driverUserId)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        returnIds.length > 0
+            ? admin
+                .from("return_messages")
+                .select("sender_role, message, created_at")
+                .in("return_request_id", returnIds)
+                .order("created_at", { ascending: true })
+                .limit(50)
+            : Promise.resolve({ data: [] }),
+    ])
+
+    const messages = (messagesRes.data || []) as any[]
 
     // Documento do vendedor: CNPJ completo (público) OU CPF sempre mascarado (nunca exposto)
     let taxIdLine = ""
@@ -327,7 +387,6 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
         try {
             const decrypted = String(await decryptCpfIfEncrypted(store.cpf)).replace(/\D/g, "")
             if (decrypted.length === 11) {
-                // Nunca expõe os dígitos do CPF — mostra apenas máscara fixa de proteção
                 taxIdLine = `CPF: ***.***.***-${decrypted.slice(-2)}`
             } else {
                 taxIdLine = "CPF: ***.***.***-**"
@@ -337,9 +396,12 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
         }
     }
 
-    const storeAddr = Array.isArray(store?.addresses) ? store.addresses[0] : store?.addresses
+    const storeAddr = (storeAddrRes.data?.street || storeAddrRes.data?.city)
+        ? storeAddrRes.data
+        : partnerAddrRes.data
+    const hasNumber = storeAddr?.number !== null && storeAddr?.number !== undefined && String(storeAddr.number).trim() !== ""
     const streetLine = storeAddr?.street
-        ? storeAddr?.number
+        ? hasNumber
             ? `${storeAddr.street}, ${storeAddr.number}`
             : `${storeAddr.street}, S/N`
         : ""
@@ -347,12 +409,91 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
     const neighborhoodCityState = [storeAddr?.neighborhood, cityState].filter(Boolean).join(" - ")
     const addressLine = [streetLine, neighborhoodCityState].filter(Boolean).join("\n")
 
+    // Breakdown financeiro completo (itens, descontos, frete, juros, taxas de pagamento, outros custos)
+    const items = ((order.order_items as any[]) || []).map((item) => {
+        const qty = Number(item.quantity || 0)
+        const unitPrice = Number(item.product_price || 0)
+        const subtotal = Number(item.subtotal ?? unitPrice * qty)
+        return {
+            id: String(item.id),
+            productName: String(item.product_name || "Item"),
+            quantity: qty,
+            unitPrice,
+            subtotal,
+        }
+    })
+
+    const computedItemsSum = items.reduce((acc, i) => acc + i.subtotal, 0)
+    const itemsSubtotal = Number(order.subtotal_original || 0) > 0 ? Number(order.subtotal_original) : computedItemsSum
+    const discountTotal = Math.max(
+        Number(order.discount_total || 0),
+        Number(order.discount_amount || 0) + Number(order.payment_method_discount_amount || 0)
+    )
+    const deliveryFee = Number(order.shipping_total ?? order.delivery_fee ?? 0)
+    const additionalCosts = Number(order.additional_costs || 0)
+
+    const breakdownArray: any[] = Array.isArray(order.payment_breakdown) ? order.payment_breakdown : []
+    let paymentInterestAmount = Number(order.payment_method_interest_amount || 0)
+    let paymentFeeAmount =
+        Number(order.payment_method_fee_amount || 0) + Number(order.payment_method_fixed_fee_amount || 0)
+
+    if (breakdownArray.length > 0 && paymentInterestAmount <= 0 && paymentFeeAmount <= 0) {
+        let sumInterest = 0
+        let sumFees = 0
+        for (const entry of breakdownArray) {
+            const feeBearerCustomer = entry?.feeBearer === "customer"
+            const instBearerCustomer = entry?.installmentFeeBearer === "customer" || entry?.adjustmentType === "interest"
+            const entryInterest = Number(entry?.interestAmount ?? entry?.installmentCostAmount ?? 0)
+            const entryFee = Number(entry?.feeAmount || 0) + Number(entry?.fixedFeeAmount || 0)
+            if (instBearerCustomer && entryInterest > 0) sumInterest += entryInterest
+            if (feeBearerCustomer && entryFee > 0) sumFees += entryFee
+        }
+        paymentInterestAmount = sumInterest
+        paymentFeeAmount = sumFees
+    }
+
+    // Fallback: se existir payment_method_extra_amount maior que a soma detalhada, coloca a diferença em taxas de pagamento
+    const extraTotal = Number(order.payment_method_extra_amount || 0)
+    if (extraTotal > paymentInterestAmount + paymentFeeAmount + 0.009) {
+        paymentFeeAmount = Number((extraTotal - paymentInterestAmount).toFixed(2))
+    }
+
+    const paymentLines: OrderSummaryPaymentLine[] = breakdownArray
+        .filter((entry) => Number(entry?.amount ?? entry?.effectiveAmount ?? 0) > 0)
+        .map((entry) => {
+            const baseLabel = formatPaymentMethodLabel(entry?.method, entry?.paymentTypeId) || "Pagamento"
+            const installments = Number(entry?.installmentNumber || 0)
+            const label = installments > 1 ? `${baseLabel} (${installments}x)` : baseLabel
+            return {
+                label,
+                amount: Number(entry?.amount ?? entry?.effectiveAmount ?? 0),
+            }
+        })
+
+    const breakdownMpPaymentId = breakdownArray.find((e) => e?.mpPaymentId)?.mpPaymentId
+    const mpPaymentId = order.mp_payment_id
+        ? String(order.mp_payment_id)
+        : breakdownMpPaymentId
+            ? String(breakdownMpPaymentId)
+            : null
+
+    const breakdownProvider = breakdownArray.find((e) => e?.provider)?.provider
+    const effectiveProvider = order.payment_provider || breakdownProvider || (mpPaymentId ? "mercadopago" : null)
+
+    const driverFullName = driverProfileRes.data?.full_name ? String(driverProfileRes.data.full_name).trim() : null
+    const otpModeLabel = otp?.delivery_mode ? getOtpDeliveryModeLabel(otp.delivery_mode) : null
+    const driverLabel = driverFullName
+        ? otpModeLabel
+            ? `${driverFullName} (${otpModeLabel})`
+            : driverFullName
+        : otpModeLabel
+
     const generatedAt = new Date().toISOString()
     const hashPayload = JSON.stringify({
         orderId: order.id,
         orderNumber: order.order_number,
-        mpPaymentId: order.mp_payment_id,
-        amountPaid: order.amount_paid ?? order.total_amount,
+        mpPaymentId,
+        amountPaid: order.amount_paid ?? order.paid_amount ?? order.total_amount,
         taxIdLine,
         otpConfirmedAt: otp?.confirmed_at || null,
         returnsCount: returns.length,
@@ -361,8 +502,7 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
     })
     const integrityHash = createHash("sha256").update(hashPayload).digest("hex").slice(0, 24).toUpperCase()
 
-    const rawAvatar = store?.logo_url || store?.image_url || undefined
-    const partnerAvatar = rawAvatar ? getR2ImageUrl(rawAvatar) : undefined
+    const partnerAvatar = store?.logo_url ? getR2ImageUrl(store.logo_url) : undefined
     const partnerName = store?.name || "Loja parceira"
     const orderNumber = String(order.order_number || order.id.slice(0, 8))
 
@@ -381,31 +521,31 @@ export default async function PrintResumoPedidoPage({ params, searchParams }: Pa
             taxIdLine,
             phone: store?.phone || null,
         },
-        customerName: order.customer_name || undefined,
+        customerName: customer?.name || order.customer_name || undefined,
+        customerPhone: customer?.phone || null,
+        customerEmail: customer?.email || null,
+        customerAddress: order.delivery_address || null,
+        itemsSubtotal,
+        discountTotal,
+        deliveryFee,
+        deliveryPayer: order.delivery_payer || null,
+        paymentInterestAmount,
+        paymentFeeAmount,
+        additionalCosts,
         totalAmount: Number(order.total_amount || 0),
-        amountPaid: Number(order.amount_paid ?? order.total_amount ?? 0),
-        deliveryFee: Number(order.delivery_fee || 0),
+        amountPaid: Number(order.amount_paid ?? order.paid_amount ?? order.total_amount ?? 0),
+        paymentLines,
         paymentMethodLabel: formatPaymentMethodLabel(order.payment_method, null) || "Não informado",
-        paymentProviderLabel: getPaymentProviderLabel(order.payment_provider),
-        mpPaymentId: order.mp_payment_id ? String(order.mp_payment_id) : null,
+        paymentProviderLabel: getPaymentProviderLabel(effectiveProvider),
+        mpPaymentId,
         deliveryTypeLabel: getDeliveryTypeLabel(order.delivery_type),
         deliveryStatusLabel: getDeliveryStatusLabelForType(order.delivery_status, order.delivery_type),
+        driverLabel,
         postingDeadlineLabel: order.posting_deadline_at ? formatDateTimeBr(order.posting_deadline_at) : null,
         otpConfirmedLabel: otp?.confirmed_at
             ? `Validado em ${formatDateTimeBr(otp.confirmed_at)} (${getOtpDeliveryModeLabel(otp.delivery_mode)})`
             : "Não confirmado por código",
-        items: ((order.order_items as any[]) || []).map((item) => {
-            const qty = Number(item.quantity || 0)
-            const unitPrice = Number(item.product_price || 0)
-            const subtotal = Number(item.subtotal ?? unitPrice * qty)
-            return {
-                id: String(item.id),
-                productName: String(item.product_name || "Item"),
-                quantity: qty,
-                unitPrice,
-                subtotal,
-            }
-        }),
+        items,
         shipments: ((order.order_shipments as any[]) || []).map((s) => ({
             id: String(s.id),
             carrierLabel: String(s.carrier || s.service_name || "Transportadora"),
