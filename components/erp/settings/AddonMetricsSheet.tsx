@@ -281,7 +281,7 @@ export function AddonMetricsSheet({
   // Responsive: Desktop Sheet (Portal drawer) vs Mobile BottomSheet
   if (isMobile) {
     return (
-      <BottomSheet isOpen={isOpen} onClose={onClose}>
+      <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
         {mainContent}
       </BottomSheet>
     )

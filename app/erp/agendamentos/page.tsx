@@ -32,15 +32,31 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
     servicesQuery = servicesQuery.eq("store_id", storeId)
   }
 
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  // Use America/Sao_Paulo date so SSR never drifts into tomorrow after 21:00 BRT (00:00 UTC),
+  // and fetch the full current month grid window so navigating days/weeks/month in the current
+  // month is 100% instant (0 network requests).
+  const todayBrStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date())
+  const [todayY, todayM] = todayBrStr.split("-").map(Number)
+  const firstOfMonth = new Date(Date.UTC(todayY, todayM - 1, 1))
+  const lastOfMonth = new Date(Date.UTC(todayY, todayM, 0))
+  const gridStart = new Date(firstOfMonth)
+  gridStart.setUTCDate(gridStart.getUTCDate() - gridStart.getUTCDay())
+  const gridEnd = new Date(lastOfMonth)
+  gridEnd.setUTCDate(gridEnd.getUTCDate() + (6 - gridEnd.getUTCDay()))
+  const initialRangeStart = gridStart.toISOString().slice(0, 10)
+  const initialRangeEnd = gridEnd.toISOString().slice(0, 10)
 
   let appointmentsQuery = supabase
     .from("appointments")
     .select(APPOINTMENT_LIST_COLUMNS)
     .eq("partner_id", partnerId)
-    .lte("start_date", todayStr)
-    .or(`end_date.gte.${todayStr},and(end_date.is.null,start_date.gte.${todayStr})`)
+    .lte("start_date", initialRangeEnd)
+    .or(`end_date.gte.${initialRangeStart},and(end_date.is.null,start_date.gte.${initialRangeStart})`)
 
   if (storeId) {
     appointmentsQuery = appointmentsQuery.or(`store_id.eq.${storeId},store_id.is.null`)
@@ -75,7 +91,7 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
     appointmentsQuery
       .order("start_date", { ascending: true })
       .order("start_time", { ascending: true })
-      .limit(500),
+      .limit(1000),
   ])
 
   // Resolve team member display names from user_profiles
@@ -143,6 +159,11 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
     })),
     unavailableTypes: unavailableRes.data || [],
     initialAppointments: appointmentsRes.data || [],
+    initialRange: {
+      startDate: initialRangeStart,
+      endDate: initialRangeEnd,
+      truncated: (appointmentsRes.data || []).length >= 1000,
+    },
     openingHours: (() => {
       const stores = (partner as any)?.stores || []
       const activeStore = storeId ? stores.find((s: any) => s.id === storeId) : null
@@ -177,6 +198,7 @@ export default async function AgendamentosPage() {
           initialServices={catalogs.services}
           initialUnavailableTypes={catalogs.unavailableTypes}
           initialAppointments={catalogs.initialAppointments}
+          initialRange={catalogs.initialRange}
           openingHours={catalogs.openingHours}
         />
       </FadeIn>

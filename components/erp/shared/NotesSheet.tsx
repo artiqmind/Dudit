@@ -13,11 +13,13 @@ function DesktopSheet({
     onClose,
     title,
     children,
+    footer,
 }: {
     isOpen: boolean
     onClose: () => void
     title: string
     children: React.ReactNode
+    footer?: React.ReactNode
 }) {
     // z-index dinâmico: este sheet abre acima de tudo que já estava aberto.
     const zIndex = useModalLayer(isOpen)
@@ -40,6 +42,11 @@ function DesktopSheet({
                             </Button>
                         </header>
                         <div className="flex-1 overflow-y-auto">{children}</div>
+                        {footer && (
+                            <div className="shrink-0 border-t border-brand-border p-6 dark:border-dark-border">
+                                {footer}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -70,39 +77,46 @@ export default function NotesSheet({
 }: NotesSheetProps) {
     const isMobile = useMediaQuery("(max-width: 1024px)")
 
+    const textarea = (
+        <FormTextarea
+            label=""
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            name="notes"
+            rows={5}
+            maxLength={500}
+            showCharacterCount
+        />
+    )
+
+    const actions = (
+        <div className="flex items-center gap-3">
+            <Button variant="outline" className="flex-1" onClick={onClose}>
+                Cancelar
+            </Button>
+            <Button className="flex-1" onClick={onConfirm}>
+                {confirmText}
+            </Button>
+        </div>
+    )
+
     const content = (
-        <div className="space-y-4 pt-2 md:flex md:h-full md:flex-col md:p-6">
-            <FormTextarea
-                label=""
-                placeholder={placeholder}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                name="notes"
-                rows={5}
-                maxLength={500}
-                showCharacterCount
-            />
-            <div className="flex items-center gap-3 md:mt-4 md:border-t md:border-brand-border md:pt-4 dark:md:border-dark-border">
-                <Button variant="outline" className="flex-1" onClick={onClose}>
-                    Cancelar
-                </Button>
-                <Button className="flex-1" onClick={onConfirm}>
-                    {confirmText}
-                </Button>
-            </div>
+        <div className="space-y-4 p-6">
+            {textarea}
         </div>
     )
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose} title={title}>
-                {content}
+            <BottomSheet isOpen={isOpen} onClose={onClose} title={title} footer={actions}>
+                {textarea}
             </BottomSheet>
         )
     }
 
     return (
-        <DesktopSheet isOpen={isOpen} onClose={onClose} title={title}>
+        <DesktopSheet isOpen={isOpen} onClose={onClose} title={title} footer={actions}>
             {content}
         </DesktopSheet>
     )

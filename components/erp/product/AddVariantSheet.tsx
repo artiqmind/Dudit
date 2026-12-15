@@ -1171,7 +1171,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
                 )}
             </div>
 
-            <div className="p-6 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border flex justify-between items-center relative z-20">
+            <div className="shrink-0 p-6 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border flex justify-between items-center relative z-20">
                 <div className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
                     Saiba mais sobre <a href="https://dudit.com.br/ajuda/produtos-estoque/como-trabalhar-com-variacoes" target="_blank" rel="noopener noreferrer" className="text-brand-green cursor-pointer hover:underline">Variações</a>
                 </div>
@@ -1275,7 +1275,7 @@ const AddVariantSheet: React.FC<AddVariantSheetProps> = ({ isOpen, onClose, prod
     )
 
     if (isMobile) {
-        return <BottomSheet isOpen={isOpen} onClose={onClose}>{content}</BottomSheet>
+        return <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>{content}</BottomSheet>
     }
 
     return (

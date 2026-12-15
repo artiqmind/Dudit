@@ -181,7 +181,40 @@ const AlertModal: React.FC<AlertModalProps> = ({
 
   if (isMobile) {
     return (
-      <BottomSheet isOpen={isAnimating} onClose={handleClose}>
+      <BottomSheet
+        isOpen={isAnimating}
+        onClose={handleClose}
+        footer={
+          isConfirmation ? (
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={handleClose}
+                className="h-12 w-full"
+              >
+                {cancelText}
+              </Button>
+              <Button
+                variant={styles.button}
+                onClick={handleConfirm}
+                className="h-12 w-full"
+                disabled={disabled}
+                isLoading={isLoading}
+              >
+                {confirmText}
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant={styles.button}
+              onClick={handleClose}
+              className="h-12 w-full"
+            >
+              {confirmText === "Confirmar" ? "Ok, entendi" : confirmText}
+            </Button>
+          )
+        }
+      >
         <div className="flex flex-col items-center text-center gap-4 pt-4 relative">
           <div
             className={`relative flex shrink-0 items-center justify-center h-16 w-16 rounded-full ${styles.bgLight} mb-2`}
@@ -196,36 +229,6 @@ const AlertModal: React.FC<AlertModalProps> = ({
               <div className="text-sm text-brand-inactive-text dark:text-dark-body text-left">{displayMessage}</div>
             )}
           </div>
-          <footer className="shrink-0 border-t border-brand-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface flex gap-3 -mx-4 -mb-6 mt-2 self-stretch">
-            {isConfirmation ? (
-              <>
-                <Button
-                  variant="outline"
-                  onClick={handleClose}
-                  className="h-12 w-full"
-                >
-                  {cancelText}
-                </Button>
-                <Button
-                  variant={styles.button}
-                  onClick={handleConfirm}
-                  className="h-12 w-full"
-                  disabled={disabled}
-                  isLoading={isLoading}
-                >
-                  {confirmText}
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant={styles.button}
-                onClick={handleClose}
-                className="h-12 w-full"
-              >
-                {confirmText === "Confirmar" ? "Ok, entendi" : confirmText}
-              </Button>
-            )}
-          </footer>
         </div>
       </BottomSheet>
     )

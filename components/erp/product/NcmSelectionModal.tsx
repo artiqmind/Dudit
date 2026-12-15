@@ -113,7 +113,15 @@ export default function NcmSelectionModal({
 
   if (isMobile) {
     return (
-      <BottomSheet isOpen={isAnimating} onClose={handleClose}>
+      <BottomSheet
+        isOpen={isAnimating}
+        onClose={handleClose}
+        footer={
+          <Button variant="outline" onClick={handleClose} className="w-full bg-transparent">
+            Cancelar
+          </Button>
+        }
+      >
         <div className="flex flex-col gap-4 pt-0 pb-4 relative">
           <div className="relative flex shrink-0 items-center justify-center h-12 w-12 rounded-full bg-brand-blue-light dark:bg-brand-blue/30 mb-2 mx-auto">
             <SparklesIcon className="h-6 w-6 text-brand-blue-dark dark:text-brand-blue" />
@@ -189,11 +197,6 @@ export default function NcmSelectionModal({
                 </Button>
               </div>
             ))}
-          </div>
-          <div className="z-10 w-full pt-4">
-            <Button variant="outline" onClick={handleClose} className="w-full bg-transparent">
-              Cancelar
-            </Button>
           </div>
         </div>
       </BottomSheet>

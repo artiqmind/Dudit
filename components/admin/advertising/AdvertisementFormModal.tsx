@@ -136,6 +136,14 @@ export default function AdvertisementFormModal({
             onClose={onClose}
             title={editing ? "Editar anúncio" : "Novo anúncio"}
             maxWidth="lg"
+            footer={
+                <div className="flex justify-end gap-3 w-full">
+                    <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
+                    <Button onClick={handleSubmit} disabled={isSubmitting}>
+                        {isSubmitting ? "Salvando..." : editing ? "Salvar alterações" : "Criar anúncio"}
+                    </Button>
+                </div>
+            }
         >
             <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
                 <Input label="Título" value={form.title} onChange={(e) => update({ title: e.target.value })} required />
@@ -267,13 +275,6 @@ export default function AdvertisementFormModal({
                         />
                     </div>
                 </div>
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-brand-border dark:border-dark-border">
-                <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
-                <Button onClick={handleSubmit} disabled={isSubmitting}>
-                    {isSubmitting ? "Salvando..." : editing ? "Salvar alterações" : "Criar anúncio"}
-                </Button>
             </div>
         </DefaultModal>
     )

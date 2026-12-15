@@ -1322,11 +1322,14 @@ export default function OrderDetailView({
       (nonSinalPaymentLegs.length === 1 && remainingPaymentAmount > 0.009));
 
   const paymentStatusBadge = (paid: boolean) => (
-    <span
-      className={`text-xs font-semibold px-1.5 py-0.5 rounded ${paid ? "bg-brand-green/10 text-brand-green" : "bg-brand-orange/10 text-brand-orange"}`}
-    >
-      {paid ? "pago" : "pendente"}
-    </span>
+    <div className="flex items-center gap-2 flex-wrap text-sm">
+      <span className="text-brand-border dark:text-dark-border">|</span>
+      <span
+        className={`inline-flex items-center gap-1 font-bold ${paid ? "text-brand-green" : "text-brand-orange"}`}
+      >
+        <span>{paid ? "pago" : "pendente"}</span>
+      </span>
+    </div>
   );
 
   const renderPaymentDetailsRows = () => (

@@ -147,7 +147,7 @@ export default function SelectVariantSheet({ isOpen, onClose, product, selectedV
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {content}
             </BottomSheet>
         )

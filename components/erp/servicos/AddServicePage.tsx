@@ -948,18 +948,8 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                 onClose={() => setMetadataModal({ isOpen: false, type: null, name: "", parentId: null, isSaving: false })}
                 title={metadataModal.type === "category" ? "Nova categoria" : "Nova subcategoria"}
                 maxWidth="sm"
-            >
-                <div className="space-y-5">
-                    <Input
-                        label="Nome"
-                        value={metadataModal.name}
-                        onChange={(e) => setMetadataModal(prev => ({ ...prev, name: e.target.value }))}
-                        placeholder={metadataModal.type === "category" ? "Ex: Beleza, Saúde..." : "Ex: Corte de cabelo, Manutenção..."}
-                        disabled={metadataModal.isSaving}
-                        className="w-full"
-                        maxLength={150}
-                    />
-                    <div className="flex gap-3 justify-end">
+                footer={
+                    <div className="flex gap-3 justify-end w-full">
                         <Button
                             variant="outline"
                             onClick={() => setMetadataModal({ isOpen: false, type: null, name: "", parentId: null, isSaving: false })}
@@ -974,6 +964,18 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                             {metadataModal.isSaving ? "Salvando..." : "Salvar"}
                         </Button>
                     </div>
+                }
+            >
+                <div className="space-y-5">
+                    <Input
+                        label="Nome"
+                        value={metadataModal.name}
+                        onChange={(e) => setMetadataModal(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder={metadataModal.type === "category" ? "Ex: Beleza, Saúde..." : "Ex: Corte de cabelo, Manutenção..."}
+                        disabled={metadataModal.isSaving}
+                        className="w-full"
+                        maxLength={150}
+                    />
                 </div>
             </DefaultModal>
         </FadeIn>

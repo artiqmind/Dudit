@@ -145,8 +145,36 @@ function PlanUpgradeModalInner({
   const mascot = PLAN_UPGRADE_MASCOTS[target as "crescer" | "escalar"] || PLAN_UPGRADE_MASCOTS.crescer
   const isCrescerOrEscalar = target === "crescer" || target === "escalar"
 
-  const leftPanel = (
-    <div className="flex flex-col h-full bg-white dark:bg-dark-surface p-8 md:p-10 overflow-y-auto">
+  const leftPanelActions = (
+    <>
+      {loading ? (
+        <div className="flex items-center gap-2 text-brand-inactive-text py-4">
+          <ThreeDotsLoader />
+        </div>
+      ) : (
+        <>
+          <EmailInput
+            label="Email"
+            value={billingEmail}
+            onChange={(e) => setBillingEmail(e.target.value)}
+            className="w-full"
+          />
+          {emailError ? <p className="text-xs text-brand-red">{emailError}</p> : null}
+        </>
+      )}
+      <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+        <Button variant="outline" className="flex-1 rounded-full" onClick={onClose} disabled={actionLoading}>
+          Agora não
+        </Button>
+        <Button className="flex-1" onClick={handleSubscribe} disabled={actionLoading || loading}>
+          {actionLoading ? "Processando…" : "Assinar plano"}
+        </Button>
+      </div>
+    </>
+  )
+
+  const leftPanelBody = (
+    <>
       <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-1">
         {target ? `Plano ${getHardcodedPlan(target).name}` : "Upgrade de plano"}
       </h2>
@@ -172,31 +200,15 @@ function PlanUpgradeModalInner({
           </li>
         ))}
       </ul>
+    </>
+  )
+
+  const leftPanel = (
+    <div className="flex flex-col h-full bg-white dark:bg-dark-surface p-8 md:p-10 overflow-y-auto">
+      {leftPanelBody}
 
       <div className="mt-auto space-y-3">
-        {loading ? (
-          <div className="flex items-center gap-2 text-brand-inactive-text py-4">
-            <ThreeDotsLoader />
-          </div>
-        ) : (
-          <>
-            <EmailInput
-              label="Email"
-              value={billingEmail}
-              onChange={(e) => setBillingEmail(e.target.value)}
-              className="w-full"
-            />
-            {emailError ? <p className="text-xs text-brand-red">{emailError}</p> : null}
-          </>
-        )}
-        <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
-          <Button variant="outline" className="flex-1 rounded-full" onClick={onClose} disabled={actionLoading}>
-            Agora não
-          </Button>
-          <Button className="flex-1" onClick={handleSubscribe} disabled={actionLoading || loading}>
-            {actionLoading ? "Processando…" : "Assinar plano"}
-          </Button>
-        </div>
+        {leftPanelActions}
       </div>
     </div>
   )
@@ -225,8 +237,12 @@ function PlanUpgradeModalInner({
 
   if (isMobile) {
     return (
-      <BottomSheet isOpen={anim} onClose={onClose}>
-        <div className="flex flex-col gap-4 pt-2 pb-6 max-h-[85vh] overflow-y-auto">
+      <BottomSheet
+        isOpen={anim}
+        onClose={onClose}
+        footer={<div className="space-y-3">{leftPanelActions}</div>}
+      >
+        <div className="flex flex-col gap-4 pt-2 pb-6">
           <div className="rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border">
             <div className="max-h-[200px] overflow-hidden bg-brand-dark px-6 pt-8 pb-4 relative">
               <button type="button" onClick={onClose} className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/10" aria-label="Fechar">
@@ -243,7 +259,7 @@ function PlanUpgradeModalInner({
               </div>
             </div>
           </div>
-          {leftPanel}
+          {leftPanelBody}
         </div>
       </BottomSheet>
     )

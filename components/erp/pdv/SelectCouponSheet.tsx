@@ -245,7 +245,7 @@ const SelectCouponSheet = ({
 
   if (isMobile) {
     return (
-      <BottomSheet isOpen={isOpen} onClose={onClose}>
+      <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
         {content}
       </BottomSheet>
     )

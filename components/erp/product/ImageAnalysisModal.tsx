@@ -144,6 +144,20 @@ export const ImageAnalysisModal: React.FC<Props> = ({
             onClose={handleClose}
             title="Analisar Imagem com IA"
             maxWidth="lg"
+            footer={
+                <div className="flex justify-end gap-3 w-full">
+                    <Button variant="outline" onClick={handleClose} disabled={isLoading}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleAnalyze}
+                        disabled={isLoading || selectedFiles.length === 0}
+                        leftIcon={isLoading ? <Spinner size={18} /> : <SparklesIcon size={18} />}
+                    >
+                        {isLoading ? "Analisando..." : `Analisar com IA`}
+                    </Button>
+                </div>
+            }
         >
             <div className="space-y-6 pt-4 pb-2">
                 {/* Área de Drop */}
@@ -196,18 +210,6 @@ export const ImageAnalysisModal: React.FC<Props> = ({
                 )}
 
                 {/* Footer */}
-                <div className="flex justify-end gap-3 pt-4 border-t border-brand-border dark:border-dark-border">
-                    <Button variant="outline" onClick={handleClose} disabled={isLoading}>
-                        Cancelar
-                    </Button>
-                    <Button
-                        onClick={handleAnalyze}
-                        disabled={isLoading || selectedFiles.length === 0}
-                        leftIcon={isLoading ? <Spinner size={18} /> : <SparklesIcon size={18} />}
-                    >
-                        {isLoading ? "Analisando..." : `Analisar com IA`}
-                    </Button>
-                </div>
             </div>
         </DefaultModal>
     )

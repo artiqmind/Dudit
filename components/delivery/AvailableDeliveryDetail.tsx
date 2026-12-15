@@ -1270,7 +1270,7 @@ export default function AvailableDeliveryDetail({
                     )
 
                     return isMobile ? (
-                        <BottomSheet isOpen={isOpen} onClose={handleClose}>
+                        <BottomSheet isOpen={isOpen} onClose={handleClose} ownScroll>
                             {sheetContent}
                         </BottomSheet>
                     ) : (

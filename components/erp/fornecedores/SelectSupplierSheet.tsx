@@ -561,10 +561,10 @@ const SelectSupplierSheet = ({
     if (isMobile) {
         return (
             <>
-                <BottomSheet isOpen={isOpen} onClose={handleSafeClose}>
+                <BottomSheet isOpen={isOpen} onClose={handleSafeClose} ownScroll>
                     {content}
                 </BottomSheet>
-                <BottomSheet isOpen={isNewSupplierSheetOpen} onClose={() => { if (!isCloseLocked) setIsNewSupplierSheetOpen(false) }}>
+                <BottomSheet isOpen={isNewSupplierSheetOpen} onClose={() => { if (!isCloseLocked) setIsNewSupplierSheetOpen(false) }} ownScroll>
                     {newSupplierSheetContent}
                 </BottomSheet>
             </>

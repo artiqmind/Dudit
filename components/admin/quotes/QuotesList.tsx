@@ -1033,6 +1033,24 @@ export default function QuotesList({
                     onClose={() => setQuoteToUpdateStatus(null)}
                     title="Alterar Status do Orçamento"
                     maxWidth="sm"
+                    footer={
+                        <div className="flex justify-end gap-2 w-full">
+                            <Button
+                                variant="outline"
+                                onClick={() => setQuoteToUpdateStatus(null)}
+                                disabled={isUpdatingStatus}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                variant="default"
+                                onClick={handleStatusChangeSubmit}
+                                isLoading={isUpdatingStatus}
+                            >
+                                Atualizar Status
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="flex flex-col gap-4">
                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">
@@ -1052,22 +1070,6 @@ export default function QuotesList({
                                 { label: "Cancelado", value: "cancelled" },
                             ]}
                         />
-                        <div className="flex justify-end gap-2 pt-2">
-                            <Button
-                                variant="outline"
-                                onClick={() => setQuoteToUpdateStatus(null)}
-                                disabled={isUpdatingStatus}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button
-                                variant="default"
-                                onClick={handleStatusChangeSubmit}
-                                isLoading={isUpdatingStatus}
-                            >
-                                Atualizar Status
-                            </Button>
-                        </div>
                     </div>
                 </DefaultModal>
             )}

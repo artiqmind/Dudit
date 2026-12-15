@@ -45,7 +45,7 @@ import POSCartItemCard from "@/components/erp/pdv/POSCartItemCard"
 import { POSMorePreSalesCard, POSPreSaleCard } from "@/components/erp/pdv/POSPreSaleCard"
 import POSCashClosedView from "@/components/erp/pdv/POSCashClosedView"
 import POSHeader from "@/components/erp/pdv/POSHeader"
-import POSDesktopOrderPanel, { POSOrderSummaryContent } from "@/components/erp/pdv/POSOrderSummaryCard"
+import POSDesktopOrderPanel, { POSOrderSummaryActions, POSOrderSummaryContent } from "@/components/erp/pdv/POSOrderSummaryCard"
 import POSQuickProductSheet from "@/components/erp/pdv/POSQuickProductSheet"
 import POSShippingSheet from "@/components/erp/pdv/POSShippingSheet"
 import SelectProductVariantSheet from "@/components/erp/pdv/SelectProductVariantSheet"
@@ -2209,9 +2209,29 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                     ))}
 
                     {isMobileSummarySheetOpen && (
-                        <BottomSheet isOpen={isMobileSummarySheetOpen} onClose={() => setIsMobileSummarySheetOpen(false)} title="Resumo do Pedido">
+                        <BottomSheet
+                            isOpen={isMobileSummarySheetOpen}
+                            onClose={() => setIsMobileSummarySheetOpen(false)}
+                            title="Resumo do Pedido"
+                            footer={
+                                <POSOrderSummaryActions
+                                    isFinalizing={isFinalizing}
+                                    canContinue={!isFinalizing && cart.length > 0}
+                                    onContinue={handleOpenPaymentModal}
+                                    onSaveDraft={saveDraftFromMenu}
+                                    onOpenDiscount={canDiscount ? () => setIsGlobalDiscountModalOpen(true) : undefined}
+                                    onAddShipping={handleOpenShippingSheet}
+                                    onRemoveShipping={requestRemoveShipping}
+                                    hasDelivery={hasDelivery}
+                                    onOpenCreateProduct={() => setIsQuickProductSheetOpen(true)}
+                                    onOpenNotes={handleOpenNotesSheet}
+                                    showActionsMenu={cart.length > 0}
+                                />
+                            }
+                        >
                             <div className="space-y-5 px-1 pb-2">
                                 <POSOrderSummaryContent
+                                    hideActions
                                     itemCount={itemCount}
                                     subtotal={subtotal}
                                     discountVal={discountVal}
@@ -2246,10 +2266,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                     )}
 
                     {isMobileItemsSheetOpen && (
-                        <BottomSheet isOpen={isMobileItemsSheetOpen} onClose={() => setIsMobileItemsSheetOpen(false)} title="Itens do Pedido">
-                            <div className="space-y-5 px-1 pb-2">
-                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">{itemCount} item(ns) no pedido</p>
-                                {mobileCartItemsList}
+                        <BottomSheet
+                            isOpen={isMobileItemsSheetOpen}
+                            onClose={() => setIsMobileItemsSheetOpen(false)}
+                            title="Itens do Pedido"
+                            footer={
                                 <Button
                                     className="h-12 w-full"
                                     onClick={() => {
@@ -2259,6 +2280,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 >
                                     Voltar
                                 </Button>
+                            }
+                        >
+                            <div className="space-y-5 px-1 pb-2">
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">{itemCount} item(ns) no pedido</p>
+                                {mobileCartItemsList}
                             </div>
                         </BottomSheet>
                     )}
@@ -2608,7 +2634,21 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                     )}
 
                     {isNotesSheetOpen && isMobile && (
-                        <BottomSheet isOpen={isNotesSheetOpen} onClose={() => setIsNotesSheetOpen(false)} title="Adicionar Observação">
+                        <BottomSheet
+                            isOpen={isNotesSheetOpen}
+                            onClose={() => setIsNotesSheetOpen(false)}
+                            title="Adicionar Observação"
+                            footer={
+                                <div className="flex items-center gap-3">
+                                    <Button variant="outline" className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
+                                        Cancelar
+                                    </Button>
+                                    <Button className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
+                                        Confirmar
+                                    </Button>
+                                </div>
+                            }
+                        >
                             <div className="space-y-4 pt-2">
                                 <FormTextarea
                                     label=""
@@ -2620,14 +2660,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                     maxLength={500}
                                     showCharacterCount
                                 />
-                                <div className="flex items-center gap-3">
-                                    <Button variant="outline" className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
-                                        Cancelar
-                                    </Button>
-                                    <Button className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
-                                        Confirmar
-                                    </Button>
-                                </div>
                             </div>
                         </BottomSheet>
                     )}

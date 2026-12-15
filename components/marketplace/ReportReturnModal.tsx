@@ -65,7 +65,14 @@ export function ReportReturnModal({ open, onClose, returnRequestId, orderId, mpP
   }
 
   return (
-    <DefaultModal isOpen={open} onClose={onClose} title="Reportar à Dudit">
+    <DefaultModal isOpen={open} onClose={onClose} title="Reportar à Dudit" footer={
+        <div className="flex justify-end gap-2 w-full">
+          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
+          <Button onClick={handleSubmit} disabled={submitting || !legalAck}>
+            {submitting ? "Enviando..." : "Enviar reporte"}
+          </Button>
+        </div>
+    }>
       <div className="space-y-4">
         <InfoCard message={DUDIT_REPORT_LEGAL_NOTICE} color="orange" />
 
@@ -110,13 +117,6 @@ export function ReportReturnModal({ open, onClose, returnRequestId, orderId, mpP
           checked={legalAck}
           onCheckedChange={(v) => setLegalAck(v === true)}
         />
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={submitting || !legalAck}>
-            {submitting ? "Enviando..." : "Enviar reporte"}
-          </Button>
-        </div>
       </div>
     </DefaultModal>
   )

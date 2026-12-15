@@ -75,7 +75,7 @@ export function DreInsightsSheet({ isOpen, onClose, alerts }: DreInsightsSheetPr
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {mainContent}
             </BottomSheet>
         )

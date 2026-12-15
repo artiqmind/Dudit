@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CalendarX, X, CalendarPlus, CalendarOff, ArrowUpDown, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MoneyIcon, PartiallyPaidIcon, LikeIcon, PlayIcon, EyeOffIcon, ClockIcon, BlockedIcon } from '@/lib/icons';
-import { Button } from '../../../reusable';
+import { Button, Tooltip } from '../../../reusable';
 import { Appointment, StaffMember } from '../types';
 import {
     getAppointmentStyle,
@@ -488,14 +488,14 @@ export const DayView = ({
                                                                 </div>
                                                                 <div className="flex items-center gap-1 shrink-0">
                                                                     {hasCollision && (
-                                                                        <span title="Conflito de horário detectado">
-                                                                            <AlertTriangle size={11} className="text-red-500 shrink-0" />
-                                                                        </span>
+                                                                        <Tooltip text="Conflito de horário detectado">
+                                                                            <AlertTriangle size={11} className="text-brand-red shrink-0" />
+                                                                        </Tooltip>
                                                                     )}
                                                                     {isOutsideHours && (
-                                                                        <span title="Fora do horário de expediente">
-                                                                            <AlertTriangle size={11} className="text-orange-500 shrink-0" />
-                                                                        </span>
+                                                                        <Tooltip text="Fora do horário de expediente">
+                                                                            <AlertTriangle size={11} className="text-brand-orange shrink-0" />
+                                                                        </Tooltip>
                                                                     )}
                                                                     {apt.paymentStatus && ['paid', 'pago', 'partially paid', 'parcialmente pago'].includes(apt.paymentStatus.toLowerCase()) && (
                                                                         <div className={`${style.text} opacity-70`}>
@@ -514,14 +514,14 @@ export const DayView = ({
                                                                         <span className={`font-bold text-[10px] ${style.title} truncate`}>{apt.time} - {endTime}</span>
                                                                         <div className="flex items-center gap-1">
                                                                             {hasCollision && (
-                                                                                <span title="Conflito de horário detectado">
-                                                                                    <AlertTriangle size={12} className="text-red-500 shrink-0" />
-                                                                                </span>
+                                                                                <Tooltip text="Conflito de horário detectado">
+                                                                                    <AlertTriangle size={12} className="text-brand-red shrink-0" />
+                                                                                </Tooltip>
                                                                             )}
                                                                             {isOutsideHours && (
-                                                                                <span title="Fora do horário de expediente">
-                                                                                    <AlertTriangle size={12} className="text-orange-500 shrink-0" />
-                                                                                </span>
+                                                                                <Tooltip text="Fora do horário de expediente">
+                                                                                    <AlertTriangle size={12} className="text-brand-orange shrink-0" />
+                                                                                </Tooltip>
                                                                             )}
                                                                             {apt.paymentStatus && ['paid', 'pago', 'partially paid', 'parcialmente pago'].includes(apt.paymentStatus.toLowerCase()) && (
                                                                                 <div className={`${style.text} opacity-70`}>
@@ -829,11 +829,11 @@ export const TimelineView = ({
                                                             </div>
                                                             <div className="flex items-center gap-0.5 shrink-0">
                                                                 {hasCollision && (
-                                                                    <span title="Conflito de horário detectado">
-                                                                        <AlertTriangle size={10} className="text-red-500 shrink-0" />
-                                                                    </span>
+                                                                    <Tooltip text="Conflito de horário detectado">
+                                                                        <AlertTriangle size={10} className="text-brand-red shrink-0" />
+                                                                    </Tooltip>
                                                                 )}
-                                                                {isOutsideHours && <AlertTriangle size={10} className="text-orange-500" />}
+                                                                {isOutsideHours && <AlertTriangle size={10} className="text-brand-orange" />}
                                                                 {isCompleted && <LikeIcon size={10} />}
                                                             </div>
                                                         </motion.div>

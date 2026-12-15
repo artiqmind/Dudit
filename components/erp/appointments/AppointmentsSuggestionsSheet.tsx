@@ -682,7 +682,7 @@ export function AppointmentsSuggestionsSheet({
     // --- RENDERIZADOR RESPONSIVO (DESKTOP SHEET VS BOTTOM SHEET) ---
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {mainContent}
             </BottomSheet>
         )

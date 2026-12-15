@@ -550,10 +550,10 @@ const SelectCustomerSheet = ({
     if (isMobile) {
         return (
             <>
-                <BottomSheet isOpen={isOpen} onClose={handleSafeClose}>
+                <BottomSheet isOpen={isOpen} onClose={handleSafeClose} ownScroll>
                     {content}
                 </BottomSheet>
-                <BottomSheet isOpen={isNewCustomerSheetOpen} onClose={() => { if (!isCloseLocked) setIsNewCustomerSheetOpen(false) }}>
+                <BottomSheet isOpen={isNewCustomerSheetOpen} onClose={() => { if (!isCloseLocked) setIsNewCustomerSheetOpen(false) }} ownScroll>
                     {newCustomerSheetContent}
                 </BottomSheet>
             </>

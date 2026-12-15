@@ -620,7 +620,14 @@ Diferença final: ${formatCurrency(details.totals.difference)}`} color={details.
 
                     {isOpen && <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border px-4 py-3 flex gap-3"><Button variant="outline" className="flex-1" onClick={() => setMovModal("withdrawal")}>Sangria</Button><Button variant="outline" className="flex-1" onClick={() => setMovModal("deposit")}>Reforço</Button><Button className="flex-1" onClick={openCloseModal} isLoading={isPreparingClose}>Fechar</Button></div>}
 
-                    <DefaultModal isOpen={closeOpen} onClose={closeCloseModal} title="Fechar caixa">
+                    <DefaultModal isOpen={closeOpen} onClose={closeCloseModal} title="Fechar caixa" footer={
+                        <div className="flex justify-end gap-2 w-full">
+                            <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
+                            <Button id="cash-close-submit" onClick={handleClose} isLoading={isClosing}>
+                                Confirmar fechamento
+                            </Button>
+                        </div>
+                    }>
                         <div className="space-y-4">
                             {isPreparingClose && !closeSummary ? (
                                 <ThreeDotsLoader />
@@ -723,12 +730,6 @@ Diferença final: ${formatCurrency(details.totals.difference)}`} color={details.
                                 maxLength={500}
                                 showCharacterCount
                             />
-                            <div className="flex justify-end gap-2">
-                                <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
-                                <Button id="cash-close-submit" onClick={handleClose} isLoading={isClosing}>
-                                    Confirmar fechamento
-                                </Button>
-                            </div>
                         </div>
                     </DefaultModal>
 
@@ -739,14 +740,15 @@ Diferença final: ${formatCurrency(details.totals.difference)}`} color={details.
                         partnerId={partnerId}
                     />
 
-                    <DefaultModal isOpen={movModal !== null} onClose={closeMovementModal} title={movementModalTitle}>
+                    <DefaultModal isOpen={movModal !== null} onClose={closeMovementModal} title={movementModalTitle} footer={
+                        <div className="flex justify-end gap-2 w-full">
+                            <Button variant="outline" onClick={closeMovementModal}>Cancelar</Button>
+                            <Button onClick={handleMovement} isLoading={isSavingMovement}>Salvar</Button>
+                        </div>
+                    }>
                         <div className="space-y-3">
                             <MoneyInput label="Valor" value={movAmount} onChange={setMovAmount} />
                             <Input label="Descrição" value={movDesc} onChange={(e: any) => setMovDesc(e.target.value)} />
-                            <div className="flex justify-end gap-2">
-                                <Button variant="outline" onClick={closeMovementModal}>Cancelar</Button>
-                                <Button onClick={handleMovement} isLoading={isSavingMovement}>Salvar</Button>
-                            </div>
                         </div>
                     </DefaultModal>
 

@@ -171,6 +171,40 @@ export function RequestQuoteModal({
             onClose={handleClose}
             title={isSuccess ? "Solicitação Enviada!" : "Solicitar Orçamento"}
             maxWidth="lg"
+            footer={
+                isSuccess ? (
+                    <Button onClick={handleClose} className="w-full">
+                        Entendi, fechar
+                    </Button>
+                ) : (
+                    <div className="flex w-full items-center justify-end gap-2.5">
+                        <Button
+                            variant="outline"
+                            onClick={handleClose}
+                            disabled={isSubmitting}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="request-quote-form"
+                            disabled={isSubmitting || !description.trim() || !phone.trim()}
+                            className="min-w-[170px]"
+                        >
+                            {isSubmitting ? (
+                                <span className="flex items-center gap-2">
+                                    <Spinner />
+                                    Enviando...
+                                </span>
+                            ) : (
+                                <span className="flex items-center gap-2">
+                                    Enviar Solicitação
+                                </span>
+                            )}
+                        </Button>
+                    </div>
+                )
+            }
         >
             {isSuccess ? (
                 <div className="flex flex-col items-center justify-center text-center py-6 px-2 space-y-4">
@@ -191,12 +225,9 @@ export function RequestQuoteModal({
                         </span>
                         Assim que o orçamento estiver pronto com os valores, você receberá uma notificação aqui no sistema para visualizar a proposta completa e aprovar.
                     </div>
-                    <Button onClick={handleClose} className="w-full mt-2">
-                        Entendi, fechar
-                    </Button>
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="request-quote-form" onSubmit={handleSubmit} className="space-y-4">
                     {/* Service info banner */}
                     <ListItem
                         icon={FileIcon}
@@ -312,33 +343,6 @@ export function RequestQuoteModal({
                             showCharacterCount
                             placeholder="Horário preferido para contato, restrições, etc."
                         />
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center justify-end gap-2.5 pt-2">
-                        <Button
-                            variant="outline"
-                            onClick={handleClose}
-                            disabled={isSubmitting}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            type="submit"
-                            disabled={isSubmitting || !description.trim() || !phone.trim()}
-                            className="min-w-[170px]"
-                        >
-                            {isSubmitting ? (
-                                <span className="flex items-center gap-2">
-                                    <Spinner />
-                                    Enviando...
-                                </span>
-                            ) : (
-                                <span className="flex items-center gap-2">
-                                    Enviar Solicitação
-                                </span>
-                            )}
-                        </Button>
                     </div>
                 </form>
             )}

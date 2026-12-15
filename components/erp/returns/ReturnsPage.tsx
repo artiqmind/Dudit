@@ -849,6 +849,31 @@ export default function ReturnsPage({
                     setPendingProcessData(null)
                 }}
                 maxWidth="md"
+                footer={
+                    <div className="flex flex-col sm:flex-row gap-3 w-full">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setShowMpPaymentNotFoundModal(false)
+                                setPendingProcessData(null)
+                            }}
+                            className="flex-1 h-[46px]"
+                            disabled={isSaving}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={handleMpPaymentNotFoundConfirm}
+                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpPaymentNotFoundChecked
+                                ? "bg-amber-600 hover:bg-amber-700"
+                                : "bg-amber-600/50 cursor-not-allowed opacity-50"
+                                }`}
+                            disabled={!mpPaymentNotFoundChecked || isSaving}
+                        >
+                            {isSaving ? "Salvando..." : "Continuar mesmo assim"}
+                        </Button>
+                    </div>
+                }
             >
                 <div className="flex flex-col relative">
                     <button
@@ -888,30 +913,6 @@ export default function ReturnsPage({
                         >
                             Estou ciente de que o pagamento não foi localizado no Mercado Pago e o reembolso pode não ser processado automaticamente.
                         </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setShowMpPaymentNotFoundModal(false)
-                                setPendingProcessData(null)
-                            }}
-                            className="flex-1 h-[46px]"
-                            disabled={isSaving}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={handleMpPaymentNotFoundConfirm}
-                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpPaymentNotFoundChecked
-                                ? "bg-amber-600 hover:bg-amber-700"
-                                : "bg-amber-600/50 cursor-not-allowed opacity-50"
-                                }`}
-                            disabled={!mpPaymentNotFoundChecked || isSaving}
-                        >
-                            {isSaving ? "Salvando..." : "Continuar mesmo assim"}
-                        </Button>
                     </div>
                 </div>
             </DefaultModal>

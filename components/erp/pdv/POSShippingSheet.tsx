@@ -819,8 +819,8 @@ export default function POSShippingSheet({
     if (isMobile) {
         return (
             <>
-                <BottomSheet isOpen={isOpen} onClose={onClose}>{content}</BottomSheet>
-                <BottomSheet isOpen={isAddressSheetOpen} onClose={handleCloseAddressSheet}>
+                <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>{content}</BottomSheet>
+                <BottomSheet isOpen={isAddressSheetOpen} onClose={handleCloseAddressSheet} ownScroll>
                     {addressSheetContent}
                 </BottomSheet>
                 <SavingStatusModal isOpen={isSavingAddress} text="Salvando endereço..." />

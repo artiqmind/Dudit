@@ -310,7 +310,7 @@ export default function DeliveryOrderDetailSheet({
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {sheetContent}
             </BottomSheet>
         )

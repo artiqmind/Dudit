@@ -534,7 +534,7 @@ export default function QuickStockMovementSheet({ isOpen, product, variant, onCl
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {content}
             </BottomSheet>
         )

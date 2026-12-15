@@ -884,9 +884,18 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                             setInviteModalTab("dados_gerais")
                         }}
                         title="Convidar membro"
+                        footer={
+                            !inviteUrl ? (
+                                <div className="flex w-full justify-end gap-3">
+                                    <Button type="submit" form="invite-member-form" className="h-12 px-6" isLoading={isCreating}>
+                                        Gerar Link de Convite
+                                    </Button>
+                                </div>
+                            ) : undefined
+                        }
                     >
                         {!inviteUrl ? (
-                            <form onSubmit={handleInvite} className="space-y-0">
+                            <form id="invite-member-form" onSubmit={handleInvite} className="space-y-0">
                                 <Tabs value={inviteModalTab} onValueChange={(v) => setInviteModalTab(v as any)} className="w-full">
                                     <TabsList className="w-full justify-start gap-6 bg-transparent p-0 border-b border-brand-border dark:border-dark-border">
                                         <TabsTrigger value="dados_gerais" className="px-0 pb-3 text-sm">
@@ -983,12 +992,6 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                                 </Tabs>
 
                                 {inviteError && <p className="text-sm text-red-500 font-medium mt-4">{inviteError}</p>}
-
-                                <div className="flex justify-end gap-3 pt-5 mt-5 border-t border-brand-border dark:border-dark-border">
-                                    <Button type="submit" className="h-12 px-6" isLoading={isCreating}>
-                                        Gerar Link de Convite
-                                    </Button>
-                                </div>
                             </form>
                         ) : (
                             <div className="space-y-6 text-center py-4">
@@ -1046,6 +1049,18 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                         isOpen={!!selectedStoreMember}
                         onClose={() => setSelectedStoreMember(null)}
                         title={`Gerenciar Lojas - ${selectedStoreMember?.fullName || selectedStoreMember?.email || "Membro"}`}
+                        footer={
+                            selectedStoreMember && !isLoadingUserStores ? (
+                                <div className="flex w-full justify-end gap-3">
+                                    <Button variant="outline" onClick={() => setSelectedStoreMember(null)}>
+                                        Cancelar
+                                    </Button>
+                                    <Button onClick={handleSaveStoreAccess} isLoading={isSavingStoreAccess}>
+                                        Salvar Acessos
+                                    </Button>
+                                </div>
+                            ) : undefined
+                        }
                     >
                         {isLoadingUserStores ? (
                             <div className="flex justify-center py-12">
@@ -1146,16 +1161,6 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                                         </div>
                                     </TabsContent>
                                 </Tabs>
-
-                                {/* Footer Actions */}
-                                <div className="flex justify-end gap-3 pt-3 border-t border-brand-border dark:border-dark-border">
-                                    <Button variant="outline" onClick={() => setSelectedStoreMember(null)}>
-                                        Cancelar
-                                    </Button>
-                                    <Button onClick={handleSaveStoreAccess} isLoading={isSavingStoreAccess}>
-                                        Salvar Acessos
-                                    </Button>
-                                </div>
                             </div>
                         )}
                     </DefaultModal>

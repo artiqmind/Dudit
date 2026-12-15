@@ -36,6 +36,7 @@ type SummaryProps = {
     onOpenNotes: () => void
     showItemsShortcut?: boolean
     showActionsMenu?: boolean
+    hideActions?: boolean
     isEmpty?: boolean
     emptyState?: ReactNode
     deliveryBreakdown?: Record<string, unknown> | null
@@ -91,6 +92,22 @@ function POSOrderActionsMenu({
     )
 }
 
+export const POSOrderSummaryActions = memo(function POSOrderSummaryActions({
+    onContinue,
+    isFinalizing,
+    canContinue,
+    ...menuProps
+}: Pick<SummaryProps, "onContinue" | "isFinalizing" | "canContinue" | "onSaveDraft" | "onOpenDiscount" | "onAddShipping" | "onRemoveShipping" | "hasDelivery" | "onOpenCreateProduct" | "onOpenNotes" | "showActionsMenu">) {
+    return (
+        <div className="flex items-center gap-3">
+            <Button className="h-12 flex-1" onClick={onContinue} isLoading={isFinalizing} disabled={!canContinue}>
+                Finalizar
+            </Button>
+            <POSOrderActionsMenu {...menuProps} />
+        </div>
+    )
+})
+
 export const POSOrderSummaryContent = memo(function POSOrderSummaryContent({
     itemCount,
     subtotal,
@@ -117,6 +134,7 @@ export const POSOrderSummaryContent = memo(function POSOrderSummaryContent({
     onOpenNotes,
     showItemsShortcut = true,
     showActionsMenu = true,
+    hideActions = false,
     isEmpty = false,
     emptyState,
     deliveryBreakdown,
@@ -235,11 +253,11 @@ export const POSOrderSummaryContent = memo(function POSOrderSummaryContent({
                 </div>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
-                <Button className="h-12 flex-1" onClick={onContinue} isLoading={isFinalizing} disabled={!canContinue}>
-                    Finalizar
-                </Button>
-                <POSOrderActionsMenu
+            {!hideActions && (
+                <POSOrderSummaryActions
+                    onContinue={onContinue}
+                    isFinalizing={isFinalizing}
+                    canContinue={canContinue}
                     onSaveDraft={onSaveDraft}
                     onOpenDiscount={onOpenDiscount}
                     onAddShipping={onAddShipping}
@@ -249,7 +267,7 @@ export const POSOrderSummaryContent = memo(function POSOrderSummaryContent({
                     onOpenNotes={onOpenNotes}
                     showActionsMenu={showActionsMenu}
                 />
-            </div>
+            )}
         </div>
     )
 })

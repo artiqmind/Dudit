@@ -1418,6 +1418,26 @@ export default function AdminReturnDetailView({ detail, onBack, initialMode = "v
               onClose={() => setIsInventoryRestoreModalOpen(false)}
               title="Restaurar estoque dos itens devolvidos"
               maxWidth="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                      <Button variant="outline" onClick={() => setIsInventoryRestoreModalOpen(false)}>
+                        Cancelar
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          const restoreItems = Object.entries(inventoryRestoreQuantities)
+                            .filter(([_, qty]) => qty > 0)
+                            .map(([id, qty]) => ({ id, quantity: qty }));
+                          setReturnToInventoryItems(restoreItems.length > 0 ? restoreItems : null);
+                          setReturnToInventory(restoreItems.length > 0);
+                          setIsInventoryRestoreModalOpen(false);
+                          handleSave();
+                        }}
+                      >
+                        Confirmar e Salvar
+                      </Button>
+                    </div>
+                }
             >
               <div className="space-y-4 pt-2">
                 <p className="text-sm text-brand-inactive-text dark:text-dark-body">
@@ -1436,24 +1456,6 @@ export default function AdminReturnDetailView({ detail, onBack, initialMode = "v
                     />
                   </div>
                 ))}
-                <div className="flex justify-end gap-3 pt-4 border-t border-brand-border dark:border-dark-border">
-                  <Button variant="outline" onClick={() => setIsInventoryRestoreModalOpen(false)}>
-                    Cancelar
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      const restoreItems = Object.entries(inventoryRestoreQuantities)
-                        .filter(([_, qty]) => qty > 0)
-                        .map(([id, qty]) => ({ id, quantity: qty }));
-                      setReturnToInventoryItems(restoreItems.length > 0 ? restoreItems : null);
-                      setReturnToInventory(restoreItems.length > 0);
-                      setIsInventoryRestoreModalOpen(false);
-                      handleSave();
-                    }}
-                  >
-                    Confirmar e Salvar
-                  </Button>
-                </div>
               </div>
             </DefaultModal>
           )}

@@ -58,7 +58,16 @@ export default function ExportColumnSelectionModal({
   const allDisabled = !canExportAllColumns
 
   return (
-    <DefaultModal isOpen={visible} onClose={handleClose} title="Exportar dados" maxWidth="md">
+    <DefaultModal isOpen={visible} onClose={handleClose} title="Exportar dados" maxWidth="md" footer={
+        <div className="flex justify-end gap-3 w-full">
+          <Button variant="outline" size="sm" onClick={handleClose}>
+            Cancelar
+          </Button>
+          <Button size="sm" onClick={handleConfirm} leftIcon={<TableIcon size={16} />}>
+            Exportar
+          </Button>
+        </div>
+    }>
       <div className="flex flex-col gap-5 pb-2">
         {supportDetail && (
           <div className="flex items-center justify-between rounded-xl border border-brand-border dark:border-dark-border bg-gray-50 dark:bg-dark-border/30 p-3 pr-4">
@@ -128,15 +137,6 @@ export default function ExportColumnSelectionModal({
             A exportação com todas as colunas está disponível a partir do plano <strong>Crescer</strong>.
           </p>
         )}
-      </div>
-
-      <div className="flex justify-end gap-3 pt-2 border-t border-brand-border dark:border-dark-border">
-        <Button variant="outline" size="sm" onClick={handleClose}>
-          Cancelar
-        </Button>
-        <Button size="sm" onClick={handleConfirm} leftIcon={<TableIcon size={16} />}>
-          Exportar
-        </Button>
       </div>
     </DefaultModal>
   )

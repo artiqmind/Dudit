@@ -26,15 +26,8 @@ export default function ExportSelectionModal({
       onClose={onClose}
       title="Exportar dados"
       maxWidth="md"
-    >
-      <div className="flex flex-col gap-4 pb-2">
-        <p className="text-brand-inactive-text dark:text-dark-body text-sm">
-          Você selecionou <strong>{selectedCount}</strong> de <strong>{totalCount}</strong>{" "}
-          {totalCount === 1 ? "item" : "itens"}. Deseja exportar apenas os selecionados ou
-          todos os itens da lista atual?
-        </p>
-
-        <div className="flex flex-col gap-3 pt-2">
+      footer={
+        <div className="flex w-full flex-col gap-3">
           <Button
             onClick={onExportSelected}
             className="w-full"
@@ -49,6 +42,14 @@ export default function ExportSelectionModal({
             Exportar todos ({totalCount})
           </Button>
         </div>
+      }
+    >
+      <div className="flex flex-col gap-4 pb-2">
+        <p className="text-brand-inactive-text dark:text-dark-body text-sm">
+          Você selecionou <strong>{selectedCount}</strong> de <strong>{totalCount}</strong>{" "}
+          {totalCount === 1 ? "item" : "itens"}. Deseja exportar apenas os selecionados ou
+          todos os itens da lista atual?
+        </p>
       </div>
     </DefaultModal>
   )

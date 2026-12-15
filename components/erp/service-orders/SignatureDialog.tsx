@@ -148,7 +148,27 @@ export default function SignatureDialog({ partnerId, serviceOrderId, onSaved, on
   }
 
   return (
-    <DefaultModal isOpen onClose={onClose} title="Assinatura do Cliente" maxWidth="md">
+    <DefaultModal
+      isOpen
+      onClose={onClose}
+      title="Assinatura do Cliente"
+      maxWidth="md"
+      footer={
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button variant="ghost" size="sm" onClick={clearCanvas}>
+            Limpar
+          </Button>
+          <div className="flex items-center gap-2 sm:justify-end">
+            <Button variant="outline" size="sm" onClick={onClose} className="flex-1 sm:flex-none">
+              Cancelar
+            </Button>
+            <Button size="sm" onClick={handleSave} isLoading={saving} disabled={!hasContent} className="flex-1 sm:flex-none">
+              Salvar Assinatura
+            </Button>
+          </div>
+        </div>
+      }
+    >
       <div className="space-y-4">
         <p className="text-sm text-brand-inactive-text">
           Solicite que o cliente assine abaixo utilizando o mouse ou touch.
@@ -169,20 +189,6 @@ export default function SignatureDialog({ partnerId, serviceOrderId, onSaved, on
             onTouchMove={draw}
             onTouchEnd={stopDrawing}
           />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" onClick={clearCanvas}>
-            Limpar
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button size="sm" onClick={handleSave} isLoading={saving} disabled={!hasContent}>
-              Salvar Assinatura
-            </Button>
-          </div>
         </div>
       </div>
     </DefaultModal>

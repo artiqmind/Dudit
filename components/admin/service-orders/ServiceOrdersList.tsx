@@ -853,6 +853,14 @@ export default function ServiceOrdersList({
                     onClose={() => setStatusModal(null)}
                     title="Alterar Status da OS"
                     maxWidth="md"
+                    footer={
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button variant="outline" onClick={() => setStatusModal(null)}>Cancelar</Button>
+                            <Button onClick={() => handleStatusTransition(statusModal.orderId, statusModal.currentStatus, statusModal.nextStatus)}>
+                                Confirmar
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="space-y-4 pt-2">
                         <FormDropdown
@@ -864,12 +872,6 @@ export default function ServiceOrdersList({
                             }))}
                             setValue={(val) => setStatusModal(p => p ? { ...p, nextStatus: val } : null)}
                         />
-                        <div className="flex justify-end gap-3 pt-4">
-                            <Button variant="outline" onClick={() => setStatusModal(null)}>Cancelar</Button>
-                            <Button onClick={() => handleStatusTransition(statusModal.orderId, statusModal.currentStatus, statusModal.nextStatus)}>
-                                Confirmar
-                            </Button>
-                        </div>
                     </div>
                 </DefaultModal>
             )}
@@ -881,6 +883,14 @@ export default function ServiceOrdersList({
                     onClose={() => setStatusWarningModal(null)}
                     title="Regressão de Status"
                     maxWidth="md"
+                    footer={
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button variant="outline" onClick={() => setStatusWarningModal(null)}>Cancelar</Button>
+                            <Button onClick={confirmStatusWarning} disabled={!statusWarningModal.reasonValue}>
+                                Confirmar
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="space-y-4 pt-2">
                         <p className="text-sm text-brand-inactive-text">
@@ -899,12 +909,6 @@ export default function ServiceOrdersList({
                                 onChange={(e) => setStatusWarningModal(p => p ? { ...p, customReason: e.target.value } : null)}
                             />
                         )}
-                        <div className="flex justify-end gap-3 pt-4">
-                            <Button variant="outline" onClick={() => setStatusWarningModal(null)}>Cancelar</Button>
-                            <Button onClick={confirmStatusWarning} disabled={!statusWarningModal.reasonValue}>
-                                Confirmar
-                            </Button>
-                        </div>
                     </div>
                 </DefaultModal>
             )}

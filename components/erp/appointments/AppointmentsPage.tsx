@@ -40,7 +40,6 @@ import { MoreAppointmentsSheet, AddUnavailableSheet } from './sheets/ActionsShee
 import { MobileView, DayView, TimelineView, MonthView } from './views/CalendarViews';
 import {
     createAppointmentsAction,
-    getAppointmentsByDateRangeAction,
     updateAppointmentAction,
     deleteAppointmentAction,
     deleteUnavailableSeriesAction,
@@ -85,6 +84,32 @@ function computeVisibleDateRange(date: Date, view: ViewType): { startDate: strin
     return { startDate: formatDateStr(gridStart), endDate: formatDateStr(gridEnd) };
 }
 
+/**
+ * Compute the full month-grid fetch window covering the visible date range.
+ * Fetching by month window (instead of 1 day at a time) means clicking through
+ * every day/week/month within the same month is served instantly from memory.
+ */
+function computeFetchWindow(date: Date, view: ViewType): { startDate: string; endDate: string } {
+    const visible = computeVisibleDateRange(date, view);
+    const monthWindow = computeVisibleDateRange(date, 'month');
+    return {
+        startDate: visible.startDate < monthWindow.startDate ? visible.startDate : monthWindow.startDate,
+        endDate: visible.endDate > monthWindow.endDate ? visible.endDate : monthWindow.endDate,
+    };
+}
+
+/**
+ * Filter a superset of appointments to those overlapping [startDate, endDate].
+ * Mirrors the DB overlap query: start_date <= endDate AND coalesce(end_date, start_date) >= startDate.
+ */
+function filterAppointmentsForRange(items: Appointment[], startDate: string, endDate: string): Appointment[] {
+    return items.filter((a) => {
+        const aptStart = a.date;
+        const aptEnd = a.endDate || a.date;
+        return aptStart <= endDate && aptEnd >= startDate;
+    });
+}
+
 const AppointmentsPage = ({
     partnerId: initialPartnerId,
     storeId: initialStoreId,
@@ -93,6 +118,7 @@ const AppointmentsPage = ({
     initialServices = [],
     initialUnavailableTypes = [],
     initialAppointments = [],
+    initialRange = null,
     openingHours = null,
 }: {
     partnerId: string;
@@ -102,6 +128,7 @@ const AppointmentsPage = ({
     initialServices?: Array<{ id: string; name: string; price: number; promotional_price?: number | null; category_id?: string | null; duration: string; bufferMinutes: number; category: string; billingUnit: string; resources?: any[] }>;
     initialUnavailableTypes?: any[];
     initialAppointments?: any[];
+    initialRange?: { startDate: string; endDate: string; truncated?: boolean } | null;
     openingHours?: any;
 }) => {
     const router = useRouter();
@@ -165,11 +192,13 @@ const AppointmentsPage = ({
 
     const [appointments, setAppointments] = useState<Appointment[]>(() => {
         if (initialAppointments && initialAppointments.length > 0) {
-            return initialAppointments.map(mapDbAppointment);
+            const mapped = initialAppointments.map(mapDbAppointment);
+            const todayStr = formatDateStr(new Date());
+            return filterAppointmentsForRange(mapped, todayStr, todayStr);
         }
         return [];
     });
-    const [isLoadingAppointments, setIsLoadingAppointments] = useState(() => !(initialAppointments && initialAppointments.length > 0));
+    const [isLoadingAppointments, setIsLoadingAppointments] = useState(false);
     const [realStaffMembers, setRealStaffMembers] = useState<StaffMember[]>(() =>
         initialTeam.map(m => ({ id: m.id, name: m.name, role: m.role }))
     );
@@ -252,26 +281,54 @@ const AppointmentsPage = ({
         return realUnavailableTypes;
     }, [realUnavailableTypes]);
 
-    // -- Appointment cache: keyed by "startDate|endDate" --
-    // Serves fresh cache (< 30s) without hitting the network; revalidates in background when stale.
-    const APPOINTMENT_CACHE_FRESH_MS = 30_000;
-    const appointmentCacheRef = useRef<Map<string, { data: Appointment[]; ts: number }>>((() => {
-        const cache = new Map<string, { data: Appointment[]; ts: number }>();
+    // -- Range-covering appointment cache --
+    // Stores full month-grid windows so any day/week/month inside a cached window
+    // renders in 0ms without hitting the network. Uses cancelable GET /api/erp/appointments
+    // instead of serialized Server Actions so rapid day clicks never queue up or drop updates.
+    const APPOINTMENT_CACHE_FRESH_MS = 60_000;
+    const appointmentCacheRef = useRef<Map<string, { startDate: string; endDate: string; data: Appointment[]; ts: number; truncated?: boolean }>>((() => {
+        const cache = new Map<string, { startDate: string; endDate: string; data: Appointment[]; ts: number; truncated?: boolean }>();
         if (Array.isArray(initialAppointments)) {
-            const todayStr = formatDateStr(new Date());
-            cache.set(`${todayStr}|${todayStr}`, {
-                data: initialAppointments.map(mapDbAppointment),
-                ts: Date.now()
+            const mapped = initialAppointments.map(mapDbAppointment);
+            const startDate = initialRange?.startDate || formatDateStr(new Date());
+            const endDate = initialRange?.endDate || formatDateStr(new Date());
+            cache.set(`${startDate}|${endDate}`, {
+                startDate,
+                endDate,
+                data: mapped,
+                ts: Date.now(),
+                truncated: Boolean(initialRange?.truncated),
             });
         }
         return cache;
     })());
-    const inFlightRef = useRef<Map<string, Promise<Appointment[] | null>>>(new Map());
+    const inFlightRef = useRef<Map<string, { promise: Promise<Appointment[] | null>; controller: AbortController }>>(new Map());
+    const activeWindowKeyRef = useRef<string | null>(null);
     const fetchAbortRef = useRef<number>(0);
 
-    // Stable cache key for the current view
+    // Find a cached window that completely covers [startDate, endDate]
+    const findCoveringCache = useCallback((startDate: string, endDate: string) => {
+        const exact = appointmentCacheRef.current.get(`${startDate}|${endDate}`);
+        if (exact) return exact;
+        let best: { startDate: string; endDate: string; data: Appointment[]; ts: number; truncated?: boolean } | null = null;
+        for (const entry of appointmentCacheRef.current.values()) {
+            if (entry.truncated) continue;
+            if (entry.startDate <= startDate && entry.endDate >= endDate) {
+                if (!best || entry.ts > best.ts) {
+                    best = entry;
+                }
+            }
+        }
+        return best;
+    }, []);
+
+    // Stable visible range & fetch window for the current view
     const currentRange = useMemo(
         () => computeVisibleDateRange(currentDate, calendarView),
+        [currentDate, calendarView]
+    );
+    const currentFetchWindow = useMemo(
+        () => computeFetchWindow(currentDate, calendarView),
         [currentDate, calendarView]
     );
     const cacheKey = useMemo(
@@ -279,7 +336,7 @@ const AppointmentsPage = ({
         [currentRange]
     );
 
-    // -- Core network fetch (deduped by key via shared promise) --
+    // -- Core network fetch via cancelable GET route (deduped by window key) --
     const fetchRange = useCallback(async (
         startDate: string,
         endDate: string,
@@ -287,124 +344,152 @@ const AppointmentsPage = ({
         const key = `${startDate}|${endDate}`;
 
         const existing = inFlightRef.current.get(key);
-        if (existing) return existing;
+        if (existing && !existing.controller.signal.aborted) {
+            return existing.promise;
+        }
 
+        const controller = new AbortController();
         const fetchPromise = (async () => {
             try {
-                const res = await getAppointmentsByDateRangeAction(startDate, endDate, undefined, storeId);
-                if (res.success) {
+                const params = new URLSearchParams({ startDate, endDate });
+                if (storeId) params.set('storeId', storeId);
+
+                const response = await fetch(`/api/erp/appointments?${params.toString()}`, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) return null;
+                const res = await response.json();
+                if (res?.success) {
                     const mapped = (res.items || []).map(mapDbAppointment);
-                    appointmentCacheRef.current.set(key, { data: mapped, ts: Date.now() });
+                    appointmentCacheRef.current.set(key, {
+                        startDate,
+                        endDate,
+                        data: mapped,
+                        ts: Date.now(),
+                        truncated: Boolean(res.truncated),
+                    });
                     return mapped;
                 }
                 return null;
-            } catch (err) {
+            } catch (err: any) {
+                if (err?.name === 'AbortError') return null;
                 console.error('[AppointmentsPage] Fetch failed:', err);
                 return null;
             } finally {
-                inFlightRef.current.delete(key);
+                const current = inFlightRef.current.get(key);
+                if (current?.controller === controller) {
+                    inFlightRef.current.delete(key);
+                }
             }
         })();
 
-        inFlightRef.current.set(key, fetchPromise);
+        inFlightRef.current.set(key, { promise: fetchPromise, controller });
         return fetchPromise;
     }, [mapDbAppointment, storeId]);
 
-    // -- Compute adjacent ranges for prefetching --
-    const getAdjacentRanges = useCallback((date: Date, view: ViewType) => {
-        const prevDate = new Date(date);
-        const nextDate = new Date(date);
-
-        if (view === 'month') {
-            prevDate.setMonth(prevDate.getMonth() - 1);
-            nextDate.setMonth(nextDate.getMonth() + 1);
-        } else if (view === 'week') {
-            prevDate.setDate(prevDate.getDate() - 7);
-            nextDate.setDate(nextDate.getDate() + 7);
-        } else {
-            prevDate.setDate(prevDate.getDate() - 1);
-            nextDate.setDate(nextDate.getDate() + 1);
-        }
-
+    // -- Compute adjacent month windows for idle prefetching --
+    const getAdjacentMonthWindows = useCallback((date: Date) => {
+        const prevDate = new Date(date.getFullYear(), date.getMonth() - 1, 15);
+        const nextDate = new Date(date.getFullYear(), date.getMonth() + 1, 15);
         return {
-            prev: computeVisibleDateRange(prevDate, view),
-            next: computeVisibleDateRange(nextDate, view),
+            prev: computeVisibleDateRange(prevDate, 'month'),
+            next: computeVisibleDateRange(nextDate, 'month'),
         };
     }, []);
 
-    // -- Main fetch effect: Stale-While-Revalidate --
+    // -- Main fetch effect: Instant Window Slicing + Stale-While-Revalidate + Cancelable Fetch --
     useEffect(() => {
         const fetchId = ++fetchAbortRef.current;
 
-        // 1. Serve cache instantly if available
-        const stale = appointmentCacheRef.current.get(cacheKey);
-        const isFresh = Boolean(stale && Date.now() - stale.ts < APPOINTMENT_CACHE_FRESH_MS);
-        if (stale) {
-            setAppointments(stale.data);
-            setIsLoadingAppointments(false);
-        } else {
-            // Cold fetch - show loading skeleton
-            setIsLoadingAppointments(true);
-        }
-
-        // Skip redundant network revalidation when cache is still fresh (e.g. SSR hydration
-        // or clicking back to a day viewed seconds ago).
-        if (isFresh) {
-            return;
-        }
-
-        // 2. Revalidate: fetch fresh data when cache is missing or stale
-        const revalidate = async () => {
-            const freshData = await fetchRange(
-                currentRange.startDate,
-                currentRange.endDate,
-            );
-
-            // Only apply if this is still the latest request (race guard)
-            if (fetchAbortRef.current !== fetchId) return;
-
-            if (freshData) {
-                setAppointments(freshData);
-            }
-            setIsLoadingAppointments(false);
-
-            // 3. Prefetch next range during browser idle time only if not already fresh in cache
-            if (typeof window !== 'undefined') {
-                const prefetchFn = () => {
-                    if (fetchAbortRef.current !== fetchId) return;
-                    const { next } = getAdjacentRanges(currentDate, calendarView);
-                    const nextKey = `${next.startDate}|${next.endDate}`;
-                    const nextCached = appointmentCacheRef.current.get(nextKey);
-                    if (nextCached && Date.now() - nextCached.ts < APPOINTMENT_CACHE_FRESH_MS) return;
-                    fetchRange(next.startDate, next.endDate);
-                };
-                if ('requestIdleCallback' in window) {
-                    (window as any).requestIdleCallback(prefetchFn, { timeout: 2000 });
-                } else {
-                    setTimeout(prefetchFn, 1000);
+        const scheduleAdjacentPrefetch = () => {
+            if (typeof window === 'undefined') return;
+            const prefetchFn = () => {
+                if (fetchAbortRef.current !== fetchId) return;
+                const { prev, next } = getAdjacentMonthWindows(currentDate);
+                for (const win of [next, prev]) {
+                    const cached = findCoveringCache(win.startDate, win.endDate);
+                    if (cached && Date.now() - cached.ts < APPOINTMENT_CACHE_FRESH_MS) continue;
+                    void fetchRange(win.startDate, win.endDate);
                 }
+            };
+            if ('requestIdleCallback' in window) {
+                (window as any).requestIdleCallback(prefetchFn, { timeout: 2000 });
+            } else {
+                setTimeout(prefetchFn, 800);
             }
         };
 
-        revalidate();
-    }, [cacheKey, currentRange, currentDate, calendarView, fetchRange, getAdjacentRanges]);
+        // 1. Serve immediately if any cached window covers the visible range
+        const covering = findCoveringCache(currentRange.startDate, currentRange.endDate);
+        const isFresh = Boolean(covering && Date.now() - covering.ts < APPOINTMENT_CACHE_FRESH_MS);
 
-    // -- Refresh data when page becomes visible (e.g. returning from checkout on orders page) --
+        if (covering) {
+            setAppointments(filterAppointmentsForRange(covering.data, currentRange.startDate, currentRange.endDate));
+            setIsLoadingAppointments(false);
+            if (isFresh) {
+                scheduleAdjacentPrefetch();
+                return;
+            }
+        } else {
+            // Cold month navigation: show subtle loading indicator without flashing stale days
+            setIsLoadingAppointments(true);
+        }
+
+        // Abort previous in-flight navigation ONLY if switching to a different month window
+        // (clicking between days within the same loading month reuses the in-flight promise!).
+        const targetWindowKey = `${currentFetchWindow.startDate}|${currentFetchWindow.endDate}`;
+        if (activeWindowKeyRef.current && activeWindowKeyRef.current !== targetWindowKey) {
+            const prevInFlight = inFlightRef.current.get(activeWindowKeyRef.current);
+            if (prevInFlight) {
+                prevInFlight.controller.abort();
+                inFlightRef.current.delete(activeWindowKeyRef.current);
+            }
+        }
+        activeWindowKeyRef.current = targetWindowKey;
+
+        // 2. Fetch the full month window covering currentRange
+        const revalidate = async () => {
+            const freshWindowData = await fetchRange(
+                currentFetchWindow.startDate,
+                currentFetchWindow.endDate,
+            );
+
+            // Only apply if this is still the latest navigation
+            if (fetchAbortRef.current !== fetchId) return;
+
+            if (freshWindowData) {
+                setAppointments(filterAppointmentsForRange(freshWindowData, currentRange.startDate, currentRange.endDate));
+            }
+            setIsLoadingAppointments(false);
+            scheduleAdjacentPrefetch();
+        };
+
+        void revalidate();
+    }, [cacheKey, currentRange, currentFetchWindow, currentDate, fetchRange, findCoveringCache, getAdjacentMonthWindows]);
+
+    // -- Silently refresh active window when returning to the tab (no cache nuke / no blank flash) --
     useEffect(() => {
+        let hiddenAt = 0;
         const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') {
-                appointmentCacheRef.current.clear();
-                inFlightRef.current.clear();
-                setIsLoadingAppointments(true);
-                fetchRange(currentRange.startDate, currentRange.endDate).then(freshData => {
-                    if (freshData) setAppointments(freshData);
-                    setIsLoadingAppointments(false);
+            if (document.visibilityState === 'hidden') {
+                hiddenAt = Date.now();
+                return;
+            }
+            if (document.visibilityState === 'visible' && (hiddenAt === 0 || Date.now() - hiddenAt > 10_000)) {
+                const fetchId = fetchAbortRef.current;
+                void fetchRange(currentFetchWindow.startDate, currentFetchWindow.endDate).then(freshWindowData => {
+                    if (fetchAbortRef.current !== fetchId || !freshWindowData) return;
+                    setAppointments(filterAppointmentsForRange(freshWindowData, currentRange.startDate, currentRange.endDate));
                 });
             }
         };
         document.addEventListener('visibilitychange', handleVisibilityChange)
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }, [currentRange, fetchRange])
+    }, [currentRange, currentFetchWindow, fetchRange])
 
     // --- ACTIONS ---
 
@@ -1003,11 +1088,20 @@ const AppointmentsPage = ({
                                     </div>
 
                                     {/* Desktop view switcher (Calendar / List) */}
-                                    <div className="hidden md:flex flex-1 flex-col overflow-y-auto no-scrollbar">
+                                    <div className="hidden md:flex flex-1 flex-col overflow-y-auto no-scrollbar relative">
+                                        {isLoadingAppointments && (
+                                            <div className="absolute top-0 left-0 right-0 z-30 h-0.5 bg-brand-green/20 overflow-hidden pointer-events-none">
+                                                <div className="h-full w-1/3 bg-brand-green animate-pulse rounded-full" />
+                                            </div>
+                                        )}
                                         <div className="flex flex-col h-full">
                                             {viewMode === 'list' ? (
                                                 <>
-                                                    {visibleAppointments.length === 0 ? (
+                                                    {isLoadingAppointments && visibleAppointments.length === 0 ? (
+                                                        <div className="flex flex-col items-center justify-center py-20 text-center h-full text-sm text-brand-inactive-text">
+                                                            Carregando agendamentos...
+                                                        </div>
+                                                    ) : visibleAppointments.length === 0 ? (
                                                         <div className="flex flex-col items-center justify-center py-20 text-center h-full">
                                                             <IconPlaceholder
                                                                 placeholderType="image"

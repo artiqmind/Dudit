@@ -5,6 +5,7 @@ import Portal from "@/components/Portal";
 import { motion, AnimatePresence, useMotionValue } from "framer-motion";
 import { useModalLayer, useBodyScrollLock } from "@/lib/modal-stack";
 import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss";
+import { cn } from "@/lib/utils";
 
 interface BottomSheetProps {
     children: React.ReactNode;
@@ -15,6 +16,19 @@ interface BottomSheetProps {
     closeGuard?: () => boolean;
     /** Time in ms to wait after opening before allowing swipe-to-dismiss/backdrop-close. Default 500ms. */
     settleMs?: number;
+    /**
+     * Rodapé fixo: fica fora da área de scroll, colado no bottom da sheet,
+     * com borda superior e padding. Não rola junto com o conteúdo.
+     */
+    footer?: React.ReactNode;
+    /**
+     * Use quando o próprio conteúdo já gerencia seu scroll e seu rodapé
+     * (padrão `flex h-full flex-col` + `flex-1 overflow-y-auto` + `<footer>`).
+     * A sheet passa a ocupar altura fixa, garantindo que esse rodapé fique
+     * sempre visível no bottom.
+     */
+    ownScroll?: boolean;
+    className?: string;
 }
 
 const BottomSheet: React.FC<BottomSheetProps> = ({
@@ -23,7 +37,10 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
     onClose,
     title,
     closeGuard,
-    settleMs = 500
+    settleMs = 500,
+    footer,
+    ownScroll = false,
+    className,
 }) => {
 
     const sheetRef = useRef<HTMLDivElement>(null);
@@ -93,7 +110,11 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
                                 damping: 30
                             }}
                             {...swipe.layerProps}
-                            className="relative w-full bg-white dark:bg-dark-background rounded-t-3xl shadow-2xl flex flex-col max-h-[90vh] pointer-events-auto"
+                            className={cn(
+                                "relative w-full bg-white dark:bg-dark-background rounded-t-3xl shadow-2xl flex flex-col pointer-events-auto",
+                                ownScroll ? "h-[85dvh] max-h-[90dvh]" : "max-h-[90dvh]",
+                                className
+                            )}
                         >
 
                             {/* Handle - só aqui inicia o arrasto, o conteúdo rola normal */}
@@ -112,17 +133,30 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
 
                             </div>
 
-                            {/* Conteúdo scrollável - overflow-y-auto cuida do resto */}
+                            {/* Conteúdo scrollável - overflow-y-auto cuida do resto.
+                                Com `ownScroll`, o próprio conteúdo controla o scroll. */}
                             <div
                                 ref={contentRef}
                                 // onPointerDown para o evento aqui não subir até a sheet
                                 onPointerDown={(e) => e.stopPropagation()}
                                 onClick={(e) => e.stopPropagation()}
-                                className="flex-1 overflow-y-auto px-4 pb-6 custom-scrollbar"
+                                className={cn(
+                                    "custom-scrollbar",
+                                    ownScroll
+                                        ? "flex-1 min-h-0 overflow-hidden"
+                                        : "flex-1 overflow-y-auto px-4 pb-6"
+                                )}
                                 style={{ overscrollBehavior: "contain" }}
                             >
                                 {children}
                             </div>
+
+                            {/* Rodapé fixo - nunca rola com o conteúdo */}
+                            {footer && (
+                                <div className="shrink-0 border-t border-brand-border bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-dark-border dark:bg-dark-surface">
+                                    {footer}
+                                </div>
+                            )}
 
                         </motion.div>
 

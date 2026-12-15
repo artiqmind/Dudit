@@ -599,7 +599,7 @@ export default function DeliveryDriverPickerSheet({
             {/* FOOTER */}
             {
                 !activeRequest || activeRequest.status === "cancelled" ? (
-                    <footer className="border-t border-brand-border p-6 dark:border-dark-border bg-white dark:bg-dark-surface">
+                    <footer className="shrink-0 border-t border-brand-border p-6 dark:border-dark-border bg-white dark:bg-dark-surface">
                         <Button
                             variant="default"
                             className="w-full h-11"
@@ -619,7 +619,7 @@ export default function DeliveryDriverPickerSheet({
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {content}
             </BottomSheet>
         )

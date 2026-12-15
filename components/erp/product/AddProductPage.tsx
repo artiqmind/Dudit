@@ -1539,6 +1539,16 @@ const AddProductPage: FC<AddProductPageProps> = ({
                     onClose={() => setMetadataModal(prev => ({ ...prev, isOpen: false }))}
                     title={`Adicionar ${metadataModal.type === "subcategory" ? "Subcategoria" : metadataModal.type === "category" ? "Categoria" : metadataModal.type === "brand" ? "Marca" : "Localização"}`}
                     maxWidth="md"
+                    footer={
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button variant="outline" onClick={() => setMetadataModal(prev => ({ ...prev, isOpen: false }))}>
+                                Cancelar
+                            </Button>
+                            <Button onClick={handleSaveMetadata} disabled={metadataModal.isSaving || !metadataModal.name.trim()}>
+                                {metadataModal.isSaving ? "Salvando..." : "Salvar"}
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="space-y-6 pt-4 pb-2">
                         {metadataModal.type === "subcategory" && (
@@ -1563,15 +1573,6 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                 autoFocus
                                 maxLength={150}
                             />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t border-brand-border dark:border-dark-border">
-                            <Button variant="outline" onClick={() => setMetadataModal(prev => ({ ...prev, isOpen: false }))}>
-                                Cancelar
-                            </Button>
-                            <Button onClick={handleSaveMetadata} disabled={metadataModal.isSaving || !metadataModal.name.trim()}>
-                                {metadataModal.isSaving ? "Salvando..." : "Salvar"}
-                            </Button>
                         </div>
                     </div>
                 </DefaultModal>

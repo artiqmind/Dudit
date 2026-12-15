@@ -183,6 +183,27 @@ export function RegisterInstallmentPaymentModal({
             }}
             title="Registrar pagamento da parcela"
             maxWidth="3xl"
+            footer={
+                <div className="flex justify-end gap-2 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={() => {
+                            if (isSubmitting) return
+                            onClose()
+                        }}
+                        disabled={isSubmitting}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={() => void handleSubmit()}
+                        disabled={isSubmitting || !financeAccountId || paidNumber <= 0}
+                        isLoading={isSubmitting}
+                    >
+                        Confirmar recebimento
+                    </Button>
+                </div>
+            }
         >
             <div className="flex flex-col md:flex-row gap-6">
                 {/* Coluna Esquerda: Resumo do Lançamento */}
@@ -333,26 +354,6 @@ export function RegisterInstallmentPaymentModal({
                                 min={0}
                             />
                         </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-4 border-t border-brand-border dark:border-dark-border">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                if (isSubmitting) return
-                                onClose()
-                            }}
-                            disabled={isSubmitting}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={() => void handleSubmit()}
-                            disabled={isSubmitting || !financeAccountId || paidNumber <= 0}
-                            isLoading={isSubmitting}
-                        >
-                            Confirmar recebimento
-                        </Button>
                     </div>
                 </div>
             </div>

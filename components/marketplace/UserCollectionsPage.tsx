@@ -181,6 +181,25 @@ export function UserCollectionsPage({
                 }}
                 title="Criar Nova Coleção"
                 maxWidth="md"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setIsCreateModalOpen(false)
+                                setError(null)
+                                setName("")
+                                setDescription("")
+                            }}
+                            disabled={isPending}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button onClick={handleCreate} isLoading={isPending}>
+                            Criar
+                        </Button>
+                    </div>
+                }
             >
                 <div className="flex flex-col gap-4 p-4">
                     <Input
@@ -203,23 +222,6 @@ export function UserCollectionsPage({
                         maxLength={500}
                     />
                     {error && <p className="text-sm text-red-500 font-medium">{error}</p>}
-                    <div className="flex justify-end gap-2 mt-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setIsCreateModalOpen(false)
-                                setError(null)
-                                setName("")
-                                setDescription("")
-                            }}
-                            disabled={isPending}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button onClick={handleCreate} isLoading={isPending}>
-                            Criar
-                        </Button>
-                    </div>
                 </div>
             </DefaultModal>
         </div>

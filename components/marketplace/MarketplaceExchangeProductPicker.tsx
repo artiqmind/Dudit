@@ -522,8 +522,9 @@ export function MarketplaceExchangeProductPicker({
                     isOpen={isOpen}
                     onClose={() => setIsOpen(false)}
                     title="Produtos para troca"
+                    ownScroll
                 >
-                    <div className="h-[75vh] flex flex-col">
+                    <div className="h-full flex flex-col">
                         {sheetBody}
                     </div>
                 </BottomSheet>

@@ -613,6 +613,21 @@ function ModeCard({
                     title="Escolha como deseja evoluir"
                     description="Selecione o modo ideal para o seu negócio para ver o que muda antes de confirmar."
                     maxWidth="md"
+                    footer={
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button variant="outline" onClick={() => setSelectorOpen(false)}>
+                                Cancelar
+                            </Button>
+                            <Button
+                                onClick={() => {
+                                    setSelectorOpen(false);
+                                    setKnowMoreMode(selectedMode);
+                                }}
+                            >
+                                Continuar
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="space-y-4">
                         <ListItem
@@ -646,20 +661,6 @@ function ModeCard({
                             }
                             className="px-4 py-3"
                         />
-
-                        <div className="flex justify-end gap-3 pt-3 border-t border-brand-border dark:border-dark-border">
-                            <Button variant="outline" onClick={() => setSelectorOpen(false)}>
-                                Cancelar
-                            </Button>
-                            <Button
-                                onClick={() => {
-                                    setSelectorOpen(false);
-                                    setKnowMoreMode(selectedMode);
-                                }}
-                            >
-                                Continuar
-                            </Button>
-                        </div>
                     </div>
                 </DefaultModal>
 

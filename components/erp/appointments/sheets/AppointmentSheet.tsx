@@ -3520,6 +3520,27 @@ export const AppointmentSheet = ({
 
     const isNestedSheetOpen = isNewClientOpen || isNewServiceSheetOpen || isEditServiceOpen || isClientOverlayOpen || isHistoryOverlayOpen || isNotesOverlayOpen || isRecurrenceOverlayOpen || isAddItemSheetOpen;
 
+    const handleConfirmCancel = async () => {
+        setIsCancelConfirmOpen(false);
+        if (appointment?.id && onDelete) {
+            invalidateAppointmentDetailsCache(appointment.id);
+            appointmentHistoryCache.delete(appointment.id);
+            const success = await onDelete(appointment.id, notifyClientOnCancel, cancelNote);
+            if (success) {
+                toast.success("Cancelado", "Agendamento cancelado com sucesso.");
+            } else {
+                toast.error("Erro", "Não foi possível cancelar o agendamento.");
+            }
+        }
+    };
+
+    const cancelActions = (
+        <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setIsCancelConfirmOpen(false)}>Voltar</Button>
+            <Button variant="destructive" onClick={handleConfirmCancel}>Cancelar agendamento</Button>
+        </div>
+    );
+
     return (
         <>
             <AlertModal
@@ -3533,7 +3554,7 @@ export const AppointmentSheet = ({
                 variant="warning"
             />
             {isMobile ? (
-                <BottomSheet isOpen={isCancelConfirmOpen} onClose={() => setIsCancelConfirmOpen(false)}>
+                <BottomSheet isOpen={isCancelConfirmOpen} onClose={() => setIsCancelConfirmOpen(false)} footer={cancelActions}>
                     <div className="p-6 space-y-5">
                         <div className="text-center">
                             <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading">Cancelar agendamento</h3>
@@ -3559,26 +3580,10 @@ export const AppointmentSheet = ({
                                 onChange={(checked) => setNotifyClientOnCancel(!!checked)}
                             />
                         </div>
-                        <div className="flex justify-end gap-2">
-                            <Button variant="outline" onClick={() => setIsCancelConfirmOpen(false)}>Voltar</Button>
-                            <Button variant="destructive" onClick={async () => {
-                                setIsCancelConfirmOpen(false);
-                                if (appointment?.id && onDelete) {
-                                    invalidateAppointmentDetailsCache(appointment.id);
-                                    appointmentHistoryCache.delete(appointment.id);
-                                    const success = await onDelete(appointment.id, notifyClientOnCancel, cancelNote);
-                                    if (success) {
-                                        toast.success("Cancelado", "Agendamento cancelado com sucesso.");
-                                    } else {
-                                        toast.error("Erro", "Não foi possível cancelar o agendamento.");
-                                    }
-                                }
-                            }}>Cancelar agendamento</Button>
-                        </div>
                     </div>
                 </BottomSheet>
             ) : (
-                <DefaultModal isOpen={isCancelConfirmOpen} onClose={() => setIsCancelConfirmOpen(false)} title="Cancelar agendamento">
+                <DefaultModal isOpen={isCancelConfirmOpen} onClose={() => setIsCancelConfirmOpen(false)} title="Cancelar agendamento" footer={cancelActions}>
                     <div className="text-center sm:text-left">
                         <p className="text-sm text-brand-inactive-text dark:text-dark-body mb-2">
                             Tem certeza que deseja cancelar este agendamento? Ele será excluído permanentemente.
@@ -3602,22 +3607,6 @@ export const AppointmentSheet = ({
                             onChange={(checked) => setNotifyClientOnCancel(!!checked)}
                         />
                     </div>
-                    <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setIsCancelConfirmOpen(false)}>Voltar</Button>
-                        <Button variant="destructive" onClick={async () => {
-                            setIsCancelConfirmOpen(false);
-                            if (appointment?.id && onDelete) {
-                                invalidateAppointmentDetailsCache(appointment.id);
-                                appointmentHistoryCache.delete(appointment.id);
-                                const success = await onDelete(appointment.id, notifyClientOnCancel, cancelNote);
-                                if (success) {
-                                    toast.success("Cancelado", "Agendamento cancelado com sucesso.");
-                                } else {
-                                    toast.error("Erro", "Não foi possível cancelar o agendamento.");
-                                }
-                            }
-                        }}>Cancelar agendamento</Button>
-                    </div>
                 </DefaultModal>
             )}
 
@@ -3640,6 +3629,23 @@ export const AppointmentSheet = ({
                     setPendingNextStep(null)
                 }}
                 title="Atenção: Estoque baixo"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button variant="outline" onClick={() => setIsStockCheckOpen(false)}>Cancelar</Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                setIsStockCheckOpen(false)
+                                if (pendingNextStep) {
+                                    pendingNextStep.fn()
+                                    setPendingNextStep(null)
+                                }
+                            }}
+                        >
+                            Prosseguir mesmo assim
+                        </Button>
+                    </div>
+                }
             >
                 <div className="space-y-4">
                     <p className="text-sm text-brand-inactive-text dark:text-dark-body">
@@ -3683,21 +3689,6 @@ export const AppointmentSheet = ({
                     <p className="text-xs text-brand-inactive-text dark:text-dark-body text-center">
                         Deseja prosseguir mesmo assim?
                     </p>
-                    <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setIsStockCheckOpen(false)}>Cancelar</Button>
-                        <Button
-                            variant="destructive"
-                            onClick={() => {
-                                setIsStockCheckOpen(false)
-                                if (pendingNextStep) {
-                                    pendingNextStep.fn()
-                                    setPendingNextStep(null)
-                                }
-                            }}
-                        >
-                            Prosseguir mesmo assim
-                        </Button>
-                    </div>
                 </div>
             </DefaultModal>
 
@@ -3706,6 +3697,18 @@ export const AppointmentSheet = ({
                 isOpen={isStatusReasonModalOpen}
                 onClose={cancelStatusChangeReason}
                 title="Motivo da alteração de status"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button variant="outline" onClick={cancelStatusChangeReason}>Cancelar</Button>
+                        <Button
+                            variant="default"
+                            onClick={confirmStatusChangeWithReason}
+                            disabled={!statusChangeReason.trim()}
+                        >
+                            Confirmar alteração
+                        </Button>
+                    </div>
+                }
             >
                 <div className="space-y-4">
                     <p className="text-sm text-brand-inactive-text dark:text-dark-body">
@@ -3720,21 +3723,11 @@ export const AppointmentSheet = ({
                         maxLength={500}
                         showCharacterCount
                     />
-                    <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={cancelStatusChangeReason}>Cancelar</Button>
-                        <Button
-                            variant="default"
-                            onClick={confirmStatusChangeWithReason}
-                            disabled={!statusChangeReason.trim()}
-                        >
-                            Confirmar alteração
-                        </Button>
-                    </div>
                 </div>
             </DefaultModal>
 
             {isMobile ? (
-                <BottomSheet isOpen={true} onClose={handleCloseAttempt}>
+                <BottomSheet isOpen={true} onClose={handleCloseAttempt} ownScroll>
                     {SheetContent}
                 </BottomSheet>
             ) : (
@@ -3770,7 +3763,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isNewServiceSheetOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => { if (!isCreatingService) setIsNewServiceSheetOpen(false); }}>
+                        <BottomSheet isOpen={true} onClose={() => { if (!isCreatingService) setIsNewServiceSheetOpen(false); }} ownScroll>
                             {newServiceSheetContent}
                         </BottomSheet>
                     ) : (
@@ -3802,7 +3795,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isEditServiceOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => setIsEditServiceOpen(false)}>
+                        <BottomSheet isOpen={true} onClose={() => setIsEditServiceOpen(false)} ownScroll>
                             {editServiceSheetContent}
                         </BottomSheet>
                     ) : (
@@ -3834,7 +3827,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isNewClientOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => { if (!isCreatingCustomer) setIsNewClientOpen(false); }}>
+                        <BottomSheet isOpen={true} onClose={() => { if (!isCreatingCustomer) setIsNewClientOpen(false); }} ownScroll>
                             {newClientSheetContent}
                         </BottomSheet>
                     ) : (
@@ -3866,7 +3859,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isClientOverlayOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => setIsClientOverlayOpen(false)}>
+                        <BottomSheet isOpen={true} onClose={() => setIsClientOverlayOpen(false)} ownScroll>
                             {clientOverlayContent}
                         </BottomSheet>
                     ) : (
@@ -3898,7 +3891,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isHistoryOverlayOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => setIsHistoryOverlayOpen(false)}>
+                        <BottomSheet isOpen={true} onClose={() => setIsHistoryOverlayOpen(false)} ownScroll>
                             {historyOverlayContent}
                         </BottomSheet>
                     ) : (
@@ -3930,7 +3923,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isNotesOverlayOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => setIsNotesOverlayOpen(false)}>
+                        <BottomSheet isOpen={true} onClose={() => setIsNotesOverlayOpen(false)} ownScroll>
                             {notesOverlayContent}
                         </BottomSheet>
                     ) : (
@@ -3962,7 +3955,7 @@ export const AppointmentSheet = ({
             <AnimatePresence>
                 {isRecurrenceOverlayOpen && (
                     isMobile ? (
-                        <BottomSheet isOpen={true} onClose={() => setIsRecurrenceOverlayOpen(false)}>
+                        <BottomSheet isOpen={true} onClose={() => setIsRecurrenceOverlayOpen(false)} ownScroll>
                             {recurrenceOverlayContent}
                         </BottomSheet>
                     ) : (

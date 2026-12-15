@@ -409,11 +409,29 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 onClose={() => handleAttemptClose()}
                 title={`${editingMethod ? "Editar" : "Adicionar"} Método de Pagamento`}
                 maxWidth="2xl"
+                footer={
+                    isLoadingDetails ? undefined : (
+                        <div className="flex w-full gap-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => handleAttemptClose()}
+                                className="flex-1"
+                                disabled={isLoading}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button type="submit" form="payment-method-form" className="flex-1" disabled={isLoading}>
+                                {isLoading ? "Salvando..." : editingMethod ? "Atualizar" : "Adicionar"}
+                            </Button>
+                        </div>
+                    )
+                }
             >
                 {isLoadingDetails ? (
                     <div className="text-sm text-brand-inactive-text py-8 text-center">Carregando dados do método...</div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form id="payment-method-form" onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-4">
                             <Input
                                 label="Nome / Descrição"
@@ -682,21 +700,6 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                         </div>
 
                         {error && <p className="text-sm text-brand-red font-bold">{error}</p>}
-
-                        <div className="flex gap-3 pt-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleAttemptClose()}
-                                className="flex-1"
-                                disabled={isLoading}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button type="submit" className="flex-1" disabled={isLoading}>
-                                {isLoading ? "Salvando..." : editingMethod ? "Atualizar" : "Adicionar"}
-                            </Button>
-                        </div>
                     </form>
                 )}
             </DefaultModal>
@@ -706,6 +709,11 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 onClose={() => setBrandsModalOpen(false)}
                 title="Selecionar bandeiras aceitas"
                 maxWidth="lg"
+                footer={
+                    <div className="flex justify-end w-full">
+                        <Button type="button" onClick={() => setBrandsModalOpen(false)}>Salvar</Button>
+                    </div>
+                }
             >
                 <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-2">
                     <div className="space-y-2 py-1">
@@ -723,9 +731,6 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                             )
                         })}
                     </div>
-                    <div className="flex justify-end pt-4 sticky bottom-0 bg-white dark:bg-dark-surface pb-1">
-                        <Button type="button" onClick={() => setBrandsModalOpen(false)}>Salvar</Button>
-                    </div>
                 </div>
             </DefaultModal>
 
@@ -734,6 +739,11 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 onClose={() => setInstallmentsModalOpen(false)}
                 title="Custo de Parcelamento"
                 maxWidth="lg"
+                footer={
+                    <div className="flex justify-end w-full">
+                        <Button type="button" onClick={() => setInstallmentsModalOpen(false)}>Salvar</Button>
+                    </div>
+                }
             >
                 <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-2">
                     <div className="space-y-2 py-1">
@@ -760,9 +770,6 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                                 />
                             )
                         })}
-                    </div>
-                    <div className="flex justify-end pt-4 sticky bottom-0 bg-white dark:bg-dark-surface pb-1">
-                        <Button type="button" onClick={() => setInstallmentsModalOpen(false)}>Salvar</Button>
                     </div>
                 </div>
             </DefaultModal>

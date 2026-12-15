@@ -988,6 +988,25 @@ export function GenericAttachmentsTab({
                     onClose={() => setIsModalOpen(false)}
                     title="Adicionar Documentos"
                     maxWidth="md"
+                    footer={
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsModalOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={pendingFiles.length === 0}
+                                onClick={handleSaveUploads}
+                                className="flex items-center gap-2"
+                            >
+                                <span>Adicionar</span>
+                            </Button>
+                        </div>
+                    }
                 >
                     <div className="space-y-6">
                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">
@@ -1040,24 +1059,6 @@ export function GenericAttachmentsTab({
                                 ))}
                             </div>
                         )}
-
-                        <div className="flex justify-end gap-3 pt-4 border-t border-brand-border dark:border-dark-border">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setIsModalOpen(false)}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button
-                                type="button"
-                                disabled={pendingFiles.length === 0}
-                                onClick={handleSaveUploads}
-                                className="flex items-center gap-2"
-                            >
-                                <span>Adicionar</span>
-                            </Button>
-                        </div>
                     </div>
                 </DefaultModal>
             )}

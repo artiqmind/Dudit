@@ -151,6 +151,25 @@ export function ReportModal({
             onClose={onClose}
             maxWidth="md"
             hideHeader={true}
+            footer={
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
+                    <Button
+                        variant="outline"
+                        onClick={onClose}
+                        className="flex-1 h-[46px]"
+                        disabled={isSubmitting}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleSubmit}
+                        className="flex-1 h-[46px] bg-[#d32f2f] hover:bg-[#b71c1c] border-none"
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? "Enviando..." : "Enviar Denúncia"}
+                    </Button>
+                </div>
+            }
         >
             <div className="flex flex-col relative">
                 {/* Close X Button - Desktop Only */}
@@ -197,24 +216,6 @@ export function ReportModal({
                         onChange={(e) => setDescription(e.target.value)}
                         rows={4}
                         maxLength={500} name={""} showCharacterCount />
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-3 mt-8">
-                    <Button
-                        variant="outline"
-                        onClick={onClose}
-                        className="flex-1 h-[46px]"
-                        disabled={isSubmitting}
-                    >
-                        Cancelar
-                    </Button>
-                    <Button
-                        onClick={handleSubmit}
-                        className="flex-1 h-[46px] bg-[#d32f2f] hover:bg-[#b71c1c] border-none"
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting ? "Enviando..." : "Enviar Denúncia"}
-                    </Button>
                 </div>
             </div>
         </DefaultModal>

@@ -126,7 +126,7 @@ const DefaultModal: React.FC<DefaultModalProps> = ({
                                 <div className={cn("flex-1 overflow-y-auto px-6 py-4 custom-scrollbar", contentClassName)}>{children}</div>
 
                                 {footer && (
-                                    <div className="shrink-0 border-t border-brand-border bg-white p-4 gap-3 dark:border-dark-border dark:bg-dark-surface -mx-0 -mb-0">
+                                    <div className="shrink-0 border-t border-brand-border bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] gap-3 dark:border-dark-border dark:bg-dark-surface">
                                         {footer}
                                     </div>
                                 )}

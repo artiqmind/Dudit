@@ -836,18 +836,26 @@ export default function CashRegisterPage({
                             onClear={handleClearFilters}
                         />
 
-                        <DefaultModal isOpen={openModal} onClose={closeOpenModal} title="Abrir caixa">
+                        <DefaultModal isOpen={openModal} onClose={closeOpenModal} title="Abrir caixa" footer={
+                            <div className="flex justify-end gap-2 w-full">
+                                <Button variant="outline" onClick={closeOpenModal}>Cancelar</Button>
+                                <Button onClick={handleOpenSession} isLoading={isOpeningSession}>Confirmar abertura</Button>
+                            </div>
+                        }>
                             <div className="space-y-3">
                                 <MoneyInput label="Troco inicial" value={openingBalance} onChange={setOpeningBalance} />
                                 <Input label="Observações" value={openingNotes} onChange={(e: any) => setOpeningNotes(e.target.value)} />
-                                <div className="flex justify-end gap-2">
-                                    <Button variant="outline" onClick={closeOpenModal}>Cancelar</Button>
-                                    <Button onClick={handleOpenSession} isLoading={isOpeningSession}>Confirmar abertura</Button>
-                                </div>
                             </div>
                         </DefaultModal>
 
-                        <DefaultModal isOpen={closeModal} onClose={closeCloseModal} title="Fechar caixa">
+                        <DefaultModal isOpen={closeModal} onClose={closeCloseModal} title="Fechar caixa" footer={
+                            <div className="flex justify-end gap-2 w-full">
+                                <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
+                                <Button id="cash-close-submit" onClick={handleCloseSession} isLoading={isClosingSession}>
+                                    Confirmar fechamento
+                                </Button>
+                            </div>
+                        }>
                             <div className="space-y-4">
                                 {isPreparingClose && !closeSummary ? (
                                     <ThreeDotsLoader />
@@ -946,12 +954,6 @@ export default function CashRegisterPage({
                                     maxLength={500}
                                     showCharacterCount
                                 />
-                                <div className="flex justify-end gap-2">
-                                    <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
-                                    <Button id="cash-close-submit" onClick={handleCloseSession} isLoading={isClosingSession}>
-                                        Confirmar fechamento
-                                    </Button>
-                                </div>
                             </div>
                         </DefaultModal>
                     </FadeIn>

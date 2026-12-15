@@ -497,7 +497,7 @@ export const AddUnavailableSheet = ({
                     <XIcon className="h-5 w-5" />
                 </Button>
             </header>
-            <div className="flex-1 space-y-6 p-6">
+            <div className="flex-1 space-y-6 overflow-y-auto p-6 custom-scrollbar">
                 <div>
                     <div className="flex items-end gap-2">
                         <button
@@ -537,8 +537,8 @@ export const AddUnavailableSheet = ({
     if (isMobile) {
         return (
             <>
-                <BottomSheet isOpen={true} onClose={onClose}>{SheetBody}</BottomSheet>
-                <BottomSheet isOpen={isNewTypeSheetOpen} onClose={() => setIsNewTypeSheetOpen(false)}>{NewTypeSheetBody}</BottomSheet>
+                <BottomSheet isOpen={true} onClose={onClose} ownScroll>{SheetBody}</BottomSheet>
+                <BottomSheet isOpen={isNewTypeSheetOpen} onClose={() => setIsNewTypeSheetOpen(false)} ownScroll>{NewTypeSheetBody}</BottomSheet>
             </>
         );
     }
@@ -650,7 +650,7 @@ export const MoreAppointmentsSheet = ({ date, appointments, onClose, onViewAppoi
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={true} onClose={onClose}>
+            <BottomSheet isOpen={true} onClose={onClose} ownScroll>
                 {sheetContent}
             </BottomSheet>
         );

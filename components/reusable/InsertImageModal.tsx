@@ -170,7 +170,14 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
 
   return (
     <>
-      <DefaultModal isOpen={isOpen} onClose={onClose} title={editMode ? "Editar imagem" : "Inserir imagem"} maxWidth="md">
+      <DefaultModal isOpen={isOpen} onClose={onClose} title={editMode ? "Editar imagem" : "Inserir imagem"} maxWidth="md" footer={
+          <div className="flex justify-end gap-2 w-full">
+            <Button variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button onClick={handleConfirm} disabled={!canConfirm || (atLimit && !editMode) || isUploading}>
+              {editMode ? "Salvar" : "Inserir"}
+            </Button>
+          </div>
+      }>
         <Tabs value={tab} onValueChange={handleTabChange}>
           <TabsList>
             <TabsTrigger value="url">URL</TabsTrigger>
@@ -315,13 +322,6 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
           {atLimit && (
             <InfoCard message={`Limite de ${MAX_IMAGES} imagens atingido.`} color="red" />
           )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={onClose}>Cancelar</Button>
-            <Button onClick={handleConfirm} disabled={!canConfirm || (atLimit && !editMode) || isUploading}>
-              {editMode ? "Salvar" : "Inserir"}
-            </Button>
-          </div>
         </div>
       </DefaultModal>
 

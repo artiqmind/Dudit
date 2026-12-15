@@ -3200,6 +3200,39 @@ export default function CreateReturnPage({
                 }}
                 title="Restaurar itens ao estoque?"
                 maxWidth="lg"
+                footer={
+                    <div className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setPendingSaveData(null)
+                                setPendingPostApprovalLogisticsSave(false)
+                                setIsInventoryRestoreModalOpen(false)
+                            }}
+                            disabled={isSaving || isSavingLogistics}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={() => completeSave([])}
+                            variant="outlinered"
+                            disabled={isSaving || isSavingLogistics}
+                        >
+                            Não retornar nenhum
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                const items = Object.entries(inventoryRestoreQuantities)
+                                    .filter(([_, qty]) => qty > 0)
+                                    .map(([id, quantity]) => ({ id, quantity }))
+                                completeSave(items)
+                            }}
+                            disabled={isSaving || isSavingLogistics}
+                        >
+                            {isSaving || isSavingLogistics ? "Salvando..." : "Confirmar e salvar"}
+                        </Button>
+                    </div>
+                }
             >
                 <div className="flex flex-col gap-4">
                     <p className="text-brand-inactive-text dark:text-dark-body text-sm leading-relaxed">
@@ -3258,38 +3291,6 @@ export default function CreateReturnPage({
                             })}
                         </div>
                     </div>
-
-                    <div className="flex justify-end gap-3 mt-4">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setPendingSaveData(null)
-                                setPendingPostApprovalLogisticsSave(false)
-                                setIsInventoryRestoreModalOpen(false)
-                            }}
-                            disabled={isSaving || isSavingLogistics}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={() => completeSave([])}
-                            variant="outlinered"
-                            disabled={isSaving || isSavingLogistics}
-                        >
-                            Não retornar nenhum
-                        </Button>
-                        <Button
-                            onClick={() => {
-                                const items = Object.entries(inventoryRestoreQuantities)
-                                    .filter(([_, qty]) => qty > 0)
-                                    .map(([id, quantity]) => ({ id, quantity }))
-                                completeSave(items)
-                            }}
-                            disabled={isSaving || isSavingLogistics}
-                        >
-                            {isSaving || isSavingLogistics ? "Salvando..." : "Confirmar e salvar"}
-                        </Button>
-                    </div>
                 </div>
             </DefaultModal>
 
@@ -3300,6 +3301,31 @@ export default function CreateReturnPage({
                     setPendingSaveData(null)
                 }}
                 maxWidth="md"
+                footer={
+                    <div className="flex flex-col sm:flex-row gap-3 w-full">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setIsMpWarningModalOpen(false)
+                                setPendingSaveData(null)
+                            }}
+                            className="flex-1 h-[46px]"
+                            disabled={isSaving}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={handleConfirmMpWarning}
+                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpWarningChecked
+                                ? "bg-emerald-600 hover:bg-emerald-700"
+                                : "bg-emerald-600/50 cursor-not-allowed opacity-50"
+                                }`}
+                            disabled={!mpWarningChecked || isSaving}
+                        >
+                            Confirmar Estorno
+                        </Button>
+                    </div>
+                }
             >
                 <div className="flex flex-col relative">
                     {/* Close X Button - Desktop Only */}
@@ -3355,30 +3381,6 @@ export default function CreateReturnPage({
                             message={`Por segurança da sua loja, o estorno de dinheiro não é disparado automaticamente pela plataforma. Estou ciente de que devo realizar o estorno de ${formatCurrency(refundValue)} diretamente no aplicativo ou painel do Mercado Pago / banco.`}
                             color="orange"
                         />
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setIsMpWarningModalOpen(false)
-                                setPendingSaveData(null)
-                            }}
-                            className="flex-1 h-[46px]"
-                            disabled={isSaving}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={handleConfirmMpWarning}
-                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpWarningChecked
-                                ? "bg-emerald-600 hover:bg-emerald-700"
-                                : "bg-emerald-600/50 cursor-not-allowed opacity-50"
-                                }`}
-                            disabled={!mpWarningChecked || isSaving}
-                        >
-                            Confirmar Estorno
-                        </Button>
                     </div>
                 </div>
             </DefaultModal>

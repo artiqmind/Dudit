@@ -786,10 +786,10 @@ export function ReplenishmentSheet({ isOpen, onClose, partnerId, storeId }: Repl
     if (isMobile) {
         return (
             <>
-                <BottomSheet isOpen={isOpen} onClose={onClose}>
+                <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                     {mainContent}
                 </BottomSheet>
-                <BottomSheet isOpen={isDiscountSheetOpen} onClose={() => setIsDiscountSheetOpen(false)}>
+                <BottomSheet isOpen={isDiscountSheetOpen} onClose={() => setIsDiscountSheetOpen(false)} ownScroll>
                     {discountContent}
                 </BottomSheet>
                 {applyConfirmModal}

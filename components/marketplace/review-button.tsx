@@ -137,9 +137,25 @@ export function ReviewButton({
         title="Avaliar pedido"
         description={modalDescription}
         maxWidth="md"
+        footer={
+          <div className="flex w-full gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => setOpen(false)}
+              disabled={isLoading}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="review-order-form" className="flex-[2]" isLoading={isLoading} disabled={reviewableItems.every(isItemReviewed)}>
+              Enviar avaliação
+            </Button>
+          </div>
+        }
       >
         <div onClick={(e) => e.stopPropagation()}>
-          <form onSubmit={handleSubmit} className="space-y-6 py-2">
+          <form id="review-order-form" onSubmit={handleSubmit} className="space-y-6 py-2">
             {reviewableItems.length === 1 ? (
               // Single Item Layout
               (() => {
@@ -308,21 +324,6 @@ export function ReviewButton({
             )}
 
             {error && <InfoCard message={error} color="red" />}
-
-            <div className="flex gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1"
-                onClick={() => setOpen(false)}
-                disabled={isLoading}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" className="flex-[2]" isLoading={isLoading} disabled={reviewableItems.every(isItemReviewed)}>
-                Enviar avaliação
-              </Button>
-            </div>
           </form>
         </div>
       </DefaultModal>

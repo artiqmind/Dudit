@@ -297,7 +297,7 @@ export const SupplierDetailSheet: React.FC<SupplierDetailSheetProps> = ({
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {content}
             </BottomSheet>
         )
@@ -539,7 +539,7 @@ const SeeAllSheet: React.FC<SeeAllSheetProps> = ({
 
     if (isMobile) {
         return (
-            <BottomSheet isOpen={isOpen} onClose={onClose}>
+            <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>
                 {content}
             </BottomSheet>
         )

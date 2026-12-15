@@ -456,7 +456,7 @@ export function OrdersSuggestionsSheet({
     )
 
     if (isMobile) {
-        return <BottomSheet isOpen={isOpen} onClose={onClose}>{mainContent}</BottomSheet>
+        return <BottomSheet isOpen={isOpen} onClose={onClose} ownScroll>{mainContent}</BottomSheet>
     }
 
     return (

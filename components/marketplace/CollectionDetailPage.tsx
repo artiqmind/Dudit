@@ -263,6 +263,23 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
                 }}
                 title="Editar Coleção"
                 maxWidth="md"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setIsEditModalOpen(false)
+                                setEditError(null)
+                            }}
+                            disabled={isEditPending}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button onClick={handleEdit} isLoading={isEditPending}>
+                            Salvar
+                        </Button>
+                    </div>
+                }
             >
                 <div className="flex flex-col gap-4 p-4">
                     <Input
@@ -285,21 +302,6 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
                         maxLength={500}
                     />
                     {editError && <p className="text-sm text-red-500 font-medium">{editError}</p>}
-                    <div className="flex justify-end gap-2 mt-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setIsEditModalOpen(false)
-                                setEditError(null)
-                            }}
-                            disabled={isEditPending}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button onClick={handleEdit} isLoading={isEditPending}>
-                            Salvar
-                        </Button>
-                    </div>
                 </div>
             </DefaultModal>
 
