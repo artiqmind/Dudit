@@ -335,10 +335,10 @@ export async function syncSubscriptionToBilling(
 
   // The Escalar plan natively includes all add-ons: immediately stop any
   // standalone add-on recurring charges on Mercado Pago as soon as Escalar is active.
-  if (
-    ["active", "trialing"].includes(String(sub.status)) &&
-    String(sub.plan?.slug || "").toLowerCase() === "escalar"
-  ) {
+  // On Crescer activation, stop only the free-only "national_selling_pack" (R$ 19,90)
+  // so the partner is not double-billed for Mercado Pago / delivery / returns.
+  const activePlanSlug = String(sub.plan?.slug || "").toLowerCase()
+  if (["active", "trialing"].includes(String(sub.status)) && activePlanSlug === "escalar") {
     try {
       const { cancelPartnerAddonSubscriptionsForPlanInclusion } = await import(
         "@/lib/services/addon.service"
@@ -347,6 +347,18 @@ export async function syncSubscriptionToBilling(
     } catch (addonCancelErr: any) {
       console.error(
         `[BillingSync] Failed to cancel add-on subscriptions after Escalar activation for partner ${sub.partner_id}:`,
+        addonCancelErr?.message,
+      )
+    }
+  } else if (["active", "trialing"].includes(String(sub.status)) && activePlanSlug === "crescer") {
+    try {
+      const { cancelFreeOnlyAddonsOnCrescerUpgrade } = await import(
+        "@/lib/services/addon.service"
+      )
+      await cancelFreeOnlyAddonsOnCrescerUpgrade(sub.partner_id)
+    } catch (addonCancelErr: any) {
+      console.error(
+        `[BillingSync] Failed to cancel free-only add-on after Crescer activation for partner ${sub.partner_id}:`,
         addonCancelErr?.message,
       )
     }

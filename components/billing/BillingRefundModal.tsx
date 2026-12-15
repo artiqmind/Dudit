@@ -275,7 +275,7 @@ export function BillingRefundModal({ isOpen, onClose, purchase, partnerId, onSuc
             isOpen={isOpen}
             onClose={handleCloseModal}
             title="Solicitar Reembolso de Assinatura"
-            maxWidth="md"
+            maxWidth="2xl"
             footer={
                 <div className="flex w-full items-center gap-3 sm:justify-end">
                     <Button

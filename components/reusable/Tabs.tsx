@@ -11,6 +11,7 @@ interface TabsContextValue {
   uniqueId: string
 }
 const TabsContext = React.createContext<TabsContextValue | undefined>(undefined)
+const TabsListContext = React.createContext<string | undefined>(undefined)
 
 interface TabsProps extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root> { }
 
@@ -59,17 +60,22 @@ interface TabsListProps extends React.ComponentPropsWithoutRef<typeof TabsPrimit
 }
 
 const TabsList = React.forwardRef<React.ElementRef<typeof TabsPrimitive.List>, TabsListProps>(
-  ({ className = "", ...props }, ref) => (
-    <TabsPrimitive.List
-      ref={ref}
-      // Adicionado 'relative' para contexto de posicionamento se necessário
-      className={cn(
-        "relative flex items-center gap-6 md:gap-8 border-b border-brand-border dark:border-dark-border w-full overflow-x-auto hide-scrollbar px-4 md:px-0",
-        className
-      )}
-      {...props}
-    />
-  ),
+  ({ className = "", ...props }, ref) => {
+    const listId = React.useId()
+    return (
+      <TabsListContext.Provider value={listId}>
+        <TabsPrimitive.List
+          ref={ref}
+          // Adicionado 'relative' para contexto de posicionamento se necessário
+          className={cn(
+            "relative flex items-center gap-6 md:gap-8 border-b border-brand-border dark:border-dark-border w-full overflow-x-auto hide-scrollbar px-4 md:px-0",
+            className
+          )}
+          {...props}
+        />
+      </TabsListContext.Provider>
+    )
+  },
 )
 TabsList.displayName = "TabsList"
 
@@ -82,6 +88,7 @@ interface TabsTriggerProps extends React.ComponentPropsWithoutRef<typeof TabsPri
 const TabsTrigger = React.forwardRef<React.ElementRef<typeof TabsPrimitive.Trigger>, TabsTriggerProps>(
   ({ className = "", icon: Icon, badge, children, value, ...props }, ref) => {
     const context = React.useContext(TabsContext)
+    const listId = React.useContext(TabsListContext)
     const isActive = context?.activeTab === value
 
     return (
@@ -108,7 +115,7 @@ const TabsTrigger = React.forwardRef<React.ElementRef<typeof TabsPrimitive.Trigg
         {/* A Mágica do Framer Motion: */}
         {isActive && (
           <motion.div
-            layoutId={`${context?.uniqueId}-indicator`}
+            layoutId={`${listId || context?.uniqueId}-indicator`}
             className="absolute left-0 right-0 bottom-0 h-[2px] bg-brand-green"
             transition={{
               type: "spring",

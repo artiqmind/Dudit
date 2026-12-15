@@ -637,7 +637,7 @@ const QuoteEditor = (props: QuoteEditorProps) => {
 
                     {/* 3. SETTINGS SECTION */}
                     <FormSection title="Configurações" hasSeparator>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div className={`grid grid-cols-1 ${props.mode !== 'create' && props.mode !== 'duplicate' ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'} gap-6 mb-6`}>
                             <DatePicker
                                 label="Data Emissão"
                                 value={props.quoteDate}

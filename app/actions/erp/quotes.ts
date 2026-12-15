@@ -223,7 +223,7 @@ export async function getERPQuotesPageAction(
 
 function quoteItemsEditBlockedMessage(status: string): string {
     const s = normalizeQuoteStatus(status)
-    if (s === "sent") return MSG_SENT_FINANCIAL
+    if (s === "sent" || s === "pending_client" || s === "viewed") return MSG_SENT_FINANCIAL
     if (s === "approved") return MSG_APPROVED_FINANCIAL
     if (s === "rejected" || s === "expired" || s === "cancelled") return MSG_REJECTED_EXPIRED_CANCELLED
     return "Itens do orçamento só podem ser alterados em rascunho."
@@ -735,7 +735,7 @@ export async function updateQuoteAction(data: {
                 if (!capKey) continue
                 if (!caps[capKey]) {
                     const st = normalizeQuoteStatus(String(currentQuote.status))
-                    if (st === "sent") return errorResponse(MSG_SENT_FINANCIAL)
+                    if (st === "sent" || st === "pending_client" || st === "viewed") return errorResponse(MSG_SENT_FINANCIAL)
                     if (st === "approved") return errorResponse(MSG_APPROVED_FINANCIAL)
                     if (st === "rejected" || st === "expired" || st === "cancelled") {
                         return errorResponse(MSG_REJECTED_EXPIRED_CANCELLED)

@@ -659,7 +659,7 @@ export function UserProfilePage({
                                     setDeleteError(null)
                                 }}
                                 disabled={isConfirmingCode} className="h-11 flex-1 sm:flex-none"
-                               
+
                             >
                                 Voltar
                             </Button>
@@ -678,7 +678,7 @@ export function UserProfilePage({
                                 variant="outline"
                                 onClick={() => setDeleteStep("none")}
                                 disabled={isRequestingCode || cancellingAllSubscriptions} className="h-11 flex-1 sm:flex-none"
-                               
+
                             >
                                 Continuar com minha conta
                             </Button>
@@ -829,7 +829,7 @@ export function UserProfilePage({
                             <p className="text-xs text-brand-inactive-text dark:text-dark-body">
                                 Para cumprir obrigações legais, manteremos apenas registros mínimos anonimizados relacionados a pedidos, auditoria e compliance.
                             </p>
-                            <ul className="space-y-1.5 text-xs font-semibold text-brand-dark/90 dark:text-dark-heading">
+                            <ul className="space-y-1.5 text-xs font-semibold text-brand-dark dark:text-dark-heading">
                                 <li className="flex items-center gap-2">
                                     • Nenhum dado pessoal permanecerá acessível.
                                 </li>

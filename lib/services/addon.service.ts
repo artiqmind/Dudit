@@ -1358,6 +1358,35 @@ export async function cancelPartnerAddonSubscriptionsForPlanInclusion(
 }
 
 /**
+ * Ao fazer upgrade para o plano Crescer, cancela a cobrança recorrente do
+ * `national_selling_pack` (Pacote Venda Online, R$ 19,90 — exclusivo do Grátis)
+ * para evitar cobrança duplicada de Mercado Pago, delivery local e trocas/devoluções.
+ * Outros aplicativos (ex: Order Bump, Lembrete de Sacola) permanecem ativos no bundle.
+ */
+export async function cancelFreeOnlyAddonsOnCrescerUpgrade(
+  partnerId: string,
+): Promise<{ cancelled: boolean }> {
+  try {
+    const rec = await getPartnerAddonRecord(partnerId, "national_selling_pack")
+    if (
+      !rec ||
+      !["active", "pending", "paused", "past_due"].includes(String(rec.subscription_status || "none"))
+    ) {
+      return { cancelled: false }
+    }
+
+    const res = await cancelAddonMpSubscription(partnerId, "national_selling_pack")
+    return { cancelled: Boolean(res.success) }
+  } catch (err: any) {
+    SecureLogger.warn("[addon.service] Failed to cancel national_selling_pack on Crescer upgrade", {
+      partnerId,
+      error: err?.message || "Unknown error",
+    })
+    return { cancelled: false }
+  }
+}
+
+/**
  * Registra um evento para métricas do Add-on (envios, cliques, conversões).
  * Seguro e não bloqueante: nunca lança exceção para não quebrar fluxos principais.
  */
