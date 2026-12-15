@@ -305,8 +305,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
     const [preSaleSearch, setPreSaleSearch] = useState("")
     const [preSaleToDeleteId, setPreSaleToDeleteId] = useState<string | null>(null)
 
-    const [depositSettings, setDepositSettings] = useState<{ depositEnabled: boolean; depositPercentage: number }>({
-        depositEnabled: false,
+    const [depositSettings, setDepositSettings] = useState<{ depositPercentage: number }>({
         depositPercentage: 50,
     })
 
@@ -316,7 +315,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
         getServiceCheckoutSettingsAction(partnerId).then((res) => {
             if (active && res?.success && res?.settings) {
                 setDepositSettings({
-                    depositEnabled: Boolean(res.settings.depositEnabled),
                     depositPercentage: Number(res.settings.depositPercentage || 50),
                 })
             }
@@ -329,7 +327,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
         [cart],
     )
     const depositChargeAmount = useMemo(() => {
-        if (!depositSettings.depositEnabled) return 0
         if (serviceSubtotal <= 0) return 0
         const pct = (depositSettings.depositPercentage || 50) / 100
         const raw = Math.round(serviceSubtotal * pct * 100) / 100
@@ -2349,7 +2346,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 headerSubtitle={PAYMENT_MODAL_HEADER_SUBTITLE}
                                 onConfirm={handleConfirmPayment}
                                 deliveryBreakdown={deliveryBreakdown}
-                                allowDepositCharge={depositSettings.depositEnabled && serviceSubtotal > 0.009}
+                                allowDepositCharge={serviceSubtotal > 0.009}
                                 depositChargeAmount={depositChargeAmount}
                                 depositPercentage={depositSettings.depositPercentage}
                             />

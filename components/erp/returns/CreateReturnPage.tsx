@@ -69,6 +69,8 @@ import { getOrderDeliveryBadgeMeta } from "@/lib/orders/delivery-badge"
 import { STANDARD_PAYMENT_METHODS, resolveStandardPaymentMethod, pickBankThenCashDefaultFinanceAccountId } from "@/lib/finance-utils"
 import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
+import { isSystemResourceActive } from "@/lib/system-resources"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { DEFAULT_SALES_SETTINGS, type SalesSettings } from "@/lib/sales/sales-settings-types"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { useR2Upload } from "@/hooks/use-r2-upload"
@@ -230,8 +232,12 @@ export default function CreateReturnPage({
     )
     const productBucket = useProductBucket<ProductBucketItem>(fetchPartnerProductsBucket, { pageSize: 10 })
 
-    const { businessInfo: contextBusinessInfo } = usePermissions()
+    const { businessInfo: contextBusinessInfo, planSlug } = usePermissions()
     const businessInfo = useMemo(() => normalizeBusinessInfo(contextBusinessInfo), [contextBusinessInfo])
+    const hasFinancialModule = useMemo(
+        () => hasMinimumPlan(planSlug, "crescer") && isSystemResourceActive(businessInfo, "financial"),
+        [planSlug, businessInfo]
+    )
     const salesSettings: SalesSettings = useMemo(() => ({
         ...DEFAULT_SALES_SETTINGS,
         ...((businessInfo as any)?.salesSettings || {}),
@@ -378,7 +384,11 @@ export default function CreateReturnPage({
     )
 
     useEffect(() => {
-        if (!partnerId || mode === "view") return
+        if (!partnerId || mode === "view" || !hasFinancialModule) {
+            setFinanceAccounts([])
+            setFinanceAccountId("")
+            return
+        }
         let cancelled = false
         import("@/app/actions/erp/finance-accounts").then(mod =>
             mod.getFinanceAccountsAction(partnerId).then(res => {
@@ -393,7 +403,7 @@ export default function CreateReturnPage({
             }).catch(() => { })
         ).catch(() => { })
         return () => { cancelled = true }
-    }, [partnerId, mode])
+    }, [partnerId, mode, hasFinancialModule])
 
     const isConsumidorFinal = useMemo(() => {
         if (!selectedOrder) return false
@@ -1465,7 +1475,7 @@ export default function CreateReturnPage({
                 status: returnStatus,
                 refundValue,
                 refundPaymentMethod,
-                accountId: financeAccountId || null,
+                accountId: hasFinancialModule ? (financeAccountId || null) : null,
                 storeCreditValue: creditValue,
                 replacementProduct,
                 exchangeDeliveryType,
@@ -2386,7 +2396,7 @@ export default function CreateReturnPage({
                                                                         options={refundMethodOptions}
                                                                         placeholder="Selecione o método"
                                                                     />
-                                                                    {financeAccounts.length > 0 && refundPaymentMethod !== "Mercado Pago" && (
+                                                                    {hasFinancialModule && financeAccounts.length > 0 && refundPaymentMethod !== "Mercado Pago" && (
                                                                         <Combobox
                                                                             label="Conta de origem"
                                                                             disabled={isViewOnly}
@@ -2684,7 +2694,7 @@ export default function CreateReturnPage({
                                                                                         options={refundMethodOptions}
                                                                                         placeholder="Selecione o método"
                                                                                     />
-                                                                                    {financeAccounts.length > 0 && refundPaymentMethod !== "Mercado Pago" && (
+                                                                                    {hasFinancialModule && financeAccounts.length > 0 && refundPaymentMethod !== "Mercado Pago" && (
                                                                                         <Combobox
                                                                                             label="Conta de origem"
                                                                                             disabled={isViewOnly}

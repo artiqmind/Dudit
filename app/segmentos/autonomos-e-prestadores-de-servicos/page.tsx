@@ -54,7 +54,7 @@ const faqs = [
     },
     {
         question: "Preciso pagar para começar?",
-        answer: "Não. Você pode começar no plano gratuito, montar sua vitrine e usar os recursos básicos sem pagar mensalidade.",
+        answer: "Não. Você pode começar no plano Começar, montar sua vitrine e usar os recursos básicos sem pagar mensalidade.",
     },
 ]
 

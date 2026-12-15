@@ -94,7 +94,7 @@ export function SubscriptionStatusButton({
         case "cancelled":
             variant = "danger"
             title = "Assinatura cancelada"
-            description = `Sua assinatura ${planLabel} foi cancelada. Você está no plano gratuito e pode reativar quando quiser.`
+            description = `Sua assinatura ${planLabel} foi cancelada. Você está no plano Começar e pode reativar quando quiser.`
             cta = "Reativar plano"
             break
         case "paused":

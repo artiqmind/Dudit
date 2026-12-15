@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { SMTP2GOService } from "@/lib/services/smtp2go.service"
 import { SMTP2GO_TEMPLATE_IDS } from "@/lib/services/smtp2go-templates"
+import { CloudflareEmailService, isCloudflareEmailConfigured } from "@/lib/services/cloudflare-email.service"
 import { getEnforcementAppealEmailHtml } from "@/lib/services/email-templates/enforcement-appeal.template"
 import { SecureLogger } from "@/lib/secure-logger"
 
@@ -219,12 +220,10 @@ export async function submitEnforcementAppealAction(
         }
         const entityTypeLabel = scopeLabels[entityType] || entityType
 
-        // 3. Dispatch Email to Dudit Admin / Moderation via SMTP2GO Service
+        // 3. Dispatch Email to Dudit Admin / Moderation (prefers Cloudflare Email Sending, fallback to SMTP2GO)
         const adminModerationEmail = process.env.ADMIN_MODERATION_EMAIL || "contato@dudit.com.br"
 
         try {
-            const templateId = SMTP2GO_TEMPLATE_IDS.enforcementAppeal
-
             const emailData = {
                 caseId,
                 entityName,
@@ -237,31 +236,56 @@ export async function submitEnforcementAppealAction(
                 createdAt: formattedDate,
             }
 
-            if (templateId) {
-                await SMTP2GOService.sendEmail({
-                    to: [{ email: adminModerationEmail, name: "Moderação Dudit" }],
-                    subject: `[Novo Recurso] Protocolo #${caseId} - ${entityName} (${entityTypeLabel})`,
-                    template_id: templateId,
-                    variables: {
-                        caseId,
-                        entityName,
-                        entityTypeLabel,
-                        reason: emailData.reason,
-                        appealStatement: trimmedStatement,
-                        userName: emailData.userName,
-                        userEmail: validEmail,
-                        userPhone: emailData.userPhone,
-                        createdAt: formattedDate,
-                    },
+            const subject = `[Novo Recurso] Protocolo #${caseId} - ${entityName} (${entityTypeLabel})`
+            const html = getEnforcementAppealEmailHtml(emailData)
+
+            if (isCloudflareEmailConfigured()) {
+                const text = [
+                    `NOVO RECURSO DE MODERAÇÃO — PROTOCOLO #${caseId}`,
+                    `Entidade: ${entityName} (${entityTypeLabel})`,
+                    `Motivo da suspensão: ${emailData.reason}`,
+                    `Solicitante: ${emailData.userName} (${validEmail})`,
+                    `Telefone: ${emailData.userPhone}`,
+                    `Data: ${formattedDate}`,
+                    "",
+                    "JUSTIFICATIVA:",
+                    trimmedStatement,
+                ].join("\n")
+
+                await CloudflareEmailService.sendEmail({
+                    fromName: "Dudit Moderação",
+                    replyTo: { address: validEmail, name: emailData.userName },
+                    subject,
+                    html,
+                    text,
                 })
             } else {
-                // HTML fallback template
-                const html = getEnforcementAppealEmailHtml(emailData)
-                await SMTP2GOService.sendEmail({
-                    to: [{ email: adminModerationEmail, name: "Moderação Dudit" }],
-                    subject: `[Novo Recurso] Protocolo #${caseId} - ${entityName} (${entityTypeLabel})`,
-                    html,
-                })
+                const templateId = SMTP2GO_TEMPLATE_IDS.enforcementAppeal
+
+                if (templateId) {
+                    await SMTP2GOService.sendEmail({
+                        to: [{ email: adminModerationEmail, name: "Moderação Dudit" }],
+                        subject,
+                        template_id: templateId,
+                        variables: {
+                            caseId,
+                            entityName,
+                            entityTypeLabel,
+                            reason: emailData.reason,
+                            appealStatement: trimmedStatement,
+                            userName: emailData.userName,
+                            userEmail: validEmail,
+                            userPhone: emailData.userPhone,
+                            createdAt: formattedDate,
+                        },
+                    })
+                } else {
+                    await SMTP2GOService.sendEmail({
+                        to: [{ email: adminModerationEmail, name: "Moderação Dudit" }],
+                        subject,
+                        html,
+                    })
+                }
             }
 
             SecureLogger.info("[ENFORCEMENT_APPEAL] Email sent to admin moderation", {

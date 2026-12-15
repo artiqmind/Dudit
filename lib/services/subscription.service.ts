@@ -757,6 +757,10 @@ export async function canUseFeature(partnerId: string, featureName: string): Pro
     const { hasSuperFreteAccess } = await import("@/lib/services/addon.service")
     return hasSuperFreteAccess(partnerId, plan.slug)
   }
+  if (featureName === "returns_and_exchanges") {
+    const { hasReturnsAccess } = await import("@/lib/services/addon.service")
+    return hasReturnsAccess(partnerId, plan.slug)
+  }
 
   return false
 }

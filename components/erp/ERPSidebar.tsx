@@ -168,6 +168,7 @@ function ErpPlanGatedNavItem({
     label,
     planSlug,
     hasSuperFreteAddon = false,
+    hasSellingPackAddon = false,
     itemClass,
     labelClass,
     onNavigate,
@@ -180,6 +181,7 @@ function ErpPlanGatedNavItem({
     label: string
     planSlug: string
     hasSuperFreteAddon?: boolean
+    hasSellingPackAddon?: boolean
     itemClass: string
     labelClass?: string
     onNavigate?: () => void
@@ -191,7 +193,8 @@ function ErpPlanGatedNavItem({
     const { openPlanUpgrade } = usePlanUpgrade()
     const minimumPlan = PLAN_GATED_MINIMUM[href]
     const unlockedByLogisticsAddon =
-        hasSuperFreteAddon && (href === "/erp/entregas" || href === "/erp/logistica")
+        (hasSuperFreteAddon && (href === "/erp/entregas" || href === "/erp/logistica")) ||
+        (hasSellingPackAddon && href === "/erp/devolucoes")
     const required =
         minimumPlan && !unlockedByLogisticsAddon && !hasMinimumPlan(planSlug, minimumPlan)
             ? minimumPlan
@@ -260,6 +263,9 @@ export function ERPSidebar() {
 
     const hasSuperFreteAddon = sidebarAddons.some(
         (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
+    )
+    const hasSellingPackAddon = sidebarAddons.some(
+        (a) => a.slug === "national_selling_pack" && a.hasAccess
     )
 
     const businessInfo = useMemo(() => normalizeBusinessInfo(contextBusinessInfo), [contextBusinessInfo])
@@ -368,7 +374,8 @@ export function ERPSidebar() {
                 if (newItem.submenu) {
                     newItem.submenu = newItem.submenu.filter((sub) => {
                         if (isQuick) {
-                            if (sub.href === "/erp/pdv" || sub.href === "/erp/devolucoes") return false
+                            if (sub.href === "/erp/pdv") return false
+                            if (sub.href === "/erp/devolucoes" && !hasSellingPackAddon && !hasMinimumPlan(planSlug, "crescer")) return false
                             if (sub.href === "/erp/movimentacao-estoque" || sub.href === "/erp/importacao-xml" || sub.href === "/erp/fornecedores" || sub.label === "Notas de Entrada") return false
                             if (sub.href === "/erp/ordens-de-servico") return false
                         }
@@ -617,6 +624,7 @@ export function ERPSidebar() {
                                                             label={item.label}
                                                             planSlug={planSlug}
                                                             hasSuperFreteAddon={hasSuperFreteAddon}
+                                                            hasSellingPackAddon={hasSellingPackAddon}
                                                             icon={Icon}
                                                             isActiveGroup={isActiveGroup}
                                                             itemClass={cn(
@@ -787,6 +795,7 @@ export function ERPSidebar() {
                                                                             label={subItem.label}
                                                                             planSlug={planSlug}
                                                                             hasSuperFreteAddon={hasSuperFreteAddon}
+                                                                            hasSellingPackAddon={hasSellingPackAddon}
                                                                             itemClass={cn(
                                                                                 "flex items-center px-3 py-2 rounded-lg text-sm transition-colors duration-200 relative z-10",
                                                                                 isActive ? activeClasses : inactiveClasses
@@ -843,6 +852,7 @@ export function ERPSidebar() {
                                                                         label={subItem.label}
                                                                         planSlug={planSlug}
                                                                         hasSuperFreteAddon={hasSuperFreteAddon}
+                                                                        hasSellingPackAddon={hasSellingPackAddon}
                                                                         itemClass="w-full text-left px-4 py-2.5 text-sm text-brand-inactive-text hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between group/sub"
                                                                         labelClass={isActive ? "text-brand-green font-medium" : undefined}
                                                                         onNavigate={() => {
@@ -982,6 +992,7 @@ export function ERPSidebar() {
                                                                 label={sub.label}
                                                                 planSlug={planSlug}
                                                                 hasSuperFreteAddon={hasSuperFreteAddon}
+                                                                hasSellingPackAddon={hasSellingPackAddon}
                                                                 itemClass={cn(
                                                                     "py-2 px-3 rounded-lg text-sm transition-colors",
                                                                     isActivePath(sub.href) ? activeClasses : inactiveClasses

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld";
 
-const LANCAMENTO_TITLE = "Coloque seu Negócio no Ar com 0% de Comissão | Dudit";
+const LANCAMENTO_TITLE = "Anuncie e Gerencie seu Negócio com 0% de Comissão | Dudit";
 const LANCAMENTO_DESCRIPTION =
-    "Vitrine online, pedidos organizados no WhatsApp, caixa, estoque, agenda e ordens de serviço em um só lugar. 0% de comissão da Dudit e planos a partir de R$ 0.";
+    "Marketplace local e nacional + sistema de gestão com 0% de comissão. Receba pedidos direto no sistema ou no WhatsApp, com delivery local, envio Brasil e planos a partir de R$ 0.";
 const LANCAMENTO_URL = "https://dudit.com.br/lancamento";
 
 export const metadata: Metadata = {

@@ -227,14 +227,12 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
     const [isFilterOpen, setIsFilterOpen] = useState(false)
     const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
-    const [isMobile, setIsMobile] = useState(false)
     const [itemsPerPage, setItemsPerPage] = useState(ITEMS_PER_PAGE_DESKTOP)
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null)
 
     useEffect(() => {
         const handleResize = () => {
             const mobile = window.innerWidth < 768
-            setIsMobile(mobile)
             setItemsPerPage(mobile ? ITEMS_PER_PAGE_MOBILE : ITEMS_PER_PAGE_DESKTOP)
         }
         handleResize()
@@ -1006,8 +1004,8 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
                     </div>
 
                     {filteredVariations.length > 0 && totalPages > 1 && (
-                        <div className={`mt-4 ${isMobile ? "sticky bottom-0 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-sm py-4 z-20 border-t border-brand-border dark:border-dark-border -mx-4 px-4" : ""} ${!isEditing ? "opacity-60 pointer-events-none" : ""}`}>
-                            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+                        <div className="mt-4 bg-white dark:bg-dark-surface">
+                            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} inline />
                         </div>
                     )}
                 </div>

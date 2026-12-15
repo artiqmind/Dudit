@@ -195,11 +195,11 @@ export function DinoNationalTipWidget({
                                     Depender só de clientes da sua cidade limita suas vendas.
                                 </p>
                                 <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
-                                    Você não precisa assinar um plano completo pra vender pro Brasil todo. Com o pacote{" "}
+                                    Você não precisa assinar um plano completo pra vender na cidade e pro Brasil todo. Com o{" "}
                                     <strong className="text-brand-dark dark:text-dark-heading">
-                                        Venda Online &amp; Frete Nacional (R$ 19,90/mês)
+                                        Pacote Venda Online (R$ 19,90/mês)
                                     </strong>
-                                    , você libera Mercado Pago, SuperFrete e sobe seu limite pra 30 itens e 50 pedidos/mês.
+                                    , você libera Mercado Pago, delivery local, SuperFrete e sobe seu limite pra 30 itens e 50 pedidos/mês.
                                 </p>
                                 <p className="text-[11px] text-brand-inactive-text/80 leading-relaxed">
                                     E se quiser variações, cupons e gestão completa, também pode subir de plano quando fizer sentido.

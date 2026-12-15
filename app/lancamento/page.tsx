@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/reusable/Button";
-import { Badge } from "@/components/reusable/Badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { MoneyInput } from "@/components/reusable/Inputs/MoneyInput";
 import { PercentageInput } from "@/components/reusable/Inputs/PercentageInput";
@@ -12,8 +11,11 @@ import {
     ArrowRightIcon,
     CheckCircleIcon,
     ChevronDownIcon,
-    MoneyIcon,
-    Store,
+    StoreIcon,
+    StoreManagementIcon,
+    MoneyBagIcon,
+    GlobeIcon,
+    ShoppingBagIcon,
     XIcon,
 } from "@/lib/icons";
 import {
@@ -22,6 +24,8 @@ import {
     Navbar,
     Footer,
     FaqSection,
+    CTA,
+    CompactBanner,
 } from "@/components/InstitucionalShared";
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics";
 
@@ -36,27 +40,60 @@ const formatBRL = (value: number) =>
 const LANCAMENTO_FAQ = [
     {
         question: "A Dudit cobra alguma porcentagem sobre as minhas vendas?",
-        answer: "Não. A Dudit cobra 0% de comissão sobre as vendas em todos os planos. Você usa o plano Grátis ou paga apenas a mensalidade fixa do plano escolhido. Em pagamentos online integrados via Mercado Pago, aplicam-se apenas as taxas normais do próprio meio de pagamento.",
+        answer: "Não. É 0% de comissão da Dudit em todos os planos. Você começa grátis ou paga só a mensalidade fixa do plano escolhido. Em pagamentos online via Mercado Pago, entra apenas a taxa normal do próprio meio de pagamento.",
     },
     {
-        question: "Qual a diferença prática entre o plano Grátis e o plano Crescer?",
-        answer: "No plano Grátis você coloca sua vitrine no ar com até 15 itens e 25 pedidos por mês. No plano Crescer (R$ 29,90/mês) você libera variações de cor e tamanho, Ordens de Serviço (OS), complementos e adicionais, entregas locais configuradas, checkout online com Mercado Pago, controle financeiro com visão do lucro e integração com Tiny e Bling.",
+        question: "Os pedidos caem só no WhatsApp ou também direto no sistema?",
+        answer: "Você escolhe como prefere trabalhar. No plano Começar os pedidos chegam prontos no seu WhatsApp. A partir do plano Crescer (ou com o Pacote Venda Online no Começar), você já recebe os pedidos direto no painel da Dudit, com pagamento online, status, acompanhamento pro cliente e baixa automática no estoque.",
     },
     {
-        question: "Existe fidelidade ou multa se eu quiser cancelar?",
-        answer: "Não. Todos os planos são sem fidelidade e sem multa. Você pode trocar de plano ou cancelar quando quiser direto pela sua conta.",
+        question: "Já uso Tiny ERP, Bling ou outro sistema. Preciso trocar?",
+        answer: "Não precisa. Você pode usar a Dudit só pra anunciar no marketplace local e nacional — e a partir do Crescer ela integra com Tiny e Bling pra sincronizar estoque e enviar pedidos automaticamente.",
     },
     {
-        question: "Consigo usar no celular ou preciso de computador?",
-        answer: "Você consegue usar tanto no celular quanto no computador. Dá para cadastrar produtos, abrir ordens de serviço, passar vendas no caixa e acompanhar pedidos direto pelo celular.",
+        question: "Como funcionam os aplicativos extras (add-ons)?",
+        answer: "São recursos avulsos pra você ativar só o que precisar sem precisar mudar de plano: Pacote Venda Online (R$ 19,90/mês no Começar), Frete Nacional SuperFrete (R$ 9,90/mês no Crescer) e apps de vendas e retenção (Lembrete de Sacola, Order Bump, Recall e Aniversário por R$ 4,99/mês cada). No plano Escalar, todos já vêm inclusos.",
     },
     {
-        question: "Já uso Tiny ERP ou Bling. Preciso trocar de sistema?",
-        answer: "Não precisa. A partir do plano Crescer, a Dudit integra com Tiny ERP e Bling para sincronizar estoque e enviar pedidos automaticamente, funcionando como sua vitrine online com 0% de comissão.",
+        question: "Tem fidelidade ou multa se eu quiser cancelar?",
+        answer: "Nenhuma. Você muda de plano, ativa ou cancela aplicativos e encerra quando quiser direto pela sua conta, sem multa.",
     },
     {
-        question: "Funciona para quem presta serviço ou só para lojas de produtos?",
-        answer: "Funciona para os dois. Lojas físicas, confeitarias, assistências técnicas, oficinas, salões, barbearias e autônomos usam a Dudit para vender produtos, agendar horários, abrir ordens de serviço e organizar o caixa.",
+        question: "Funciona tanto pra loja de produtos quanto pra quem presta serviço?",
+        answer: "Sim. Lojas físicas, confeitarias, oficinas, assistências técnicas, salões, barbearias e autônomos usam a Dudit pra vender na cidade e no Brasil, agendar horários, abrir OS e organizar o caixa no celular ou PC.",
+    },
+];
+
+const marginCards = [
+    {
+        channel: "Marketplace",
+        badge: "-12% + R$ 4 fixo",
+        price: "R$ 100",
+        oldPrice: null as string | null,
+        profit: "R$ 24",
+        diff: null as string | null,
+        isNegative: true,
+        elevated: false,
+    },
+    {
+        channel: "Dudit",
+        badge: "0% de comissão",
+        price: "R$ 100",
+        oldPrice: null as string | null,
+        profit: "R$ 40",
+        diff: "+R$ 16",
+        isNegative: false,
+        elevated: true,
+    },
+    {
+        channel: "Dudit",
+        badge: "R$ 10 mais barato",
+        price: "R$ 90",
+        oldPrice: "R$ 100",
+        profit: "R$ 30",
+        diff: "+R$ 6",
+        isNegative: false,
+        elevated: false,
     },
 ];
 
@@ -79,22 +116,20 @@ const HeroLancamento = () => {
                         transition={{ duration: 0.6 }}
                         className="lg:col-span-7"
                     >
-                        <div className="mb-5">
-                            <Badge variant="green" icon={<Store />}>
-                                Vitrine online + gestão
-                            </Badge>
-                        </div>
+                        <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
+                            Marketplace local e nacional + sistema de gestão
+                        </span>
 
                         <h1 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mb-6 leading-tight">
-                            Vitrine online e gestão completa com{" "}
+                            Venda na sua cidade e pro Brasil todo com{" "}
                             <span className="text-brand-green">0% de comissão.</span>
                         </h1>
 
                         <p className="text-brand-inactive-text text-lg md:text-xl mb-8 max-w-xl leading-relaxed">
-                            Coloque o link na bio, receba pedidos organizados no WhatsApp e controle caixa, estoque, agenda e ordens de serviço no mesmo lugar - a partir de R$ 29,90/mês ou começando grátis.
+                            Use a Dudit só como vitrine pra anunciar (com retirada, delivery na cidade ou Correios e transportadoras) ou organize tudo no mesmo lugar — recebendo pedidos direto no sistema, não só no WhatsApp.
                         </p>
 
-                        <div className="flex flex-wrap gap-4 mb-5">
+                        <div className="flex flex-wrap gap-3 mb-5">
                             <Button asChild size="lg">
                                 <Link
                                     href="/auth/login?mode=partner&plan=crescer"
@@ -124,13 +159,13 @@ const HeroLancamento = () => {
                                         })
                                     }
                                 >
-                                    Ver planos
+                                    Ver planos e aplicativos
                                 </Link>
                             </Button>
                         </div>
 
                         <p className="text-xs text-brand-inactive-text">
-                            0% de comissão da Dudit · Sem fidelidade · Cancele quando quiser
+                            Comece grátis ou a partir de R$ 19,90/mês · 0% de comissão · Sem fidelidade
                         </p>
                     </motion.div>
 
@@ -140,7 +175,7 @@ const HeroLancamento = () => {
                         transition={{ duration: 0.7, delay: 0.15 }}
                         className="lg:col-span-5"
                     >
-                        <Card className="bg-white dark:bg-dark-surface border-brand-border dark:border-dark-border rounded-3xl shadow-none py-0 overflow-hidden">
+                        <Card className="bg-white dark:bg-dark-surface border-brand-border dark:border-dark-border rounded-[24px] shadow-none py-0 overflow-hidden">
                             <CardContent className="px-6 py-6 space-y-5">
                                 <div>
                                     <span className="text-xs font-bold uppercase tracking-wider text-brand-green block mb-1">
@@ -225,31 +260,31 @@ const ComparativoFerramentas = () => {
     ];
 
     const inclusoDudit = [
-        "Vitrine online com link pronto para Instagram e WhatsApp",
-        "Pedidos organizados no WhatsApp ou pagos online via Mercado Pago",
-        "Grade de cor e tamanho, estoque sincronizado e caixa no celular",
+        "Vitrine no marketplace local e nacional (delivery, retirada e envio Brasil)",
+        "Pedidos recebidos direto no sistema ou prontos no WhatsApp",
+        "Pagamento online com Mercado Pago, cupons, variações e estoque sincronizado",
         "Ordens de serviço (OS), orçamentos em PDF e agenda online 24h",
-        "Controle financeiro com visão do lucro e integração Tiny e Bling",
+        "Controle financeiro com visão do lucro e integração com Tiny e Bling",
     ];
 
     return (
-        <section className="py-24 bg-brand-slate/60 dark:bg-dark-border/20 relative border-t border-brand-border dark:border-dark-border">
+        <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
             <GridLines />
             <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
                 <SectionHeader
-                    subtitle="TUDO NO MESMO LUGAR"
-                    title="Menos ferramentas soltas, menos custo no fim do mês"
+                    subtitle="Menos custo no fim do mês"
+                    title="Em vez de pagar 3 ferramentas + comissão por pedido"
                 />
 
                 <div className="grid lg:grid-cols-2 gap-6 items-stretch">
-                    <Card className="bg-white dark:bg-dark-surface border-brand-border dark:border-dark-border rounded-3xl shadow-none py-0 flex flex-col">
+                    <Card className="bg-white dark:bg-dark-surface border-brand-border dark:border-dark-border rounded-[24px] shadow-none py-0 flex flex-col">
                         <CardContent className="px-6 py-8 md:px-8 flex-1 flex flex-col justify-between">
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text block mb-2">
-                                    CONTRATANDO SEPARADO
+                                    Contratando separado
                                 </span>
                                 <h3 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-6">
-                                    Vários sistemas + comissões por pedido
+                                    Vários sistemas + comissões por venda
                                 </h3>
 
                                 <ul className="space-y-4">
@@ -281,11 +316,11 @@ const ComparativoFerramentas = () => {
                         </CardContent>
                     </Card>
 
-                    <Card className="bg-brand-dark border-brand-dark rounded-3xl shadow-none py-0 text-white flex flex-col">
+                    <Card className="bg-brand-dark border-brand-dark rounded-[24px] shadow-none py-0 text-white flex flex-col">
                         <CardContent className="px-6 py-8 md:px-8 flex-1 flex flex-col justify-between">
                             <div>
                                 <span className="text-xs font-bold uppercase tracking-wider text-brand-green block mb-2">
-                                    NA DUDIT
+                                    Na Dudit
                                 </span>
                                 <h3 className="text-2xl font-bold text-white mb-6">
                                     Plano Crescer com 0% de comissão
@@ -348,25 +383,25 @@ const ComoAjudaPorNegocio = () => {
         {
             num: "01",
             title: "Lojas de roupas, calçados e acessórios",
-            desc: "Controle grade de cor e tamanho sem planilhas, imprima etiquetas com código de barras e deixe a vitrine na bio para o cliente escolher e mandar o pedido pronto no WhatsApp.",
+            desc: "Controle grade de cor e tamanho sem planilhas, imprima etiquetas com código de barras e receba pedidos no sistema ou no WhatsApp usando o mesmo estoque.",
             href: "/segmentos/lojas-de-roupas-e-calcados",
         },
         {
             num: "02",
             title: "Assistências técnicas e oficinas",
-            desc: "Abra Ordens de Serviço (OS) pelo celular com fotos da entrada, envie orçamentos em PDF para aprovação no WhatsApp e dê baixa automática nas peças do estoque.",
+            desc: "Abra Ordens de Serviço (OS) pelo celular com fotos da entrada, envie orçamentos em PDF pra aprovação no WhatsApp e dê baixa automática nas peças.",
             href: "/segmentos/assistencia-tecnica-celulares",
         },
         {
             num: "03",
             title: "Confeitarias, docerias e comércio local",
-            desc: "Monte seu catálogo digital com adicionais, complementos e entrega local configurada. O pedido chega completo no WhatsApp sem pagar comissão por venda.",
+            desc: "Monte seu catálogo digital com adicionais, complementos e delivery local configurado. Receba pedidos prontos sem pagar comissão por venda.",
             href: "/segmentos/confeitarias-e-alimentacao",
         },
         {
             num: "04",
             title: "Salões, barbearias e prestadores de serviço",
-            desc: "Deixe o cliente agendar horário online 24h pelo link na bio, acompanhe o caixa diário e organize seus clientes e serviços no celular.",
+            desc: "Deixe o cliente agendar horário online 24h, acompanhe o caixa diário e organize clientes, serviços e comissões direto no celular.",
             href: "/segmentos/saloes-e-barbearias",
         },
     ];
@@ -382,7 +417,7 @@ const ComoAjudaPorNegocio = () => {
                         viewport={{ once: true }}
                         transition={{ duration: 0.5 }}
                     >
-                        <div className="bg-[#eaf7f0] dark:bg-dark-border/50 rounded-3xl p-6 md:p-10">
+                        <div className="bg-[#eaf7f0] dark:bg-dark-border/40 rounded-3xl p-6 md:p-10">
                             <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl">
                                 <img
                                     src="/images/mascots/MaisUmaVitrine.png"
@@ -401,13 +436,13 @@ const ComoAjudaPorNegocio = () => {
                         transition={{ duration: 0.5, delay: 0.1 }}
                     >
                         <span className="text-sm font-medium tracking-wider uppercase mb-4 block text-brand-inactive-text">
-                            FEITA PARA O COMÉRCIO DO DIA A DIA
+                            Feita pra rotina real
                         </span>
                         <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-brand-dark dark:text-dark-heading mb-6">
-                            Funciona para o jeito que você já trabalha
+                            Funciona pro jeito que você já trabalha
                         </h2>
                         <p className="text-brand-inactive-text text-lg leading-relaxed mb-10">
-                            Atenda no balcão, receba encomendas no WhatsApp, faça entregas locais ou envie para todo o Brasil - tudo conectado no mesmo estoque.
+                            Atenda no balcão, receba pedidos direto no sistema ou no WhatsApp, entregue na cidade ou envie pro Brasil todo — ou use só como vitrine se já tem seu próprio ERP.
                         </p>
 
                         <div className="space-y-0">
@@ -416,8 +451,7 @@ const ComoAjudaPorNegocio = () => {
                                 return (
                                     <div
                                         key={item.num}
-                                        className={`border-t border-gray-200 dark:border-dark-border ${idx === items.length - 1 ? "border-b" : ""
-                                            }`}
+                                        className={`border-t border-gray-200 dark:border-dark-border ${idx === items.length - 1 ? "border-b" : ""}`}
                                     >
                                         <button
                                             type="button"
@@ -433,14 +467,12 @@ const ComoAjudaPorNegocio = () => {
                                                 {item.title}
                                             </span>
                                             <ChevronDownIcon
-                                                className={`w-5 h-5 text-brand-inactive-text transition-transform duration-300 shrink-0 ${isOpen ? "rotate-180" : ""
-                                                    }`}
+                                                className={`w-5 h-5 text-brand-inactive-text transition-transform duration-300 shrink-0 ${isOpen ? "rotate-180" : ""}`}
                                             />
                                         </button>
                                         <div
                                             id={`lancamento-niche-panel-${idx}`}
-                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                                                }`}
+                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                                         >
                                             <div className="overflow-hidden">
                                                 <div className="pb-5 pl-12 pr-8 space-y-2">
@@ -470,69 +502,50 @@ const ComoAjudaPorNegocio = () => {
 };
 
 const ComoComecar = () => {
-    const steps = [
+    const cards = [
         {
-            num: "01",
-            title: "Apoio para colocar no ar",
-            desc: "Ajudamos você a configurar sua vitrine, entregas locais e os primeiros produtos ou serviços para já sair vendendo.",
+            title: "Use só como vitrine ou com gestão completa",
+            desc: "Já usa outro sistema? Anuncie na Dudit sem trocar de ERP. Quer organizar tudo num lugar só? Caixa, estoque, agenda e OS já estão prontos aqui.",
+            icon: StoreIcon,
         },
         {
-            num: "02",
-            title: "Suporte próximo no dia a dia",
-            desc: "Nos planos pagos você tem suporte prioritário direto com o time para tirar dúvidas sem travar a sua operação.",
+            title: "Pedidos direto no sistema, não só no WhatsApp",
+            desc: "Além do WhatsApp, receba pedidos direto no painel com pagamento online, controle de status, entrega local ou frete nacional e baixa automática de estoque.",
+            icon: StoreManagementIcon,
         },
         {
-            num: "03",
             title: "0% de comissão e sem fidelidade",
-            desc: "O valor da venda fica com você. Comece grátis ou escolha o plano ideal com liberdade para mudar quando quiser.",
+            desc: "O dinheiro da venda fica com você. Comece grátis ou ative planos e aplicativos extras conforme o seu negócio cresce, sem contrato nem multa.",
+            icon: MoneyBagIcon,
         },
     ];
 
     return (
-        <section className="py-20 bg-brand-slate/60 dark:bg-dark-border/20 relative border-t border-brand-border dark:border-dark-border">
+        <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
             <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-                    <div>
-                        <span className="text-sm font-medium tracking-wider uppercase mb-3 block text-brand-inactive-text">
-                            COMECE SEM COMPLICAÇÃO
-                        </span>
-                        <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-brand-dark dark:text-dark-heading">
-                            Sua loja funcionando em poucos minutos
-                        </h2>
-                    </div>
-                    <Button asChild variant="outline">
-                        <Link
-                            href="/auth/login?mode=partner"
-                            prefetch={false}
-                            onClick={() =>
-                                trackEvent("cta_clicked", {
-                                    source: "lancamento_steps",
-                                    target: "start_selling",
-                                    ...getAcquisitionContext(),
-                                })
-                            }
-                        >
-                            Criar conta grátis
-                        </Link>
-                    </Button>
-                </div>
+                <SectionHeader
+                    subtitle="Sem complicação"
+                    title="Sua loja no ar em poucos minutos"
+                />
 
                 <div className="grid md:grid-cols-3 gap-6">
-                    {steps.map((step) => (
-                        <div
-                            key={step.num}
-                            className="bg-white dark:bg-dark-surface p-6 rounded-2xl border border-brand-border dark:border-dark-border"
+                    {cards.map(({ title, desc, icon: Icon }) => (
+                        <article
+                            key={title}
+                            className="flex flex-col rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
                         >
-                            <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-brand-green/15 text-brand-green font-bold text-xs mb-4">
-                                {step.num}
-                            </span>
-                            <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-2">
-                                {step.title}
-                            </h3>
+                            <div className="mb-4 flex items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                    <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                                </div>
+                                <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                                    {title}
+                                </h3>
+                            </div>
                             <p className="text-sm text-brand-inactive-text leading-relaxed">
-                                {step.desc}
+                                {desc}
                             </p>
-                        </div>
+                        </article>
                     ))}
                 </div>
             </div>
@@ -544,17 +557,22 @@ const PlanosLancamento = () => {
     const plans = [
         {
             slug: "free",
-            name: "Grátis",
+            name: "Começar",
             ctaLabel: "Criar conta grátis",
             price: "0",
-            objective: "Pra colocar sua vitrine no ar e começar a vender",
+            objective: "Pra colocar sua vitrine no ar, receber pedidos no WhatsApp e começar a vender.",
             features: [
-                "Vitrine online para seus clientes",
+                "Vitrine no marketplace com 0% de comissão",
                 "Pedidos e agendamentos pelo WhatsApp",
-                "Caixa para vendas presenciais",
-                "Agenda com agendamentos online",
-                "Orçamentos simples em PDF",
-                "Até 15 itens no catálogo e 25 pedidos/mês",
+                "Link para compartilhar sua loja na bio",
+                "PDV para vendas presenciais",
+                "Agenda online e orçamentos em PDF",
+                "Cadastro de produtos, serviços e clientes",
+            ],
+            limits: [
+                "Até 15 itens no catálogo (5 fotos por item)",
+                "Até 25 pedidos/mês · 30 agendamentos/mês",
+                "1 usuário",
             ],
             popular: false,
             isDark: false,
@@ -564,14 +582,19 @@ const PlanosLancamento = () => {
             name: "Crescer",
             ctaLabel: "Escolher Crescer",
             price: "29,90",
-            objective: "Pra quem quer vender pelo site e organizar a operação",
+            objective: "Pra receber pedidos direto no sistema, vender todo dia e organizar a rotina.",
             features: [
-                "Tudo do plano Grátis + até 100 itens e 150 pedidos/mês",
+                "Tudo do plano Começar +",
+                "Receba pedidos diretamente pelo sistema (com status e estoque)",
                 "Pagamentos online com Mercado Pago",
-                "Variações (cor, tamanho) e adicionais",
-                "Ordens de serviço (OS) e entregas locais",
-                "Controle financeiro com visão do lucro",
-                "Integração com Tiny e Bling + Suporte prioritário",
+                "Delivery local, cupons, variações e adicionais",
+                "Integração com Tiny e Bling pra quem já usa ERP",
+                "Financeiro com visão do lucro, trocas, fornecedores, OS e XML",
+            ],
+            limits: [
+                "Até 200 itens no catálogo (8 fotos por item)",
+                "Até 150 pedidos/mês · 150 agendamentos/mês",
+                "Até 20 importações XML/mês · 3 usuários",
             ],
             popular: true,
             isDark: false,
@@ -581,17 +604,39 @@ const PlanosLancamento = () => {
             name: "Escalar",
             ctaLabel: "Escolher Escalar",
             price: "49,90",
-            objective: "Pra negócios sem limites e com envio nacional",
+            objective: "Pra vender pro Brasil inteiro, rodar sem limites e ter todos os apps inclusos.",
             features: [
-                "Tudo do plano Crescer + itens e pedidos ilimitados",
-                "Frete nacional automático (Correios e transportadoras)",
-                "Fluxo de caixa, DRE e importação XML",
-                "Lembretes automáticos via WhatsApp",
-                "Planos recorrentes, campanhas e até 10 usuários",
-                "Suporte prioritário",
+                "Tudo do plano Crescer +",
+                "Frete nacional automático com Correios e transportadoras",
+                "Todos os aplicativos de vendas e logística inclusos",
+                "Fluxo de caixa, DRE e metas da equipe",
+                "Campanhas promocionais, lembretes no WhatsApp e planos recorrentes",
+            ],
+            limits: [
+                "Itens, pedidos, OS, agendamentos e XML ilimitados",
+                "Até 15 fotos por item",
+                "Até 10 usuários",
             ],
             popular: false,
             isDark: true,
+        },
+    ];
+
+    const quickAddons = [
+        {
+            title: "Pacote Venda Online · R$ 19,90/mês",
+            desc: "No plano Começar: libera pedidos no sistema, Mercado Pago, delivery local, envio nacional SuperFrete e sobe pra 30 itens e 50 pedidos/mês.",
+            icon: StoreIcon,
+        },
+        {
+            title: "Frete Nacional SuperFrete · R$ 9,90/mês",
+            desc: "No plano Crescer: cotação automática e etiquetas com desconto pelos Correios e transportadoras sem trocar de plano.",
+            icon: GlobeIcon,
+        },
+        {
+            title: "Apps de Vendas e Retenção · R$ 4,99/mês",
+            desc: "Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Aniversário com Cupom. Todos inclusos grátis no plano Escalar.",
+            icon: ShoppingBagIcon,
         },
     ];
 
@@ -603,14 +648,14 @@ const PlanosLancamento = () => {
             <GridLines />
             <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
                 <div className="text-center mb-12">
-                    <Badge icon={<MoneyIcon />} variant="green">
-                        Nossos Planos
-                    </Badge>
-                    <h2 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mt-4 mb-4">
+                    <span className="mb-3 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
+                        Planos e aplicativos
+                    </span>
+                    <h2 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading mb-4">
                         Planos simples com 0% de comissão.
                     </h2>
                     <p className="text-brand-inactive-text text-lg max-w-2xl mx-auto">
-                        Sem fidelidade e sem porcentagem sobre suas vendas. Comece grátis ou escolha o plano que acompanha o ritmo do seu negócio.
+                        Sem fidelidade e sem porcentagem sobre suas vendas. Comece grátis ou escolha o plano (ou aplicativo avulso) pro seu momento.
                     </p>
                 </div>
 
@@ -622,11 +667,11 @@ const PlanosLancamento = () => {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: index * 0.1 }}
-                            className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-all duration-300 ${plan.isDark
-                                ? "bg-brand-dark border-brand-dark md:-translate-y-4 shadow-xl"
+                            className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-colors ${plan.isDark
+                                ? "bg-brand-dark border-brand-dark md:-translate-y-4"
                                 : plan.popular
-                                    ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg"
-                                    : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30"
+                                    ? "bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2"
+                                    : "bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/40"
                                 }`}
                         >
                             {plan.popular && (
@@ -644,32 +689,17 @@ const PlanosLancamento = () => {
                                 >
                                     {plan.name}
                                 </h3>
-                                <p className="text-[11px] font-bold mb-6 text-brand-green">
+                                <p className="text-xs font-semibold text-brand-green mb-4 leading-relaxed">
                                     {plan.objective}
                                 </p>
                                 <div className="flex items-baseline gap-1">
-                                    <span
-                                        className={`text-sm ${plan.isDark
-                                            ? "text-brand-inactive-text/80"
-                                            : "text-gray-300"
-                                            }`}
-                                    >
+                                    <span className={`text-sm ${plan.isDark ? "text-brand-inactive-text/80" : "text-gray-400"}`}>
                                         R$
                                     </span>
-                                    <span
-                                        className={`text-5xl font-bold ${plan.isDark
-                                            ? "text-white"
-                                            : "text-brand-dark dark:text-dark-heading"
-                                            }`}
-                                    >
+                                    <span className={`text-5xl font-bold ${plan.isDark ? "text-white" : "text-brand-dark dark:text-dark-heading"}`}>
                                         {plan.price}
                                     </span>
-                                    <span
-                                        className={`text-sm ${plan.isDark
-                                            ? "text-brand-inactive-text/80"
-                                            : "text-gray-300"
-                                            }`}
-                                    >
+                                    <span className={`text-sm ${plan.isDark ? "text-brand-inactive-text/80" : "text-gray-400"}`}>
                                         /mês
                                     </span>
                                 </div>
@@ -683,18 +713,25 @@ const PlanosLancamento = () => {
                                     <ul className="space-y-3">
                                         {plan.features.map((feature, i) => (
                                             <li key={i} className="flex items-start gap-3 text-sm">
-                                                <CheckCircleIcon
-                                                    size={16}
-                                                    className="text-brand-green mt-0.5 shrink-0"
-                                                />
-                                                <span
-                                                    className={
-                                                        plan.isDark
-                                                            ? "text-gray-300"
-                                                            : "text-gray-600 dark:text-dark-body"
-                                                    }
-                                                >
+                                                <CheckCircleIcon size={16} className="text-brand-green mt-0.5 shrink-0" />
+                                                <span className={plan.isDark ? "text-gray-300" : "text-gray-600 dark:text-dark-body"}>
                                                     {feature}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+
+                                <div className={`pt-5 border-t ${plan.isDark ? "border-white/10" : "border-brand-border"}`}>
+                                    <p className={`text-xs font-bold uppercase mb-3 ${plan.isDark ? "text-gray-400" : "text-brand-inactive-text"}`}>
+                                        Limites do plano:
+                                    </p>
+                                    <ul className="space-y-2">
+                                        {plan.limits.map((limit, i) => (
+                                            <li key={i} className="flex items-center gap-2 text-xs">
+                                                <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${plan.isDark ? "bg-brand-green" : "bg-brand-green/60"}`} />
+                                                <span className={plan.isDark ? "text-gray-300" : "text-brand-inactive-text"}>
+                                                    {limit}
                                                 </span>
                                             </li>
                                         ))}
@@ -705,10 +742,7 @@ const PlanosLancamento = () => {
                             <Button
                                 asChild
                                 variant={plan.isDark ? "default" : "outline"}
-                                className={`w-full mt-10 h-11 ${plan.isDark
-                                    ? "bg-brand-green text-white hover:bg-brand-green/90 border-0"
-                                    : ""
-                                    }`}
+                                className={`w-full mt-10 h-11 ${plan.isDark ? "bg-brand-green text-white hover:bg-brand-green/90 border-0" : ""}`}
                             >
                                 <Link
                                     href={`/auth/login?mode=partner&plan=${plan.slug}`}
@@ -725,17 +759,55 @@ const PlanosLancamento = () => {
                                     {plan.ctaLabel}
                                 </Link>
                             </Button>
-                            <p
-                                className={`text-[11px] text-center mt-3 ${plan.isDark ? "text-gray-400" : "text-brand-inactive-text"
-                                    }`}
-                            >
+                            <p className={`text-[11px] text-center mt-3 ${plan.isDark ? "text-gray-400" : "text-brand-inactive-text"}`}>
                                 Sem fidelidade · Cancele quando quiser
                             </p>
                         </motion.div>
                     ))}
                 </div>
 
-                <div className="text-center mt-8">
+                {/* Aplicativos extras (Add-ons) */}
+                <div className="mt-16">
+                    <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div>
+                            <h3 className="text-2xl font-bold text-brand-dark dark:text-dark-heading">
+                                Quer só um recurso extra sem mudar de plano?
+                            </h3>
+                            <p className="text-sm text-brand-inactive-text mt-1">
+                                Ative aplicativos avulsos direto no painel — no plano Escalar todos já vêm inclusos.
+                            </p>
+                        </div>
+                        <Link
+                            href="/institucional/planos#aplicativos"
+                            prefetch={false}
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green hover:underline shrink-0"
+                        >
+                            Ver todos os aplicativos
+                            <ArrowRightIcon className="w-4 h-4" />
+                        </Link>
+                    </div>
+
+                    <div className="grid md:grid-cols-3 gap-6">
+                        {quickAddons.map(({ title, desc, icon: Icon }) => (
+                            <article
+                                key={title}
+                                className="flex flex-col rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
+                            >
+                                <div className="mb-4 flex items-center gap-3">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
+                                        <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
+                                    </div>
+                                    <h4 className="text-base font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                                        {title}
+                                    </h4>
+                                </div>
+                                <p className="text-sm leading-relaxed text-brand-inactive-text">{desc}</p>
+                            </article>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="text-center mt-10">
                     <Link
                         href="/institucional/planos"
                         prefetch={false}
@@ -754,17 +826,17 @@ const MargemReal = () => (
     <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
         <GridLines />
         <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-            <div className="flex flex-col lg:flex-row min-h-[540px] rounded-3xl overflow-hidden shadow-xl">
+            <div className="flex flex-col lg:flex-row min-h-[540px] rounded-3xl overflow-hidden">
                 <div className="flex-1 bg-brand-dark p-10 lg:p-16 flex flex-col justify-center relative z-10">
                     <div className="relative z-10 text-white">
                         <span className="text-brand-green text-xs uppercase tracking-widest font-bold mb-4 block">
-                            SUA VENDA, SUA MARGEM.
+                            Sua venda, sua margem
                         </span>
-                        <h2 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
+                        <h2 className="text-3xl md:text-5xl font-bold mb-6 leading-tight">
                             Uma venda fora de comissão já paga o mês inteiro.
                         </h2>
-                        <p className="text-gray-300 text-lg mb-8 max-w-md leading-relaxed">
-                            Em uma única venda de R$ 200 num app ou marketplace que cobra 16%, você deixa R$ 32 em comissão - mais caro que a mensalidade inteira do plano Crescer na Dudit.
+                        <p className="text-gray-300 text-base md:text-lg mb-8 max-w-md leading-relaxed">
+                            Em uma única venda de R$ 200 num app ou marketplace que cobra 16%, você deixa R$ 32 em comissão — mais caro que a mensalidade inteira do plano Crescer na Dudit.
                         </p>
                         <Button asChild className="h-11">
                             <Link
@@ -786,86 +858,72 @@ const MargemReal = () => (
                     </div>
                 </div>
 
-                <div className="flex-1 bg-brand-green relative overflow-hidden flex items-center justify-center p-6 sm:p-10 lg:p-12">
-                    <div className="absolute inset-0 pointer-events-none">
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border border-white/20 rounded-full opacity-30" />
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] border border-white/20 rounded-full opacity-30" />
-                    </div>
-
+                <div className="flex-1 bg-brand-green relative overflow-hidden flex flex-col items-center justify-center p-6 sm:p-10 lg:p-12">
                     <div className="relative z-10 w-full max-w-xl mx-auto">
-                        <div className="mb-6 text-center">
+                        <div className="mb-8 text-center">
                             <h3 className="text-xl font-black leading-tight tracking-tight text-brand-dark sm:text-[22px]">
-                                Mesma venda.{" "}
+                                Mesma peça.{" "}
                                 <span className="text-brand-dark/55">Margens diferentes.</span>
                             </h3>
                             <span className="mx-auto mt-2 block h-0.5 w-10 rounded-full bg-brand-dark/25" />
                         </div>
 
-                        <img
-                            src="/images/landing/Marketplace-Comparision-Cards.png"
-                            alt="Comparação de margens: Marketplace vs Dudit"
-                            className="w-full max-w-[720px] mx-auto object-contain"
-                            loading="lazy"
-                        />
+                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:items-end">
+                            {marginCards.map((card, idx) => (
+                                <div
+                                    key={idx}
+                                    className={`rounded-2xl bg-white p-3 text-brand-dark ${card.elevated ? "sm:-translate-y-3" : ""}`}
+                                >
+                                    <div className="relative mb-3 overflow-hidden rounded-xl bg-[#f3f5f9] aspect-[4/3]">
+                                        <img
+                                            src="/images/landing/tenis-air.jpg"
+                                            alt="Tênis Air Zoom Ultra"
+                                            className="h-full w-full object-cover"
+                                            loading="lazy"
+                                        />
+                                        <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-dark">
+                                            {card.channel}
+                                        </span>
+                                        <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-brand-dark">
+                                            {card.badge}
+                                        </span>
+                                    </div>
+
+                                    <div className="px-0.5">
+                                        <div className="text-[11px] text-brand-inactive-text">Tênis unissex</div>
+                                        <div className="text-sm font-bold text-brand-dark">Air Zoom Ultra</div>
+                                        <div className="mt-1 flex items-baseline gap-1.5">
+                                            <span className="text-lg font-extrabold text-brand-dark">{card.price}</span>
+                                            {card.oldPrice && (
+                                                <span className="text-xs text-brand-inactive-text line-through">{card.oldPrice}</span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        className={`mt-3 flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs ${card.isNegative
+                                            ? "bg-brand-red-secondary text-brand-red-dark"
+                                            : "bg-brand-green-secondary text-brand-dark"
+                                            }`}
+                                    >
+                                        <span className="font-medium opacity-80">Lucro</span>
+                                        <div className="flex items-center gap-1">
+                                            <span className="font-bold">{card.profit}</span>
+                                            {card.diff && (
+                                                <span className="rounded-full bg-brand-green px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                                    {card.diff}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <p className="mt-4 text-center text-[11px] font-medium text-brand-dark/70">
+                            Exemplo considerando custo de R$ 60 por peça.
+                        </p>
                     </div>
-                </div>
-            </div>
-        </div>
-    </section>
-);
-
-const CtaFinal = () => (
-    <section className="py-10 bg-white dark:bg-dark-background relative">
-        <div className="max-w-[1400px] mx-auto px-4 relative z-10">
-            <div className="relative bg-brand-dark rounded-3xl p-8 md:p-10 flex flex-col md:flex-row items-center gap-8 md:gap-12 overflow-hidden">
-                <div className="absolute inset-0 opacity-10 pointer-events-none select-none">
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] sm:w-[800px] sm:h-[800px] lg:w-[1000px] lg:h-[1000px] border border-white rounded-full" />
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] sm:w-[600px] sm:h-[600px] lg:w-[750px] lg:h-[750px] border border-white rounded-full" />
-                </div>
-
-                <div className="flex-1 text-center md:text-left relative z-10">
-                    <h2 className="text-2xl md:text-[32px] font-black text-white mb-3 leading-tight">
-                        Coloque sua loja no ar hoje
-                    </h2>
-                    <p className="text-white/70 text-base md:text-lg leading-relaxed mb-6">
-                        Monte sua vitrine em minutos, compartilhe o link na bio e receba pedidos organizados no WhatsApp com 0% de comissão.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 justify-center md:justify-start">
-                        <Button asChild className="h-11">
-                            <Link
-                                href="/auth/login?mode=partner&plan=crescer"
-                                prefetch={false}
-                                onClick={() =>
-                                    trackEvent("cta_clicked", {
-                                        source: "lancamento_cta_final",
-                                        target: "start_selling",
-                                        plan: "crescer",
-                                        ...getAcquisitionContext(),
-                                    })
-                                }
-                            >
-                                Criar minha loja
-                            </Link>
-                        </Button>
-                    </div>
-                    <p className="mt-4 text-sm text-white/70">
-                        Conhece outro negócio que precisa disso?{" "}
-                        <Link
-                            href="/institucional/indique-e-ganhe"
-                            className="font-semibold text-brand-green underline underline-offset-2 hover:text-white"
-                        >
-                            Indique e ganhe 20% recorrente
-                        </Link>
-                        .
-                    </p>
-                </div>
-
-                <div className="w-[160px] md:w-[220px] shrink-0 flex items-center justify-center relative z-10">
-                    <img
-                        src="/images/mascots/Carousel2.png"
-                        alt="Venda na Dudit"
-                        className="w-full h-auto object-contain select-none"
-                    />
                 </div>
             </div>
         </div>
@@ -883,12 +941,22 @@ export default function LancamentoPage() {
                 <ComoComecar />
                 <PlanosLancamento />
                 <MargemReal />
+                <CompactBanner
+                    text="Conhece outro negócio que pode sair das comissões? Indique e ganhe 20% recorrente."
+                    buttonLabel="Ver Indique e Ganhe"
+                    href="/institucional/indique-e-ganhe"
+                />
                 <FaqSection
                     title="Dúvidas frequentes"
                     description="Respostas diretas antes de colocar sua loja no ar."
                     items={LANCAMENTO_FAQ}
                 />
-                <CtaFinal />
+                <CTA
+                    title="Coloque sua loja no ar hoje"
+                    description="Monte sua vitrine em minutos, receba pedidos direto no sistema ou no WhatsApp e venda na cidade e no Brasil com 0% de comissão."
+                    buttonLabel="Criar minha loja"
+                    buttonHref="/auth/login?mode=partner&plan=crescer"
+                />
             </main>
             <Footer />
         </div>

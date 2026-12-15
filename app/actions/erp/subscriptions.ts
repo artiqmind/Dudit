@@ -23,7 +23,7 @@ import {
 } from "@/lib/services/mercadopago/subscriptions"
 import { computeSubscriptionPeriods } from "@/lib/billing/subscription-period"
 import { SUBSCRIPTION_MESSAGES } from "@/lib/constants/messages"
-import { sendPlanChanged } from "@/lib/services/discord-general-webhook.service"
+import { sendPlanChangedEmail } from "@/lib/services/email-templates/internal-notifications.template"
 
 // ============================================================================
 // READ ACTIONS
@@ -432,7 +432,7 @@ export async function cancelSubscriptionAction(input?: {
         .limit(1)
         .maybeSingle()
 
-      sendPlanChanged({
+      sendPlanChangedEmail({
         userId: user.id,
         userEmail: user.email,
         userName: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0],
@@ -443,7 +443,7 @@ export async function cancelSubscriptionAction(input?: {
         changeType: "cancellation",
         effectiveAt: result.currentPeriodEnd || undefined,
         reason: reasonText,
-      }).catch(err => console.warn("[SUBSCRIPTION] Discord webhook failed (non-blocking):", err))
+      }).catch(err => console.warn("[SUBSCRIPTION] Cloudflare email failed (non-blocking):", err))
     }
 
     const message = result.cancelAtPeriodEnd
@@ -499,7 +499,7 @@ export async function upgradeSubscriptionAction(
     // Get current plan before change
     const currentPlan = await getPartnerPlan(partner.id)
 
-    // Fallback (até 7 dias da criação da conta) também no primeiro upgrade saindo do plano Grátis
+    // Fallback (até 7 dias da criação da conta) também no primeiro upgrade saindo do plano Começar
     if (!currentPlan || String(currentPlan.slug || "").toLowerCase() === "free" || Number(currentPlan.price || 0) <= 0) {
       try {
         const { cookies } = await import("next/headers")
@@ -525,14 +525,14 @@ export async function upgradeSubscriptionAction(
       return errorResponse(result.error || "Erro ao alterar plano")
     }
 
-    // Webhook Discord: notificar mudança de plano (fail-open)
+    // Cloudflare Email: notificar mudança de plano (fail-open)
     const { getAllPlans } = await import("@/lib/services/subscription.service")
     const allPlans = await getAllPlans()
     const newPlan = allPlans.find(p => p.id === newPlanId)
 
     if (newPlan && currentPlan) {
       const changeType = result.type === "upgrade" ? "upgrade" : "downgrade"
-      sendPlanChanged({
+      sendPlanChangedEmail({
         userId: user.id,
         userEmail: user.email,
         userName: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0],
@@ -540,7 +540,7 @@ export async function upgradeSubscriptionAction(
         previousPlan: currentPlan.name || currentPlan.slug || "Desconhecido",
         newPlan: newPlan.name || newPlan.slug || "Desconhecido",
         changeType,
-      }).catch(err => console.warn("[SUBSCRIPTION] Discord webhook failed (non-blocking):", err))
+      }).catch(err => console.warn("[SUBSCRIPTION] Cloudflare email failed (non-blocking):", err))
     }
 
     return successResponse({

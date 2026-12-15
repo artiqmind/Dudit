@@ -98,9 +98,8 @@ const PlanCard: React.FC<PlanCardProps> = ({
 
     // Dynamic features header
     let featuresHeader = "O que está incluso:"
-    if (slug === "crescer") featuresHeader = "Tudo do Começar +"
-    else if (slug === "escalar") featuresHeader = "Tudo do Crescer +"
-    else if (slug === "profissional") featuresHeader = "Tudo do Escalar +"
+    if (slug === "crescer") featuresHeader = "Tudo do plano Começar +"
+    else if (slug === "escalar") featuresHeader = "Tudo do plano Crescer +"
 
     return (
         <motion.div
@@ -125,7 +124,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
                 <h3 className={`text-xl font-bold mb-1 ${isDark ? "text-white" : "text-brand-dark dark:text-dark-heading"}`}>
                     {name}
                 </h3>
-                <p className="text-[10px] font-bold text-brand-green mb-4">
+                <p className="text-xs font-semibold text-brand-green mb-4">
                     {objective}
                 </p>
 
@@ -137,7 +136,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
                     )}
                     <div className="flex items-baseline gap-1 mt-1">
                         <span className={`text-3xl font-bold ${isDark ? "text-white" : "text-brand-dark dark:text-dark-heading"}`}>
-                            {price > 0 ? formatCurrency(displayPrice) : "Grátis"}
+                            {price > 0 ? formatCurrency(displayPrice) : "Começar"}
                         </span>
                         {price > 0 && (
                             <span className={`text-sm ${isDark ? "text-brand-inactive-text/80" : "text-gray-300"}`}>
@@ -1202,7 +1201,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                                 </h2>
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-2xl md:text-3xl font-bold text-brand-dark dark:text-dark-heading">
-                                                        {subData ? (displayPlanPrice > 0 ? formatCurrency(displayPlanPrice) : "Grátis") : "..."}
+                                                        {subData ? (displayPlanPrice > 0 ? formatCurrency(displayPlanPrice) : "Começar") : "..."}
                                                     </span>
                                                     {displayPlanPrice > 0 && (
                                                         <span className="text-xs text-brand-inactive-text font-normal">/mês</span>

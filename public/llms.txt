@@ -13,12 +13,13 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 - **Para Quem Quer Sistema de Gestão (Mini-ERP + PDV)**: Para lojas e prestadores de serviço - frente de caixa (PDV) no celular, controle de estoque com grade de variações (cor e tamanho), Ordens de Serviço (OS) com fotos e aprovação digital, Agendamento Online 24h, Orçamentos em PDF, Recibos e Controle Financeiro.
 - **Integração Nativa com Tiny ERP e Bling**: Sincronização de estoque em tempo real e envio automático de pedidos para emissão de NF-e sem retrabalho manual.
 
-## Planos e Preços
+## Planos, Preços e Aplicativos Extras (Add-ons)
 
-- **Começar**: R$ 0/mês com 0% de comissão da Dudit.
-- **Crescer**: R$ 29,90/mês com 0% de comissão da Dudit (inclui variações, OS, Mercado Pago e integração com Tiny ERP e Bling).
-- **Escalar**: R$ 49,90/mês com 0% de comissão da Dudit (inclui frete nacional automático por Correios e transportadoras, DRE e itens ilimitados).
-- [Planos e Preços](https://dudit.com.br/institucional/planos): Detalhes completos dos planos (em pagamentos online integrados, aplicam-se apenas as taxas do meio de pagamento escolhido).
+- **Começar**: R$ 0/mês com 0% de comissão da Dudit (vitrine no marketplace, pedidos prontos no WhatsApp, PDV básico, agenda e orçamentos em PDF; até 15 itens, 25 pedidos/mês).
+- **Crescer**: R$ 29,90/mês com 0% de comissão da Dudit (pedidos recebidos direto no sistema, Mercado Pago, delivery local, variações, OS, 200 itens, 20 XML/mês e integração com Tiny ERP e Bling).
+- **Escalar**: R$ 49,90/mês com 0% de comissão da Dudit (frete nacional automático por Correios e transportadoras, DRE, itens e pedidos ilimitados e todos os aplicativos inclusos).
+- **Aplicativos extras (add-ons)**: Pacote Venda Online (R$ 19,90/mês no Começar: pedidos no sistema, Mercado Pago, delivery local, SuperFrete e limite de 30 itens/50 pedidos), Frete Nacional SuperFrete (R$ 9,90/mês no Crescer) e apps de vendas/retenção (Lembrete de Sacola, Order Bump, Lembrete de Retorno e Aniversário com Cupom por R$ 4,99/mês cada; todos inclusos no Escalar).
+- [Planos e Preços](https://dudit.com.br/institucional/planos): Detalhes completos dos planos e aplicativos (em pagamentos online integrados, aplicam-se apenas as taxas do meio de pagamento escolhido).
 
 ## Perguntas Frequentes Diretas
 

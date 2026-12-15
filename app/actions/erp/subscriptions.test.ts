@@ -48,8 +48,8 @@ vi.mock("@/lib/services/mercadopago/subscriptions", () => ({
   getMpSubscriptionStatus: vi.fn(),
 }))
 
-vi.mock("@/lib/services/discord-general-webhook.service", () => ({
-  sendPlanChanged: vi.fn().mockResolvedValue(undefined),
+vi.mock("@/lib/services/email-templates/internal-notifications.template", () => ({
+  sendPlanChangedEmail: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock("@/lib/security/require-rate-limit", () => ({
@@ -68,7 +68,7 @@ vi.mock("@/lib/secure-logger", () => ({
 import { getPartnerPlan, getPartnerSubscription, getUsageCounters } from "@/lib/services/subscription.service"
 import { computeSubscriptionPeriods } from "@/lib/billing/subscription-period"
 import { getMpSubscriptionStatus, cancelMpSubscription } from "@/lib/services/mercadopago/subscriptions"
-import { sendPlanChanged } from "@/lib/services/discord-general-webhook.service"
+import { sendPlanChangedEmail } from "@/lib/services/email-templates/internal-notifications.template"
 
 const PENDING_PURCHASE = {
   id: "purchase-1",
@@ -418,7 +418,7 @@ describe("cancelSubscriptionAction - plan cancellation Discord webhook", () => {
     })
   })
 
-  it("notifies Discord via sendPlanChanged when a Dudit plan is cancelled", async () => {
+  it("notifies via Cloudflare Email (sendPlanChangedEmail) when a Dudit plan is cancelled", async () => {
     const res: any = await cancelSubscriptionAction({
       reason: "Muito caro",
       reasonCategory: "too_expensive",
@@ -427,7 +427,7 @@ describe("cancelSubscriptionAction - plan cancellation Discord webhook", () => {
     expect(res.success).toBe(true)
     expect(res.data.cancelAtPeriodEnd).toBe(true)
     expect(mockAdmin.from).toHaveBeenCalledWith("stores")
-    expect(sendPlanChanged).toHaveBeenCalledWith(
+    expect(sendPlanChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         partnerName: "Loja Teste",
         changeType: "cancellation",

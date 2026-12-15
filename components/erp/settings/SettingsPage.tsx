@@ -202,14 +202,6 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const canAccessIntegrations = canRbac("settings.settings_integrations") && !isDesapego
   const canAccessCommissions = canRbac("settings.settings_comissions") && !isDesapego && !isQuick
   const canAccessTeam = canRbac("settings.settings_team") && !isDesapego && !isQuick
-  const canAccessPayments = canRbac("settings.settings_payments") && !isDesapego
-  const canAccessReturns = canRbac("settings.settings_returns") && !isDesapego && !isQuick
-  const canAccessDelivery = canRbac("settings.settings_delivery") && !isDesapego
-  const canAccessSalesSettings = canRbac("settings.settings_negocio") && !isDesapego
-  const canAccessReceipts = canRbac("settings.settings_messages") && !isDesapego
-  const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
-  const canAccessResources = canRbac("settings.settings_resources")
-  const hasAdditionalSettings = canAccessResources || canAccessIntegrations
   const { data: partnerAddons = [] } = useQuery({
     queryKey: ["erp", "partner-addons", partner.id],
     queryFn: async () => {
@@ -227,12 +219,20 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
     (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
   )
 
+  const canAccessPayments = canRbac("settings.settings_payments") && !isDesapego
+  const canAccessReturns = canRbac("settings.settings_returns") && !isDesapego && (!isQuick || hasMpAddon || hasMinimumPlan(planSlug, "crescer"))
+  const canAccessDelivery = canRbac("settings.settings_delivery") && !isDesapego
+  const canAccessSalesSettings = canRbac("settings.settings_negocio") && !isDesapego
+  const canAccessReceipts = canRbac("settings.settings_messages") && !isDesapego
+  const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
+  const canAccessResources = canRbac("settings.settings_resources")
+  const hasAdditionalSettings = canAccessResources || canAccessIntegrations
   const teamPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
   const paymentsPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasMpAddon
   const commissionsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
   const deliveryPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasSfAddon
   // Integrações (e a aba Aplicativos/Add-ons) ficam sempre acessíveis para que
-  // parceiros no plano Grátis possam assinar add-ons e conectar MP/SuperFrete.
+  // parceiros no plano Começar possam assinar add-ons e conectar MP/SuperFrete.
   const integrationsPlanBlocked = false
 
   React.useEffect(() => {

@@ -88,6 +88,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
     const [isScrolled, setIsScrolled] = useState(false)
     const scrollContainerRef = useRef<HTMLDivElement>(null)
     const [advancedEnabled, setAdvancedEnabled] = useState(false)
+    const [deliveryEnabled, setDeliveryEnabled] = useState(false)
     const [chargeByDistance, setChargeByDistance] = useState(false)
     const [editingRule, setEditingRule] = useState<any | null>(null)
     const [ruleToDelete, setRuleToDelete] = useState<any | null>(null)
@@ -163,26 +164,25 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
     }, [])
 
     const isFree = planSlug === "free"
+    const canConfigureLocalDelivery = !isFree || deliveryEnabled
 
     const handlePayerSelect = useCallback((payer: "customer" | "seller") => {
-        if (isFree) {
+        if (!canConfigureLocalDelivery) {
             openPlanUpgrade("crescer")
             return
         }
         setSettings(s => ({ ...s, deliveryPayer: payer }))
-    }, [isFree, openPlanUpgrade])
+    }, [canConfigureLocalDelivery, openPlanUpgrade])
 
     async function reload() {
         setLoading(true)
         const res = await getPartnerDeliveryConfigAction(partnerId, storeId)
         if (res.success) {
             setPlanSlug(res.planSlug)
+            setDeliveryEnabled(Boolean(res.capability.deliveryEnabled))
             setAdvancedEnabled(res.capability.advancedEnabled)
             const sfEnabled = Boolean(res.hasSuperFrete)
             setHasSuperFrete(sfEnabled)
-            if (res.planSlug === "free" && sfEnabled) {
-                setActiveTab((prev) => (prev === "delivery" ? "carrier" : prev))
-            }
             setSettings({
                 baseFee: String(res.settings.baseFee || 0),
                 includedKm: String(res.settings.includedKm || 0),
@@ -337,14 +337,14 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 {/* Tab: Entrega */}
                                 <TabsContent value="delivery" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                                        {isFree ? (
+                                        {!canConfigureLocalDelivery ? (
                                             <div className="py-12">
                                                 <IconPlaceholder
                                                     placeholderType="image"
                                                     imageSrc="/images/mascots/Entregas.png"
                                                     imageAlt="Recurso do plano Crescer"
-                                                    title="Entregas locais no plano Crescer"
-                                                    subtitle="A configuração de delivery próprio está disponível a partir do plano Crescer. Para envios pelos Correios e transportadoras, use a aba Transportadora."
+                                                    title="Entregas locais no Pacote Venda Online ou Crescer"
+                                                    subtitle="A configuração de delivery próprio está disponível no Pacote Venda Online (R$ 19,90/mês) ou a partir do plano Crescer."
                                                     itemButton={{
                                                         text: "Conhecer plano Crescer",
                                                         action: () => openPlanUpgrade("crescer"),

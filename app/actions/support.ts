@@ -6,10 +6,10 @@ import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { sanitizeString, sanitizeUUID } from "@/lib/security/input-sanitizer"
 import {
-  sendDiscordSupportNotification,
   generateTicketId,
   type SupportCategory,
 } from "@/lib/services/discord-support.service"
+import { sendSupportTicketEmail } from "@/lib/services/email-templates/internal-notifications.template"
 
 export interface SubmitSupportInput {
   email: string
@@ -44,7 +44,7 @@ const ALLOWED_CATEGORIES: SupportCategory[] = [
 ]
 
 /**
- * Submit a support ticket. Sends to Discord webhook, no DB persistence.
+ * Submit a support ticket. Sends via Cloudflare Email Sending, no DB persistence.
  */
 export async function submitSupportTicketAction(
   input: SubmitSupportInput
@@ -130,8 +130,8 @@ export async function submitSupportTicketAction(
   // 6. Generate ticket ID
   const ticketId = generateTicketId()
 
-  // 7. Send Discord notification (non-blocking)
-  sendDiscordSupportNotification({
+  // 7. Send support ticket email via Cloudflare Email Sending (non-blocking)
+  sendSupportTicketEmail({
     ticketId,
     email: sanitizedEmail,
     category: input.category,
@@ -144,7 +144,7 @@ export async function submitSupportTicketAction(
     metadata,
     createdAt: new Date(),
   }).catch((err) => {
-    console.error("[submitSupportTicketAction] Background Discord webhook error:", err)
+    console.error("[submitSupportTicketAction] Background Cloudflare email error:", err)
   })
 
   return {

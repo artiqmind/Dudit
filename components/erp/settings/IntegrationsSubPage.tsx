@@ -1751,20 +1751,20 @@ export const IntegrationsSubPage = ({
         ],
         national_selling_pack: [
             {
-                title: "O que é o Venda Online & Frete Nacional?",
-                description: "É o pacote pensado para quem usa a Dudit no plano Grátis e quer vender para todo o Brasil sem precisar assinar um plano completo de gestão.\n\nCom ele, sua vitrine passa a aceitar pagamentos online com Mercado Pago e calcula frete nacional automático com a SuperFrete.",
+                title: "O que é o Pacote Venda Online?",
+                description: "É o pacote pensado pra quem está no Grátis (ou já usa outro sistema) e quer vender na cidade e pro Brasil todo sem precisar trocar de sistema.\n\nEle libera pagamento online com Mercado Pago, delivery local configurado e frete nacional automático com a SuperFrete — tudo com 0% de comissão.",
             },
             {
                 title: "O que está incluso por R$ 19,90/mês?",
                 list: [
                     "💳 Checkout online na vitrine com Mercado Pago (Pix, cartão de crédito, débito e boleto)",
+                    "🛵 Delivery local configurado na sua cidade + tela de Expedição e Entregas",
                     "📦 Frete nacional automático via SuperFrete (Correios, JadLog, Loggi e J&T) com emissão de etiquetas",
-                    "🚚 Acesso à tela de Expedição e Entregas e configuração de frete grátis por estado",
-                    "📈 Bônus de limites no plano Grátis: de 15 para 30 itens no catálogo e de 25 para 50 pedidos/mês",
+                    "📈 Mais espaço pra vender: de 15 para 30 itens no catálogo e de 25 para 50 pedidos/mês",
                 ],
             },
             {
-                title: "Como começar a vender pro Brasil todo?",
+                title: "Como começar a vender?",
                 description: "Assim que você ativa o pacote, seus pedidos passam automaticamente para o checkout da Dudit. Depois, basta conectar sua conta do Mercado Pago e da SuperFrete na aba Integrações e já sair vendendo com 0% de comissão.",
             },
         ],
@@ -1865,7 +1865,7 @@ export const IntegrationsSubPage = ({
                                                         ) : !canUseMercadoPago ? (
                                                             <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 cursor-pointer" onClick={() => openPlanUpgrade("crescer")}>
                                                                 <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Crescer ou Add-on</span>
+                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Crescer ou Pacote</span>
                                                             </div>
                                                         ) : (
                                                             <Badge variant="gray"></Badge>
@@ -2069,7 +2069,7 @@ export const IntegrationsSubPage = ({
                                                         ) : !canUseSuperFrete ? (
                                                             <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 cursor-pointer" onClick={() => openPlanUpgrade("escalar")}>
                                                                 <img src={planStarIconForTarget("escalar")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Escalar ou Add-on</span>
+                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Escalar ou Pacote</span>
                                                             </div>
                                                         ) : (
                                                             <Badge variant="gray"></Badge>
@@ -2433,13 +2433,13 @@ export const IntegrationsSubPage = ({
                                                 <>
                                                     {logisticsAddons.length > 0 && (
                                                         <FormSection
-                                                            title="Venda Online e Envio Nacional"
+                                                            title="Venda Online e Entregas"
                                                             description={
                                                                 planSlug === "crescer"
-                                                                    ? "Seu plano Crescer já inclui pagamentos online com Mercado Pago. Adicione o frete nacional abaixo para enviar para todo o Brasil."
+                                                                    ? "Seu plano Crescer já inclui Mercado Pago e delivery local. Ative o Frete Nacional abaixo para enviar para todo o Brasil."
                                                                     : planSlug === "escalar"
-                                                                        ? "Seu plano Escalar já inclui Mercado Pago e Frete Nacional (SuperFrete) sem custo adicional."
-                                                                        : "Receba pagamentos online com Mercado Pago e envie para todo o Brasil com SuperFrete sem precisar assinar um plano completo de gestão."
+                                                                        ? "Seu plano Escalar já inclui Mercado Pago, delivery local e Frete Nacional (SuperFrete) sem custo extra."
+                                                                        : "Receba online com Mercado Pago, faça delivery na sua cidade e envie pro Brasil todo com SuperFrete — sem precisar trocar de sistema."
                                                             }
                                                         >
                                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -4201,7 +4201,7 @@ export const IntegrationsSubPage = ({
                                     : selectedAddonForModal?.slug === "service_return"
                                         ? "O que é o Lembrete de Retorno?"
                                         : selectedAddonForModal?.slug === "national_selling_pack"
-                                            ? "O que é o Venda Online & Frete Nacional?"
+                                            ? "O que é o Pacote Venda Online?"
                                             : selectedAddonForModal?.slug === "national_shipping"
                                                 ? "O que é o Frete Nacional (SuperFrete)?"
                                                 : "O que é o Aniversário com Cupom?"

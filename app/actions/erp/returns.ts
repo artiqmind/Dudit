@@ -38,6 +38,14 @@ import {
 } from "@/lib/returns/calculations"
 import { captureError, addMonitoringBreadcrumb } from "@/lib/monitoring/sentry"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+import { hasReturnsAccess } from "@/lib/services/addon.service"
+
+async function requireReturnsModuleAccess(partnerId: string): Promise<void> {
+    const allowed = await hasReturnsAccess(partnerId)
+    if (!allowed) {
+        throw new Error("Trocas e devoluções exigem o Pacote Venda Online ou plano Crescer/Escalar.")
+    }
+}
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { isSystemResourceActive } from "@/lib/system-resources"
 import { sendSlaExpired } from "@/lib/services/discord-general-webhook.service"
@@ -993,7 +1001,7 @@ export async function createReturnRequestAction(input: unknown) {
             remainingQuantities,
             verifiedEvidence,
         ] = await Promise.all([
-            requireMinimumPlan(data.partnerId, "crescer"),
+            requireReturnsModuleAccess(data.partnerId),
             getPartnerCapabilities(data.partnerId),
             requirePermission(data.partnerId, "orders", "edit", user),
             getCurrentPartnerContext(),
@@ -1188,7 +1196,8 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
         if (!ownsOrder) throw new Error("Sem permissao")
 
         const businessInfo = normalizeBusinessInfo(storeRow?.business_info || partnerRow?.business_info)
-        const hasReturnsModule = hasMinimumPlan(plan?.slug || "free", "crescer") && isSystemResourceActive(businessInfo, "returns")
+        const returnsPlanAllowed = await hasReturnsAccess(order.partner_id, plan?.slug || "free").catch(() => false)
+        const hasReturnsModule = returnsPlanAllowed && isSystemResourceActive(businessInfo, "returns")
         if (!hasReturnsModule) {
             throw new Error("Esta loja gerencia trocas e devoluções diretamente via WhatsApp.")
         }
@@ -1738,7 +1747,7 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
         const supabase = createAdminClient()
 
         const [, access, reqRes] = await Promise.all([
-            requireMinimumPlan(data.partnerId, "crescer"),
+            requireReturnsModuleAccess(data.partnerId),
             requirePermission(data.partnerId, "orders", "edit", user),
             supabase
                 .from("return_requests")
@@ -1963,7 +1972,7 @@ export async function processReturnRequestAction(
             requestRes = reqResult
         } else {
             const [, access, reqResult] = await Promise.all([
-                requireMinimumPlan(data.partnerId, "crescer"),
+                requireReturnsModuleAccess(data.partnerId),
                 requirePermission(data.partnerId, "orders", "edit", user),
                 requestQuery,
             ])
@@ -3373,8 +3382,9 @@ export async function getReturnEvidencePresignedUploadUrlAction(
         await requirePermission(partnerId, "orders", "edit")
 
         const plan = await getPartnerPlan(partnerId)
-        if (plan.slug.toLowerCase() !== "crescer" && plan.slug.toLowerCase() !== "escalar") {
-            return { success: false, error: "Upload de documentos não permitido no seu plano. Faça um upgrade!" }
+        const returnsAllowed = await hasReturnsAccess(partnerId, plan.slug)
+        if (!returnsAllowed) {
+            return { success: false, error: "Upload de documentos não permitido no seu plano. Ative o Pacote Venda Online ou faça upgrade!" }
         }
 
         const { validateUploadRequest } = await import("@/lib/security/file-validator")
@@ -3422,11 +3432,12 @@ export async function saveReturnEvidenceAction(
         const user = await requireUser()
 
         const plan = await getPartnerPlan(partnerId)
-        if (plan.slug.toLowerCase() !== "crescer" && plan.slug.toLowerCase() !== "escalar") {
-            return { success: false, error: "Upload de documentos não permitido no seu plano. Faça um upgrade!" }
+        const returnsAllowed = await hasReturnsAccess(partnerId, plan.slug)
+        if (!returnsAllowed) {
+            return { success: false, error: "Upload de documentos não permitido no seu plano. Ative o Pacote Venda Online ou faça upgrade!" }
         }
 
-        const maxCount = plan.slug.toLowerCase() === "crescer" ? 2 : 5
+        const maxCount = plan.slug.toLowerCase() === "escalar" ? 5 : 2
         const admin = createAdminClient()
 
         const { data: request, error: requestErr } = await admin

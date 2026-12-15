@@ -299,7 +299,7 @@ export const resolveMarketplaceCapabilities = cache(
     const returnsViaDudit =
       baseOrderFlow === "dudit" &&
       hasResource("returns") &&
-      planHasFeature("returns_and_exchanges")
+      (planHasFeature("returns_and_exchanges") || mpAddonAccess)
 
     const appointmentsViaDudit =
       baseOrderFlow === "dudit" &&

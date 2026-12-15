@@ -467,11 +467,11 @@ VALUES
     0,
     '{
       "products": 15,
-      "images_per_product": 2,
-      "total_images": 30,
+      "images_per_product": 5,
+      "total_images": 75,
       "users": 1,
-      "orders_per_month": 20,
-      "appointments_per_month": 20,
+      "orders_per_month": 25,
+      "appointments_per_month": 30,
       "quotes_per_month": 10
     }'::jsonb,
     '[
@@ -491,60 +491,19 @@ VALUES
     ]'::jsonb
   ),
   (
-    'Vendedor',
-    'vendedor',
-    19.90,
+    'Crescer',
+    'crescer',
+    29.90,
     1,
     '{
-      "products": 100,
-      "images_per_product": 5,
-      "total_images": 500,
+      "products": 200,
+      "images_per_product": 8,
+      "total_images": 1600,
       "users": 3,
       "orders_per_month": 150,
       "appointments_per_month": 150,
-      "quotes_per_month": 30
-    }'::jsonb,
-    '[
-      "public_storefront",
-      "customer_management",
-      "product_management",
-      "service_management",
-      "category_management",
-      "basic_inventory",
-      "appointments",
-      "quotes",
-      "technical_specs",
-      "pdv_basic",
-      "whatsapp_orders",
-      "whatsapp_bookings",
-      "qr_code_profile",
-      "mercado_pago_checkout",
-      "system_orders",
-      "system_bookings",
-      "product_variants",
-      "product_complements",
-      "promotions_and_coupons",
-      "local_shipping_config",
-      "supplier_management",
-      "financial_categories",
-      "xml_import",
-      "basic_financial",
-      "basic_reports"
-    ]'::jsonb
-  ),
-  (
-    'Crescer',
-    'crescer',
-    49.90,
-    2,
-    '{
-      "products": 500,
-      "images_per_product": 8,
-      "total_images": "unlimited",
-      "users": 5,
-      "orders_per_month": "unlimited",
-      "appointments_per_month": "unlimited",
-      "quotes_per_month": "unlimited"
+      "quotes_per_month": 30,
+      "xml_imports_per_month": 20
     }'::jsonb,
     '[
       "public_storefront",
@@ -572,30 +531,24 @@ VALUES
       "xml_import",
       "basic_financial",
       "basic_reports",
-      "national_shipping",
-      "full_shipping_management",
-      "advanced_financial",
-      "cash_flow",
-      "dre_report",
-      "advanced_reports",
       "service_orders",
-      "returns_and_exchanges",
-      "product_kits"
+      "returns_and_exchanges"
     ]'::jsonb
   ),
   (
-    'Profissional',
-    'profissional',
-    79.90,
-    3,
+    'Escalar',
+    'escalar',
+    49.90,
+    2,
     '{
       "products": "unlimited",
-      "images_per_product": 10,
+      "images_per_product": 15,
       "total_images": "unlimited",
       "users": 10,
       "orders_per_month": "unlimited",
       "appointments_per_month": "unlimited",
-      "quotes_per_month": "unlimited"
+      "quotes_per_month": "unlimited",
+      "xml_imports_per_month": "unlimited"
     }'::jsonb,
     '[
       "public_storefront",
@@ -623,21 +576,18 @@ VALUES
       "xml_import",
       "basic_financial",
       "basic_reports",
+      "service_orders",
+      "returns_and_exchanges",
       "national_shipping",
       "full_shipping_management",
       "advanced_financial",
       "cash_flow",
       "dre_report",
       "advanced_reports",
-      "service_orders",
-      "returns_and_exchanges",
-      "product_kits",
-      "marketplace_highlight",
-      "search_priority",
-      "complete_reports",
-      "subscriptions_recurring",
-      "multistore",
-      "invoice_integration"
+      "promotions_campaigns",
+      "goals_management",
+      "reminders",
+      "subscriptions_recurring"
     ]'::jsonb
   )
 ON CONFLICT (slug) DO UPDATE SET

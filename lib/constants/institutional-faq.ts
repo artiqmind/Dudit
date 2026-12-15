@@ -33,7 +33,7 @@ export const VENDER_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "A Dudit cobra comissão sobre o que eu vender?",
-        answer: "Não. É 0% de comissão da Dudit em qualquer venda. Você começa no plano gratuito ou paga apenas uma mensalidade fixa se precisar de mais espaço ou envio nacional. Se ativar pagamento online pelo Mercado Pago, entra só a taxa normal do próprio meio de pagamento.",
+        answer: "Não. É 0% de comissão da Dudit em qualquer venda. Você começa no plano Começar ou paga apenas uma mensalidade fixa se precisar de mais espaço ou envio nacional. Se ativar pagamento online pelo Mercado Pago, entra só a taxa normal do próprio meio de pagamento.",
     },
     {
         question: "Consigo vender só na minha cidade ou pro Brasil inteiro?",
@@ -64,7 +64,7 @@ export const SISTEMA_FAQ: InstitutionalFaqItem[] = [
     },
     {
         question: "Tem custo pra começar ou contrato de fidelidade?",
-        answer: "Você pode começar no plano gratuito sem cartão de crédito. Se depois quiser subir para o Crescer ou Escalar, é mensalidade fixa, 0% de comissão e cancelamento quando quiser, sem multa.",
+        answer: "Você pode começar no plano Começar sem cartão de crédito. Se depois quiser subir para o Crescer ou Escalar, é mensalidade fixa, 0% de comissão e cancelamento quando quiser, sem multa.",
     },
     {
         question: "Perco meus dados se mudar de plano ou cancelar?",
@@ -92,15 +92,19 @@ export const SOBRE_FAQ: InstitutionalFaqItem[] = [
 export const PLANOS_FAQ: InstitutionalFaqItem[] = [
     {
         question: "A Dudit pega alguma porcentagem das minhas vendas?",
-        answer: "Não. 0% de comissão em todos os planos - do Grátis ao Escalar. Se você ativar pagamento online pelo Mercado Pago, paga apenas a taxa normal da operadora.",
+        answer: "Não. 0% de comissão em todos os planos - do Começar ao Escalar. Se você ativar pagamento online pelo Mercado Pago, paga apenas a taxa normal da operadora.",
+    },
+    {
+        question: "Qual a diferença entre receber pedido no WhatsApp e receber direto no sistema?",
+        answer: "No plano Começar o cliente escolhe tudo na sua vitrine e envia o pedido montado no seu WhatsApp. A partir do Crescer (ou ativando o Pacote Venda Online no Começar), os pedidos também caem direto no painel da Dudit com pagamento online (Pix, cartão e boleto), acompanhamento de status, entrega local ou frete nacional e baixa automática de estoque.",
     },
     {
         question: "Posso usar só como vitrine ou só como sistema?",
-        answer: "Sim! Você usa só o que fizer sentido pro seu negócio. Quem já tem outro sistema não precisa trocar nada: pode entrar no Grátis e assinar apenas o add-on Venda Online & Frete Nacional (R$ 19,90/mês) para vender online com pagamento e envio pro Brasil todo — ou integrar Tiny/Bling a partir do Crescer.",
+        answer: "Sim! Você usa só o que fizer sentido pro seu negócio. Quem já tem outro sistema não precisa trocar nada: pode entrar no Começar e ativar apenas o Pacote Venda Online (R$ 19,90/mês) para receber online, fazer delivery na cidade e enviar pro Brasil todo — ou integrar Tiny/Bling a partir do Crescer.",
     },
     {
         question: "Em qual plano entra entrega na cidade e envio pro Brasil?",
-        answer: "No Grátis você combina a entrega pelo WhatsApp — ou ativa o add-on Venda Online & Frete Nacional (R$ 19,90/mês) pra liberar Mercado Pago, frete nacional com SuperFrete e gestão de envios sem precisar de ERP. No Crescer (R$ 29,90/mês) entram as entregas locais configuradas (delivery próprio) e pagamento online, podendo somar só o SuperFrete por R$ 9,90/mês. No Escalar (R$ 49,90/mês) tudo já vem incluso e ilimitado, incluindo cobrança por km adicional e regras por horário.",
+        answer: "No Começar você combina a entrega pelo WhatsApp — ou ativa o Pacote Venda Online (R$ 19,90/mês) pra liberar Mercado Pago, delivery local na cidade e envio nacional via SuperFrete sem precisar de ERP. No Crescer (R$ 29,90/mês) delivery local e pagamento online já vêm inclusos, e você pode somar só o SuperFrete por R$ 9,90/mês. No Escalar (R$ 49,90/mês) tudo já vem incluso e ilimitado, incluindo cobrança por km adicional e regras por horário.",
     },
     {
         question: "Tem fidelidade ou multa se eu cancelar?",

@@ -305,34 +305,30 @@ export default function CreateOrder({
         return items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0)
     }, [items])
 
-    const [depositSettings, setDepositSettings] = useState<{ depositEnabled: boolean; depositPercentage: number }>({
-        depositEnabled: false,
+    const [depositSettings, setDepositSettings] = useState<{ depositPercentage: number }>({
         depositPercentage: 50,
     })
 
-    const depositSettingsLoadedRef = useRef(false)
-
     const serviceSubtotal = useMemo(
-        () => items.filter((item) => item.isService).reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+        () => items
+            .filter((item) => Boolean(item.isService || item.serviceId || item.lineType === "service_booking"))
+            .reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
         [items],
     )
 
     useEffect(() => {
-        if (!partnerId || serviceSubtotal <= 0 || depositSettingsLoadedRef.current) return
-        depositSettingsLoadedRef.current = true
+        if (!partnerId) return
         let active = true
         getServiceCheckoutSettingsAction(partnerId).then((res) => {
             if (active && res?.success && res?.settings) {
                 setDepositSettings({
-                    depositEnabled: Boolean(res.settings.depositEnabled),
                     depositPercentage: Number(res.settings.depositPercentage || 50),
                 })
             }
         })
         return () => { active = false }
-    }, [partnerId, serviceSubtotal])
+    }, [partnerId])
     const depositChargeAmount = useMemo(() => {
-        if (!depositSettings.depositEnabled) return 0
         if (serviceSubtotal <= 0) return 0
         const pct = (depositSettings.depositPercentage || 50) / 100
         const raw = Math.round(serviceSubtotal * pct * 100) / 100
@@ -2723,7 +2719,7 @@ export default function CreateOrder({
                             originalPaymentProvider={originalPaymentProvider}
                             onConfirm={handleConfirmPayment}
                             deliveryMethod={deliveryMethod}
-                            allowDepositCharge={depositSettings.depositEnabled && serviceSubtotal > 0.009 && !isAlreadyPaid}
+                            allowDepositCharge={serviceSubtotal > 0.009 && !isAlreadyPaid}
                             depositChargeAmount={depositChargeAmount}
                             depositPercentage={depositSettings.depositPercentage}
                             existingDepositPending={hasPendingExistingDeposit}

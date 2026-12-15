@@ -8977,16 +8977,16 @@ Quando o pedido foi feito pelo sistema, abra **Pedidos** no topo do site para so
 
 | Plano | Para quem é | Limites principais |
 | :--- | :--- | :--- |
-| **Começar** | Pra começar a vender e organizar o negócio | Até 15 itens no catálogo, 25 pedidos por mês, 1 usuário. |
-| **Crescer** | Pra quem quer crescer e vender mais | Até 100 itens, 150 pedidos por mês, 20 importações XML por mês, 3 usuários. |
-| **Escalar** | Pra negócios que precisam de mais controle | Itens e pedidos ilimitados, importações XML ilimitadas, 15 imagens por item, 10 usuários. |
+| **Começar** | Pra colocar sua vitrine no ar, organizar suas vendas e começar a vender. | Até 15 itens no catálogo (5 fotos por item), 25 pedidos por mês, 30 agendamentos por mês, 1 usuário. |
+| **Crescer** | Pra quem vende todo dia e quer organizar melhor a rotina do negócio. | Até 200 itens no catálogo (8 fotos por item), 150 pedidos por mês, 150 agendamentos por mês, 20 importações XML por mês, 3 usuários. |
+| **Escalar** | Pra vender pro Brasil inteiro e gerenciar seu negócio sem limites. | Itens e pedidos ilimitados, ordens de serviço e agendamentos ilimitados, importações XML ilimitadas, planos e assinaturas recorrentes ilimitados, até 15 imagens por item, 10 usuários. |
 
 ## O que vem em cada um
-**Começar**: vitrine online, pedidos e agendamentos pelo WhatsApp, PDV, agenda, orçamentos, estoque, clientes e cadastro de produtos e serviços.
+**Começar**: vitrine no marketplace com 0% de comissão, pedidos e agendamentos pelo WhatsApp, link para compartilhar sua loja na bio, PDV para vendas presenciais, registro fácil de pedidos e vendas, agenda online para organizar seus horários, orçamentos em PDF simples e profissionais, cadastro de produtos, serviços e clientes.
 
-**Crescer**: tudo do Começar, mais pedidos pelo sistema, pagamento com Mercado Pago, cupons, variações, complementos, trocas e devoluções, financeiro com visão de lucro, relatórios, fornecedores, ordens de serviço e importação XML.
+**Crescer**: tudo do plano Começar +, receba pedidos diretamente pelo sistema, pagamentos online com Mercado Pago, entregas locais, cupons e variações de produtos, complementos e adicionais para seus produtos, integração com Tiny e Bling para quem já usa ERP, controle financeiro com visão do lucro, gestão de trocas, devoluções e ordens de serviço, relatórios para acompanhar seu negócio, gestão de fornecedores, importação de notas fiscais (XML/NF-e).
 
-**Escalar**: tudo do Crescer, mais financeiro completo com fluxo de caixa e DRE, controle de entregas, campanhas, metas e desempenho, lembretes automáticos no WhatsApp e assinaturas recorrentes.
+**Escalar**: tudo do plano Crescer +, financeiro completo com fluxo de caixa e DRE, frete nacional automático com Correios e transportadoras, campanhas promocionais para vender mais, metas e acompanhamento do desempenho da equipe, lembretes e mensagens automáticas via WhatsApp, importação de notas fiscais (XML/NF-e), planos e assinaturas recorrentes, todos os aplicativos de vendas e logística inclusos.
 
 ## O que acontece quando bate o limite
 O sistema avisa e bloqueia a ação até você excluir itens, esperar o mês virar ou mudar de plano.

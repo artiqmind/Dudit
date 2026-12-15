@@ -106,9 +106,9 @@ async function notifyTransition(params: {
     const planName = sub?.plan?.name || "seu plano"
     const planPrice = Number(sub?.plan?.price || 0)
     const cancellationMessages: Record<string, string> = {
-      payment_failure: `A assinatura do plano ${planName} foi cancelada por falta de pagamento. Seus recursos foram ajustados para o plano gratuito.`,
-      expired: `A assinatura do plano ${planName} expirou e foi encerrada. Seus recursos foram ajustados para o plano gratuito.`,
-      user: `Sua assinatura do plano ${planName} foi cancelada. Seus recursos foram ajustados para o plano gratuito.`,
+      payment_failure: `A assinatura do plano ${planName} foi cancelada por falta de pagamento. Seus recursos foram ajustados para o plano Começar.`,
+      expired: `A assinatura do plano ${planName} expirou e foi encerrada. Seus recursos foram ajustados para o plano Começar.`,
+      user: `Sua assinatura do plano ${planName} foi cancelada. Seus recursos foram ajustados para o plano Começar.`,
     }
     const messages: Record<string, string> = {
       "billing.payment_failed": `Não conseguimos cobrar a assinatura do plano ${planName}. Você tem ${PAST_DUE_GRACE_PERIOD_DAYS} dias para regularizar antes da suspensão dos recursos.`,

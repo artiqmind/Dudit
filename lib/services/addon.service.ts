@@ -129,19 +129,19 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
   },
   national_selling_pack: {
     slug: "national_selling_pack",
-    name: "Venda Online & Frete Nacional",
-    shortDescription: "Receba online com Mercado Pago e envie pro Brasil todo com SuperFrete sem precisar trocar para um plano de ERP.",
+    name: "Pacote Venda Online",
+    shortDescription: "Receba online com Mercado Pago, configure delivery na cidade e envie pro Brasil todo com SuperFrete — sem precisar trocar de sistema.",
     fullDescription:
-      "Ideal para quem usa a Dudit como vitrine para vender para todo o Brasil. Libera checkout online com Mercado Pago, cotação e etiquetas da SuperFrete e amplia seus limites do plano Grátis para 30 itens e 50 pedidos/mês.",
+      "Perfeito pra quem já tem sistema ou só quer vender pela vitrine da Dudit. Libera pagamento online (Mercado Pago), delivery local na sua cidade, envio nacional com SuperFrete e sobe seu limite pra 30 itens e 50 pedidos/mês.",
     price: 19.9,
     imageSrc: "/images/icons/brands/Superfrete.png",
     category: "logistica",
     eligiblePlans: ["free"],
     features: [
-      "Pagamentos online na vitrine com Mercado Pago (Pix, cartão e boleto)",
-      "Frete nacional automático com Correios, JadLog, Loggi e J&T (SuperFrete)",
-      "Emissão de etiquetas com desconto e rastreamento automático",
-      "Bônus de vitrine: até 30 itens no catálogo e 50 pedidos/mês",
+      "Pagamento online na vitrine com Mercado Pago (Pix, cartão e boleto)",
+      "Delivery local configurado na sua cidade + gestão de entregas",
+      "Envio pro Brasil todo com Correios, JadLog, Loggi e J&T (SuperFrete)",
+      "Trocas e devoluções (com estorno e crédito em loja) + até 30 itens e 50 pedidos/mês",
     ],
     metricsLabels: {
       sentLabel: "Cotações de Frete",
@@ -153,18 +153,18 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
   national_shipping: {
     slug: "national_shipping",
     name: "Frete Nacional (SuperFrete)",
-    shortDescription: "Calcule fretes automaticamente no checkout e emita etiquetas com Correios e transportadoras para todo o Brasil.",
+    shortDescription: "Calcule o frete na hora e gere etiquetas pelos Correios e transportadoras pra vender pro Brasil todo sem mudar de plano.",
     fullDescription:
-      "Conecte sua conta SuperFrete ao seu plano Crescer para oferecer cálculo automático de frete no checkout e emitir etiquetas com desconto pelos Correios, JadLog, Loggi e J&T. Já incluso gratuitamente no plano Escalar.",
+      "Seu plano Crescer já inclui Mercado Pago e delivery local. Ative o Frete Nacional para oferecer cotação automática no checkout e emitir etiquetas com desconto pelos Correios, JadLog, Loggi e J&T.",
     price: 9.9,
     imageSrc: "/images/icons/brands/Superfrete.png",
     category: "logistica",
     eligiblePlans: ["crescer"],
     features: [
-      "Cálculo automático de frete nacional direto no checkout da vitrine",
-      "Emissão de etiquetas com desconto (Correios, JadLog, Loggi e J&T)",
-      "Rastreamento automático de postagem e entrega via webhook",
-      "Incluso gratuitamente no plano Escalar",
+      "Cálculo automático de frete direto no checkout da sua vitrine",
+      "Etiquetas com desconto pelos Correios, JadLog, Loggi e J&T",
+      "Rastreamento automático de postagem e entrega no pedido",
+      "Já incluso sem custo extra no plano Escalar",
     ],
     metricsLabels: {
       sentLabel: "Cotações de Frete",
@@ -234,7 +234,7 @@ const VALID_ADDON_SLUGS = new Set<string>([
   "national_shipping",
 ])
 
-/** Pisos de limite concedidos no plano Grátis pelo pacote "Venda Online & Frete Nacional". */
+/** Pisos de limite concedidos no plano Começar pelo pacote "Venda Online & Frete Nacional". */
 export const NATIONAL_SELLING_PACK_LIMIT_FLOORS = {
   items: 30,
   monthly_orders: 50,
@@ -636,6 +636,10 @@ async function ensureLogisticsAddonOrderFlow(partnerId: string): Promise<void> {
         resources.add("deliveries")
         changed = true
       }
+      if (!resources.has("returns")) {
+        resources.add("returns")
+        changed = true
+      }
       if (changed) {
         currentBusinessInfo.activeResources = Array.from(resources)
         updates.business_info = currentBusinessInfo
@@ -764,7 +768,7 @@ export async function createAddonMpSubscription(
         return {
           success: false,
           error:
-            "No plano Grátis, assine o pacote Venda Online & Frete Nacional (R$ 19,90/mês) para liberar Mercado Pago e SuperFrete.",
+            "No plano Começar, assine o Pacote Venda Online (R$ 19,90/mês) para liberar Mercado Pago, delivery local e SuperFrete.",
         }
       }
       return {
@@ -1734,7 +1738,19 @@ export async function hasMercadoPagoAccess(
 }
 
 /**
- * Retorna o piso de limite adicional concedido por add-ons ativos (ex: national_selling_pack no plano Grátis).
+ * Verifica se o parceiro tem acesso ao módulo de Trocas e Devoluções:
+ * - Planos Crescer ou Escalar (incluso)
+ * - Add-on "national_selling_pack" (Pacote Venda Online no Grátis)
+ */
+export async function hasReturnsAccess(
+  partnerId: string,
+  knownPlanSlug?: string,
+): Promise<boolean> {
+  return hasMercadoPagoAccess(partnerId, knownPlanSlug)
+}
+
+/**
+ * Retorna o piso de limite adicional concedido por add-ons ativos (ex: national_selling_pack no plano Começar).
  * Retorna `null` se não houver bônus aplicável para o recurso informado.
  */
 export async function getAddonLimitFloor(

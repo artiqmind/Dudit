@@ -239,9 +239,9 @@ export async function requestSubscriptionRefundAction(input: z.input<typeof requ
             }
         )
 
-        // 8. Webhook Discord: notificar solicitação de reembolso de assinatura da Dudit (fail-open)
+        // 8. Cloudflare Email: notificar solicitação de reembolso de assinatura da Dudit (fail-open)
         try {
-            const { sendSubscriptionRefundRequested } = await import("@/lib/services/discord-general-webhook.service")
+            const { sendSubscriptionRefundRequestedEmail } = await import("@/lib/services/email-templates/internal-notifications.template")
             const { data: storeData } = await supabase
                 .from("stores")
                 .select("name")
@@ -260,7 +260,7 @@ export async function requestSubscriptionRefundAction(input: z.input<typeof requ
                 planName = (subData as any)?.plan?.name
             }
 
-            sendSubscriptionRefundRequested({
+            sendSubscriptionRefundRequestedEmail({
                 refundRequestId: newRefund.id,
                 partnerId: data.partnerId,
                 partnerName: storeData?.name || undefined,
@@ -273,9 +273,9 @@ export async function requestSubscriptionRefundAction(input: z.input<typeof requ
                 reasonDescription: data.reasonDescription,
                 isWithin7Days,
                 createdAt: newRefund.requested_at,
-            }).catch(err => console.warn("[BILLING_REFUND] Discord webhook failed (non-blocking):", err))
-        } catch (discordErr) {
-            console.warn("[BILLING_REFUND] Discord webhook setup failed (non-blocking):", discordErr)
+            }).catch(err => console.warn("[BILLING_REFUND] Cloudflare email failed (non-blocking):", err))
+        } catch (emailErr) {
+            console.warn("[BILLING_REFUND] Cloudflare email setup failed (non-blocking):", emailErr)
         }
 
         return {
@@ -858,9 +858,9 @@ export async function adminProcessRefundAction(input: z.input<typeof adminProces
             }
         )
 
-        // 13. Webhook Discord: notificar estorno de assinatura processado (fail-open)
+        // 13. Cloudflare Email: notificar estorno de assinatura processado (fail-open)
         try {
-            const { sendRefundProcessed } = await import("@/lib/services/discord-general-webhook.service")
+            const { sendSubscriptionRefundProcessedEmail } = await import("@/lib/services/email-templates/internal-notifications.template")
             const { data: storeData } = await supabase
                 .from("stores")
                 .select("name")
@@ -869,15 +869,14 @@ export async function adminProcessRefundAction(input: z.input<typeof adminProces
                 .limit(1)
                 .maybeSingle()
 
-            sendRefundProcessed({
-                returnRequestId: refundReq.id,
+            sendSubscriptionRefundProcessedEmail({
+                refundRequestId: refundReq.id,
                 partnerId: refundReq.partner_id,
                 partnerName: storeData?.name || undefined,
-                resolution: "Reembolso de Plano (Dudit)",
                 refundAmount: targetAmount,
                 refundStatus: "APPROVED",
                 processedBy: adminEmail || adminUser.id,
-            }).catch(err => console.warn("[ADMIN_REFUND] Discord webhook failed (non-blocking):", err))
+            }).catch(err => console.warn("[ADMIN_REFUND] Cloudflare email failed (non-blocking):", err))
         } catch {}
 
         return {

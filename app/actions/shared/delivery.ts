@@ -257,7 +257,7 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
   const pending = (async () => {
     const supabase = getAdminClient()
     const plan = await getPartnerPlan(partnerId)
-    const capability = resolveDeliveryPlanCapability(plan.slug)
+    const baseCapability = resolveDeliveryPlanCapability(plan.slug)
 
     let rulesQuery = supabase.from("delivery_fee_rules").select("*").eq("partner_id", partnerId)
     if (storeId) {
@@ -272,6 +272,13 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
       findSuperFreteIntegration(supabase, partnerId),
       hasSuperFreteAccess(partnerId, plan.slug).catch(() => false),
     ])
+
+    // Pacote Venda Online (R$ 19,90 no Grátis) libera também o delivery local normal;
+    // cobrança por km adicional e regras por horário continuam exclusivos do Escalar.
+    const capability = {
+      ...baseCapability,
+      deliveryEnabled: baseCapability.deliveryEnabled || superFreteAllowed,
+    }
 
     const hasSuperFrete = Boolean(
       superFreteAllowed &&
@@ -332,12 +339,15 @@ export async function resolveStoreFulfillmentCapabilities(
     getPartnerCapabilities(partnerId, { storeId }),
   ])
 
-  const capability = resolveDeliveryPlanCapability(plan.slug)
+  const baseCapability = resolveDeliveryPlanCapability(plan.slug)
+  const effectiveDeliveryEnabled = config.success
+    ? config.capability.deliveryEnabled
+    : baseCapability.deliveryEnabled
   const settings = config.success ? config.settings : null
   const deliveriesEnabled = capabilities.hasDeliveries
 
   const caps: StoreFulfillmentCapabilities = {
-    delivery: deliveriesEnabled && capability.deliveryEnabled && Boolean(settings?.isDeliveryEnabled ?? false),
+    delivery: deliveriesEnabled && effectiveDeliveryEnabled && Boolean(settings?.isDeliveryEnabled ?? false),
     pickup: settings ? Boolean(settings.isPickupEnabled ?? true) : true,
     shipping: deliveriesEnabled && Boolean(
       integration && integration.status === "connected" && integration.access_token_encrypted,
@@ -367,7 +377,14 @@ export async function upsertPartnerDeliveryConfigAction(input: {
   }
   const supabase = await getSupabaseServerClient()
   const plan = await getPartnerPlan(input.partnerId)
-  const capability = resolveDeliveryPlanCapability(plan.slug)
+  const baseCapability = resolveDeliveryPlanCapability(plan.slug)
+  const superFreteAllowed = baseCapability.deliveryEnabled
+    ? true
+    : await hasSuperFreteAccess(input.partnerId, plan.slug).catch(() => false)
+  const capability = {
+    ...baseCapability,
+    deliveryEnabled: baseCapability.deliveryEnabled || superFreteAllowed,
+  }
 
   if (!capability.deliveryEnabled) {
     return { success: false as const, error: "Seu plano atual não possui recurso de entrega." }
@@ -387,8 +404,8 @@ export async function upsertPartnerDeliveryConfigAction(input: {
     deliveryPayer: input.settings.deliveryPayer === "seller" ? "seller" : "customer",
   }
 
-  if (plan.slug === "free" && normalized.deliveryPayer === "seller") {
-    return { success: false as const, error: "A opção \"Quem paga a entrega\" está disponível nos planos Crescer e Escalar." }
+  if (plan.slug === "free" && !superFreteAllowed && normalized.deliveryPayer === "seller") {
+    return { success: false as const, error: "A opção \"Quem paga a entrega\" está disponível no Pacote Venda Online ou nos planos Crescer e Escalar." }
   }
 
   if (!normalized.isDeliveryEnabled && !normalized.isPickupEnabled) {
@@ -530,7 +547,12 @@ export async function quoteDeliveryFeeAction(input: {
     dbDestCoordsPromise,
   ])
 
-  const capability = resolveDeliveryPlanCapability(plan.slug)
+  const baseCapability = resolveDeliveryPlanCapability(plan.slug)
+  const deliveryAllowed = baseCapability.deliveryEnabled || (await hasSuperFreteAccess(input.partnerId, plan.slug).catch(() => false))
+  const capability = {
+    ...baseCapability,
+    deliveryEnabled: deliveryAllowed,
+  }
   if (!capability.deliveryEnabled) {
     return { success: false as const, error: "Entrega não disponível no plano atual." }
   }

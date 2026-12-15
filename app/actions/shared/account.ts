@@ -400,15 +400,15 @@ export async function confirmAccountDeletionAction(input: {
     cookieStore.delete("active_store_id")
     cookieStore.delete("x-account-deleting")
 
-    // Webhook Discord: notificar exclusão de conta confirmada (fail-open)
-    const { sendAccountDeleted } = await import("@/lib/services/discord-general-webhook.service")
-    sendAccountDeleted({
+    // Cloudflare Email: notificar exclusão de conta confirmada (fail-open)
+    const { sendAccountDeletedEmail } = await import("@/lib/services/email-templates/internal-notifications.template")
+    sendAccountDeletedEmail({
       userId: user.id,
       userEmail: user.email,
       userName: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0],
       reason: finalReason || undefined,
       requestedAt: new Date().toISOString(),
-    }).catch(err => console.warn("[ACCOUNT_DELETE] Discord webhook failed (non-blocking):", err))
+    }).catch(err => console.warn("[ACCOUNT_DELETE] Cloudflare email failed (non-blocking):", err))
 
     revalidatePath("/erp/configuracoes/assinatura")
     return { success: true }

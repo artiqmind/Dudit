@@ -202,7 +202,7 @@ export async function adminGetReferralsOverviewAction(): Promise<{
     for (const sub of (subsRes.data || []) as any[]) {
       if (!activePlanByPartner.has(sub.partner_id)) {
         const planObj = Array.isArray(sub.plan) ? sub.plan[0] : sub.plan
-        const planName = planObj?.name || sub.plan_snapshot?.name || "Grátis"
+        const planName = planObj?.name || sub.plan_snapshot?.name || "Começar"
         const slug = String(planObj?.slug || sub.plan_snapshot?.slug || "free").toLowerCase()
         activePlanByPartner.set(sub.partner_id, {
           planName,
@@ -227,7 +227,7 @@ export async function adminGetReferralsOverviewAction(): Promise<{
         referralId: r.id,
         partnerId: r.referred_partner_id,
         storeName: storeNameByPartner.get(r.referred_partner_id) || "Loja indicada",
-        planName: subInfo?.planName || "Grátis",
+        planName: subInfo?.planName || "Começar",
         subscriptionStatus: subInfo?.status || "free",
         referralStatus: r.status === "revoked" ? "revoked" : "active",
         fraudFlag: Boolean(r.fraud_flag),

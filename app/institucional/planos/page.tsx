@@ -1,25 +1,23 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Button } from '@/components/reusable/Button';
 import {
    CheckCircleIcon,
    XIcon,
-   ChevronDownIcon,
-   MoneyIcon,
    ArrowRightIcon,
+   TruckIcon,
+   ShoppingBagIcon,
+   ClockIcon,
+   GiftIcon,
+   StoreIcon,
    GlobeIcon,
-   StoreManagementIcon,
-   MoneyBagIcon
 } from '@/lib/icons';
-import { GridLines, SectionHeader, Navbar, Footer, CTA } from '../../../components/InstitucionalShared';
+import { GridLines, SectionHeader, Navbar, Footer, CTA, FaqSection, CompactBanner } from '@/components/InstitucionalShared';
 import { PLANOS_FAQ } from '@/lib/constants/institutional-faq';
-import { useRouter } from 'next/navigation';
-import { Badge } from '@/components/reusable/Badge';
 import { trackEvent, getAcquisitionContext } from '@/lib/analytics';
-
 
 const PricingHero = () => {
    return (
@@ -31,94 +29,89 @@ const PricingHero = () => {
                animate={{ opacity: 1, y: 0 }}
                transition={{ duration: 0.6 }}
             >
-               <Badge icon={<MoneyIcon />} variant="green">
-                  Nossos Planos
-               </Badge>
+               <span className="mb-4 block text-sm font-medium uppercase tracking-wider text-brand-inactive-text">
+                  Planos e aplicativos · 0% de comissão
+               </span>
 
                <h1 className="text-4xl md:text-5xl font-bold text-brand-dark dark:text-dark-heading leading-tight mb-6">
                   Mensalidade justa e <span className="text-brand-green">0% de comissão.</span>
                </h1>
 
                <p className="text-brand-inactive-text text-lg max-w-2xl mx-auto leading-relaxed">
-                  Use só como vitrine pra anunciar ou com o sistema de gestão completo - o preço é o mesmo. Comece grátis, sem cartão e sem fidelidade.
+                  Use só como vitrine pra anunciar na sua cidade e no Brasil ou com o sistema de gestão completo. Comece grátis, sem cartão e sem fidelidade.
                </p>
             </motion.div>
          </div>
       </section>
-   )
-}
+   );
+};
 
 const PricingCards = () => {
    const plans = [
       {
          slug: "free",
-         name: "Grátis",
+         name: "Começar",
          ctaLabel: "Criar conta grátis",
          price: "0",
-         highlight: false,
-         objective: "Pra colocar sua vitrine no ar e testar sem pagar nada",
+         objective: "Pra colocar sua vitrine no ar, receber pedidos no WhatsApp e testar sem pagar nada",
          features: [
             "Vitrine no marketplace com 0% de comissão",
-            "Link pra bio com pedidos e agendamentos no WhatsApp",
-            "Caixa básico, agenda online e orçamentos em PDF",
-            "Controle simples de estoque e clientes",
+            "Pedidos e agendamentos enviados prontos no WhatsApp",
+            "Link da loja pra bio do Instagram e WhatsApp",
+            "PDV para vendas presenciais, agenda online e orçamentos em PDF",
+            "Cadastro de produtos, serviços e clientes",
          ],
          limits: [
-            "Até 15 itens no catálogo · 5 imagens/item",
+            "Até 15 itens no catálogo (5 fotos por item)",
             "Até 25 pedidos/mês · 30 agendamentos/mês",
-            "1 usuário"
+            "1 usuário",
          ],
-         variant: "outline" as const,
          popular: false,
-         isDark: false
+         isDark: false,
       },
       {
          slug: "crescer",
          name: "Crescer",
          ctaLabel: "Escolher Crescer",
          price: "29,90",
-         highlight: false,
-         popular: true,
-         objective: "Pra quem vende todo dia na cidade e quer organizar a rotina",
+         objective: "Pra receber pedidos direto no sistema, vender todo dia na cidade e organizar a rotina",
          features: [
-            "Tudo do Grátis +",
-            "Pedidos pelo site com pagamento online (Mercado Pago)",
-            "Entregas locais configuradas, cupons e variações (cor/tamanho)",
+            "Tudo do plano Começar +",
+            "Receba pedidos direto no sistema (não só no WhatsApp), com status e baixa automática de estoque",
+            "Pagamento online com Mercado Pago (Pix, cartão e boleto)",
+            "Delivery local configurado na cidade, cupons, variações e adicionais",
             "Integração com Tiny e Bling pra quem já tem ERP",
-            "Financeiro com visão do lucro, trocas e ordens de serviço (OS)",
+            "Financeiro com visão do lucro, trocas, fornecedores, OS e importação de XML",
          ],
          limits: [
-            "Até 200 itens no catálogo · 8 imagens/item",
+            "Até 200 itens no catálogo (8 fotos por item)",
             "Até 150 pedidos/mês · 150 agendamentos/mês",
-            "3 usuários"
+            "Até 20 importações XML/mês · 3 usuários",
          ],
-         variant: "outline" as const,
-         isDark: false
+         popular: true,
+         isDark: false,
       },
       {
          slug: "escalar",
          name: "Escalar",
          ctaLabel: "Escolher Escalar",
          price: "49,90",
-         highlight: true,
-         popular: false,
-         objective: "Pra vender pro Brasil inteiro e rodar sem limites",
+         objective: "Pra vender pro Brasil inteiro, rodar sem limites e ter todos os aplicativos inclusos",
          features: [
-            "Tudo do Crescer +",
-            "Frete nacional automático (Correios e transportadoras)",
-            "Controle de expedição e envios",
-            "Fluxo de caixa, DRE, metas de equipe e importação de XML",
-            "Lembretes via WhatsApp, campanhas e planos recorrentes",
-            "Todos os aplicativos inclusos (Sacola, Order Bump, Recall e Aniversário)",
+            "Tudo do plano Crescer +",
+            "Frete nacional automático (Correios e transportadoras) e controle de expedição",
+            "Todos os aplicativos de vendas e logística inclusos sem custo extra",
+            "Fluxo de caixa, DRE (resultado do mês) e metas da equipe",
+            "Campanhas promocionais, lembretes no WhatsApp e planos recorrentes",
          ],
          limits: [
-            "Itens, pedidos, OS e agendamentos ilimitados",
-            "Até 15 imagens por item",
-            "10 usuários",
+            "Itens, pedidos, OS, agendamentos e XML ilimitados",
+            "Até 15 fotos por item",
+            "Até 10 usuários",
          ],
-         variant: "default" as const,
-         isDark: true
-      }
+         popular: false,
+         isDark: true,
+      },
    ];
 
    return (
@@ -132,11 +125,11 @@ const PricingCards = () => {
                      whileInView={{ opacity: 1, y: 0 }}
                      viewport={{ once: true }}
                      transition={{ delay: index * 0.1 }}
-                     className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-all duration-300 ${plan.isDark
-                        ? 'bg-brand-dark border-brand-dark md:-translate-y-4 shadow-xl'
+                     className={`rounded-3xl p-8 flex flex-col h-full relative border overflow-hidden transition-colors ${plan.isDark
+                        ? 'bg-brand-dark border-brand-dark md:-translate-y-4'
                         : plan.popular
-                           ? 'bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2 shadow-lg'
-                           : 'bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/30'
+                           ? 'bg-white dark:bg-dark-surface border-2 border-brand-green md:-translate-y-2'
+                           : 'bg-white dark:bg-dark-surface border-brand-border hover:border-brand-green/40'
                         }`}
                   >
                      {plan.popular && (
@@ -145,22 +138,20 @@ const PricingCards = () => {
                         </div>
                      )}
 
-                     {/* Header */}
                      <div className="mb-8">
                         <h3 className={`text-xl font-bold mb-1 ${plan.isDark ? 'text-white' : 'text-brand-dark dark:text-dark-heading'}`}>
                            {plan.name}
                         </h3>
-                        <p className="text-[11px] font-bold mb-6 text-brand-green">
+                        <p className="text-xs font-semibold mb-6 text-brand-green leading-relaxed">
                            {plan.objective}
                         </p>
                         <div className="flex items-baseline gap-1">
-                           <span className={`text-sm ${plan.isDark ? 'text-brand-inactive-text/80' : 'text-gray-300'}`}>R$</span>
+                           <span className={`text-sm ${plan.isDark ? 'text-brand-inactive-text/80' : 'text-gray-400'}`}>R$</span>
                            <span className={`text-5xl font-bold ${plan.isDark ? 'text-white' : 'text-brand-dark dark:text-dark-heading'}`}>{plan.price}</span>
-                           <span className={`text-sm ${plan.isDark ? 'text-brand-inactive-text/80' : 'text-gray-300'}`}>/mês</span>
+                           <span className={`text-sm ${plan.isDark ? 'text-brand-inactive-text/80' : 'text-gray-400'}`}>/mês</span>
                         </div>
                      </div>
 
-                     {/* Features & Limits */}
                      <div className="space-y-6 flex-1">
                         <div>
                            <p className="text-xs font-bold uppercase mb-4 text-brand-green">
@@ -220,7 +211,7 @@ const PricingCards = () => {
                ))}
             </div>
             <p className="text-xs text-brand-inactive-text text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-               0% de comissão da Dudit em todos os planos. Cancele quando quiser sem multas ou contratos.
+               0% de comissão da Dudit em todos os planos. Em pagamentos online integrados via Mercado Pago, valem apenas as taxas normais do meio de pagamento.
             </p>
          </div>
       </section>
@@ -230,92 +221,94 @@ const PricingCards = () => {
 const AddonsSection = () => {
    const addons = [
       {
-         title: "Venda Online & Frete Nacional",
+         name: "Pacote Venda Online",
          price: "R$ 19,90/mês",
-         tag: "Pra quem tá no Grátis ou já tem sistema",
+         availability: "No plano Começar",
          description:
-            "Já usa outro sistema e não quer trocar nada? Fique no Grátis e assine só este add-on: libera Mercado Pago, frete nacional com SuperFrete, gestão de envios e sobe o limite pra 30 itens e 50 pedidos/mês — com 0% de comissão.",
+            "Perfeito pra quem já tem sistema ou só quer anunciar na Dudit: libera recebimento de pedidos no sistema, Mercado Pago, delivery local, envio pro Brasil com SuperFrete, trocas/devoluções e sobe pra 30 itens e 50 pedidos/mês.",
+         icon: StoreIcon,
+      },
+      {
+         name: "Frete Nacional (SuperFrete)",
+         price: "R$ 9,90/mês",
+         availability: "No plano Crescer",
+         description:
+            "Ative cotação automática de frete e etiquetas com desconto pelos Correios, JadLog, Loggi e J&T no checkout sem precisar trocar de plano.",
          icon: GlobeIcon,
       },
       {
-         title: "Frete Nacional (SuperFrete)",
-         price: "R$ 9,90/mês",
-         tag: "Pra quem já está no Crescer",
+         name: "Lembrete de Sacola",
+         price: "R$ 4,99/mês",
+         availability: "Começar e Crescer",
          description:
-            "O plano Crescer já inclui Mercado Pago e delivery próprio na cidade. Some só o SuperFrete para cotar e gerar etiquetas pelos Correios, JadLog, Loggi e J&T sem precisar mudar de plano.",
-         icon: StoreManagementIcon,
+            "Lembra clientes que colocaram produtos na sacola e não finalizaram, trazendo vendas perdidas de volta em 1 clique.",
+         icon: ShoppingBagIcon,
       },
       {
-         title: "Aceleradores de Vendas",
-         price: "R$ 4,99/mês cada",
-         tag: "Inclusos grátis no Escalar",
+         name: "Aproveite e Leve Junto",
+         price: "R$ 4,99/mês",
+         availability: "Começar e Crescer",
          description:
-            "Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Cupom de Aniversário rodando no automático para recuperar vendas e aumentar seu ticket médio.",
-         icon: MoneyBagIcon,
+            "Mostra um produto complementar com 1 toque na tela de pagamento pra aumentar o valor médio de cada pedido.",
+         icon: TruckIcon,
+      },
+      {
+         name: "Lembrete de Retorno (Recall)",
+         price: "R$ 4,99/mês",
+         availability: "Começar e Crescer",
+         description:
+            "Avisa seus clientes de serviço na data certa de voltar — ideal pra barbearias, salões, estética, oficinas e manutenção.",
+         icon: ClockIcon,
+      },
+      {
+         name: "Aniversário com Cupom",
+         price: "R$ 4,99/mês",
+         availability: "Começar e Crescer",
+         description:
+            "Identifica aniversariantes do dia e envia parabéns com um cupom exclusivo pra fidelizar e gerar novas compras.",
+         icon: GiftIcon,
       },
    ];
 
    return (
-      <section className="relative border-t border-brand-border bg-white py-24 dark:border-dark-border dark:bg-dark-surface">
+      <section id="aplicativos" className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border scroll-mt-20">
          <GridLines />
-         <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4">
+         <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
             <SectionHeader
-               subtitle="Sem precisar trocar de sistema"
-               title="Já tem sistema ou só quer vender online?"
+               subtitle="Monte do seu jeito"
+               title="Aplicativos extras sem precisar mudar de plano"
             />
-            <p className="-mt-8 mb-10 max-w-2xl text-base leading-relaxed text-brand-inactive-text">
-               Você não precisa abandonar o sistema que já usa. Comece no Grátis e ative só o add-on que precisa — ou libere tudo incluso no Escalar.
+            <p className="text-brand-inactive-text max-w-2xl mb-12 text-base md:text-lg -mt-8 leading-relaxed">
+               Quer só ativar vendas online no plano Começar, liberar frete nacional no Crescer ou recuperar clientes no automático? Você assina só o aplicativo que precisar — e no <strong className="text-brand-dark dark:text-dark-heading">plano Escalar todos já vêm inclusos</strong>.
             </p>
 
-            <div className="grid gap-6 md:grid-cols-3">
-               {addons.map(({ title, price, tag, description, icon: Icon }) => (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+               {addons.map(({ name, price, availability, description, icon: Icon }) => (
                   <article
-                     key={title}
-                     className="flex flex-col rounded-xl border border-brand-border bg-white p-6 transition-colors hover:border-brand-green dark:border-dark-border dark:bg-dark-surface"
+                     key={name}
+                     className="flex flex-col justify-between rounded-[24px] border border-brand-border bg-white p-6 transition-colors hover:border-brand-green/40 dark:border-dark-border dark:bg-dark-surface"
                   >
-                     <div className="mb-4 flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/50">
+                     <div>
+                        <div className="mb-4 flex items-center gap-3">
+                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-green-light dark:bg-dark-border/40">
                               <Icon className="h-[18px] w-[18px] text-brand-dark dark:text-dark-heading" />
                            </div>
-                           <div className="min-w-0">
-                              <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
-                                 {title}
-                              </h3>
-                              <p className="text-xs font-medium text-brand-green mt-0.5">{tag}</p>
-                           </div>
+                           <h3 className="text-lg font-bold leading-tight text-brand-dark dark:text-dark-heading">
+                              {name}
+                           </h3>
                         </div>
+                        <p className="text-sm leading-relaxed text-brand-inactive-text mb-5">
+                           {description}
+                        </p>
                      </div>
 
-                     <p className="text-sm leading-relaxed text-brand-inactive-text flex-1">
-                        {description}
-                     </p>
-
-                     <div className="mt-5 pt-4 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-3">
-                        <span className="text-base font-bold text-brand-dark dark:text-dark-heading">
-                           {price}
-                        </span>
-                        <Link
-                           href="/auth/login?mode=partner"
-                           prefetch={false}
-                           onClick={() => trackEvent("cta_clicked", {
-                              source: "planos_addons_card",
-                              target: "start_selling",
-                              addon: title,
-                              ...getAcquisitionContext(),
-                           })}
-                           className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-green hover:underline"
-                        >
-                           Começar agora <ArrowRightIcon size={14} />
-                        </Link>
+                     <div className="pt-4 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-brand-dark dark:text-dark-heading">{price}</span>
+                        <span className="text-brand-inactive-text">{availability} · Grátis no Escalar</span>
                      </div>
                   </article>
                ))}
             </div>
-
-            <p className="mt-8 text-sm text-brand-inactive-text">
-               Precisa configurar <strong className="text-brand-dark dark:text-dark-heading">delivery próprio na cidade</strong> (taxas locais e atendimento a domicílio)? Está incluso a partir do plano <strong className="text-brand-dark dark:text-dark-heading">Crescer (R$ 29,90/mês)</strong>, com cobrança por km adicional e regras por horário no Escalar.
-            </p>
          </div>
       </section>
    );
@@ -324,71 +317,62 @@ const AddonsSection = () => {
 const ComparisonTable = () => {
    const categories = [
       {
-         title: "Vendas",
+         title: "Vendas e Pedidos",
          items: [
-            { name: "Vitrine online", g: "check", v: "check", c: "check" },
-            { name: "Pedidos via WhatsApp", g: "check", v: "check", c: "check" },
-            { name: "Pedidos pelo sistema", g: "x", v: "check", c: "check" },
-            { name: "Checkout online (Mercado Pago)", g: "Add-on", v: "check", c: "check" },
-            { name: "Caixa para vendas no balcão", g: "Básico", v: "Completo", c: "Completo" },
-            { name: "Pedidos/mês", g: "25 (50 c/ add-on)", v: "150", c: "Ilimitado" },
-         ]
+            { name: "Vitrine no marketplace (0% de comissão)", g: "check", v: "check", c: "check" },
+            { name: "Pedidos enviados prontos no WhatsApp", g: "check", v: "check", c: "check" },
+            { name: "Receber pedidos direto no sistema (status e estoque)", g: "App opcional", v: "check", c: "check" },
+            { name: "Pagamento online (Mercado Pago)", g: "App opcional", v: "check", c: "check" },
+            { name: "Caixa (PDV) para vendas no balcão", g: "Básico", v: "Completo", c: "Completo" },
+            { name: "Pedidos/mês", g: "25 (50 c/ app)", v: "150", c: "Ilimitado" },
+         ],
       },
       {
-         title: "Produtos",
+         title: "Produtos e Catálogo",
          items: [
-            { name: "Cadastro de produtos", g: "check", v: "check", c: "check" },
+            { name: "Cadastro de produtos e serviços", g: "check", v: "check", c: "check" },
             { name: "Variações (tamanho, cor, etc.)", g: "x", v: "check", c: "check" },
             { name: "Complementos e adicionais", g: "x", v: "check", c: "check" },
-            { name: "Itens no catálogo", g: "15 (30 c/ add-on)", v: "200", c: "Ilimitado" },
-            { name: "Imagens por item", g: "5", v: "8", c: "Até 15" },
-         ]
+            { name: "Itens no catálogo", g: "15 (30 c/ app)", v: "200", c: "Ilimitado" },
+            { name: "Fotos por item", g: "5", v: "8", c: "Até 15" },
+         ],
       },
       {
          title: "Serviços",
          items: [
             { name: "Agendamentos online", g: "check", v: "check", c: "check" },
-            { name: "Ordens de serviço", g: "x", v: "check", c: "check" },
+            { name: "Orçamentos em PDF", g: "check", v: "check", c: "check" },
+            { name: "Ordens de serviço (OS)", g: "x", v: "check", c: "check" },
             { name: "Agendamentos/mês", g: "30", v: "150", c: "Ilimitado" },
-         ]
+         ],
       },
       {
-         title: "Entrega",
+         title: "Entrega e Envio",
          items: [
-            { name: "Configuração de entregas locais", g: "x", v: "check", c: "check" },
-            { name: "Frete nacional automático (Correios e transportadoras)", g: "Add-on", v: "Add-on", c: "check" },
+            { name: "Delivery e entregas locais configuradas", g: "App opcional", v: "check", c: "check" },
+            { name: "Frete nacional automático (Correios e transportadoras)", g: "App opcional", v: "App opcional", c: "check" },
             { name: "Controle de expedição", g: "x", v: "x", c: "check" },
-         ]
+         ],
       },
       {
-         title: "Financeiro",
-         items: [
-            { name: "Controle financeiro", g: "x", v: "check", c: "check" },
-            { name: "Relatórios do negócio", g: "x", v: "check", c: "check" },
-            { name: "Fluxo de caixa + DRE (resultado do mês)", g: "x", v: "x", c: "check" },
-         ]
-      },
-      {
-         title: "Marketing, Integrações e Gestão",
+         title: "Financeiro, Integrações e Aplicativos",
          items: [
             { name: "Integração com Tiny e Bling", g: "x", v: "check", c: "check" },
-            { name: "Cupons de desconto", g: "x", v: "check", c: "check" },
-            { name: "Campanhas promocionais", g: "x", v: "x", c: "check" },
-            { name: "Metas e desempenho", g: "x", v: "x", c: "check" },
-            { name: "Trocas e devoluções", g: "x", v: "check", c: "check" },
-            { name: "Fornecedores", g: "x", v: "check", c: "check" },
-            { name: "Lembretes via WhatsApp", g: "x", v: "x", c: "check" },
-            { name: "Importação de nota fiscal (XML)", g: "x", v: "20/mês", c: "Ilimitado" },
-            { name: "Aplicativos de vendas (Sacola, Order Bump, Recall, Aniversário)", g: "Add-on", v: "Add-on", c: "check" },
-         ]
+            { name: "Controle financeiro e relatórios", g: "x", v: "check", c: "check" },
+            { name: "Fluxo de caixa + DRE (resultado do mês)", g: "x", v: "x", c: "check" },
+            { name: "Importação de nota fiscal (XML/NF-e)", g: "x", v: "20/mês", c: "Ilimitado" },
+            { name: "Cupons, trocas e fornecedores", g: "x", v: "check", c: "check" },
+            { name: "Apps de vendas e retenção (Sacola, Order Bump, Recall, Aniversário)", g: "R$ 4,99/app", v: "R$ 4,99/app", c: "Todos inclusos" },
+            { name: "Campanhas, metas e planos recorrentes", g: "x", v: "x", c: "check" },
+         ],
       },
       {
          title: "Equipe e Suporte",
          items: [
             { name: "Usuários", g: "1", v: "3", c: "10" },
             { name: "Suporte", g: "Central de ajuda", v: "Prioritário", c: "Prioritário" },
-         ]
-      }
+         ],
+      },
    ];
 
    const renderValue = (val: string) => {
@@ -412,7 +396,7 @@ const ComparisonTable = () => {
    };
 
    return (
-      <section className="py-24 bg-brand-gray/30 dark:bg-dark-border/20 relative">
+      <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
          <div className="max-w-[1400px] w-full mx-auto px-4">
             <motion.div
                initial={{ opacity: 0, y: 20 }}
@@ -421,20 +405,20 @@ const ComparisonTable = () => {
                className="text-center mb-16"
             >
                <h2 className="text-4xl font-bold text-brand-dark dark:text-dark-heading mb-4">Compare os Planos</h2>
-               <p className="text-brand-inactive-text">Escolha o nível de controle que seu negócio precisa hoje.</p>
+               <p className="text-brand-inactive-text">Tudo transparente, sem letras miúdas.</p>
             </motion.div>
 
             <div className="overflow-x-auto">
                <table className="w-full border-collapse">
                   <thead>
                      <tr className="border-b border-brand-border">
-                        <th className="py-6 px-4 text-left bg-transparent w-1/3">
+                        <th className="py-6 px-4 text-left bg-transparent w-2/5">
                            <span className="text-xs font-bold uppercase tracking-wider text-brand-inactive-text">Recurso</span>
                         </th>
-                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/50 rounded-t-2xl">
-                           <span className="text-base font-bold text-brand-dark dark:text-dark-heading">Grátis</span>
+                        <th className="py-6 px-4 text-center rounded-t-2xl">
+                           <span className="text-base font-bold text-brand-dark dark:text-dark-heading">Começar</span>
                         </th>
-                        <th className="py-6 px-4 text-center bg-white/50 dark:bg-dark-border/50 rounded-t-2xl">
+                        <th className="py-6 px-4 text-center rounded-t-2xl">
                            <span className="text-base font-bold text-brand-dark dark:text-dark-heading">Crescer</span>
                         </th>
                         <th className="py-6 px-4 text-center bg-brand-dark rounded-t-2xl">
@@ -445,13 +429,13 @@ const ComparisonTable = () => {
                   <tbody>
                      {categories.map((cat, idx) => (
                         <React.Fragment key={idx}>
-                           <tr className="bg-brand-gray/50 dark:bg-dark-border/30">
+                           <tr className="bg-brand-gray/60 dark:bg-dark-border/30">
                               <td colSpan={4} className="py-3 px-4 text-xs font-bold text-brand-green uppercase tracking-widest">
                                  {cat.title}
                               </td>
                            </tr>
                            {cat.items.map((item, i) => (
-                              <tr key={i} className="border-b border-brand-border hover:bg-white/40 dark:hover:bg-dark-border/40 transition-colors">
+                              <tr key={i} className="border-b border-brand-border transition-colors">
                                  <td className="py-4 px-4 text-sm font-medium text-gray-600 dark:text-dark-body">
                                     {item.name}
                                  </td>
@@ -476,66 +460,30 @@ const ComparisonTable = () => {
    );
 };
 
-const FAQ = () => {
-   const [openIndex, setOpenIndex] = useState<number | null>(0);
-
-   const questions = PLANOS_FAQ;
-
-   const toggle = (i: number) => {
-      setOpenIndex(openIndex === i ? null : i);
-   };
+export default function PricingPage() {
+   useEffect(() => {
+      trackEvent("pricing_viewed", { ...getAcquisitionContext() });
+   }, []);
 
    return (
-      <section className="bg-white dark:bg-dark-surface py-24 relative border-t border-brand-border">
-         <GridLines />
-         <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
-            <motion.div
-               initial={{ opacity: 0 }}
-               whileInView={{ opacity: 1 }}
-               viewport={{ once: true }}
-               className="text-center mb-16"
-            >
-               <h2 className="text-4xl font-bold text-brand-dark dark:text-dark-heading mb-4">Dúvidas Frequentes</h2>
-               <p className="text-brand-inactive-text">Tudo o que você precisa saber para começar a vender com a Dudit.</p>
-            </motion.div>
-
-            <div className="space-y-4 max-w-4xl mx-auto">
-               {questions.map((item, i) => (
-                  <motion.div
-                     key={i}
-                     initial={{ opacity: 0, y: 10 }}
-                     whileInView={{ opacity: 1, y: 0 }}
-                     viewport={{ once: true }}
-                     transition={{ delay: i * 0.1 }}
-                     className="border border-brand-border rounded-2xl overflow-hidden bg-white dark:bg-dark-surface hover:border-brand-green/30 transition-colors"
-                  >
-                     <button
-                        type="button"
-                        aria-expanded={openIndex === i}
-                        aria-controls={`planos-faq-panel-${i}`}
-                        onClick={() => toggle(i)}
-                        className="w-full flex items-center justify-between p-6 text-left hover:bg-brand-gray dark:hover:bg-dark-border/40 transition-colors cursor-pointer"
-                     >
-                        <h3 className="font-semibold text-brand-dark dark:text-dark-heading text-lg">{item.question}</h3>
-                        <div className={`shrink-0 transition-transform duration-200 ${openIndex === i ? 'rotate-180' : ''}`}>
-                           <ChevronDownIcon size={20} className="text-brand-inactive-text" />
-                        </div>
-                     </button>
-                     <div
-                        id={`planos-faq-panel-${i}`}
-                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${openIndex === i ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-                     >
-                        <div className="overflow-hidden">
-                           <div className="px-6 pb-6 text-brand-inactive-text leading-relaxed">
-                              {item.answer}
-                           </div>
-                        </div>
-                     </div>
-                  </motion.div>
-               ))}
-            </div>
-
-            <div className="mt-12 text-center">
+      <div className="min-h-screen bg-white dark:bg-dark-surface">
+         <Navbar />
+         <main>
+            <PricingHero />
+            <PricingCards />
+            <AddonsSection />
+            <ComparisonTable />
+            <CompactBanner
+               text="Quer ver quanto você economiza saindo das comissões?"
+               buttonLabel="Simular na Calculadora"
+               href="/ferramentas/calculadora-taxas-marketplace"
+            />
+            <FaqSection
+               title="Dúvidas sobre planos e aplicativos"
+               description="Tudo o que você precisa saber antes de começar."
+               items={PLANOS_FAQ}
+            />
+            <div className="pb-12 text-center bg-white dark:bg-dark-surface">
                <Button asChild variant="outline" className="text-brand-dark dark:text-dark-heading hover:text-brand-green border-brand-border">
                   <Link
                      href="/ajuda"
@@ -546,42 +494,13 @@ const FAQ = () => {
                   </Link>
                </Button>
             </div>
-         </div>
-      </section>
-   )
-}
-
-export default function PricingPage() {
-   const router = useRouter();
-
-   useEffect(() => {
-      trackEvent("pricing_viewed", { ...getAcquisitionContext() });
-   }, []);
-
-   const onNavigate = (page: string) => {
-      if (page === 'home') router.push('/institucional/inicio');
-      else if (page === 'start-selling') router.push('/auth/login?mode=partner');
-      else if (page === 'explore') router.push('/explorar');
-      else if (page === 'segments') router.push('/institucional/segmentos');
-      else if (page === 'pricing') router.push('/institucional/planos');
-      else if (page === 'terms') router.push('/institucional/termos');
-      else if (page === 'privacidade') router.push('/institucional/privacidade');
-      else if (page === 'about') router.push('/institucional/sobre');
-      else router.push('/institucional/inicio');
-   };
-
-   return (
-      <div className="min-h-screen bg-white dark:bg-dark-surface">
-         <Navbar onNavigate={onNavigate} />
-         <main>
-            <PricingHero />
-            <PricingCards />
-            <AddonsSection />
-            <ComparisonTable />
-            <FAQ />
-            <CTA onNavigate={onNavigate} />
+            <CTA
+               title="Comece grátis hoje mesmo"
+               description="Coloque sua vitrine no ar em minutos, com 0% de comissão e liberdade pra crescer no seu ritmo."
+               buttonLabel="Criar conta grátis"
+            />
          </main>
-         <Footer onNavigate={onNavigate} />
+         <Footer />
       </div>
-   )
+   );
 }
