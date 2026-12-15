@@ -28,6 +28,7 @@ import {
   deriveServiceOrderDeliveryStatus,
   isServiceOnlyOrderItems,
 } from "@/lib/orders/service-appointment-sync";
+import { resolveAppointmentServicePriceFromOrderItems } from "@/lib/orders/appointment-order-price";
 import { resolveEffectiveDeliveryStatus } from "@/lib/delivery/status-resolver";
 import { isCarrierOrder } from "@/lib/orders/carrier-status";
 import {
@@ -5025,7 +5026,7 @@ export async function updateERPOrderAction(
   );
   const { data: appointmentsToRemap } = await supabase
     .from("appointments")
-    .select("id, order_item_id, service_id, service_name")
+    .select("id, order_item_id, service_id, service_name, price")
     .eq("marketplace_order_id", orderId);
 
   // Snapshot de custo: re-inserir itens sem `unit_cost` zeraria o CMV do DRE.
@@ -5137,16 +5138,13 @@ export async function updateERPOrderAction(
     .insert(itemsToInsert);
   if (itemsError) return { error: itemsError.message };
 
-  // Restore appointment↔item links: old IDs were nulled by the delete; remap via sort_order/service identity.
-  if (
-    appointmentsToRemap &&
-    appointmentsToRemap.length > 0 &&
-    oldItemsForRemap.length > 0
-  ) {
+  // Restore appointment↔item links (old IDs were nulled by the delete) and
+  // keep the appointment service price aligned with the edited order items.
+  if (appointmentsToRemap && appointmentsToRemap.length > 0) {
     try {
       const { data: newItems } = await supabase
         .from("order_items")
-        .select("id, product_name, service_id, sort_order")
+        .select("id, product_id, product_name, service_id, line_type, sort_order, product_price, quantity, subtotal, is_gift")
         .eq("order_id", orderId);
       if (newItems && newItems.length > 0) {
         const oldIdToKey = new Map<
@@ -5177,13 +5175,32 @@ export async function updateERPOrderAction(
           }
           return match?.id || null;
         };
-        for (const appt of appointmentsToRemap) {
+        for (const appt of appointmentsToRemap as any[]) {
           const newId = findNewItemId(appt.order_item_id);
+          const nextPrice = resolveAppointmentServicePriceFromOrderItems({
+            appointment: {
+              ...appt,
+              order_item_id: newId || appt.order_item_id || null,
+            },
+            orderItems: newItems as any[],
+            allowSingleItemFallback: appointmentsToRemap.length === 1,
+          });
+          const appointmentUpdate: Record<string, unknown> = {};
           if (newId && newId !== appt.order_item_id) {
+            appointmentUpdate.order_item_id = newId;
+          }
+          if (
+            nextPrice !== null &&
+            Math.abs(nextPrice - Number(appt.price || 0)) > 0.009
+          ) {
+            appointmentUpdate.price = nextPrice;
+          }
+          if (Object.keys(appointmentUpdate).length > 0) {
             await supabase
               .from("appointments")
-              .update({ order_item_id: newId })
-              .eq("id", appt.id);
+              .update(appointmentUpdate)
+              .eq("id", appt.id)
+              .eq("partner_id", data.partnerId);
           }
         }
       }
@@ -8583,18 +8600,45 @@ export async function confirmAppointmentOrderPaymentAction(payload: {
 
     const { data: linkedAppointment } = await supabase
       .from("appointments")
-      .select("id, status, store_id, price")
+      .select("id, status, store_id, price, service_id, service_name, order_item_id")
       .eq("marketplace_order_id", payload.orderId)
       .eq("partner_id", payload.partnerId)
       .maybeSingle();
 
     if (linkedAppointment) {
+      let effectiveAppointmentPrice =
+        payload.servicePrice !== undefined
+          ? orderPrice
+          : Number(linkedAppointment.price || 0);
+      if (payload.servicePrice === undefined) {
+        try {
+          const { data: orderServiceItems } = await supabase
+            .from("order_items")
+            .select("id, product_id, product_name, service_id, line_type, product_price, quantity, subtotal, is_gift")
+            .eq("order_id", payload.orderId);
+          const resolvedPrice = resolveAppointmentServicePriceFromOrderItems({
+            appointment: linkedAppointment,
+            orderItems: orderServiceItems || [],
+          });
+          if (resolvedPrice !== null) {
+            effectiveAppointmentPrice = resolvedPrice;
+          }
+        } catch {
+          // Best-effort sync; keep the appointment's current price on failure.
+        }
+      }
+      const appointmentUpdate: Record<string, any> = {
+        payment_status: nextSituation === "paid" ? "paid" : "partially_paid",
+        paid_amount: nextPaidAmount,
+      };
+      if (
+        Math.abs(effectiveAppointmentPrice - Number(linkedAppointment.price || 0)) > 0.009
+      ) {
+        appointmentUpdate.price = effectiveAppointmentPrice;
+      }
       await supabase
         .from("appointments")
-        .update({
-          payment_status: nextSituation === "paid" ? "paid" : "partially_paid",
-          paid_amount: nextPaidAmount,
-        })
+        .update(appointmentUpdate)
         .eq("id", linkedAppointment.id)
         .eq("partner_id", payload.partnerId);
 
@@ -8610,7 +8654,7 @@ export async function confirmAppointmentOrderPaymentAction(payload: {
           storeId: linkedAppointment.store_id || null,
           paymentStatus: nextSituation === "paid" ? "paid" : "partially_paid",
           paidAmount: nextPaidAmount,
-          price: Number(linkedAppointment.price || 0),
+          price: effectiveAppointmentPrice,
         });
       } catch (stockErr) {
         console.error(

@@ -40,6 +40,7 @@ import { getPartnerCapabilities } from "@/lib/services/partner-capabilities"
 import { resolveAppointmentCustomerIds } from "@/lib/erp/appointment-customer-resolution"
 import { formatCurrency, formatDateToBR } from "@/lib/utils/formatters"
 import { getPromotionDisplayName } from "@/lib/utils/promotion-name"
+import { resolveAppointmentServicePriceFromOrderItems } from "@/lib/orders/appointment-order-price"
 
 export type AppointmentStatus =
   | "Reservado"
@@ -60,6 +61,7 @@ export type AppointmentServiceInfo = {
   name: string
   price: number
   categoryId?: string | null
+  pricingUnit?: string | null
 }
 
 export type AppointmentItemInput = {
@@ -1080,6 +1082,30 @@ export async function createAppointmentsAction(payload: AppointmentInput[]) {
     const { user, partnerId, storeId: contextStoreId } = await getPartnerContextWithPermission("create")
     const supabase = await getSupabaseServerClient()
     const rows = payload.map((item) => toDbPayload(item, partnerId, contextStoreId))
+    // The appointment total must reflect the per-service prices actually sent
+    // by the client (including user-edited prices), instead of a stale total
+    // that could create an order with the old catalog value.
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index]
+      const services = Array.isArray(payload[index]?.services) ? payload[index]!.services! : []
+      if (
+        services.length === 0 ||
+        row.source === "unavailable" ||
+        String(row.pricing_unit || "Por Serviço") !== "Por Serviço"
+      ) {
+        continue
+      }
+      const allPerService = services.every((service) =>
+        !service.pricingUnit || String(service.pricingUnit) === "Por Serviço",
+      )
+      if (!allPerService) continue
+      const servicesTotal = Math.round(
+        services.reduce((sum, service) => sum + Math.max(0, Number(service.price || 0)), 0) * 100,
+      ) / 100
+      if (Number.isFinite(servicesTotal) && servicesTotal >= 0) {
+        row.price = servicesTotal
+      }
+    }
     // The partner permission is not sufficient for a store-scoped user. Check
     // every destination store before inserting any appointments.
     const targetStoreIds = Array.from(new Set(rows.map((row) => row.store_id).filter(Boolean))) as string[]
@@ -1721,6 +1747,7 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
 
     const linkedOrderId = current.marketplace_order_id || null
     let linkedOrder: { situation?: string | null; store_id?: string | null; payment_method_discount_amount?: number | null; payment_method_extra_amount?: number | null } | null = null
+    let linkedOrderServiceItems: any[] = []
     if (linkedOrderId) {
       await requirePermission(partnerId, "orders", "edit", user)
       if (current.store_id) await requireStorePermission(current.store_id, partnerId, "orders", "edit")
@@ -1735,20 +1762,50 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
       if (orderData?.store_id && orderData.store_id !== targetStoreId) {
         throw new Error("O pedido vinculado pertence a outra loja")
       }
+      if (orderData && isOrderPriceLocked(orderData.situation)) {
+        const { data: orderItems, error: orderItemsError } = await supabase
+          .from("order_items")
+          .select("id, product_id, product_name, service_id, line_type, product_price, quantity, subtotal, is_gift")
+          .eq("order_id", linkedOrderId)
+        if (orderItemsError) throw orderItemsError
+        linkedOrderServiceItems = orderItems || []
+      }
     }
 
-    const requestedPrice = payload.price === undefined ? Number(current.price || 0) : Number(payload.price || 0)
+    const currentPrice = Number(current.price || 0)
+    const requestedPrice = payload.price === undefined ? currentPrice : Number(payload.price || 0)
     if (!Number.isFinite(requestedPrice) || requestedPrice < 0) {
       throw new Error("Valor do agendamento inválido")
     }
+    const isLinkedOrderPriceLocked = Boolean(linkedOrder && isOrderPriceLocked(linkedOrder.situation))
+    const linkedOrderServicePrice = isLinkedOrderPriceLocked
+      ? resolveAppointmentServicePriceFromOrderItems({
+        appointment: current,
+        services: payload.services,
+        orderItems: linkedOrderServiceItems,
+      })
+      : null
+    // When the appointment row still carries an outdated price (e.g. the order
+    // service price was edited to 150 but appointments.price remained 163.35),
+    // sending the order's current price is not a price change attempt: it is
+    // just aligning the appointment during a normal edit (status, notes, etc.).
+    const isSyncingStaleOrderPrice =
+      isLinkedOrderPriceLocked &&
+      linkedOrderServicePrice !== null &&
+      Math.abs(requestedPrice - linkedOrderServicePrice) <= 0.009 &&
+      Math.abs(requestedPrice - currentPrice) > 0.009
+    const hasExplicitPaidAmount = (payload as any)?.paidAmount !== undefined
     const requestedPaidAmount = Number((payload as any)?.paidAmount ?? current.paid_amount ?? 0)
-    if (!Number.isFinite(requestedPaidAmount) || requestedPaidAmount < 0 || requestedPaidAmount > requestedPrice + 0.009) {
+    const paidAmountLimit = isSyncingStaleOrderPrice && !hasExplicitPaidAmount
+      ? Math.max(requestedPrice, currentPrice)
+      : requestedPrice
+    if (!Number.isFinite(requestedPaidAmount) || requestedPaidAmount < 0 || requestedPaidAmount > paidAmountLimit + 0.009) {
       throw new Error("Valor pago inválido para este agendamento")
     }
     if ((payload as any)?.paymentStatus !== undefined && !["paid", "partially_paid", "unpaid", "pending"].includes(String((payload as any).paymentStatus))) {
       throw new Error("Situação de pagamento inválida")
     }
-    if (linkedOrder && isOrderPriceLocked(linkedOrder.situation) && Math.abs(requestedPrice - Number(current.price || 0)) > 0.009) {
+    if (isLinkedOrderPriceLocked && Math.abs(requestedPrice - currentPrice) > 0.009 && !isSyncingStaleOrderPrice) {
       return { success: false, error: "O valor do serviço não pode ser alterado porque esta venda já foi paga ou parcialmente paga." }
     }
 
@@ -1917,7 +1974,13 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
     const isPartial = isPartialStatus(normalizedStatus) || normalizedPaymentStatus === 'partially_paid'
     const isPaid = isPaidStatus(normalizedStatus) || normalizedPaymentStatus === 'paid'
     const price = Number(updated.price || 0)
-    const effectivePaidAmount = (isPaid && paidAmountValue < price) ? price : paidAmountValue
+    let effectivePaidAmount = paidAmountValue
+    if (isSyncingStaleOrderPrice && !hasExplicitPaidAmount && effectivePaidAmount > price) {
+      effectivePaidAmount = price
+    }
+    if (isPaid && effectivePaidAmount < price) {
+      effectivePaidAmount = price
+    }
 
     const hasLinkedOrder = !!updated.marketplace_order_id
 

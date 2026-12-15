@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
@@ -21,19 +22,26 @@ import {
   StoreManagementIcon,
 } from "@/lib/icons"
 
-import { BusinessDataSubPage } from "./BusinessDataSubPage"
-import { ShowcaseSubPage } from "./ShowcaseSubPage"
-import { IntegrationsSubPage } from "./IntegrationsSubPage"
-import { TeamSubPage } from "./TeamSubPage"
-import { SubscriptionSubPage } from "./SubscriptionSubPage"
-import { PaymentsPage } from "./PaymentsPage"
-import { ReturnPolicySubPage } from "./ReturnPolicySubPage"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { DeliverySettingsSubPage } from "./DeliverySettingsSubPage"
-import { SalesSettingsSubPage } from "./SalesSettingsSubPage"
-import { ReceiptSettingsSubPage } from "./ReceiptSettingsSubPage"
-import { CommissionsSubPage } from "./CommissionsSubPage"
-import { SystemResourcesSubPage } from "./SystemResourcesSubPage"
+
+const SettingsSubPageFallback = () => (
+  <div className="flex items-center justify-center min-h-[260px] text-sm text-brand-inactive-text dark:text-dark-body">
+    Carregando...
+  </div>
+)
+
+const BusinessDataSubPage = dynamic(() => import("./BusinessDataSubPage").then((m) => m.BusinessDataSubPage), { loading: SettingsSubPageFallback })
+const ShowcaseSubPage = dynamic(() => import("./ShowcaseSubPage").then((m) => m.ShowcaseSubPage), { loading: SettingsSubPageFallback })
+const IntegrationsSubPage = dynamic(() => import("./IntegrationsSubPage").then((m) => m.IntegrationsSubPage), { loading: SettingsSubPageFallback })
+const TeamSubPage = dynamic(() => import("./TeamSubPage").then((m) => m.TeamSubPage), { loading: SettingsSubPageFallback })
+const SubscriptionSubPage = dynamic(() => import("./SubscriptionSubPage").then((m) => m.SubscriptionSubPage), { loading: SettingsSubPageFallback })
+const PaymentsPage = dynamic(() => import("./PaymentsPage").then((m) => m.PaymentsPage), { loading: SettingsSubPageFallback })
+const ReturnPolicySubPage = dynamic(() => import("./ReturnPolicySubPage").then((m) => m.ReturnPolicySubPage), { loading: SettingsSubPageFallback })
+const DeliverySettingsSubPage = dynamic(() => import("./DeliverySettingsSubPage").then((m) => m.DeliverySettingsSubPage), { loading: SettingsSubPageFallback })
+const SalesSettingsSubPage = dynamic(() => import("./SalesSettingsSubPage").then((m) => m.SalesSettingsSubPage), { loading: SettingsSubPageFallback })
+const ReceiptSettingsSubPage = dynamic(() => import("./ReceiptSettingsSubPage").then((m) => m.ReceiptSettingsSubPage), { loading: SettingsSubPageFallback })
+const CommissionsSubPage = dynamic(() => import("./CommissionsSubPage").then((m) => m.CommissionsSubPage), { loading: SettingsSubPageFallback })
+const SystemResourcesSubPage = dynamic(() => import("./SystemResourcesSubPage").then((m) => m.SystemResourcesSubPage), { loading: SettingsSubPageFallback })
 import type { PartnerRole } from "@/lib/permissions/types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { useSidebar } from "@/lib/sidebar-context"
@@ -420,7 +428,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
                               <ListItem
                                 icon={CadastrosIcon}
                                 title="Gerenciar recursos"
-                                description="Ative ou desative modulos do sistema para limpar o menu."
+                                description="Ative ou desative módulos do sistema para limpar o menu."
                                 onClick={() => navigateToSubpage("resources")}
                                 showChevron
                                 className="px-4 py-3"

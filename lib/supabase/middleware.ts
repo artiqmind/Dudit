@@ -376,7 +376,7 @@ export async function middleware(request: NextRequest) {
     default-src 'self';
     worker-src 'self' blob:;
     child-src 'self' blob: https://*.googlesyndication.com https://*.doubleclick.net https://googleads.g.doubleclick.net https://*.google https://challenges.cloudflare.com;
-    media-src 'self' blob: ${r2MediaOrigins};
+    media-src 'self' blob: ${r2MediaOrigins} https://*.r2.cloudflarestorage.com;
     script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === 'development' ? "'unsafe-eval'" : ''} https://challenges.cloudflare.com
         ${posthogOrigins}
         https://sdk.mercadopago.com 

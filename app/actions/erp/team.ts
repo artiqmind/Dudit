@@ -4,6 +4,7 @@ import { getAdminClient } from "@/lib/supabase/admin"
 import { requireUser } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import type { PartnerRole } from "@/lib/permissions/types"
 import { can } from "@/lib/permissions/can"
 import type { RoleId } from "@/lib/permissions/rbac-types"
@@ -158,12 +159,10 @@ async function fetchPartnerTeamMembers(partnerId: string): Promise<{ members: Te
  */
 export async function getTeamMembers(): Promise<{ members: TeamMember[]; currentUserRole?: PartnerRole; currentUserId?: string; error?: string }> {
     try {
-        await requireUser()
-        const context = await getCurrentPartnerContext()
+        const context = await getErpRequestContext()
         if (!context) return { members: [], error: "Contexto de ERP não encontrado" }
 
-        const access = await requirePermission(context.partnerId, "settings", "settings_team")
-        if (!can({ role_id: access.roleId, permissions: access.permissions }, "settings.settings_team")) {
+        if (!can({ role_id: context.roleId, permissions: context.permissions }, "settings.settings_team")) {
             return { members: [], error: "Sem permissão para visualizar equipe." }
         }
 

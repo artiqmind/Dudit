@@ -2,9 +2,8 @@ import { redirect } from "next/navigation"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { SettingsTabs } from "@/components/erp/settings/SettingsPage"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { requireUser } from "@/lib/auth/authorization"
 import { getPartnerPaymentMethodsCached } from "@/lib/data/partner"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { createAdminClient } from "@/lib/supabase/server"
 import { can } from "@/lib/permissions/can"
@@ -12,10 +11,8 @@ import { decryptCPF } from "@/lib/crypto"
 import { mapToMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 
 export default async function SettingsPage() {
-  await requireUser()
-
   // SECURITY: restricted to management roles
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) {
     redirect("/select-erp")
   }

@@ -556,7 +556,9 @@ const AppointmentsPage = ({
                     duration: Number(payload.duration || selectedAppointment.duration),
                     staffId: payload.staffId || selectedAppointment.staffId,
                     staffName: payload.staff || payload.staffName || selectedAppointment.staff,
-                    price: Number(payload.price || selectedAppointment.price),
+                    price: payload.price !== undefined && payload.price !== null
+                        ? Number(payload.price)
+                        : Number(selectedAppointment.price || 0),
                     pricingUnit: payload.pricingUnit || selectedAppointment.pricingUnit,
                     notes: payload.notes ?? selectedAppointment.notes,
                     status: payload.status || selectedAppointment.status,

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
     ChevronRightIcon, CreditCardIcon, XIcon, CheckCircleIcon, ClockIcon, AlertCircleIcon, MoneyIcon,
     WhatsappIcon, TruckIcon, ReturnIcon, MotorbikeIcon, MultiplePaymentsIcon,
@@ -573,6 +573,52 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             returnEvidenceVideos.forEach((v) => URL.revokeObjectURL(v.previewUrl));
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Evidence files are uploaded only on submit. Successful uploads are cached
+    // per file so a retry after a failed submit doesn't upload them again.
+    const evidenceUploadCacheRef = useRef(new Map<File, Promise<any>>());
+    const uploadFileRef = useRef(evidenceUploader.uploadFile);
+    uploadFileRef.current = evidenceUploader.uploadFile;
+
+    const getEvidenceUpload = useCallback((file: File, video?: { duration: number }) => {
+        const cache = evidenceUploadCacheRef.current;
+        const existing = cache.get(file);
+        if (existing) return existing;
+        const task = (async () => {
+            if (!video) {
+                const uploaded = await uploadFileRef.current(file);
+                return {
+                    file_url: uploaded.publicUrl,
+                    file_key: uploaded.key,
+                    file_name: file.name,
+                    file_type: uploaded.contentType || file.type,
+                    file_size: file.size,
+                    file_hash: uploaded.sha256 || undefined,
+                };
+            }
+            const finalVideoFile = await compressVideoIfNeeded(file, video.duration);
+            const resolvedMime = resolveVideoMimeType(finalVideoFile);
+            const firstBytes = await readFirstBytes(finalVideoFile);
+            const uploaded = await uploadFileRef.current(finalVideoFile, {
+                contentType: resolvedMime,
+                duration: video.duration,
+                firstBytesBase64: bytesToBase64(firstBytes),
+            });
+            return {
+                file_url: uploaded.publicUrl,
+                file_key: uploaded.key,
+                file_name: finalVideoFile.name,
+                file_type: uploaded.contentType || resolvedMime,
+                file_size: finalVideoFile.size,
+                file_hash: uploaded.sha256 || undefined,
+                metadata: { duration: Math.round(video.duration) },
+            };
+        })();
+        // Failed uploads are retried on the next submit.
+        task.catch(() => { if (cache.get(file) === task) cache.delete(file); });
+        cache.set(file, task);
+        return task;
     }, []);
 
     const handleBack = useCallback(() => onBack(), [onBack]);
@@ -1712,7 +1758,11 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
     };
 
     const handleRemoveEvidence = (index: number) => {
-        setReturnEvidence(prev => prev.filter((_, i) => i !== index));
+        setReturnEvidence(prev => {
+            const target = prev[index];
+            if (target instanceof File) evidenceUploadCacheRef.current.delete(target);
+            return prev.filter((_, i) => i !== index);
+        });
     };
 
     const handleEvidenceVideoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1761,6 +1811,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         setReturnEvidenceVideos(prev => {
             const target = prev[index];
             if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+            if (target?.file) evidenceUploadCacheRef.current.delete(target.file);
             return prev.filter((_, i) => i !== index);
         });
     };
@@ -1868,42 +1919,16 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             setIsSubmittingReturn(true);
 
             const imageUploadTasks = returnEvidence.map(async (file) => {
-                if (file instanceof File) {
-                    const uploaded = await evidenceUploader.uploadFile(file);
-                    return {
-                        file_url: uploaded.publicUrl,
-                        file_key: uploaded.key,
-                        file_name: file.name,
-                        file_type: uploaded.contentType || file.type,
-                        file_size: file.size,
-                        file_hash: uploaded.sha256 || undefined,
-                    };
-                }
+                if (file instanceof File) return getEvidenceUpload(file);
                 if (typeof file === 'string') {
                     return { file_url: file };
                 }
                 return null;
             });
 
-            const videoUploadTasks = returnEvidenceVideos.map(async (videoItem) => {
-                const finalVideoFile = await compressVideoIfNeeded(videoItem.file, videoItem.duration);
-                const resolvedMime = resolveVideoMimeType(finalVideoFile);
-                const firstBytes = await readFirstBytes(finalVideoFile);
-                const uploaded = await evidenceUploader.uploadFile(finalVideoFile, {
-                    contentType: resolvedMime,
-                    duration: videoItem.duration,
-                    firstBytesBase64: bytesToBase64(firstBytes),
-                });
-                return {
-                    file_url: uploaded.publicUrl,
-                    file_key: uploaded.key,
-                    file_name: finalVideoFile.name,
-                    file_type: uploaded.contentType || resolvedMime,
-                    file_size: finalVideoFile.size,
-                    file_hash: uploaded.sha256 || undefined,
-                    metadata: { duration: Math.round(videoItem.duration) },
-                };
-            });
+            const videoUploadTasks = returnEvidenceVideos.map((videoItem) =>
+                getEvidenceUpload(videoItem.file, { duration: videoItem.duration })
+            );
 
             const rawUploadedEvidence = await Promise.all([...imageUploadTasks, ...videoUploadTasks]);
             const uploadedEvidence = rawUploadedEvidence.filter(
@@ -1939,6 +1964,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             if (!result.success) throw new Error(result.error);
             toast({ title: "Solicitação enviada", description: "A loja recebeu seu pedido de troca ou devolução." });
             returnEvidenceVideos.forEach((v) => URL.revokeObjectURL(v.previewUrl));
+            evidenceUploadCacheRef.current.clear();
             setReturnEvidence([]);
             setReturnEvidenceVideos([]);
             setSelectedExchangeItems([]);

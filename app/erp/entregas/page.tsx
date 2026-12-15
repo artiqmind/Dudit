@@ -1,7 +1,7 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AccessDenied } from "@/components/erp/access-denied"
-import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
+import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { checkPermission } from "@/lib/permissions/access"
 import DeliveriesPage from "@/components/erp/deliveries/DeliveriesPage"
 import {
@@ -17,7 +17,7 @@ export default async function DeliveriesRoutePage({
 }: {
   searchParams?: Promise<{ orders?: string; create?: string }>
 }) {
-  const context = await getCurrentPartnerContext()
+  const context = await getErpRequestContext()
   if (!context) return <AccessDenied />
 
   const resolvedSearchParams = searchParams ? await searchParams : {}

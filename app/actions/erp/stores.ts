@@ -32,8 +32,10 @@ import { SecureLogger } from "@/lib/secure-logger"
 import { auditLog } from "@/lib/security/audit-logger"
 
 export async function listStoresAction(partnerId: string) {
-    const user = await requireUser()
-    await requirePartnerAccess(partnerId)
+    const [user] = await Promise.all([
+        requireUser(),
+        requirePartnerAccess(partnerId),
+    ])
 
     return getCachedErpPage(
         ["erp-stores", user.id, partnerId],
@@ -120,7 +122,7 @@ export async function listStoresAction(partnerId: string) {
 
             const stores: any[] = []
             for (const store of data || []) {
-                const { addresses, ...rest } = store
+                const { addresses, fts: _fts, risk_score: _riskScore, marketplace_reputation: _rep, suspended_case_id: _suspCase, ...rest } = store
                 const addrList = Array.isArray(addresses) ? addresses : []
                 const address = addrList.find((a: any) => a.is_default) || addrList[0] || null
                 const merged: any = { ...rest, addresses: addrList }

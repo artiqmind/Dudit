@@ -43,6 +43,7 @@ interface StoresPageContentProps {
     requiredPlanSlug: "escalar"
     message: string
   }
+  initialStores?: StoreRow[]
 }
 
 type SortKey = "name" | "address" | "contact" | "status"
@@ -64,7 +65,7 @@ const COLUMNS: ColumnDef[] = [
   { id: "actions", label: "Ações", align: "center", width: "150px" },
 ]
 
-export function StoresPageContent({ partnerId, planGate }: StoresPageContentProps) {
+export function StoresPageContent({ partnerId, planGate, initialStores }: StoresPageContentProps) {
   const isMobileOrTablet = useMediaQuery("(max-width: 1023px)")
   const { planSlug } = usePermissions()
   const { openPlanUpgrade } = usePlanUpgrade()
@@ -72,8 +73,8 @@ export function StoresPageContent({ partnerId, planGate }: StoresPageContentProp
 
   const isEscalar = hasMinimumPlan(planSlug, "escalar")
 
-  const [stores, setStores] = useState<StoreRow[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [stores, setStores] = useState<StoreRow[]>(initialStores ?? [])
+  const [isLoading, setIsLoading] = useState(initialStores === undefined)
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState<"all" | "active" | "inactive">("all")
   const [viewMode, setViewMode] = useState<"grid" | "list">(isMobileOrTablet ? "grid" : "list")
@@ -128,7 +129,14 @@ export function StoresPageContent({ partnerId, planGate }: StoresPageContentProp
     }
   }, [partnerId])
 
+  const hasInitialStoresRef = useRef(initialStores !== undefined)
+
   useEffect(() => {
+    if (hasInitialStoresRef.current) {
+      hasInitialStoresRef.current = false
+      setIsLoading(false)
+      return
+    }
     if (isEscalar) {
       loadStores()
     } else {

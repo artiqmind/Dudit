@@ -134,7 +134,7 @@ interface DeliveryPageControlsProps {
     hasActiveFilters: boolean
     mode: "deliveries" | "carriers"
     setMode: (mode: "deliveries" | "carriers") => void
-    tabCounts?: { Delivery: number; Transportadora: number }
+    tabCounts?: { Delivery: number; Transportadora?: number }
     viewMode?: "list" | "grid" | "kanban"
     onViewModeChange?: (mode: "list" | "grid" | "kanban") => void
     isTabletOrMobile?: boolean
@@ -206,7 +206,7 @@ export default function DeliveryPageControls({
                                         key={tab}
                                         value={tab}
                                         icon={Icon}
-                                        badge={tabCounts && <TabCountBadge count={tabCounts[countKey as keyof typeof tabCounts]} variant={config.variant} />}
+                                        badge={tabCounts && typeof tabCounts[countKey as keyof typeof tabCounts] === "number" ? <TabCountBadge count={tabCounts[countKey as keyof typeof tabCounts]!} variant={config.variant} /> : undefined}
                                     >
                                         {config.label}
                                     </TabsTrigger>

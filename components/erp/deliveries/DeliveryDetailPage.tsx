@@ -648,7 +648,7 @@ export default function DeliveryDetailPage({
     )
 
     const notesSection = delivery.notes ? (
-        <FormSection title="bservações da Entrega" hasSeparator>
+        <FormSection title="Observações da Entrega" hasSeparator>
             <InfoCard title="Observações" message={delivery.notes} color="gray" />
         </FormSection>
     ) : null

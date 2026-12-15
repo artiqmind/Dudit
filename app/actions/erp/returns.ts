@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { after } from "next/server"
 import { headers } from "next/headers"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -1129,53 +1130,70 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
         await requireOrderAccess(base.orderId)
         const supabase = createAdminClient()
 
-        const { data: order, error: orderError } = await supabase
-            .from("orders")
-            .select("id, partner_id, buyer_id, customer_id, store_id, situation, delivery_status, order_number, return_policy_snapshot")
-            .eq("id", base.orderId)
-            .single()
+        const [{ data: order, error: orderError }, { data: existingReturn }] = await Promise.all([
+            supabase
+                .from("orders")
+                .select("id, partner_id, buyer_id, customer_id, store_id, situation, delivery_status, order_number, return_policy_snapshot")
+                .eq("id", base.orderId)
+                .single(),
+            supabase
+                .from("return_requests")
+                .select("id")
+                .eq("order_id", base.orderId)
+                .is("deleted_at", null)
+                .limit(1)
+                .maybeSingle(),
+        ])
 
         if (orderError || !order) throw new Error("Pedido nao encontrado")
         partnerId = order.partner_id
         addMonitoringBreadcrumb({ domain: "returns", message: "marketplace_create.started", metadata: { entityId: orderId, partnerId, resolution } })
-        if (!(await userOwnsBuyerOrder(order, user.id))) throw new Error("Sem permissao")
         if (order.situation !== "paid" && order.situation !== "partially_paid") {
             throw new Error("Não é permitido criar solicitação para pedidos não pagos.")
         }
-
-        const { data: existingReturn } = await supabase
-            .from("return_requests")
-            .select("id")
-            .eq("order_id", base.orderId)
-            .is("deleted_at", null)
-            .limit(1)
-            .maybeSingle()
-
         if (existingReturn) {
             throw new Error("Já existe uma solicitação de troca ou devolução para este pedido.")
         }
-        const buyerCustomerId = await resolveBuyerCustomerId(order, user.id)
 
-        // Check partner plan and returns module capability
-        const plan = await getPartnerPlan(order.partner_id)
-        const [{ data: partnerRow }, { data: storeRow }] = await Promise.all([
+        const hasPolicySnapshot = Boolean((order.return_policy_snapshot as any)?.commercial)
+        // Independent lookups/validations run concurrently to cut round trips.
+        const [
+            ownsOrder,
+            buyerCustomerId,
+            plan,
+            { data: partnerRow },
+            { data: storeRow },
+            { data: orderItems, error: itemsError },
+            remainingQuantities,
+            policyResult,
+            verifiedEvidence,
+        ] = await Promise.all([
+            userOwnsBuyerOrder(order, user.id),
+            resolveBuyerCustomerId(order, user.id),
+            getPartnerPlan(order.partner_id),
             supabase.from("partners").select("business_info").eq("id", order.partner_id).maybeSingle(),
             supabase.from("stores").select("business_info").eq("partner_id", order.partner_id).order("is_headquarters", { ascending: false }).limit(1).maybeSingle(),
+            supabase.from("order_items").select("id, product_id, service_id, line_type").eq("order_id", base.orderId),
+            getReturnableQuantities(base.orderId),
+            hasPolicySnapshot
+                ? Promise.resolve({ data: null as any })
+                : supabase
+                    .from("partner_return_policies")
+                    .select("accepts_store_credit, accepts_size_exchange, accepts_color_exchange")
+                    .eq("partner_id", order.partner_id)
+                    .maybeSingle(),
+            verifyReturnEvidencePayload(base.evidence, user.id),
         ])
+
+        if (!ownsOrder) throw new Error("Sem permissao")
+
         const businessInfo = normalizeBusinessInfo(storeRow?.business_info || partnerRow?.business_info)
         const hasReturnsModule = hasMinimumPlan(plan?.slug || "free", "crescer") && isSystemResourceActive(businessInfo, "returns")
         if (!hasReturnsModule) {
             throw new Error("Esta loja gerencia trocas e devoluções diretamente via WhatsApp.")
         }
 
-        // Fetch order items to validate item types for exchange
-        const { data: orderItems, error: itemsError } = await supabase
-            .from("order_items")
-            .select("id, product_id, service_id, line_type")
-            .eq("order_id", base.orderId)
-
         if (itemsError || !orderItems) throw new Error("Erro ao buscar itens do pedido")
-        const remainingQuantities = await getReturnableQuantities(base.orderId)
         for (const item of base.items) {
             const maxQty = remainingQuantities[item.order_item_id] ?? 0
             if (item.quantity > maxQty) {
@@ -1189,11 +1207,7 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
         // Validate seller policy for resolutions (vale-compra / troca)
         let commercialPolicy = (order.return_policy_snapshot as any)?.commercial
         if (!commercialPolicy) {
-            const { data: policyRow } = await supabase
-                .from("partner_return_policies")
-                .select("accepts_store_credit, accepts_size_exchange, accepts_color_exchange")
-                .eq("partner_id", order.partner_id)
-                .maybeSingle()
+            const policyRow = (policyResult as any)?.data
             if (policyRow) {
                 commercialPolicy = {
                     accepts_store_credit: policyRow.accepts_store_credit,
@@ -1219,7 +1233,6 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
             }
         }
 
-        const verifiedEvidence = await verifyReturnEvidencePayload(base.evidence, user.id)
         const { data: created, error } = await supabase.rpc("create_return_request", {
             p_partner_id: order.partner_id,
             p_order_id: base.orderId,
@@ -1242,18 +1255,14 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
         if (error) throw error
         const requestId = String((created as any)?.id || "")
 
+        // Persist structured buyer reason and validated buyer-selected exchange items.
         // Linked ERP orders keep the customers.id in buyer_id, so the RPC stores
         // that id as customer_user_id. Normalize it to the marketplace user id so
         // the buyer keeps access to their own return request.
-        if (requestId && order.buyer_id !== user.id) {
-            await supabase
-                .from("return_requests")
-                .update({ customer_user_id: user.id })
-                .eq("id", requestId)
-        }
-
-        // Persist structured buyer reason and validated buyer-selected exchange items
         const marketplaceExtraPatch: Record<string, any> = {}
+        if (order.buyer_id !== user.id) {
+            marketplaceExtraPatch.customer_user_id = user.id
+        }
         if (base.reasonCategory) {
             marketplaceExtraPatch.reason_category = base.reasonCategory
         }
@@ -1343,33 +1352,35 @@ export async function createMarketplaceReturnRequestAction(input: Omit<z.infer<t
 
         await revalidateReturns(order.partner_id, base.orderId, requestId)
 
-        // Notify partner team
-        try {
-            const { createNotificationsForUsers, getPartnerTeamUserIds } = await import("@/lib/services/notification.service")
-            const { getNotificationRecipientRoles } = await import("@/lib/notifications/audience")
-            const teamUserIds = await getPartnerTeamUserIds(
-                order.partner_id,
-                getNotificationRecipientRoles("order_refunded"),
-            )
-            if (teamUserIds.length > 0) {
-                const orderNum = order.order_number || order.id.slice(0, 8).toUpperCase()
-                await createNotificationsForUsers(teamUserIds, (userId) => ({
-                    userId,
-                    type: "order_refunded",
-                    title: "🔄️ Nova solicitação de devolução",
-                    message: `O cliente solicitou devolução/troca para o pedido #${orderNum}.`,
-                    entityType: "order",
-                    entityId: order.id,
-                    data: {
-                        audience: "seller",
-                        return_request_id: requestId,
-                    },
-                    idempotencyKey: `return-request-partner-notify:${requestId}:${userId}`,
-                }))
+        // Notify partner team after the response is sent (doesn't block the buyer)
+        after(async () => {
+            try {
+                const { createNotificationsForUsers, getPartnerTeamUserIds } = await import("@/lib/services/notification.service")
+                const { getNotificationRecipientRoles } = await import("@/lib/notifications/audience")
+                const teamUserIds = await getPartnerTeamUserIds(
+                    order.partner_id,
+                    getNotificationRecipientRoles("order_refunded"),
+                )
+                if (teamUserIds.length > 0) {
+                    const orderNum = order.order_number || order.id.slice(0, 8).toUpperCase()
+                    await createNotificationsForUsers(teamUserIds, (userId) => ({
+                        userId,
+                        type: "order_refunded",
+                        title: "🔄️ Nova solicitação de devolução",
+                        message: `O cliente solicitou devolução/troca para o pedido #${orderNum}.`,
+                        entityType: "order",
+                        entityId: order.id,
+                        data: {
+                            audience: "seller",
+                            return_request_id: requestId,
+                        },
+                        idempotencyKey: `return-request-partner-notify:${requestId}:${userId}`,
+                    }))
+                }
+            } catch (notifyErr) {
+                console.error("[createMarketplaceReturnRequestAction] Failed to notify partner:", notifyErr)
             }
-        } catch (notifyErr) {
-            console.error("[createMarketplaceReturnRequestAction] Failed to notify partner:", notifyErr)
-        }
+        })
 
         return successResponse({ id: requestId })
     } catch (e: any) {

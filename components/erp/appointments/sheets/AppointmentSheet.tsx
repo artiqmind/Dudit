@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { ChevronLeftIcon, XIcon, SearchIcon, ChevronRightIcon, PlusIcon, CalendarIcon, CheckIcon, ClockIcon, RepeatIcon, ArrowRightIcon, ChevronDownIcon, UserIcon, ThreeDotsIcon, Package, AlertCircleIcon } from '@/lib/icons';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
-import { Button, Input, Dropdown, DropdownItem, AlertModal, DatePicker, TimePicker, FormTextarea, ThreeDotsLoader, IconPlaceholder, Spinner, EmailInput, PhoneInput, Checkbox, MoneyInput, InfoCard, Badge, Tabs, TabsList, TabsTrigger, TabsContent, QuantitySelector, DefaultModal, Tooltip, RadioButton } from '@/components/reusable';
+import { Button, Input, Dropdown, DropdownItem, AlertModal, DatePicker, TimePicker, FormTextarea, ThreeDotsLoader, IconPlaceholder, Spinner, EmailInput, PhoneInput, Checkbox, MoneyInput, InfoCard, Badge, Tabs, TabsList, TabsTrigger, TabsContent, QuantitySelector, DefaultModal, Tooltip, RadioButton, SkeletonLoader } from '@/components/reusable';
 import { getAvailableTimeSlotsAction, getAppointmentDetailsDataAction, getAppointmentHistoryAction } from '@/app/actions/erp/appointments';
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
 import { computeItemDisplayPrice } from "@/lib/services/pricing-engine"
@@ -40,6 +40,61 @@ type CachedAvailableSlots = {
     fetchedAt: number;
 };
 const availableSlotsCache = new Map<string, CachedAvailableSlots>();
+
+const AppointmentDetailsSkeleton = () => (
+    <div className="space-y-6" aria-busy="true" aria-label="Carregando detalhes do agendamento">
+        <SkeletonLoader height={112} className="rounded-2xl" />
+        <div className="grid grid-cols-2 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-xl border border-brand-border dark:border-dark-border p-3 space-y-2">
+                    <SkeletonLoader height={10} width="45%" />
+                    <SkeletonLoader height={14} width="70%" />
+                </div>
+            ))}
+        </div>
+        <div className="space-y-3">
+            <SkeletonLoader height={16} width={90} />
+            <div className="flex items-center gap-3 py-2">
+                <SkeletonLoader width={40} height={40} circle />
+                <div className="flex-1 space-y-2">
+                    <SkeletonLoader height={14} width="55%" />
+                    <SkeletonLoader height={10} width="35%" />
+                </div>
+            </div>
+        </div>
+        <div className="border-t border-brand-border dark:border-dark-border" />
+        <div className="space-y-3">
+            <SkeletonLoader height={16} width={80} />
+            <SkeletonLoader height={92} className="rounded-xl" />
+            <SkeletonLoader height={92} className="rounded-xl" />
+        </div>
+        <div className="flex justify-between items-end border-t border-brand-border dark:border-dark-border pt-4">
+            <div className="space-y-2">
+                <SkeletonLoader height={10} width={70} />
+                <SkeletonLoader height={22} width={90} />
+            </div>
+            <div className="flex flex-col items-end space-y-2">
+                <SkeletonLoader height={10} width={80} />
+                <SkeletonLoader height={22} width={110} />
+            </div>
+        </div>
+    </div>
+);
+
+const AppointmentStockSkeleton = () => (
+    <div className="space-y-3" aria-busy="true" aria-label="Carregando itens do agendamento">
+        {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-4 p-4 rounded-xl border border-brand-border dark:border-dark-border">
+                <SkeletonLoader width={40} height={40} circle />
+                <div className="flex-1 space-y-2">
+                    <SkeletonLoader height={14} width="55%" />
+                    <SkeletonLoader height={10} width="35%" />
+                </div>
+                <SkeletonLoader height={28} width={80} className="rounded-full" />
+            </div>
+        ))}
+    </div>
+);
 
 export const AppointmentSheet = ({
     onClose,
@@ -159,13 +214,17 @@ export const AppointmentSheet = ({
 
     // Track if initial appointment data has been loaded to prevent false hasChanges on mount
     const [isInitialDataLoaded, setIsInitialDataLoaded] = useState(false);
+    // Baseline snapshot of services as loaded from the appointment/order. Used to
+    // detect real user edits instead of comparing against catalog prices.
+    const [loadedServicesBaseline, setLoadedServicesBaseline] = useState<any[] | null>(null);
+    const selectedServicesRef = useRef<any[]>(selectedServices);
 
     // Items state (for service resources)
     const [selectedItems, setSelectedItems] = useState<any[]>([]);
     const [isAddItemSheetOpen, setIsAddItemSheetOpen] = useState(false);
     const [savedAppointmentItems, setSavedAppointmentItems] = useState<any[]>([]);
     const [activeDetailTab, setActiveDetailTab] = useState<'general' | 'stock'>('general');
-    const [isLoadingItems, setIsLoadingItems] = useState(false);
+    const [isLoadingItems, setIsLoadingItems] = useState(mode === 'view');
     const [partnerPlan, setPartnerPlan] = useState<string>('free');
     const [isStockCheckOpen, setIsStockCheckOpen] = useState(false);
     const [stockCheckItems, setStockCheckItems] = useState<any[]>([]);
@@ -332,8 +391,9 @@ export const AppointmentSheet = ({
 
     // Check for changes
     const hasChanges = useMemo(() => {
-        // Don't show unsaved changes modal until initial data is loaded
-        if (mode === 'view' && !isInitialDataLoaded) {
+        // Don't show unsaved changes modal until initial data (including linked
+        // order prices and items) has finished loading.
+        if (mode === 'view' && (!isInitialDataLoaded || isLoadingItems)) {
             return false;
         }
         if (mode === 'create') {
@@ -371,16 +431,17 @@ export const AppointmentSheet = ({
                     pricingUnit: appointment.pricingUnit || 'Por Serviço'
                 };
             });
+            const baselineServices = loadedServicesBaseline !== null ? loadedServicesBaseline : originalServices;
 
-            let hasServicesChanged = selectedServices.length !== originalServices.length;
+            let hasServicesChanged = selectedServices.length !== baselineServices.length;
             if (!hasServicesChanged) {
                 for (let i = 0; i < selectedServices.length; i++) {
                     const sel = selectedServices[i];
-                    const orig = originalServices[i];
+                    const orig = baselineServices[i];
                     if (
-                        sel.id !== orig.id ||
+                        String(sel.id) !== String(orig.id) ||
                         sel.name !== orig.name ||
-                        Number(sel.price || 0) !== Number(orig.price || 0) ||
+                        Math.abs(Number(sel.price || 0) - Number(orig.price || 0)) > 0.009 ||
                         Number(sel.duration || 0) !== Number(orig.duration || 0) ||
                         (sel.staffId || '') !== (orig.staffId || '')
                     ) {
@@ -417,7 +478,7 @@ export const AppointmentSheet = ({
             return hasStatusChanged || hasNotesChanged || hasServicesChanged || hasClientChanged || hasDateChanged || hasTimeChanged || hasStaffChanged || hasItemsChanged;
         }
         return false;
-    }, [mode, selectedServices, selectedClient, notes, status, appointment, selectedCalDate, editTime, selectedTimeSlot, savedAppointmentItems, isInitialDataLoaded]);
+    }, [mode, selectedServices, selectedClient, notes, status, appointment, selectedCalDate, editTime, selectedTimeSlot, savedAppointmentItems, isInitialDataLoaded, isLoadingItems, loadedServicesBaseline, servicesSource]);
 
     const handleCloseAttempt = () => {
         if (hasChanges) {
@@ -667,13 +728,20 @@ export const AppointmentSheet = ({
         setEditTime(initialTimeSlot);
     }, [initialTimeSlot]);
 
+    useEffect(() => {
+        selectedServicesRef.current = selectedServices;
+    }, [selectedServices]);
+
     // Initial State Setup
     useEffect(() => {
         if (mode === 'view' && appointment) {
             // Check if returning from calendar selection mode in view mode
             if (initialDraft) {
                 // Restore draft services and client
-                setSelectedServices(initialDraft.services || []);
+                const draftServices = initialDraft.services || [];
+                selectedServicesRef.current = draftServices;
+                setSelectedServices(draftServices);
+                setLoadedServicesBaseline(draftServices.map((s: any) => ({ ...s })));
                 setSelectedClient(initialDraft.client || null);
 
                 // Set the chosen date and time from calendar selection
@@ -719,12 +787,14 @@ export const AppointmentSheet = ({
                     return catalogService ? {
                         ...catalogService,
                         price: effectivePrice,
+                        isCustomPrice: true,
                         staff: appointment.staff,
                         staffId: appointment.staffId,
                     } : {
                         id: String(990 + index),
                         name: name,
                         price: effectivePrice,
+                        isCustomPrice: true,
                         duration: Math.floor(appointment.duration / serviceNames.length),
                         staff: appointment.staff,
                         staffId: appointment.staffId,
@@ -733,7 +803,9 @@ export const AppointmentSheet = ({
                     };
                 });
 
+                selectedServicesRef.current = loadedServices;
                 setSelectedServices(loadedServices);
+                setLoadedServicesBaseline(loadedServices.map((s: any) => ({ ...s })));
                 const foundClient = (clientsSource || []).find(c => c.name === appointment.customer);
                 setSelectedClient(foundClient || { name: appointment.customer });
 
@@ -760,7 +832,10 @@ export const AppointmentSheet = ({
         } else {
             // Restore draft data if returning from selection mode
             if (initialDraft) {
-                setSelectedServices(initialDraft.services || []);
+                const draftServices = initialDraft.services || [];
+                selectedServicesRef.current = draftServices;
+                setSelectedServices(draftServices);
+                setLoadedServicesBaseline(draftServices.map((s: any) => ({ ...s })));
                 setSelectedClient(initialDraft.client || null);
             }
 
@@ -822,30 +897,46 @@ export const AppointmentSheet = ({
         [isMarketplaceOrder, aptPromotions]
     )
 
-    const getEffectiveServicePrice = (svc: any) => computeItemDisplayPrice(Number(svc.price || 0), svc.promotional_price && Number(svc.promotional_price) < Number(svc.price || 0) ? Number(svc.promotional_price) : null, effectivePromotions, { serviceId: svc.id }).bestPrice
+    const getEffectiveServicePrice = (svc: any) => {
+        if (!svc) return 0;
+        // Prices explicitly edited by the user, loaded from a linked order item,
+        // or already persisted on an existing appointment are authoritative and
+        // must never be replaced by a catalog promotional price.
+        if (svc.isCustomPrice || svc.orderItemId || svc.order_item_id || mode === 'view') {
+            return Number(svc.price || 0);
+        }
+        return computeItemDisplayPrice(
+            Number(svc.price || 0),
+            svc.promotional_price && Number(svc.promotional_price) < Number(svc.price || 0) ? Number(svc.promotional_price) : null,
+            effectivePromotions,
+            { serviceId: svc.id },
+        ).bestPrice;
+    };
+
+    const getServiceBillablePrice = (service: any) => {
+        const effectivePrice = getEffectiveServicePrice(service);
+        if (service?.pricingUnit === 'Por Dia') {
+            const start = new Date(`${startDateRange}T${startTimeRange}`);
+            const end = new Date(`${endDateRange}T${endTimeRange}`);
+            const diffTime = Math.abs(end.getTime() - start.getTime());
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            const chargeableDays = Math.max(1, diffDays);
+            return effectivePrice * chargeableDays;
+        }
+        if (service?.pricingUnit === 'Por Hora') {
+            const start = new Date(`${startDateRange}T${startTimeRange}`);
+            const end = new Date(`${endDateRange}T${endTimeRange}`);
+            const diffTime = Math.abs(end.getTime() - start.getTime());
+            const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
+            const chargeableHours = Math.max(1, diffHours);
+            return effectivePrice * chargeableHours;
+        }
+        return effectivePrice;
+    };
 
     const calculatedPrice = useMemo(() => {
-        return selectedServices.reduce((acc, service) => {
-            const effectivePrice = getEffectiveServicePrice(service)
-            if (service.pricingUnit === 'Por Dia') {
-                const start = new Date(`${startDateRange}T${startTimeRange}`);
-                const end = new Date(`${endDateRange}T${endTimeRange}`);
-                const diffTime = Math.abs(end.getTime() - start.getTime());
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                const chargeableDays = Math.max(1, diffDays);
-                return acc + (effectivePrice * chargeableDays);
-            } else if (service.pricingUnit === 'Por Hora') {
-                const start = new Date(`${startDateRange}T${startTimeRange}`);
-                const end = new Date(`${endDateRange}T${endTimeRange}`);
-                const diffTime = Math.abs(end.getTime() - start.getTime());
-                const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
-                const chargeableHours = Math.max(1, diffHours);
-                return acc + (effectivePrice * chargeableHours);
-            } else {
-                return acc + effectivePrice;
-            }
-        }, 0);
-    }, [selectedServices, startDateRange, startTimeRange, endDateRange, endTimeRange]);
+        return selectedServices.reduce((acc, service) => acc + getServiceBillablePrice(service), 0);
+    }, [selectedServices, startDateRange, startTimeRange, endDateRange, endTimeRange, mode, effectivePromotions]);
 
     const calculatedDuration = useMemo(() => {
         if (needsRangePicker) {
@@ -1131,7 +1222,7 @@ export const AppointmentSheet = ({
             const rows = Object.entries(staffGroups).map(([sId, svcs]) => {
                 const staff = staffSource.find(sm => sm.id === sId);
                 const combinedName = svcs.map(s => s.name).join(', ');
-                const combPrice = svcs.reduce((acc, curr) => acc + getEffectiveServicePrice(curr), 0);
+                const combPrice = svcs.reduce((acc, curr) => acc + getServiceBillablePrice(curr), 0);
                 const combDur = svcs.reduce((acc, curr) => acc + Number(curr.duration || 0), 0);
 
                 return {
@@ -1145,7 +1236,7 @@ export const AppointmentSheet = ({
                     staffName: staff ? staff.name : 'Profissional',
                     serviceId: svcs[0]?.id || null,
                     categoryId: svcs[0]?.category_id || null,
-                    services: svcs.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id })),
+                    services: svcs.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id, pricingUnit: s.pricingUnit || 'Por Serviço' })),
                 };
             });
 
@@ -1189,7 +1280,7 @@ export const AppointmentSheet = ({
                 Object.entries(staffGroups).forEach(([sId, svcs]) => {
                     const staff = staffSource.find(sm => sm.id === sId);
                     const combinedName = svcs.map(s => s.name).join(', ');
-                    const combPrice = svcs.reduce((acc, curr) => acc + getEffectiveServicePrice(curr), 0);
+                    const combPrice = svcs.reduce((acc, curr) => acc + getServiceBillablePrice(curr), 0);
                     const combDur = svcs.reduce((acc, curr) => acc + Number(curr.duration || 0), 0);
 
                     payloads.push({
@@ -1202,7 +1293,7 @@ export const AppointmentSheet = ({
                         staffName: staff ? staff.name : 'Profissional',
                         serviceId: svcs[0]?.id || null,
                         categoryId: svcs[0]?.category_id || null,
-                        services: svcs.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id })),
+                        services: svcs.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id, pricingUnit: s.pricingUnit || 'Por Serviço' })),
                         recurrenceGroupId,
                         recurrenceRule: recurrenceFreq === 'Diário' ? 'daily' : 'weekly'
                     });
@@ -1322,7 +1413,7 @@ export const AppointmentSheet = ({
             endTime: needsRangePicker ? endTimeRange : (appointment?.endTime || timeStr),
             serviceId: selectedServices[0]?.id || null,
             categoryId: selectedServices[0]?.category_id || null,
-            services: selectedServices.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id })),
+            services: selectedServices.map(s => ({ id: s.id, name: s.name, price: getEffectiveServicePrice(s), categoryId: s.category_id, pricingUnit: s.pricingUnit || 'Por Serviço' })),
             appointmentItems: savedAppointmentItems.map(item => ({
                 id: item.id,
                 product_id: item.productId || null,
@@ -1440,7 +1531,10 @@ export const AppointmentSheet = ({
     }, [appointment?.marketplaceOrderId, appointment?.saleId, appointment?.paymentStatus, orderPaymentInfo, router]);
 
     useEffect(() => {
-        if (!partnerId) return;
+        if (!partnerId) {
+            if (mode === 'view') setIsLoadingItems(false);
+            return;
+        }
 
         let cancelled = false;
 
@@ -1480,21 +1574,28 @@ export const AppointmentSheet = ({
                         setOrderNumber(orderData.orderNumber);
                         setOrderItems(orderData.items);
 
-                        const svcBookingItems = (orderData.items || []).filter((i: any) => i.lineType === 'service_booking');
+                        const svcBookingItems = (orderData.items || []).filter((i: any) => i.lineType === 'service_booking' && !i.isGift);
                         if (svcBookingItems.length > 0) {
-                            setSelectedServices(prevServices => {
-                                if (!prevServices || prevServices.length === 0) return prevServices;
-                                return prevServices.map((svc, idx) => {
+                            const prevServices = selectedServicesRef.current || [];
+                            if (prevServices.length > 0) {
+                                const nextServices = prevServices.map((svc, idx) => {
                                     const matchedItem = svcBookingItems.find((item: any) =>
                                         (svc.id && item.serviceId === svc.id) ||
                                         (item.productName && item.productName.trim() === svc.name?.trim())
                                     ) || svcBookingItems[idx];
                                     if (matchedItem && matchedItem.productPrice !== undefined) {
-                                        return { ...svc, price: Number(matchedItem.productPrice || 0) };
+                                        return {
+                                            ...svc,
+                                            price: Number(matchedItem.productPrice || 0),
+                                            isCustomPrice: true,
+                                        };
                                     }
                                     return svc;
                                 });
-                            });
+                                selectedServicesRef.current = nextServices;
+                                setSelectedServices(nextServices);
+                                setLoadedServicesBaseline(nextServices.map((s: any) => ({ ...s })));
+                            }
                         }
 
                         setMarketplaceOrderData({
@@ -1729,6 +1830,10 @@ export const AppointmentSheet = ({
                 staffId: value,
                 staff: staff ? staff.name : 'Desconhecido'
             };
+        } else if (field === 'price') {
+            // Keep the user-edited price as the source of truth instead of
+            // letting catalog promotional prices override it later.
+            updated[editingServiceIndex] = { ...updated[editingServiceIndex], price: value, isCustomPrice: true };
         } else {
             updated[editingServiceIndex] = { ...updated[editingServiceIndex], [field]: value };
         }
@@ -2281,7 +2386,12 @@ export const AppointmentSheet = ({
 
                         const isViewMode = mode === 'view';
 
-                        const renderGeneralTab = () => (
+                        const renderGeneralTab = () => {
+                            if (isViewMode && isLoadingItems) {
+                                return <AppointmentDetailsSkeleton />;
+                            }
+
+                            return (
                             <div className="space-y-6">
 
                                 {/* Info Header Card - Adjusted for Ranges */}
@@ -2547,14 +2657,15 @@ export const AppointmentSheet = ({
                                 </div>
 
                             </div>
-                        );
+                            );
+                        };
 
                         const renderStockTab = () => {
                             const isStockLocked = isCompletedStatus;
                             return (
                                 <div className="space-y-6">
                                     {isLoadingItems ? (
-                                        <ThreeDotsLoader />
+                                        <AppointmentStockSkeleton />
                                     ) : savedAppointmentItems.length === 0 ? (
                                         <IconPlaceholder
                                             icon={Package}

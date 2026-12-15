@@ -250,7 +250,7 @@ export default function DeliveriesPage({
         fetchNextPage: fetchCarrierNextPage,
     } = useInfiniteList<any, ERPCarrierDeliveryListCursor>({
         queryKey: carrierQueryKey,
-        enabled: !isDelivery && (carrierEnabled || mode === "carriers"),
+        enabled: !isDelivery && mode === "carriers",
         fetchFn: async ({ cursor }) => {
             const res = await getERPCarrierDeliveriesPageAction(partnerId, { cursor, limit: 25 })
             if (!res.success) throw new Error(res.error || "Erro ao carregar envios.")
@@ -606,9 +606,11 @@ export default function DeliveriesPage({
 
     const tabCounts = useMemo(() => {
         const deliveriesCount = items?.length || 0
-        const carriersCount = carrierShipments?.length || 0
+        const carriersCount = (mode === "carriers" || (carrierShipments && carrierShipments.length > 0))
+            ? (carrierShipments?.length || 0)
+            : undefined
         return { Delivery: deliveriesCount, Transportadora: carriersCount }
-    }, [items, carrierShipments])
+    }, [items, carrierShipments, mode])
 
     const PAGE_SIZE = 8
     const [page, setPage] = useState(1)
