@@ -80,11 +80,11 @@ export function RecipientNameModal({
             description={`A transportadora exige nome e sobrenome do ${role} para gerar a etiqueta. O nome será atualizado no pedido e no cadastro do cliente.`}
             maxWidth="md"
             footer={
-                <div className="flex items-center justify-end gap-3 pt-2">
-                    <Button variant="outline" onClick={onClose} disabled={saving}>
+                <div className="flex w-full items-center gap-3 sm:justify-end">
+                    <Button variant="outline" onClick={onClose} disabled={saving} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                     </Button>
-                    <Button onClick={handleSave} isLoading={saving} disabled={!value.trim()}>
+                    <Button onClick={handleSave} isLoading={saving} disabled={!value.trim()} className="h-11 flex-1 sm:flex-none">
                         Salvar e continuar
                     </Button>
                 </div>

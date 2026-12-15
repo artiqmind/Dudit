@@ -754,11 +754,11 @@ export default function FinancialCategoriesPage({
                 onClose={() => setModal((prev) => ({ ...prev, isOpen: false }))}
                 title={modal.mode === "add" ? "Novo cadastro" : "Editar cadastro"}
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setModal((prev) => ({ ...prev, isOpen: false }))}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setModal((prev) => ({ ...prev, isOpen: false }))} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={handleSaveCategory} isLoading={modal.isSaving}>
+                        <Button onClick={handleSaveCategory} isLoading={modal.isSaving} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>
@@ -878,14 +878,14 @@ export default function FinancialCategoriesPage({
                 onClose={() => setAccountModal((prev) => ({ ...prev, isOpen: false }))}
                 title={accountModal.mode === "add" ? "Nova conta" : "Editar conta"}
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
-                            onClick={() => setAccountModal((prev) => ({ ...prev, isOpen: false }))}
+                            onClick={() => setAccountModal((prev) => ({ ...prev, isOpen: false }))} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
-                        <Button onClick={handleSaveAccount} isLoading={accountModal.isSaving}>
+                        <Button onClick={handleSaveAccount} isLoading={accountModal.isSaving} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>
@@ -1003,7 +1003,7 @@ export default function FinancialCategoriesPage({
                 title={contactModal.mode === "edit" ? "Editar contato financeiro" : "Novo contato financeiro"}
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() =>
@@ -1015,11 +1015,11 @@ export default function FinancialCategoriesPage({
                                     name: "",
                                     saving: false,
                                 })
-                            }
+                            } className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
-                        <Button onClick={handleSaveContact} isLoading={contactModal.saving}>
+                        <Button onClick={handleSaveContact} isLoading={contactModal.saving} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>
@@ -1064,12 +1064,12 @@ export default function FinancialCategoriesPage({
                 title="Ajustar saldo"
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() =>
                                 setAdjustBalanceModal({ open: false, account: null, newBalance: 0, saving: false })
-                            }
+                            } className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
@@ -1097,7 +1097,7 @@ export default function FinancialCategoriesPage({
                                 } finally {
                                     setAdjustBalanceModal((p) => ({ ...p, saving: false }))
                                 }
-                            }}
+                            }} className="h-11 flex-1 sm:flex-none"
                         >
                             Salvar
                         </Button>

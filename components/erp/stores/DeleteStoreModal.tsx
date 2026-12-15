@@ -256,8 +256,8 @@ export function DeleteStoreModal({
                 setStep("reason")
                 setErrorMsg(null)
               }}
-              disabled={isConfirming}
-              className="flex-1 h-12"
+              disabled={isConfirming} className="h-11 flex-1 sm:flex-none"
+             
             >
               Voltar
             </Button>
@@ -265,7 +265,7 @@ export function DeleteStoreModal({
               variant="destructive"
               onClick={handleConfirmDeletion}
               disabled={isConfirming || code.length !== 6 || confirmText !== "EXCLUIR"}
-              className="flex-1 h-12 bg-red-600 hover:bg-red-700 font-bold"
+              className="bg-red-600 hover:bg-red-700 font-bold h-11 flex-1 sm:flex-none"
             >
               {isConfirming ? "Excluindo filial..." : "Excluir filial definitivamente"}
             </Button>
@@ -275,8 +275,8 @@ export function DeleteStoreModal({
             <Button
               variant="outline"
               onClick={handleClose}
-              disabled={isRequestingCode || cancellingSubscriptions}
-              className="flex-1 h-12"
+              disabled={isRequestingCode || cancellingSubscriptions} className="h-11 flex-1 sm:flex-none"
+             
             >
               Cancelar
             </Button>
@@ -289,7 +289,7 @@ export function DeleteStoreModal({
                 cancellingSubscriptions ||
                 activeRecurringSubscriptions > 0
               }
-              className="flex-1 h-12 bg-red-600 hover:bg-red-700 font-bold"
+              className="bg-red-600 hover:bg-red-700 font-bold h-11 flex-1 sm:flex-none"
             >
               {isRequestingCode ? "Enviando código..." : "Enviar código de confirmação"}
             </Button>

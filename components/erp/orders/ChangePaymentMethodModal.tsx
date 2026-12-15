@@ -162,14 +162,14 @@ export default function ChangePaymentMethodModal({
       title="Alterar Método de Pagamento"
       maxWidth="md"
       footer={
-        <div className="flex items-center justify-end gap-3 w-full">
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
           <Button
             onClick={() => handleSubmit()}
             isLoading={isSubmitting}
-            disabled={isSubmitting || isLoadingMethods}
+            disabled={isSubmitting || isLoadingMethods} className="h-11 flex-1 sm:flex-none"
           >
             Confirmar Alteração
           </Button>

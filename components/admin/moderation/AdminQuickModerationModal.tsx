@@ -257,18 +257,18 @@ export function AdminQuickModerationModal({
                 title={`Moderar ${typeLabel}: ${item.title}`}
                 maxWidth="3xl"
                 footer={
-                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
-                        <Button variant="outline" onClick={onClose}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-3 w-full sm:w-auto">
                             {selectedCount > 0 ? (
                                 <>
                                     <Button
                                         variant="outline"
                                         onClick={handleOnlyRemoveSelected}
-                                        className="border-brand-red text-brand-red hover:bg-brand-red/10"
+                                        className="border-brand-red text-brand-red hover:bg-brand-red/10 h-11 flex-1 sm:flex-none"
                                     >
                                         <TrashIcon size={14} className="mr-1.5" />
                                         Apenas Remover ({selectedCount})
@@ -276,7 +276,7 @@ export function AdminQuickModerationModal({
 
                                     <Button
                                         onClick={handleRemoveAndApprove}
-                                        className="bg-brand-green hover:bg-brand-green/90 text-white font-bold"
+                                        className="bg-brand-green hover:bg-brand-green/90 text-white font-bold h-11 flex-1 sm:flex-none"
                                     >
                                         <CheckCircleIcon size={16} className="mr-1.5" />
                                         Remover ({selectedCount}) e Aprovar
@@ -287,7 +287,7 @@ export function AdminQuickModerationModal({
                                     <Button
                                         variant="destructive"
                                         onClick={handleReject}
-                                        className="bg-brand-red hover:bg-brand-red/90 text-white"
+                                        className="bg-brand-red hover:bg-brand-red/90 text-white h-11 flex-1 sm:flex-none"
                                     >
                                         <TrashIcon size={14} className="mr-1.5" />
                                         Rejeitar
@@ -295,7 +295,7 @@ export function AdminQuickModerationModal({
 
                                     <Button
                                         onClick={handleApproveDirectly}
-                                        className="bg-brand-green hover:bg-brand-green/90 text-white font-bold"
+                                        className="bg-brand-green hover:bg-brand-green/90 text-white font-bold h-11 flex-1 sm:flex-none"
                                     >
                                         <CheckCircleIcon size={16} className="mr-1.5" />
                                         Aprovar {typeLabel}

@@ -91,11 +91,11 @@ export default function AdminActionModal({
             description={description}
             maxWidth="lg"
             footer={
-                <div className="flex w-full justify-end gap-3">
-                    <Button variant="outline" onClick={onClose} disabled={isPending}>
+                <div className="flex w-full items-center gap-3 sm:justify-end">
+                    <Button variant="outline" onClick={onClose} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                     </Button>
-                    <Button onClick={handleConfirm} disabled={!canConfirm} isLoading={isPending}>
+                    <Button onClick={handleConfirm} disabled={!canConfirm} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                         {confirmLabel}
                     </Button>
                 </div>

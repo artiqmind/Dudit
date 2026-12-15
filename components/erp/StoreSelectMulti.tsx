@@ -161,11 +161,11 @@ export function StoreSelectModal({
       title={title}
       maxWidth="md"
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
-          <Button variant="outline" onClick={onClose}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
-          <Button variant="default" onClick={handleConfirm} disabled={disabled}>
+          <Button variant="default" onClick={handleConfirm} disabled={disabled} className="h-11 flex-1 sm:flex-none">
             Salvar Visibilidade
           </Button>
         </div>

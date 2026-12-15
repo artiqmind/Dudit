@@ -2378,18 +2378,18 @@ export default function PaymentStatusModal({
         title="Motivo da Alteração"
         maxWidth="md"
         footer={
-          <div className="flex items-center justify-end gap-3 w-full">
+          <div className="flex w-full items-center gap-3 sm:justify-end">
             <Button
               variant="outline"
               onClick={() => setShowChangeReasonModal(false)}
-              disabled={savingMethodChange}
+              disabled={savingMethodChange} className="h-11 flex-1 sm:flex-none"
             >
               Cancelar
             </Button>
             <Button
               onClick={handleConfirmChangeReasonAndSave}
               isLoading={savingMethodChange}
-              disabled={savingMethodChange}
+              disabled={savingMethodChange} className="h-11 flex-1 sm:flex-none"
             >
               Confirmar e salvar
             </Button>

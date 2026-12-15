@@ -1327,7 +1327,7 @@ export default function OrderDetailView({
       <span
         className={`inline-flex items-center gap-1 font-bold ${paid ? "text-brand-green" : "text-brand-orange"}`}
       >
-        <span>{paid ? "pago" : "pendente"}</span>
+        <span>{paid ? "Pago" : "Pendente"}</span>
       </span>
     </div>
   );

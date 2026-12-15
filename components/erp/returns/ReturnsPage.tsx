@@ -850,21 +850,21 @@ export default function ReturnsPage({
                 }}
                 maxWidth="md"
                 footer={
-                    <div className="flex flex-col sm:flex-row gap-3 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => {
                                 setShowMpPaymentNotFoundModal(false)
                                 setPendingProcessData(null)
                             }}
-                            className="flex-1 h-[46px]"
-                            disabled={isSaving}
+                           
+                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleMpPaymentNotFoundConfirm}
-                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpPaymentNotFoundChecked
+                            className={`flex-1 sm:flex-none h-11 text-white border-none transition-colors ${mpPaymentNotFoundChecked
                                 ? "bg-amber-600 hover:bg-amber-700"
                                 : "bg-amber-600/50 cursor-not-allowed opacity-50"
                                 }`}

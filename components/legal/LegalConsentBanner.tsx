@@ -117,8 +117,8 @@ export function LegalConsentBanner() {
       title="Documentos atualizados"
       maxWidth="md"
       footer={
-        <div className="w-full">
-          <Button onClick={handleAccept} isLoading={accepting} className="w-full">
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button onClick={handleAccept} isLoading={accepting} className="h-11 flex-1 sm:flex-none">
             Aceito os documentos atualizados
           </Button>
         </div>

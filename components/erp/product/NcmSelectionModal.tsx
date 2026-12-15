@@ -117,7 +117,7 @@ export default function NcmSelectionModal({
         isOpen={isAnimating}
         onClose={handleClose}
         footer={
-          <Button variant="outline" onClick={handleClose} className="w-full bg-transparent">
+          <Button variant="outline" onClick={handleClose} className="bg-transparent h-11 w-full sm:w-auto">
             Cancelar
           </Button>
         }

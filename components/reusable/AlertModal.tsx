@@ -189,17 +189,17 @@ const AlertModal: React.FC<AlertModalProps> = ({
             <div className="flex gap-3">
               <Button
                 variant="outline"
-                onClick={handleClose}
-                className="h-12 w-full"
+                onClick={handleClose} className="h-11 flex-1 sm:flex-none"
+               
               >
                 {cancelText}
               </Button>
               <Button
                 variant={styles.button}
                 onClick={handleConfirm}
-                className="h-12 w-full"
+               
                 disabled={disabled}
-                isLoading={isLoading}
+                isLoading={isLoading} className="h-11 flex-1 sm:flex-none"
               >
                 {confirmText}
               </Button>
@@ -207,8 +207,8 @@ const AlertModal: React.FC<AlertModalProps> = ({
           ) : (
             <Button
               variant={styles.button}
-              onClick={handleClose}
-              className="h-12 w-full"
+              onClick={handleClose} className="h-11 flex-1 sm:flex-none"
+             
             >
               {confirmText === "Confirmar" ? "Ok, entendi" : confirmText}
             </Button>

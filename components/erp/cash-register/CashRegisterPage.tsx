@@ -837,9 +837,9 @@ export default function CashRegisterPage({
                         />
 
                         <DefaultModal isOpen={openModal} onClose={closeOpenModal} title="Abrir caixa" footer={
-                            <div className="flex justify-end gap-2 w-full">
-                                <Button variant="outline" onClick={closeOpenModal}>Cancelar</Button>
-                                <Button onClick={handleOpenSession} isLoading={isOpeningSession}>Confirmar abertura</Button>
+                            <div className="flex w-full items-center gap-3 sm:justify-end">
+                                <Button variant="outline" onClick={closeOpenModal} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                                <Button onClick={handleOpenSession} isLoading={isOpeningSession} className="h-11 flex-1 sm:flex-none">Confirmar abertura</Button>
                             </div>
                         }>
                             <div className="space-y-3">
@@ -849,9 +849,9 @@ export default function CashRegisterPage({
                         </DefaultModal>
 
                         <DefaultModal isOpen={closeModal} onClose={closeCloseModal} title="Fechar caixa" footer={
-                            <div className="flex justify-end gap-2 w-full">
-                                <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
-                                <Button id="cash-close-submit" onClick={handleCloseSession} isLoading={isClosingSession}>
+                            <div className="flex w-full items-center gap-3 sm:justify-end">
+                                <Button variant="outline" onClick={closeCloseModal} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                                <Button id="cash-close-submit" onClick={handleCloseSession} isLoading={isClosingSession} className="h-11 flex-1 sm:flex-none">
                                     Confirmar fechamento
                                 </Button>
                             </div>

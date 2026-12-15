@@ -1092,8 +1092,8 @@ export default function ServiceOrderDetail({ data, partnerId, onBack, onMutation
                 title="Alterar Status"
                 maxWidth="sm"
                 footer={
-                    <div className="flex gap-3 justify-end w-full">
-                        <Button variant="outline" onClick={() => { setShowStatusModal(false); setSelectedStatus("") }}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => { setShowStatusModal(false); setSelectedStatus("") }} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
@@ -1102,7 +1102,7 @@ export default function ServiceOrderDetail({ data, partnerId, onBack, onMutation
                                     handleStatusTransition(order.status, selectedStatus)
                                 }
                             }}
-                            disabled={!selectedStatus || selectedStatus === order.status}
+                            disabled={!selectedStatus || selectedStatus === order.status} className="h-11 flex-1 sm:flex-none"
                         >
                             Confirmar
                         </Button>

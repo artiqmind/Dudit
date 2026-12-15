@@ -184,21 +184,21 @@ export function RegisterInstallmentPaymentModal({
             title="Registrar pagamento da parcela"
             maxWidth="3xl"
             footer={
-                <div className="flex justify-end gap-2 w-full">
+                <div className="flex w-full items-center gap-3 sm:justify-end">
                     <Button
                         variant="outline"
                         onClick={() => {
                             if (isSubmitting) return
                             onClose()
                         }}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
                     >
                         Cancelar
                     </Button>
                     <Button
                         onClick={() => void handleSubmit()}
                         disabled={isSubmitting || !financeAccountId || paidNumber <= 0}
-                        isLoading={isSubmitting}
+                        isLoading={isSubmitting} className="h-11 flex-1 sm:flex-none"
                     >
                         Confirmar recebimento
                     </Button>

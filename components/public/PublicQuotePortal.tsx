@@ -593,21 +593,21 @@ export default function PublicQuotePortal({ token, initialData, ip, userAgent }:
                     title="Aprovar proposta"
                     maxWidth="md"
                     footer={
-                        <div className="flex gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setShowApproveModal(false)
                                     setApproveModalError(null)
-                                }}
-                                className="flex-1 h-auto"
+                                }} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={handleApprove}
-                                disabled={(!isDirectApprover && approvalCode.length < 4) || isProcessingAction}
-                                className="flex-1 h-auto"
+                                disabled={(!isDirectApprover && approvalCode.length < 4) || isProcessingAction} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 {isProcessingAction ? "Aprovando..." : "Confirmar aprovação"}
                             </Button>
@@ -653,21 +653,21 @@ export default function PublicQuotePortal({ token, initialData, ip, userAgent }:
                     title="Recusar proposta"
                     maxWidth="md"
                     footer={
-                        <div className="flex gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setShowRejectModal(false)
                                     setRejectModalError(null)
-                                }}
-                                className="flex-1 h-auto"
+                                }} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={handleReject}
-                                disabled={(!isDirectApprover && approvalCode.length < 4) || !rejectionReason.trim() || isProcessingAction}
-                                className="flex-1 h-auto"
+                                disabled={(!isDirectApprover && approvalCode.length < 4) || !rejectionReason.trim() || isProcessingAction} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 {isProcessingAction ? "Recusando..." : "Confirmar recusa"}
                             </Button>

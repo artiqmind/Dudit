@@ -27,17 +27,17 @@ export default function ExportSelectionModal({
       title="Exportar dados"
       maxWidth="md"
       footer={
-        <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full items-center gap-3 sm:justify-end">
           <Button
-            onClick={onExportSelected}
-            className="w-full"
+            onClick={onExportSelected} className="h-11 flex-1 sm:flex-none"
+           
           >
             Exportar selecionados ({selectedCount})
           </Button>
           <Button
             variant="outline"
-            onClick={onExportAll}
-            className="w-full"
+            onClick={onExportAll} className="h-11 flex-1 sm:flex-none"
+           
           >
             Exportar todos ({totalCount})
           </Button>

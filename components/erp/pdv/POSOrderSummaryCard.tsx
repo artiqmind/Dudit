@@ -100,7 +100,7 @@ export const POSOrderSummaryActions = memo(function POSOrderSummaryActions({
 }: Pick<SummaryProps, "onContinue" | "isFinalizing" | "canContinue" | "onSaveDraft" | "onOpenDiscount" | "onAddShipping" | "onRemoveShipping" | "hasDelivery" | "onOpenCreateProduct" | "onOpenNotes" | "showActionsMenu">) {
     return (
         <div className="flex items-center gap-3">
-            <Button className="h-12 flex-1" onClick={onContinue} isLoading={isFinalizing} disabled={!canContinue}>
+            <Button className="h-11 flex-1" onClick={onContinue} isLoading={isFinalizing} disabled={!canContinue}>
                 Finalizar
             </Button>
             <POSOrderActionsMenu {...menuProps} />

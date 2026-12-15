@@ -359,9 +359,9 @@ export default function ServiceCategoriesPage({ initialMetadata, partnerId, plan
                 onClose={() => setModal(prev => ({ ...prev, isOpen: false }))}
                 title={modal.mode === "add" ? "Novo cadastro" : "Editar cadastro"}
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}>Cancelar</Button>
-                        <Button onClick={handleSave} isLoading={modal.isSaving}>Salvar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setModal(prev => ({ ...prev, isOpen: false }))} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                        <Button onClick={handleSave} isLoading={modal.isSaving} className="h-11 flex-1 sm:flex-none">Salvar</Button>
                     </div>
                 }
             >

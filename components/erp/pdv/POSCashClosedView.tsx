@@ -80,16 +80,16 @@ export default function POSCashClosedView({
                 title="Abrir caixa"
                 maxWidth="sm"
                 footer={
-                    <div className="flex w-full items-center gap-3">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
-                            className="flex-1"
+                           
                             onClick={() => setIsOpenCashModalOpen(false)}
-                            disabled={isOpeningCash}
+                            disabled={isOpeningCash} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
-                        <Button className="flex-1" onClick={onOpenCash} isLoading={isOpeningCash}>
+                        <Button onClick={onOpenCash} isLoading={isOpeningCash} className="h-11 flex-1 sm:flex-none">
                             Confirmar abertura
                         </Button>
                     </div>

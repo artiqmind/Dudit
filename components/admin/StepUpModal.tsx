@@ -71,13 +71,13 @@ const StepUpModal = ({
             maxWidth="sm"
             footer={
                 <>
-                    <Button variant="outline" onClick={handleClose} disabled={isLoading}>
+                    <Button variant="outline" onClick={handleClose} disabled={isLoading} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                     </Button>
                     <Button
                         variant="default"
                         onClick={() => handleSubmit()}
-                        disabled={isLoading || !password.trim()}
+                        disabled={isLoading || !password.trim()} className="h-11 flex-1 sm:flex-none"
                     >
                         {isLoading ? "Verificando..." : "Confirmar Identidade"}
                     </Button>

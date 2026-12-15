@@ -171,9 +171,9 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
   return (
     <>
       <DefaultModal isOpen={isOpen} onClose={onClose} title={editMode ? "Editar imagem" : "Inserir imagem"} maxWidth="md" footer={
-          <div className="flex justify-end gap-2 w-full">
-            <Button variant="outline" onClick={onClose}>Cancelar</Button>
-            <Button onClick={handleConfirm} disabled={!canConfirm || (atLimit && !editMode) || isUploading}>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+            <Button onClick={handleConfirm} disabled={!canConfirm || (atLimit && !editMode) || isUploading} className="h-11 flex-1 sm:flex-none">
               {editMode ? "Salvar" : "Inserir"}
             </Button>
           </div>

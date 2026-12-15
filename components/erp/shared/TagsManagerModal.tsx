@@ -53,17 +53,17 @@ export const TagsManagerModal: React.FC<TagsManagerModalProps> = ({
             title={title}
             maxWidth="md"
             footer={
-                <div className="flex w-full items-center justify-end gap-4">
-                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">
+                <div className="flex w-full items-center gap-3 sm:justify-end">
+                    <span className="text-sm text-brand-inactive-text dark:text-dark-body shrink-0">
                         {localTags.length}/{maxTags}
                     </span>
-                    <div className="flex items-center gap-3">
-                        <Button variant="outline" onClick={onClose} disabled={disabled}>
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <Button variant="outline" onClick={onClose} disabled={disabled} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleSave}
-                            disabled={disabled}
+                            disabled={disabled} className="h-11 flex-1 sm:flex-none"
                         >
                             Salvar
                         </Button>

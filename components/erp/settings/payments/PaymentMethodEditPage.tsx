@@ -612,8 +612,8 @@ export function PaymentMethodEditPage({ partnerId, storeId: propStoreId, editing
                     title="Custo de Parcelamento"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button onClick={() => setIsInstallmentModalOpen(false)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button onClick={() => setIsInstallmentModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                 Concluir
                             </Button>
                         </div>
@@ -1079,8 +1079,8 @@ export function PaymentMethodEditPage({ partnerId, storeId: propStoreId, editing
                     title="Custo de Parcelamento"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button onClick={() => setIsInstallmentModalOpen(false)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button onClick={() => setIsInstallmentModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                 Concluir
                             </Button>
                         </div>

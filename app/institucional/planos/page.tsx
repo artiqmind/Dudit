@@ -271,7 +271,7 @@ const AddonsSection = () => {
    ];
 
    return (
-      <section id="aplicativos" className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border scroll-mt-20">
+      <section id="aplicativos" className="py-24 bg-white dark:bg-dark-surface relative overflow-x-clip border-t border-brand-border dark:border-dark-border scroll-mt-20">
          <GridLines />
          <div className="max-w-[1400px] w-full mx-auto px-4 relative z-10">
             <SectionHeader
@@ -351,7 +351,7 @@ const ComparisonTable = () => {
          items: [
             { name: "Delivery e entregas locais configuradas", g: "App opcional", v: "check", c: "check" },
             { name: "Frete nacional automático (Correios e transportadoras)", g: "App opcional", v: "App opcional", c: "check" },
-            { name: "Controle de expedição", g: "x", v: "x", c: "check" },
+            { name: "Controle de expedição", g: "App opcional", v: "App opcional", c: "check" },
          ],
       },
       {
@@ -361,7 +361,8 @@ const ComparisonTable = () => {
             { name: "Controle financeiro e relatórios", g: "x", v: "check", c: "check" },
             { name: "Fluxo de caixa + DRE (resultado do mês)", g: "x", v: "x", c: "check" },
             { name: "Importação de nota fiscal (XML/NF-e)", g: "x", v: "20/mês", c: "Ilimitado" },
-            { name: "Cupons, trocas e fornecedores", g: "x", v: "check", c: "check" },
+            { name: "Trocas e devoluções", g: "App opcional", v: "check", c: "check" },
+            { name: "Cupons e fornecedores", g: "x", v: "check", c: "check" },
             { name: "Apps de vendas e retenção (Sacola, Order Bump, Recall, Aniversário)", g: "R$ 4,99/app", v: "R$ 4,99/app", c: "Todos inclusos" },
             { name: "Campanhas, metas e planos recorrentes", g: "x", v: "x", c: "check" },
          ],
@@ -396,7 +397,7 @@ const ComparisonTable = () => {
    };
 
    return (
-      <section className="py-24 bg-white dark:bg-dark-surface relative border-t border-brand-border dark:border-dark-border">
+      <section className="py-24 bg-white dark:bg-dark-surface relative overflow-x-clip border-t border-brand-border dark:border-dark-border">
          <div className="max-w-[1400px] w-full mx-auto px-4">
             <motion.div
                initial={{ opacity: 0, y: 20 }}
@@ -408,7 +409,58 @@ const ComparisonTable = () => {
                <p className="text-brand-inactive-text">Tudo transparente, sem letras miúdas.</p>
             </motion.div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile & Tablet: sem coluna "Recurso" — nome do recurso ocupa a linha inteira acima dos 3 planos */}
+            <div className="lg:hidden">
+               <table className="w-full table-fixed border-collapse">
+                  <thead>
+                     <tr className="border-b border-brand-border">
+                        <th className="py-4 px-2 text-center w-1/3">
+                           <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Começar</span>
+                        </th>
+                        <th className="py-4 px-2 text-center w-1/3">
+                           <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">Crescer</span>
+                        </th>
+                        <th className="py-4 px-2 text-center w-1/3 bg-brand-dark rounded-t-xl">
+                           <span className="text-sm font-bold text-white">Escalar</span>
+                        </th>
+                     </tr>
+                  </thead>
+                  <tbody>
+                     {categories.map((cat, idx) => (
+                        <React.Fragment key={idx}>
+                           <tr className="bg-brand-gray/70 dark:bg-dark-border/40">
+                              <td colSpan={3} className="py-2.5 px-3 text-[11px] font-bold text-brand-green uppercase tracking-widest">
+                                 {cat.title}
+                              </td>
+                           </tr>
+                           {cat.items.map((item, i) => (
+                              <React.Fragment key={i}>
+                                 <tr className="bg-brand-gray/20 dark:bg-dark-border/15">
+                                    <td colSpan={3} className="pt-3 pb-1 px-3 text-xs font-semibold text-brand-dark dark:text-dark-heading leading-snug">
+                                       {item.name}
+                                    </td>
+                                 </tr>
+                                 <tr className="border-b border-brand-border">
+                                    <td className="py-2.5 px-2 text-center align-middle break-words">
+                                       {renderValue(item.g)}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-center align-middle break-words">
+                                       {renderValue(item.v)}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-center align-middle break-words bg-brand-dark/5 dark:bg-white/5">
+                                       {renderValue(item.c)}
+                                    </td>
+                                 </tr>
+                              </React.Fragment>
+                           ))}
+                        </React.Fragment>
+                     ))}
+                  </tbody>
+               </table>
+            </div>
+
+            {/* Desktop: tabela completa de 4 colunas */}
+            <div className="hidden lg:block overflow-x-auto">
                <table className="w-full border-collapse">
                   <thead>
                      <tr className="border-b border-brand-border">
@@ -466,7 +518,7 @@ export default function PricingPage() {
    }, []);
 
    return (
-      <div className="min-h-screen bg-white dark:bg-dark-surface">
+      <div className="min-h-screen bg-white dark:bg-dark-surface overflow-x-clip">
          <Navbar />
          <main>
             <PricingHero />

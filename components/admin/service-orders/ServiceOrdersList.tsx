@@ -854,9 +854,9 @@ export default function ServiceOrdersList({
                     title="Alterar Status da OS"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setStatusModal(null)}>Cancelar</Button>
-                            <Button onClick={() => handleStatusTransition(statusModal.orderId, statusModal.currentStatus, statusModal.nextStatus)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setStatusModal(null)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                            <Button onClick={() => handleStatusTransition(statusModal.orderId, statusModal.currentStatus, statusModal.nextStatus)} className="h-11 flex-1 sm:flex-none">
                                 Confirmar
                             </Button>
                         </div>
@@ -884,9 +884,9 @@ export default function ServiceOrdersList({
                     title="Regressão de Status"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setStatusWarningModal(null)}>Cancelar</Button>
-                            <Button onClick={confirmStatusWarning} disabled={!statusWarningModal.reasonValue}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setStatusWarningModal(null)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                            <Button onClick={confirmStatusWarning} disabled={!statusWarningModal.reasonValue} className="h-11 flex-1 sm:flex-none">
                                 Confirmar
                             </Button>
                         </div>

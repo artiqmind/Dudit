@@ -2481,271 +2481,271 @@ export const AppointmentSheet = ({
 
                         const renderGeneralTab = () => {
                             return (
-                            <div className="space-y-6">
+                                <div className="space-y-6">
 
-                                {/* Info Header Card - Adjusted for Ranges */}
-                                {headerDateObj && (
-                                    <div className={`${getHeaderBgColor()} text-white rounded-2xl p-5 relative overflow-hidden transition-colors duration-300`}>
-                                        <div className="relative z-10 flex justify-between items-start">
-                                            <div>
-                                                <h2 className="text-xl font-bold mb-1">
-                                                    {headerDateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}
-                                                </h2>
+                                    {/* Info Header Card - Adjusted for Ranges */}
+                                    {headerDateObj && (
+                                        <div className={`${getHeaderBgColor()} text-white rounded-2xl p-5 relative overflow-hidden transition-colors duration-300`}>
+                                            <div className="relative z-10 flex justify-between items-start">
+                                                <div>
+                                                    <h2 className="text-xl font-bold mb-1">
+                                                        {headerDateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                                    </h2>
 
-                                                <div className="text-sm opacity-90 font-medium">
-                                                    {needsRangePicker ? (
-                                                        <span>{startTimeRange} - {endTimeRange} <span className="text-xs opacity-75">({formatDuration(calculatedDuration)})</span></span>
-                                                    ) : (
-                                                        <span>{editTime || selectedTimeSlot} • {formatDuration(calculatedDuration)}</span>
+                                                    <div className="text-sm opacity-90 font-medium">
+                                                        {needsRangePicker ? (
+                                                            <span>{startTimeRange} - {endTimeRange} <span className="text-xs opacity-75">({formatDuration(calculatedDuration)})</span></span>
+                                                        ) : (
+                                                            <span>{editTime || selectedTimeSlot} • {formatDuration(calculatedDuration)}</span>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Recurrence Indicator */}
+                                                    {recurrenceText && (
+                                                        <div className="flex items-center gap-2 text-xs opacity-90 mt-2 font-medium bg-white/20 w-fit px-2 py-1 rounded-lg backdrop-blur-sm">
+                                                            <RepeatIcon size={12} /> {recurrenceText}
+                                                        </div>
                                                     )}
                                                 </div>
-
-                                                {/* Recurrence Indicator */}
-                                                {recurrenceText && (
-                                                    <div className="flex items-center gap-2 text-xs opacity-90 mt-2 font-medium bg-white/20 w-fit px-2 py-1 rounded-lg backdrop-blur-sm">
-                                                        <RepeatIcon size={12} /> {recurrenceText}
+                                                <Dropdown
+                                                    width="w-48"
+                                                    fullWidth={false}
+                                                    trigger={
+                                                        <button
+                                                            disabled={isLocked}
+                                                            className={`flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 text-brand-dark rounded-full text-sm font-bold transition-colors hover:bg-gray-50 ${isLocked ? 'opacity-70 cursor-not-allowed' : ''}`}
+                                                        >
+                                                            {status}
+                                                            {!isLocked && <ChevronDownIcon size={14} className="text-brand-inactive-text" />}
+                                                        </button>
+                                                    }
+                                                    showChevron={false}
+                                                >
+                                                    <div className="min-w-[140px]">
+                                                        {statusOptions.map(opt => (
+                                                            <DropdownItem key={opt.value} onClick={() => handleStatusChange(opt.value)}>{opt.label}</DropdownItem>
+                                                        ))}
                                                     </div>
+                                                </Dropdown>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Outside Hours Alert Banner */}
+                                    {isOutsideHours && (
+                                        <InfoCard
+                                            color="orange"
+                                            title="Atenção: Horário Especial"
+                                            message="Este agendamento está fora do horário de funcionamento do estabelecimento."
+                                        />
+                                    )}
+
+                                    {/* Collision Warning Banner */}
+                                    {hasCollision && (
+                                        <InfoCard
+                                            color="red"
+                                            title="Conflito de Horário"
+                                            message="Este profissional já possui outro agendamento ativo neste mesmo horário."
+                                        />
+                                    )}
+
+                                    {mode === 'view' && appointment && (
+                                        <div className="grid grid-cols-2 gap-3 text-xs">
+                                            <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
+                                                <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Canal</p>
+                                                <p className="font-semibold text-brand-dark dark:text-dark-heading">
+                                                    {displaySalesChannel}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
+                                                <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Pagamento</p>
+                                                <p className="font-semibold text-brand-dark dark:text-dark-heading">
+                                                    {displayPaymentStatus}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
+                                                <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Local</p>
+                                                <p className="font-semibold text-brand-dark dark:text-dark-heading">
+                                                    {displayFulfillmentMode}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
+                                                <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Venda</p>
+                                                {displayOrderNumber ? (
+                                                    <Button variant="link" className="text-xs px-0 py-0" onClick={handleViewSale}>
+                                                        #{displayOrderNumber}
+                                                    </Button>
+                                                ) : (
+                                                    <p className="font-semibold text-brand-dark dark:text-dark-heading">-</p>
                                                 )}
                                             </div>
-                                            <Dropdown
-                                                width="w-48"
-                                                fullWidth={false}
-                                                trigger={
-                                                    <button
-                                                        disabled={isLocked}
-                                                        className={`flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 text-brand-dark rounded-full text-sm font-bold transition-colors hover:bg-gray-50 ${isLocked ? 'opacity-70 cursor-not-allowed' : ''}`}
-                                                    >
-                                                        {status}
-                                                        {!isLocked && <ChevronDownIcon size={14} className="text-brand-inactive-text" />}
-                                                    </button>
-                                                }
-                                                showChevron={false}
-                                            >
-                                                <div className="min-w-[140px]">
-                                                    {statusOptions.map(opt => (
-                                                        <DropdownItem key={opt.value} onClick={() => handleStatusChange(opt.value)}>{opt.label}</DropdownItem>
-                                                    ))}
-                                                </div>
-                                            </Dropdown>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Outside Hours Alert Banner */}
-                                {isOutsideHours && (
-                                    <InfoCard
-                                        color="orange"
-                                        title="Atenção: Horário Especial"
-                                        message="Este agendamento está fora do horário de funcionamento do estabelecimento."
-                                    />
-                                )}
-
-                                {/* Collision Warning Banner */}
-                                {hasCollision && (
-                                    <InfoCard
-                                        color="red"
-                                        title="Conflito de Horário"
-                                        message="Este profissional já possui outro agendamento ativo neste mesmo horário."
-                                    />
-                                )}
-
-                                {mode === 'view' && appointment && (
-                                    <div className="grid grid-cols-2 gap-3 text-xs">
-                                        <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
-                                            <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Canal</p>
-                                            <p className="font-semibold text-brand-dark dark:text-dark-heading">
-                                                {displaySalesChannel}
-                                            </p>
-                                        </div>
-                                        <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
-                                            <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Pagamento</p>
-                                            <p className="font-semibold text-brand-dark dark:text-dark-heading">
-                                                {displayPaymentStatus}
-                                            </p>
-                                        </div>
-                                        <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
-                                            <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Local</p>
-                                            <p className="font-semibold text-brand-dark dark:text-dark-heading">
-                                                {displayFulfillmentMode}
-                                            </p>
-                                        </div>
-                                        <div className="rounded-xl border border-brand-border dark:border-dark-border p-3">
-                                            <p className="text-brand-inactive-text dark:text-dark-body font-semibold mb-1">Venda</p>
-                                            {displayOrderNumber ? (
-                                                <Button variant="link" className="text-xs px-0 py-0" onClick={handleViewSale}>
-                                                    #{displayOrderNumber}
-                                                </Button>
-                                            ) : (
-                                                <p className="font-semibold text-brand-dark dark:text-dark-heading">-</p>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                                {appointment?.needsReschedule && (
-                                    <InfoCard
-                                        color="orange"
-                                        title="Reagendamento necessário"
-                                        message="O horário original não está mais disponível."
-                                    />
-                                )}
-
-                                {/* Client Section */}
-                                <div>
-                                    <div className="flex justify-between items-center mb-3 px-1">
-                                        <h3 className="font-bold text-brand-dark dark:text-dark-heading">Cliente</h3>
-                                    </div>
-                                    {selectedClient && (
-                                        <div className="flex items-center justify-between py-2 px-1 w-full">
-                                            <div className="flex items-center gap-3">
-                                                <UserProfileImage fullName={selectedClient.name} imageUrl={selectedClient.avatar_url} className="w-10 h-10" />
-                                                <div className="flex flex-col">
-                                                    <div className="font-bold text-brand-dark dark:text-dark-heading leading-tight">{selectedClient.name}</div>
-                                                    {selectedClient.phone && (
-                                                        <div className="text-xs text-brand-inactive-text">{formatBrazilPhone(selectedClient.phone || "")}</div>
-                                                    )}
-                                                    {selectedClient.email && (
-                                                        <div className="text-xs text-brand-inactive-text">{selectedClient.email}</div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            {!isLocked && (
-                                                <Button
-                                                    variant="link"
-                                                    onClick={() => {
-                                                        if (mode === 'view') {
-                                                            setIsClientOverlayOpen(true);
-                                                        } else {
-                                                            setPreviousClient(selectedClient);
-                                                            setCameFromSummary(true);
-                                                            setCurrentView('client');
-                                                        }
-                                                    }}
-                                                >
-                                                    Alterar
-                                                </Button>
-                                            )}
                                         </div>
                                     )}
-                                </div>
-
-                                <div className="border-t border-brand-border dark:border-dark-border"></div>
-
-                                {/* Services Section */}
-                                <div>
-                                    <div className="flex justify-between items-center mb-3 px-1">
-                                        <h3 className="font-bold text-brand-dark dark:text-dark-heading">Serviços</h3>
-                                    </div>
-                                    <div className="space-y-3">
-                                        {selectedServices.map((service, idx) => (
-                                            <ServiceItemCard
-                                                key={idx}
-                                                service={{ ...service, startTime: getServiceTimeRange(idx).split(' - ')[0] }}
-                                                onEdit={!isLocked ? () => handleServiceEdit(idx) : undefined}
-                                                onRemove={!isLocked ? () => handleRemoveServiceRequest(idx) : undefined}
-                                                timeRange={getServiceTimeRange(idx)}
-                                                fulfillmentMode={appointment?.fulfillmentMode}
-                                                promotions={effectivePromotions}
-                                            />
-                                        ))}
-                                    </div>
-                                    {!isLocked && (
-                                        <Button
-                                            variant="link"
-                                            onClick={handleAddMoreService}
-                                            className="mt-4"
-                                        >
-                                            <PlusIcon size={18} /> Adicionar serviço
-                                        </Button>
+                                    {appointment?.needsReschedule && (
+                                        <InfoCard
+                                            color="orange"
+                                            title="Reagendamento necessário"
+                                            message="O horário original não está mais disponível."
+                                        />
                                     )}
-                                </div>
 
-                                {/* Items Section */}
-                                {mode === 'create' && selectedItems.length > 0 && (
+                                    {/* Client Section */}
                                     <div>
                                         <div className="flex justify-between items-center mb-3 px-1">
-                                            <h3 className="font-bold text-brand-dark dark:text-dark-heading">Itens Utilizados</h3>
-                                            <button
-                                                onClick={() => {
-                                                    const resolvedItems = resolveResourcesFromServices(selectedServices);
-                                                    setSelectedItems(resolvedItems);
-                                                    setCurrentView('items');
-                                                }}
-                                                className="text-sm font-bold text-brand-green hover:underline"
-                                                type="button"
-                                            >
-                                                Alterar
-                                            </button>
+                                            <h3 className="font-bold text-brand-dark dark:text-dark-heading">Cliente</h3>
                                         </div>
-                                        <div className="space-y-2">
-                                            {selectedItems.map((item: any) => {
-                                                const itemImg = item.image || item.product?.image || item.product?.images?.[0];
-                                                return (
-                                                    <div key={item.key || item.id} className="flex items-center justify-between p-3 rounded-xl border border-brand-border dark:border-dark-border">
-                                                        <div className="flex items-center gap-3 min-w-0">
-                                                            <div className="w-8 h-8 rounded-full bg-brand-gray dark:bg-dark-border shrink-0 flex items-center justify-center overflow-hidden border border-brand-border dark:border-dark-border">
-                                                                {itemImg ? (
-                                                                    <img src={getR2ImageUrl(itemImg, "thumbnail")} className="w-full h-full object-cover" alt="" />
-                                                                ) : (
-                                                                    <Package size={14} className="text-brand-inactive-text" />
-                                                                )}
-                                                            </div>
-                                                            <div className="min-w-0">
-                                                                <p className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate">{item.name}</p>
-                                                                <p className="text-[11px] text-brand-inactive-text">{item.serviceName} • {item.usageType === 'consumed' ? 'Consumido' : item.usageType === 'returnable' ? 'Retornável' : 'Referência'}</p>
-                                                            </div>
-                                                        </div>
-                                                        <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading shrink-0 ml-3">Qtd: {item.quantity}</span>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Products Section */}
-                                {orderItems && orderItems.filter(i => i.lineType !== 'service_booking').length > 0 && (
-                                    <div>
-                                        <div className="flex justify-between items-center mb-3 px-1">
-                                            <h3 className="font-bold text-brand-dark dark:text-dark-heading">Produtos</h3>
-                                        </div>
-                                        <div className="space-y-3">
-                                            {orderItems.filter(i => i.lineType !== 'service_booking').map((item) => (
-                                                <div key={item.id} className="relative flex justify-between items-center p-4 rounded-xl border border-brand-border dark:border-dark-border bg-white dark:bg-zinc-900/50">
-                                                    <div className="absolute left-1.5 top-1.5 bottom-1.5 w-1 rounded-full bg-brand-green dark:bg-brand-green"></div>
-                                                    <div className="pl-4 flex-1">
-                                                        <h4 className="font-bold text-brand-dark dark:text-dark-heading text-[15px]">{item.productName}</h4>
-                                                        <div className="text-sm text-brand-inactive-text mt-1">
-                                                            Qtd: {item.quantity}
-                                                            {item.isGift && <span className="ml-2 text-amber-600 font-medium">Brinde</span>}
-                                                        </div>
-                                                    </div>
-                                                    <div className="text-right">
-                                                        <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(item.subtotal)}</span>
-                                                        {item.originalPrice && item.originalPrice > item.productPrice && (
-                                                            <div className="text-xs text-brand-inactive-text line-through">{formatCurrency(item.originalPrice)}</div>
+                                        {selectedClient && (
+                                            <div className="flex items-center justify-between py-2 px-1 w-full">
+                                                <div className="flex items-center gap-3">
+                                                    <UserProfileImage fullName={selectedClient.name} imageUrl={selectedClient.avatar_url} className="w-10 h-10" />
+                                                    <div className="flex flex-col">
+                                                        <div className="font-bold text-brand-dark dark:text-dark-heading leading-tight">{selectedClient.name}</div>
+                                                        {selectedClient.phone && (
+                                                            <div className="text-xs text-brand-inactive-text">{formatBrazilPhone(selectedClient.phone || "")}</div>
+                                                        )}
+                                                        {selectedClient.email && (
+                                                            <div className="text-xs text-brand-inactive-text">{selectedClient.email}</div>
                                                         )}
                                                     </div>
                                                 </div>
+                                                {!isLocked && (
+                                                    <Button
+                                                        variant="link"
+                                                        onClick={() => {
+                                                            if (mode === 'view') {
+                                                                setIsClientOverlayOpen(true);
+                                                            } else {
+                                                                setPreviousClient(selectedClient);
+                                                                setCameFromSummary(true);
+                                                                setCurrentView('client');
+                                                            }
+                                                        }}
+                                                    >
+                                                        Alterar
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="border-t border-brand-border dark:border-dark-border"></div>
+
+                                    {/* Services Section */}
+                                    <div>
+                                        <div className="flex justify-between items-center mb-3 px-1">
+                                            <h3 className="font-bold text-brand-dark dark:text-dark-heading">Serviços</h3>
+                                        </div>
+                                        <div className="space-y-3">
+                                            {selectedServices.map((service, idx) => (
+                                                <ServiceItemCard
+                                                    key={idx}
+                                                    service={{ ...service, startTime: getServiceTimeRange(idx).split(' - ')[0] }}
+                                                    onEdit={!isLocked ? () => handleServiceEdit(idx) : undefined}
+                                                    onRemove={!isLocked ? () => handleRemoveServiceRequest(idx) : undefined}
+                                                    timeRange={getServiceTimeRange(idx)}
+                                                    fulfillmentMode={appointment?.fulfillmentMode}
+                                                    promotions={effectivePromotions}
+                                                />
                                             ))}
                                         </div>
+                                        {!isLocked && (
+                                            <Button
+                                                variant="link"
+                                                onClick={handleAddMoreService}
+                                                className="mt-4"
+                                            >
+                                                <PlusIcon size={18} /> Adicionar serviço
+                                            </Button>
+                                        )}
                                     </div>
-                                )}
 
-                                {/* Total Row */}
-                                <div className="flex justify-between items-end border-t border-brand-border dark:border-dark-border pt-4 px-1">
-                                    <div className="flex flex-col">
-                                        <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Duração Total</span>
-                                        <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">{formatDuration(calculatedDuration)}</span>
+                                    {/* Items Section */}
+                                    {mode === 'create' && selectedItems.length > 0 && (
+                                        <div>
+                                            <div className="flex justify-between items-center mb-3 px-1">
+                                                <h3 className="font-bold text-brand-dark dark:text-dark-heading">Itens Utilizados</h3>
+                                                <button
+                                                    onClick={() => {
+                                                        const resolvedItems = resolveResourcesFromServices(selectedServices);
+                                                        setSelectedItems(resolvedItems);
+                                                        setCurrentView('items');
+                                                    }}
+                                                    className="text-sm font-bold text-brand-green hover:underline"
+                                                    type="button"
+                                                >
+                                                    Alterar
+                                                </button>
+                                            </div>
+                                            <div className="space-y-2">
+                                                {selectedItems.map((item: any) => {
+                                                    const itemImg = item.image || item.product?.image || item.product?.images?.[0];
+                                                    return (
+                                                        <div key={item.key || item.id} className="flex items-center justify-between p-3 rounded-xl border border-brand-border dark:border-dark-border">
+                                                            <div className="flex items-center gap-3 min-w-0">
+                                                                <div className="w-8 h-8 rounded-full bg-brand-gray dark:bg-dark-border shrink-0 flex items-center justify-center overflow-hidden border border-brand-border dark:border-dark-border">
+                                                                    {itemImg ? (
+                                                                        <img src={getR2ImageUrl(itemImg, "thumbnail")} className="w-full h-full object-cover" alt="" />
+                                                                    ) : (
+                                                                        <Package size={14} className="text-brand-inactive-text" />
+                                                                    )}
+                                                                </div>
+                                                                <div className="min-w-0">
+                                                                    <p className="text-[13px] font-bold text-brand-dark dark:text-dark-heading truncate">{item.name}</p>
+                                                                    <p className="text-[11px] text-brand-inactive-text">{item.serviceName} • {item.usageType === 'consumed' ? 'Consumido' : item.usageType === 'returnable' ? 'Retornável' : 'Referência'}</p>
+                                                                </div>
+                                                            </div>
+                                                            <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading shrink-0 ml-3">Qtd: {item.quantity}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Products Section */}
+                                    {orderItems && orderItems.filter(i => i.lineType !== 'service_booking').length > 0 && (
+                                        <div>
+                                            <div className="flex justify-between items-center mb-3 px-1">
+                                                <h3 className="font-bold text-brand-dark dark:text-dark-heading">Produtos</h3>
+                                            </div>
+                                            <div className="space-y-3">
+                                                {orderItems.filter(i => i.lineType !== 'service_booking').map((item) => (
+                                                    <div key={item.id} className="relative flex justify-between items-center p-4 rounded-xl border border-brand-border dark:border-dark-border bg-white dark:bg-zinc-900/50">
+                                                        <div className="absolute left-1.5 top-1.5 bottom-1.5 w-1 rounded-full bg-brand-green dark:bg-brand-green"></div>
+                                                        <div className="pl-4 flex-1">
+                                                            <h4 className="font-bold text-brand-dark dark:text-dark-heading text-[15px]">{item.productName}</h4>
+                                                            <div className="text-sm text-brand-inactive-text mt-1">
+                                                                Qtd: {item.quantity}
+                                                                {item.isGift && <span className="ml-2 text-amber-600 font-medium">Brinde</span>}
+                                                            </div>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(item.subtotal)}</span>
+                                                            {item.originalPrice && item.originalPrice > item.productPrice && (
+                                                                <div className="text-xs text-brand-inactive-text line-through">{formatCurrency(item.originalPrice)}</div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Total Row */}
+                                    <div className="flex justify-between items-end border-t border-brand-border dark:border-dark-border pt-4 px-1">
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Duração Total</span>
+                                            <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">{formatDuration(calculatedDuration)}</span>
+                                        </div>
+                                        <div className="flex flex-col text-right">
+                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+                                                {marketplaceOrderData && (marketplaceOrderData.orderSource === "Online Store" || marketplaceOrderData.orderSource === "Marketplace") ? 'Total Final (Marketplace)' : 'Valor Total'}
+                                            </span>
+                                            <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(marketplaceOrderData?.totalAmount ?? (orderPaymentInfo?.totalAmount ?? calculatedPrice))}</span>
+                                        </div>
                                     </div>
-                                    <div className="flex flex-col text-right">
-                                        <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
-                                            {marketplaceOrderData && (marketplaceOrderData.orderSource === "Online Store" || marketplaceOrderData.orderSource === "Marketplace") ? 'Total Final (Marketplace)' : 'Valor Total'}
-                                        </span>
-                                        <span className="text-xl font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(marketplaceOrderData?.totalAmount ?? (orderPaymentInfo?.totalAmount ?? calculatedPrice))}</span>
-                                    </div>
+
                                 </div>
-
-                            </div>
                             );
                         };
 
@@ -2929,7 +2929,7 @@ export const AppointmentSheet = ({
             {/* Footer Actions */}
             {currentView !== 'activity' && currentView !== 'recurrence' && currentView !== 'notes' && (
                 !(currentView === 'services' && editingServiceIndex !== null) && (
-                    <div className="absolute bottom-0 left-0 w-full bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border p-6 z-20">
+                    <div className="absolute bottom-0 left-0 w-full bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border p-2 z-20">
                         {mode === 'create' || currentView !== 'summary' ? (
                             <div className="flex gap-3">
                                 <Button
@@ -3535,7 +3535,7 @@ export const AppointmentSheet = ({
     };
 
     const cancelActions = (
-        <div className="flex justify-end gap-2">
+        <div className="flex w-full items-center gap-3 sm:justify-end">
             <Button variant="outline" onClick={() => setIsCancelConfirmOpen(false)}>Voltar</Button>
             <Button variant="destructive" onClick={handleConfirmCancel}>Cancelar agendamento</Button>
         </div>
@@ -3630,8 +3630,8 @@ export const AppointmentSheet = ({
                 }}
                 title="Atenção: Estoque baixo"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setIsStockCheckOpen(false)}>Cancelar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setIsStockCheckOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                         <Button
                             variant="destructive"
                             onClick={() => {
@@ -3640,7 +3640,7 @@ export const AppointmentSheet = ({
                                     pendingNextStep.fn()
                                     setPendingNextStep(null)
                                 }
-                            }}
+                            }} className="h-11 flex-1 sm:flex-none"
                         >
                             Prosseguir mesmo assim
                         </Button>
@@ -3698,12 +3698,12 @@ export const AppointmentSheet = ({
                 onClose={cancelStatusChangeReason}
                 title="Motivo da alteração de status"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={cancelStatusChangeReason}>Cancelar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={cancelStatusChangeReason} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                         <Button
                             variant="default"
                             onClick={confirmStatusChangeWithReason}
-                            disabled={!statusChangeReason.trim()}
+                            disabled={!statusChangeReason.trim()} className="h-11 flex-1 sm:flex-none"
                         >
                             Confirmar alteração
                         </Button>

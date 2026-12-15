@@ -1016,9 +1016,9 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
                             title="Alterar status do orçamento"
                             maxWidth="md"
                             footer={
-                                <div className="flex justify-end gap-3 w-full">
-                                    <Button variant="outline" onClick={() => setShowStatusModal(false)} disabled={isUpdatingStatus}>Cancelar</Button>
-                                    <Button onClick={() => void handleStatusChange()} isLoading={isUpdatingStatus} disabled={pendingStatus === quote.status}>Salvar</Button>
+                                <div className="flex w-full items-center gap-3 sm:justify-end">
+                                    <Button variant="outline" onClick={() => setShowStatusModal(false)} disabled={isUpdatingStatus} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                                    <Button onClick={() => void handleStatusChange()} isLoading={isUpdatingStatus} disabled={pendingStatus === quote.status} className="h-11 flex-1 sm:flex-none">Salvar</Button>
                                 </div>
                             }
                         >

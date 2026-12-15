@@ -677,11 +677,11 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                         <>
                             <Button
                                 variant="outline"
-                                onClick={() => handleToggleReferrerActive(detailReferrer)}
+                                onClick={() => handleToggleReferrerActive(detailReferrer)} className="h-11 flex-1 sm:flex-none"
                             >
                                 {detailReferrer.isActive ? "Suspender indicador" : "Reativar indicador"}
                             </Button>
-                            <Button variant="outline" onClick={() => setDetailUserId(null)}>
+                            <Button variant="outline" onClick={() => setDetailUserId(null)} className="h-11 flex-1 sm:flex-none">
                                 Fechar
                             </Button>
                             {detailReferrer.availablePendingAmount > 0 && (
@@ -693,7 +693,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                             amount: detailReferrer.availablePendingAmount,
                                         })
                                     }
-                                    leftIcon={<MoneyIcon size={16} />}
+                                    leftIcon={<MoneyIcon size={16} />} className="h-11 flex-1 sm:flex-none"
                                 >
                                     Marcar {formatCurrency(detailReferrer.availablePendingAmount)} como pago
                                 </Button>
@@ -925,14 +925,14 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                 setPayoutModal({ open: false, referrer: null, amount: 0 })
                                 setPayoutNote("")
                             }}
-                            disabled={isSubmittingPayout}
+                            disabled={isSubmittingPayout} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleConfirmPayout}
                             isLoading={isSubmittingPayout}
-                            leftIcon={<CheckCircleIcon size={16} />}
+                            leftIcon={<CheckCircleIcon size={16} />} className="h-11 flex-1 sm:flex-none"
                         >
                             Confirmar como pago
                         </Button>

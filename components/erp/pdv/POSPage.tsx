@@ -2272,11 +2272,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                             title="Itens do Pedido"
                             footer={
                                 <Button
-                                    className="h-12 w-full"
+                                   
                                     onClick={() => {
                                         setIsMobileItemsSheetOpen(false)
                                         setIsMobileSummarySheetOpen(true)
-                                    }}
+                                    }} className="h-11 w-full sm:w-auto"
                                 >
                                     Voltar
                                 </Button>
@@ -2423,11 +2423,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                             onClose={() => setEditingItem(null)}
                             title="Editar dados do produto"
                             footer={
-                                <div className="flex w-full items-center gap-3">
-                                    <Button variant="outline" className="flex-1" onClick={() => setEditingItem(null)}>
+                                <div className="flex w-full items-center gap-3 sm:justify-end">
+                                    <Button variant="outline" onClick={() => setEditingItem(null)} className="h-11 flex-1 sm:flex-none">
                                         Cancelar
                                     </Button>
-                                    <Button className="flex-1" onClick={saveEditedItem}>
+                                    <Button onClick={saveEditedItem} className="h-11 flex-1 sm:flex-none">
                                         Salvar
                                     </Button>
                                 </div>
@@ -2475,11 +2475,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                             onClose={() => setIsGlobalDiscountModalOpen(false)}
                             title="Aplicar Desconto"
                             footer={
-                                <div className="flex w-full items-center gap-3">
-                                    <Button variant="outline" className="flex-1" onClick={() => setIsGlobalDiscountModalOpen(false)}>
+                                <div className="flex w-full items-center gap-3 sm:justify-end">
+                                    <Button variant="outline" onClick={() => setIsGlobalDiscountModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                         Cancelar
                                     </Button>
-                                    <Button className="flex-1" isLoading={isApplyingCoupon} onClick={async () => {
+                                    <Button isLoading={isApplyingCoupon} onClick={async () => {
                                         if (globalDiscountType === "coupon") {
                                             if (isFreePlan) {
                                                 setIsGlobalDiscountModalOpen(false)
@@ -2514,7 +2514,7 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                         setDiscountAmount(globalDiscountValue)
                                         setDiscountCouponCode("")
                                         setIsGlobalDiscountModalOpen(false)
-                                    }}>
+                                    }} className="h-11 flex-1 sm:flex-none">
                                         Aplicar
                                     </Button>
                                 </div>
@@ -2639,11 +2639,11 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                             onClose={() => setIsNotesSheetOpen(false)}
                             title="Adicionar Observação"
                             footer={
-                                <div className="flex items-center gap-3">
-                                    <Button variant="outline" className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
+                                <div className="flex w-full items-center gap-3 sm:justify-end">
+                                    <Button variant="outline" onClick={() => setIsNotesSheetOpen(false)} className="h-11 flex-1 sm:flex-none">
                                         Cancelar
                                     </Button>
-                                    <Button className="flex-1" onClick={() => setIsNotesSheetOpen(false)}>
+                                    <Button onClick={() => setIsNotesSheetOpen(false)} className="h-11 flex-1 sm:flex-none">
                                         Confirmar
                                     </Button>
                                 </div>
@@ -2969,8 +2969,8 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                             onClose={() => setIsShortcutsModalOpen(false)}
                             title="Atalhos e Ajuda do PDV"
                             footer={
-                                <div className="flex w-full items-center">
-                                    <Button className="flex-1" onClick={() => setIsShortcutsModalOpen(false)}>
+                                <div className="flex w-full items-center gap-3 sm:justify-end">
+                                    <Button onClick={() => setIsShortcutsModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                         Entendido
                                     </Button>
                                 </div>

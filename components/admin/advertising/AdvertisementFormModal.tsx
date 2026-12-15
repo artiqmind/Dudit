@@ -137,9 +137,9 @@ export default function AdvertisementFormModal({
             title={editing ? "Editar anúncio" : "Novo anúncio"}
             maxWidth="lg"
             footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancelar</Button>
-                    <Button onClick={handleSubmit} disabled={isSubmitting}>
+                <div className="flex w-full items-center gap-3 sm:justify-end">
+                    <Button variant="outline" onClick={onClose} disabled={isSubmitting} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                    <Button onClick={handleSubmit} disabled={isSubmitting} className="h-11 flex-1 sm:flex-none">
                         {isSubmitting ? "Salvando..." : editing ? "Salvar alterações" : "Criar anúncio"}
                     </Button>
                 </div>

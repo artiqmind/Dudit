@@ -136,12 +136,12 @@ export function SupportModal({
       footer={
         !isSuccess ? (
           <div className="flex justify-end gap-3 w-full">
-            <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+            <Button variant="outline" onClick={onClose} disabled={isSubmitting} className="h-11 flex-1 sm:flex-none">
               Cancelar
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={isSubmitting || !category || description.trim().length < 10}
+              disabled={isSubmitting || !category || description.trim().length < 10} className="h-11 flex-1 sm:flex-none"
             >
               {isSubmitting ? "Enviando..." : "Enviar Ticket"}
             </Button>

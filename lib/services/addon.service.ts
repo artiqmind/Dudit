@@ -1626,12 +1626,13 @@ export async function getAllPartnerAddons(
     const isPending = record?.subscription_status === "pending"
 
     // Filtrar pacotes específicos por plano para não exibir opções redundantes:
-    // - Grátis vê "Venda Online & Frete Nacional" (R$ 19,90)
+    // - Grátis vê "Pacote Venda Online" (R$ 19,90)
     // - Crescer vê "Frete Nacional (SuperFrete)" (R$ 9,90)
-    // - Escalar vê "Frete Nacional (SuperFrete)" como incluso (e oculta o pack do Grátis, salvo se houver assinatura paga vigente)
+    // - Escalar já inclui tudo de logística/venda online nativamente, então oculta esses pacotes
+    //   (exibindo apenas os Aceleradores de Vendas, salvo se houver assinatura paga/pendente legada para gerenciamento)
     if (def.eligiblePlans) {
       const visibleForPlan = isEscalar
-        ? slug === "national_shipping"
+        ? false
         : def.eligiblePlans.includes(planSlug as "free" | "crescer")
       if (!visibleForPlan && !hasPaidAccess && !isPending) {
         continue

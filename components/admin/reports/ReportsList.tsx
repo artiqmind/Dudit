@@ -535,11 +535,11 @@ export default function ReportsList({
                 title="Validar Denúncia"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setResolveTarget(null)} disabled={isPending}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setResolveTarget(null)} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button variant="destructive" onClick={handleResolve} isLoading={isPending}>
+                        <Button variant="destructive" onClick={handleResolve} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                             Validar (+5 Risco)
                         </Button>
                     </div>
@@ -566,11 +566,11 @@ export default function ReportsList({
                 title="Descartar Denúncia"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setDismissTarget(null)} disabled={isPending}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setDismissTarget(null)} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button variant="default" onClick={handleDismiss} isLoading={isPending}>
+                        <Button variant="default" onClick={handleDismiss} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                             Descartar
                         </Button>
                     </div>
@@ -597,11 +597,11 @@ export default function ReportsList({
                 title="Marcar Denúncia como Spam"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setSpamTarget(null)} disabled={isPending}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setSpamTarget(null)} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button variant="default" onClick={handleSpam} isLoading={isPending}>
+                        <Button variant="default" onClick={handleSpam} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                             Confirmar Spam
                         </Button>
                     </div>
@@ -627,11 +627,11 @@ export default function ReportsList({
                 title="Reverter Validação"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setRevertTarget(null)} disabled={isPending}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setRevertTarget(null)} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button variant="default" onClick={handleRevert} isLoading={isPending}>
+                        <Button variant="default" onClick={handleRevert} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                             Reverter (-5 Risco)
                         </Button>
                     </div>

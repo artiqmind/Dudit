@@ -1540,11 +1540,11 @@ const AddProductPage: FC<AddProductPageProps> = ({
                     title={`Adicionar ${metadataModal.type === "subcategory" ? "Subcategoria" : metadataModal.type === "category" ? "Categoria" : metadataModal.type === "brand" ? "Marca" : "Localização"}`}
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setMetadataModal(prev => ({ ...prev, isOpen: false }))}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setMetadataModal(prev => ({ ...prev, isOpen: false }))} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button onClick={handleSaveMetadata} disabled={metadataModal.isSaving || !metadataModal.name.trim()}>
+                            <Button onClick={handleSaveMetadata} disabled={metadataModal.isSaving || !metadataModal.name.trim()} className="h-11 flex-1 sm:flex-none">
                                 {metadataModal.isSaving ? "Salvando..." : "Salvar"}
                             </Button>
                         </div>

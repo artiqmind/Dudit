@@ -2238,12 +2238,12 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
                 onClose={() => setIsDiscountModalOpen(false)}
                 title="Aplicar Desconto"
                 footer={
-                    <div className="flex w-full items-center gap-3">
-                        <Button variant="outline" className="flex-1" onClick={() => setIsDiscountModalOpen(false)}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setIsDiscountModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
-                            className="flex-1"
+                           
                             isLoading={isApplyingCoupon}
                             onClick={async () => {
                                 if (globalDiscountType === "coupon") {
@@ -2267,7 +2267,7 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
                                 setCouponPricingData(null)
                                 setCouponCode("")
                                 setIsDiscountModalOpen(false)
-                            }}
+                            }} className="h-11 flex-1 sm:flex-none"
                         >
                             Aplicar
                         </Button>
@@ -2420,10 +2420,10 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
                     onClose={() => setExcessPaymentModal(null)}
                     title="Ajuste de Valor e Pagamento"
                     footer={
-                        <div className="flex gap-3 justify-end w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
-                                onClick={() => setExcessPaymentModal(null)}
+                                onClick={() => setExcessPaymentModal(null)} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
@@ -2432,7 +2432,7 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
                                     const genCredit = excessPaymentModal.generateStoreCredit
                                     setExcessPaymentModal(null)
                                     executeSave(genCredit)
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Confirmar e Salvar
                             </Button>

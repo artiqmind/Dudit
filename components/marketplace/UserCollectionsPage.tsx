@@ -182,7 +182,7 @@ export function UserCollectionsPage({
                 title="Criar Nova Coleção"
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => {
@@ -191,11 +191,11 @@ export function UserCollectionsPage({
                                 setName("")
                                 setDescription("")
                             }}
-                            disabled={isPending}
+                            disabled={isPending} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
-                        <Button onClick={handleCreate} isLoading={isPending}>
+                        <Button onClick={handleCreate} isLoading={isPending} className="h-11 flex-1 sm:flex-none">
                             Criar
                         </Button>
                     </div>

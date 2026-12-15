@@ -2066,11 +2066,11 @@ export default function CreateTransactionPage({
                     title="Nova categoria"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button onClick={handleQuickSave} isLoading={quickSaving}>
+                            <Button onClick={handleQuickSave} isLoading={quickSaving} className="h-11 flex-1 sm:flex-none">
                                 Salvar
                             </Button>
                         </div>
@@ -2087,11 +2087,11 @@ export default function CreateTransactionPage({
                     title="Nova subcategoria"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button onClick={handleQuickSave} isLoading={quickSaving}>
+                            <Button onClick={handleQuickSave} isLoading={quickSaving} className="h-11 flex-1 sm:flex-none">
                                 Salvar
                             </Button>
                         </div>
@@ -2111,11 +2111,11 @@ export default function CreateTransactionPage({
                     title="Nova conta"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button onClick={handleQuickSave} isLoading={quickSaving}>
+                            <Button onClick={handleQuickSave} isLoading={quickSaving} className="h-11 flex-1 sm:flex-none">
                                 Salvar
                             </Button>
                         </div>
@@ -2145,11 +2145,11 @@ export default function CreateTransactionPage({
                     title="Novo contato financeiro"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setQuickModal(null)} disabled={isQuickModalCloseLocked} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button onClick={handleQuickSave} isLoading={quickSaving}>
+                            <Button onClick={handleQuickSave} isLoading={quickSaving} className="h-11 flex-1 sm:flex-none">
                                 Salvar
                             </Button>
                         </div>
@@ -2184,14 +2184,14 @@ export default function CreateTransactionPage({
                     title="Saldo insuficiente"
                     maxWidth="md"
                     footer={
-                        <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setBalanceWarningOpen(false)
                                     setAdjustAccountNewBalance(balanceWarningMeta.currentBalance)
                                     setAdjustAccountOpen(true)
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Ajustar saldo
                             </Button>
@@ -2200,7 +2200,7 @@ export default function CreateTransactionPage({
                                     skipBalanceWarningRef.current = true
                                     setBalanceWarningOpen(false)
                                     void handleSave()
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Continuar
                             </Button>
@@ -2243,8 +2243,8 @@ export default function CreateTransactionPage({
                     title="Ajustar saldo da conta"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={() => setAdjustAccountOpen(false)} disabled={isAdjustModalCloseLocked}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setAdjustAccountOpen(false)} disabled={isAdjustModalCloseLocked} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
@@ -2267,7 +2267,7 @@ export default function CreateTransactionPage({
                                     } finally {
                                         setAdjustAccountSaving(false)
                                     }
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Salvar ajuste
                             </Button>

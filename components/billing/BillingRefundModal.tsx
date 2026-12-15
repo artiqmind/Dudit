@@ -277,11 +277,11 @@ export function BillingRefundModal({ isOpen, onClose, purchase, partnerId, onSuc
             title="Solicitar Reembolso de Assinatura"
             maxWidth="md"
             footer={
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex w-full items-center gap-3 sm:justify-end">
                     <Button
                         variant="outline"
                         onClick={handleCloseModal}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
                     >
                         {createdToken ? "Fechar" : "Cancelar"}
                     </Button>
@@ -290,7 +290,7 @@ export function BillingRefundModal({ isOpen, onClose, purchase, partnerId, onSuc
                             type="submit"
                             form={formId}
                             disabled={isSubmitting}
-                            isLoading={isSubmitting}
+                            isLoading={isSubmitting} className="h-11 flex-1 sm:flex-none"
                         >
                             {isSubmitting ? (uploadStatus || "Enviando...") : "Enviar Solicitação"}
                         </Button>

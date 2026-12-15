@@ -129,14 +129,14 @@ export function NotificationDetailModal({ notification, onClose }: NotificationD
         maxWidth="md"
         footer={
           visibleDetail && (visibleDetail.appeal || visibleDetail.cta) ? (
-            <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <div className="flex w-full items-center gap-3 sm:justify-end">
               {visibleDetail.appeal && (
-                <Button variant="outline" onClick={() => setShowAppeal(true)}>
+                <Button variant="outline" onClick={() => setShowAppeal(true)} className="h-11 flex-1 sm:flex-none">
                   Recorrer
                 </Button>
               )}
               {visibleDetail.cta && (
-                <Button asChild>
+                <Button asChild className="h-11 flex-1 sm:flex-none">
                   <Link href={visibleDetail.cta.href} onClick={onClose} prefetch={false}>
                     {visibleDetail.cta.label}
                   </Link>

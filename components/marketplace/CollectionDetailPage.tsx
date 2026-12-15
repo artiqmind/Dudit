@@ -264,18 +264,18 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
                 title="Editar Coleção"
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => {
                                 setIsEditModalOpen(false)
                                 setEditError(null)
                             }}
-                            disabled={isEditPending}
+                            disabled={isEditPending} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
-                        <Button onClick={handleEdit} isLoading={isEditPending}>
+                        <Button onClick={handleEdit} isLoading={isEditPending} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>

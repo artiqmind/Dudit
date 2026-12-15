@@ -119,14 +119,14 @@ export function GeneralFeedbackModal({
             <Button
               variant="outline"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
             >
               Cancelar
             </Button>
 
             <Button
               onClick={handleSubmit}
-              disabled={isSubmitting || !sentiment}
+              disabled={isSubmitting || !sentiment} className="h-11 flex-1 sm:flex-none"
             >
               {isSubmitting ? "Enviando..." : "Enviar"}
             </Button>

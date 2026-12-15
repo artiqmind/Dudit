@@ -380,11 +380,11 @@ export function AdminEnforcementModal({
             maxWidth="2xl"
             description={`Passo ${step} de 2: ${step === 1 ? "Parâmetros e Configuração" : "Autenticação e Confirmação"}`}
             footer={
-                <div className="flex items-center justify-end gap-3 pt-2">
-                    <Button variant="outline" onClick={onClose}>
+                <div className="flex w-full items-center gap-3 sm:justify-end">
+                    <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                     </Button>
-                    <Button variant={isSuspend ? "destructive" : "default"} onClick={handleNextStep}>
+                    <Button variant={isSuspend ? "destructive" : "default"} onClick={handleNextStep} className="h-11 flex-1 sm:flex-none">
                         Avançar para Confirmação →
                     </Button>
                 </div>

@@ -1586,7 +1586,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                             <Button
                                 variant="outline"
                                 onClick={() => setSubscribeModal({ open: false, planId: "", planName: "" })}
-                                disabled={!!actionLoading}
+                                disabled={!!actionLoading} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
@@ -1594,7 +1594,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                 variant="default"
                                 onClick={handleSubscribe}
                                 isLoading={actionLoading === subscribeModal.planId || actionLoading === "subscribe"}
-                                rightIcon={<ArrowRightIcon size={16} />}
+                                rightIcon={<ArrowRightIcon size={16} />} className="h-11 flex-1 sm:flex-none"
                             >
                                 Ir para o pagamento
                             </Button>
@@ -1658,27 +1658,27 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                     }}
                     title="Cancelar assinatura"
                     footer={
-                        <div className="flex flex-col sm:flex-row gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
-                                className="flex-1 h-12"
+                               
                                 onClick={() => {
                                     setCancelModal(false)
                                     setCancelReason("")
                                     setCancelCustomReason("")
                                 }}
-                                disabled={!!actionLoading}
+                                disabled={!!actionLoading} className="h-11 flex-1 sm:flex-none"
                             >
                                 Manter meu plano
                             </Button>
                             <Button
                                 variant="destructive"
-                                className="flex-1 h-12"
+                               
                                 onClick={() => {
                                     setCancelModal(false)
                                     setCancelConfirmOpen(true)
                                 }}
-                                disabled={!cancelReason || !!actionLoading}
+                                disabled={!cancelReason || !!actionLoading} className="h-11 flex-1 sm:flex-none"
                             >
                                 Continuar para cancelamento
                             </Button>

@@ -78,11 +78,11 @@ export default function CommissionPaymentModal({
 
   return (
     <DefaultModal isOpen={isOpen} onClose={onClose} title="Registrar Pagamento" footer={
-        <div className="flex items-center justify-end gap-3 w-full">
-          <Button onClick={onClose} variant="outline">
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button onClick={onClose} variant="outline" className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
-          <Button onClick={handleSubmit} isLoading={isSubmitting}>
+          <Button onClick={handleSubmit} isLoading={isSubmitting} className="h-11 flex-1 sm:flex-none">
             Confirmar Pagamento
           </Button>
         </div>

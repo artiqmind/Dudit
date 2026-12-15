@@ -1034,18 +1034,18 @@ export default function QuotesList({
                     title="Alterar Status do Orçamento"
                     maxWidth="sm"
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => setQuoteToUpdateStatus(null)}
-                                disabled={isUpdatingStatus}
+                                disabled={isUpdatingStatus} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 variant="default"
                                 onClick={handleStatusChangeSubmit}
-                                isLoading={isUpdatingStatus}
+                                isLoading={isUpdatingStatus} className="h-11 flex-1 sm:flex-none"
                             >
                                 Atualizar Status
                             </Button>

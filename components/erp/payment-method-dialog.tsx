@@ -416,12 +416,12 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                                 type="button"
                                 variant="outline"
                                 onClick={() => handleAttemptClose()}
-                                className="flex-1"
-                                disabled={isLoading}
+                               
+                                disabled={isLoading} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
-                            <Button type="submit" form="payment-method-form" className="flex-1" disabled={isLoading}>
+                            <Button type="submit" form="payment-method-form" disabled={isLoading} className="h-11 flex-1 sm:flex-none">
                                 {isLoading ? "Salvando..." : editingMethod ? "Atualizar" : "Adicionar"}
                             </Button>
                         </div>
@@ -710,8 +710,8 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 title="Selecionar bandeiras aceitas"
                 maxWidth="lg"
                 footer={
-                    <div className="flex justify-end w-full">
-                        <Button type="button" onClick={() => setBrandsModalOpen(false)}>Salvar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button type="button" onClick={() => setBrandsModalOpen(false)} className="h-11 flex-1 sm:flex-none">Salvar</Button>
                     </div>
                 }
             >
@@ -740,8 +740,8 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 title="Custo de Parcelamento"
                 maxWidth="lg"
                 footer={
-                    <div className="flex justify-end w-full">
-                        <Button type="button" onClick={() => setInstallmentsModalOpen(false)}>Salvar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button type="button" onClick={() => setInstallmentsModalOpen(false)} className="h-11 flex-1 sm:flex-none">Salvar</Button>
                     </div>
                 }
             >
@@ -782,11 +782,11 @@ export function PaymentMethodDialog({ open, onClose, partnerId, storeId: propSto
                 }}
                 title="Nova conta"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button isLoading={isSavingAccount} onClick={handleCreateAccount}>
+                        <Button isLoading={isSavingAccount} onClick={handleCreateAccount} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>

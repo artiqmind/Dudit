@@ -174,8 +174,8 @@ export default function HelpFeedback({ article, variant = "inline", className }:
                 title="Este artigo foi útil?"
                 maxWidth="sm"
                 footer={
-                    <div className="flex items-center justify-end">
-                        <Button onClick={handleSend} disabled={isSubmitting}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button onClick={handleSend} disabled={isSubmitting} className="h-11 flex-1 sm:flex-none">
                             {isSubmitting ? "Enviando..." : "Enviar"}
                         </Button>
                     </div>

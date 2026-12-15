@@ -267,11 +267,11 @@ export default function SpecificationsTab({
                                     onClick={() => {
                                         setShowTemplateModal(false)
                                         setSelectedTemplate(null)
-                                    }}
+                                    }} className="h-11 flex-1 sm:flex-none"
                                 >
                                     Cancelar
                                 </Button>
-                                <Button onClick={applyTemplate}>
+                                <Button onClick={applyTemplate} className="h-11 flex-1 sm:flex-none">
                                     Aplicar modelo
                                 </Button>
                             </>

@@ -163,10 +163,10 @@ function PlanUpgradeModalInner({
         </>
       )}
       <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
-        <Button variant="outline" className="flex-1 rounded-full" onClick={onClose} disabled={actionLoading}>
+        <Button variant="outline" className="h-11 flex-1" onClick={onClose} disabled={actionLoading}>
           Agora não
         </Button>
-        <Button className="flex-1" onClick={handleSubscribe} disabled={actionLoading || loading}>
+        <Button className="h-11 flex-1" onClick={handleSubscribe} disabled={actionLoading || loading}>
           {actionLoading ? "Processando…" : "Assinar plano"}
         </Button>
       </div>

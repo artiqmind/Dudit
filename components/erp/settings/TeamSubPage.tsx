@@ -887,7 +887,7 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                         footer={
                             !inviteUrl ? (
                                 <div className="flex w-full justify-end gap-3">
-                                    <Button type="submit" form="invite-member-form" className="h-12 px-6" isLoading={isCreating}>
+                                    <Button type="submit" form="invite-member-form" className="px-6 h-11 w-full sm:w-auto" isLoading={isCreating}>
                                         Gerar Link de Convite
                                     </Button>
                                 </div>
@@ -1052,10 +1052,10 @@ export const TeamSubPage = ({ partnerId, onBack, teamPlanBlocked = false }: { pa
                         footer={
                             selectedStoreMember && !isLoadingUserStores ? (
                                 <div className="flex w-full justify-end gap-3">
-                                    <Button variant="outline" onClick={() => setSelectedStoreMember(null)}>
+                                    <Button variant="outline" onClick={() => setSelectedStoreMember(null)} className="h-11 flex-1 sm:flex-none">
                                         Cancelar
                                     </Button>
-                                    <Button onClick={handleSaveStoreAccess} isLoading={isSavingStoreAccess}>
+                                    <Button onClick={handleSaveStoreAccess} isLoading={isSavingStoreAccess} className="h-11 flex-1 sm:flex-none">
                                         Salvar Acessos
                                     </Button>
                                 </div>

@@ -1106,7 +1106,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                             setIsRuleModalOpen(false)
                             setEditingRule(null)
                             setNewRule({ startTime: "18:00", endTime: "22:00", type: "fixed", value: "0" })
-                        }}>Cancelar</Button>
+                        }} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                         <Button
                             onClick={async () => {
                                 // Overlap validation
@@ -1134,7 +1134,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 setEditingRule(null)
                                 setNewRule({ startTime: "18:00", endTime: "22:00", type: "fixed", value: "0" })
                             }}
-                            leftIcon={<SaveIcon size={18} />}
+                            leftIcon={<SaveIcon size={18} />} className="h-11 flex-1 sm:flex-none"
                         >
                             {editingRule ? "Salvar alterações" : "Criar regra"}
                         </Button>
@@ -1208,7 +1208,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                             onClick={() => {
                                 setIsCarrierRuleModalOpen(false)
                                 setEditingCarrierRule(null)
-                            }}
+                            }} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
@@ -1246,7 +1246,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                     notifyError("Erro ao salvar regra", res.error || "Não foi possível salvar a regra.")
                                 }
                             }}
-                            leftIcon={<SaveIcon size={18} />}
+                            leftIcon={<SaveIcon size={18} />} className="h-11 flex-1 sm:flex-none"
                         >
                             {savingCarrierRule ? "Salvando..." : editingCarrierRule ? "Salvar alterações" : "Criar regra"}
                         </Button>

@@ -989,11 +989,11 @@ export function GenericAttachmentsTab({
                     title="Adicionar Documentos"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => setIsModalOpen(false)}
+                                onClick={() => setIsModalOpen(false)} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
@@ -1001,9 +1001,9 @@ export function GenericAttachmentsTab({
                                 type="button"
                                 disabled={pendingFiles.length === 0}
                                 onClick={handleSaveUploads}
-                                className="flex items-center gap-2"
+                                className="h-11 flex-1 sm:flex-none"
                             >
-                                <span>Adicionar</span>
+                                Adicionar
                             </Button>
                         </div>
                     }

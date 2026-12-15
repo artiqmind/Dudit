@@ -59,11 +59,11 @@ export default function ExportColumnSelectionModal({
 
   return (
     <DefaultModal isOpen={visible} onClose={handleClose} title="Exportar dados" maxWidth="md" footer={
-        <div className="flex justify-end gap-3 w-full">
-          <Button variant="outline" size="sm" onClick={handleClose}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" size="sm" onClick={handleClose} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
-          <Button size="sm" onClick={handleConfirm} leftIcon={<TableIcon size={16} />}>
+          <Button size="sm" onClick={handleConfirm} leftIcon={<TableIcon size={16} />} className="h-11 flex-1 sm:flex-none">
             Exportar
           </Button>
         </div>

@@ -154,18 +154,16 @@ export default function SignatureDialog({ partnerId, serviceOrderId, onSaved, on
       title="Assinatura do Cliente"
       maxWidth="md"
       footer={
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button variant="ghost" size="sm" onClick={clearCanvas}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="ghost" onClick={clearCanvas} className="h-11 flex-1 sm:flex-none">
             Limpar
           </Button>
-          <div className="flex items-center gap-2 sm:justify-end">
-            <Button variant="outline" size="sm" onClick={onClose} className="flex-1 sm:flex-none">
-              Cancelar
-            </Button>
-            <Button size="sm" onClick={handleSave} isLoading={saving} disabled={!hasContent} className="flex-1 sm:flex-none">
-              Salvar Assinatura
-            </Button>
-          </div>
+          <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">
+            Cancelar
+          </Button>
+          <Button onClick={handleSave} isLoading={saving} disabled={!hasContent} className="h-11 flex-1 sm:flex-none">
+            Salvar Assinatura
+          </Button>
         </div>
       }
     >

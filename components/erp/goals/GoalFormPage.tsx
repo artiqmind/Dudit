@@ -524,11 +524,11 @@ export default function GoalFormPage({ partnerId, mode, sellers, accounts, initi
                 }}
                 title="Nova conta"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button isLoading={isSavingAccount} onClick={handleCreateAccount}>
+                        <Button isLoading={isSavingAccount} onClick={handleCreateAccount} className="h-11 flex-1 sm:flex-none">
                             Salvar
                         </Button>
                     </div>

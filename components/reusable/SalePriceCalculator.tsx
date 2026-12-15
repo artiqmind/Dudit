@@ -107,10 +107,10 @@ export const SalePriceCalculator: React.FC<SalePriceCalculatorProps> = ({
                 maxWidth="md"
                 footer={
                     <>
-                        <Button variant="outline" onClick={() => setIsOpen(false)}>
+                        <Button variant="outline" onClick={() => setIsOpen(false)} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={handleApply} disabled={calculatedPrice <= 0}>
+                        <Button onClick={handleApply} disabled={calculatedPrice <= 0} className="h-11 flex-1 sm:flex-none">
                             Aplicar
                         </Button>
                     </>

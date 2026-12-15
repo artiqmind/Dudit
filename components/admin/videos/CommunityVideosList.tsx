@@ -553,18 +553,18 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                     title={playingVideo.title || "Visualizar Vídeo"}
                     description={`Loja: ${playingVideo.store_name || playingVideo.stores?.name || "Loja Parceira"}`}
                     footer={
-                        <div className="flex justify-between items-center w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-between">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     const v = playingVideo
                                     setPlayingVideo(null)
                                     handleOpenEdit(v)
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Alterar Status / Moderar
                             </Button>
-                            <Button variant="default" onClick={() => setPlayingVideo(null)}>
+                            <Button variant="default" onClick={() => setPlayingVideo(null)} className="h-11 flex-1 sm:flex-none">
                                 Fechar
                             </Button>
                         </div>
@@ -602,11 +602,11 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                     title={`Moderar Vídeo da Comunidade`}
                     description={`Loja: ${editingVideo.store_name || editingVideo.stores?.name || "Loja Parceira"}`}
                     footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="ghost" onClick={() => setEditingVideo(null)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="ghost" onClick={() => setEditingVideo(null)} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
-                            <Button variant="default" onClick={handleSaveEdit}>
+                            <Button variant="default" onClick={handleSaveEdit} className="h-11 flex-1 sm:flex-none">
                                 Prosseguir e Salvar
                             </Button>
                         </div>

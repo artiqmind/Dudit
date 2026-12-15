@@ -203,14 +203,14 @@ export function ERPOnboardingFeedbackModal({
             <Button
               variant="outline"
               onClick={handleClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
             >
               Agora não
             </Button>
 
             <Button
               onClick={handleSubmit}
-              disabled={isSubmitting || !selectedSentiment}
+              disabled={isSubmitting || !selectedSentiment} className="h-11 flex-1 sm:flex-none"
             >
               {isSubmitting ? "Enviando..." : "Enviar"}
             </Button>

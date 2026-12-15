@@ -1419,8 +1419,8 @@ export default function AdminReturnDetailView({ detail, onBack, initialMode = "v
               title="Restaurar estoque dos itens devolvidos"
               maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                      <Button variant="outline" onClick={() => setIsInventoryRestoreModalOpen(false)}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                      <Button variant="outline" onClick={() => setIsInventoryRestoreModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                       </Button>
                       <Button
@@ -1432,7 +1432,7 @@ export default function AdminReturnDetailView({ detail, onBack, initialMode = "v
                           setReturnToInventory(restoreItems.length > 0);
                           setIsInventoryRestoreModalOpen(false);
                           handleSave();
-                        }}
+                        }} className="h-11 flex-1 sm:flex-none"
                       >
                         Confirmar e Salvar
                       </Button>

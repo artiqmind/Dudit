@@ -182,10 +182,10 @@ export function AddressFormModal({
             maxWidth="xl"
             footer={
                 <>
-                    <Button variant="outline" onClick={onClose} disabled={isSaving}>
+                    <Button variant="outline" onClick={onClose} disabled={isSaving} className="h-11 flex-1 sm:flex-none">
                         Cancelar
                     </Button>
-                    <Button onClick={handleSave} isLoading={isSaving} disabled={loadingCep}>
+                    <Button onClick={handleSave} isLoading={isSaving} disabled={loadingCep} className="h-11 flex-1 sm:flex-none">
                         {isEdit ? "Salvar alterações" : "Adicionar endereço"}
                     </Button>
                 </>

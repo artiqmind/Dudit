@@ -3201,7 +3201,7 @@ export default function CreateReturnPage({
                 title="Restaurar itens ao estoque?"
                 maxWidth="lg"
                 footer={
-                    <div className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => {
@@ -3209,14 +3209,14 @@ export default function CreateReturnPage({
                                 setPendingPostApprovalLogisticsSave(false)
                                 setIsInventoryRestoreModalOpen(false)
                             }}
-                            disabled={isSaving || isSavingLogistics}
+                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={() => completeSave([])}
                             variant="outlinered"
-                            disabled={isSaving || isSavingLogistics}
+                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
                         >
                             Não retornar nenhum
                         </Button>
@@ -3227,7 +3227,7 @@ export default function CreateReturnPage({
                                     .map(([id, quantity]) => ({ id, quantity }))
                                 completeSave(items)
                             }}
-                            disabled={isSaving || isSavingLogistics}
+                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
                         >
                             {isSaving || isSavingLogistics ? "Salvando..." : "Confirmar e salvar"}
                         </Button>
@@ -3302,21 +3302,21 @@ export default function CreateReturnPage({
                 }}
                 maxWidth="md"
                 footer={
-                    <div className="flex flex-col sm:flex-row gap-3 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => {
                                 setIsMpWarningModalOpen(false)
                                 setPendingSaveData(null)
                             }}
-                            className="flex-1 h-[46px]"
-                            disabled={isSaving}
+                           
+                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleConfirmMpWarning}
-                            className={`flex-1 h-[46px] text-white border-none transition-colors ${mpWarningChecked
+                            className={`flex-1 sm:flex-none h-11 text-white border-none transition-colors ${mpWarningChecked
                                 ? "bg-emerald-600 hover:bg-emerald-700"
                                 : "bg-emerald-600/50 cursor-not-allowed opacity-50"
                                 }`}

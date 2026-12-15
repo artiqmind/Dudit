@@ -91,11 +91,11 @@ export default function NotesSheet({
     )
 
     const actions = (
-        <div className="flex items-center gap-3">
-            <Button variant="outline" className="flex-1" onClick={onClose}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button variant="outline" onClick={onClose}>
                 Cancelar
             </Button>
-            <Button className="flex-1" onClick={onConfirm}>
+            <Button onClick={onConfirm}>
                 {confirmText}
             </Button>
         </div>

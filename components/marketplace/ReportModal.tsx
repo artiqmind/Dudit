@@ -152,18 +152,18 @@ export function ReportModal({
             maxWidth="md"
             hideHeader={true}
             footer={
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
+                <div className="flex w-full items-center gap-3 sm:justify-end">
                     <Button
                         variant="outline"
                         onClick={onClose}
-                        className="flex-1 h-[46px]"
-                        disabled={isSubmitting}
+                       
+                        disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
                     >
                         Cancelar
                     </Button>
                     <Button
                         onClick={handleSubmit}
-                        className="flex-1 h-[46px] bg-[#d32f2f] hover:bg-[#b71c1c] border-none"
+                        className="bg-[#d32f2f] hover:bg-[#b71c1c] border-none h-11 flex-1 sm:flex-none"
                         disabled={isSubmitting}
                     >
                         {isSubmitting ? "Enviando..." : "Enviar Denúncia"}

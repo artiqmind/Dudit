@@ -157,17 +157,17 @@ export function EnforcementAppealModal({
             maxWidth="xl"
             description={`Protocolo oficial: #${caseId}`}
             footer={
-                <div className="flex items-center justify-end gap-3 pt-2">
+                <div className="flex w-full items-center gap-3 sm:justify-end">
                     {/* State 1: Submitted Success - only "Concluir" */}
                     {isSubmittedSuccess && (
-                        <Button onClick={onClose} className="w-full sm:w-auto" disabled={isPending}>
+                        <Button onClick={onClose} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Concluir
                         </Button>
                     )}
 
                     {/* State 2: Existing Appeal (Pending) - only "Fechar" */}
                     {existingAppeal && !isSubmittedSuccess && (
-                        <Button onClick={onClose} className="w-full sm:w-auto h-12" disabled={isPending}>
+                        <Button onClick={onClose} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                             Fechar
                         </Button>
                     )}
@@ -175,12 +175,12 @@ export function EnforcementAppealModal({
                     {/* State 3: Open Form - "Cancelar" and "Enviar Recurso" */}
                     {!isSubmittedSuccess && !existingAppeal && !isCheckingStatus && (
                         <>
-                            <Button variant="outline" onClick={onClose} disabled={isPending}>
+                            <Button variant="outline" onClick={onClose} disabled={isPending} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={handleSubmitAppeal}
-                                disabled={isPending || !truthConfirmed || appealStatement.trim().length < 15}
+                                disabled={isPending || !truthConfirmed || appealStatement.trim().length < 15} className="h-11 flex-1 sm:flex-none"
                             >
                                 {isPending ? "Enviando Recurso..." : "Enviar Recurso para Análise"}
                             </Button>
@@ -189,7 +189,7 @@ export function EnforcementAppealModal({
 
                     {/* Loading state - no buttons or just disabled */}
                     {isCheckingStatus && (
-                        <Button disabled className="w-full sm:w-auto">
+                        <Button disabled className="h-11 flex-1 sm:flex-none">
                             Carregando...
                         </Button>
                     )}

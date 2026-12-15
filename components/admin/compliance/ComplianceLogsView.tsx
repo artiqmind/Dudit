@@ -406,7 +406,7 @@ export default function ComplianceLogsView({ initialData }: ComplianceLogsViewPr
         title="Detalhes de Compliance - Conta Excluída"
         maxWidth="2xl"
         footer={
-          <Button variant="outline" onClick={closeDetail}>
+          <Button variant="outline" onClick={closeDetail} className="h-11 w-full sm:w-auto">
             Fechar
           </Button>
         }

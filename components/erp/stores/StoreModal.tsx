@@ -270,13 +270,13 @@ export function StoreModal({ isOpen, onClose, partnerId, store, onSaved }: Store
         title={isEdit ? "Editar Loja" : "Nova Loja"}
         maxWidth="2xl"
         footer={
-          <div className="flex items-center justify-end gap-3 w-full">
-            <Button variant="outline" onClick={onClose} disabled={isLoading}>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button variant="outline" onClick={onClose} disabled={isLoading} className="h-11 flex-1 sm:flex-none">
               Cancelar
             </Button>
             <Button
               onClick={() => handleSubmit()}
-              disabled={isLoading || !name.trim() || !whatsappPhone.trim()}
+              disabled={isLoading || !name.trim() || !whatsappPhone.trim()} className="h-11 flex-1 sm:flex-none"
             >
               {isLoading ? "Salvando..." : isEdit ? "Salvar Alterações" : "Criar Loja"}
             </Button>

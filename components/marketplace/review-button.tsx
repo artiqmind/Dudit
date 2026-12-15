@@ -138,17 +138,17 @@ export function ReviewButton({
         description={modalDescription}
         maxWidth="md"
         footer={
-          <div className="flex w-full gap-3">
+          <div className="flex w-full items-center gap-3 sm:justify-end">
             <Button
               type="button"
               variant="outline"
-              className="flex-1"
+             
               onClick={() => setOpen(false)}
-              disabled={isLoading}
+              disabled={isLoading} className="h-11 flex-1 sm:flex-none"
             >
               Cancelar
             </Button>
-            <Button type="submit" form="review-order-form" className="flex-[2]" isLoading={isLoading} disabled={reviewableItems.every(isItemReviewed)}>
+            <Button type="submit" form="review-order-form" isLoading={isLoading} disabled={reviewableItems.every(isItemReviewed)} className="h-11 flex-1 sm:flex-none">
               Enviar avaliação
             </Button>
           </div>

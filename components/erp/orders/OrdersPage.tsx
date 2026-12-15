@@ -1974,13 +1974,13 @@ export default function OrdersPage({
                 title="Alterar status de entrega"
                 maxWidth="sm"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setDeliveryStatusModal({ open: false, order: null })}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setDeliveryStatusModal({ open: false, order: null })} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleDeliveryStatusSave}
-                            disabled={deliveryStatusValue === "delivered" && orderRequiresOtp && !canBypassDeliveryOtp && checkingOtpRequirement}
+                            disabled={deliveryStatusValue === "delivered" && orderRequiresOtp && !canBypassDeliveryOtp && checkingOtpRequirement} className="h-11 flex-1 sm:flex-none"
                         >
                             Salvar
                         </Button>
@@ -2061,8 +2061,8 @@ export default function OrdersPage({
                 title="Código de Entrega Obrigatório"
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={closeDeliveryOtpModal}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={closeDeliveryOtpModal} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
@@ -2071,7 +2071,7 @@ export default function OrdersPage({
                                 canBypassDeliveryOtp && bypassDeliveryOtp
                                     ? !bypassReasonInput.trim()
                                     : deliveryOtpInput.trim().length !== 6
-                            }
+                            } className="h-11 flex-1 sm:flex-none"
                         >
                             Confirmar Entrega
                         </Button>
@@ -2098,11 +2098,11 @@ export default function OrdersPage({
                 title={`Sinal - ${formatCurrency(Number((sinalActionModal.order?.checkout_fulfillment as any)?.depositCheckout?.initialChargeAmount || 0))}`}
                 maxWidth="sm"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setSinalActionModal({ open: false, order: null })}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setSinalActionModal({ open: false, order: null })} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={handleSinalActionConfirm}>
+                        <Button onClick={handleSinalActionConfirm} className="h-11 flex-1 sm:flex-none">
                             Confirmar
                         </Button>
                     </div>

@@ -621,9 +621,9 @@ Diferença final: ${formatCurrency(details.totals.difference)}`} color={details.
                     {isOpen && <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border px-4 py-3 flex gap-3"><Button variant="outline" className="flex-1" onClick={() => setMovModal("withdrawal")}>Sangria</Button><Button variant="outline" className="flex-1" onClick={() => setMovModal("deposit")}>Reforço</Button><Button className="flex-1" onClick={openCloseModal} isLoading={isPreparingClose}>Fechar</Button></div>}
 
                     <DefaultModal isOpen={closeOpen} onClose={closeCloseModal} title="Fechar caixa" footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={closeCloseModal}>Cancelar</Button>
-                            <Button id="cash-close-submit" onClick={handleClose} isLoading={isClosing}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={closeCloseModal} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                            <Button id="cash-close-submit" onClick={handleClose} isLoading={isClosing} className="h-11 flex-1 sm:flex-none">
                                 Confirmar fechamento
                             </Button>
                         </div>
@@ -741,9 +741,9 @@ Diferença final: ${formatCurrency(details.totals.difference)}`} color={details.
                     />
 
                     <DefaultModal isOpen={movModal !== null} onClose={closeMovementModal} title={movementModalTitle} footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="outline" onClick={closeMovementModal}>Cancelar</Button>
-                            <Button onClick={handleMovement} isLoading={isSavingMovement}>Salvar</Button>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={closeMovementModal} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                            <Button onClick={handleMovement} isLoading={isSavingMovement} className="h-11 flex-1 sm:flex-none">Salvar</Button>
                         </div>
                     }>
                         <div className="space-y-3">

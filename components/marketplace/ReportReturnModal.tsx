@@ -66,9 +66,9 @@ export function ReportReturnModal({ open, onClose, returnRequestId, orderId, mpP
 
   return (
     <DefaultModal isOpen={open} onClose={onClose} title="Reportar à Dudit" footer={
-        <div className="flex justify-end gap-2 w-full">
-          <Button variant="outline" onClick={onClose} disabled={submitting}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={submitting || !legalAck}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={submitting} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+          <Button onClick={handleSubmit} disabled={submitting || !legalAck} className="h-11 flex-1 sm:flex-none">
             {submitting ? "Enviando..." : "Enviar reporte"}
           </Button>
         </div>

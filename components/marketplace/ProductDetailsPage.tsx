@@ -1818,11 +1818,11 @@ export function ProductDetailsPageClient({
                 title="Complementos"
                 maxWidth="lg"
                 footer={
-                    <div className="flex gap-3">
-                        <Button variant="outline" onClick={closeAddonsModal}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={closeAddonsModal} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={closeAddonsModal}>
+                        <Button onClick={closeAddonsModal} className="h-11 flex-1 sm:flex-none">
                             Confirmar
                         </Button>
                     </div>
@@ -2615,12 +2615,12 @@ export function ProductDetailsPageClient({
                 maxWidth="sm"
                 title="Informe a quantidade"
                 footer={<Button
-                    className="w-full"
+                   
                     disabled={!customQuantity || Number(customQuantity) <= 0 || Number(customQuantity) > MAX_STOCK}
                     onClick={() => {
                         setQuantity(Number(customQuantity))
                         setShowQuantityModal(false)
-                    }}
+                    }} className="h-11 w-full sm:w-auto"
                 >Confirmar</Button>}
             >
                 <div className="flex flex-col items-center p-2">

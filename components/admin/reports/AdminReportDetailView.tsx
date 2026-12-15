@@ -606,9 +606,9 @@ export function AdminReportDetailView({
                 title="Validar Denúncia"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setResolveModalOpen(false)}>Cancelar</Button>
-                        <Button variant="destructive" onClick={handleResolve} disabled={isPending}>Validar (+5 Risco)</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setResolveModalOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                        <Button variant="destructive" onClick={handleResolve} disabled={isPending} className="h-11 flex-1 sm:flex-none">Validar (+5 Risco)</Button>
                     </div>
                 }
             >
@@ -633,9 +633,9 @@ export function AdminReportDetailView({
                 title="Descartar Denúncia"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setDismissModalOpen(false)}>Cancelar</Button>
-                        <Button variant="default" onClick={handleDismiss} disabled={isPending}>Descartar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setDismissModalOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                        <Button variant="default" onClick={handleDismiss} disabled={isPending} className="h-11 flex-1 sm:flex-none">Descartar</Button>
                     </div>
                 }
             >
@@ -659,9 +659,9 @@ export function AdminReportDetailView({
                 title="Marcar Denúncia como Spam"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setSpamModalOpen(false)}>Cancelar</Button>
-                        <Button variant="default" onClick={handleSpam} disabled={isPending}>Marcar como Spam</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setSpamModalOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                        <Button variant="default" onClick={handleSpam} disabled={isPending} className="h-11 flex-1 sm:flex-none">Marcar como Spam</Button>
                     </div>
                 }
             >
@@ -685,9 +685,9 @@ export function AdminReportDetailView({
                 title="Reverter Validação da Denúncia"
                 maxWidth="md"
                 footer={
-                    <div className="flex items-center justify-end gap-2 w-full">
-                        <Button variant="outline" onClick={() => setRevertModalOpen(false)}>Cancelar</Button>
-                        <Button variant="default" onClick={handleRevert} disabled={isPending}>Reverter (-5 Risco)</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setRevertModalOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                        <Button variant="default" onClick={handleRevert} disabled={isPending} className="h-11 flex-1 sm:flex-none">Reverter (-5 Risco)</Button>
                     </div>
                 }
             >

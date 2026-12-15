@@ -113,10 +113,10 @@ export function ImportXmlModal({ isOpen, onClose, partnerId, storeId, onImportSu
         maxWidth="2xl"
         footer={
           <>
-            <Button variant="outline" onClick={handleClose} disabled={isImporting}>
+            <Button variant="outline" onClick={handleClose} disabled={isImporting} className="h-11 flex-1 sm:flex-none">
               Cancelar
             </Button>
-            <Button onClick={handleImport} disabled={!selectedFile || isImporting}>
+            <Button onClick={handleImport} disabled={!selectedFile || isImporting} className="h-11 flex-1 sm:flex-none">
               {isImporting ? "Importando..." : "Importar"}
             </Button>
           </>

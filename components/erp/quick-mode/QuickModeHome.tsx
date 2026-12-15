@@ -614,15 +614,15 @@ function ModeCard({
                     description="Selecione o modo ideal para o seu negócio para ver o que muda antes de confirmar."
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setSelectorOpen(false)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setSelectorOpen(false)} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={() => {
                                     setSelectorOpen(false);
                                     setKnowMoreMode(selectedMode);
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Continuar
                             </Button>

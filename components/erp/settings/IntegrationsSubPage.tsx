@@ -2313,7 +2313,13 @@ export const IntegrationsSubPage = ({
                                 ) : (
                                     <div className="space-y-8">
                                         {(() => {
-                                            const logisticsAddons = addons.filter((a) => a.category === "logistica")
+                                            const logisticsAddons = addons.filter(
+                                                (a) =>
+                                                    a.category === "logistica" &&
+                                                    (planSlug !== "escalar" ||
+                                                        a.subscriptionStatus === "active" ||
+                                                        a.subscriptionStatus === "pending")
+                                            )
                                             const salesAddons = addons.filter((a) => a.category !== "logistica")
 
                                             const renderAddonCard = (item: PartnerAddonStatus) => {

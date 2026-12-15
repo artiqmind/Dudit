@@ -949,17 +949,17 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                 title={metadataModal.type === "category" ? "Nova categoria" : "Nova subcategoria"}
                 maxWidth="sm"
                 footer={
-                    <div className="flex gap-3 justify-end w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => setMetadataModal({ isOpen: false, type: null, name: "", parentId: null, isSaving: false })}
-                            disabled={metadataModal.isSaving}
+                            disabled={metadataModal.isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleSaveMetadata}
-                            disabled={!metadataModal.name.trim() || metadataModal.isSaving}
+                            disabled={!metadataModal.name.trim() || metadataModal.isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             {metadataModal.isSaving ? "Salvando..." : "Salvar"}
                         </Button>

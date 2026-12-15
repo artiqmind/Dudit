@@ -336,20 +336,20 @@ export function SystemResourcesSubPage({ businessInfo, planSlug, onBack }: Syste
                 icon={<AlertTriangleIcon className="w-6 h-6 text-brand-yellow" />}
                 maxWidth="lg"
                 footer={
-                    <div className="flex flex-col-reverse sm:flex-row gap-3 w-full sm:justify-end">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => setImpactOpen(false)}
-                            disabled={saving || pausingAll}
-                            className="sm:w-auto w-full"
+                            disabled={saving || pausingAll} className="h-11 flex-1 sm:flex-none"
+                           
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleConfirmImpact}
                             isLoading={saving}
-                            disabled={impactLoading || pausingAll || saveBlockedBySubscriptions}
-                            className="sm:w-auto w-full"
+                            disabled={impactLoading || pausingAll || saveBlockedBySubscriptions} className="h-11 flex-1 sm:flex-none"
+                           
                         >
                             Desativar e salvar
                         </Button>

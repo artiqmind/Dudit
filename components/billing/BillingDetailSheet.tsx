@@ -99,12 +99,12 @@ export function BillingDetailSheet({ isOpen, onClose, purchase, onInvoice, onCan
                 title="Detalhes da Compra"
                 maxWidth="2xl"
                 footer={
-                    <div className="flex justify-end w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         {purchase.status === "completed" && Number(purchase.total_amount || purchase.amount || 0) > 0 && (
                             <Button
                                 variant="outline"
                                 leftIcon={<ReloadIcon className="w-4 h-4 text-brand-orange" />}
-                                onClick={() => setRefundModalOpen(true)}
+                                onClick={() => setRefundModalOpen(true)} className="h-11 flex-1 sm:flex-none"
                             >
                                 Solicitar Reembolso
                             </Button>
@@ -113,7 +113,7 @@ export function BillingDetailSheet({ isOpen, onClose, purchase, onInvoice, onCan
                             <Button
                                 variant="destructive"
                                 leftIcon={<XIcon />}
-                                onClick={() => onCancel(purchase)}
+                                onClick={() => onCancel(purchase)} className="h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar compra
                             </Button>

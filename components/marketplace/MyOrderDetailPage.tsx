@@ -3150,9 +3150,9 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                         title="Cancelar pedido"
                         maxWidth="lg"
                         footer={
-                            <div className="flex justify-end gap-3 w-full">
-                                <Button variant="outline" onClick={() => setIsCancelModalOpen(false)} disabled={isCanceling}>Voltar</Button>
-                                <Button variant="outlinered" onClick={handleCancelOrder} disabled={isCanceling}>
+                            <div className="flex w-full items-center gap-3 sm:justify-end">
+                                <Button variant="outline" onClick={() => setIsCancelModalOpen(false)} disabled={isCanceling} className="h-11 flex-1 sm:flex-none">Voltar</Button>
+                                <Button variant="outlinered" onClick={handleCancelOrder} disabled={isCanceling} className="h-11 flex-1 sm:flex-none">
                                     {isCanceling ? "Cancelando..." : "Solicitar cancelamento"}
                                 </Button>
                             </div>
@@ -3191,19 +3191,19 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     title="Solicitar troca ou devolução"
                     maxWidth="2xl"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setIsReturnModalOpen(false)} disabled={isSubmittingReturn}>Cancelar</Button>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setIsReturnModalOpen(false)} disabled={isSubmittingReturn} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                             {!sellerReturnCapabilities.hasReturnsModule ? (
                                 <Button
                                     onClick={submitReturnRequest}
                                     leftIcon={
                                         <WhatsappIcon size={16} />
-                                    }
+                                    } className="h-11 flex-1 sm:flex-none"
                                 >
                                     Continuar no WhatsApp
                                 </Button>
                             ) : (
-                                <Button onClick={submitReturnRequest} disabled={isSubmittingReturn}>
+                                <Button onClick={submitReturnRequest} disabled={isSubmittingReturn} className="h-11 flex-1 sm:flex-none">
                                     {isSubmittingReturn ? "Enviando..." : "Enviar solicitação"}
                                 </Button>
                             )}
@@ -3660,13 +3660,13 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     footer={
                         deliveryOtp?.requiresOtp && order.delivery_status !== "delivered" ? (
                             <div className="flex justify-end w-full">
-                                <Button variant="default" onClick={() => setIsConfirmReceiptModalOpen(false)}>
+                                <Button variant="default" onClick={() => setIsConfirmReceiptModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                     Entendi
                                 </Button>
                             </div>
                         ) : (
                             <div className="flex justify-end gap-3 w-full">
-                                <Button variant="outline" onClick={() => setIsConfirmReceiptModalOpen(false)} disabled={isConfirming}>
+                                <Button variant="outline" onClick={() => setIsConfirmReceiptModalOpen(false)} disabled={isConfirming} className="h-11 flex-1 sm:flex-none">
                                     Voltar
                                 </Button>
                                 <Button
@@ -3675,7 +3675,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                         await handleConfirmFulfillment();
                                         setIsConfirmReceiptModalOpen(false);
                                     }}
-                                    disabled={isConfirming}
+                                    disabled={isConfirming} className="h-11 flex-1 sm:flex-none"
                                 >
                                     {isConfirming ? <Spinner size={16} className="text-white mr-2" /> : "Confirmar Recebimento"}
                                 </Button>

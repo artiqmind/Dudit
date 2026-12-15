@@ -2737,8 +2737,8 @@ export default function CreateOrder({
                     }}
                     title="Nova conta"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setIsAccountModalOpen(false)} disabled={isSavingAccount} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
@@ -2773,7 +2773,7 @@ export default function CreateOrder({
                                     } finally {
                                         setIsSavingAccount(false)
                                     }
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Salvar
                             </Button>
@@ -2834,12 +2834,12 @@ export default function CreateOrder({
                     onClose={() => setIsDiscountModalOpen(false)}
                     title="Aplicar Desconto"
                     footer={
-                        <div className="flex w-full items-center gap-3">
-                            <Button variant="outline" className="flex-1" onClick={() => setIsDiscountModalOpen(false)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setIsDiscountModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
-                                className="flex-1"
+                               
                                 isLoading={isApplyingCoupon}
                                 onClick={async () => {
                                     if (globalDiscountType === "coupon") {
@@ -2863,7 +2863,7 @@ export default function CreateOrder({
                                     setCouponPricingData(null)
                                     setCouponCode("")
                                     setIsDiscountModalOpen(false)
-                                }}
+                                }} className="h-11 flex-1 sm:flex-none"
                             >
                                 Aplicar
                             </Button>

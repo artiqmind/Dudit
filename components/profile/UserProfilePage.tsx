@@ -658,8 +658,8 @@ export function UserProfilePage({
                                     setDeleteStep("reason")
                                     setDeleteError(null)
                                 }}
-                                disabled={isConfirmingCode}
-                                className="flex-1 h-12"
+                                disabled={isConfirmingCode} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 Voltar
                             </Button>
@@ -667,7 +667,7 @@ export function UserProfilePage({
                                 variant="destructive"
                                 onClick={handleConfirmDeletion}
                                 disabled={isConfirmingCode || deleteCode.length !== 6 || confirmText !== "EXCLUIR"}
-                                className="flex-1 h-12 bg-red-600 hover:bg-red-700 font-bold"
+                                className="bg-red-600 hover:bg-red-700 font-bold h-11 flex-1 sm:flex-none"
                             >
                                 {isConfirmingCode ? "Excluindo conta..." : "Excluir conta definitivamente"}
                             </Button>
@@ -677,8 +677,8 @@ export function UserProfilePage({
                             <Button
                                 variant="outline"
                                 onClick={() => setDeleteStep("none")}
-                                disabled={isRequestingCode || cancellingAllSubscriptions}
-                                className="flex-1 h-12"
+                                disabled={isRequestingCode || cancellingAllSubscriptions} className="h-11 flex-1 sm:flex-none"
+                               
                             >
                                 Continuar com minha conta
                             </Button>
@@ -686,7 +686,7 @@ export function UserProfilePage({
                                 variant="destructive"
                                 onClick={handleRequestDeletionCode}
                                 disabled={isRequestingCode || loadingDryRun || cancellingAllSubscriptions || activeRecurringSubscriptions > 0}
-                                className="flex-1 h-12 bg-red-600 hover:bg-red-700 font-bold"
+                                className="bg-red-600 hover:bg-red-700 font-bold h-11 flex-1 sm:flex-none"
                             >
                                 {isRequestingCode ? "Enviando código..." : "Enviar código de confirmação"}
                             </Button>
@@ -912,10 +912,10 @@ export function UserProfilePage({
                 maxWidth="md"
                 footer={
                     <>
-                        <Button variant="outline" onClick={() => setActiveSubModalOpen(false)}>
+                        <Button variant="outline" onClick={() => setActiveSubModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                             Fechar
                         </Button>
-                        <Button onClick={() => window.location.href = "/erp/configuracoes?tab=assinatura"}>
+                        <Button onClick={() => window.location.href = "/erp/configuracoes?tab=assinatura"} className="h-11 flex-1 sm:flex-none">
                             Ir para Assinaturas
                         </Button>
                     </>

@@ -888,21 +888,21 @@ export default function PublicOSPortal({ token, data: initialData, ip, userAgent
                     title="Aprovar Ordem de Serviço"
                     maxWidth="md"
                     footer={
-                        <div className="flex gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setShowApproveModal(false)
                                     setApproveModalError(null)
                                 }}
-                                className="flex-1 py-2.5 h-auto"
+                                className="py-2.5 h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={handleApproveOS}
                                 disabled={(!isDirectSigner && approvalCode.length < 4) || isProcessingApproval}
-                                className="flex-1 bg-brand-green hover:bg-brand-green/90 text-white font-bold py-2.5 h-auto border-none"
+                                className="bg-brand-green hover:bg-brand-green/90 text-white font-bold py-2.5 border-none h-11 flex-1 sm:flex-none"
                             >
                                 {isProcessingApproval ? "Aprovando..." : "Confirmar Aprovação"}
                             </Button>
@@ -946,21 +946,21 @@ export default function PublicOSPortal({ token, data: initialData, ip, userAgent
                     title="Assinar Ordem de Serviço"
                     maxWidth="md"
                     footer={
-                        <div className="flex gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setShowSignModal(false)
                                     setSignModalError(null)
                                 }}
-                                className="flex-1 py-2.5 h-auto"
+                                className="py-2.5 h-11 flex-1 sm:flex-none"
                             >
                                 Cancelar
                             </Button>
                             <Button
                                 onClick={handleSignOS}
                                 disabled={(!canSignWithoutCode && signatureCode.length < 4) || !hasCanvasContent || isProcessingSignature}
-                                className="flex-1 bg-brand-green hover:bg-brand-green/90 text-white font-bold py-2.5 h-auto border-none"
+                                className="bg-brand-green hover:bg-brand-green/90 text-white font-bold py-2.5 border-none h-11 flex-1 sm:flex-none"
                             >
                                 {isProcessingSignature ? "Assinando..." : "Confirmar Assinatura"}
                             </Button>
@@ -1031,21 +1031,21 @@ export default function PublicOSPortal({ token, data: initialData, ip, userAgent
                     title="Recusar Ordem de Serviço"
                     maxWidth="md"
                     footer={
-                        <div className="flex gap-3 w-full">
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setShowRejectModal(false)
                                     setRejectError(null)
                                 }}
-                                className="flex-1 py-2.5 h-auto"
+                                className="py-2.5 h-11 flex-1 sm:flex-none"
                             >
                                 Voltar
                             </Button>
                             <Button
                                 onClick={handleRejectOS}
                                 disabled={isProcessingReject}
-                                className="flex-1 bg-brand-red hover:bg-brand-red/90 text-white font-bold py-2.5 h-auto border-none"
+                                className="bg-brand-red hover:bg-brand-red/90 text-white font-bold py-2.5 border-none h-11 flex-1 sm:flex-none"
                             >
                                 {isProcessingReject ? "Recusando..." : "Confirmar Recusa"}
                             </Button>

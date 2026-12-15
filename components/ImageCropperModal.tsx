@@ -484,14 +484,14 @@ const ImageCropperModal = memo(({
       maxWidth={isWideCrop ? "3xl" : "2xl"}
       icon={<UploadIcon className="w-5 h-5" />}
       footer={
-        <div className="flex gap-2 justify-end">
-          <Button variant="outline" onClick={reset}>
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" onClick={reset} className="h-11 flex-1 sm:flex-none">
             Resetar
           </Button>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
-          <Button onClick={exportImage}>
+          <Button onClick={exportImage} className="h-11 flex-1 sm:flex-none">
             Aplicar
           </Button>
         </div>

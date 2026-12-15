@@ -173,7 +173,7 @@ export function RequestQuoteModal({
             maxWidth="lg"
             footer={
                 isSuccess ? (
-                    <Button onClick={handleClose} className="w-full">
+                    <Button onClick={handleClose} className="h-11 flex-1 sm:flex-none">
                         Entendi, fechar
                     </Button>
                 ) : (
@@ -181,7 +181,7 @@ export function RequestQuoteModal({
                         <Button
                             variant="outline"
                             onClick={handleClose}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
@@ -189,7 +189,7 @@ export function RequestQuoteModal({
                             type="submit"
                             form="request-quote-form"
                             disabled={isSubmitting || !description.trim() || !phone.trim()}
-                            className="min-w-[170px]"
+                            className="min-w-[170px] h-11 flex-1 sm:flex-none"
                         >
                             {isSubmitting ? (
                                 <span className="flex items-center gap-2">

@@ -561,11 +561,11 @@ export function XmlImportPageContent({ partnerId, initialImports, planGate }: Xm
 
             {revertTarget && (
                 <DefaultModal isOpen={!!revertTarget} onClose={() => { setRevertTarget(null); setRevertReason("") }} title="Desfazer Importação" footer={
-                    <div className="flex items-center justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => { setRevertTarget(null); setRevertReason("") }}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => { setRevertTarget(null); setRevertReason("") }} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={handleRevert} disabled={isReverting} className="bg-red-600 hover:bg-red-700 text-white">
+                        <Button onClick={handleRevert} disabled={isReverting} className="bg-red-600 hover:bg-red-700 text-white h-11 flex-1 sm:flex-none">
                             {isReverting ? <span className="flex items-center gap-2"><Spinner size={18} /> Revertendo...</span> : "Confirmar Reversão"}
                         </Button>
                     </div>
@@ -1828,9 +1828,9 @@ function ImportPreviewView({ importId, partnerId, storeId, onBack, onComplete, r
                     title={actionModal.kind === "stock" ? "Ajuste de estoque" : actionModal.kind === "cost" ? "Atualização de custo" : "Decisão do produto"}
                     maxWidth="lg"
                     footer={
-                        <div className="flex items-center justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => setActionModal(null)}>Cancelar</Button>
-                            <Button onClick={() => setActionModal(null)}>Concluir</Button>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setActionModal(null)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
+                            <Button onClick={() => setActionModal(null)} className="h-11 flex-1 sm:flex-none">Concluir</Button>
                         </div>
                     }
                 >
@@ -1874,11 +1874,11 @@ function ImportPreviewView({ importId, partnerId, storeId, onBack, onComplete, r
             {/* Reversal confirmation modal */}
             {showRevertModal && (
                 <DefaultModal isOpen={showRevertModal} onClose={() => { setShowRevertModal(false); setRevertReason("") }} title="Desfazer Importação" footer={
-                    <div className="flex items-center justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => { setShowRevertModal(false); setRevertReason("") }}>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => { setShowRevertModal(false); setRevertReason("") }} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={handleRevert} disabled={isReverting} className="bg-red-600 hover:bg-red-700 text-white">
+                        <Button onClick={handleRevert} disabled={isReverting} className="bg-red-600 hover:bg-red-700 text-white h-11 flex-1 sm:flex-none">
                             {isReverting ? <span className="flex items-center gap-2"><Spinner size={18} /> Revertendo...</span> : "Confirmar Reversão"}
                         </Button>
                     </div>

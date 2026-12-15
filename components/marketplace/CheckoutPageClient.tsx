@@ -4796,10 +4796,10 @@ export function CheckoutPageClient() {
                 maxWidth="sm"
                 footer={
                     <>
-                        <Button variant="outline" onClick={() => setShowNotesModal(false)}>
+                        <Button variant="outline" onClick={() => setShowNotesModal(false)} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
-                        <Button onClick={() => setShowNotesModal(false)}>
+                        <Button onClick={() => setShowNotesModal(false)} className="h-11 flex-1 sm:flex-none">
                             Confirmar
                         </Button>
                     </>
@@ -4826,12 +4826,12 @@ export function CheckoutPageClient() {
                 title="Revise o seu pedido"
                 maxWidth="md"
                 footer={
-                    <div className="flex w-full gap-3">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant="outline"
                             onClick={() => setShowReviewModal(false)}
-                            disabled={isLoading}
-                            className="flex-1 h-12"
+                            disabled={isLoading} className="h-11 flex-1 sm:flex-none"
+                           
                         >
                             Alterar pedido
                         </Button>
@@ -4840,8 +4840,8 @@ export function CheckoutPageClient() {
                                 handleSubmit(e as any)
                                 setShowReviewModal(false)
                             }}
-                            disabled={disableCheckoutSubmit}
-                            className="flex-1 h-12"
+                            disabled={disableCheckoutSubmit} className="h-11 flex-1 sm:flex-none"
+                           
                         >
                             {isLoading
                                 ? "Processando..."
@@ -4940,12 +4940,12 @@ export function CheckoutPageClient() {
                 maxWidth="lg"
                 footer={
                     <>
-                        <Button variant="outline" onClick={() => setShowCouponModal(false)}>
+                        <Button variant="outline" onClick={() => setShowCouponModal(false)} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleApplySelectedCoupon}
-                            disabled={!selectedCouponId || !displayableCoupons.some(c => c.id === selectedCouponId)}
+                            disabled={!selectedCouponId || !displayableCoupons.some(c => c.id === selectedCouponId)} className="h-11 flex-1 sm:flex-none"
                         >
                             Aplicar
                         </Button>
@@ -5477,7 +5477,7 @@ export function CheckoutPageClient() {
                 maxWidth="sm"
                 footer={
                     <>
-                        <Button type="button" variant="outline" onClick={() => setShowChangeModal(false)}>
+                        <Button type="button" variant="outline" onClick={() => setShowChangeModal(false)} className="h-11 flex-1 sm:flex-none">
                             Cancelar
                         </Button>
                         <Button
@@ -5491,7 +5491,7 @@ export function CheckoutPageClient() {
                                 }
                                 setShowChangeModal(false)
                             }}
-                            disabled={tempWantsChange === null || (tempWantsChange === true && (!tempPayWithAmount || Number(tempPayWithAmount) < remainingBalanceToCharge || isNaN(Number(tempPayWithAmount))))}
+                            disabled={tempWantsChange === null || (tempWantsChange === true && (!tempPayWithAmount || Number(tempPayWithAmount) < remainingBalanceToCharge || isNaN(Number(tempPayWithAmount))))} className="h-11 flex-1 sm:flex-none"
                         >
                             Confirmar
                         </Button>

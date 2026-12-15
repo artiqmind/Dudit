@@ -251,15 +251,15 @@ export function OrderBumpProductModal({
       title="Escolha as opções"
       maxWidth="sm"
       footer={
-        <div className="flex w-full gap-3">
-          <Button variant="outline" onClick={onClose} disabled={loading} className="flex-1">
+        <div className="flex w-full items-center gap-3 sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={loading} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
           <Button
             onClick={handleConfirm}
             disabled={isOutOfStock || loading}
-            isLoading={loading}
-            className="flex-1"
+            isLoading={loading} className="h-11 flex-1 sm:flex-none"
+           
           >
             Adicionar ao pedido
           </Button>

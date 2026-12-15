@@ -589,8 +589,8 @@ export function CheckoutFulfillmentPanel({
                   return Boolean(att?.checking || att?.error)
                 })
               }
-              isLoading={saving}
-              className="flex-1"
+              isLoading={saving} className="h-11 w-full sm:w-auto"
+             
             >
               Salvar
             </Button>

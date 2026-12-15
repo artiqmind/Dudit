@@ -977,8 +977,8 @@ export default function ServiceOrdersPage({
         title="Alterar Status"
         maxWidth="sm"
         footer={
-          <div className="flex gap-3 justify-end w-full">
-            <Button variant="outline" onClick={() => setStatusModal(null)}>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button variant="outline" onClick={() => setStatusModal(null)} className="h-11 flex-1 sm:flex-none">
               Cancelar
             </Button>
             <Button
@@ -987,7 +987,7 @@ export default function ServiceOrdersPage({
                   handleStatusTransition(statusModal.orderId, statusModal.currentStatus, statusModal.nextStatus)
                 }
               }}
-              disabled={!statusModal?.nextStatus || statusModal?.nextStatus === statusModal?.currentStatus}
+              disabled={!statusModal?.nextStatus || statusModal?.nextStatus === statusModal?.currentStatus} className="h-11 flex-1 sm:flex-none"
             >
               Confirmar
             </Button>

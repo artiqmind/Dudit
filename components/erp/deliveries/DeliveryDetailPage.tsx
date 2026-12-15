@@ -877,8 +877,8 @@ export default function DeliveryDetailPage({
                 title="Alterar Status da Entrega"
                 maxWidth="md"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="outline" onClick={() => setIsStatusModalOpen(false)}>Cancelar</Button>
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
+                        <Button variant="outline" onClick={() => setIsStatusModalOpen(false)} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                         <Button
                             onClick={() => void handleStatusChange()}
                             disabled={
@@ -889,7 +889,7 @@ export default function DeliveryDetailPage({
                                         ? !bypassReason.trim()
                                         : (deliveryOtpCheck.otpOrderCount > 1 || deliveryOtp.trim().length !== 6)
                                 ))
-                            }
+                            } className="h-11 flex-1 sm:flex-none"
                         >
                             Salvar
                         </Button>
@@ -992,8 +992,8 @@ export default function DeliveryDetailPage({
                     title="Alterar Status da Entrega"
                     maxWidth="md"
                     footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="outline" onClick={() => { setOrderStatusModal(null); setOrderNewStatus("") }}>Cancelar</Button>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => { setOrderStatusModal(null); setOrderNewStatus("") }} className="h-11 flex-1 sm:flex-none">Cancelar</Button>
                             <Button
                                 onClick={() => void handleOrderStatusChange()}
                                 disabled={
@@ -1005,7 +1005,7 @@ export default function DeliveryDetailPage({
                                             ? !bypassReason.trim()
                                             : deliveryOtp.trim().length !== 6
                                     ))
-                                }
+                                } className="h-11 flex-1 sm:flex-none"
                             >
                                 Salvar
                             </Button>
@@ -1120,10 +1120,10 @@ export default function DeliveryDetailPage({
                     : 0
 
                 const sheetFooter = selectedOrder ? (
-                    <div className="flex gap-3 w-full">
+                    <div className="flex w-full items-center gap-3 sm:justify-end">
                         <Button
                             variant={isDelivery && !isPaid ? "default" : "outline"}
-                            className="flex-1 h-12"
+                           
                             onClick={() => {
                                 setActiveLink(selectedLink)
                                 setIsOrderPaymentModalOpen(true)
@@ -1133,7 +1133,7 @@ export default function DeliveryDetailPage({
                         </Button>
                         <Button
                             variant="outline"
-                            className="flex-1 h-12"
+                           
                             onClick={() => {
                                 setOrderStatusModal({
                                     isOpen: true,

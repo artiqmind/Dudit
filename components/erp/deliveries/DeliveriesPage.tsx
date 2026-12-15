@@ -1419,8 +1419,8 @@ export default function DeliveriesPage({
                     title="Alterar Status de Entrega"
                     maxWidth="sm"
                     footer={
-                        <div className="flex gap-3 justify-end w-full">
-                            <Button variant="outline" onClick={() => setStatusModal(null)}>
+                        <div className="flex w-full items-center gap-3 sm:justify-end">
+                            <Button variant="outline" onClick={() => setStatusModal(null)} className="h-11 flex-1 sm:flex-none">
                                 Cancelar
                             </Button>
                             <Button
@@ -1429,7 +1429,7 @@ export default function DeliveriesPage({
                                         handleStatusTransition(statusModal.deliveryId, statusModal.currentStatus, statusModal.nextStatus)
                                     }
                                 }}
-                                disabled={!statusModal?.nextStatus}
+                                disabled={!statusModal?.nextStatus} className="h-11 flex-1 sm:flex-none"
                             >
                                 Confirmar
                             </Button>
@@ -1515,7 +1515,7 @@ export default function DeliveriesPage({
                             setBypassReasonInput("")
                         }}
                         footer={
-                            <div className="flex justify-end gap-3 w-full">
+                            <div className="flex w-full items-center gap-3 sm:justify-end">
                                 <Button
                                     variant="outline"
                                     onClick={() => {
@@ -1523,7 +1523,7 @@ export default function DeliveriesPage({
                                         setDeliveryOtpInput("")
                                         setBypassDeliveryOtp(false)
                                         setBypassReasonInput("")
-                                    }}
+                                    }} className="h-11 flex-1 sm:flex-none"
                                 >
                                     Cancelar
                                 </Button>
@@ -1545,7 +1545,7 @@ export default function DeliveriesPage({
                                         (isOwnerOrAdmin && bypassDeliveryOtp)
                                             ? !bypassReasonInput.trim()
                                             : ((simpleConfirmModal.otpOrderCount ?? 1) > 1 || deliveryOtpInput.trim().length !== 6)
-                                    }
+                                    } className="h-11 flex-1 sm:flex-none"
                                 >
                                     Confirmar Entrega
                                 </Button>
