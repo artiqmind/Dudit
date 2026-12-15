@@ -1622,42 +1622,36 @@ export function ServiceDetailsPageClient({
                             const whatsappMsg = encodeURIComponent(`Olá! Vi o serviço "${service.name}" na Dudit e gostaria de saber o preço.`)
                             const whatsappUrl = `https://wa.me/${formattedPhone}?text=${whatsappMsg}`
                             return (
-                                <a
-                                    href={whatsappUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full h-[46px] flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold rounded-lg transition-colors text-sm"
+                                <Button
+                                    onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")}
+                                    className="w-full h-[46px]"
+                                    leftIcon={<WhatsappIcon />}
                                 >
-                                    <WhatsappIcon size={20} className="fill-white" />
                                     Consultar preço
-                                </a>
+                                </Button>
                             )
                         })()}
                     </div>
                 ) : isStartingAt ? (
-                    <div className="hidden lg:block space-y-2.5 mb-4">
+                    <div className="hidden lg:block space-y-2 mb-4">
                         <Button
                             onClick={handleRequestQuoteClick}
                             className="w-full h-[46px]"
+                            leftIcon={<FileTextIcon />}
                         >
-                            <span className="flex items-center gap-2">
-                                <FileTextIcon size={18} />
-                                Solicitar orçamento
-                            </span>
+                            Solicitar orçamento
                         </Button>
                     </div>
                 ) : !bookingOpen ? (
                     <div className="hidden lg:block mb-4">
                         {appointmentsWhatsAppUrl ? (
-                            <a
-                                href={appointmentsWhatsAppUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="w-full h-[46px] flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold rounded-lg transition-colors text-sm"
+                            <Button
+                                onClick={() => window.open(appointmentsWhatsAppUrl, "_blank", "noopener,noreferrer")}
+                                className="w-full h-[46px]"
+                                leftIcon={<WhatsappIcon />}
                             >
-                                <WhatsappIcon size={20} className="fill-white" />
                                 Agendar pelo WhatsApp
-                            </a>
+                            </Button>
                         ) : (
                             <InfoCard
                                 title="Agendamento pelo WhatsApp"
@@ -1668,19 +1662,17 @@ export function ServiceDetailsPageClient({
                     </div>
                 ) : isGuestWhatsAppBooking && appointmentsWhatsAppUrl ? (
                     <div className="hidden lg:block space-y-2 mb-4">
-                        <a
-                            href={appointmentsWhatsAppUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full h-[46px] flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold rounded-lg transition-colors text-sm"
+                        <Button
+                            onClick={() => window.open(appointmentsWhatsAppUrl, "_blank", "noopener,noreferrer")}
+                            className="w-full h-[46px]"
+                            leftIcon={<WhatsappIcon />}
                         >
-                            <WhatsappIcon size={20} className="fill-white" />
                             Agendar pelo WhatsApp
-                        </a>
+                        </Button>
                         <Button
                             variant="outline"
                             onClick={handleBookNowCheckout}
-                            className="w-full h-[46px]"
+                            className="w-full border-brand-green text-brand-green hover:bg-green-50 h-[46px]"
                         >
                             Entrar para agendar na Dudit
                         </Button>
@@ -1718,136 +1710,139 @@ export function ServiceDetailsPageClient({
                         </Button>
                     </div>
                 )
-            )}
+            )
+            }
 
             {/* Atendimento / Local de realização do serviço (mesmo padrão da página de produto) */}
-            {!isProductOwner && (() => {
-                const supportsCustomerLocation = Boolean(service.fulfillment_modes?.includes("customer_location"))
-                const supportsOnSite = Boolean(service.fulfillment_modes?.includes("on_site"))
-                const hasAnyMode = supportsCustomerLocation || supportsOnSite
-                const estimatedTravelDuration = estimateAverageDeliveryTime(travelDistanceKm)
-                const sellerLocationLabel = [(partner as any).neighborhood, partner.city, partner.state]
-                    .filter(Boolean)
-                    .join(", ")
+            {
+                !isProductOwner && (() => {
+                    const supportsCustomerLocation = Boolean(service.fulfillment_modes?.includes("customer_location"))
+                    const supportsOnSite = Boolean(service.fulfillment_modes?.includes("on_site"))
+                    const hasAnyMode = supportsCustomerLocation || supportsOnSite
+                    const estimatedTravelDuration = estimateAverageDeliveryTime(travelDistanceKm)
+                    const sellerLocationLabel = [(partner as any).neighborhood, partner.city, partner.state]
+                        .filter(Boolean)
+                        .join(", ")
 
-                return (
-                    <FormSection className="mt-6 mb-6">
-                        <div className="flex flex-col">
-                            {/* Seletor de endereço / CEP apenas quando o serviço atende no endereço do cliente */}
-                            {supportsCustomerLocation && (
-                                <>
-                                    {loadingAddresses ? (
-                                        <div className="py-4 text-center text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">
-                                            Carregando endereços...
-                                        </div>
-                                    ) : userId && userAddresses.length > 0 && selectedAddress ? (
-                                        <div className="flex items-center justify-between w-full py-4">
-                                            <div className="flex items-stretch gap-3">
-                                                <img
-                                                    src="/images/Map.png"
-                                                    alt="Endereço de atendimento"
-                                                    className="w-10 h-10 object-cover rounded-full shrink-0"
-                                                />
-                                                <div className="flex flex-col justify-center">
-                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">Endereço de Atendimento</p>
-                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body max-w-[200px] sm:max-w-xs truncate">
-                                                        {selectedAddress.street}, {selectedAddress.number}
-                                                    </p>
-                                                </div>
+                    return (
+                        <FormSection className="mt-6 mb-6">
+                            <div className="flex flex-col">
+                                {/* Seletor de endereço / CEP apenas quando o serviço atende no endereço do cliente */}
+                                {supportsCustomerLocation && (
+                                    <>
+                                        {loadingAddresses ? (
+                                            <div className="py-4 text-center text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">
+                                                Carregando endereços...
                                             </div>
-                                            <Button variant="link" size="sm" className="text-brand-green font-bold hover:underline p-0" onClick={() => setShowAddressModal(true)}>
-                                                Trocar
-                                            </Button>
-                                        </div>
-                                    ) : (
-                                        <div className="py-4">
-                                            <CepInput
-                                                value={cep}
-                                                onChange={setCep}
-                                                label="Calcular deslocamento"
-                                            />
-                                        </div>
-                                    )}
-                                    {!loadingAddresses && <Separator className="opacity-60" />}
-                                </>
-                            )}
-
-                            {!hasAnyMode && (
-                                <div className="flex justify-between items-start py-4">
-                                    <div>
-                                        <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No estabelecimento / local do vendedor</p>
-                                        {sellerLocationLabel && (
-                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">{sellerLocationLabel}</p>
+                                        ) : userId && userAddresses.length > 0 && selectedAddress ? (
+                                            <div className="flex items-center justify-between w-full py-4">
+                                                <div className="flex items-stretch gap-3">
+                                                    <img
+                                                        src="/images/Map.png"
+                                                        alt="Endereço de atendimento"
+                                                        className="w-10 h-10 object-cover rounded-full shrink-0"
+                                                    />
+                                                    <div className="flex flex-col justify-center">
+                                                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">Endereço de Atendimento</p>
+                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body max-w-[200px] sm:max-w-xs truncate">
+                                                            {selectedAddress.street}, {selectedAddress.number}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <Button variant="link" size="sm" className="text-brand-green font-bold hover:underline p-0" onClick={() => setShowAddressModal(true)}>
+                                                    Trocar
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <div className="py-4">
+                                                <CepInput
+                                                    value={cep}
+                                                    onChange={setCep}
+                                                    label="Calcular deslocamento"
+                                                />
+                                            </div>
                                         )}
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-sm font-bold text-brand-green">Grátis</p>
-                                    </div>
-                                </div>
-                            )}
+                                        {!loadingAddresses && <Separator className="opacity-60" />}
+                                    </>
+                                )}
 
-                            {/* No endereço do cliente (deslocamento) */}
-                            {supportsCustomerLocation && (
-                                <>
+                                {!hasAnyMode && (
                                     <div className="flex justify-between items-start py-4">
                                         <div>
-                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No endereço do cliente</p>
-                                            {deliveryLoading ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">Calculando...</p>
-                                            ) : travelOutOfRadius ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    Fora do raio de atendimento{travelMaxKm ? ` (até ${travelMaxKm} km)` : ""} - consulte o profissional
-                                                </p>
-                                            ) : deliveryError ? (
-                                                <p className="text-xs text-red-500">{deliveryError}</p>
-                                            ) : calculatedAddress ? (
-                                                <p className="text-xs text-brand-green font-medium">
-                                                    {estimatedTravelDuration ? `Tempo estimado: ${estimatedTravelDuration}` : `Para ${calculatedAddress}`}
-                                                </p>
-                                            ) : (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Informe seu CEP para calcular</p>
+                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No estabelecimento / local do vendedor</p>
+                                            {sellerLocationLabel && (
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">{sellerLocationLabel}</p>
+                                            )}
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-sm font-bold text-brand-green">Grátis</p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* No endereço do cliente (deslocamento) */}
+                                {supportsCustomerLocation && (
+                                    <>
+                                        <div className="flex justify-between items-start py-4">
+                                            <div>
+                                                <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No endereço do cliente</p>
+                                                {deliveryLoading ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body animate-pulse">Calculando...</p>
+                                                ) : travelOutOfRadius ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                        Fora do raio de atendimento{travelMaxKm ? ` (até ${travelMaxKm} km)` : ""} - consulte o profissional
+                                                    </p>
+                                                ) : deliveryError ? (
+                                                    <p className="text-xs text-red-500">{deliveryError}</p>
+                                                ) : calculatedAddress ? (
+                                                    <p className="text-xs text-brand-green font-medium">
+                                                        {estimatedTravelDuration ? `Tempo estimado: ${estimatedTravelDuration}` : `Para ${calculatedAddress}`}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">Informe seu CEP para calcular</p>
+                                                )}
+                                            </div>
+                                            <div className="text-right shrink-0 ml-3">
+                                                {deliveryLoading ? (
+                                                    <Spinner />
+                                                ) : travelOutOfRadius ? (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
+                                                ) : deliveryError ? (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
+                                                ) : deliveryFee !== null && deliveryFee === 0 && (travelFeeMode === "free" || travelDistanceKm !== null) ? (
+                                                    <span className="text-sm font-bold text-brand-green">Grátis</span>
+                                                ) : deliveryFee !== null && deliveryFee > 0 ? (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                        {formatCurrency(deliveryFee)}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {supportsOnSite && <Separator className="opacity-60" />}
+                                    </>
+                                )}
+
+                                {/* No estabelecimento / local do vendedor */}
+                                {supportsOnSite && (
+                                    <div className="flex justify-between items-start py-4">
+                                        <div>
+                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No estabelecimento / local do vendedor</p>
+                                            {sellerLocationLabel && (
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">{sellerLocationLabel}</p>
                                             )}
                                         </div>
                                         <div className="text-right shrink-0 ml-3">
-                                            {deliveryLoading ? (
-                                                <Spinner />
-                                            ) : travelOutOfRadius ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
-                                            ) : deliveryError ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
-                                            ) : deliveryFee !== null && deliveryFee === 0 && (travelFeeMode === "free" || travelDistanceKm !== null) ? (
-                                                <span className="text-sm font-bold text-brand-green">Grátis</span>
-                                            ) : deliveryFee !== null && deliveryFee > 0 ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                    {formatCurrency(deliveryFee)}
-                                                </p>
-                                            ) : (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
-                                            )}
+                                            <p className="text-sm font-bold text-brand-green">Grátis</p>
                                         </div>
                                     </div>
-                                    {supportsOnSite && <Separator className="opacity-60" />}
-                                </>
-                            )}
-
-                            {/* No estabelecimento / local do vendedor */}
-                            {supportsOnSite && (
-                                <div className="flex justify-between items-start py-4">
-                                    <div>
-                                        <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">No estabelecimento / local do vendedor</p>
-                                        {sellerLocationLabel && (
-                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">{sellerLocationLabel}</p>
-                                        )}
-                                    </div>
-                                    <div className="text-right shrink-0 ml-3">
-                                        <p className="text-sm font-bold text-brand-green">Grátis</p>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </FormSection>
-                )
-            })()}
+                                )}
+                            </div>
+                        </FormSection>
+                    )
+                })()
+            }
 
             {/* Informações importantes Accordion */}
             <div className="border-t border-brand-border pt-4 mb-6">
@@ -2023,7 +2018,7 @@ export function ServiceDetailsPageClient({
                     </button>
                 )
             }
-        </div>
+        </div >
     )
 
     // ─── Render ───────────────────────────────────────────────────────────────

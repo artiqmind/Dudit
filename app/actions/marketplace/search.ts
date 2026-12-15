@@ -45,6 +45,18 @@ function extractFirstVariantFallback(variants: any[] | null | undefined, basePri
 // Mesma lógica centralizada em lib/marketplace/badges.ts para que o ItemCard
 // renderize badges consistentes no /explorar, na home e nas lojas.
 
+function hasMpHolderVerified(partner: any): boolean {
+    const integrations = partner?.partner_integrations
+    if (!integrations) return false
+    const list = Array.isArray(integrations) ? integrations : [integrations]
+    return list.some(
+        (i: any) =>
+            i?.provider_slug === "mercadopago" &&
+            i?.status === "connected" &&
+            Boolean(i?.metadata?.mp_holder_verified)
+    )
+}
+
 async function decorateExploreItems(
     items: any[],
     options: { includePromotions?: boolean; userId?: string | null; prefetchedPromoMap?: Map<string, any[]> | null } = {}
@@ -1701,8 +1713,8 @@ async function hydrateMarketplaceSearchHits(
     if (lojasIds.length > 0) {
         promises.push(
             supabase.from("stores").select(`
-                id, short_id, name, slug, description, logo_url, banner_url, rating, created_at, is_showcase_active, partner_id, marketplace_reputation, addresses!store_id!left(city, state, neighborhood, latitude, longitude), delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
-                partners!inner(id, created_at, category_id, category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
+                id, short_id, name, slug, description, logo_url, banner_url, rating, created_at, is_showcase_active, is_manually_verified, partner_id, marketplace_reputation, addresses!store_id!left(city, state, neighborhood, latitude, longitude), delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
+                partners!inner(id, created_at, category_id, partner_integrations(provider_slug, status, metadata), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
             `).in("id", lojasIds)
                 .then((res: { data: any[] | null }) => ({ type: "loja", data: res.data }))
         )
@@ -1752,9 +1764,12 @@ async function hydrateMarketplaceSearchHits(
             const storeId = item.id
             const storeName = item.name || "Vendedor"
             const storeImage = item.logo_url
+            const rawPartner = Array.isArray(item.partners) ? item.partners[0] : item.partners
             const rawDelivery = Array.isArray(item.delivery_settings) ? item.delivery_settings[0] : item.delivery_settings
             const storeAddr = Array.isArray(item.addresses) ? item.addresses[0] : item.addresses
             const storeRep = Number(item.marketplace_reputation ?? 0)
+            const isManuallyVerified = Boolean(item.is_manually_verified)
+            const mpHolderVerified = hasMpHolderVerified(rawPartner)
             results.push({
                 id: storeId,
                 short_id: item.short_id,
@@ -1766,8 +1781,10 @@ async function hydrateMarketplaceSearchHits(
                 images: [item.banner_url || storeImage || "/images/Placeholder.png"],
                 rating: item.rating,
                 itemType: "loja",
-                category: item.partners?.category?.parent?.name || item.partners?.category?.name || "Loja Parceira",
+                category: rawPartner?.category?.parent?.name || rawPartner?.category?.name || "Loja Parceira",
                 is_showcase_active: item.is_showcase_active !== false,
+                is_manually_verified: isManuallyVerified,
+                mp_holder_verified: mpHolderVerified,
                 delivery_settings: rawDelivery || null,
                 marketplace_score: storeRep,
                 marketplace_reputation: storeRep,
@@ -1787,6 +1804,8 @@ async function hydrateMarketplaceSearchHits(
                     state: storeAddr?.state || null,
                     neighborhood: storeAddr?.neighborhood || null,
                     reviewsCount: item.reviews?.[0]?.count || 0,
+                    is_manually_verified: isManuallyVerified,
+                    mp_holder_verified: mpHolderVerified,
                     delivery_settings: rawDelivery || null,
                     marketplace_reputation: storeRep,
                     seller_reputation: storeRep,
@@ -2262,10 +2281,12 @@ async function searchMarketplaceByCity(
                 .from("stores")
                 .select(`
                     id, short_id, partner_id, name, slug, description, logo_url, banner_url,
-                    rating, created_at, is_showcase_active, showcase_suspended_at, showcase_suspended_until, marketplace_reputation,
+                    rating, created_at, is_showcase_active, is_manually_verified, showcase_suspended_at, showcase_suspended_until, marketplace_reputation,
                     addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
+                    delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
                     partners!inner(
                         id, is_active, showcase_suspended_at, showcase_suspended_until, category_id,
+                        partner_integrations(provider_slug, status, metadata),
                         addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default),
                         category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name))
                     )
@@ -2397,8 +2418,10 @@ async function searchMarketplaceByCity(
         const storeLat = addr?.latitude ?? null
         const storeLng = addr?.longitude ?? null
         const storeId = item.id
-        const categoryName = item.partners?.category?.parent?.name || item.partners?.category?.name || 'Loja Parceira'
-        const rep = Number(item.marketplace_reputation ?? item.partners?.marketplace_reputation ?? 0)
+        const categoryName = rawPartner?.category?.parent?.name || rawPartner?.category?.name || 'Loja Parceira'
+        const rep = Number(item.marketplace_reputation ?? rawPartner?.marketplace_reputation ?? 0)
+        const isManuallyVerified = Boolean(item.is_manually_verified)
+        const mpHolderVerified = hasMpHolderVerified(rawPartner)
         return {
             id: storeId,
             short_id: item.short_id || null,
@@ -2412,6 +2435,8 @@ async function searchMarketplaceByCity(
             itemType: 'loja',
             category: categoryName,
             is_showcase_active: item.is_showcase_active !== false,
+            is_manually_verified: isManuallyVerified,
+            mp_holder_verified: mpHolderVerified,
             delivery_settings: rawDelivery || null,
             marketplace_score: rep,
             marketplace_reputation: rep,
@@ -2430,6 +2455,8 @@ async function searchMarketplaceByCity(
                 city: storeCity,
                 state: storeState,
                 reviewsCount: 0,
+                is_manually_verified: isManuallyVerified,
+                mp_holder_verified: mpHolderVerified,
                 delivery_settings: rawDelivery || null,
                 marketplace_reputation: rep,
                 seller_reputation: rep,

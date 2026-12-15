@@ -2157,11 +2157,10 @@ export function ProductDetailsPageClient({
                                                                         }
                                                                         title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
                                                                         description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
-                                                                        className={`!bg-transparent !shadow-none !px-0 py-3 rounded-none hover:!bg-transparent ${
-                                                                            index === 0
-                                                                                ? "!border-0"
-                                                                                : "!border-x-0 !border-b-0 !border-t !border-brand-border dark:!border-dark-border"
-                                                                        }`}
+                                                                        className={`!bg-transparent !shadow-none !px-0 py-3 rounded-none hover:!bg-transparent ${index === 0
+                                                                            ? "!border-0"
+                                                                            : "!border-x-0 !border-b-0 !border-t !border-brand-border dark:!border-dark-border"
+                                                                            }`}
                                                                         right={
                                                                             <div className="flex items-center gap-3 shrink-0">
                                                                                 {opt.isFreeShipping || Number(opt.price) === 0 ? (

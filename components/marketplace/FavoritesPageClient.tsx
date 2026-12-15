@@ -329,7 +329,7 @@ function FavoritesSkeleton() {
                     <div className="px-1 space-y-2">
                         <SkeletonLoader height={14} width="80%" className="rounded" />
                         <SkeletonLoader height={18} width="60%" className="rounded" />
-                        <div className="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-dark-border mt-2">
+                        <div className="flex items-center gap-2 pt-2 mt-2">
                             <SkeletonLoader width={32} height={32} circle />
                             <SkeletonLoader height={12} width="50%" className="rounded" />
                         </div>

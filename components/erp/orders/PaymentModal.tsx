@@ -3638,7 +3638,7 @@ const PaymentModal = ({
                                             ) : isLoadingMethods && activeMethods.length === 0 ? (
                                                 <div className="grid grid-cols-2 gap-4">
                                                     {[1, 2, 3, 4, 5, 6].map((i) => (
-                                                        <div key={i} className="flex flex-col items-center justify-center gap-2 md:gap-3 h-28 md:h-32 rounded-2xl border border-brand-border dark:border-dark-border bg-gray-50 dark:bg-dark-border/10 animate-pulse">
+                                                        <div key={i} className="flex flex-col items-center justify-center gap-2 md:gap-3 h-28 md:h-32 rounded-2xl bg-gray-50 dark:bg-dark-border/10 animate-pulse">
                                                             <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gray-200 dark:bg-dark-border/50" />
                                                             <div className="h-3 w-20 bg-gray-200 dark:bg-dark-border/50 rounded" />
                                                         </div>

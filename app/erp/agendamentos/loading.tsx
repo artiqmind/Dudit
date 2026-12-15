@@ -46,14 +46,14 @@ export default function AppointmentsLoading() {
         </div>
 
         {/* Desktop Container Skeleton */}
-        <div className="hidden md:block bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-2xl overflow-hidden shadow-sm h-[700px]">
+        <div className="hidden md:block bg-white dark:bg-dark-surface rounded-2xl overflow-hidden shadow-sm h-[700px]">
             <div className="flex flex-col h-full">
                 {/* Timeline Header */}
-                <div className="flex h-14 border-b border-brand-border dark:border-dark-border">
-                    <div className="w-20 border-r border-brand-border dark:border-dark-border flex-shrink-0" />
+                <div className="flex h-14">
+                    <div className="w-20 flex-shrink-0" />
                     <div className="flex-1 flex">
                         {[...Array(4)].map((_, i) => (
-                            <div key={i} className="flex-1 border-r border-brand-border dark:border-dark-border flex items-center justify-center p-2">
+                            <div key={i} className="flex-1 flex items-center justify-center p-2">
                                 <div className="flex items-center gap-2">
                                     <div className="h-8 w-8 bg-gray-100 dark:bg-dark-border rounded-full animate-pulse" />
                                     <div className="h-4 w-24 bg-gray-100 dark:bg-dark-border rounded animate-pulse" />
@@ -65,9 +65,9 @@ export default function AppointmentsLoading() {
 
                 {/* Timeline Grid */}
                 <div className="flex-1 flex overflow-hidden">
-                    <div className="w-20 border-r border-brand-border dark:border-dark-border flex-shrink-0 bg-gray-50/50 dark:bg-zinc-900/20">
+                    <div className="w-20 flex-shrink-0 bg-gray-50/50 dark:bg-zinc-900/20">
                         {[...Array(11)].map((_, i) => (
-                            <div key={i} className="h-[80px] border-b border-brand-border/50 dark:border-dark-border/30 p-2 text-right">
+                            <div key={i} className="h-[80px] p-2 text-right">
                                 <div className="h-3 w-10 bg-gray-200/50 dark:bg-dark-border/20 rounded animate-pulse ml-auto" />
                             </div>
                         ))}
@@ -75,12 +75,12 @@ export default function AppointmentsLoading() {
                     <div className="flex-1 relative">
                         <div className="absolute inset-0 grid grid-cols-4">
                             {[...Array(4)].map((_, i) => (
-                                <div key={i} className="border-r border-brand-border dark:border-dark-border flex flex-col h-full">
+                                <div key={i} className="flex flex-col h-full">
                                     {[...Array(11)].map((_, j) => (
-                                        <div key={j} className="h-[80px] border-b border-brand-border/50 dark:border-dark-border/30 relative">
+                                        <div key={j} className="h-[80px] relative">
                                             {/* Random appointments skeletons */}
                                             {i === j % 4 && (
-                                                <div className="absolute inset-x-2 top-2 h-[140px] bg-brand-green/10 dark:bg-brand-green/5 border border-brand-green/20 rounded-xl animate-pulse z-10" />
+                                                <div className="absolute inset-x-2 top-2 h-[140px] bg-brand-green/10 dark:bg-brand-green/5 rounded-xl animate-pulse z-10" />
                                             )}
                                         </div>
                                     ))}

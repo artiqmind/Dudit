@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react"
 import Portal from "@/components/Portal"
-import { Button, MoneyInput } from "@/components/reusable"
-import { XIcon, CheckIcon, ChevronDownIcon, MapPinIcon, StarIcon } from "@/lib/icons"
+import { Button, Checkbox, MoneyInput } from "@/components/reusable"
+import { XIcon, CheckIcon, MapPinIcon, StarIcon } from "@/lib/icons"
 import type { FilterConfig } from "./contextual-filters"
 import {
     CONDITION_OPTIONS,
@@ -67,6 +67,7 @@ interface ExplorarFiltersBottomSheetProps {
 }
 
 const DEFAULT_FILTER_CONFIG: FilterConfig = {
+    showLocation: true,
     showType: true,
     showCategory: true,
     showPrice: true,
@@ -143,7 +144,6 @@ export function ExplorarFiltersBottomSheet({
     const [draftShowcaseOnly, setDraftShowcaseOnly] = useState(showcaseOnly)
     const [draftGroupByProximity, setDraftGroupByProximity] = useState(groupByProximity)
     const [draftBrands, setDraftBrands] = useState<string[]>(selectedBrands)
-    const [expandedCategoryGroups, setExpandedCategoryGroups] = useState<Record<string, boolean>>({})
 
     useEffect(() => {
         if (!isOpen) return
@@ -160,11 +160,6 @@ export function ExplorarFiltersBottomSheet({
         setDraftShowcaseOnly(showcaseOnly)
         setDraftGroupByProximity(groupByProximity)
         setDraftBrands(selectedBrands)
-        setExpandedCategoryGroups({
-            produtos: selectedCategories.some((c) => productCategories.some((pc) => pc.name === c)),
-            servicos: selectedCategories.some((c) => serviceCategories.some((sc) => sc.name === c)),
-            vitrines: selectedCategories.some((c) => partnerCategories.some((vc) => vc.name === c)),
-        })
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen])
 
@@ -189,33 +184,17 @@ export function ExplorarFiltersBottomSheet({
         || !draftGroupByProximity
         || draftBrands.length > 0
 
-    const isGroupedCategoryMode =
-        draftType !== "produtos" &&
-        draftType !== "servicos" &&
-        draftType !== "vitrines" &&
-        draftType !== "negocios" &&
-        draftType !== "planos"
-
-    const draftCategoryGroups = useMemo(() => {
-        if (!isGroupedCategoryMode) return []
-        return [
-            { key: "produtos", label: "Produtos", items: productCategories },
-            { key: "servicos", label: "Serviços", items: serviceCategories },
-            { key: "vitrines", label: "Lojas", items: partnerCategories },
-        ].filter((group) => group.items.length > 0)
-    }, [isGroupedCategoryMode, productCategories, serviceCategories, partnerCategories])
+    const normalizedDraftType = (draftType || "").toLowerCase()
+    const isStoreMode = normalizedDraftType === "vitrines" || normalizedDraftType === "negocios"
 
     const draftCategoryList = useMemo(() => {
-        if (draftType === "planos") return []
-        if (draftType === "servicos") return serviceCategories
-        if (draftType === "vitrines" || draftType === "negocios") return partnerCategories
-        if (draftType === "produtos") return productCategories
+        if (normalizedDraftType === "servicos") return serviceCategories
+        if (normalizedDraftType === "vitrines" || normalizedDraftType === "negocios") return partnerCategories
+        if (normalizedDraftType === "produtos") return productCategories
         return []
-    }, [draftType, productCategories, serviceCategories, partnerCategories])
+    }, [normalizedDraftType, productCategories, serviceCategories, partnerCategories])
 
-    const hasCategoriesToShow = isGroupedCategoryMode
-        ? draftCategoryGroups.length > 0
-        : draftCategoryList.length > 0
+    const hasCategoriesToShow = draftCategoryList.length > 0
 
     const handleApply = () => {
         onApply({
@@ -242,19 +221,20 @@ export function ExplorarFiltersBottomSheet({
     }
 
     const handleTypeSelect = (value: string) => {
+        const normalized = (value || "").toLowerCase()
         setDraftType(value)
         setDraftCategories([])
-        if (value === "vitrines" || value === "negocios") {
+        if (normalized === "vitrines" || normalized === "negocios") {
             setDraftMinPrice("")
             setDraftMaxPrice("")
             setDraftPromo(false)
             setDraftCondition("")
             setDraftShipping(false)
-        } else if (value === "servicos") {
+        } else if (normalized === "servicos") {
             setDraftPromo(false)
             setDraftCondition("")
             setDraftShipping(false)
-        } else if (value === "planos") {
+        } else if (normalized === "planos") {
             setDraftCondition("")
             setDraftShipping(false)
         }
@@ -264,14 +244,7 @@ export function ExplorarFiltersBottomSheet({
         setDraftCategories(prev => prev.includes(cat) ? [] : [cat])
     }
 
-    const isStoreMode = draftType === "vitrines" || draftType === "negocios"
-
-    const optionRowClass = (selected: boolean) => `flex w-full items-center justify-between text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${selected
-        ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
-        : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
-        }`
-
-    const checkboxRowClass = (selected: boolean) => `flex w-full items-center text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${selected
+    const optionRowClass = (selected: boolean) => `flex w-full items-center justify-between text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors gap-3 ${selected
         ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
         : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
         }`
@@ -279,7 +252,7 @@ export function ExplorarFiltersBottomSheet({
     const bodySections = (
         <>
             {/* Local Section */}
-            {filterConfig.showCategory !== false && (
+            {filterConfig.showLocation !== false && (
                 <section>
                     <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">Local</h4>
                     <button
@@ -321,7 +294,7 @@ export function ExplorarFiltersBottomSheet({
             )}
 
             {/* Condition Section */}
-            {filterConfig.showCondition !== false && draftType !== "servicos" && draftType !== "vitrines" && draftType !== "negocios" && (
+            {filterConfig.showCondition !== false && !isStoreMode && normalizedDraftType !== "servicos" && normalizedDraftType !== "planos" && (
                 <section>
                     <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">Condição</h4>
                     <div className="space-y-2">
@@ -348,6 +321,7 @@ export function ExplorarFiltersBottomSheet({
                         <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading">Categorias</h4>
                         {draftCategories.length > 0 && (
                             <button
+                                type="button"
                                 onClick={() => setDraftCategories([])}
                                 className="text-xs font-semibold text-brand-green hover:underline"
                             >
@@ -355,143 +329,57 @@ export function ExplorarFiltersBottomSheet({
                             </button>
                         )}
                     </div>
-                    {isGroupedCategoryMode ? (
-                        <div className="space-y-2">
-                            {draftCategoryGroups.map((group) => {
-                                const isExpanded = !!expandedCategoryGroups[group.key]
-                                const selectedInGroup = group.items.find((cat) => draftCategories.includes(cat.name))
-                                return (
-                                    <div key={group.key} className="rounded-lg border border-gray-100 dark:border-dark-border overflow-hidden">
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setExpandedCategoryGroups((prev) => ({
-                                                    ...prev,
-                                                    [group.key]: !prev[group.key],
-                                                }))
-                                            }
-                                            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/30 transition-colors"
-                                        >
-                                            <span className="flex items-center gap-2 min-w-0">
-                                                <span>{group.label}</span>
-                                                {selectedInGroup && (
-                                                    <span className="truncate text-xs font-semibold text-brand-green">
-                                                        • {selectedInGroup.name}
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <ChevronDownIcon
-                                                className={`h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
-                                            />
-                                        </button>
-                                        {isExpanded && (
-                                            <div className="space-y-1 px-2 pb-2 pt-1 border-t border-gray-100 dark:border-dark-border">
-                                                {group.items.map((cat) => {
-                                                    const isSelected = draftCategories.includes(cat.name)
-                                                    return (
-                                                        <button
-                                                            key={`${group.key}-${cat.name}`}
-                                                            onClick={() => handleToggleCategory(cat.name)}
-                                                            className={checkboxRowClass(isSelected)}
-                                                        >
-                                                            <span
-                                                                className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${isSelected
-                                                                    ? "border-brand-green bg-brand-green"
-                                                                    : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                                                    }`}
-                                                            >
-                                                                {isSelected && (
-                                                                    <CheckIcon className="h-3.5 w-3.5 text-white" />
-                                                                )}
-                                                            </span>
-                                                            {cat.icon_url ? (
-                                                                <img
-                                                                    src={cat.icon_url}
-                                                                    alt={cat.name}
-                                                                    className="h-5 w-5 object-contain"
-                                                                />
-                                                            ) : (
-                                                                <span className="text-lg">
-                                                                    {group.key === "servicos" ? "🔧" : group.key === "vitrines" ? "🏪" : "📦"}
-                                                                </span>
-                                                            )}
-                                                            <span className="min-w-0 flex-1 truncate text-left">
-                                                                {cat.name}
-                                                            </span>
-                                                        </button>
-                                                    )
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    ) : (
-                        <div className="space-y-2">
-                            {draftCategoryList.map((cat) => {
-                                const isSelected = draftCategories.includes(cat.name)
-                                return (
-                                    <button
-                                        key={cat.name}
-                                        onClick={() => handleToggleCategory(cat.name)}
-                                        className={checkboxRowClass(isSelected)}
-                                    >
-                                        <span
-                                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${isSelected
-                                                ? "border-brand-green bg-brand-green"
-                                                : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                                }`}
-                                        >
-                                            {isSelected && (
-                                                <CheckIcon className="h-3.5 w-3.5 text-white" />
-                                            )}
-                                        </span>
+                    <div className="space-y-2">
+                        {draftCategoryList.map((cat) => {
+                            const isSelected = draftCategories.includes(cat.name)
+                            return (
+                                <button
+                                    key={cat.name}
+                                    type="button"
+                                    onClick={() => handleToggleCategory(cat.name)}
+                                    className={optionRowClass(isSelected)}
+                                >
+                                    <span className="flex items-center gap-2.5 min-w-0">
                                         {cat.icon_url ? (
                                             <img
                                                 src={cat.icon_url}
                                                 alt={cat.name}
-                                                className="h-5 w-5 object-contain"
+                                                className="h-5 w-5 object-contain shrink-0"
                                             />
                                         ) : (
-                                            <span className="text-lg">📦</span>
+                                            <span className="text-lg shrink-0">
+                                                {normalizedDraftType === "servicos" ? "🔧" : isStoreMode ? "🏪" : "📦"}
+                                            </span>
                                         )}
-                                        <span className="min-w-0 flex-1 truncate text-left">
+                                        <span className="min-w-0 truncate text-left">
                                             {cat.name}
                                         </span>
-                                    </button>
-                                )
-                            })}
-                        </div>
-                    )}
+                                    </span>
+                                    {isSelected && (
+                                        <CheckIcon className="h-4 w-4 shrink-0" />
+                                    )}
+                                </button>
+                            )
+                        })}
+                    </div>
                 </section>
             )}
 
             {/* Brand Section */}
-            {filterConfig.showBrands !== false && brands.length > 0 && (brandTypes.length === 0 || brandTypes.includes(draftType)) && (
+            {filterConfig.showBrands !== false && brands.length > 0 && (brandTypes.length === 0 || brandTypes.some((t) => t.toLowerCase() === normalizedDraftType)) && (
                 <section>
                     <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">Marca</h4>
                     <div className="space-y-2">
                         {brands.map((brand) => {
                             const isSelected = draftBrands.includes(brand)
                             return (
-                                <button
+                                <Checkbox
                                     key={brand}
-                                    onClick={() => setDraftBrands(prev => prev.includes(brand) ? prev.filter(b => b !== brand) : [...prev, brand])}
-                                    className={checkboxRowClass(isSelected)}
-                                >
-                                    <span
-                                        className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${isSelected
-                                            ? "border-brand-green bg-brand-green"
-                                            : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                            }`}
-                                    >
-                                        {isSelected && (
-                                            <CheckIcon className="h-3.5 w-3.5 text-white" />
-                                        )}
-                                    </span>
-                                    <span className="min-w-0 flex-1 truncate">{brand}</span>
-                                </button>
+                                    checked={isSelected}
+                                    onChange={() => setDraftBrands(prev => prev.includes(brand) ? prev.filter(b => b !== brand) : [...prev, brand])}
+                                    label={<span className="truncate">{brand}</span>}
+                                    className="w-full px-1 py-1"
+                                />
                             )
                         })}
                     </div>
@@ -664,94 +552,56 @@ export function ExplorarFiltersBottomSheet({
                     </section>
 
                     <section>
-                        <button
-                            onClick={() => setDraftShowcaseOnly(!draftShowcaseOnly)}
-                            className={checkboxRowClass(draftShowcaseOnly)}
-                        >
-                            <span
-                                className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${draftShowcaseOnly
-                                    ? "border-brand-green bg-brand-green"
-                                    : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                    }`}
-                            >
-                                {draftShowcaseOnly && (
-                                    <CheckIcon className="h-3.5 w-3.5 text-white" />
-                                )}
-                            </span>
-                            Vitrine online ativa
-                        </button>
+                        <Checkbox
+                            checked={draftShowcaseOnly}
+                            onChange={setDraftShowcaseOnly}
+                            label="Vitrine online ativa"
+                            className="w-full px-1 py-1"
+                        />
                     </section>
                 </>
             )}
 
             {/* Promo Section */}
-            {filterConfig.showPromo !== false && !isStoreMode && draftType !== "servicos" && (
+            {filterConfig.showPromo !== false && !isStoreMode && normalizedDraftType !== "servicos" && (
                 <section>
-                    <button
-                        onClick={() => setDraftPromo(!draftPromo)}
-                        className={checkboxRowClass(draftPromo)}
-                    >
-                        <span
-                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${draftPromo
-                                ? "border-brand-green bg-brand-green"
-                                : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                }`}
-                        >
-                            {draftPromo && (
-                                <CheckIcon className="h-3.5 w-3.5 text-white" />
-                            )}
-                        </span>
-                        Em promoção
-                    </button>
+                    <Checkbox
+                        checked={draftPromo}
+                        onChange={setDraftPromo}
+                        label="Em promoção"
+                        className="w-full px-1 py-1"
+                    />
                 </section>
             )}
 
-            {/* Envio nacional Section */}
-            {filterConfig.showShipping !== false && !isStoreMode && draftType !== "servicos" && draftType !== "planos" && (
+            {/* Envio fácil Section */}
+            {filterConfig.showShipping !== false && !isStoreMode && normalizedDraftType !== "servicos" && normalizedDraftType !== "planos" && (
                 <section>
-                    <button
-                        onClick={() => setDraftShipping(!draftShipping)}
-                        className={checkboxRowClass(draftShipping)}
-                    >
-                        <span
-                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${draftShipping
-                                ? "border-brand-green bg-brand-green"
-                                : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                }`}
-                        >
-                            {draftShipping && (
-                                <CheckIcon className="h-3.5 w-3.5 text-white" />
-                            )}
-                        </span>
-                        Envio nacional
-                    </button>
+                    <Checkbox
+                        checked={draftShipping}
+                        onChange={setDraftShipping}
+                        label="Envio fácil"
+                        className="w-full px-1 py-1"
+                    />
                 </section>
             )}
 
-            {/* Agrupar por proximidade (seções de cidades vizinhas / envio nacional / Brasil) */}
+            {/* Agrupar por proximidade (seções de cidades vizinhas / envio fácil / Brasil) */}
             {showProximityGrouping && (
                 <section>
-                    <button
-                        onClick={() => setDraftGroupByProximity(!draftGroupByProximity)}
-                        className={checkboxRowClass(draftGroupByProximity)}
-                    >
-                        <span
-                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${draftGroupByProximity
-                                ? "border-brand-green bg-brand-green"
-                                : "border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface"
-                                }`}
-                        >
-                            {draftGroupByProximity && (
-                                <CheckIcon className="h-3.5 w-3.5 text-white" />
-                            )}
-                        </span>
-                        <span className="flex flex-col text-left">
-                            <span>Agrupar por proximidade</span>
-                            <span className="text-[11px] font-normal text-brand-inactive-text dark:text-dark-body">
-                                Separa cidades vizinhas, envio nacional e Brasil
+                    <Checkbox
+                        checked={draftGroupByProximity}
+                        onChange={setDraftGroupByProximity}
+                        label={
+                            <span className="flex flex-col text-left">
+                                <span>Agrupar por proximidade</span>
+                                <span className="text-[11px] font-normal text-brand-inactive-text dark:text-dark-body">
+                                    Separa cidades vizinhas, envio fácil e Brasil
+                                </span>
                             </span>
-                        </span>
-                    </button>
+                        }
+                        className="w-full px-1 py-1"
+                    />
                 </section>
             )}
         </>

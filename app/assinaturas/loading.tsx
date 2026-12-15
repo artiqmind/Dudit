@@ -57,7 +57,7 @@ export default function AssinaturasLoading() {
                             </div>
 
                             {/* Card Footer Loading */}
-                            <div className="px-6 py-4 border-t border-brand-border dark:border-dark-border flex items-center justify-between gap-4">
+                            <div className="px-6 py-4 flex items-center justify-between gap-4">
                                 <div>
                                     <SkeletonLoader width={90} height={14} className="mb-1" />
                                     <SkeletonLoader width={70} height={20} />

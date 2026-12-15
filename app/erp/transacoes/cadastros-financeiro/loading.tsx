@@ -11,7 +11,7 @@ export default function FinancialCategoriesLoading() {
                 </div>
 
                 <div className="mb-6 px-4 md:px-8">
-                    <div className="flex items-center gap-6 border-b border-gray-200 dark:border-dark-border pb-[1px]">
+                    <div className="flex items-center gap-6 pb-[1px]">
                         <div className="h-6 w-24 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
                         <div className="h-6 w-28 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
                         <div className="h-6 w-16 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
@@ -34,7 +34,7 @@ export default function FinancialCategoriesLoading() {
                         {[...Array(8)].map((_, i) => (
                             <div
                                 key={i}
-                                className="rounded-2xl border border-gray-200 dark:border-dark-border p-4 h-[160px] flex flex-col gap-3 animate-pulse"
+                                className="rounded-2xl p-4 h-[160px] flex flex-col gap-3 animate-pulse"
                             >
                                 <div className="flex gap-4">
                                     <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-dark-border shrink-0" />
@@ -43,7 +43,7 @@ export default function FinancialCategoriesLoading() {
                                         <div className="h-3 w-1/2 bg-gray-200 dark:bg-dark-border rounded" />
                                     </div>
                                 </div>
-                                <div className="mt-auto pt-4 border-t border-gray-200 dark:border-dark-border flex justify-between">
+                                <div className="mt-auto pt-4 flex justify-between">
                                     <div className="h-3 w-20 bg-gray-200 dark:bg-dark-border rounded" />
                                     <div className="h-8 w-8 bg-gray-200 dark:bg-dark-border rounded-full" />
                                 </div>

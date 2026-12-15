@@ -26,7 +26,7 @@ export function MarketplaceFooterSkeleton({ showOnMobile = false, className }: M
             aria-busy="true"
             className={cn(
                 showOnMobile ? "block" : "hidden lg:block",
-                "bg-brand-dark dark:bg-dark-surface py-16 border-t border-white/10 relative mt-auto w-full",
+                "bg-brand-dark dark:bg-dark-surface py-16 relative mt-auto w-full",
                 className
             )}
         >
@@ -66,7 +66,7 @@ export function MarketplaceFooterSkeleton({ showOnMobile = false, className }: M
                 </div>
 
                 {/* Barra Inferior: Copyright + Links Legais */}
-                <div className="flex flex-col md:flex-row justify-between items-center gap-6 border-t border-white/10 pt-8">
+                <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-8">
                     <div className={cn(bar, "h-3 w-56 max-w-full")} />
                     <div className="flex flex-wrap items-center justify-center gap-3">
                         <div className={cn(bar, "h-3 w-20")} />

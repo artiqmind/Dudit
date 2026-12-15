@@ -10,6 +10,11 @@ import { getStoreUrl } from "@/lib/utils/url-generator"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 import { extractRelatedSeoIntents } from "@/lib/seo/intent-seo"
+import { getAdminClient } from "@/lib/supabase/admin"
+import {
+    attachSingleStoreServicesAvailability,
+    getCachedTodayBookedIntervals,
+} from "@/lib/search/service-availability"
 
 export async function StorePage({ storeData }: { storeData: any }) {
     const partner = storeData.partners
@@ -24,13 +29,16 @@ export async function StorePage({ storeData }: { storeData: any }) {
         })
         .catch(() => ({ user: null, sessionData: null }))
 
-    const [userSession, products, services, reviews, stats, activePromotions] = await Promise.all([
+    const [userSession, products, services, reviews, stats, activePromotions, todayBookedIntervals] = await Promise.all([
         userSessionPromise,
         getCachedStoreProducts(storeId, partnerId),
         getCachedStoreServices(storeId, partnerId),
         getCachedStoreReviews(storeId),
         getCachedStoreStats(storeId),
         listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
+        storeData.opening_hours
+            ? getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient())
+            : Promise.resolve([]),
     ])
 
     const user = userSession.user
@@ -47,7 +55,11 @@ export async function StorePage({ storeData }: { storeData: any }) {
     const cartCount = sessionData?.cartCount || 0
 
     const filteredProducts = (products || []).filter((p: any) => p.store_is_active !== false)
-    const filteredServices = (services || []).filter((s: any) => s.store_is_active !== false)
+    const filteredServices = attachSingleStoreServicesAvailability(
+        (services || []).filter((s: any) => s.store_is_active !== false),
+        storeData.opening_hours,
+        todayBookedIntervals,
+    )
 
     normalizeBusinessInfo(partner?.business_info)
 
@@ -77,6 +89,9 @@ export async function StorePage({ storeData }: { storeData: any }) {
         zipCode: address?.zip_code || "",
         rating: Number(storeData.rating ?? 0),
         createdAt: storeData.created_at || partner?.created_at,
+        created_at: storeData.created_at || partner?.created_at || null,
+        is_manually_verified: Boolean(storeData.is_manually_verified),
+        mp_holder_verified: Boolean(partner?.mp_holder_verified),
         offeringType: (() => { const sells = (storeData.business_info as any)?.sells || ['products']; return sells.includes('products') && sells.includes('services') ? 'both' : sells.includes('services') ? 'services' : 'products' })(),
         openingHours: storeData.opening_hours || null,
         phone: storeData.phone || storeData.whatsapp_phone || "",

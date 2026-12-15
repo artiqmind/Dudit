@@ -41,50 +41,61 @@ type CachedAvailableSlots = {
 };
 const availableSlotsCache = new Map<string, CachedAvailableSlots>();
 
-const AppointmentDetailsSkeleton = () => (
-    <div className="space-y-6" aria-busy="true" aria-label="Carregando detalhes do agendamento">
-        <SkeletonLoader height={112} className="rounded-2xl" />
-        <div className="grid grid-cols-2 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="rounded-xl border border-brand-border dark:border-dark-border p-3 space-y-2">
-                    <SkeletonLoader height={10} width="45%" />
-                    <SkeletonLoader height={14} width="70%" />
-                </div>
-            ))}
-        </div>
-        <div className="space-y-3">
-            <SkeletonLoader height={16} width={90} />
-            <div className="flex items-center gap-3 py-2">
-                <SkeletonLoader width={40} height={40} circle />
+// Client-side stale-while-revalidate caches to avoid redundant Next.js Server Action
+// roundtrips when reopening appointments, viewing history, or inspecting marketplace orders.
+const DETAILS_CACHE_TTL_MS = 60_000;
+type CachedAppointmentDetails = {
+    data: {
+        defaultFinanceAccountId: string | null;
+        planSlug: string;
+        appointmentItems: any[];
+        orderData: any | null;
+    };
+    fetchedAt: number;
+};
+const appointmentDetailsCache = new Map<string, CachedAppointmentDetails>();
+
+const HISTORY_CACHE_TTL_MS = 60_000;
+type CachedAppointmentHistory = {
+    history: any[];
+    fetchedAt: number;
+};
+const appointmentHistoryCache = new Map<string, CachedAppointmentHistory>();
+
+const PROMOTIONS_CACHE_TTL_MS = 5 * 60_000;
+type CachedPromotions = {
+    data: any[];
+    fetchedAt: number;
+};
+const activePromotionsCache = new Map<string, CachedPromotions>();
+
+const invalidateAppointmentDetailsCache = (appointmentId?: string) => {
+    if (!appointmentId) return;
+    for (const key of appointmentDetailsCache.keys()) {
+        if (key.includes(`|${appointmentId}|`)) {
+            appointmentDetailsCache.delete(key);
+        }
+    }
+};
+
+const AppointmentHistorySkeleton = () => (
+    <div className="space-y-4" aria-busy="true" aria-label="Carregando histórico do agendamento">
+        {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-start gap-3">
+                <SkeletonLoader width={10} height={10} circle className="mt-1.5 shrink-0" />
                 <div className="flex-1 space-y-2">
-                    <SkeletonLoader height={14} width="55%" />
-                    <SkeletonLoader height={10} width="35%" />
+                    <SkeletonLoader height={13} width="75%" />
+                    <SkeletonLoader height={10} width="40%" />
                 </div>
             </div>
-        </div>
-        <div className="border-t border-brand-border dark:border-dark-border" />
-        <div className="space-y-3">
-            <SkeletonLoader height={16} width={80} />
-            <SkeletonLoader height={92} className="rounded-xl" />
-            <SkeletonLoader height={92} className="rounded-xl" />
-        </div>
-        <div className="flex justify-between items-end border-t border-brand-border dark:border-dark-border pt-4">
-            <div className="space-y-2">
-                <SkeletonLoader height={10} width={70} />
-                <SkeletonLoader height={22} width={90} />
-            </div>
-            <div className="flex flex-col items-end space-y-2">
-                <SkeletonLoader height={10} width={80} />
-                <SkeletonLoader height={22} width={110} />
-            </div>
-        </div>
+        ))}
     </div>
 );
 
 const AppointmentStockSkeleton = () => (
     <div className="space-y-3" aria-busy="true" aria-label="Carregando itens do agendamento">
         {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-4 p-4 rounded-xl border border-brand-border dark:border-dark-border">
+            <div key={i} className="flex items-center gap-4 p-4 rounded-xl">
                 <SkeletonLoader width={40} height={40} circle />
                 <div className="flex-1 space-y-2">
                     <SkeletonLoader height={14} width="55%" />
@@ -296,14 +307,11 @@ export const AppointmentSheet = ({
 
     const isMobile = useMediaQuery("(max-width: 768px)");
 
-    const [aptPromotions, setAptPromotions] = useState<any[]>([])
-
-    useEffect(() => {
-        if (!partnerId || (mode === 'view' && !appointment?.marketplaceOrderId && !appointment?.saleId)) return
-        listActivePromotionsForMarketplaceAction(partnerId).then(res => {
-            if (Array.isArray(res)) setAptPromotions(res)
-        }).catch(() => { })
-    }, [partnerId, mode, appointment?.marketplaceOrderId, appointment?.saleId])
+    const [aptPromotions, setAptPromotions] = useState<any[]>(() => {
+        if (!partnerId) return [];
+        const cached = activePromotionsCache.get(partnerId);
+        return cached ? cached.data : [];
+    });
 
     const [marketplaceOrderData, setMarketplaceOrderData] = useState<{
         totalAmount: number
@@ -328,33 +336,76 @@ export const AppointmentSheet = ({
     const [status, setStatus] = useState<Appointment['status']>(appointment?.status || 'Reservado');
     const [notes, setNotes] = useState(appointment?.notes || '');
 
-    // Activity log (kept locally so it refreshes right after saving without
-    // remounting/reshuffling the whole sheet).
-    const [activityLog, setActivityLog] = useState<any[]>(appointment?.activityLog || []);
+    // Activity log (loaded lazily when the user opens History so it never blocks
+    // opening appointment details in Next.js's sequential Server Action queue).
+    const [activityLog, setActivityLog] = useState<any[]>(() => {
+        if (appointment?.activityLog?.length) return appointment.activityLog;
+        if (appointment?.id) {
+            const cached = appointmentHistoryCache.get(appointment.id);
+            if (cached) return cached.history;
+        }
+        return [];
+    });
+    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
     useEffect(() => {
-        setActivityLog(appointment?.activityLog || []);
+        if (appointment?.activityLog?.length) {
+            setActivityLog(appointment.activityLog);
+            return;
+        }
+        if (appointment?.id) {
+            const cached = appointmentHistoryCache.get(appointment.id);
+            setActivityLog(cached ? cached.history : []);
+            return;
+        }
+        setActivityLog([]);
     }, [appointment?.id, appointment?.activityLog]);
 
-    const refreshActivityLog = useCallback(async () => {
+    const refreshActivityLog = useCallback(async (force = false) => {
         if (!appointment?.id) return;
+        const cached = appointmentHistoryCache.get(appointment.id);
+        if (!force && cached && Date.now() - cached.fetchedAt < HISTORY_CACHE_TTL_MS) {
+            setActivityLog(cached.history);
+            return;
+        }
+        setIsLoadingHistory(!cached);
         try {
             const res = await getAppointmentHistoryAction(appointment.id);
             if (res.success) {
+                appointmentHistoryCache.set(appointment.id, {
+                    history: res.history,
+                    fetchedAt: Date.now(),
+                });
                 setActivityLog(res.history);
             }
         } catch {
             // History is non-critical: never break the save flow.
+        } finally {
+            setIsLoadingHistory(false);
         }
     }, [appointment?.id]);
 
+    useEffect(() => {
+        if (!appointment?.id) return;
+        if (!isHistoryOverlayOpen && currentView !== 'activity') return;
+        void refreshActivityLog(false);
+    }, [appointment?.id, isHistoryOverlayOpen, currentView, refreshActivityLog]);
+
     const submitSave = useCallback((data: any | any[]) => {
-        // Availability changed after saving: drop cached slots.
+        // Availability, details and history changed after saving: drop cached entries.
         availableSlotsCache.clear();
+        invalidateAppointmentDetailsCache(appointment?.id);
+        if (appointment?.id) {
+            appointmentHistoryCache.delete(appointment.id);
+        }
         Promise.resolve(onSave(data))
-            .then(() => { void refreshActivityLog(); })
+            .then(() => {
+                if (isHistoryOverlayOpen || currentView === 'activity') {
+                    void refreshActivityLog(true);
+                }
+            })
             .catch(() => { });
-    }, [onSave, refreshActivityLog]);
+    }, [onSave, refreshActivityLog, appointment?.id, isHistoryOverlayOpen, currentView]);
 
     // Time & Date State
     const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(initialTimeSlot || null);
@@ -896,6 +947,28 @@ export const AppointmentSheet = ({
         isMarketplaceOrder ? aptPromotions : [],
         [isMarketplaceOrder, aptPromotions]
     )
+
+    // Only fetch active promotions when viewing an actual marketplace order,
+    // and cache by partnerId to avoid repeating the Server Action on every open.
+    useEffect(() => {
+        if (!partnerId || !isMarketplaceOrder) return;
+        const cached = activePromotionsCache.get(partnerId);
+        if (cached) {
+            setAptPromotions(cached.data);
+            if (Date.now() - cached.fetchedAt < PROMOTIONS_CACHE_TTL_MS) {
+                return;
+            }
+        }
+        let cancelled = false;
+        listActivePromotionsForMarketplaceAction(partnerId).then(res => {
+            if (cancelled) return;
+            if (Array.isArray(res)) {
+                activePromotionsCache.set(partnerId, { data: res, fetchedAt: Date.now() });
+                setAptPromotions(res);
+            }
+        }).catch(() => { });
+        return () => { cancelled = true; };
+    }, [partnerId, isMarketplaceOrder]);
 
     const getEffectiveServicePrice = (svc: any) => {
         if (!svc) return 0;
@@ -1548,75 +1621,95 @@ export const AppointmentSheet = ({
             return;
         }
 
-        setIsLoadingItems(true);
+        const detailsCacheKey = `${partnerId}|${appointment?.id || ''}|${linkedOrderId || ''}`;
+
+        const applyDetailsData = (data: CachedAppointmentDetails['data']) => {
+            const { defaultFinanceAccountId, planSlug, appointmentItems, orderData } = data;
+
+            if (defaultFinanceAccountId) {
+                setFinanceAccountId(defaultFinanceAccountId);
+            }
+
+            setPartnerPlan(planSlug || 'free');
+
+            if (mode === 'view') {
+                setSavedAppointmentItems(appointmentItems || []);
+                if (appointment) {
+                    (appointment as any)._originalItems = appointmentItems || [];
+                }
+                if (orderData) {
+                    setOrderNumber(orderData.orderNumber);
+                    setOrderItems(orderData.items);
+
+                    const svcBookingItems = (orderData.items || []).filter((i: any) => i.lineType === 'service_booking' && !i.isGift);
+                    if (svcBookingItems.length > 0) {
+                        const prevServices = selectedServicesRef.current || [];
+                        if (prevServices.length > 0) {
+                            const nextServices = prevServices.map((svc, idx) => {
+                                const matchedItem = svcBookingItems.find((item: any) =>
+                                    (svc.id && item.serviceId === svc.id) ||
+                                    (item.productName && item.productName.trim() === svc.name?.trim())
+                                ) || svcBookingItems[idx];
+                                if (matchedItem && matchedItem.productPrice !== undefined) {
+                                    return {
+                                        ...svc,
+                                        price: Number(matchedItem.productPrice || 0),
+                                        isCustomPrice: true,
+                                    };
+                                }
+                                return svc;
+                            });
+                            selectedServicesRef.current = nextServices;
+                            setSelectedServices(nextServices);
+                            setLoadedServicesBaseline(nextServices.map((s: any) => ({ ...s })));
+                        }
+                    }
+
+                    setMarketplaceOrderData({
+                        totalAmount: orderData.totalAmount,
+                        paymentMethod: orderData.paymentMethod || "",
+                        paidAmount: orderData.paidAmount,
+                        situation: orderData.situation,
+                        orderSource: orderData.orderSource || "",
+                    });
+                    setOrderPaymentInfo({
+                        situation: orderData.situation,
+                        paidAmount: orderData.paidAmount,
+                        totalAmount: orderData.totalAmount
+                    });
+                } else {
+                    setOrderNumber(null);
+                    setOrderItems(null);
+                    setMarketplaceOrderData(null);
+                    setOrderPaymentInfo(null);
+                }
+            }
+        };
+
+        const cachedDetails = appointmentDetailsCache.get(detailsCacheKey);
+        if (cachedDetails) {
+            applyDetailsData(cachedDetails.data);
+            setIsLoadingItems(false);
+            if (Date.now() - cachedDetails.fetchedAt < DETAILS_CACHE_TTL_MS) {
+                return;
+            }
+        } else {
+            setIsLoadingItems(true);
+        }
 
         getAppointmentDetailsDataAction({
             appointmentId: appointment?.id,
             partnerId,
-            linkedOrderId: linkedOrderId || null
+            linkedOrderId: linkedOrderId || null,
+            storeId: storeId || null,
         }).then(res => {
             if (cancelled) return;
             if (res && res.success && res.data) {
-                const { defaultFinanceAccountId, planSlug, appointmentItems, orderData } = res.data;
-
-                if (defaultFinanceAccountId) {
-                    setFinanceAccountId(defaultFinanceAccountId);
-                }
-
-                setPartnerPlan(planSlug || 'free');
-
-                if (mode === 'view') {
-                    setSavedAppointmentItems(appointmentItems || []);
-                    if (appointment) {
-                        (appointment as any)._originalItems = appointmentItems || [];
-                    }
-                    if (orderData) {
-                        setOrderNumber(orderData.orderNumber);
-                        setOrderItems(orderData.items);
-
-                        const svcBookingItems = (orderData.items || []).filter((i: any) => i.lineType === 'service_booking' && !i.isGift);
-                        if (svcBookingItems.length > 0) {
-                            const prevServices = selectedServicesRef.current || [];
-                            if (prevServices.length > 0) {
-                                const nextServices = prevServices.map((svc, idx) => {
-                                    const matchedItem = svcBookingItems.find((item: any) =>
-                                        (svc.id && item.serviceId === svc.id) ||
-                                        (item.productName && item.productName.trim() === svc.name?.trim())
-                                    ) || svcBookingItems[idx];
-                                    if (matchedItem && matchedItem.productPrice !== undefined) {
-                                        return {
-                                            ...svc,
-                                            price: Number(matchedItem.productPrice || 0),
-                                            isCustomPrice: true,
-                                        };
-                                    }
-                                    return svc;
-                                });
-                                selectedServicesRef.current = nextServices;
-                                setSelectedServices(nextServices);
-                                setLoadedServicesBaseline(nextServices.map((s: any) => ({ ...s })));
-                            }
-                        }
-
-                        setMarketplaceOrderData({
-                            totalAmount: orderData.totalAmount,
-                            paymentMethod: orderData.paymentMethod || "",
-                            paidAmount: orderData.paidAmount,
-                            situation: orderData.situation,
-                            orderSource: orderData.orderSource || "",
-                        });
-                        setOrderPaymentInfo({
-                            situation: orderData.situation,
-                            paidAmount: orderData.paidAmount,
-                            totalAmount: orderData.totalAmount
-                        });
-                    } else {
-                        setOrderNumber(null);
-                        setOrderItems(null);
-                        setMarketplaceOrderData(null);
-                        setOrderPaymentInfo(null);
-                    }
-                }
+                appointmentDetailsCache.set(detailsCacheKey, {
+                    data: res.data,
+                    fetchedAt: Date.now(),
+                });
+                applyDetailsData(res.data);
             }
         }).catch(err => {
             console.error("Error loading appointment details data:", err);
@@ -1627,7 +1720,7 @@ export const AppointmentSheet = ({
         });
 
         return () => { cancelled = true; };
-    }, [partnerId, appointment?.id, linkedOrderId, mode]);
+    }, [partnerId, appointment?.id, linkedOrderId, mode, storeId]);
 
     // Enrich selectedItems with product data (images, stock) when they change
     useEffect(() => {
@@ -2387,10 +2480,6 @@ export const AppointmentSheet = ({
                         const isViewMode = mode === 'view';
 
                         const renderGeneralTab = () => {
-                            if (isViewMode && isLoadingItems) {
-                                return <AppointmentDetailsSkeleton />;
-                            }
-
                             return (
                             <div className="space-y-6">
 
@@ -2805,7 +2894,11 @@ export const AppointmentSheet = ({
                     {/* ACTIVITY VIEW */}
                     {currentView === 'activity' && (
                         <motion.div key="activity" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-                            <ActivityLog activity={activityLog} />
+                            {isLoadingHistory && activityLog.length === 0 ? (
+                                <AppointmentHistorySkeleton />
+                            ) : (
+                                <ActivityLog activity={activityLog} />
+                            )}
                         </motion.div>
                     )}
 
@@ -3355,7 +3448,11 @@ export const AppointmentSheet = ({
             </header>
 
             <div className="flex-1 space-y-4 overflow-y-auto p-6 custom-scrollbar">
-                <ActivityLog activity={activityLog} />
+                {isLoadingHistory && activityLog.length === 0 ? (
+                    <AppointmentHistorySkeleton />
+                ) : (
+                    <ActivityLog activity={activityLog} />
+                )}
             </div>
         </div>
     );
@@ -3467,6 +3564,8 @@ export const AppointmentSheet = ({
                             <Button variant="destructive" onClick={async () => {
                                 setIsCancelConfirmOpen(false);
                                 if (appointment?.id && onDelete) {
+                                    invalidateAppointmentDetailsCache(appointment.id);
+                                    appointmentHistoryCache.delete(appointment.id);
                                     const success = await onDelete(appointment.id, notifyClientOnCancel, cancelNote);
                                     if (success) {
                                         toast.success("Cancelado", "Agendamento cancelado com sucesso.");
@@ -3508,6 +3607,8 @@ export const AppointmentSheet = ({
                         <Button variant="destructive" onClick={async () => {
                             setIsCancelConfirmOpen(false);
                             if (appointment?.id && onDelete) {
+                                invalidateAppointmentDetailsCache(appointment.id);
+                                appointmentHistoryCache.delete(appointment.id);
                                 const success = await onDelete(appointment.id, notifyClientOnCancel, cancelNote);
                                 if (success) {
                                     toast.success("Cancelado", "Agendamento cancelado com sucesso.");

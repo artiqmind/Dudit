@@ -37,12 +37,15 @@ const AVAILABILITY_SNAPSHOT_TTL_MS = 15_000
 const AVAILABILITY_SNAPSHOT_MAX = 300
 type AvailabilitySnapshot = {
   openingHoursByStore: Map<string, OpeningHoursData>
-  attendanceByStore: Map<string, ServiceAttendanceRule>
-  attendanceByPartner: Map<string, ServiceAttendanceRule>
   bookedByScope: Map<string, BookedInterval[]>
 }
 const availabilitySnapshotCache = new Map<string, { data: AvailabilitySnapshot; expiresAt: number }>()
 const availabilitySnapshotInFlight = new Map<string, Promise<AvailabilitySnapshot>>()
+
+const STORE_BOOKED_TTL_MS = 30_000
+const STORE_BOOKED_MAX = 300
+const storeBookedCache = new Map<string, { data: BookedInterval[]; expiresAt: number }>()
+const storeBookedInFlight = new Map<string, Promise<BookedInterval[]>>()
 
 function setAvailabilitySnapshotCache(key: string, data: AvailabilitySnapshot) {
   const now = Date.now()
@@ -74,15 +77,9 @@ async function loadAvailabilitySnapshot(
   if (existing) return existing
 
   const pending = (async (): Promise<AvailabilitySnapshot> => {
-    const [storesRes, attendanceRes, appointmentsRes] = await Promise.all([
+    const [storesRes, appointmentsRes] = await Promise.all([
       storeIdList.length > 0
         ? supabase.from("stores").select("id, opening_hours").in("id", storeIdList)
-        : Promise.resolve({ data: [] as any[], error: null }),
-      partnerIdList.length > 0
-        ? supabase
-            .from("service_attendance_settings")
-            .select("partner_id, store_id, max_service_km, travel_fee_mode, free_travel_km, travel_flat_fee, travel_per_km, enforce_service_area")
-            .in("partner_id", partnerIdList)
         : Promise.resolve({ data: [] as any[], error: null }),
       partnerIdList.length > 0
         ? supabase
@@ -98,13 +95,6 @@ async function loadAvailabilitySnapshot(
       if (s?.id && s?.opening_hours) {
         openingHoursByStore.set(String(s.id), s.opening_hours as OpeningHoursData)
       }
-    }
-
-    const attendanceByStore = new Map<string, ServiceAttendanceRule>()
-    const attendanceByPartner = new Map<string, ServiceAttendanceRule>()
-    for (const r of attendanceRes.data || []) {
-      if (r?.store_id) attendanceByStore.set(String(r.store_id), r)
-      else if (r?.partner_id) attendanceByPartner.set(String(r.partner_id), r)
     }
 
     const bookedByScope = new Map<string, BookedInterval[]>()
@@ -129,11 +119,9 @@ async function loadAvailabilitySnapshot(
 
     const snapshot: AvailabilitySnapshot = {
       openingHoursByStore,
-      attendanceByStore,
-      attendanceByPartner,
       bookedByScope,
     }
-    if (!storesRes.error && !attendanceRes.error && !appointmentsRes.error) {
+    if (!storesRes.error && !appointmentsRes.error) {
       setAvailabilitySnapshotCache(cacheKey, snapshot)
     }
     return snapshot
@@ -436,8 +424,6 @@ export async function enrichServicesWithAvailability<T extends Record<string, an
 
     const {
       openingHoursByStore,
-      attendanceByStore,
-      attendanceByPartner,
       bookedByScope,
     } = await loadAvailabilitySnapshot(storeIdList, partnerIdList, effectiveWindow.targetDate, supabase)
 
@@ -447,14 +433,6 @@ export async function enrichServicesWithAvailability<T extends Record<string, an
       const item = cloned[idx]
       const storeId = item?.store_id || item?.partners?.store_id || item?.stores?.id
       const partnerId = item?.partner_id || item?.partners?.id
-      const distanceKm = extractDistanceKm(item)
-
-      const rule =
-        (storeId ? attendanceByStore.get(String(storeId)) : undefined) ??
-        (partnerId ? attendanceByPartner.get(String(partnerId)) : undefined) ??
-        null
-
-      const { travelFeeLabel, outOfServiceArea } = evaluateServiceAttendance(item, rule, distanceKm)
 
       const openingHours = storeId ? openingHoursByStore.get(String(storeId)) : null
       const booked =
@@ -509,4 +487,115 @@ export async function enrichServicesWithAvailability<T extends Record<string, an
     console.warn("[service-availability] Failed to enrich service availability:", err)
     return items
   }
+}
+
+/**
+ * Busca leve (1 query indexada + cache 30s + dedup in-flight) dos agendamentos de hoje
+ * de um único vendedor/loja, para enriquecer serviços na página da loja sem custo extra.
+ */
+export async function getCachedTodayBookedIntervals(
+  partnerId: string,
+  storeId: string | null,
+  supabase: SupabaseClient,
+): Promise<BookedInterval[]> {
+  if (!partnerId) return []
+  const todayWindow = buildDefaultTodayWindow()
+  const cacheKey = `${todayWindow.targetDate}|${partnerId}|${storeId || ""}`
+  const now = Date.now()
+  const cached = storeBookedCache.get(cacheKey)
+  if (cached && cached.expiresAt > now) {
+    return cached.data
+  }
+  const inFlight = storeBookedInFlight.get(cacheKey)
+  if (inFlight) return inFlight
+
+  const pending = (async (): Promise<BookedInterval[]> => {
+    try {
+      const { data, error } = await supabase
+        .from("appointments")
+        .select("store_id, start_time, end_time, status")
+        .eq("partner_id", partnerId)
+        .eq("start_date", todayWindow.targetDate)
+
+      if (error || !data) return []
+
+      const storeIntervals: BookedInterval[] = []
+      const partnerIntervals: BookedInterval[] = []
+      for (const appt of data) {
+        const statusNorm = String(appt?.status || "").trim().toLowerCase()
+        if (CANCELLED_STATUSES.has(statusNorm)) continue
+        const startMinutes = parseSqlTimeToMinutes(appt?.start_time)
+        const endMinutes = parseSqlTimeToMinutes(appt?.end_time)
+        if (startMinutes < 0 || endMinutes <= startMinutes) continue
+
+        partnerIntervals.push({ startMinutes, endMinutes })
+        if (storeId && appt?.store_id && String(appt.store_id) === String(storeId)) {
+          storeIntervals.push({ startMinutes, endMinutes })
+        }
+      }
+
+      const result = storeIntervals.length > 0 ? storeIntervals : partnerIntervals
+      const ts = Date.now()
+      if (storeBookedCache.size >= STORE_BOOKED_MAX) {
+        for (const [k, entry] of storeBookedCache.entries()) {
+          if (entry.expiresAt <= ts) storeBookedCache.delete(k)
+        }
+        while (storeBookedCache.size >= STORE_BOOKED_MAX) {
+          const oldest = storeBookedCache.keys().next().value
+          if (!oldest) break
+          storeBookedCache.delete(oldest)
+        }
+      }
+      storeBookedCache.set(cacheKey, { data: result, expiresAt: ts + STORE_BOOKED_TTL_MS })
+      return result
+    } catch {
+      return []
+    }
+  })()
+
+  storeBookedInFlight.set(cacheKey, pending)
+  try {
+    return await pending
+  } finally {
+    if (storeBookedInFlight.get(cacheKey) === pending) {
+      storeBookedInFlight.delete(cacheKey)
+    }
+  }
+}
+
+/**
+ * Anexa `_availability` em memória (O(N), sem queries extras) aos serviços de uma loja,
+ * reutilizando `openingHours` já carregado e os agendamentos de hoje.
+ */
+export function attachSingleStoreServicesAvailability<T extends Record<string, any>>(
+  services: T[],
+  openingHours: OpeningHoursData | null | undefined,
+  bookedIntervals: BookedInterval[],
+  now: Date = new Date(),
+): T[] {
+  if (!Array.isArray(services) || services.length === 0 || !openingHours) return services
+  const todayWindow = buildDefaultTodayWindow(now)
+
+  return services.map((service) => {
+    const availability = computeWindowAvailability({
+      openingHours,
+      bookedIntervals,
+      timeWindow: todayWindow,
+      durationMinutes: service?.duration_minutes,
+      now,
+    })
+    if (availability.status === "available" && availability.availableSlots.length > 0) {
+      return {
+        ...service,
+        _availability: {
+          ...availability,
+          targetDate: todayWindow.targetDate,
+          periodLabel: todayWindow.label,
+          travelFeeLabel: null,
+          outOfServiceArea: false,
+        } satisfies ServiceAvailabilityInfo,
+      }
+    }
+    return service
+  })
 }

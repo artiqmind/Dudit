@@ -28,7 +28,7 @@ interface SelectProductSheetProps {
 
 function ProductRowSkeleton() {
   return (
-    <div className="flex animate-pulse items-center gap-4 border-b border-brand-border p-3.5 last:border-0 dark:border-dark-border">
+    <div className="flex animate-pulse items-center gap-4 p-3.5">
       <div className="h-5 w-5 shrink-0 rounded bg-gray-100 dark:bg-dark-border" />
       <div className="min-w-0 flex-1 space-y-2">
         <div className="h-4 w-2/3 rounded bg-gray-100 dark:bg-dark-border" />

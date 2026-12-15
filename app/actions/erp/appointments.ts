@@ -3,8 +3,9 @@
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
-import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
+import { requireUser, requireStorePermission, ForbiddenError } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
+import { can } from "@/lib/permissions/can"
 import {
   evaluateNoShowAlerts,
   evaluateStagnantServices,
@@ -2432,23 +2433,30 @@ export async function getAppointmentDetailsDataAction(params: {
   partnerId: string
   linkedOrderId?: string | null
   includePlan?: boolean
+  storeId?: string | null
 }) {
   try {
     const user = await requireUser()
     if (!user) return { success: false, error: "Não autenticado" }
 
-    const { appointmentId, partnerId, linkedOrderId } = params
+    const { appointmentId, partnerId, linkedOrderId, storeId: hintStoreId } = params
     const includePlan = params.includePlan ?? !appointmentId
 
-    // Verify view permissions in parallel
-    await Promise.all([
-      requirePermission(partnerId, "appointments", "view"),
-      linkedOrderId ? requirePermission(partnerId, "orders", "view") : Promise.resolve(null),
-    ])
+    // Single partner permission check (avoids duplicate requireUser + assertNotLocked calls)
+    const access = await requirePermission(partnerId, "appointments", "view", user)
+    if (linkedOrderId) {
+      const hasOrdersView = can(
+        { role_id: access.roleId, role: access.roleId, permissions: access.permissions },
+        "orders.view"
+      )
+      if (!hasOrdersView) {
+        throw new ForbiddenError("Você não tem permissão para visualizar pedidos.")
+      }
+    }
 
     const supabase = createAdminClient()
 
-    // Run core database queries in parallel
+    // Run core database queries (and speculative store permission check when storeId is known) in parallel
     const [appointmentRes, orderRes, orderItemsRes, appointmentItemsRes, partnerPlanRes] = await Promise.all([
       appointmentId
         ? supabase
@@ -2492,6 +2500,12 @@ export async function getAppointmentDetailsDataAction(params: {
             .in("status", ["active", "trialing", "past_due"])
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      hintStoreId
+        ? requireStorePermission(hintStoreId, partnerId, "appointments", "view")
+        : Promise.resolve(null),
+      hintStoreId && linkedOrderId
+        ? requireStorePermission(hintStoreId, partnerId, "orders", "view")
+        : Promise.resolve(null),
     ])
 
     if (appointmentId && (appointmentRes.error || !appointmentRes.data)) {
@@ -2508,16 +2522,18 @@ export async function getAppointmentDetailsDataAction(params: {
       }
     }
 
-    // Verify store permissions concurrently if present
+    // Verify any remaining store permissions (only when DB store_id differs from already-verified hintStoreId)
+    // and run product/service enrichment concurrently in a single roundtrip.
     const storeChecks: Promise<any>[] = []
-    if (appointmentScope?.store_id) {
+    if (appointmentScope?.store_id && appointmentScope.store_id !== hintStoreId) {
       storeChecks.push(requireStorePermission(appointmentScope.store_id, partnerId, "appointments", "view"))
     }
-    if (orderRes.data?.store_id && orderRes.data.store_id !== appointmentScope?.store_id) {
+    if (
+      orderRes.data?.store_id &&
+      orderRes.data.store_id !== hintStoreId &&
+      orderRes.data.store_id !== appointmentScope?.store_id
+    ) {
       storeChecks.push(requireStorePermission(orderRes.data.store_id, partnerId, "orders", "view"))
-    }
-    if (storeChecks.length > 0) {
-      await Promise.all(storeChecks)
     }
 
     // Process Partner Plan
@@ -2525,20 +2541,27 @@ export async function getAppointmentDetailsDataAction(params: {
 
     // Enrich appointment items only when there are actual product/service IDs.
     let appointmentItems = []
+    const rawAppointmentItems = appointmentItemsRes.data || []
+    const productIds = appointmentItemsRes.data
+      ? [...new Set(rawAppointmentItems.map((item: any) => item.product_id).filter(Boolean))]
+      : []
+    const serviceIds = appointmentItemsRes.data
+      ? [...new Set(rawAppointmentItems.map((item: any) => item.service_id).filter(Boolean))]
+      : []
+
+    const [productsRes, servicesRes] = await Promise.all([
+      productIds.length > 0
+        ? supabase.from("products").select("id, name, sku, stock_available, images").eq("partner_id", partnerId).or(appointmentScope?.store_id ? `store_id.eq.${appointmentScope.store_id},store_id.is.null` : "store_id.is.null").in("id", productIds)
+        : Promise.resolve({ data: [] }),
+      serviceIds.length > 0
+        ? supabase.from("services").select("id, name, resources").eq("partner_id", partnerId).or(appointmentScope?.store_id ? `store_id.eq.${appointmentScope.store_id},store_id.is.null` : "store_id.is.null").in("id", serviceIds)
+        : Promise.resolve({ data: [] }),
+      ...storeChecks,
+    ])
+
     if (appointmentItemsRes.data) {
       const isMarketplaceApt = Boolean(appointmentScope?.marketplace_order_id)
       const aptServiceName = appointmentScope?.service_name || ''
-
-      const productIds = [...new Set(appointmentItemsRes.data.map((item: any) => item.product_id).filter(Boolean))]
-      const serviceIds = [...new Set(appointmentItemsRes.data.map((item: any) => item.service_id).filter(Boolean))]
-      const [productsRes, servicesRes] = await Promise.all([
-        productIds.length > 0
-          ? supabase.from("products").select("id, name, sku, stock_available, images").eq("partner_id", partnerId).or(appointmentScope?.store_id ? `store_id.eq.${appointmentScope.store_id},store_id.is.null` : "store_id.is.null").in("id", productIds)
-          : Promise.resolve({ data: [] }),
-        serviceIds.length > 0
-          ? supabase.from("services").select("id, name, resources").eq("partner_id", partnerId).or(appointmentScope?.store_id ? `store_id.eq.${appointmentScope.store_id},store_id.is.null` : "store_id.is.null").in("id", serviceIds)
-          : Promise.resolve({ data: [] }),
-      ])
       const productsMap = new Map<string, any>((productsRes.data || []).map((product: any) => [String(product.id), product]))
       const servicesMap = new Map<string, any>((servicesRes.data || []).map((service: any) => [String(service.id), service]))
 

@@ -18,11 +18,11 @@ export default function QuoteSkeleton({ count = 5, viewMode = "list" }: QuoteSke
                 {arr.map((_, i) => (
                     <div
                         key={i}
-                        className="bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border overflow-hidden flex flex-col h-[230px] animate-pulse"
+                        className="bg-white dark:bg-dark-surface rounded-2xl overflow-hidden flex flex-col h-[230px] animate-pulse"
                     >
                         <div className="h-1 bg-brand-border dark:bg-dark-border/50 w-full" />
                         <div className="flex gap-4 p-4 pb-0 pt-5">
-                            <div className="w-12 h-12 rounded-xl bg-brand-gray dark:bg-transparent border border-brand-border dark:border-dark-border shrink-0" />
+                            <div className="w-12 h-12 rounded-xl bg-brand-gray dark:bg-transparent shrink-0" />
                             <div className="flex-1 flex flex-col gap-2 justify-center">
                                 <div className="h-4 bg-brand-gray dark:bg-dark-border rounded w-2/3" />
                                 <div className="h-4 bg-brand-gray dark:bg-dark-border rounded w-1/3" />
@@ -32,7 +32,7 @@ export default function QuoteSkeleton({ count = 5, viewMode = "list" }: QuoteSke
                             <div className="h-3 bg-brand-gray dark:bg-dark-border rounded w-1/4" />
                             <div className="h-4 bg-brand-gray dark:bg-dark-border rounded w-[90%]" />
                         </div>
-                        <div className="mt-auto pt-3 px-4 pb-4 border-t border-brand-border dark:border-dark-border flex items-end justify-between">
+                        <div className="mt-auto pt-3 px-4 pb-4 flex items-end justify-between">
                             <div className="flex flex-col gap-2 w-1/3">
                                 <div className="h-3 bg-brand-gray dark:bg-dark-border rounded w-1/2" />
                                 <div className="h-4 bg-brand-gray dark:bg-dark-border rounded w-full" />
@@ -47,7 +47,7 @@ export default function QuoteSkeleton({ count = 5, viewMode = "list" }: QuoteSke
 
     if (viewMode === "table") {
         return (
-            <div className="w-full overflow-hidden rounded-xl border border-brand-border dark:border-dark-border">
+            <div className="w-full overflow-hidden rounded-xl">
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[800px] border-collapse relative">
                         <thead>
@@ -61,7 +61,7 @@ export default function QuoteSkeleton({ count = 5, viewMode = "list" }: QuoteSke
                         </thead>
                         <tbody>
                             {arr.map((_, i) => (
-                                <tr key={i} className="bg-white dark:bg-dark-background border-b border-brand-border dark:border-dark-border animate-pulse">
+                                <tr key={i} className="bg-white dark:bg-dark-background animate-pulse">
                                     <td className="px-4 py-3"><div className="h-5 w-5 bg-brand-gray dark:bg-dark-border rounded" /></td>
                                     <td className="px-4 py-3">
                                         <div className="flex items-center gap-3">
@@ -87,9 +87,9 @@ export default function QuoteSkeleton({ count = 5, viewMode = "list" }: QuoteSke
 
     // Default "List" Mobile Mode
     return (
-        <div className="flex flex-col w-full bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border overflow-hidden">
+        <div className="flex flex-col w-full bg-white dark:bg-dark-surface rounded-2xl overflow-hidden">
             {arr.map((_, i) => (
-                <div key={i} className="p-4 border-b border-brand-border dark:border-dark-border animate-pulse last:border-0">
+                <div key={i} className="p-4 animate-pulse">
                     <div className="flex justify-between items-start mb-4">
                         <div className="flex flex-col gap-2 w-1/3">
                             <div className="h-4 bg-brand-gray dark:bg-dark-border rounded w-full" />

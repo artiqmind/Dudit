@@ -1298,7 +1298,7 @@ export default function DeliveriesPage({
                         {suggestionsLoading ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {[1, 2, 3, 4].map((i) => (
-                                    <div key={i} className="rounded-2xl border border-brand-border dark:border-dark-border p-4 bg-white dark:bg-dark-surface shadow-xs flex flex-col justify-between space-y-3">
+                                    <div key={i} className="rounded-2xl p-4 bg-white dark:bg-dark-surface shadow-xs flex flex-col justify-between space-y-3">
                                         <div className="h-[84px] w-full bg-gray-200 dark:bg-dark-border rounded-xl animate-pulse" />
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="space-y-2 flex-1 min-w-0">
@@ -1310,7 +1310,7 @@ export default function DeliveriesPage({
                                             </div>
                                             <div className="h-8 w-[90px] bg-gray-200 dark:bg-dark-border rounded-lg shrink-0 animate-pulse" />
                                         </div>
-                                        <div className="space-y-2 border-t border-brand-border/40 dark:border-dark-border/40 pt-2.5">
+                                        <div className="space-y-2 pt-2.5">
                                             <div className="flex justify-between items-center">
                                                 <div className="h-3.5 w-[55%] bg-gray-200 dark:bg-dark-border rounded-md animate-pulse" />
                                                 <div className="h-3.5 w-10 bg-gray-200 dark:bg-dark-border rounded-md animate-pulse" />

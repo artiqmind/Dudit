@@ -406,13 +406,46 @@ export function ExplorarPageClient({
 
     const observerTarget = useRef<HTMLDivElement>(null)
     const AUTO_SCROLL_CAP = 180 // Smooth automatic infinite scroll up to 180 items (6 pages of 30)
+    const FILTER_BACKFILL_BATCH_SIZE = 24
+    const MAX_BACKFILL_PAGES_PER_BATCH = 8
     const [displayCap, setDisplayCap] = useState(AUTO_SCROLL_CAP)
+    const [filterTargetCount, setFilterTargetCount] = useState(FILTER_BACKFILL_BATCH_SIZE)
+    const [reachedFilterScanCap, setReachedFilterScanCap] = useState(false)
+    const filterBackfillPagesRef = useRef(0)
     const fetchFnMountedRef = useRef(false) // Dev-mode strict-mode guard
+
+    const isSpecificCityScope = Boolean(
+        selectedCitySlug &&
+        selectedCitySlug !== "brasil" &&
+        !selectedCitySlug.startsWith("estado-") &&
+        !isStateRoute
+    )
+
+    const hasPriceFilter = useMemo(() => {
+        const minNum = minPrice !== "" && minPrice !== null && minPrice !== undefined ? Number(minPrice) : null
+        const maxNum = maxPrice !== "" && maxPrice !== null && maxPrice !== undefined ? Number(maxPrice) : null
+        return (minNum !== null && Number.isFinite(minNum) && minNum > 0) ||
+            (maxNum !== null && Number.isFinite(maxNum) && maxNum > 0)
+    }, [minPrice, maxPrice])
+
+    const hasActiveClientFilter = Boolean(
+        onlyShipping ||
+        promoOn ||
+        hasPriceFilter ||
+        selectedCondition ||
+        minRating ||
+        deliveryFilter ||
+        (maxDistanceKm && isSpecificCityScope) ||
+        showcaseOnly ||
+        (selectedCategories.length > 0 && (selectedCategories[0] === OUTROS_CATEGORY || selectedCategories.length > 1)) ||
+        (selectedSection && ["promos", "best-rated", "best-sellers"].includes(selectedSection))
+    )
 
     const serverCategory = selectedCategories.length === 1 && selectedCategories[0] !== "Outros"
         ? selectedCategories[0]
         : ""
     const queryKeyString = `${query}:${currentType}:${selectedCitySlug}:${selectedSection}:${serverCategory}`
+    const activeClientFilterKey = `${queryKeyString}|${minPrice}|${maxPrice}|${promoOn}|${selectedCondition}|${onlyShipping}|${minRating ?? ""}|${deliveryFilter}|${isSpecificCityScope ? (maxDistanceKm ?? "") : ""}|${showcaseOnly}|${selectedCategories.join(",")}`
     // Escopo que realmente invalida resultados distantes já carregados:
     // mudar categoria ou aba/tipo (Produtos/Serviços/etc.) NÃO reseta os distantes -
     // eles são filtrados imediatamente em memória via filteredProximityRings.
@@ -423,6 +456,12 @@ export function ExplorarPageClient({
         fetchFnMountedRef.current = false
         setDisplayCap(AUTO_SCROLL_CAP)
     }, [queryKeyString])
+
+    useEffect(() => {
+        filterBackfillPagesRef.current = 0
+        setReachedFilterScanCap(false)
+        setFilterTargetCount(FILTER_BACKFILL_BATCH_SIZE)
+    }, [activeClientFilterKey])
 
     // Reset moreDistant state only when the actual search scope (query, city, section) changes.
     const prevDistantScopeKeyRef = useRef(distantSearchScopeKey)
@@ -688,7 +727,7 @@ export function ExplorarPageClient({
     const recCat = searchParams.get("recCat") || null
 
     // Query fetch
-    const { items: rawItemsUncapped, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteList<
+    const { items: rawItemsUncapped, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, isLoading } = useInfiniteList<
         any,
         MarketplaceListCursor
     >({
@@ -821,20 +860,13 @@ export function ExplorarPageClient({
 
     const rawItems = useMemo(() => {
         const all = rawItemsUncapped || []
+        // Quando há filtro em memória ativo (ex.: Envio fácil, promoção, preço),
+        // não truncamos rawItems antes da filtragem para que itens carregados
+        // em páginas seguintes não sejam descartados antes de passar pelo filtro.
+        if (hasActiveClientFilter) return all
         if (all.length > displayCap) return all.slice(0, displayCap)
         return all
-    }, [rawItemsUncapped, displayCap])
-
-    const reachedAutoScrollCap = (rawItemsUncapped?.length || 0) >= displayCap
-
-    useInfiniteScrollObserver(observerTarget, {
-        enabled: !reachedAutoScrollCap,
-        hasNextPage: !!hasNextPage && !reachedAutoScrollCap,
-        isFetchingNextPage,
-        fetchNextPage,
-        rootMargin: "400px",
-        threshold: 0,
-    })
+    }, [rawItemsUncapped, displayCap, hasActiveClientFilter])
 
     const normalizeMarketplaceItems = useCallback((items: any[]) => {
         if (!Array.isArray(items) || items.length === 0) return []
@@ -1125,19 +1157,15 @@ export function ExplorarPageClient({
     }, [query, currentType, selectedSection, selectedCategories])
 
     const filterConfig = useMemo(() => {
-        return getFilterConfig(selectedSection, pageMode, currentType)
-    }, [selectedSection, pageMode, currentType])
+        return {
+            ...getFilterConfig(selectedSection, pageMode, currentType),
+            showDistance: isSpecificCityScope,
+        }
+    }, [selectedSection, pageMode, currentType, isSpecificCityScope])
 
     const contextualSortOptions = useMemo(() => {
         return getSortOptionsForMode(pageMode, selectedSection, currentType)
     }, [pageMode, selectedSection, currentType])
-
-    const hasPriceFilter = useMemo(() => {
-        const minNum = minPrice !== "" && minPrice !== null && minPrice !== undefined ? Number(minPrice) : null
-        const maxNum = maxPrice !== "" && maxPrice !== null && maxPrice !== undefined ? Number(maxPrice) : null
-        return (minNum !== null && Number.isFinite(minNum) && minNum > 0) ||
-            (maxNum !== null && Number.isFinite(maxNum) && maxNum > 0)
-    }, [minPrice, maxPrice])
 
     const hasProductOnlyFilterInTudo =
         currentType === "tudo" &&
@@ -1186,7 +1214,7 @@ export function ExplorarPageClient({
             filtered = filtered.filter((p) => p.itemType === "produto" && matchesConditionFilter(p, selectedCondition))
         }
 
-        // Filtragem por Envio nacional (transportadora)
+        // Filtragem por Envio fácil (transportadora)
         if (onlyShipping && filterConfig.showShipping !== false) {
             filtered = filtered.filter((p) => matchesShippingFilter(p))
         }
@@ -1201,13 +1229,8 @@ export function ExplorarPageClient({
             filtered = filtered.filter((p) => matchesDeliveryFilter(p, deliveryFilter))
         }
 
-        // Raio de distância (mantém vendedores da mesma cidade mesmo sem lat/lng geocodificados)
-        if (maxDistanceKm) {
-            const isSpecificCityScope = Boolean(
-                selectedCitySlug &&
-                selectedCitySlug !== "brasil" &&
-                !selectedCitySlug.startsWith("estado-")
-            )
+        // Raio de distância (apenas quando uma cidade específica está selecionada)
+        if (maxDistanceKm && isSpecificCityScope) {
             const targetCityName = resolvedCityName ? resolvedCityName.split(" - ")[0] : null
             filtered = filtered.filter((p) =>
                 matchesDistanceFilter(p, maxDistanceKm, userCoords, {
@@ -1261,7 +1284,7 @@ export function ExplorarPageClient({
             return rankMarketplaceItems(filtered)
         }
         return filtered
-    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, showcaseOnly, sortBy, selectedSection, isUncategorized, userCoords, filterConfig, selectedCitySlug, resolvedCityName])
+    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, showcaseOnly, sortBy, selectedSection, isUncategorized, userCoords, filterConfig, isSpecificCityScope, resolvedCityName])
 
     const vitrinesDestaque = useMemo(() => {
         if (rawVitrinesDestaque.length === 0 || hasProductOnlyFilterInTudo) return []
@@ -1272,6 +1295,57 @@ export function ExplorarPageClient({
         () => applyBrowseFilters(dataToFilter, { preserveOrder: true }),
         [applyBrowseFilters, dataToFilter]
     )
+
+    const reachedAutoScrollCap = hasActiveClientFilter
+        ? filteredResults.length >= displayCap
+        : (rawItemsUncapped?.length || 0) >= displayCap
+
+    const handleObserverFetchNextPage = useCallback(() => {
+        if (hasActiveClientFilter) {
+            filterBackfillPagesRef.current = 0
+            setReachedFilterScanCap(false)
+            setFilterTargetCount((prev) => Math.max(prev, filteredResults.length) + FILTER_BACKFILL_BATCH_SIZE)
+        }
+        return fetchNextPage()
+    }, [hasActiveClientFilter, filteredResults.length, fetchNextPage])
+
+    useInfiniteScrollObserver(observerTarget, {
+        enabled: !reachedAutoScrollCap && !reachedFilterScanCap,
+        hasNextPage: !!hasNextPage && !reachedAutoScrollCap && !reachedFilterScanCap,
+        isFetchingNextPage,
+        fetchNextPage: handleObserverFetchNextPage,
+        rootMargin: "400px",
+        threshold: 0,
+    })
+
+    // Auto-backfill quando há filtros ativos em memória (ex.: Envio fácil, promoção,
+    // preço, avaliação, etc.): continua buscando páginas seguintes até acumular itens
+    // suficientes que atendam aos filtros, acabar o catálogo ou atingir o limite do lote.
+    useEffect(() => {
+        if (!hasActiveClientFilter) return
+        if (isContentLoading || isFetchingNextPage || isFetchNextPageError) return
+        if (!hasNextPage || reachedAutoScrollCap || reachedFilterScanCap) return
+        if (filteredResults.length >= filterTargetCount) return
+
+        if (filterBackfillPagesRef.current >= MAX_BACKFILL_PAGES_PER_BATCH) {
+            setReachedFilterScanCap(true)
+            return
+        }
+
+        filterBackfillPagesRef.current += 1
+        void fetchNextPage()
+    }, [
+        hasActiveClientFilter,
+        isContentLoading,
+        isFetchingNextPage,
+        isFetchNextPageError,
+        hasNextPage,
+        reachedAutoScrollCap,
+        reachedFilterScanCap,
+        filteredResults.length,
+        filterTargetCount,
+        fetchNextPage,
+    ])
 
     // Funnel event: capture each distinct search context once, after the
     // current query finished loading so results_count is accurate. The raw term
@@ -1353,13 +1427,13 @@ export function ExplorarPageClient({
         if (onlyShipping) count++
         if (minRating) count++
         if (deliveryFilter) count++
-        if (maxDistanceKm) count++
+        if (maxDistanceKm && isSpecificCityScope) count++
         if (showcaseOnly) count++
         if (!groupByProximity) count++
         if (sortBy !== "relevancia") count++
         if (currentType !== "tudo") count++
         return count
-    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, showcaseOnly, groupByProximity, sortBy, currentType])
+    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType])
 
     const isCategoryMode = pageMode === "category" && selectedCategories.length === 1
     const categoryName = isCategoryMode ? selectedCategories[0] : null
@@ -1439,6 +1513,12 @@ export function ExplorarPageClient({
             } catch { }
         }
         setSelectedCitySlug(citySlug)
+        const nextIsSpecificCity = Boolean(citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-"))
+        if (!nextIsSpecificCity && maxDistanceKm) {
+            setMaxDistanceKm(null)
+            updateUrl(citySlug, selectedCategories, query, currentType, selectedSection, { maxDistanceKm: null })
+            return
+        }
         updateUrl(citySlug, selectedCategories, query, currentType, selectedSection)
     }
 
@@ -1801,7 +1881,7 @@ export function ExplorarPageClient({
         if (onlyShipping) {
             chips.push({
                 key: "shipping",
-                label: "Envio nacional",
+                label: "Envio fácil",
                 value: "Ativo",
                 onRemove: () => patchFilters({ shipping: false }),
             })
@@ -1823,7 +1903,7 @@ export function ExplorarPageClient({
                 onRemove: () => patchFilters({ delivery: "" }),
             })
         }
-        if (maxDistanceKm) {
+        if (maxDistanceKm && isSpecificCityScope) {
             chips.push({
                 key: "distance",
                 label: "Distância",
@@ -1871,7 +1951,7 @@ export function ExplorarPageClient({
         }
         return chips
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug])
+    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug])
 
     const getItemUrl = (item: any) => {
         if (item.itemType === "loja") return getStoreUrl(item.partners || item)
@@ -2264,7 +2344,7 @@ export function ExplorarPageClient({
                                             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
                                                 <div>
                                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-green/10 text-brand-green mb-2">
-                                                        Envio Nacional
+                                                        Envio Fácil
                                                     </span>
                                                     <h2 className="text-lg sm:text-xl font-bold text-brand-dark dark:text-dark-heading">
                                                         Disponíveis com envio para todo o Brasil
@@ -2363,12 +2443,15 @@ export function ExplorarPageClient({
                                                 >
                                                     {isFetchingNextPage ? (
                                                         <ThreeDotsLoader />
-                                                    ) : reachedAutoScrollCap ? (
+                                                    ) : (reachedAutoScrollCap || reachedFilterScanCap) ? (
                                                         <Button
                                                             type="button"
                                                             variant="outline"
                                                             onClick={() => {
                                                                 setDisplayCap((prev) => prev + 90)
+                                                                filterBackfillPagesRef.current = 0
+                                                                setReachedFilterScanCap(false)
+                                                                setFilterTargetCount((prev) => Math.max(prev, filteredResults.length) + FILTER_BACKFILL_BATCH_SIZE)
                                                                 void fetchNextPage()
                                                             }}
                                                             className="px-6"
@@ -2377,6 +2460,45 @@ export function ExplorarPageClient({
                                                         </Button>
                                                     ) : null}
                                                 </div>
+                                            )}
+                                        </div>
+                                    ) : hasAnyRawResults && hasNextPage ? (
+                                        <div className="py-12 flex flex-col items-center justify-center gap-4 text-center">
+                                            {isFetchingNextPage || (hasActiveClientFilter && !reachedFilterScanCap && !isFetchNextPageError) ? (
+                                                <>
+                                                    <ThreeDotsLoader />
+                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                                                        Buscando mais resultados com os filtros ativos...
+                                                    </p>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body max-w-md">
+                                                        Nenhum resultado encontrado nos itens carregados até agora, mas ainda há mais itens para buscar.
+                                                    </p>
+                                                    <div className="flex flex-wrap items-center justify-center gap-3">
+                                                        <Button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                filterBackfillPagesRef.current = 0
+                                                                setReachedFilterScanCap(false)
+                                                                setFilterTargetCount((prev) => prev + FILTER_BACKFILL_BATCH_SIZE)
+                                                                void fetchNextPage()
+                                                            }}
+                                                        >
+                                                            Buscar em mais resultados
+                                                        </Button>
+                                                        {activeFiltersCount > 0 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                onClick={clearFilters}
+                                                            >
+                                                                Limpar filtros
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </>
                                             )}
                                         </div>
                                     ) : hasAnyRawResults && displayedVitrinesCount === 0 && !hasNextPage && filteredDistantTotalCount === 0 ? (

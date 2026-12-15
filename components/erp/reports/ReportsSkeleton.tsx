@@ -1,5 +1,5 @@
 const PulseBlock = ({ className }: { className?: string }) => (
-    <div className={`animate-pulse rounded-[24px] border border-brand-border bg-brand-gray/40 dark:border-dark-border dark:bg-dark-border/20 ${className}`} />
+    <div className={`animate-pulse rounded-[24px] bg-brand-gray/40 dark:bg-dark-border/20 ${className}`} />
 )
 
 export function ReportsSkeleton() {

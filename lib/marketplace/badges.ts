@@ -27,10 +27,17 @@ function badgeHash(seed: string, id: string): number {
 }
 
 /**
- * Generates a daily per-user seed for low-stock urgency badge rotation.
+ * Generates a daily per-user seed for low-stock urgency badge rotation
+ * using America/Sao_Paulo timezone so server (UTC) and client (BRT) always match.
  */
 export function getVendorBadgeSeed(userId?: string | null): string {
-    return `dudit-${userId ?? "anon"}-${new Date().toDateString()}`
+    const brDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(new Date())
+    return `dudit-${userId ?? "anon"}-${brDate}`
 }
 
 function isProductItem(item: any): boolean {
@@ -44,7 +51,7 @@ function isProductItem(item: any): boolean {
 }
 
 function resolveStock(item: any): number | null {
-    const raw = item._stock ?? item.stock_quantity ?? item.stock_available
+    const raw = item._stock ?? item.stock_available ?? item.stock_quantity
     if (raw === undefined || raw === null || raw === "") return null
     const num = Number(raw)
     return Number.isFinite(num) ? num : null

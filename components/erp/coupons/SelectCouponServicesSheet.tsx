@@ -32,7 +32,7 @@ interface SelectCouponServicesSheetProps {
 
 function ServiceRowSkeleton() {
   return (
-    <Div className="flex animate-pulse items-center gap-4 border-b border-brand-border p-3.5 last:border-0 dark:border-dark-border">
+    <Div className="flex animate-pulse items-center gap-4 p-3.5">
       <Div className="h-12 w-12 shrink-0 rounded-full bg-gray-100 dark:bg-dark-border" />
       <Div className="min-w-0 flex-1 space-y-2">
         <Div className="h-4 w-2/3 rounded bg-gray-100 dark:bg-dark-border" />

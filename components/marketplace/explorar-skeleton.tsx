@@ -42,7 +42,7 @@ function ItemCardSkeleton() {
             <SkeletonLoader height={170} className="rounded-[16px]" />
             <SkeletonLoader height={16} width="85%" className="rounded" />
             <SkeletonLoader height={14} width="50%" className="rounded" />
-            <div className="flex justify-between items-center pt-1 border-t border-gray-50 dark:border-dark-border mt-2">
+            <div className="flex justify-between items-center pt-1 mt-2">
                 <div className="flex items-center gap-2">
                     <SkeletonLoader width={24} height={24} circle />
                     <SkeletonLoader width={60} height={12} className="rounded" />

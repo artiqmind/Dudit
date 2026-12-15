@@ -20,6 +20,7 @@ export interface MpPartnerFields {
   mp_connected_at: string | null
   mp_live_mode: boolean | null
   mp_token_expires_at: string | null
+  mp_holder_verified: boolean
   mp_accepted_payment_methods: Record<string, boolean> | null
 }
 
@@ -70,6 +71,7 @@ export function mapToMpPartnerFields(
     mp_connected_at: connected ? integration?.connected_at ?? null : null,
     mp_live_mode: connected && typeof config.live_mode === "boolean" ? config.live_mode : null,
     mp_token_expires_at: typeof expiresAt === "string" && expiresAt ? expiresAt : null,
+    mp_holder_verified: connected ? Boolean(integration?.metadata?.mp_holder_verified) : false,
     // Kept across disconnects: the seller's method choices are preferences,
     // not connection state (the legacy column behaved the same way).
     mp_accepted_payment_methods:

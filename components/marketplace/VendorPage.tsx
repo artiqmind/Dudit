@@ -2377,15 +2377,17 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
     }, [services, hasPlans])
 
     const vendorFilterConfig = useMemo(() => ({
+        showLocation: false,
         showType: true,
         showCategory: false,
         showPrice: true,
         showPromo: activeContext !== "Planos",
-        showCondition: activeContext === "Produtos",
+        showCondition: true,
         showRating: true,
+        showDistance: false,
         showShipping: false,
         showStoreFilters: false,
-        showBrands: activeContext === "Produtos" && categoryAvailableBrands.length > 0,
+        showBrands: categoryAvailableBrands.length > 0,
     }), [activeContext, categoryAvailableBrands.length])
 
     /**

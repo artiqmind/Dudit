@@ -19,6 +19,11 @@ import {
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { listMarketplaceRecurringPlansAction } from "@/app/actions/marketplace/recurring-subscriptions"
+import { getAdminClient } from "@/lib/supabase/admin"
+import {
+  attachSingleStoreServicesAvailability,
+  getCachedTodayBookedIntervals,
+} from "@/lib/search/service-availability"
 
 export const dynamic = 'force-dynamic'
 
@@ -107,7 +112,7 @@ export default async function VendorPage({
     permanentRedirect(preservedQuery ? `${canonicalUrl}?${preservedQuery}` : canonicalUrl)
   }
 
-  const [userSession, products, services, reviews, statsBase, plan, plansRes, activePromotions] = await Promise.all([
+  const [userSession, products, services, reviews, statsBase, plan, plansRes, activePromotions, todayBookedIntervals] = await Promise.all([
     userSessionPromise,
     getCachedStoreProducts(storeId, partnerId),
     getCachedStoreServices(storeId, partnerId),
@@ -116,6 +121,9 @@ export default async function VendorPage({
     getPartnerPlan(partnerId),
     listMarketplaceRecurringPlansAction(partnerId),
     listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
+    store.opening_hours
+      ? getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient())
+      : Promise.resolve([]),
   ])
   const user = userSession.user
   const sessionData = userSession.sessionData
@@ -132,7 +140,11 @@ export default async function VendorPage({
   const cartCount = sessionData?.cartCount || 0
 
   const filteredProducts = (products || []).filter((p: any) => p.store_is_active !== false)
-  const filteredServices = (services || []).filter((s: any) => s.store_is_active !== false)
+  const filteredServices = attachSingleStoreServicesAvailability(
+    (services || []).filter((s: any) => s.store_is_active !== false),
+    store.opening_hours,
+    todayBookedIntervals,
+  )
 
   const plans = "data" in plansRes && plansRes.success ? (plansRes.data || []) : []
   const normalizedPlans = plans.map((item: any) => {
@@ -272,6 +284,9 @@ export default async function VendorPage({
     zipCode: address?.zip_code || "",
     rating: storeRating,
     createdAt: store.created_at || partner?.created_at,
+    created_at: store.created_at || partner?.created_at || null,
+    is_manually_verified: Boolean(store.is_manually_verified),
+    mp_holder_verified: Boolean(partner?.mp_holder_verified),
     offeringType: (() => { const sells = (store.business_info as any)?.sells || ['products']; return sells.includes('products') && sells.includes('services') ? 'both' : sells.includes('services') ? 'services' : 'products' })(),
     openingHours: store.opening_hours || null,
     phone: store.phone || store.whatsapp_phone || "",

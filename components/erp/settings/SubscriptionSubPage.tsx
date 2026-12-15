@@ -220,7 +220,7 @@ const PlanCard: React.FC<PlanCardProps> = ({
 // ─── Skeleton ──────────────────────────────────────────────────────────────
 
 const PlanCardSkeleton = () => (
-    <div className="rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface animate-pulse">
+    <div className="rounded-2xl bg-white dark:bg-dark-surface animate-pulse">
         <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-24 mb-4" />
         <div className="h-12 bg-gray-200 dark:bg-gray-700 rounded w-32 mb-8" />
         <div className="space-y-3">

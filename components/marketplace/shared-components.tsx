@@ -246,7 +246,6 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
         neighborhood: neighborhood || null,
         distance_km_formatted: partner?.distance_km_formatted || vitrine.distance_km_formatted || null,
     }
-    const category = hideCategory ? null : (vitrine.category || null)
     const reviewsCount = vitrine.reviewsCount ?? 0
     const showRating = (vitrine.rating ?? 0) > 0
     const isBroadScope = locationContext?.scope === "country" || locationContext?.scope === "state"
@@ -350,19 +349,10 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                         )}
                     </div>
                     <div className="flex items-center gap-1.5 text-[12px] md:text-[13px] text-brand-inactive-text mt-0.5 dark:text-dark-body truncate">
-                        {category && (
-                            <span className="font-medium shrink-0">{category}</span>
-                        )}
                         {isBroadScope && locationLabel ? (
-                            <>
-                                {category && <span className="w-1 h-1 rounded-full bg-brand-inactive-text/50 shrink-0" />}
-                                <span className="shrink-0">{locationLabel}</span>
-                            </>
+                            <span className="shrink-0">{locationLabel}</span>
                         ) : (
                             <>
-                                {category && (locationLabel || deliveryTime || distanceLabel || deliveryFeeLabel) && (
-                                    <span className="w-1 h-1 rounded-full bg-brand-inactive-text/50 shrink-0" />
-                                )}
                                 {locationLabel && (
                                     <>
                                         <span className="shrink-0">{locationLabel}</span>
@@ -373,7 +363,15 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                                 )}
                                 {deliveryTime && (
                                     <>
-                                        <span className="font-medium text-brand-dark dark:text-dark-heading shrink-0">{deliveryTime}</span>
+                                        <span className="inline-flex items-center gap-1 font-medium text-brand-dark dark:text-dark-heading shrink-0">
+                                            <img
+                                                src="/images/Capacate.png"
+                                                alt=""
+                                                aria-hidden="true"
+                                                className="w-3.5 h-3.5 object-contain shrink-0"
+                                            />
+                                            {deliveryTime}
+                                        </span>
                                         {(distanceLabel || deliveryFeeLabel) && (
                                             <span className="w-1 h-1 rounded-full bg-brand-inactive-text/50 shrink-0" />
                                         )}

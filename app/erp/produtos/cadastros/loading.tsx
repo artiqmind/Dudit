@@ -13,7 +13,7 @@ export default function SettingsLoading() {
 
                 {/* Tabs skeleton */}
                 <div className="mb-8 px-4 md:px-8">
-                    <div className="flex items-center gap-8 border-b border-brand-border dark:border-dark-border pb-[1px]">
+                    <div className="flex items-center gap-8 pb-[1px]">
                         <div className="h-6 w-40 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-4" />
                         <div className="h-6 w-40 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-4" />
                         <div className="h-6 w-44 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-4" />
@@ -26,7 +26,7 @@ export default function SettingsLoading() {
                         {[...Array(8)].map((_, i) => (
                             <div
                                 key={i}
-                                className="flex items-center gap-4 p-5 rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface h-28"
+                                className="flex items-center gap-4 p-5 rounded-2xl bg-white dark:bg-dark-surface h-28"
                                 style={{ animationDelay: `${i * 50}ms` }}
                             >
                                 {/* Icon circle */}

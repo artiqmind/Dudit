@@ -20,7 +20,7 @@ export default function SkeletonLoader() {
 
                 {/* Tabs skeleton */}
                 <div className="mb-6 px-4 md:px-8">
-                    <div className="flex items-center gap-6 border-b border-gray-200 dark:border-dark-border pb-px">
+                    <div className="flex items-center gap-6 pb-px">
                         <div className="h-6 w-16 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
                         <div className="h-6 w-20 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
                         <div className="h-6 w-16 bg-gray-200 dark:bg-dark-border rounded animate-pulse mb-3" />
@@ -78,7 +78,7 @@ export default function SkeletonLoader() {
                         <div className="md:hidden block">
                             <div className="flex flex-col">
                                 {[...Array(6)].map((_, i) => (
-                                    <div key={i} className="py-5 border-b border-brand-border dark:border-dark-border last:border-0 flex items-start gap-4">
+                                    <div key={i} className="py-5 flex items-start gap-4">
                                         {/* Imagem */}
                                         <div className="w-20 h-20 rounded-full bg-gray-200 dark:bg-dark-border animate-pulse shrink-0" />
 

@@ -7,6 +7,19 @@ import { TAGS } from "@/lib/utils/revalidation-tags"
 import { calculateDistance, enrichMarketplaceDistance, formatDistanceLabel } from "@/lib/services/location.service"
 import { applySellerDiversity, calcCategoryBrowseScore, calcTrendingScore } from "@/lib/marketplace/ranking"
 import { applyMarketplaceBadges } from "@/lib/marketplace/badges"
+import { enrichServicesWithAvailability } from "@/lib/search/service-availability"
+
+function hasMpHolderVerified(partner: any): boolean {
+    const integrations = partner?.partner_integrations
+    if (!integrations) return false
+    const list = Array.isArray(integrations) ? integrations : [integrations]
+    return list.some(
+        (i: any) =>
+            i?.provider_slug === "mercadopago" &&
+            i?.status === "connected" &&
+            Boolean(i?.metadata?.mp_holder_verified)
+    )
+}
 
 const DISCOVER_DEBUG = false
 
@@ -579,7 +592,7 @@ function processProduct(item: RawProduct, extra?: Record<string, any>) {
         _views: item.views_last_30_days ?? 0,
         _salesWeek: item.sales_last_7_days ?? 0,
         _sales: item.sales_last_30_days ?? 0,
-        _stock: Number(item.stock_quantity ?? item.stock_available ?? 0),
+        _stock: Number(item.stock_available ?? item.stock_quantity ?? 0),
         _favs: item.favorites_count ?? 0,
         marketplace_score: Number((item as any).marketplace_score ?? 0),
         ...extra,
@@ -593,6 +606,11 @@ function applyUrgencyBadges(sections: HomeSection[], ctx: DiscoverCtx) {
         section.items = applyMarketplaceBadges(section.items, {
             userId: ctx.userId,
         })
+        if (Array.isArray(section._allItems) && section._allItems.length > 0) {
+            section._allItems = applyMarketplaceBadges(section._allItems, {
+                userId: ctx.userId,
+            })
+        }
     }
 }
 
@@ -702,7 +720,7 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> 
             phone, rating, is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation, is_manually_verified, created_at,
             addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
             delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
-            partners!inner(id, showcase_suspended_at, showcase_suspended_until, category_id, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
+            partners!inner(id, showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), partner_integrations(provider_slug, status, metadata), reviews(count))
         `)
         .eq("is_active", true)
         .in("partner_id", allIds)
@@ -1643,6 +1661,8 @@ async function fetchServices(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         return {
             id: item.id,
             short_id: item.short_id || null,
+            store_id: item.store_id || rawStore?.id || null,
+            partner_id: item.partner_id || rawPartner?.id || null,
             name: item.name,
             price: basePrice,
             originalPrice,
@@ -1684,8 +1704,9 @@ function mapVitrineItem(store: any) {
     const rawDelivery = Array.isArray(store.delivery_settings) ? store.delivery_settings[0] : store.delivery_settings
     const storeName = store.name || p?.store_name || "Vendedor"
     const storeImage = store.logo_url || p?.store_image_url
-    const categoryName = p?.category?.parent?.name || p?.category?.name || null
     const reviewsCount = p?.reviews?.[0]?.count || 0
+    const isManuallyVerified = Boolean(store.is_manually_verified)
+    const mpHolderVerified = hasMpHolderVerified(p)
     return {
         id: store.id,
         short_id: store.short_id || null,
@@ -1698,12 +1719,13 @@ function mapVitrineItem(store: any) {
         city: addr?.city || null,
         state: addr?.state || null,
         neighborhood: addr?.neighborhood || null,
-        is_manually_verified: Boolean(store.is_manually_verified),
+        is_manually_verified: isManuallyVerified,
+        mp_holder_verified: mpHolderVerified,
         created_at: store.created_at || p?.created_at || null,
         images: storeImage ? [storeImage] : [],
         rating: store.rating,
         reviewsCount,
-        category: categoryName,
+        category: null,
         delivery_settings: rawDelivery || null,
         partners: {
             id: store.id,
@@ -1719,6 +1741,8 @@ function mapVitrineItem(store: any) {
             city: addr?.city || "",
             state: addr?.state || "",
             neighborhood: addr?.neighborhood || null,
+            is_manually_verified: isManuallyVerified,
+            mp_holder_verified: mpHolderVerified,
             delivery_settings: rawDelivery || null,
         },
         itemType: "vitrine" as const,
@@ -2023,10 +2047,7 @@ async function getHomeSectionsUncached(ctx: DiscoverCtx): Promise<HomeSection[]>
 
     const result = finalSections.slice(0, 6)
 
-    // Apply urgency badges
-    applyUrgencyBadges(result, ctx)
-
-    // Batch fetch promotions for partners in result
+    // Batch fetch promotions + enrich service availability in parallel (cached in getSharedHomeSections)
     const partnerIds = new Set<string>()
     for (const section of result) {
         for (const item of section.items) {
@@ -2034,9 +2055,35 @@ async function getHomeSectionsUncached(ctx: DiscoverCtx): Promise<HomeSection[]>
             if (pid) partnerIds.add(pid)
         }
     }
-    if (partnerIds.size > 0) {
-        const { listActivePromotionsForPartnersAction } = await import("@/app/actions/shared/promotions")
-        const promoMap = await listActivePromotionsForPartnersAction([...partnerIds])
+    const serviceSection = result.find((s) => s.id === "services" && Array.isArray(s.items) && s.items.length > 0)
+    const [promoMap, enrichedServiceItems] = await Promise.all([
+        partnerIds.size > 0
+            ? import("@/app/actions/shared/promotions").then(({ listActivePromotionsForPartnersAction }) =>
+                listActivePromotionsForPartnersAction([...partnerIds])
+            )
+            : Promise.resolve(new Map<string, any[]>()),
+        serviceSection
+            ? enrichServicesWithAvailability(serviceSection.items, null, getAdminClient()).catch(() => serviceSection.items)
+            : Promise.resolve(null),
+    ])
+
+    if (serviceSection && enrichedServiceItems) {
+        serviceSection.items = enrichedServiceItems
+        if (Array.isArray(serviceSection._allItems) && serviceSection._allItems.length > 0) {
+            const availById = new Map<string, any>()
+            for (const it of enrichedServiceItems) {
+                if (it?.id && (it as any)._availability) availById.set(String(it.id), (it as any)._availability)
+            }
+            if (availById.size > 0) {
+                serviceSection._allItems = serviceSection._allItems.map((it: any) => {
+                    const av = it?.id ? availById.get(String(it.id)) : undefined
+                    return av ? { ...it, _availability: av } : it
+                })
+            }
+        }
+    }
+
+    if (promoMap.size > 0) {
         for (const section of result) {
             for (const item of section.items) {
                 const pid = getPartnerId(item)
@@ -2153,7 +2200,7 @@ const getSharedHomeSections = (
     ctx: DiscoverCtx,
 ) => unstable_cache(
     async () => getHomeSectionsUncached({ ...ctx, userId: null, coords: null }),
-    [`discover:home:shared:v5:${scope}:${citySlug}:${stateOnly ? "state" : "city"}`],
+    [`discover:home:shared:v6:${scope}:${citySlug}:${stateOnly ? "state" : "city"}`],
     {
         revalidate: 300, // Cache for 5 minutes (was 60s)
         tags: [TAGS.marketplace, TAGS.products(), "services", "campaigns", TAGS.advertisements],
@@ -2344,6 +2391,10 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
             }
         }
     }
+
+    // Apply urgency badges ("Últimos X") per-user in memory (O(N), <0.1ms)
+    // so Homepage matches Explore and VendorPage for the same user and product.
+    applyUrgencyBadges(sections, ctx)
 
     return sections
 }

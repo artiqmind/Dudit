@@ -40,7 +40,6 @@ import { MoreAppointmentsSheet, AddUnavailableSheet } from './sheets/ActionsShee
 import { MobileView, DayView, TimelineView, MonthView } from './views/CalendarViews';
 import {
     createAppointmentsAction,
-    getAppointmentHistoryAction,
     getAppointmentsByDateRangeAction,
     updateAppointmentAction,
     deleteAppointmentAction,
@@ -458,21 +457,12 @@ const AppointmentsPage = ({
             return;
         }
 
-        // Open sheet INSTANTLY - never block the UI
+        // Open sheet INSTANTLY - never block the UI.
+        // History is loaded lazily inside AppointmentSheet only when the user opens it,
+        // avoiding a sequential Next.js Server Action waterfall that delays drawer details.
         setSheetMode('view');
         setSelectedAppointment(appointment);
         setIsSheetOpen(true);
-
-        // Load history in background (enriches the sheet after it's already visible)
-        getAppointmentHistoryAction(appointment.id).then((historyRes) => {
-            if (historyRes.success) {
-                setSelectedAppointment(prev =>
-                    prev && prev.id === appointment.id
-                        ? { ...prev, activityLog: historyRes.history }
-                        : prev
-                );
-            }
-        });
     };
 
     const handleDeleteUnavailable = async (appointmentId: string, deleteAll: boolean, category: string) => {

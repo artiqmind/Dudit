@@ -1,13 +1,14 @@
 import type { SortOption } from "./explorar-constants"
 
 export interface FilterConfig {
+    showLocation?: boolean
     showSubcategories?: boolean
     showType?: boolean
     showCategory?: boolean
     showPrice?: boolean
     showSort?: boolean
     showPromo?: boolean
-    /** Envio nacional (transportadora) - faz sentido só para produtos. */
+    /** Envio fácil (transportadora) - faz sentido só para produtos. */
     showShipping?: boolean
     /** Avaliação mínima (nota) - vale para produtos, serviços e lojas. */
     showRating?: boolean

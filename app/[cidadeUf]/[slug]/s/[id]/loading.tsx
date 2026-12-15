@@ -4,7 +4,7 @@ import { SkeletonLoader } from "@/components/reusable"
 
 function BookingPanelSkeleton() {
     return (
-        <div className="bg-white dark:bg-dark-surface p-6 rounded-2xl border border-brand-border dark:border-dark-border">
+        <div className="bg-white dark:bg-dark-surface p-6 rounded-2xl">
             {/* Service type badge + duration */}
             <div className="flex items-center gap-2 mb-4">
                 <SkeletonLoader width={72} height={20} />
@@ -63,7 +63,7 @@ function BookingPanelSkeleton() {
             <SkeletonLoader width="100%" height={46} className="mb-8" />
 
             {/* Local de realização */}
-            <div className="border-t border-gray-100 dark:border-dark-border pt-4 mb-6">
+            <div className="pt-4 mb-6">
                 <SkeletonLoader width={180} height={20} className="mb-4" />
                 <div className="space-y-3">
                     {[...Array(2)].map((_, i) => (
@@ -76,7 +76,7 @@ function BookingPanelSkeleton() {
             </div>
 
             {/* Informações importantes accordion */}
-            <div className="border-t border-gray-100 dark:border-dark-border py-3 mb-6">
+            <div className="py-3 mb-6">
                 <div className="flex items-center justify-between py-2">
                     <SkeletonLoader width={160} height={16} />
                     <SkeletonLoader width={16} height={16} />
@@ -84,7 +84,7 @@ function BookingPanelSkeleton() {
             </div>
 
             {/* Store card */}
-            <div className="rounded-xl p-5 border border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-border/30">
+            <div className="rounded-xl p-5 bg-gray-50 dark:bg-dark-border/30">
                 <div className="flex items-center gap-3 mb-4">
                     <SkeletonLoader width={48} height={48} circle />
                     <div className="flex-1">
@@ -166,11 +166,11 @@ export default function ServiceDetailsLoading() {
                         </div>
 
                         {/* Reviews */}
-                        <div className="border-t border-gray-100 dark:border-dark-border pt-2">
+                        <div className="pt-2">
                             <SkeletonLoader width={192} height={28} className="mb-6 mt-8" />
 
                             {/* Rating summary */}
-                            <div className="border border-gray-100 dark:border-dark-border rounded-xl p-5 mb-8">
+                            <div className="rounded-xl p-5 mb-8">
                                 <div className="flex gap-8 items-center">
                                     <div className="text-center shrink-0">
                                         <SkeletonLoader width={64} height={56} className="mb-2 mx-auto" />
@@ -197,7 +197,7 @@ export default function ServiceDetailsLoading() {
                             {/* Individual reviews */}
                             <div className="space-y-6">
                                 {[...Array(3)].map((_, i) => (
-                                    <div key={i} className="border-b border-gray-100 dark:border-dark-border pb-6 last:border-0">
+                                    <div key={i} className="pb-6">
                                         <div className="flex items-start gap-3 mb-3">
                                             <SkeletonLoader width={36} height={36} circle />
                                             <div className="flex-1">
@@ -228,7 +228,7 @@ export default function ServiceDetailsLoading() {
             </div>
 
             {/* Mobile bottom bar */}
-            <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t border-gray-100 dark:border-dark-border p-4 z-50 flex gap-3 lg:hidden shadow-lg">
+            <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface p-4 z-50 flex gap-3 lg:hidden shadow-lg">
                 <SkeletonLoader width={48} height={48} circle />
                 <SkeletonLoader width="100%" height={48} />
             </div>
