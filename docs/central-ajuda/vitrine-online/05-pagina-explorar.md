@@ -92,7 +92,7 @@ Dependendo do contexto, a página Explorar mostra carrosséis de seções espec�
 | Seção | Critério de exibição |
 | :--- | :--- |
 | **Vendedores em destaque** | Lojas com melhor reputação e avaliações |
-| **Vídeos da comunidade** | Vídeos deixados por vendedores na plataforma |
+| **Vídeos da comunidade** | Vídeos curtos de lojas parceiras priorizando sua cidade e completando com destaques do estado e do Brasil |
 | **Patrocinados na sua região** | Anúncios patrocinados relevantes à sua localização |
 
 [IMAGEM: Carrossel de "Vendedores em destaque" com cards de lojas]

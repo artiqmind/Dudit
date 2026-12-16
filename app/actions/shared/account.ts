@@ -152,14 +152,23 @@ export async function requestAccountDeletionCodeAction(
     const country = getTrustedClientCountry(reqHeaders) || "unknown"
     const templateId = SMTP2GO_TEMPLATE_IDS.accountDeletionCode || undefined
 
-    // 3. Invalidate prior unverified requests, insert new request, and dispatch email in parallel
-    const [, { data: requestRow, error: insertError }, emailResult] = await Promise.all([
-      admin
-        .from("account_deletion_requests")
-        .update({ expires_at: nowIso })
-        .eq("user_id", user.id)
-        .is("verified_at", null)
-        .lt("created_at", nowIso),
+    // 3. Invalidate prior unverified requests BEFORE inserting the new one.
+    // Doing both in parallel let the UPDATE match the freshly inserted row
+    // (created_at <= nowIso) and expire the new code immediately.
+    const { error: invalidateError } = await admin
+      .from("account_deletion_requests")
+      .update({ expires_at: nowIso })
+      .eq("user_id", user.id)
+      .is("verified_at", null)
+
+    if (invalidateError) {
+      SecureLogger.warn("Failed to invalidate prior account deletion requests", {
+        userId: user.id,
+        error: invalidateError.message,
+      })
+    }
+
+    const [{ data: requestRow, error: insertError }, emailResult] = await Promise.all([
       admin
         .from("account_deletion_requests")
         .insert({

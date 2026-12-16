@@ -43,13 +43,13 @@ export const ServiceResourcesTab: React.FC<ServiceResourcesTabProps> = ({
     }
 
     const addResource = () => {
-        const newResources = [...resources, {
+        const newResources = [{
             name: "",
             quantity: 1,
             usage_type: "consumed",
             isEditing: true,
             isManual: true
-        }]
+        }, ...resources]
         manualChange("resources", newResources)
     }
 

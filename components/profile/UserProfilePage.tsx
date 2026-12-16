@@ -858,6 +858,7 @@ export function UserProfilePage({
                                 title="Erro ao enviar código"
                                 message={`${deleteError} ${deleteAttemptsRemaining !== null && deleteAttemptsRemaining > 0 && `Tentativas restantes: ${deleteAttemptsRemaining}`}`}
                                 color="red"
+                                className="mb-2"
                             />
                         )}
 

@@ -644,3 +644,87 @@ export async function sendAccountDeletedEmail(payload: AccountDeletedEmailPayloa
     text,
   })
 }
+
+// ============================================================================
+// 5. Demanda do Marketplace ("Estou procurando isso")
+// ============================================================================
+
+export interface MarketplaceDemandEmailPayload {
+  demandType: string
+  term: string
+  cityLabel?: string | null
+  pageUrl?: string | null
+  userId?: string | null
+  userEmail?: string | null
+  userName?: string | null
+  createdAt?: string | Date
+}
+
+export async function sendMarketplaceDemandEmail(payload: MarketplaceDemandEmailPayload) {
+  const formattedDate = formatDateTime(payload.createdAt)
+  const term = payload.term.trim()
+  const demandType = payload.demandType.trim() || "Demanda"
+  const subjectTerm = term.replace(/\s+/g, " ")
+  const shortTerm = subjectTerm.length > 80 ? `${subjectTerm.slice(0, 77)}...` : subjectTerm
+  const subject = `[Nova Demanda] ${demandType}: "${shortTerm}"${payload.cityLabel ? ` — ${payload.cityLabel}` : ""}`
+
+  const details: InfoRow[] = [{ label: "Tipo de demanda", value: demandType }]
+  if (payload.cityLabel) details.push({ label: "Cidade", value: payload.cityLabel })
+  if (payload.userName) details.push({ label: "Usuário", value: payload.userName })
+  if (payload.userEmail) details.push({ label: "E-mail", value: payload.userEmail })
+  details.push({ label: "Data", value: formattedDate })
+
+  const technicalDetails: InfoRow[] = []
+  if (payload.userId) technicalDetails.push({ label: "User ID", value: payload.userId })
+  if (payload.pageUrl) technicalDetails.push({ label: "Página", value: payload.pageUrl })
+
+  const html = renderBaseEmailLayout({
+    accentColor: "#16A34A",
+    badgeLabel: "Demanda do Marketplace",
+    badgeBg: "#DCFCE7",
+    badgeText: "#166534",
+    title: `Nova demanda: "${shortTerm}"`,
+    subtitle: 'Enviada pelo formulário "Estou procurando isso" do marketplace.',
+    highlightBox: {
+      label: "Tipo de demanda",
+      value: demandType,
+      note: payload.cityLabel ? `Cidade: ${payload.cityLabel}` : undefined,
+    },
+    mainMessage: {
+      title: "O que o cliente procura",
+      body: term,
+    },
+    details,
+    technicalDetails,
+    footerText: `Dudit Marketplace • ${formattedDate}`,
+  })
+
+  const text = buildPlainText([
+    {
+      heading: "NOVA DEMANDA DO MARKETPLACE",
+      lines: details.map((d) => `${d.label}: ${d.value}`),
+    },
+    {
+      heading: "O QUE O CLIENTE PROCURA",
+      lines: [term],
+    },
+    technicalDetails.length > 0
+      ? {
+          heading: "METADADOS TÉCNICOS",
+          lines: technicalDetails.map((d) => `${d.label}: ${d.value}`),
+        }
+      : { lines: [] },
+  ])
+
+  return CloudflareEmailService.sendEmail({
+    fromName: "Dudit Marketplace",
+    replyTo: payload.userEmail
+      ? payload.userName
+        ? { address: payload.userEmail, name: payload.userName }
+        : payload.userEmail
+      : undefined,
+    subject,
+    html,
+    text,
+  })
+}

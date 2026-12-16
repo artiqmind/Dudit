@@ -1,7 +1,6 @@
 import "server-only"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { cancelMpSubscription } from "@/lib/services/mercadopago/subscriptions"
-import { decrypt } from "@/lib/cryptoService"
 import { MERCADOPAGO_PROVIDER } from "@/lib/services/payments/mercadopago-integration"
 import { S3Client, ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3"
 import { getR2ServerConfig } from "@/lib/r2/r2-server-config"
@@ -397,13 +396,16 @@ export class AccountDeletionService {
    * Disconnect and delete external WhatsApp instances.
    */
   static async disconnectWhatsApp(partnerId: string): Promise<number> {
+    const { deleteEvolutionInstance, describeDeletionError, resolveEvolutionDeletionTarget } = await import(
+      "@/lib/whatsapp/evolution-instance-deletion"
+    )
     const admin = getAdminClient()
     let disconnectedCount = 0
     let failures = 0
 
     const { data: conns, error: connectionError } = await admin
       .from("partner_whatsapp_connections")
-      .select("id, instance_name, api_key_encrypted")
+      .select("id, provider, instance_name, api_url, api_key_encrypted")
       .eq("partner_id", partnerId)
 
     if (connectionError) {
@@ -411,33 +413,37 @@ export class AccountDeletionService {
     }
 
     for (const conn of conns || []) {
-      if (!conn.instance_name || !conn.api_key_encrypted) {
-        SecureLogger.warn("WhatsApp connection is missing deletion credentials, skipping remote delete", { connectionId: conn.id })
+      // Only Evolution API connections have remote instances managed by us.
+      if (conn.provider !== "evolution") continue
+
+      if (!conn.instance_name) {
+        SecureLogger.warn("WhatsApp connection is missing instance name, skipping remote delete", { connectionId: conn.id })
         continue
       }
 
       try {
-        const apiKey = decrypt(conn.api_key_encrypted, "whatsapp")
-        const evoUrl = process.env.WHATSAPP_EVOLUTION_API_URL || "https://api.dudit.com.br/whatsapp"
-        const response = await fetch(`${evoUrl}/instance/delete/${conn.instance_name}`, {
-          method: "DELETE",
-          headers: { apikey: apiKey }
-        })
-
-        if (response.ok || response.status === 404) {
-          disconnectedCount++
-        } else {
+        const target = resolveEvolutionDeletionTarget(conn)
+        if (!target) {
           failures++
-          SecureLogger.warn("Failed to delete WhatsApp instance on Evolution API server", {
+          SecureLogger.error("WhatsApp connection is missing Evolution API credentials during deletion", {
             connectionId: conn.id,
-            status: response.status
+            instanceName: conn.instance_name,
           })
+          continue
         }
+
+        await deleteEvolutionInstance({
+          apiUrl: target.apiUrl,
+          apiKey: target.apiKey,
+          instanceName: conn.instance_name,
+        })
+        disconnectedCount++
       } catch (err) {
         failures++
         SecureLogger.error("Error connecting to WhatsApp provider during deletion", {
           connectionId: conn.id,
-          error: err
+          instanceName: conn.instance_name,
+          errorMessage: describeDeletionError(err),
         })
       }
     }

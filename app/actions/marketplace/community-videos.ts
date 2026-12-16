@@ -17,6 +17,18 @@ import { resolveCityAndStateFromSlug } from "./products"
 import { sanitizeUUID } from "@/lib/security/input-sanitizer"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { isUuid } from "@/lib/utils/short-id"
+import {
+  rankAndDiversifyCommunityVideos,
+  type CommunityVideoGeoScope,
+} from "@/lib/marketplace/video-ranking"
+import { listActivePromotionsInBatch } from "@/app/actions/shared/promotions"
+import { computeItemDisplayPrice } from "@/lib/services/pricing-engine"
+import { getProductUrl, getServiceUrl, getCollectionUrl } from "@/lib/utils/url-generator"
+import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
+import {
+  filterMarketplaceVisibleProducts,
+  filterMarketplaceVisibleServices,
+} from "@/lib/resolve-marketplace-visibility"
 
 type ActionResult<T = void> = { success: true; data?: T } | { success: false; error: string }
 
@@ -25,6 +37,12 @@ export interface CommunityVideoLinkedItem {
   name: string
   type: "product" | "service" | "collection"
   price?: number | null
+  displayPrice?: number
+  referencePrice?: number | null
+  discountPercent?: number
+  hasDiscount?: boolean
+  showPrice?: boolean
+  itemsCount?: number
   imageUrl?: string | null
   url?: string | null
 }
@@ -43,6 +61,7 @@ export interface CommunityVideoItem {
   moderation_status: string
   views_count: number
   clicks_count: number
+  likes_count?: number
   views_last_30_days?: number
   clicks_last_30_days?: number
   orders_origin_count: number
@@ -50,130 +69,378 @@ export interface CommunityVideoItem {
   created_at: string
   linked_collection_short_id?: string | null
   linked_item?: CommunityVideoLinkedItem | null
+  geo_scope?: CommunityVideoGeoScope
+  is_fallback?: boolean
   partner?: { name?: string; store_image_url?: string | null; short_id?: string | null; id?: string | null; slug?: string | null; city?: string | null; state?: string | null } | null
 }
 
-async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string, limit = 20): Promise<{
+function normalizeLocationText(value?: string | null): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+}
+
+async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string, limit = 16): Promise<{
   items: CommunityVideoItem[]
   nextCursor: string | null
   hasMore: boolean
 }> {
   const admin = getAdminClient()
 
-  // If a city slug is provided, find partner_ids for stores in that city first
-  let cityPartnerIds: string[] | undefined
-  if (citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-")) {
+  // 1. Resolve target geography (city route, state route, or national)
+  let targetCityNorm: string | null = null
+  let targetStateUf: string | null = null
+  const isStateSlug = Boolean(citySlug && citySlug.startsWith("estado-"))
+  const isCitySlug = Boolean(citySlug && citySlug !== "brasil" && !isStateSlug)
+
+  if (isCitySlug && citySlug) {
     const resolved = await resolveCityAndStateFromSlug(citySlug)
     if (resolved) {
-      const { data: cityStores } = await admin
-        .from("stores")
-        .select("partner_id, addresses!store_id!inner(city, state)")
-        .eq("is_active", true)
-        .eq("addresses.city", resolved.city)
-        .ilike("addresses.state", resolved.state)
-
-      const ids = (cityStores || []).map((s: any) => s.partner_id).filter(Boolean)
-      // If no stores found in this city, return empty immediately
-      if (ids.length === 0) {
-        return { items: [], nextCursor: null, hasMore: false }
-      }
-      cityPartnerIds = ids
+      targetCityNorm = normalizeLocationText(resolved.city)
+      targetStateUf = resolved.state.trim().toUpperCase()
     }
-  } else if (citySlug && citySlug.startsWith("estado-")) {
-    const uf = citySlug.replace("estado-", "").toUpperCase()
-    const { data: stateStores } = await admin
-      .from("stores")
-      .select("partner_id, addresses!store_id!inner(state)")
-      .eq("is_active", true)
-      .ilike("addresses.state", uf)
-
-    const ids = (stateStores || []).map((s: any) => s.partner_id).filter(Boolean)
-    if (ids.length === 0) {
-      return { items: [], nextCursor: null, hasMore: false }
-    }
-    cityPartnerIds = ids
+  } else if (isStateSlug && citySlug) {
+    targetStateUf = citySlug.replace("estado-", "").toUpperCase()
   }
 
-  let query = admin
+  // 2. Fetch state stores (covers both city + state in 1 query) and national video pool in parallel
+  const nationalPoolSize = Math.max(limit * 3, 48)
+  const localPoolSize = Math.max(limit * 2, 32)
+
+  let nationalQuery = admin
     .from("community_videos")
     .select("*")
     .eq("moderation_status", "approved")
     .order("published_at", { ascending: false })
-    .limit(limit + 1)
-
-  // Filter by city partners if available
-  if (cityPartnerIds && cityPartnerIds.length > 0) {
-    query = query.in("partner_id", cityPartnerIds)
-  }
+    .limit(nationalPoolSize)
 
   if (cursor) {
-    query = query.lt("published_at", cursor)
+    nationalQuery = nationalQuery.lt("published_at", cursor)
   }
 
-  const { data } = await query
-  const hasMore = data ? data.length > limit : false
-  const items = data ? data.slice(0, limit) as CommunityVideoItem[] : []
+  const [stateStoresRes, nationalVideosRes] = await Promise.all([
+    targetStateUf
+      ? admin
+          .from("stores")
+          .select("id, partner_id, addresses!store_id!inner(city, state)")
+          .eq("is_active", true)
+          .ilike("addresses.state", targetStateUf)
+      : Promise.resolve({ data: null as any[] | null }),
+    nationalQuery,
+  ])
+
+  const cityStoreIds = new Set<string>()
+  const cityPartnerIds = new Set<string>()
+  const stateStoreIds = new Set<string>()
+  const statePartnerIds = new Set<string>()
+
+  for (const s of (stateStoresRes.data || []) as any[]) {
+    if (s.id) stateStoreIds.add(s.id)
+    if (s.partner_id) statePartnerIds.add(s.partner_id)
+
+    if (targetCityNorm) {
+      const addrs = Array.isArray(s.addresses) ? s.addresses : s.addresses ? [s.addresses] : []
+      const matchesCity = addrs.some(
+        (a: any) => normalizeLocationText(a?.city) === targetCityNorm,
+      )
+      if (matchesCity) {
+        if (s.id) cityStoreIds.add(s.id)
+        if (s.partner_id) cityPartnerIds.add(s.partner_id)
+      }
+    }
+  }
+
+  // If we have local/state partners, also fetch a dedicated local/state slice so older local videos
+  // aren't pushed out by national volume.
+  let localVideos: CommunityVideoItem[] = []
+  if (statePartnerIds.size > 0) {
+    let localQuery = admin
+      .from("community_videos")
+      .select("*")
+      .eq("moderation_status", "approved")
+      .in("partner_id", Array.from(statePartnerIds))
+      .order("published_at", { ascending: false })
+      .limit(localPoolSize)
+
+    if (cursor) {
+      localQuery = localQuery.lt("published_at", cursor)
+    }
+    const { data: localData } = await localQuery
+    localVideos = (localData || []) as CommunityVideoItem[]
+  }
+
+  // 3. Deduplicate candidate pool and tag geographic scope (city -> state -> national)
+  const candidateMap = new Map<string, CommunityVideoItem>()
+  for (const v of localVideos) {
+    candidateMap.set(v.id, v)
+  }
+  for (const v of ((nationalVideosRes.data || []) as CommunityVideoItem[])) {
+    if (!candidateMap.has(v.id)) {
+      candidateMap.set(v.id, v)
+    }
+  }
+
+  const candidates = Array.from(candidateMap.values()).map((video) => {
+    let geoScope: CommunityVideoGeoScope = "national"
+    if (targetCityNorm) {
+      const inCity =
+        (video.store_id && cityStoreIds.has(video.store_id)) ||
+        (!video.store_id && cityPartnerIds.has(video.partner_id))
+      const inState =
+        (video.store_id && stateStoreIds.has(video.store_id)) ||
+        (!video.store_id && statePartnerIds.has(video.partner_id))
+      if (inCity) geoScope = "city"
+      else if (inState) geoScope = "state"
+    } else if (targetStateUf) {
+      const inState =
+        (video.store_id && stateStoreIds.has(video.store_id)) ||
+        (!video.store_id && statePartnerIds.has(video.partner_id))
+      if (inState) geoScope = "state"
+    }
+
+    const isFallback = targetCityNorm
+      ? geoScope !== "city"
+      : targetStateUf
+        ? geoScope !== "state"
+        : false
+
+    return {
+      ...video,
+      likes_count: Number((video as any).likes_count ?? 0),
+      geo_scope: geoScope,
+      is_fallback: isFallback,
+    }
+  })
+
+  // 4. Fair meritocratic ranking + seller diversity, preserving geo tier priority
+  const rankedAll = rankAndDiversifyCommunityVideos(candidates, {
+    limit: limit + 1,
+    maxConsecutive: 1,
+    maxPerStore: 2,
+  })
+  const hasMore = rankedAll.length > limit
+  const items = rankedAll.slice(0, limit)
   const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].published_at : null
 
-  // Fetch store data separately to avoid PostgREST schema cache issues
-  if (items.length > 0) {
-    const partnerIds = [...new Set(items.map((i) => i.partner_id).filter(Boolean))]
-    const storeIds = [...new Set(items.map((i) => i.store_id).filter(Boolean))]
+  if (items.length === 0) {
+    return { items: [], nextCursor: null, hasMore: false }
+  }
 
-    if (partnerIds.length > 0 || storeIds.length > 0) {
+  // 5. Batch-enrich ONLY the final selected items (stores + linked products/services/collections)
+  const partnerIds = [...new Set(items.map((i) => i.partner_id).filter(Boolean))]
+  const storeIds = [...new Set(items.map((i) => i.store_id).filter(Boolean))] as string[]
+
+  const productItems = items.filter(
+    (i) => i.linked_item_type === "product" && i.linked_item_id && isUuid(i.linked_item_id),
+  )
+  const serviceItems = items.filter(
+    (i) => i.linked_item_type === "service" && i.linked_item_id && isUuid(i.linked_item_id),
+  )
+  const collectionItems = items.filter(
+    (i) => i.linked_item_type === "collection" && i.linked_item_id,
+  )
+
+  const linkedPartnerIds = [
+    ...new Set(
+      [...productItems, ...serviceItems]
+        .map((i) => i.partner_id)
+        .filter(Boolean),
+    ),
+  ]
+
+  const [storesRes, productsRes, servicesRes, collectionsRes, promotionsMap] = await Promise.all([
+    (async () => {
+      if (partnerIds.length === 0 && storeIds.length === 0) return []
       let storeQuery = admin
         .from("stores")
         .select("id, short_id, slug, name, logo_url, partner_id, addresses!store_id!left(city, state)")
         .eq("is_active", true)
 
-      // Build filter conditions separately for each ID type
       const conditions: string[] = []
-      if (storeIds.length > 0) {
-        conditions.push(`id.in.(${storeIds.join(",")})`)
-      }
-      if (partnerIds.length > 0) {
-        conditions.push(`partner_id.in.(${partnerIds.join(",")})`)
-      }
+      if (storeIds.length > 0) conditions.push(`id.in.(${storeIds.join(",")})`)
+      if (partnerIds.length > 0) conditions.push(`partner_id.in.(${partnerIds.join(",")})`)
 
       if (conditions.length === 1) {
-        // Single condition - use eq/in directly
         if (storeIds.length > 0 && partnerIds.length === 0) {
           storeQuery = storeQuery.in("id", storeIds)
-        } else if (partnerIds.length > 0 && storeIds.length === 0) {
+        } else {
           storeQuery = storeQuery.in("partner_id", partnerIds)
         }
       } else if (conditions.length > 1) {
-        // Multiple conditions - use or
         storeQuery = storeQuery.or(conditions.join(","))
       }
 
       const { data: stores, error: storeError } = await storeQuery
-
-      if (storeError) {
-        console.error("[getCommunityVideos] Store query error:", storeError)
+      if (storeError) console.error("[getCommunityVideos] Store query error:", storeError)
+      return stores || []
+    })(),
+    (async () => {
+      if (productItems.length === 0) return { rows: [] as any[], visibleIds: new Set<string>() }
+      const pIds = [...new Set(productItems.map((i) => i.linked_item_id!))]
+      const [{ data }, visibleIds] = await Promise.all([
+        admin
+          .from("products")
+          .select("id, name, price, promotional_price, images, show_price_in_store, short_id, partner_id, category_id")
+          .in("id", pIds),
+        filterMarketplaceVisibleProducts(pIds),
+      ])
+      return { rows: data || [], visibleIds }
+    })(),
+    (async () => {
+      if (serviceItems.length === 0) return { rows: [] as any[], visibleIds: new Set<string>() }
+      const sIds = [...new Set(serviceItems.map((i) => i.linked_item_id!))]
+      const [{ data }, visibleIds] = await Promise.all([
+        admin
+          .from("services")
+          .select("id, name, price, promotional_price, images, show_price_in_store, short_id, partner_id, category_id")
+          .in("id", sIds),
+        filterMarketplaceVisibleServices(sIds),
+      ])
+      return { rows: data || [], visibleIds }
+    })(),
+    (async () => {
+      if (collectionItems.length === 0) return [] as any[]
+      const colUuids = collectionItems.map((i) => i.linked_item_id!).filter(isUuid)
+      const colShortIds = collectionItems.map((i) => i.linked_item_id!).filter((id) => !isUuid(id))
+      let colQuery = admin.from("collections").select("id, name, short_id, cover_url, items_count")
+      if (colUuids.length > 0 && colShortIds.length > 0) {
+        colQuery = colQuery.or(`id.in.(${colUuids.join(",")}),short_id.in.(${colShortIds.join(",")})`)
+      } else if (colUuids.length > 0) {
+        colQuery = colQuery.in("id", colUuids)
+      } else if (colShortIds.length > 0) {
+        colQuery = colQuery.in("short_id", colShortIds)
       }
+      const { data } = await colQuery
+      return data || []
+    })(),
+    linkedPartnerIds.length > 0
+      ? listActivePromotionsInBatch(linkedPartnerIds).catch(() => ({} as Record<string, any[]>))
+      : Promise.resolve({} as Record<string, any[]>),
+  ])
 
-      type StoreRow = { id: string; name: string | null; logo_url: string | null; partner_id: string; short_id: string | null; slug: string | null; addresses?: { city: string | null; state: string | null }[] | null }
-      const storeByPartnerMap = new Map<string, StoreRow>()
-      const storeByIdMap = new Map<string, StoreRow>()
+  type StoreRow = {
+    id: string
+    name: string | null
+    logo_url: string | null
+    partner_id: string
+    short_id: string | null
+    slug: string | null
+    addresses?: { city: string | null; state: string | null }[] | null
+  }
+  const storeByPartnerMap = new Map<string, StoreRow>()
+  const storeByIdMap = new Map<string, StoreRow>()
 
-      for (const s of (stores || [])) {
-        if (s.id) storeByIdMap.set(s.id, s as StoreRow)
-        if (s.partner_id && !storeByPartnerMap.has(s.partner_id)) storeByPartnerMap.set(s.partner_id, s as StoreRow)
+  for (const s of storesRes as StoreRow[]) {
+    if (s.id) storeByIdMap.set(s.id, s)
+    if (s.partner_id && !storeByPartnerMap.has(s.partner_id)) storeByPartnerMap.set(s.partner_id, s)
+  }
+
+  for (const item of items) {
+    const s = (item.store_id ? storeByIdMap.get(item.store_id) : null) || storeByPartnerMap.get(item.partner_id)
+    const storeName = s?.name || "Loja parceira"
+    item.partner = {
+      name: storeName,
+      store_image_url: s?.logo_url || null,
+      short_id: s?.short_id || null,
+      id: s?.id || null,
+      slug: s?.slug || null,
+      city: s?.addresses?.[0]?.city || null,
+      state: s?.addresses?.[0]?.state || null,
+    }
+  }
+
+  // Attach enriched linked products
+  if (productsRes.rows.length > 0) {
+    const prodMap = new Map<string, any>(productsRes.rows.map((p: any) => [p.id, p]))
+    for (const item of productItems) {
+      const p = prodMap.get(item.linked_item_id!)
+      if (!p || !productsRes.visibleIds.has(p.id)) continue
+      const partnerPromos = (promotionsMap as Record<string, any[]>)[p.partner_id] || []
+      const unitPrice = Number(p.price) || 0
+      const individualPromo = p.promotional_price ? Number(p.promotional_price) : null
+      const pricing = computeItemDisplayPrice(unitPrice, individualPromo, partnerPromos, {
+        productId: p.id,
+        categoryId: p.category_id || undefined,
+      })
+      const storeRow = (item.store_id ? storeByIdMap.get(item.store_id) : null) || storeByPartnerMap.get(item.partner_id)
+      const urlPartner = storeRow || { id: p.partner_id }
+
+      item.linked_item = {
+        id: p.id,
+        name: p.name,
+        type: "product",
+        price: pricing.bestPrice,
+        displayPrice: pricing.bestPrice,
+        referencePrice: pricing.referencePrice || null,
+        discountPercent: pricing.discountPercent,
+        hasDiscount: pricing.hasDiscount,
+        showPrice: p.show_price_in_store !== false,
+        imageUrl: getPrimaryProductDisplayImage(p),
+        url: getProductUrl(p, urlPartner),
       }
+    }
+  }
 
-      for (const item of items) {
-        const s = (item.store_id ? storeByIdMap.get(item.store_id) : null) || storeByPartnerMap.get(item.partner_id)
-        const storeName = s?.name || "Loja parceira"
-        item.partner = {
-             name: storeName,
-            store_image_url: s?.logo_url || null,
-            short_id: s?.short_id || null,
-            id: s?.id || null,
-            slug: s?.slug || null,
-            city: s?.addresses?.[0]?.city || null,
-            state: s?.addresses?.[0]?.state || null,
-        }
+  // Attach enriched linked services
+  if (servicesRes.rows.length > 0) {
+    const servMap = new Map<string, any>(servicesRes.rows.map((s: any) => [s.id, s]))
+    for (const item of serviceItems) {
+      const s = servMap.get(item.linked_item_id!)
+      if (!s || !servicesRes.visibleIds.has(s.id)) continue
+      const partnerPromos = (promotionsMap as Record<string, any[]>)[s.partner_id] || []
+      const unitPrice = Number(s.price) || 0
+      const individualPromo = s.promotional_price ? Number(s.promotional_price) : null
+      const pricing = computeItemDisplayPrice(unitPrice, individualPromo, partnerPromos, {
+        serviceId: s.id,
+        categoryId: s.category_id || undefined,
+      })
+      const rawImages = s.images
+      const img =
+        Array.isArray(rawImages) && rawImages.length > 0
+          ? getR2ImageUrl(rawImages[0], "thumb")
+          : typeof rawImages === "string" && rawImages
+            ? getR2ImageUrl(rawImages, "thumb")
+            : "/images/Placeholder.png"
+      const storeRow = (item.store_id ? storeByIdMap.get(item.store_id) : null) || storeByPartnerMap.get(item.partner_id)
+      const urlPartner = storeRow || { id: s.partner_id }
+
+      item.linked_item = {
+        id: s.id,
+        name: s.name,
+        type: "service",
+        price: pricing.bestPrice,
+        displayPrice: pricing.bestPrice,
+        referencePrice: pricing.referencePrice || null,
+        discountPercent: pricing.discountPercent,
+        hasDiscount: pricing.hasDiscount,
+        showPrice: s.show_price_in_store !== false,
+        imageUrl: img,
+        url: getServiceUrl(s, urlPartner),
+      }
+    }
+  }
+
+  // Attach enriched linked collections
+  if (collectionsRes.length > 0) {
+    const colById = new Map<string, any>(collectionsRes.map((c: any) => [c.id, c]))
+    const colByShort = new Map<string, any>(collectionsRes.map((c: any) => [c.short_id, c]))
+    for (const item of collectionItems) {
+      const c = colById.get(item.linked_item_id!) || colByShort.get(item.linked_item_id!)
+      if (!c) continue
+      item.linked_collection_short_id = c.short_id || null
+      item.linked_item = {
+        id: c.id,
+        name: c.name,
+        type: "collection",
+        itemsCount: c.items_count || 0,
+        imageUrl: c.cover_url
+          ? c.cover_url.startsWith("http")
+            ? c.cover_url
+            : getR2ImageUrl(c.cover_url, "thumb")
+          : "/images/Placeholder.png",
+        url: getCollectionUrl({ short_id: c.short_id, id: c.id }),
       }
     }
   }
@@ -184,11 +451,11 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
 const getCachedCommunityVideosFirstPage = unstable_cache(
   (cityKey: string, limit: number) =>
     _fetchCommunityVideosUncached(cityKey === "__all__" ? undefined : cityKey, undefined, limit),
-  ["community-videos-first-page-v1"],
+  ["community-videos-first-page-v2"],
   { revalidate: 120, tags: ["community-videos"] }
 )
 
-export async function getCommunityVideos(citySlug?: string, cursor?: string, limit = 20): Promise<{
+export async function getCommunityVideos(citySlug?: string, cursor?: string, limit = 16): Promise<{
   items: CommunityVideoItem[]
   nextCursor: string | null
   hasMore: boolean
@@ -331,6 +598,25 @@ export async function getPartnerCommunityVideos(partnerId: string, cursor?: stri
   return { items, nextCursor, hasMore }
 }
 
+async function resolveCollectionLinkedId(
+  collectionRef: string
+): Promise<{ ok: true; id: string } | { ok: false }> {
+  const admin = getAdminClient()
+  const ref = collectionRef.trim()
+  if (!ref) return { ok: false }
+
+  let query = admin.from("collections").select("id, short_id")
+  if (isUuid(ref)) {
+    query = query.eq("id", ref)
+  } else {
+    query = query.eq("short_id", ref)
+  }
+
+  const { data, error } = await query.maybeSingle()
+  if (error || !data) return { ok: false }
+  return { ok: true, id: data.short_id || data.id }
+}
+
 export async function createCommunityVideo(data: {
   title?: string
   description?: string
@@ -389,6 +675,17 @@ export async function createCommunityVideo(data: {
       moderationDeferred = !!moderation.infraFailure
     }
 
+    let linkedItemType = data.linkedItemType || null
+    let linkedItemId = data.linkedItemId?.trim() || null
+
+    if (linkedItemType === "collection" && linkedItemId) {
+      const collection = await resolveCollectionLinkedId(linkedItemId)
+      if (!collection.ok) {
+        return { success: false, error: "Coleção não encontrada. Verifique o link informado." }
+      }
+      linkedItemId = collection.id
+    }
+
     const { data: video, error } = await supabase
       .from("community_videos")
       .insert({
@@ -399,8 +696,8 @@ export async function createCommunityVideo(data: {
         video_url: data.videoUrl,
         video_thumbnail: data.videoThumbnail,
         duration: data.duration,
-        linked_item_type: data.linkedItemType || null,
-        linked_item_id: data.linkedItemId || null,
+        linked_item_type: linkedItemType,
+        linked_item_id: linkedItemId,
         moderation_status: "pending_moderation",
       })
       .select("id")
@@ -477,11 +774,20 @@ export async function updateCommunityVideo(
       moderationDeferred = !!moderation.infraFailure
     }
 
+    let resolvedLinkedItemId = data.linkedItemId?.trim() || null
+    if (data.linkedItemType === "collection" && resolvedLinkedItemId) {
+      const collection = await resolveCollectionLinkedId(resolvedLinkedItemId)
+      if (!collection.ok) {
+        return { success: false, error: "Coleção não encontrada. Verifique o link informado." }
+      }
+      resolvedLinkedItemId = collection.id
+    }
+
     const updateData: Record<string, any> = { updated_at: new Date().toISOString() }
     if (data.title !== undefined) updateData.title = data.title.trim().substring(0, 150) || null
     if (data.description !== undefined) updateData.description = data.description.trim() || null
     if (data.linkedItemType !== undefined) updateData.linked_item_type = data.linkedItemType
-    if (data.linkedItemId !== undefined) updateData.linked_item_id = data.linkedItemId
+    if (data.linkedItemId !== undefined) updateData.linked_item_id = resolvedLinkedItemId
 
     const { error } = await supabase
       .from("community_videos")
@@ -502,6 +808,7 @@ export async function updateCommunityVideo(
     }
 
     await safeRevalidateTag(TAGS.communityVideo(id))
+    await safeRevalidateTag(TAGS.communityVideos)
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || "Erro ao atualizar vídeo" }
@@ -587,6 +894,73 @@ export async function recordVideoClick(id: string): Promise<void> {
     await admin.rpc("increment_community_video_clicks", { p_video_id: videoId })
   } catch {
     // fire-and-forget
+  }
+}
+
+export async function toggleCommunityVideoLike(
+  id: string,
+): Promise<ActionResult<{ liked: boolean; likesCount: number }>> {
+  try {
+    const videoId = sanitizeUUID(id)
+    if (!videoId) return { success: false, error: "Vídeo inválido" }
+
+    const rateLimit = await requireRateLimit(RateLimitCategory.API_GENERAL)
+    if (!rateLimit.success) {
+      return { success: false, error: "Muitas tentativas. Aguarde um instante." }
+    }
+
+    const user = await requireUser()
+    const admin = getAdminClient()
+
+    const { data, error } = await admin.rpc("toggle_community_video_like", {
+      p_video_id: videoId,
+      p_user_id: user.id,
+    })
+
+    if (error) {
+      return { success: false, error: "Não foi possível registrar sua curtida agora." }
+    }
+
+    const row = Array.isArray(data) ? data[0] : data
+    if (!row) {
+      return { success: false, error: "Vídeo não encontrado." }
+    }
+
+    return {
+      success: true,
+      data: {
+        liked: Boolean(row.liked),
+        likesCount: Number(row.likes_count ?? 0),
+      },
+    }
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || "Faça login para curtir vídeos.",
+    }
+  }
+}
+
+export async function getUserLikedCommunityVideoIds(videoIds: string[]): Promise<string[]> {
+  try {
+    if (!Array.isArray(videoIds) || videoIds.length === 0) return []
+    const validIds = videoIds.map((id) => sanitizeUUID(id)).filter((id): id is string => Boolean(id))
+    if (validIds.length === 0) return []
+
+    const supabase = await getSupabaseServerClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user?.id) return []
+
+    const { data, error } = await supabase
+      .from("community_video_likes")
+      .select("video_id")
+      .eq("user_id", user.id)
+      .in("video_id", validIds)
+
+    if (error || !data) return []
+    return data.map((r: any) => r.video_id).filter(Boolean)
+  } catch {
+    return []
   }
 }
 

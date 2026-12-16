@@ -214,7 +214,6 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
                                 <button onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
                                     className="flex items-center gap-1 text-brand-green font-bold text-sm mt-3 hover:underline">
                                     {isDescriptionExpanded ? "Ver menos" : "Ver mais"}
-                                    <ChevronDownIcon size={16} className={`transition-transform ${isDescriptionExpanded ? "rotate-180" : ""}`} />
                                 </button>
                             )}
                         </FormSection>

@@ -29,6 +29,13 @@ Por isso o teto **não pode ir em `NODE_OPTIONS`**: essa env também roda no
 a flag só no processo do `next start`. O `npm run start:next` continua sendo o
 start puro, para debug e comparação.
 
+> **Se o serviço usa um Start Command customizado no Railway, `npm start` não
+> roda.** O wrapper só é acionado por `npm start`. Nesse caso, ou troque o final
+> do comando por `node scripts/start.mjs`, ou passe as flags direto:
+> `node --max-old-space-size=320 --max-semi-space-size=16 node_modules/next/dist/bin/next start`
+> (essa segunda forma evita o processo extra do npm/npx). Para confirmar que o
+> teto valeu, olhe `heapLimitMiB` no log `[DUDIT_MEMORY]`.
+
 Regra prática: `DUDIT_MAX_OLD_SPACE_MB` ≈ 60–70% da RAM do container.
 
 | RAM do container | `DUDIT_MAX_OLD_SPACE_MB` | `DUDIT_SEARCH_CACHE_ENTRIES` |

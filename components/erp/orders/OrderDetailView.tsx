@@ -644,13 +644,13 @@ export default function OrderDetailView({
       case "paid":
         return {
           label: "Pago",
-          color: "text-green-700 dark:text-green-400",
+          color: "text-brand-green",
           Icon: CheckCircleIcon,
         };
       case "partially_paid":
         return {
           label: "Parcialmente Pago",
-          color: "text-brand-orange dark:text-orange-400",
+          color: "text-brand-orange",
           Icon: ClockIcon,
         };
       case "pending":
@@ -663,20 +663,20 @@ export default function OrderDetailView({
       case "cancelled":
         return {
           label: "Cancelado",
-          color: "text-red-700 dark:text-red-400",
+          color: "text-brand-red",
           Icon: XIcon,
         };
       case "awaiting_pickup_payment":
         return {
           label: "Aguardando pagamento na retirada",
-          color: "text-brand-orange dark:text-orange-400",
+          color: "text-brand-orange",
           Icon: ClockIcon,
         };
       default:
         const meta = getPaymentStatusMeta(situation);
         return {
           label: meta.label,
-          color: "text-gray-700 dark:text-gray-400",
+          color: "text-brand-inactive-text dark:text-dark-body",
           Icon: AlertCircleIcon,
         };
     }

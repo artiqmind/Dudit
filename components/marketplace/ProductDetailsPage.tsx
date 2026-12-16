@@ -2615,7 +2615,7 @@ export function ProductDetailsPageClient({
                 maxWidth="sm"
                 title="Informe a quantidade"
                 footer={<Button
-                   
+
                     disabled={!customQuantity || Number(customQuantity) <= 0 || Number(customQuantity) > MAX_STOCK}
                     onClick={() => {
                         setQuantity(Number(customQuantity))
@@ -3020,7 +3020,6 @@ export function ProductDetailsPageClient({
                                         <button onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
                                             className="flex items-center gap-1 text-brand-green font-bold text-sm mt-3 hover:underline">
                                             {isDescriptionExpanded ? "Ver menos" : "Ver mais"}
-                                            <ChevronDownIcon size={16} className={`transition-transform ${isDescriptionExpanded ? "rotate-180" : ""}`} />
                                         </button>
                                     )}
                                 </FormSection>

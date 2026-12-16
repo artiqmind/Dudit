@@ -544,7 +544,6 @@ const CreateQuote = ({ partnerId, onBack, existingQuote, mode, onSaveOverride }:
     // Add Blank Item (Starts in Edit Mode)
     const addBlankItem = () => {
         setQuoteItems(prevItems => [
-            ...prevItems,
             {
                 id: `blank-${Date.now()}`,
                 rowId: `blank-${Date.now()}-${Math.random()}`,
@@ -556,7 +555,8 @@ const CreateQuote = ({ partnerId, onBack, existingQuote, mode, onSaveOverride }:
                 isBlank: true,
                 isEditing: true,
                 isManual: true
-            }
+            },
+            ...prevItems,
         ]);
         setFieldErrors(prev => {
             const next = new Set(prev);

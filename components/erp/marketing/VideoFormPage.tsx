@@ -15,6 +15,7 @@ import { getVideoLinkedItemSummary } from "@/app/actions/marketplace/community-v
 import type { VideoMetadata } from "@/lib/video/shared"
 import { formatDate } from "@/lib/utils"
 import { formatCurrency } from "@/lib/utils/formatters"
+import { useToast } from "@/hooks/use-toast"
 
 interface VideoFormPageProps {
     video?: any
@@ -86,6 +87,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
 export default function VideoFormPage({ video, onSave, onBack, onEdit, onDelete, isLoading, partnerId, readOnly }: VideoFormPageProps) {
     const isEditing = !!video
+    const { toast } = useToast()
     const [saving, setSaving] = useState(false)
 
     const [title, setTitle] = useState("")
@@ -234,6 +236,12 @@ export default function VideoFormPage({ video, onSave, onBack, onEdit, onDelete,
                 linked_product_id: linkedProductId,
                 linked_service_id: linkedServiceId,
                 linked_collection_url: linkedCollectionUrl.trim() || null,
+            })
+        } catch (err: any) {
+            toast({
+                title: "Erro ao salvar vídeo",
+                description: err?.message || "Não foi possível salvar o vídeo.",
+                variant: "destructive",
             })
         } finally {
             setSaving(false)

@@ -9,6 +9,7 @@ import { resolveCityAccentBatch } from "@/app/actions/marketplace/search"
 import { ESTADO_MAP, COMMON_CITY_ACCENTS } from "./explorar-constants"
 import { trackExplicitDemandAction } from "@/app/actions/admin/analytics"
 import { trackEvent } from "@/lib/analytics"
+import { toast } from "@/hooks/use-notification"
 
 function getStateFromCitySlug(citySlug: string | null | undefined): string {
     if (!citySlug || citySlug === "brasil") return "brasil"
@@ -350,11 +351,22 @@ export const ExplorarDemandModal = memo(function ExplorarDemandModal({
         }
 
         try {
-            await trackExplicitDemandAction(
+            const result = await trackExplicitDemandAction(
                 demandTypeLabels[selectedDemandType] || "Quero comprar",
                 term,
-                selectedCitySlug || undefined
+                selectedCitySlug || undefined,
+                typeof window !== "undefined" ? window.location.href : undefined,
+                selectedCitySlug ? formatCitySlugWithAccents(selectedCitySlug) : undefined
             )
+
+            if (!result?.success) {
+                toast.error(
+                    "Não foi possível enviar sua demanda",
+                    result?.error || "Tente novamente em instantes."
+                )
+                return
+            }
+
             trackEvent("search_zero_results", {
                 term,
                 demand_type: demandTypeLabels[selectedDemandType] || "Quero comprar",
@@ -365,6 +377,7 @@ export const ExplorarDemandModal = memo(function ExplorarDemandModal({
             setIsThankYouOpen(true)
         } catch (err) {
             console.error("[DEMAND_SUBMIT] Erro ao enviar demanda:", err)
+            toast.error("Não foi possível enviar sua demanda", "Tente novamente em instantes.")
         } finally {
             setIsSubmittingDemand(false)
             setTimeout(() => {

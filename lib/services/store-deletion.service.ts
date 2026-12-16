@@ -1,6 +1,5 @@
 import "server-only"
 import { getAdminClient } from "@/lib/supabase/admin"
-import { decrypt } from "@/lib/cryptoService"
 import { SecureLogger } from "@/lib/secure-logger"
 import { auditLog } from "@/lib/security/audit-logger"
 import { redis } from "@/lib/redis"
@@ -182,12 +181,15 @@ export class StoreDeletionService {
    * Disconnect and delete external Evolution API WhatsApp instances linked strictly to this store.
    */
   static async disconnectStoreWhatsApp(partnerId: string, storeId: string): Promise<number> {
+    const { deleteEvolutionInstance, describeDeletionError, resolveEvolutionDeletionTarget } = await import(
+      "@/lib/whatsapp/evolution-instance-deletion"
+    )
     const admin = getAdminClient()
     let disconnectedCount = 0
 
     const { data: conns, error } = await admin
       .from("partner_whatsapp_connections")
-      .select("id, instance_name, api_key_encrypted")
+      .select("id, provider, instance_name, api_url, api_key_encrypted")
       .eq("partner_id", partnerId)
       .eq("store_id", storeId)
 
@@ -201,28 +203,28 @@ export class StoreDeletionService {
     }
 
     for (const conn of conns || []) {
-      if (!conn.instance_name || !conn.api_key_encrypted) continue
+      if (conn.provider !== "evolution") continue
+      if (!conn.instance_name) continue
       try {
-        const apiKey = decrypt(conn.api_key_encrypted, "whatsapp")
-        const evoUrl = process.env.WHATSAPP_EVOLUTION_API_URL || "https://api.dudit.com.br/whatsapp"
-        const response = await fetch(`${evoUrl}/instance/delete/${conn.instance_name}`, {
-          method: "DELETE",
-          headers: { apikey: apiKey },
-        })
-        if (response.ok || response.status === 404) {
-          disconnectedCount++
-        } else {
-          SecureLogger.warn("Failed to delete store WhatsApp instance on Evolution API", {
+        const target = resolveEvolutionDeletionTarget(conn)
+        if (!target) {
+          SecureLogger.warn("Store WhatsApp connection is missing Evolution API credentials during deletion", {
             storeId,
             connectionId: conn.id,
-            status: response.status,
           })
+          continue
         }
+        await deleteEvolutionInstance({
+          apiUrl: target.apiUrl,
+          apiKey: target.apiKey,
+          instanceName: conn.instance_name,
+        })
+        disconnectedCount++
       } catch (err) {
         SecureLogger.error("Error disconnecting store WhatsApp instance during deletion", {
           storeId,
           connectionId: conn.id,
-          error: err,
+          errorMessage: describeDeletionError(err),
         })
       }
     }

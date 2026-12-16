@@ -230,7 +230,7 @@ export function MarketplaceDemandTab({ data, selectedCity, onSelectCity }: Marke
                             Nenhuma demanda registrada para o filtro atual
                         </p>
                         <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-1">
-                            Quando os clientes procurarem algo e preencherem o formulário "Estou procurando isso", as solicitações aparecerão aqui.
+                            As novas solicitações do formulário "Estou procurando isso" são enviadas por e-mail para a equipe Dudit. Aqui aparecem apenas as demandas registradas antes dessa mudança.
                         </p>
                     </div>
                 )}

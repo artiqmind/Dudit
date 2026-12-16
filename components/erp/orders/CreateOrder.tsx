@@ -1244,12 +1244,12 @@ export default function CreateOrder({
             name: "",
             unitPrice: 0,
             quantity: 1,
-            sortOrder: items.length,
+            sortOrder: 0,
             isEditing: true,
             sku: "",
             isManual: true
         }
-        setItems([...items, newItem])
+        setItems([newItem, ...items])
         setFieldErrors(prev => {
             const next = new Set(prev)
             next.delete("productSearch")

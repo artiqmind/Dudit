@@ -310,6 +310,11 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
 
     const hasCoupon = useMemo(() => Number(couponDiscountAmount || 0) > 0, [couponDiscountAmount])
 
+    const handleAddBlankItem = () => {
+        addBlankItem();
+        setCurrentPage(1);
+    }
+
     return (
         <FadeIn>
             {/* Desktop View */}
@@ -319,7 +324,7 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                         <section className="space-y-6">
                             <FormSection title="Itens do Pedido" className="mb-8">
                                 <div className="space-y-4">
-                                    {items.map((item: any, idx: number) => (
+                                    {paginatedItems.map((item: any, idx: number) => (
                                         <div key={idx} className="flex items-start gap-4">
                                             <div className="w-16 h-16 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
                                                 <img
@@ -340,6 +345,13 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                                             </div>
                                         </div>
                                     ))}
+                                </div>
+                                <div className="mt-2">
+                                    <Pagination
+                                        currentPage={currentPage}
+                                        totalPages={totalPages}
+                                        onPageChange={(page) => setCurrentPage(page)}
+                                    />
                                 </div>
                             </FormSection>
                         </section>
@@ -686,7 +698,7 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                                         subtitle="Busque produtos no campo acima ou cadastre um item avulso manualmente."
                                         itemButton={isMarketplaceLocked ? undefined : {
                                             text: "Adicionar item manual",
-                                            action: addBlankItem,
+                                            action: handleAddBlankItem,
                                             variant: "outline",
                                         }}
                                     />
@@ -697,7 +709,7 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                             {items.length > 0 && !isMarketplaceLocked && (
                                 <Button
                                     variant="link"
-                                    onClick={addBlankItem}
+                                    onClick={handleAddBlankItem}
                                 >
                                     <PlusIcon size={14} />
                                     Adicionar item manual
@@ -1154,28 +1166,37 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                 {/* 2. Itens do Pedido */}
                 <FormSection title="Itens do Pedido">
                     {isPaidOrder ? (
-                        <div className="space-y-4">
-                            {items.map((item: any, idx: number) => (
-                                <div key={idx} className="flex items-start gap-4">
-                                    <div className="w-16 h-16 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
-                                        <img
-                                            src={getR2ImageUrl(item.image, "thumbnail")}
-                                            className="w-full h-full object-cover rounded-full"
-                                            alt={item.name}
-                                            onError={(e: any) => { e.target.src = "/images/Placeholder.png" }} />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex justify-between items-start mb-1">
-                                            <h4 className="font-bold text-[14px] md:text-[15px] text-brand-dark dark:text-dark-heading truncate">{item.name || "Produto sem nome"}</h4>
-                                            <span className="font-bold text-[14px] md:text-[15px] text-brand-dark dark:text-dark-heading">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                        <div>
+                            <div className="space-y-4">
+                                {paginatedItems.map((item: any, idx: number) => (
+                                    <div key={idx} className="flex items-start gap-4">
+                                        <div className="w-16 h-16 overflow-hidden shrink-0 rounded-full border border-brand-border dark:border-dark-border">
+                                            <img
+                                                src={getR2ImageUrl(item.image, "thumbnail")}
+                                                className="w-full h-full object-cover rounded-full"
+                                                alt={item.name}
+                                                onError={(e: any) => { e.target.src = "/images/Placeholder.png" }} />
                                         </div>
-                                        <div className="text-xs text-brand-inactive-text dark:text-dark-body uppercase mb-2">SKU: {item.sku || "N/A"}</div>
-                                        <div className="flex items-center gap-2 text-xs text-brand-inactive-text dark:text-dark-body">
-                                            <span>{formatProductQuantity(item.quantity, item.unit)} • {formatProductUnitPrice(item.unitPrice, item.unit)}</span>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex justify-between items-start mb-1">
+                                                <h4 className="font-bold text-[14px] md:text-[15px] text-brand-dark dark:text-dark-heading truncate">{item.name || "Produto sem nome"}</h4>
+                                                <span className="font-bold text-[14px] md:text-[15px] text-brand-dark dark:text-dark-heading">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                                            </div>
+                                            <div className="text-xs text-brand-inactive-text dark:text-dark-body uppercase mb-2">SKU: {item.sku || "N/A"}</div>
+                                            <div className="flex items-center gap-2 text-xs text-brand-inactive-text dark:text-dark-body">
+                                                <span>{formatProductQuantity(item.quantity, item.unit)} • {formatProductUnitPrice(item.unitPrice, item.unit)}</span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))}
+                            </div>
+                            <div className="mt-2">
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    onPageChange={(page) => setCurrentPage(page)}
+                                />
+                            </div>
                         </div>
                     ) : (
                         <div className="space-y-4">
@@ -1373,7 +1394,7 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                                         subtitle="Busque produtos no campo acima ou cadastre um item avulso manualmente."
                                         itemButton={isMarketplaceLocked ? undefined : {
                                             text: "Adicionar item manual",
-                                            action: addBlankItem,
+                                            action: handleAddBlankItem,
                                             variant: "outline",
                                         }}
                                     />
@@ -1383,7 +1404,7 @@ export const OrderGeneralTab: React.FC<OrderGeneralTabProps> = ({
                             {items.length > 0 && !isMarketplaceLocked && (
                                 <Button
                                     variant="link"
-                                    onClick={addBlankItem}
+                                    onClick={handleAddBlankItem}
                                     className="p-0 h-auto"
                                 >
                                     <PlusIcon size={14} />

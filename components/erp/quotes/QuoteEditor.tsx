@@ -109,6 +109,10 @@ const QuoteEditor = (props: QuoteEditorProps) => {
     const paginatedItems = props.quoteItems.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
     const [nameErrors, setNameErrors] = React.useState<Record<number, boolean>>({});
     const [priceErrors, setPriceErrors] = React.useState<Record<number, boolean>>({});
+    const handleAddBlankItem = () => {
+        props.addBlankItem();
+        setCurrentPage(1);
+    };
     const statusOptions = [
         { value: 'draft', label: 'Rascunho', icon: FileIcon, color: 'text-gray-500' },
         { value: 'sent', label: 'Enviado', icon: TelegramIcon, color: 'text-blue-500' },
@@ -563,7 +567,7 @@ const QuoteEditor = (props: QuoteEditorProps) => {
                                     subtitle="Busque produtos no campo acima ou cadastre um item avulso manualmente."
                                     itemButton={!itemsLocked ? {
                                         text: "Adicionar item manual",
-                                        action: props.addBlankItem,
+                                        action: handleAddBlankItem,
                                         variant: "outline",
                                     } : undefined}
                                 />
@@ -574,7 +578,7 @@ const QuoteEditor = (props: QuoteEditorProps) => {
                         {!itemsLocked && props.quoteItems.length > 0 && (
                             <Button
                                 variant="link"
-                                onClick={props.addBlankItem}
+                                onClick={handleAddBlankItem}
                             >
                                 <PlusIcon size={14} />
                                 Adicionar item manual

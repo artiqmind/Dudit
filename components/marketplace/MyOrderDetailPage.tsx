@@ -41,7 +41,7 @@ import { ReportReturnModal } from '@/components/marketplace/ReportReturnModal';
 import { MarketplaceExchangeProductPicker, type MarketplaceSelectedExchangeItem } from '@/components/marketplace/MarketplaceExchangeProductPicker';
 import { BuyerReturnRequestTab } from '@/components/marketplace/BuyerReturnRequestTab';
 import { canReportReturnToDudit } from '@/lib/returns/policy';
-import { hasReceivedMpPayment, getOrderDepositSummary, shouldShowSinal, type OrderDepositSummary } from '@/lib/payments/order-financial-state';
+import { hasReceivedMpPayment, getOrderDepositSummary, shouldShowSinal, isSinalPaymentLeg, type OrderDepositSummary } from '@/lib/payments/order-financial-state';
 import {
     DeliveryStatusTimeline,
     DeliveryDriverSection,
@@ -978,6 +978,18 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         order?.checkout_fulfillment?.depositCheckout?.usesDeposit,
     );
     const depositSummary = isDepositOrder ? getOrderDepositSummary(order) : null;
+    // Total do sinal e valor do saldo (o quanto ainda falta pagar do saldo),
+    // nunca o "restante" (que zera quando o pedido já foi quitado).
+    const depositSinalAmount = depositSummary
+        ? (depositSummary.initialChargeAmount > 0.009
+            ? depositSummary.initialChargeAmount
+            : depositSummary.depositAmount)
+        : 0;
+    const depositBalanceAmount = depositSummary
+        ? (depositSummary.balanceAmount > 0.009
+            ? depositSummary.balanceAmount
+            : Math.max(0, depositSummary.fullOrderTotal - depositSinalAmount))
+        : 0;
     const statusConfig = (() => {
         const base = getStatusConfig(order.situation, depositSummary);
         const stageInfo = getOrderStageInfo(order);
@@ -1129,6 +1141,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         isStoreCredit: boolean;
         isExchangeCredit: boolean;
         isMercadoPago: boolean;
+        isSinal: boolean;
+        isReceived: boolean;
         description: string;
     };
 
@@ -1150,13 +1164,20 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 lowerMethod.includes("assinatura") ||
                 lowerMethod.includes("subscription");
             const providerStr = String(entry?.provider || "").toLowerCase();
+            const isMpProvider =
+                providerStr.includes("mercado pago") ||
+                lowerMethod.includes("mercado pago");
             const isMpLeg =
                 !isStoreCredit &&
                 !isExchange &&
                 !isSubscription &&
-                (providerStr.includes("mercado pago") ||
-                    lowerMethod.includes("mercado pago") ||
-                    (!providerStr && order.payment_provider === "Mercado Pago"));
+                (isMpProvider ||
+                    (!providerStr &&
+                        activePaymentEntries.length <= 1 &&
+                        order.payment_provider === "Mercado Pago"));
+            const isSinal = Boolean(
+                isDepositOrder && isSinalPaymentLeg(entry, depositSummary),
+            );
 
             const baseLabel = (() => {
                 if (isExchange) return "Crédito de Troca";
@@ -1165,12 +1186,19 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 const formatted = formatPaymentMethodLabel(rawMethod, null);
                 return formatted || rawMethod;
             })();
+            // Mantém o gateway visível quando o provedor vem separado do método
+            // (ex.: "Pix (Mercado Pago)"), igual ao detalhe do ERP.
+            const methodLabel =
+                isMpProvider && !baseLabel.toLowerCase().includes("mercado pago")
+                    ? `${baseLabel} (Mercado Pago)`
+                    : baseLabel;
 
             const installmentNumber = Math.max(1, Number(entry?.installmentNumber || 1));
-            const label =
-                installmentNumber > 1 && !/\s+-\s*\d+x\s*$/i.test(baseLabel)
-                    ? `${baseLabel} - ${installmentNumber}x`
-                    : baseLabel;
+            const installmentLabel =
+                installmentNumber > 1 && !/\s+-\s*\d+x\s*$/i.test(methodLabel)
+                    ? `${methodLabel} - ${installmentNumber}x`
+                    : methodLabel;
+            const label = isSinal ? `Sinal - ${installmentLabel}` : installmentLabel;
 
             const rawEffective = Number(entry?.effectiveAmount ?? 0);
             const rawAmount = Number(entry?.amount ?? 0);
@@ -1181,11 +1209,14 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     : rawAmount > 0.009
                         ? rawAmount
                         : rawReceived;
+            const isReceived =
+                Number(entry?.amountReceived ?? entry?.amount ?? 0) > 0.009;
 
             const key = `${label.toLowerCase()}::${isMpLeg ? "mp" : "direct"}::${installmentNumber}`;
             const existing = grouped.get(key);
             if (existing) {
                 existing.amount = Math.round((existing.amount + amount) * 100) / 100;
+                existing.isReceived = existing.isReceived || isReceived;
             } else {
                 const providerLabel = isExchange
                     ? "Crédito de troca aplicado"
@@ -1208,6 +1239,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     isStoreCredit,
                     isExchangeCredit: isExchange,
                     isMercadoPago: isMpLeg,
+                    isSinal,
+                    isReceived,
                     description,
                 });
             }
@@ -1225,7 +1258,19 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         });
     })();
 
-    const hasMultiplePaymentMethods = marketplacePaymentLegs.length > 1;
+    // Em pedidos com sinal, só as pernas efetivamente recebidas entram na
+    // quebra por meio de pagamento (cobranças pendentes não são pagamentos).
+    const receivedMarketplacePaymentLegs = marketplacePaymentLegs.filter(
+        (leg) => leg.isReceived,
+    );
+    const displayMarketplacePaymentLegs =
+        isDepositOrder && receivedMarketplacePaymentLegs.length > 0
+            ? receivedMarketplacePaymentLegs
+            : marketplacePaymentLegs;
+    const hasMultiplePaymentMethods = displayMarketplacePaymentLegs.length > 1;
+    const showDepositSummaryRows = Boolean(
+        isDepositOrder && !hasMultiplePaymentMethods,
+    );
 
     const getPaymentTypeLabel = () => {
         if (order.payment_method === "Assinatura (Créditos)") {
@@ -2515,12 +2560,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                     {/* Section 3: Pagamento */}
                                     <FormSection title="Pagamento" hasSeparator>
                                         <div className="space-y-3">
-                                            {shouldShowSinal(depositSummary) && (
+                                            {shouldShowSinal(depositSummary) && showDepositSummaryRows && (
                                                 <ListItem
                                                     icon={PaymentIconEl}
                                                     title={
                                                         <span className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
-                                                            {`Sinal - ${formatCurrency(depositSummary!.initialChargeAmount || 0)}`}
+                                                            {`Sinal - ${formatCurrency(depositSinalAmount)}`}
                                                         </span>
                                                     }
                                                     description={
@@ -2531,34 +2576,35 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                     className="border-none px-0 py-2 !bg-transparent shadow-none hover:border-none cursor-default"
                                                     right={
                                                         <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                            {formatCurrency(depositSummary!.initialChargeAmount || 0)}
+                                                            {formatCurrency(depositSinalAmount)}
                                                         </span>
                                                     }
                                                 />
                                             )}
                                             {shouldShowSinal(depositSummary) &&
+                                                showDepositSummaryRows &&
                                                 depositSummary!.sinalPaid && (
                                                     <ListItem
                                                         icon={PaymentIconEl}
                                                         title={
                                                             <span className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
-                                                                {`Saldo - ${formatCurrency(depositSummary!.remainingBalance)}`}
+                                                                {`Saldo - ${formatCurrency(depositBalanceAmount)}`}
                                                             </span>
                                                         }
                                                         description={
                                                             <span className="text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body font-normal">
-                                                                {depositSummary!.remainingBalance <= 0.009 ? "pago" : "pendente"}
+                                                                {depositSummary!.balanceStatus === "paid" || depositSummary!.remainingBalance <= 0.009 ? "pago" : "pendente"}
                                                             </span>
                                                         }
                                                         className="border-none px-0 py-2 !bg-transparent shadow-none hover:border-none cursor-default"
                                                         right={
                                                             <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                {formatCurrency(depositSummary!.remainingBalance)}
+                                                                {formatCurrency(depositBalanceAmount)}
                                                             </span>
                                                         }
                                                     />
                                                 )}
-                                            {!isDepositOrder && hasMultiplePaymentMethods && (
+                                            {hasMultiplePaymentMethods && (
                                                 <div className="space-y-2">
                                                     <ListItem
                                                         icon={PaymentIconEl}
@@ -2569,18 +2615,24 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                         }
                                                         description={
                                                             <span className="text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body font-normal">
-                                                                {`${marketplacePaymentLegs.length} formas de pagamento`}
+                                                                {`${displayMarketplacePaymentLegs.length} formas de pagamento`}
                                                             </span>
                                                         }
                                                         className="border-none px-0 py-2 !bg-transparent shadow-none hover:border-none cursor-default"
                                                         right={
                                                             <span className="font-bold text-brand-dark dark:text-dark-heading">
-                                                                {formatCurrency(isExchangeOrder && exchangeShortfall > 0 ? exchangeShortfall : totalAmount)}
+                                                                {formatCurrency(
+                                                                    isDepositOrder && depositSummary
+                                                                        ? depositSummary.fullOrderTotal
+                                                                        : isExchangeOrder && exchangeShortfall > 0
+                                                                            ? exchangeShortfall
+                                                                            : totalAmount,
+                                                                )}
                                                             </span>
                                                         }
                                                     />
                                                     <div className="lg:ml-6 lg:pl-6 lg:border-l-2 border-brand-border dark:border-dark-border space-y-1">
-                                                        {marketplacePaymentLegs.map((leg) => (
+                                                        {displayMarketplacePaymentLegs.map((leg) => (
                                                             <ListItem
                                                                 key={leg.key}
                                                                 icon={renderPaymentMethodIcon(leg.label, {

@@ -1,5 +1,4 @@
 import { redis } from "@/lib/redis"
-import { normalizeSearchQuery } from "@/lib/search/normalize"
 import { isBotSearch } from "@/lib/search/bot-detection"
 import type {
     SearchTelemetryInput,
@@ -158,41 +157,6 @@ export async function recordDemandEventTelemetry(input: DemandEventInput): Promi
             if (input.partnerId) {
                 p.incr(`ddt:partner:${input.partnerId}:${dateStr}:contacts`)
                 p.expire(`ddt:partner:${input.partnerId}:${dateStr}:contacts`, TELEMETRY_TTL_SECONDS)
-            }
-        }
-
-        if (input.type === "explicit_demand") {
-            const rawTerm = ((input.metadata?.term as string) || "").trim().slice(0, 100)
-            const rawDemandType = ((input.metadata?.demandType as string) || "").trim()
-
-            if (rawTerm) {
-                const normalizedTerm = normalizeSearchQuery(rawTerm).slice(0, 100)
-                if (!normalizedTerm) return
-
-                // Anti-duplicação: impede que duplo clique ou requisições repetidas em < 10s incrementem a mesma demanda
-                const dedupKey = `ddt:demand:dedup:${cleanCity || "global"}:${rawDemandType}:${normalizedTerm}`
-                const isNew = await redis.set(dedupKey, "1", { nx: true, ex: 10 })
-                if (!isNew) {
-                    return // Já foi registrada nos últimos 10 segundos
-                }
-
-                const displayEntry = rawDemandType ? `${rawDemandType}: ${rawTerm}` : rawTerm
-
-                // 1. Contador e lista de demandas explícitas
-                p.incr(`ddt:demand:${dateStr}:explicit`)
-                p.expire(`ddt:demand:${dateStr}:explicit`, TELEMETRY_TTL_SECONDS)
-
-                p.zincrby(`ddt:demand:${dateStr}:explicit_terms`, 1, displayEntry)
-                p.expire(`ddt:demand:${dateStr}:explicit_terms`, TELEMETRY_TTL_SECONDS)
-
-                // 2. Granularidade por cidade (se houver cidade selecionada)
-                if (cleanCity) {
-                    p.incr(`ddt:demand:${cityPrefix}${dateStr}:explicit`)
-                    p.expire(`ddt:demand:${cityPrefix}${dateStr}:explicit`, TELEMETRY_TTL_SECONDS)
-
-                    p.zincrby(`ddt:demand:${cityPrefix}${dateStr}:explicit_terms`, 1, displayEntry)
-                    p.expire(`ddt:demand:${cityPrefix}${dateStr}:explicit_terms`, TELEMETRY_TTL_SECONDS)
-                }
             }
         }
 

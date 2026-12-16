@@ -1008,7 +1008,7 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
             isManual: true,
             isEditing: true
         }
-        setServices(prev => [...prev, newService])
+        setServices(prev => [newService, ...prev])
         setServicesPage(1)
     }
 
@@ -1022,7 +1022,7 @@ export default function ServiceOrderForm({ partnerId, storeId, onBack, onSaved, 
             isManual: true,
             isEditing: true
         }
-        setProducts(prev => [...prev, newProduct])
+        setProducts(prev => [newProduct, ...prev])
         setProductsPage(1)
     }
 

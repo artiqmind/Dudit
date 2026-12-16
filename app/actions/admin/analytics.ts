@@ -11,9 +11,12 @@
  * 5. Marketplace Search & Demand Intelligence (zero-results search terms, conversions)
  */
 
+import { after } from "next/server"
 import { requireAdminScope } from "@/lib/auth/admin-authorization"
+import { getCurrentUser } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
+import { sanitizeString } from "@/lib/security/input-sanitizer"
 import { getAdminClient } from "@/lib/supabase/admin"
 import {
     getMarketplaceSearchStats,
@@ -21,6 +24,7 @@ import {
     type MarketplaceDemandMetrics,
     type ZeroResultTerm,
 } from "@/lib/services/analytics.service"
+import { sendMarketplaceDemandEmail } from "@/lib/services/email-templates/internal-notifications.template"
 
 // ─── Period Helper ──────────────────────────────────────────────────────────
 
@@ -749,17 +753,82 @@ export async function trackMarketplaceContactClickAction(partnerId: string, stor
 }
 
 /**
- * Track explicit demand submissions from users looking for products/services.
+ * Submit an explicit demand ("Estou procurando isso") from the marketplace.
+ * Sends an internal notification email via Cloudflare Email Sending (no Redis/DB persistence).
  */
-export async function trackExplicitDemandAction(demandType: string, term: string, citySlug?: string) {
-    try {
-        await recordDemandEventTelemetry({
-            type: "explicit_demand",
-            citySlug,
-            metadata: { demandType, term },
-        })
-        return { success: true }
-    } catch {
-        return { success: true } // Non-blocking
+export async function trackExplicitDemandAction(
+    demandType: string,
+    term: string,
+    citySlug?: string,
+    pageUrl?: string,
+    cityLabel?: string
+): Promise<{ success: boolean; error?: string }> {
+    const sanitizedTerm = sanitizeString(typeof term === "string" ? term : "", 200).trim()
+    if (sanitizedTerm.length < 2) {
+        return { success: false, error: "Descreva o que você está procurando." }
     }
+
+    try {
+        const rate = await requireRateLimit(RateLimitCategory.DEMAND_CREATE)
+        if (!rate.success) {
+            return {
+                success: false,
+                error: rate.error || "Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.",
+            }
+        }
+    } catch {
+        return {
+            success: false,
+            error: "Muitas solicitações em pouco tempo. Aguarde alguns minutos e tente novamente.",
+        }
+    }
+
+    const sanitizedDemandType =
+        sanitizeString(typeof demandType === "string" ? demandType : "", 80).trim() || "Demanda"
+    const sanitizedCityLabel = cityLabel ? sanitizeString(cityLabel, 120).trim() : null
+    const sanitizedPageUrl = pageUrl ? sanitizeString(pageUrl, 500).trim() : null
+
+    let userId: string | null = null
+    let userEmail: string | null = null
+    let userName: string | null = null
+
+    try {
+        const user = await getCurrentUser()
+        if (user) {
+            userId = user.id
+            userEmail = user.email || null
+
+            const admin = getAdminClient()
+            const { data: profile } = await admin
+                .from("user_profiles")
+                .select("full_name")
+                .eq("user_id", user.id)
+                .maybeSingle()
+
+            if (profile?.full_name) userName = profile.full_name
+        }
+    } catch {
+        // Non-critical: authenticated user info is optional
+    }
+
+    const payload = {
+        demandType: sanitizedDemandType,
+        term: sanitizedTerm,
+        cityLabel: sanitizedCityLabel,
+        pageUrl: sanitizedPageUrl,
+        userId,
+        userEmail,
+        userName,
+        createdAt: new Date(),
+    }
+
+    after(async () => {
+        try {
+            await sendMarketplaceDemandEmail(payload)
+        } catch (err) {
+            console.error("[trackExplicitDemandAction] Background Cloudflare email error:", err)
+        }
+    })
+
+    return { success: true }
 }

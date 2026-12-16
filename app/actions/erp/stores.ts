@@ -753,14 +753,24 @@ export async function requestStoreDeletionCodeAction(input: {
         const country = getTrustedClientCountry(reqHeaders) || "unknown"
         const sanitizedReason = input.reason ? sanitizeInput(input.reason, 500) : null
 
-        const [, { data: requestRow, error: insertError }, emailResult] = await Promise.all([
-            admin
-                .from("store_deletion_requests")
-                .update({ expires_at: nowIso })
-                .eq("user_id", user.id)
-                .eq("store_id", input.storeId)
-                .is("verified_at", null)
-                .lt("created_at", nowIso),
+        // Invalidate prior unverified requests BEFORE inserting the new one, so the
+        // UPDATE can never match and expire the freshly created request.
+        const { error: invalidateError } = await admin
+            .from("store_deletion_requests")
+            .update({ expires_at: nowIso })
+            .eq("user_id", user.id)
+            .eq("store_id", input.storeId)
+            .is("verified_at", null)
+
+        if (invalidateError) {
+            SecureLogger.warn("Failed to invalidate prior store deletion requests", {
+                userId: user.id,
+                storeId: input.storeId,
+                error: invalidateError.message,
+            })
+        }
+
+        const [{ data: requestRow, error: insertError }, emailResult] = await Promise.all([
             admin
                 .from("store_deletion_requests")
                 .insert({

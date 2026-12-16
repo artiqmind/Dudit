@@ -10,6 +10,9 @@ import {
   USER_INTERESTS_UPDATED_EVENT,
   type UserInterestSummary,
 } from "@/lib/marketplace/user-interests"
+import { rerankVideosPreservingGeoTier } from "@/lib/marketplace/video-ranking"
+import { getUserLikedCommunityVideoIds } from "@/app/actions/marketplace/community-videos"
+import { useSupabase } from "@/providers/supabase-provider"
 
 const VideoModal = dynamic(
   () => import("./VideoModal").then((m) => m.VideoModal),
@@ -25,9 +28,12 @@ export function CommunityVideosCarousel({
   videos,
   title = "Vídeos da comunidade",
 }: CommunityVideosCarouselProps) {
+  const { user } = useSupabase()
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null)
   const [videoDataCache, setVideoDataCache] = useState<Map<string, any>>(new Map())
   const [interestSummary, setInterestSummary] = useState<UserInterestSummary | null>(null)
+  const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
+  const [likesCountOverrides, setLikesCountOverrides] = useState<Map<string, number>>(new Map())
 
   useEffect(() => {
     const refresh = () => setInterestSummary(getUserInterestSummary())
@@ -36,23 +42,66 @@ export function CommunityVideosCarousel({
     return () => window.removeEventListener(USER_INTERESTS_UPDATED_EVENT, refresh)
   }, [])
 
+  const videoIdsKey = useMemo(() => videos.map((v) => v.id).join(","), [videos])
+
+  useEffect(() => {
+    if (!user?.id || !videoIdsKey) {
+      setLikedIds(new Set())
+      return
+    }
+    let cancelled = false
+    const ids = videoIdsKey.split(",").filter(Boolean)
+    getUserLikedCommunityVideoIds(ids)
+      .then((liked) => {
+        if (!cancelled) setLikedIds(new Set(liked))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, videoIdsKey])
+
   const orderedVideos = useMemo(() => {
     if (!interestSummary || !interestSummary.hasSignals) return videos
-    return rankCommunityVideosForUser(videos, interestSummary)
+    return rerankVideosPreservingGeoTier(videos, (tier) =>
+      rankCommunityVideosForUser(tier, interestSummary),
+    )
   }, [videos, interestSummary])
 
-  const selectedVideo = selectedVideoId ? videoDataCache.get(selectedVideoId) || orderedVideos.find(v => v.id === selectedVideoId) || null : null
+  const selectedVideo = useMemo(() => {
+    if (!selectedVideoId) return null
+    const base =
+      videoDataCache.get(selectedVideoId) ||
+      orderedVideos.find((v) => v.id === selectedVideoId) ||
+      null
+    if (!base) return null
+    const overrideCount = likesCountOverrides.get(base.id)
+    return overrideCount !== undefined ? { ...base, likes_count: overrideCount } : base
+  }, [selectedVideoId, videoDataCache, orderedVideos, likesCountOverrides])
 
-  const handleOpen = useCallback((videoId: string) => {
-    const video = orderedVideos.find(v => v.id === videoId)
-    if (video) {
-      setVideoDataCache(prev => new Map(prev).set(videoId, video))
-    }
-    setSelectedVideoId(videoId)
-  }, [orderedVideos])
+  const handleOpen = useCallback(
+    (videoId: string) => {
+      const video = orderedVideos.find((v) => v.id === videoId)
+      if (video) {
+        setVideoDataCache((prev) => new Map(prev).set(videoId, video))
+      }
+      setSelectedVideoId(videoId)
+    },
+    [orderedVideos],
+  )
 
   const handleClose = useCallback(() => {
     setSelectedVideoId(null)
+  }, [])
+
+  const handleLikeChanged = useCallback((videoId: string, liked: boolean, likesCount: number) => {
+    setLikedIds((prev) => {
+      const next = new Set(prev)
+      if (liked) next.add(videoId)
+      else next.delete(videoId)
+      return next
+    })
+    setLikesCountOverrides((prev) => new Map(prev).set(videoId, likesCount))
   }, [])
 
   if (!orderedVideos || orderedVideos.length === 0) return null
@@ -62,7 +111,7 @@ export function CommunityVideosCarousel({
       <HorizontalCarousel
         title={title}
         items={orderedVideos}
-        itemWidthClass="w-[170px]"
+        itemWidthClass="w-[176px] sm:w-[190px]"
         renderItem={(video: any, idx?: number) => (
           <CommunityVideoCard
             video={video}
@@ -75,6 +124,8 @@ export function CommunityVideosCarousel({
         video={selectedVideo}
         isOpen={!!selectedVideoId}
         onClose={handleClose}
+        initialLiked={selectedVideo ? likedIds.has(selectedVideo.id) : false}
+        onLikeChanged={handleLikeChanged}
       />
     </>
   )

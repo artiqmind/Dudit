@@ -3427,6 +3427,64 @@ Todos os produtos ativos, aprovados e com estoque têm a chance de aparecer, mas
 
 **Ainda com dúvidas?** Entre em contato com nosso suporte ou consulte os artigos de Produtos e Estoque e Marketing na Central de Ajuda.
 `
+            },
+            {
+                id: "videos-da-comunidade-vitrine",
+                title: "Vídeos da comunidade na Vitrine Online",
+                description: "Entenda como os vídeos da comunidade aparecem na página Explorar, como funciona a prioridade por região e os critérios de ranqueamento.",
+                slug: "videos-da-comunidade-vitrine",
+                category: "vitrine-online",
+                content: `
+## Visão geral
+
+O carrossel **Vídeos da comunidade** fica na página **Explorar** da Vitrine Online e reúne vídeos curtos publicados por lojas parceiras para apresentar produtos, serviços e coleções em uso real.
+
+Cada card exibe a miniatura do vídeo, a duração, o nome da loja e o item vinculado (com imagem e preço, quando houver). Ao abrir o vídeo, o cliente pode curtir o conteúdo e acessar diretamente o produto, serviço ou coleção mostrado.
+
+## Como funciona a exibição por região
+
+A plataforma prioriza sempre o que está mais perto do cliente, mas evita que o carrossel fique vazio:
+
+| Camada | O que aparece |
+| :--- | :--- |
+| **1. Sua cidade** | Vídeos de lojas localizadas na cidade selecionada no Explorar aparecem primeiro. |
+| **2. Seu estado** | Se houver poucos vídeos na cidade, o carrossel é completado com destaques do mesmo estado. |
+| **3. Brasil** | Se ainda houver espaço, entram destaques de outras regiões do país. |
+
+Quando um vídeo exibido é de outra cidade (estado ou Brasil), a **cidade e o estado da loja** aparecem logo abaixo do nome da loja no card para deixar a origem clara.
+
+## Como funciona o ranqueamento
+
+Dentro de cada região (cidade, estado e Brasil), a ordem dos vídeos é calculada de forma dinâmica e justa, equilibrando desempenho real e espaço para novos conteúdos:
+
+| Fator | Como influencia |
+| :--- | :--- |
+| **Pedidos gerados** | Vídeos que ajudam a converter vendas ganham mais relevância. |
+| **Cliques no item vinculado** | Tanto o volume quanto a taxa de cliques contam — isso permite que lojas menores com vídeos interessantes compitam de igual para igual. |
+| **Curtidas e visualizações recentes** | Interações nos últimos 30 dias mantêm vídeos relevantes em evidência. |
+| **Novidade** | Vídeos recém-publicados recebem um impulso inicial para terem chance real de serem descobertos. |
+| **Diversidade de lojas** | O sistema distribui as posições para evitar que uma única loja ocupe vários espaços seguidos no carrossel. |
+
+> [!TIP]
+> O ranqueamento também respeita a navegação de cada cliente dentro da mesma camada geográfica — vídeos de lojas ou temas com os quais ele já interagiu podem aparecer primeiro, sem nunca colocar um vídeo de fora na frente dos vídeos da cidade dele.
+
+## Dicas para ir bem nos vídeos
+
+- **Vincule sempre um produto, serviço ou coleção** — vídeos com item vinculado geram cliques e pedidos, que são os sinais mais fortes do ranking.
+- **Mostre o produto em uso nos primeiros segundos** — capas limpas e demonstrações diretas prendem mais atenção.
+- **Mantenha o item ativo e com estoque** — itens indisponíveis não são exibidos no card do vídeo.
+
+## Perguntas frequentes
+
+**Meu vídeo aparece só para quem é da minha cidade?**
+Não. Ele tem prioridade na sua cidade, mas também pode aparecer como destaque para clientes do seu estado e do Brasil inteiro conforme o desempenho.
+
+**Uma loja grande sempre fica na frente da minha?**
+Não necessariamente. O sistema avalia a taxa de cliques proporcional às visualizações, dá impulso inicial para vídeos novos e limita repetições seguidas da mesma loja.
+
+**Como faço para publicar um vídeo?**
+Você pode enviar seus vídeos pelo painel em **Marketing > Vídeos**. Veja o passo a passo completo em **[Como cadastrar um vídeo](/ajuda/marketing/como-cadastrar-video)**.
+`
             }
         ]
     },
@@ -7276,9 +7334,10 @@ Quando o cliente toca no **item vinculado** (produto, serviço ou coleção) den
 
 ### Visibilidade na vitrine
 
-- Os vídeos **aprovados** aparecem no carrossel **"Vídeos da comunidade"** da página Explorar.
-- O card mostra a miniatura, a duração, o título e o nome da loja.
-- Ao tocar, abre o **player** com o vídeo, a descrição e o **card do item vinculado** (imagem, nome, preço e botão para ver o produto/serviço).
+- Os vídeos **aprovados** aparecem no carrossel **"Vídeos da comunidade"** da página Explorar, priorizando a cidade do cliente e completando com destaques do estado e do Brasil.
+- O card mostra a miniatura, a duração, a loja (com cidade/UF quando for destaque de outra região) e o item vinculado com imagem e preço.
+- Ao tocar, abre o **player** com o vídeo, botão de curtida, descrição e o **card do item vinculado** para ir direto ao produto, serviço ou coleção.
+- Quer entender os critérios de destaque e ordem de exibição? Leia **[Vídeos da comunidade na Vitrine Online](/ajuda/vitrine-online/videos-da-comunidade-vitrine)**.
 
 ## Dicas importantes
 

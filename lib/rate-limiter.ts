@@ -61,6 +61,7 @@ export enum RateLimitCategory {
   COMMUNITY_VIDEO_UPLOAD = "COMMUNITY_VIDEO_UPLOAD",
   FEEDBACK_CREATE = "FEEDBACK_CREATE",
   SUPPORT_CREATE = "SUPPORT_CREATE",
+  DEMAND_CREATE = "DEMAND_CREATE",
   DELIVERY_OTP_VERIFY = "DELIVERY_OTP_VERIFY",
   DELIVERY_OTP_REQUEST = "DELIVERY_OTP_REQUEST",
   DEFAULT = "DEFAULT",
@@ -375,6 +376,12 @@ export const RATE_LIMIT_CONFIGS: Record<RateLimitCategory, RateLimitConfig> = {
     failClosed: false,
   },
   [RateLimitCategory.SUPPORT_CREATE]: {
+    maxRequests: 5,
+    window: "10 m",
+    identifierType: IdentifierType.USER_PLUS_IP,
+    failClosed: false,
+  },
+  [RateLimitCategory.DEMAND_CREATE]: {
     maxRequests: 5,
     window: "10 m",
     identifierType: IdentifierType.USER_PLUS_IP,
