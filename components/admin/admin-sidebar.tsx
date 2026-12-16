@@ -230,10 +230,9 @@ export function AdminSidebar({ initialExpanded = true }: AdminSidebarProps) {
 
     const [isMounted, setIsMounted] = useState(false)
     const [openSubmenu, setOpenSubmenu] = useState<string | null>(null)
-    const [badges, setBadges] = useState<{ moderation: number; reports: number; returns: number }>({
+    const [badges, setBadges] = useState<{ moderation: number; reports: number }>({
         moderation: 0,
         reports: 0,
-        returns: 0,
     })
 
     // Controle de Hover com Delay
@@ -265,7 +264,6 @@ export function AdminSidebar({ initialExpanded = true }: AdminSidebarProps) {
         if (!href) return null
         if (href === "/ddt-admin/moderation" && badges.moderation > 0) return badges.moderation
         if (href === "/ddt-admin/reports" && badges.reports > 0) return badges.reports
-        if (href === "/ddt-admin/returns" && badges.returns > 0) return badges.returns
         return null
     }, [badges])
 

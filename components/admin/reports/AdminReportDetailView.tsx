@@ -11,6 +11,7 @@ import {
     AlertTriangleIcon,
     CheckCircleIcon,
     RotateIcon,
+    ArrowRightIcon,
 } from "@/lib/icons"
 import {
     Button,
@@ -397,34 +398,74 @@ export function AdminReportDetailView({
 
                                                             {(() => {
                                                                 const targetType = report.target_type as string
+                                                                const resolvedTargetId = target?.id || report.target_id
+                                                                const adminTargetHref: string | null = (() => {
+                                                                    if (!report.target_id) return null
+                                                                    switch (targetType) {
+                                                                        case "product":
+                                                                            return `/ddt-admin/catalog/products/${resolvedTargetId}`
+                                                                        case "service":
+                                                                            return `/ddt-admin/catalog/services/${resolvedTargetId}`
+                                                                        case "recurring_plan":
+                                                                            return `/ddt-admin/catalog/plans/${resolvedTargetId}`
+                                                                        case "community_video":
+                                                                            return `/ddt-admin/videos?search=${report.target_id}`
+                                                                        case "partner":
+                                                                        case "store":
+                                                                            return `/ddt-admin/partners?view=${target?.store?.id || target?.id || report.target_id}`
+                                                                        case "review":
+                                                                            return `/ddt-admin/moderation?type=review&id=${report.target_id}`
+                                                                        case "return_request":
+                                                                            return `/ddt-admin/returns?view=${report.target_id}`
+                                                                        case "order":
+                                                                            return `/ddt-admin/orders?view=${report.target_id}`
+                                                                        case "user":
+                                                                            return `/ddt-admin/users?view=${report.target_id}`
+                                                                        case "subscription":
+                                                                            return `/ddt-admin/billing/subscriptions?view=${report.target_id}`
+                                                                        case "delivery_driver":
+                                                                            return `/ddt-admin/entregadores?view=${report.target_id}`
+                                                                        default:
+                                                                            return null
+                                                                    }
+                                                                })()
+
                                                                 const marketplaceUrl = targetType === "product" && target
                                                                     ? getProductUrl(target, target.store)
                                                                     : targetType === "service" && target
                                                                         ? getServiceUrl(target, target.store)
                                                                         : targetType === "recurring_plan" && target
                                                                             ? getPlanUrl(target, target.store)
-                                                                            : targetType === "community_video" && target
-                                                                                ? `/ddt-admin/videos/${target.id}`
-                                                                                : (targetType === "partner" || targetType === "store") && target
-                                                                                    ? getStoreUrl(target)
-                                                                                    : null
+                                                                            : (targetType === "partner" || targetType === "store") && target
+                                                                                ? getStoreUrl(target)
+                                                                                : null
 
-                                                                if (!marketplaceUrl) return null
-
-                                                                const linkLabel = targetType === "community_video"
-                                                                    ? "Ver vídeo no admin →"
-                                                                    : "Ver no marketplace →"
+                                                                if (!adminTargetHref && !marketplaceUrl) return null
 
                                                                 return (
-                                                                    <div className="pt-3 border-t border-brand-border dark:border-dark-border">
-                                                                        <Link
-                                                                            href={marketplaceUrl}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            className="text-xs font-bold text-brand-green hover:underline flex items-center gap-1"
-                                                                        >
-                                                                            {linkLabel}
-                                                                        </Link>
+                                                                    <div className="pt-3 border-t border-brand-border dark:border-dark-border flex flex-col gap-2">
+                                                                        {adminTargetHref && (
+                                                                            <Button variant="default" size="sm" asChild className="w-full">
+                                                                                <Link
+                                                                                    href={adminTargetHref}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                >
+                                                                                    Abrir item denunciado
+                                                                                    <ArrowRightIcon size={16} />
+                                                                                </Link>
+                                                                            </Button>
+                                                                        )}
+                                                                        {marketplaceUrl && (
+                                                                            <Link
+                                                                                href={marketplaceUrl}
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                className="text-xs font-bold text-brand-green hover:underline flex items-center justify-center gap-1"
+                                                                            >
+                                                                                Ver no marketplace (público) →
+                                                                            </Link>
+                                                                        )}
                                                                     </div>
                                                                 )
                                                             })()}

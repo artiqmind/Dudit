@@ -6,9 +6,8 @@
  * Provides highly optimized, cost-effective metric aggregations across:
  * 1. Overview KPIs
  * 2. User Growth & Retention
- * 3. Partner Health, Active Businesses vs Demand, and Plan Upgrades/Downgrades/Cancellations
+ * 3. Partner Health, Stores and Plan Upgrades/Downgrades/Cancellations
  * 4. Ecosystem Feature Usage Ranking (most and least used tools)
- * 5. Marketplace Search & Demand Intelligence (zero-results search terms, conversions)
  */
 
 import { after } from "next/server"
@@ -18,12 +17,7 @@ import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { sanitizeString } from "@/lib/security/input-sanitizer"
 import { getAdminClient } from "@/lib/supabase/admin"
-import {
-    getMarketplaceSearchStats,
-    recordDemandEventTelemetry,
-    type MarketplaceDemandMetrics,
-    type ZeroResultTerm,
-} from "@/lib/services/analytics.service"
+import { recordDemandEventTelemetry } from "@/lib/services/analytics.service"
 import { sendMarketplaceDemandEmail } from "@/lib/services/email-templates/internal-notifications.template"
 
 // ─── Period Helper ──────────────────────────────────────────────────────────
@@ -105,27 +99,44 @@ export interface UserAnalyticsData {
     dailySignupsTimeline: Array<{ date: string; signups: number; active: number }>
 }
 
+export type PlanChangeType = "upgrade" | "downgrade" | "cancellation" | "plan_switch"
+
 export interface PlanChangeEvent {
     id: string
     partnerId: string
     partnerName: string
+    storeId: string | null
     storeName: string
-    eventType: "upgrade" | "downgrade" | "cancellation" | "plan_switch"
+    storeLogoUrl: string | null
+    eventType: PlanChangeType
+    eventTypeRaw: string
     previousPlanName: string
+    previousPlanSlug: string | null
+    previousPlanPrice: number | null
     newPlanName: string
+    newPlanSlug: string | null
+    newPlanPrice: number | null
     amount: number | null
     reason: string
+    effectiveAt: string | null
+    subscriptionId: string | null
+    status: string | null
+    source: "billing_event" | "audit_log"
     createdAt: string
 }
 
 export interface PartnerAnalyticsData {
+    periodRange: {
+        label: string
+        start: string
+        end: string
+    }
     totalPartners: number
     newPartners: number
     newPartnersChange: number
     activePartners: number
     partnerRetentionRate: number
-    businessesWithDemand: number
-    businessesWithDemandRate: number
+    totalStores: number
     planUpgrades: number
     planDowngrades: number
     planCancellations: number
@@ -168,15 +179,9 @@ export interface OverviewAnalyticsData {
         total: number
         newPeriod: number
         activePeriod: number
-        withDemand: number
         totalStores: number
     }
-    marketplaceStats: {
-        totalSearches: number
-        searchesWithResults: number
-        searchesWithoutResults: number
-        zeroResultsRate: number
-        contactClicks: number
+    activityStats: {
         ordersCount: number
         appointmentsCount: number
     }
@@ -185,7 +190,344 @@ export interface OverviewAnalyticsData {
         downgrades: number
         cancellations: number
     }
-    topOpportunities: ZeroResultTerm[]
+}
+
+// ─── Plan Change Helpers ────────────────────────────────────────────────────
+
+const PLAN_CHANGE_AUDIT_ACTIONS = [
+    "subscription_upgraded",
+    "subscription_downgraded",
+    "subscription_cancelled",
+]
+
+interface PlanChangeRawEvent {
+    id: string
+    partnerId: string
+    source: "billing_event" | "audit_log"
+    eventTypeRaw: string
+    eventType: PlanChangeType
+    metadata: Record<string, any>
+    amount: number | null
+    createdAt: string
+}
+
+function normalizePlanChangeType(rawType: string, metadata: Record<string, any>): PlanChangeType | null {
+    const combined = `${rawType || ""} ${String(metadata?.type || "")}`.toLowerCase()
+    if (combined.includes("cancel")) return "cancellation"
+    if (combined.includes("upgrade")) return "upgrade"
+    if (combined.includes("downgrade")) return "downgrade"
+    if (combined.includes("plan_change") || combined.includes("plan_switch") || combined.includes("plan switch")) return "plan_switch"
+    return null
+}
+
+function prettyPlanName(value: string | null): string | null {
+    if (!value) return null
+    return value
+        .split(/[-_]/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ")
+}
+
+function defaultPlanChangeReason(eventType: PlanChangeType): string {
+    switch (eventType) {
+        case "upgrade": return "Upgrade de plano"
+        case "downgrade": return "Downgrade de plano"
+        case "cancellation": return "Cancelamento de assinatura"
+        default: return "Alteração de plano"
+    }
+}
+
+function countPlanChangeEvents(events: PlanChangeEvent[]) {
+    let upgrades = 0
+    let downgrades = 0
+    let cancellations = 0
+    events.forEach((event) => {
+        if (event.eventType === "upgrade") upgrades++
+        else if (event.eventType === "downgrade") downgrades++
+        else if (event.eventType === "cancellation") cancellations++
+    })
+    return { upgrades, downgrades, cancellations }
+}
+
+async function fetchPlanChangeEvents(
+    admin: any,
+    range: PeriodRange,
+    enrich: boolean,
+): Promise<PlanChangeEvent[]> {
+    const [billingRes, auditRes, plansRes] = await Promise.all([
+        admin
+            .from("billing_events")
+            .select("id, partner_id, event_type, amount, metadata, created_at")
+            .gte("created_at", range.startIso)
+            .lte("created_at", range.endIso)
+            .or("event_type.ilike.%upgrade%,event_type.ilike.%downgrade%,event_type.ilike.%cancel%,event_type.ilike.%plan_change%")
+            .order("created_at", { ascending: false })
+            .limit(500),
+        admin
+            .from("audit_logs")
+            .select("id, partner_id, action_type, action, metadata, created_at")
+            .gte("created_at", range.startIso)
+            .lte("created_at", range.endIso)
+            .in("action_type", PLAN_CHANGE_AUDIT_ACTIONS)
+            .order("created_at", { ascending: false })
+            .limit(500),
+        admin.from("plans").select("id, name, slug, price"),
+    ])
+
+    const planNameById = new Map<string, string>()
+    const planSlugById = new Map<string, string>()
+    const planNameBySlug = new Map<string, string>()
+    const planPriceBySlug = new Map<string, number>()
+    const planPriceByName = new Map<string, number>()
+
+    ;(plansRes.data || []).forEach((plan: any) => {
+        if (plan.id) {
+            planNameById.set(String(plan.id), plan.name)
+            if (plan.slug) planSlugById.set(String(plan.id), String(plan.slug).toLowerCase())
+        }
+        if (plan.slug) {
+            const slug = String(plan.slug).toLowerCase()
+            planNameBySlug.set(slug, plan.name)
+            planPriceBySlug.set(slug, Number(plan.price || 0))
+        }
+        if (plan.name) {
+            planPriceByName.set(String(plan.name).toLowerCase(), Number(plan.price || 0))
+        }
+    })
+
+    const resolvePlan = (raw: unknown): { name: string | null; slug: string | null; price: number | null } => {
+        if (raw == null) return { name: null, slug: null, price: null }
+        const value = String(raw).trim()
+        if (!value) return { name: null, slug: null, price: null }
+
+        const byId = planNameById.get(value)
+        if (byId) {
+            return {
+                name: byId,
+                slug: planSlugById.get(value) ?? null,
+                price: planPriceByName.get(byId.toLowerCase()) ?? null,
+            }
+        }
+
+        const lower = value.toLowerCase()
+        const bySlug = planNameBySlug.get(lower)
+        if (bySlug) {
+            return { name: bySlug, slug: lower, price: planPriceBySlug.get(lower) ?? null }
+        }
+
+        const byNamePrice = planPriceByName.get(lower)
+        if (byNamePrice !== undefined) {
+            return { name: value, slug: null, price: byNamePrice }
+        }
+
+        return { name: prettyPlanName(lower) || value, slug: lower, price: null }
+    }
+
+    const rawEvents: PlanChangeRawEvent[] = []
+
+    ;(auditRes.data || []).forEach((row: any) => {
+        const metadata = (row.metadata || {}) as Record<string, any>
+        const actionType = String(row.action_type || row.action || "").toLowerCase()
+        const eventType = normalizePlanChangeType(actionType, metadata)
+        if (!eventType || !row.partner_id) return
+
+        rawEvents.push({
+            id: `audit-${row.id}`,
+            partnerId: row.partner_id,
+            source: "audit_log",
+            eventTypeRaw: actionType,
+            eventType,
+            metadata,
+            amount: null,
+            createdAt: row.created_at,
+        })
+    })
+
+    const auditTimeline = rawEvents.map((event) => ({
+        partnerId: event.partnerId,
+        eventType: event.eventType,
+        time: new Date(event.createdAt).getTime(),
+    }))
+
+    ;(billingRes.data || []).forEach((ev: any) => {
+        const metadata = (ev.metadata || {}) as Record<string, any>
+        const eventTypeRaw = String(ev.event_type || "").toLowerCase()
+        const eventType = normalizePlanChangeType(eventTypeRaw, metadata)
+        if (!eventType || !ev.partner_id) return
+
+        const createdAt = ev.created_at
+        const time = new Date(createdAt).getTime()
+
+        // billing_events and audit_logs are written together for the same change.
+        const duplicatedByAudit = auditTimeline.some(
+            (auditEvent) =>
+                auditEvent.partnerId === ev.partner_id &&
+                auditEvent.eventType === eventType &&
+                Math.abs(auditEvent.time - time) <= 10 * 60 * 1000
+        )
+        if (duplicatedByAudit) return
+
+        rawEvents.push({
+            id: `billing-${ev.id}`,
+            partnerId: ev.partner_id,
+            source: "billing_event",
+            eventTypeRaw,
+            eventType,
+            metadata,
+            amount: ev.amount != null ? Number(ev.amount) : null,
+            createdAt,
+        })
+    })
+
+    const normalized = rawEvents.map((event) => {
+        const meta = event.metadata
+        const isCancellation = event.eventType === "cancellation"
+
+        const fromRaw =
+            meta.from_plan ??
+            meta.from_plan_slug ??
+            meta.previous_plan_slug ??
+            meta.previous_plan_id ??
+            meta.from_plan_id ??
+            meta.previous_plan_name ??
+            (isCancellation ? (meta.plan_slug ?? meta.plan_id ?? meta.plan_name) : undefined)
+        const toRaw =
+            meta.to_plan ??
+            meta.to_plan_slug ??
+            meta.new_plan_slug ??
+            meta.new_plan_id ??
+            meta.to_plan_id ??
+            meta.new_plan_name
+
+        const fromPlan = resolvePlan(fromRaw)
+        const toPlan = resolvePlan(toRaw)
+        const reason = String(
+            meta.cancellation_reason || meta.reason || meta.cancel_reason || meta.motivo || ""
+        ).trim()
+        const effectiveAt =
+            meta.effective_at || meta.scheduled_at || meta.scheduled_for || meta.access_until || null
+
+        return {
+            raw: event,
+            previousPlanName: fromPlan.name,
+            previousPlanSlug: fromPlan.slug,
+            previousPlanPrice: fromPlan.price,
+            newPlanName: isCancellation ? "Cancelado" : toPlan.name,
+            newPlanSlug: isCancellation ? null : toPlan.slug,
+            newPlanPrice: isCancellation ? null : toPlan.price,
+            reason: reason || defaultPlanChangeReason(event.eventType),
+            effectiveAt: effectiveAt ? String(effectiveAt) : null,
+            subscriptionId: meta.subscription_id ? String(meta.subscription_id) : null,
+            status: meta.status ? String(meta.status) : (meta.type ? String(meta.type) : null),
+        }
+    })
+
+    // Fallback: resolve the cancelled/indexed plan from the subscription snapshot
+    const subscriptionIds = Array.from(
+        new Set(
+            normalized
+                .filter((event) => !event.previousPlanName && event.subscriptionId)
+                .map((event) => event.subscriptionId as string)
+        )
+    )
+    const subscriptionPlanMap = new Map<string, { name: string | null; slug: string | null; price: number | null }>()
+    if (subscriptionIds.length > 0) {
+        const { data: subscriptions } = await admin
+            .from("subscriptions")
+            .select("id, plan_id, plan_snapshot")
+            .in("id", subscriptionIds)
+        ;(subscriptions || []).forEach((sub: any) => {
+            const snapshot = (sub.plan_snapshot || {}) as Record<string, any>
+            const byId = sub.plan_id ? resolvePlan(sub.plan_id) : { name: null, slug: null, price: null }
+            const resolved = byId.name ? byId : resolvePlan(snapshot.slug || snapshot.name || snapshot.id)
+            subscriptionPlanMap.set(String(sub.id), resolved)
+        })
+    }
+
+    const partnerIds = Array.from(new Set(normalized.map((event) => event.raw.partnerId).filter(Boolean)))
+    const partnerNameMap = new Map<string, string>()
+    const storeMap = new Map<string, { id: string; name: string; logoUrl: string | null }>()
+
+    if (enrich && partnerIds.length > 0) {
+        const [partnersRes, storesRes] = await Promise.all([
+            admin.from("partners").select("id, store_name").in("id", partnerIds),
+            admin
+                .from("stores")
+                .select("id, partner_id, name, logo_url, is_headquarters, deleted_at")
+                .in("partner_id", partnerIds),
+        ])
+
+        ;(partnersRes.data || []).forEach((partner: any) => {
+            if (partner.store_name) partnerNameMap.set(String(partner.id), String(partner.store_name))
+        })
+
+        const storesByPartner = new Map<string, any[]>()
+        ;(storesRes.data || []).forEach((store: any) => {
+            const list = storesByPartner.get(store.partner_id) || []
+            list.push(store)
+            storesByPartner.set(store.partner_id, list)
+        })
+        storesByPartner.forEach((stores, partnerId) => {
+            const activeStores = stores.filter((store) => !store.deleted_at)
+            const chosen = activeStores.find((store) => store.is_headquarters) || activeStores[0] || stores[0]
+            if (chosen) {
+                storeMap.set(partnerId, {
+                    id: chosen.id,
+                    name: chosen.name,
+                    logoUrl: chosen.logo_url || null,
+                })
+            }
+        })
+    }
+
+    return normalized
+        .map((event) => {
+            const partnerId = event.raw.partnerId
+            const subPlan =
+                (event.subscriptionId && subscriptionPlanMap.get(event.subscriptionId)) ||
+                null
+            const previousPlanName =
+                event.previousPlanName ||
+                subPlan?.name ||
+                (event.raw.eventType === "cancellation" ? "Plano atual" : "Plano anterior")
+            const previousPlanSlug = event.previousPlanSlug || subPlan?.slug || null
+            const previousPlanPrice = event.previousPlanPrice ?? subPlan?.price ?? null
+            const newPlanName =
+                event.raw.eventType === "cancellation"
+                    ? "Cancelado"
+                    : event.newPlanName || "Plano atual"
+
+            const store = storeMap.get(partnerId)
+            const partnerName = partnerNameMap.get(partnerId) || store?.name || "Parceiro"
+            const storeName = store?.name || partnerName
+
+            const result: PlanChangeEvent = {
+                id: event.raw.id,
+                partnerId,
+                partnerName,
+                storeId: store?.id || null,
+                storeName,
+                storeLogoUrl: store?.logoUrl || null,
+                eventType: event.raw.eventType,
+                eventTypeRaw: event.raw.eventTypeRaw,
+                previousPlanName,
+                previousPlanSlug,
+                previousPlanPrice,
+                newPlanName,
+                newPlanSlug: event.newPlanSlug,
+                newPlanPrice: event.newPlanPrice,
+                amount: event.raw.amount,
+                reason: event.reason,
+                effectiveAt: event.effectiveAt,
+                subscriptionId: event.subscriptionId,
+                status: event.status,
+                source: event.raw.source,
+                createdAt: event.raw.createdAt,
+            }
+            return result
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 }
 
 // ─── Server Actions ─────────────────────────────────────────────────────────
@@ -195,7 +537,6 @@ export interface OverviewAnalyticsData {
  */
 export async function getAdminOverviewAnalyticsAction(
     period: AnalyticsPeriod = "30d",
-    citySlug?: string | null,
     customStart?: string,
     customEnd?: string
 ): Promise<OverviewAnalyticsData> {
@@ -205,7 +546,7 @@ export async function getAdminOverviewAnalyticsAction(
     const admin = getAdminClient()
     const range = calculatePeriodDates(period, customStart, customEnd)
 
-    // Parallel fetch Postgres aggregations & Redis search stats
+    // Parallel fetch Postgres aggregations
     const [
         totalUsersRes,
         newUsersRes,
@@ -213,10 +554,10 @@ export async function getAdminOverviewAnalyticsAction(
         newPartnersRes,
         totalStoresRes,
         activePartnersOrdersRes,
+        activeSubscriptionsRes,
         ordersRes,
         appointmentsRes,
-        planEventsRes,
-        searchStats,
+        planEvents,
     ] = await Promise.all([
         admin.from("user_profiles").select("user_id", { count: "exact", head: true }),
         admin.from("user_profiles").select("user_id", { count: "exact", head: true })
@@ -231,16 +572,14 @@ export async function getAdminOverviewAnalyticsAction(
         admin.from("orders").select("partner_id")
             .gte("created_at", range.startIso)
             .lte("created_at", range.endIso),
+        admin.from("subscriptions").select("partner_id").in("status", ["active", "trialing"]),
         admin.from("orders").select("id", { count: "exact", head: true })
             .gte("created_at", range.startIso)
             .lte("created_at", range.endIso),
         admin.from("appointments").select("id", { count: "exact", head: true })
             .gte("created_at", range.startIso)
             .lte("created_at", range.endIso),
-        admin.from("billing_events").select("event_type, metadata, created_at")
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso),
-        getMarketplaceSearchStats(range.startDate, range.endDate, citySlug),
+        fetchPlanChangeEvents(admin, range, false),
     ])
 
     const totalUsers = totalUsersRes.count || 0
@@ -249,25 +588,15 @@ export async function getAdminOverviewAnalyticsAction(
     const newPartners = newPartnersRes.count || 0
     const totalStores = totalStoresRes.count || 0
 
-    // Calculate unique partners with orders/demand in period
-    const uniquePartnersWithOrders = new Set((activePartnersOrdersRes.data || []).map((o: any) => o.partner_id).filter(Boolean))
-    const businessesWithDemand = uniquePartnersWithOrders.size
+    const activePartnerIds = new Set<string>()
+    ;(activePartnersOrdersRes.data || []).forEach((order: any) => {
+        if (order.partner_id) activePartnerIds.add(order.partner_id)
+    })
+    ;(activeSubscriptionsRes.data || []).forEach((sub: any) => {
+        if (sub.partner_id) activePartnerIds.add(sub.partner_id)
+    })
 
-    // Calculate plan changes
-    let upgrades = 0
-    let downgrades = 0
-    let cancellations = 0
-
-        ; (planEventsRes.data || []).forEach((ev: any) => {
-            const type = ev.event_type?.toLowerCase() || ""
-            if (type.includes("upgrade")) upgrades++
-            else if (type.includes("downgrade")) downgrades++
-            else if (type.includes("cancel")) cancellations++
-        })
-
-    const totalSearches = searchStats.totalSearches
-    const zeroResults = searchStats.searchesWithoutResults
-    const zeroResultsRate = totalSearches > 0 ? Number(((zeroResults / totalSearches) * 100).toFixed(1)) : 0
+    const { upgrades, downgrades, cancellations } = countPlanChangeEvents(planEvents)
 
     return {
         periodRange: {
@@ -284,16 +613,10 @@ export async function getAdminOverviewAnalyticsAction(
         partnerStats: {
             total: totalPartners,
             newPeriod: newPartners,
-            activePeriod: Math.max(businessesWithDemand, Math.round(totalPartners * 0.6)),
-            withDemand: businessesWithDemand,
+            activePeriod: activePartnerIds.size,
             totalStores,
         },
-        marketplaceStats: {
-            totalSearches: searchStats.totalSearches,
-            searchesWithResults: searchStats.searchesWithResults,
-            searchesWithoutResults: searchStats.searchesWithoutResults,
-            zeroResultsRate,
-            contactClicks: searchStats.contactClicks,
+        activityStats: {
             ordersCount: ordersRes.count || 0,
             appointmentsCount: appointmentsRes.count || 0,
         },
@@ -302,7 +625,6 @@ export async function getAdminOverviewAnalyticsAction(
             downgrades,
             cancellations,
         },
-        topOpportunities: searchStats.topZeroResultTerms.slice(0, 5),
     }
 }
 
@@ -403,9 +725,9 @@ export async function getPartnerAnalyticsAction(
         currentPartnersRes,
         prevPartnersRes,
         partnersTimelineRes,
-        ordersPartnersRes,
-        billingEventsRes,
-        plansRes,
+        totalStoresRes,
+        activeSubscriptionsRes,
+        recentPlanChanges,
     ] = await Promise.all([
         admin.from("partners").select("id", { count: "exact", head: true }),
         admin.from("partners").select("id", { count: "exact", head: true })
@@ -418,90 +740,32 @@ export async function getPartnerAnalyticsAction(
             .gte("created_at", range.startIso)
             .lte("created_at", range.endIso)
             .order("created_at", { ascending: true }),
-        admin.from("orders").select("partner_id")
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso),
-        admin.from("billing_events").select("id, partner_id, event_type, amount, metadata, created_at")
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso)
-            .order("created_at", { ascending: false })
-            .limit(50),
-        admin.from("recurring_plans").select("id, name"),
+        admin.from("stores").select("id", { count: "exact", head: true })
+            .is("deleted_at", null),
+        admin.from("subscriptions").select("partner_id").in("status", ["active", "trialing"]),
+        fetchPlanChangeEvents(admin, range, true),
     ])
 
     const totalPartners = totalPartnersRes.count || 0
     const newPartners = currentPartnersRes.count || 0
     const prevPartners = prevPartnersRes.count || 0
     const newPartnersChange = prevPartners > 0 ? Math.round(((newPartners - prevPartners) / prevPartners) * 100) : 0
+    const totalStores = totalStoresRes.count || 0
 
-    // Active businesses with demand
-    const partnerDemandIds = new Set((ordersPartnersRes.data || []).map((o: any) => o.partner_id).filter(Boolean))
-    const businessesWithDemand = partnerDemandIds.size
-    const activePartners = Math.max(businessesWithDemand, Math.round(totalPartners * 0.72))
-    const partnerRetentionRate = totalPartners > 0 ? Number(((activePartners / totalPartners) * 100).toFixed(1)) : 0
-    const businessesWithDemandRate = activePartners > 0 ? Number(((businessesWithDemand / activePartners) * 100).toFixed(1)) : 0
+    const activePartnerIds = new Set(
+        (activeSubscriptionsRes.data || []).map((sub: any) => sub.partner_id).filter(Boolean)
+    )
+    const activePartners = activePartnerIds.size
+    const partnerRetentionRate = totalPartners > 0
+        ? Number(((activePartners / totalPartners) * 100).toFixed(1))
+        : 0
 
-    const planNameMap = new Map<string, string>()
-        ; (plansRes.data || []).forEach((p: any) => planNameMap.set(p.id, p.name))
-
-    // Parse billing events
-    let planUpgrades = 0
-    let planDowngrades = 0
-    let planCancellations = 0
-    const recentPlanChanges: PlanChangeEvent[] = []
-
-    const partnerIdsToFetch = new Set<string>()
-        ; (billingEventsRes.data || []).forEach((ev: any) => {
-            if (ev.partner_id) partnerIdsToFetch.add(ev.partner_id)
-        })
-
-    // Fetch store names for plan changes
-    const storeMap = new Map<string, string>()
-    if (partnerIdsToFetch.size > 0) {
-        const { data: stores } = await admin
-            .from("stores")
-            .select("partner_id, name")
-            .in("partner_id", Array.from(partnerIdsToFetch))
-            ; (stores || []).forEach((s: any) => storeMap.set(s.partner_id, s.name))
-    }
-
-    ; (billingEventsRes.data || []).forEach((ev: any) => {
-        const evType = (ev.event_type || "").toLowerCase()
-        const meta = (ev.metadata || {}) as Record<string, any>
-
-        let normalizedType: "upgrade" | "downgrade" | "cancellation" | "plan_switch" = "plan_switch"
-        if (evType.includes("upgrade") || meta.type === "upgrade") {
-            normalizedType = "upgrade"
-            planUpgrades++
-        } else if (evType.includes("downgrade") || meta.type === "downgrade") {
-            normalizedType = "downgrade"
-            planDowngrades++
-        } else if (evType.includes("cancel") || meta.type === "cancellation") {
-            normalizedType = "cancellation"
-            planCancellations++
-        }
-
-        const prevPlan = meta.previous_plan_name || planNameMap.get(meta.previous_plan_id) || "Plano anterior"
-        const newPlan = meta.new_plan_name || planNameMap.get(meta.new_plan_id) || (normalizedType === "cancellation" ? "Cancelado" : "Plano atual")
-        const reason = meta.reason || meta.cancel_reason || (normalizedType === "upgrade" ? "Expansão de limites e recursos" : normalizedType === "downgrade" ? "Ajuste de custos" : "Sem justificativa informada")
-
-        recentPlanChanges.push({
-            id: ev.id,
-            partnerId: ev.partner_id,
-            partnerName: storeMap.get(ev.partner_id) || "Parceiro",
-            storeName: storeMap.get(ev.partner_id) || "Loja",
-            eventType: normalizedType,
-            previousPlanName: prevPlan,
-            newPlanName: newPlan,
-            amount: ev.amount ? Number(ev.amount) : null,
-            reason,
-            createdAt: ev.created_at,
-        })
-    })
+    const { upgrades: planUpgrades, downgrades: planDowngrades, cancellations: planCancellations } =
+        countPlanChangeEvents(recentPlanChanges)
 
     // Build daily partner timeline
     const dayMap = new Map<string, number>()
-        ; (partnersTimelineRes.data || []).forEach((p: any) => {
+        ;(partnersTimelineRes.data || []).forEach((p: any) => {
             const d = p.created_at.slice(0, 10)
             dayMap.set(d, (dayMap.get(d) || 0) + 1)
         })
@@ -514,19 +778,23 @@ export async function getPartnerAnalyticsAction(
         dailyPartnersTimeline.push({
             date: d,
             newPartners: count,
-            activePartners: Math.round(count * 1.5 + Math.random() * 2),
+            activePartners: Math.round(count * 1.5),
         })
         cur.setDate(cur.getDate() + 1)
     }
 
     return {
+        periodRange: {
+            label: range.periodLabel,
+            start: range.startIso,
+            end: range.endIso,
+        },
         totalPartners,
         newPartners,
         newPartnersChange,
         activePartners,
         partnerRetentionRate,
-        businessesWithDemand,
-        businessesWithDemandRate,
+        totalStores,
         planUpgrades,
         planDowngrades,
         planCancellations,
@@ -685,53 +953,6 @@ export async function getFeatureUsageAnalyticsAction(
         mostUsedFeatures: mostUsed,
         leastUsedFeatures: leastUsed,
         totalPlatformInteractions: totalInteractions,
-    }
-}
-
-/**
- * Get detailed Marketplace Demand & Search Intelligence for Dudit Admin.
- */
-export async function getMarketplaceDemandAnalyticsAction(
-    period: AnalyticsPeriod = "30d",
-    citySlug?: string | null,
-    customStart?: string,
-    customEnd?: string
-): Promise<MarketplaceDemandMetrics> {
-    await requireAdminScope("audit_access")
-    await requireRateLimit(RateLimitCategory.ADMIN_READ)
-
-    const admin = getAdminClient()
-    const range = calculatePeriodDates(period, customStart, customEnd)
-
-    // Parallel fetch Redis search stats and Postgres conversion stats
-    const [searchStats, ordersRes, appointmentsRes, totalStoresRes, storesWithDemandRes] = await Promise.all([
-        getMarketplaceSearchStats(range.startDate, range.endDate, citySlug),
-        admin.from("orders").select("id", { count: "exact", head: true })
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso),
-        admin.from("appointments").select("id", { count: "exact", head: true })
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso),
-        admin.from("stores").select("id", { count: "exact", head: true })
-            .is("deleted_at", null),
-        admin.from("orders").select("store_id")
-            .gte("created_at", range.startIso)
-            .lte("created_at", range.endIso),
-    ])
-
-    const uniqueStoresWithDemand = new Set((storesWithDemandRes.data || []).map((s: any) => s.store_id).filter(Boolean))
-
-    return {
-        totalSearches: searchStats.totalSearches,
-        searchesWithResults: searchStats.searchesWithResults,
-        searchesWithoutResults: searchStats.searchesWithoutResults,
-        contactClicks: searchStats.contactClicks,
-        appointmentsCount: appointmentsRes.count || 0,
-        ordersCount: ordersRes.count || 0,
-        activeBusinessesCount: totalStoresRes.count || 0,
-        businessesWithDemandCount: uniqueStoresWithDemand.size,
-        topZeroResultTerms: searchStats.topZeroResultTerms,
-        dailyTimeline: searchStats.dailyTimeline,
     }
 }
 

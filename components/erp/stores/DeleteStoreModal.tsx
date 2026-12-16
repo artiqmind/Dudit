@@ -257,7 +257,7 @@ export function DeleteStoreModal({
                 setErrorMsg(null)
               }}
               disabled={isConfirming} className="h-11 flex-1 sm:flex-none"
-             
+
             >
               Voltar
             </Button>
@@ -276,7 +276,7 @@ export function DeleteStoreModal({
               variant="outline"
               onClick={handleClose}
               disabled={isRequestingCode || cancellingSubscriptions} className="h-11 flex-1 sm:flex-none"
-             
+
             >
               Cancelar
             </Button>
@@ -324,9 +324,10 @@ export function DeleteStoreModal({
           )}
 
           {errorMsg && (
-            <div className="p-3.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl text-xs font-semibold text-red-700 dark:text-red-400">
-              {errorMsg}
-            </div>
+            <InfoCard
+              message={errorMsg}
+              color="red"
+            />
           )}
 
           <div className="space-y-2">

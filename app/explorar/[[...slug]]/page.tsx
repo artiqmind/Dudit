@@ -24,7 +24,6 @@ import {
     CATEGORY_SLUG_MAP,
     LEGACY_CATEGORY_SLUG_REDIRECTS,
 } from "@/components/marketplace/explorar-constants"
-import { buildLocalSeoFaq, LOCAL_EXPLORE_FEATURED_INTENTS } from "@/lib/seo/intent-seo"
 import { matchesShippingFilter } from "@/components/marketplace/explorar-filters"
 import { FormSection } from "@/components/reusable/FormSection"
 import { ListItem } from "@/components/reusable/ListItem"
@@ -519,22 +518,6 @@ export default async function ExplorarPage({
                                         ))}
                                     </div>
                                 </FormSection>
-
-                                {landingCitySlug !== "brasil" && !landingCitySlug.startsWith("estado-") && (
-                                    <FormSection title={`Buscas populares em ${landingCityDisplay}`} hasSeparator>
-                                        <div className="flex flex-wrap gap-2">
-                                            {LOCAL_EXPLORE_FEATURED_INTENTS.map((intent) => (
-                                                <IntentPrefetchLink
-                                                    key={intent.slug}
-                                                    href={`/${landingCitySlug}/${intent.slug}`}
-                                                    className="px-3 py-1.5 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-xs font-medium text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green transition-colors"
-                                                >
-                                                    {intent.label}
-                                                </IntentPrefetchLink>
-                                            ))}
-                                        </div>
-                                    </FormSection>
-                                )}
 
                                 <FormSection title="Explorar por Estado" hasSeparator>
                                     <div className="flex flex-wrap gap-2">
@@ -1137,32 +1120,6 @@ export default async function ExplorarPage({
               }
             : null
 
-    // FAQ estruturado (SEO local + GEO para IAs) para páginas de categoria/intenção
-    const seoTopicLabel = query || categoria || ""
-    const isNationalScope = !cidade || cidade === "brasil"
-    const seoFaqItems = seoTopicLabel
-        ? buildLocalSeoFaq({
-            term: seoTopicLabel,
-            locationLabel: locationDisplayForLd,
-            isNational: isNationalScope,
-            itemCount: productsWithDistance.length,
-        })
-        : []
-    const faqPageLd = seoFaqItems.length > 0
-        ? {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: seoFaqItems.map((item) => ({
-                "@type": "Question",
-                name: item.question,
-                acceptedAnswer: {
-                    "@type": "Answer",
-                    text: item.answer,
-                },
-            })),
-        }
-        : null
-
     return (
         <div className="min-h-screen bg-white dark:bg-dark-background pt-[40px] lg:pt-[110px] font-sans flex flex-col">
             <script
@@ -1173,12 +1130,6 @@ export default async function ExplorarPage({
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(collectionPageLd) }}
             />
-            {faqPageLd && (
-                <script
-                    type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(faqPageLd) }}
-                />
-            )}
             {communityVideosLd && (
                 <script
                     type="application/ld+json"
@@ -1218,47 +1169,6 @@ export default async function ExplorarPage({
                     communityVideos={communityVideosData.items}
                 />
             </Suspense>
-
-            {seoFaqItems.length > 0 && (
-                <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 border-t border-brand-border/60 dark:border-dark-border/60">
-                    <h2 className="text-base sm:text-lg font-bold text-brand-dark dark:text-dark-heading mb-4">
-                        Perguntas frequentes sobre {seoTopicLabel} {isNationalScope ? "no Brasil" : `em ${locationDisplayForLd}`}
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {seoFaqItems.map((faq) => (
-                            <div
-                                key={faq.question}
-                                className="rounded-xl border border-brand-border/70 dark:border-dark-border bg-white dark:bg-dark-surface p-4"
-                            >
-                                <h3 className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-1.5">
-                                    {faq.question}
-                                </h3>
-                                <p className="text-xs leading-relaxed text-brand-muted dark:text-dark-muted">
-                                    {faq.answer}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                    {!isNationalScope && !isStateRoute && cidade && (
-                        <div className="mt-6">
-                            <p className="text-xs font-semibold text-brand-muted dark:text-dark-muted mb-2.5">
-                                Outras buscas populares em {locationDisplayForLd}:
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                {LOCAL_EXPLORE_FEATURED_INTENTS.slice(0, 12).map((intent) => (
-                                    <IntentPrefetchLink
-                                        key={intent.slug}
-                                        href={`/${cidade}/${intent.slug}`}
-                                        className="px-3 py-1 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-xs text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green transition-colors"
-                                    >
-                                        {intent.label} em {locationDisplayForLd}
-                                    </IntentPrefetchLink>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </section>
-            )}
 
             <div className="[overflow-anchor:none]">
                 <MarketplaceFooter />

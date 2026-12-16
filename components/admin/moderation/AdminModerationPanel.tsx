@@ -26,7 +26,8 @@ import { useModalLayer } from "@/lib/modal-stack"
 
 import ModerationList from "./ModerationList"
 
-type SearchType = "product" | "service" | "recurring_plan" | "partner" | "review"
+export type ModerationSearchType = "product" | "service" | "recurring_plan" | "partner" | "review"
+type SearchType = ModerationSearchType
 
 const SEARCH_TYPES: { value: SearchType; label: string }[] = [
     { value: "product", label: "Produto" },
@@ -76,18 +77,20 @@ const FREQUENCY_LABELS: Record<string, string> = {
 
 interface AdminModerationPanelProps {
     initialData?: CursorPaginatedResult<ModerationItem>
+    initialTarget?: { type: ModerationSearchType; id: string } | null
 }
 
-export function AdminModerationPanel({ initialData }: AdminModerationPanelProps) {
+export function AdminModerationPanel({ initialData, initialTarget }: AdminModerationPanelProps) {
     const router = useRouter()
-    const [mode, setMode] = useState<ModerationMode>("automatic")
-    const [searchId, setSearchId] = useState("")
-    const [searchType, setSearchType] = useState<SearchType>("product")
+    const [mode, setMode] = useState<ModerationMode>(initialTarget ? "manual" : "automatic")
+    const [searchId, setSearchId] = useState(initialTarget?.id || "")
+    const [searchType, setSearchType] = useState<SearchType>(initialTarget?.type || "product")
     const [result, setResult] = useState<any>(null)
     const [error, setError] = useState("")
     const [isPending, startTransition] = useTransition()
     const [activeTab, setActiveTab] = useState("general")
     const scrollRef = useRef<HTMLDivElement>(null)
+    const didInitialSearchRef = useRef(false)
 
     // Videos state
     const [videos, setVideos] = useState<any[]>([])
@@ -129,6 +132,23 @@ export function AdminModerationPanel({ initialData }: AdminModerationPanelProps)
             })
         }
     }
+
+    // Deep-link: /ddt-admin/moderation?type=review&id=<uuid> abre o resultado automaticamente.
+    useEffect(() => {
+        if (!initialTarget || didInitialSearchRef.current) return
+        didInitialSearchRef.current = true
+        const { type, id } = initialTarget
+        startTransition(async () => {
+            const res = await fetchModerationTarget(type, id)
+            if (res.success) {
+                setResult({ type, data: res.data })
+                setError("")
+            } else {
+                setResult(null)
+                setError(res.error || "Não encontrado")
+            }
+        })
+    }, [initialTarget])
 
     const loadVideos = useCallback(async (page: number) => {
         setVideosLoading(true)

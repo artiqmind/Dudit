@@ -1,237 +1,210 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
+import { AnimatePresence } from "framer-motion"
 import {
     BriefcaseIcon,
     StoreIcon,
     CrownIcon,
     TrendingUpIcon,
-    ArrowUpIcon,
-    ArrowDownIcon,
-    AlertCircleIcon,
-    CheckCircleIcon,
-    MoneyIcon,
-    CalendarIcon,
-    FilterIcon,
-    SearchIcon,
-    Settings2Icon,
-    ChevronDownIcon,
-    ThreeDotsIcon,
 } from "@/lib/icons"
-import { Badge, Button, Input, Dropdown, DropdownItem } from "@/components/reusable"
+import { IconPlaceholder, Pagination } from "@/components/reusable"
+import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
-import { FormSection } from "@/components/reusable/FormSection"
-import { ListItem } from "@/components/reusable/ListItem"
-import Pagination from "@/components/reusable/Pagination"
+import { FadeIn } from "@/components/animations/FadeIn"
+import { useEntityState } from "@/hooks/use-entity-state"
+import {
+    isDatePeriodFilterActive,
+    resolveDatePeriodBounds,
+} from "@/lib/utils/filter-date-period"
 import type { PartnerAnalyticsData, PlanChangeEvent } from "@/app/actions/admin/analytics"
-import { formatDate } from "@/lib/utils"
-import { cn } from "@/lib/utils"
+import PartnerPlansPageControls, {
+    INITIAL_PARTNER_PLANS_FILTERS,
+    type PartnerPlansFilterState,
+} from "../PartnerPlansPageControls"
+import PartnerPlanChangeListRow, {
+    PartnerPlanChangeMobileCard,
+} from "../PartnerPlanChangeListRow"
+import { PartnerPlanChangeDetailView } from "../PartnerPlanChangeDetailView"
 
 interface PartnerPlansTabProps {
     data: PartnerAnalyticsData
 }
 
-const ITEMS_PER_PAGE = 10
+const ITEMS_PER_PAGE = 8
 
-// PageControls-like component for filters and search
-function PartnerPlansPageControls({
-    filterType,
-    onFilterChange,
-    searchTerm,
-    onSearchChange,
-    planUpgrades,
-    planDowngrades,
-    planCancellations,
-    recentPlanChanges,
-}: {
-    filterType: string
-    onFilterChange: (type: string) => void
-    searchTerm: string
-    onSearchChange: (value: string) => void
-    planUpgrades: number
-    planDowngrades: number
-    planCancellations: number
-    recentPlanChanges: PlanChangeEvent[]
-}) {
-    return (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 md:p-6 border-b border-brand-border/60 dark:border-dark-border/60">
-            {/* Filter Buttons */}
-            <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-                <Button
-                    variant={filterType === "all" ? "default" : "outline"}
-                    className="text-xs shrink-0"
-                    onClick={() => onFilterChange("all")}
-                >
-                    Todos ({recentPlanChanges.length})
-                </Button>
-                <Button
-                    variant={filterType === "upgrade" ? "default" : "outline"}
-                    className="text-xs shrink-0"
-                    onClick={() => onFilterChange("upgrade")}
-                >
-                    Upgrades ({planUpgrades})
-                </Button>
-                <Button
-                    variant={filterType === "downgrade" ? "default" : "outline"}
-                    className="text-xs shrink-0"
-                    onClick={() => onFilterChange("downgrade")}
-                >
-                    Downgrades ({planDowngrades})
-                </Button>
-                <Button
-                    variant={filterType === "cancellation" ? "default" : "outline"}
-                    className="text-xs shrink-0"
-                    onClick={() => onFilterChange("cancellation")}
-                >
-                    Cancelamentos ({planCancellations})
-                </Button>
-            </div>
-
-            {/* Search Input */}
-            <div className="w-full sm:max-w-xs flex items-center gap-2">
-                <div className="relative flex-1">
-                    <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
-                    <Input
-                        placeholder="Buscar parceiro, loja ou motivo..."
-                        value={searchTerm}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        className="pl-10 w-full"
-                    />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-// Plan change row using ListItem like ERP
-function PlanChangeRow({ item }: { item: PlanChangeEvent }) {
-    const isUpgrade = item.eventType === "upgrade"
-    const isDowngrade = item.eventType === "downgrade"
-    const isCancel = item.eventType === "cancellation"
-
-    const eventIcon = isUpgrade ? TrendingUpIcon : isDowngrade ? ArrowDownIcon : AlertCircleIcon
-    const eventBg = isUpgrade ? "bg-brand-green/10" : isDowngrade ? "bg-orange-100 dark:bg-orange-900/30" : "bg-red-50 dark:bg-red-900/30"
-    const eventTextColor = isUpgrade ? "text-brand-green" : isDowngrade ? "text-orange-600 dark:text-orange-400" : "text-red-600 dark:text-red-400"
-    const eventLabel = isUpgrade ? "Upgrade" : isDowngrade ? "Downgrade" : "Cancelamento"
-
-    return (
-        <ListItem
-            key={item.id}
-            icon={eventIcon}
-            title={
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-brand-dark dark:text-dark-heading truncate">
-                        {item.storeName || item.partnerName}
-                    </span>
-                    <Badge variant={isUpgrade ? "green" : isDowngrade ? "orange" : isCancel ? "red" : "blue"} className="whitespace-nowrap">
-                        {eventLabel}
-                    </Badge>
-                </div>
-            }
-            description={
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-brand-inactive-text dark:text-dark-body text-sm">
-                        {item.previousPlanName}
-                    </span>
-                    <ChevronDownIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
-                    <span className={cn("font-medium", isUpgrade ? "text-brand-green" : isCancel ? "text-red-500" : "text-brand-dark dark:text-dark-heading")}>
-                        {item.newPlanName}
-                    </span>
-                    <span className="text-brand-inactive-text dark:text-dark-body">•</span>
-                    <span className="text-sm text-brand-inactive-text dark:text-dark-body truncate max-w-[300px]">
-                        {item.reason || "Sem motivo informado"}
-                    </span>
-                </div>
-            }
-            right={
-                <div className="flex items-center gap-3">
-                    <div className="text-right hidden sm:block">
-                        <div className="text-xs text-brand-inactive-text dark:text-dark-body">
-                            {formatDate(item.createdAt)}
-                        </div>
-                        <div className="text-[10px] text-brand-inactive-text dark:text-dark-body font-mono mt-0.5">
-                            ID: {item.partnerId ? item.partnerId.slice(0, 8) : "N/A"}
-                        </div>
-                    </div>
-                    {/* Actions Dropdown with Settings2Icon */}
-                    <Dropdown
-                        trigger={
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl">
-                                <ThreeDotsIcon className="w-4 h-4 text-brand-inactive-text" />
-                            </Button>
-                        }
-                        align="right"
-                        width="w-48"
-                        showChevron={false}
-                    >
-                        <DropdownItem>
-                            <CalendarIcon size={14} /> Ver detalhes do período
-                        </DropdownItem>
-                        <DropdownItem>
-                            <StoreIcon size={14} /> Ver loja do parceiro
-                        </DropdownItem>
-                        {item.amount && item.amount > 0 && (
-                            <DropdownItem>
-                                <MoneyIcon size={14} /> Valor: R$ {item.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                            </DropdownItem>
-                        )}
-                    </Dropdown>
-                </div>
-            }
-            className={cn("bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border hover:border-brand-green/30 dark:hover:border-brand-green/30", eventBg)}
-        />
-    )
-}
+type SortKey = "store" | "type" | "plan" | "date"
+type SortDirection = "asc" | "desc"
 
 export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
-    const [filterType, setFilterType] = useState<string>("all")
-    const [searchTerm, setSearchTerm] = useState("")
-    const [currentPage, setCurrentPage] = useState(1)
+    const { state: entityState, open: openEntity, close: closeEntity } = useEntityState()
+
+    const [activeTab, setActiveTab] = useState<string>("all")
+    const [search, setSearch] = useState("")
+    const [filters, setFilters] = useState<PartnerPlansFilterState>(INITIAL_PARTNER_PLANS_FILTERS)
+    const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false)
+    const [page, setPage] = useState(1)
+    const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({
+        key: "date",
+        direction: "desc",
+    })
 
     const {
+        periodRange,
         totalPartners,
         newPartners,
         newPartnersChange,
         activePartners,
         partnerRetentionRate,
-        businessesWithDemand,
-        businessesWithDemandRate,
+        totalStores,
         planUpgrades,
         planDowngrades,
         planCancellations,
         recentPlanChanges,
     } = data
 
-    // Filter plan changes
-    const filteredPlanChanges = useMemo(() => {
-        return recentPlanChanges.filter((item) => {
-            const matchesSearch =
-                item.partnerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                item.storeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (item.reason && item.reason.toLowerCase().includes(searchTerm.toLowerCase()))
-
-            if (!matchesSearch) return false
-            if (filterType === "all") return true
-            return item.eventType === filterType
+    const handleSort = (key: SortKey) => {
+        setSortConfig((prev) => {
+            if (prev?.key === key) {
+                return { key, direction: prev.direction === "asc" ? "desc" : "asc" }
+            }
+            return { key, direction: "desc" }
         })
-    }, [recentPlanChanges, searchTerm, filterType])
-
-    // Pagination
-    const totalPages = Math.ceil(filteredPlanChanges.length / ITEMS_PER_PAGE)
-    const paginatedPlanChanges = filteredPlanChanges.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
-    )
-
-    // Reset page when filters change
-    const handleFilterChange = (type: string) => {
-        setFilterType(type)
-        setCurrentPage(1)
     }
 
-    const handleSearchChange = (value: string) => {
-        setSearchTerm(value)
-        setCurrentPage(1)
+    // Available plan names for the filter sheet
+    const planOptions = useMemo(() => {
+        const names = new Set<string>()
+        recentPlanChanges.forEach((event) => {
+            if (event.previousPlanName) names.add(event.previousPlanName)
+            if (event.newPlanName && event.newPlanName !== "Cancelado") names.add(event.newPlanName)
+        })
+        return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"))
+    }, [recentPlanChanges])
+
+    const filterSections: FilterSectionConfig[] = useMemo(() => {
+        const sections: FilterSectionConfig[] = [
+            {
+                id: "datePeriod",
+                title: "Período",
+                type: "date-period",
+            },
+        ]
+        if (planOptions.length > 0) {
+            sections.unshift({
+                id: "plans",
+                title: "Plano",
+                type: "checkbox-list",
+                options: planOptions,
+            })
+        }
+        return sections
+    }, [planOptions])
+
+    const stats = useMemo(() => ({
+        total: recentPlanChanges.length,
+        upgrades: recentPlanChanges.filter((e) => e.eventType === "upgrade").length,
+        downgrades: recentPlanChanges.filter((e) => e.eventType === "downgrade").length,
+        cancellations: recentPlanChanges.filter((e) => e.eventType === "cancellation").length,
+    }), [recentPlanChanges])
+
+    const hasActiveFilters = useMemo(() => (
+        search.trim().length > 0 ||
+        activeTab !== "all" ||
+        filters.plans.length > 0 ||
+        isDatePeriodFilterActive(filters.datePeriod)
+    ), [search, activeTab, filters])
+
+    const filteredEvents = useMemo(() => {
+        const term = search.trim().toLowerCase()
+        const dateBounds = isDatePeriodFilterActive(filters.datePeriod)
+            ? resolveDatePeriodBounds(filters.datePeriod)
+            : { startYmd: null, endYmd: null }
+
+        let result = recentPlanChanges.filter((event) => {
+            if (activeTab !== "all" && event.eventType !== activeTab) return false
+
+            if (filters.plans.length > 0) {
+                const matchesPlan =
+                    filters.plans.includes(event.previousPlanName) ||
+                    filters.plans.includes(event.newPlanName)
+                if (!matchesPlan) return false
+            }
+
+            if (term) {
+                const haystack = [
+                    event.storeName,
+                    event.partnerName,
+                    event.previousPlanName,
+                    event.newPlanName,
+                    event.reason,
+                    event.eventTypeRaw,
+                    event.partnerId,
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase()
+                if (!haystack.includes(term)) return false
+            }
+
+            if (dateBounds.startYmd && new Date(event.createdAt) < new Date(dateBounds.startYmd)) return false
+            if (dateBounds.endYmd && new Date(event.createdAt) > new Date(`${dateBounds.endYmd}T23:59:59`)) return false
+
+            return true
+        })
+
+        if (sortConfig) {
+            result = [...result].sort((a, b) => {
+                let aVal: any = ""
+                let bVal: any = ""
+                switch (sortConfig.key) {
+                    case "store":
+                        aVal = (a.storeName || a.partnerName || "").toLowerCase()
+                        bVal = (b.storeName || b.partnerName || "").toLowerCase()
+                        break
+                    case "type":
+                        aVal = a.eventType || ""
+                        bVal = b.eventType || ""
+                        break
+                    case "plan":
+                        aVal = `${a.previousPlanName} ${a.newPlanName}`.toLowerCase()
+                        bVal = `${b.previousPlanName} ${b.newPlanName}`.toLowerCase()
+                        break
+                    case "date":
+                        aVal = new Date(a.createdAt).getTime()
+                        bVal = new Date(b.createdAt).getTime()
+                        break
+                }
+                if (aVal === bVal) return 0
+                const cmp = aVal < bVal ? -1 : 1
+                return sortConfig.direction === "asc" ? cmp : -cmp
+            })
+        }
+
+        return result
+    }, [recentPlanChanges, activeTab, filters, search, sortConfig])
+
+    const totalPages = Math.max(1, Math.ceil(filteredEvents.length / ITEMS_PER_PAGE))
+    const paginatedItems = useMemo(() => {
+        const start = (page - 1) * ITEMS_PER_PAGE
+        return filteredEvents.slice(start, start + ITEMS_PER_PAGE)
+    }, [filteredEvents, page])
+
+    // Reset page on tab/search/filter change
+    useEffect(() => {
+        setPage(1)
+    }, [activeTab, search, filters])
+
+    // Detail view via URL (?view=id)
+    if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
+        const selected = recentPlanChanges.find((event) => event.id === entityState.entityId)
+        return (
+            <PartnerPlanChangeDetailView
+                event={selected}
+                periodRange={periodRange}
+                onBack={closeEntity}
+            />
+        )
     }
 
     const kpiItems = [
@@ -248,16 +221,16 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
             title: "Parceiros Ativos",
             value: activePartners.toLocaleString("pt-BR"),
             trend: `${partnerRetentionRate}% retenção`,
-            subtext: "Com vitrine, catálogo e operação ativa",
+            subtext: "Com assinatura ativa",
             icon: StoreIcon,
             iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
         },
         {
-            title: "Negócios c/ Demanda",
-            value: businessesWithDemand.toLocaleString("pt-BR"),
-            trend: `${businessesWithDemandRate}% dos ativos`,
-            subtext: "Receberam pedidos, agendamentos ou contatos",
+            title: "Lojas Ativas",
+            value: totalStores.toLocaleString("pt-BR"),
+            trend: "Na plataforma",
+            subtext: "Lojas cadastradas e disponíveis",
             icon: TrendingUpIcon,
             iconBg: "bg-brand-green-light dark:bg-dark-border/50",
             iconColor: "text-brand-dark dark:text-dark-heading",
@@ -275,54 +248,152 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
 
     return (
         <div className="flex flex-col gap-6">
-            {/* Top Metric Cards - Using HorizontalKPICard from ERP */}
+            <style>{`
+                .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+                .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 9999px; border: 2px solid #fff; }
+                .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border: 2px solid #1f2937; }
+                .dark .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+                .hide-scrollbar::-webkit-scrollbar { display: none; }
+                .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+            `}</style>
+
+            {/* Top KPI Cards */}
             <HorizontalKPICard items={kpiItems} />
 
-            {/* Plan Changes Section - Using FormSection */}
-            <FormSection
-                title="Histórico de Mudanças de Plano, Upgrades & Cancelamentos"
-                description="Acompanhe quais parceiros subiram de plano, reduziram ou cancelaram, com os motivos registrados."
-                hasSeparator
-            >
-                {/* PageControls for filters and search */}
+            {/* Plan changes list - standard ERP pattern */}
+            <div className="flex flex-col gap-2">
                 <PartnerPlansPageControls
-                    filterType={filterType}
-                    onFilterChange={handleFilterChange}
-                    searchTerm={searchTerm}
-                    onSearchChange={handleSearchChange}
-                    planUpgrades={planUpgrades}
-                    planDowngrades={planDowngrades}
-                    planCancellations={planCancellations}
-                    recentPlanChanges={recentPlanChanges}
+                    activeTab={activeTab}
+                    setActiveTab={setActiveTab}
+                    search={search}
+                    onSearchChange={setSearch}
+                    onOpenFilter={() => setIsFilterSheetOpen(true)}
+                    filters={filters}
+                    setFilters={setFilters}
+                    hasActiveFilters={hasActiveFilters}
+                    stats={stats}
                 />
 
-                {/* List using ListItem like ERP */}
-                <div className="space-y-3 p-4 md:p-6">
-                    {paginatedPlanChanges.length > 0 ? (
-                        <>
-                            {paginatedPlanChanges.map((item: PlanChangeEvent) => (
-                                <PlanChangeRow key={item.id} item={item} />
-                            ))}
+                <AnimatePresence mode="wait">
+                    {paginatedItems.length === 0 ? (
+                        <FadeIn key="empty" className="w-full flex items-center justify-center min-h-[360px]">
+                            <IconPlaceholder
+                                icon={CrownIcon}
+                                containerSize="w-16 h-16 mb-2"
+                                iconSize="w-6 h-6"
+                                title="Nenhuma mudança de plano encontrada"
+                                subtitle={hasActiveFilters
+                                    ? "Tente ajustar seus filtros de busca."
+                                    : "Nenhuma mudança de plano registrada neste período."}
+                                itemButton={hasActiveFilters ? {
+                                    text: "Limpar Filtros",
+                                    action: () => {
+                                        setSearch("")
+                                        setFilters(INITIAL_PARTNER_PLANS_FILTERS)
+                                        setActiveTab("all")
+                                    },
+                                    variant: "outline",
+                                } : undefined}
+                            />
+                        </FadeIn>
+                    ) : (
+                        <FadeIn key="list" className="w-full space-y-4">
+                            {/* Mobile View (Cards) */}
+                            <div className="md:hidden flex flex-col w-full divide-y divide-brand-border dark:divide-dark-border">
+                                {paginatedItems.map((event) => (
+                                    <PartnerPlanChangeMobileCard
+                                        key={event.id}
+                                        event={event}
+                                        onDetail={() => openEntity("view", event.id)}
+                                    />
+                                ))}
+                            </div>
+
+                            {/* Desktop View (Table) */}
+                            <div className="hidden md:block w-full overflow-hidden rounded-xl relative">
+                                <div className="overflow-x-auto pb-4 custom-scrollbar">
+                                    <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px]">
+                                        <thead>
+                                            <tr className="bg-brand-gray dark:bg-dark-border/50 select-none">
+                                                <th
+                                                    onClick={() => handleSort("store")}
+                                                    className="py-3 px-2 pl-6 rounded-l-lg text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight cursor-pointer hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                                >
+                                                    Loja / Parceiro {sortConfig?.key === "store" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                                                </th>
+                                                <th
+                                                    onClick={() => handleSort("type")}
+                                                    className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight cursor-pointer hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                                >
+                                                    Mudança {sortConfig?.key === "type" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                                                </th>
+                                                <th
+                                                    onClick={() => handleSort("plan")}
+                                                    className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight cursor-pointer hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                                >
+                                                    Plano anterior → Novo plano {sortConfig?.key === "plan" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                                                </th>
+                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight">
+                                                    Motivo
+                                                </th>
+                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight">
+                                                    Valor
+                                                </th>
+                                                <th
+                                                    onClick={() => handleSort("date")}
+                                                    className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight text-center cursor-pointer hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                                >
+                                                    Data {sortConfig?.key === "date" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                                                </th>
+                                                <th className="py-3 px-2 pr-6 rounded-r-lg text-[13px] font-medium text-gray-500 dark:text-dark-body tracking-tight text-center">
+                                                    Ações
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {paginatedItems.map((event) => (
+                                                <PartnerPlanChangeListRow
+                                                    key={event.id}
+                                                    event={event}
+                                                    onDetail={(item: PlanChangeEvent) => openEntity("view", item.id)}
+                                                />
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
 
                             {/* Pagination */}
                             {totalPages > 1 && (
-                                <div className="flex justify-center mt-4 pt-4 border-t border-brand-border/60 dark:border-dark-border/60">
+                                <div className="pt-4">
                                     <Pagination
-                                        currentPage={currentPage}
+                                        currentPage={page}
                                         totalPages={totalPages}
-                                        onPageChange={setCurrentPage}
-                                        inline
+                                        onPageChange={setPage}
+                                        fixedUntil="lg"
                                     />
                                 </div>
                             )}
-                        </>
-                    ) : (
-                        <div className="py-12 text-center text-sm text-brand-inactive-text dark:text-dark-body">
-                            Nenhuma mudança de plano registrada para os filtros selecionados.
-                        </div>
+                        </FadeIn>
                     )}
-                </div>
-            </FormSection>
+                </AnimatePresence>
+            </div>
+
+            {/* Filter Sheet */}
+            <FilterSheet
+                isOpen={isFilterSheetOpen}
+                onClose={() => setIsFilterSheetOpen(false)}
+                sections={filterSections}
+                filters={filters}
+                setFilters={setFilters}
+                onClear={() => {
+                    setFilters(INITIAL_PARTNER_PLANS_FILTERS)
+                    setIsFilterSheetOpen(false)
+                }}
+            />
         </div>
     )
 }
+
+export default PartnerPlansTab

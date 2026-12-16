@@ -1,9 +1,8 @@
 "use client"
 
-import React, { useState, useTransition, useCallback } from "react"
+import React, { useState, useTransition, useCallback, useEffect } from "react"
 import {
     AnalyticsIcon,
-    SearchIcon,
     Users,
     BriefcaseIcon,
     SparklesIcon,
@@ -15,10 +14,8 @@ import {
 import { Button, ActionsDropdown } from "@/components/reusable"
 import DropdownItem from "@/components/reusable/DropdownItem"
 import { Tabs, TabsList, TabsTrigger } from "@/components/reusable/Tabs"
-import { TabCountBadge } from "@/components/reusable/TabCountBadge"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { OverviewTab } from "./tabs/OverviewTab"
-import { MarketplaceDemandTab } from "./tabs/MarketplaceDemandTab"
 import { UserGrowthTab } from "./tabs/UserGrowthTab"
 import { PartnerPlansTab } from "./tabs/PartnerPlansTab"
 import { FeatureUsageTab } from "./tabs/FeatureUsageTab"
@@ -27,14 +24,12 @@ import {
     getUserAnalyticsAction,
     getPartnerAnalyticsAction,
     getFeatureUsageAnalyticsAction,
-    getMarketplaceDemandAnalyticsAction,
     type AnalyticsPeriod,
     type OverviewAnalyticsData,
     type UserAnalyticsData,
     type PartnerAnalyticsData,
     type FeatureUsageData,
 } from "@/app/actions/admin/analytics"
-import type { MarketplaceDemandMetrics } from "@/lib/types/analytics"
 import { toast } from "@/hooks/use-notification"
 
 interface AdminAnalyticsDashboardProps {
@@ -42,10 +37,9 @@ interface AdminAnalyticsDashboardProps {
     initialUsers: UserAnalyticsData
     initialPartners: PartnerAnalyticsData
     initialFeatures: FeatureUsageData
-    initialDemand: MarketplaceDemandMetrics
 }
 
-type TabType = "overview" | "demanda" | "usuarios" | "parceiros" | "features"
+type TabType = "overview" | "usuarios" | "parceiros" | "features"
 
 const PERIOD_OPTIONS: Array<{ id: AnalyticsPeriod; label: string }> = [
     { id: "today", label: "Hoje" },
@@ -61,7 +55,6 @@ export default function AdminAnalyticsDashboard({
     initialUsers,
     initialPartners,
     initialFeatures,
-    initialDemand,
 }: AdminAnalyticsDashboardProps) {
     const [currentTab, setCurrentTab] = useState<TabType>("overview")
     const [period, setPeriod] = useState<AnalyticsPeriod>("30d")
@@ -72,24 +65,28 @@ export default function AdminAnalyticsDashboard({
     const [usersData, setUsersData] = useState<UserAnalyticsData>(initialUsers)
     const [partnersData, setPartnersData] = useState<PartnerAnalyticsData>(initialPartners)
     const [featuresData, setFeaturesData] = useState<FeatureUsageData>(initialFeatures)
-    const [demandData, setDemandData] = useState<MarketplaceDemandMetrics>(initialDemand)
+
+    // Deep link support: when returning to /ddt-admin/analytics?view=<id>,
+    // open the Partners & Plans tab so the detail view can be restored.
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search)
+        if (params.get("view")) setCurrentTab("parceiros")
+    }, [])
 
     const refreshData = useCallback((selectedPeriod: AnalyticsPeriod) => {
         startTransition(async () => {
             try {
-                const [overviewRes, usersRes, partnersRes, featuresRes, demandRes] = await Promise.all([
+                const [overviewRes, usersRes, partnersRes, featuresRes] = await Promise.all([
                     getAdminOverviewAnalyticsAction(selectedPeriod),
                     getUserAnalyticsAction(selectedPeriod),
                     getPartnerAnalyticsAction(selectedPeriod),
                     getFeatureUsageAnalyticsAction(selectedPeriod),
-                    getMarketplaceDemandAnalyticsAction(selectedPeriod),
                 ])
 
                 setOverviewData(overviewRes)
                 setUsersData(usersRes)
                 setPartnersData(partnersRes)
                 setFeaturesData(featuresRes)
-                setDemandData(demandRes)
             } catch (err: any) {
                 console.error("[ANALYTICS] Failed to load data:", err)
                 toast.error("Erro ao carregar métricas de analytics.")
@@ -122,7 +119,7 @@ export default function AdminAnalyticsDashboard({
                             Analytics da Dudit
                         </h1>
                         <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
-                            Inteligência de demanda da cidade, crescimento de usuários, saúde de parceiros e uso de features.
+                            Crescimento de usuários, saúde de parceiros, planos e uso de features.
                         </p>
                     </div>
 
@@ -164,13 +161,6 @@ export default function AdminAnalyticsDashboard({
                             <TabsTrigger value="overview" icon={AnalyticsIcon}>
                                 Visão Geral
                             </TabsTrigger>
-                            <TabsTrigger
-                                value="demanda"
-                                icon={SearchIcon}
-                                badge={demandData.searchesWithoutResults > 0 && <TabCountBadge count={demandData.searchesWithoutResults} variant="red" />}
-                            >
-                                Demanda & Buscas
-                            </TabsTrigger>
                             <TabsTrigger value="usuarios" icon={Users}>
                                 Usuários & Retenção
                             </TabsTrigger>
@@ -191,10 +181,6 @@ export default function AdminAnalyticsDashboard({
                             data={overviewData}
                             onNavigateTab={(tabId) => setCurrentTab(tabId as TabType)}
                         />
-                    )}
-
-                    {currentTab === "demanda" && (
-                        <MarketplaceDemandTab data={demandData} />
                     )}
 
                     {currentTab === "usuarios" && (
