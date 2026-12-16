@@ -793,29 +793,74 @@ export async function updateMpSubscription(
 
 // ─── Get MP Subscription Status ─────────────────────────────────────────────
 
+// Short-lived cache for MP preapproval reads. Subscription page loads and
+// checkout widgets read the same preapproval several times in a row; a few
+// seconds of caching + in-flight dedupe avoids redundant external round-trips.
+const MP_STATUS_CACHE_TTL_MS = 10_000
+const MP_STATUS_CACHE_MAX_ENTRIES = 200
+const mpStatusCache = new Map<string, { value: { status: string;[key: string]: unknown }; expiresAt: number }>()
+const mpStatusInFlight = new Map<string, Promise<{ status: string;[key: string]: unknown } | null>>()
+
 /**
  * Fetch the current status of a Mercado Pago subscription.
  */
 export async function getMpSubscriptionStatus(
   mpSubscriptionId: string,
 ): Promise<{ status: string;[key: string]: unknown } | null> {
-  try {
-    const accessToken = await getMpPlatformAccessToken()
+  if (!mpSubscriptionId) return null
 
-    const response = await fetch(
-      `https://api.mercadopago.com/preapproval/${mpSubscriptionId}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    )
-
-    if (!response.ok) return null
-    return await response.json()
-  } catch {
-    return null
+  const cached = mpStatusCache.get(mpSubscriptionId)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value
   }
+
+  const inFlight = mpStatusInFlight.get(mpSubscriptionId)
+  if (inFlight) return inFlight
+
+  const promise = (async () => {
+    try {
+      const accessToken = await getMpPlatformAccessToken()
+
+      const response = await fetch(
+        `https://api.mercadopago.com/preapproval/${mpSubscriptionId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      )
+
+      if (!response.ok) return null
+      return (await response.json()) as { status: string;[key: string]: unknown }
+    } catch {
+      return null
+    }
+  })()
+    .then((result) => {
+      if (result) {
+        if (mpStatusCache.size >= MP_STATUS_CACHE_MAX_ENTRIES) {
+          const now = Date.now()
+          for (const [key, entry] of mpStatusCache) {
+            if (entry.expiresAt <= now) mpStatusCache.delete(key)
+          }
+          if (mpStatusCache.size >= MP_STATUS_CACHE_MAX_ENTRIES) {
+            const oldestKey = mpStatusCache.keys().next().value
+            if (oldestKey) mpStatusCache.delete(oldestKey)
+          }
+        }
+        mpStatusCache.set(mpSubscriptionId, {
+          value: result,
+          expiresAt: Date.now() + MP_STATUS_CACHE_TTL_MS,
+        })
+      }
+      return result
+    })
+    .finally(() => {
+      mpStatusInFlight.delete(mpSubscriptionId)
+    })
+
+  mpStatusInFlight.set(mpSubscriptionId, promise)
+  return promise
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

@@ -34,54 +34,49 @@ function mapSettingsRow(row: any): DeliverySettings {
 }
 
 export async function resolveDeliverySettingsRow(supabase: any, partnerId: string, storeId?: string | null) {
-  if (storeId) {
-    const { data } = await supabase
-      .from("delivery_settings")
-      .select("*")
-      .eq("partner_id", partnerId)
-      .eq("store_id", storeId)
-      .maybeSingle()
-    if (data) return data
-  }
-
-  // Se não tem storeId explícito, tenta a loja matriz/padrão do parceiro
-  const { data: stores } = await supabase
-    .from("stores")
-    .select("id")
-    .eq("partner_id", partnerId)
-    .order("is_headquarters", { ascending: false })
-    .order("created_at", { ascending: true })
-    .limit(1)
-
-  const defaultStoreId = stores?.[0]?.id || null
-  if (defaultStoreId && defaultStoreId !== storeId) {
-    const { data: storeSettings } = await supabase
-      .from("delivery_settings")
-      .select("*")
-      .eq("partner_id", partnerId)
-      .eq("store_id", defaultStoreId)
-      .maybeSingle()
-    if (storeSettings) return storeSettings
-  }
-
-  // Tenta store_id IS NULL
-  const { data: nullStoreData } = await supabase
-    .from("delivery_settings")
-    .select("*")
-    .eq("partner_id", partnerId)
-    .is("store_id", null)
-    .maybeSingle()
-  if (nullStoreData) return nullStoreData
-
-  // Fallback: retorna a configuração mais recente cadastrada para o parceiro
-  const { data: fallback } = await supabase
+  // 1 única query traz todas as linhas de delivery_settings do parceiro (tipicamente 0 a 3 linhas)
+  // em vez de até 5 round-trips sequenciais quando não há linha específica para storeId.
+  const { data: rows } = await supabase
     .from("delivery_settings")
     .select("*")
     .eq("partner_id", partnerId)
     .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  return fallback
+
+  if (!Array.isArray(rows) || rows.length === 0) return null
+
+  // 1. Match exato por storeId
+  if (storeId) {
+    const exact = rows.find((r: any) => r.store_id === storeId)
+    if (exact) return exact
+  }
+
+  // 2. Se há múltiplas lojas configuradas, preserva precedência da loja matriz/padrão
+  const storeSpecificRows = rows.filter((r: any) => r.store_id && r.store_id !== storeId)
+  if (storeSpecificRows.length > 0) {
+    if (storeSpecificRows.length === 1 && !rows.some((r: any) => !r.store_id)) {
+      return storeSpecificRows[0]
+    }
+    const { data: stores } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("partner_id", partnerId)
+      .order("is_headquarters", { ascending: false })
+      .order("created_at", { ascending: true })
+      .limit(1)
+
+    const defaultStoreId = stores?.[0]?.id || null
+    if (defaultStoreId && defaultStoreId !== storeId) {
+      const hqMatch = storeSpecificRows.find((r: any) => r.store_id === defaultStoreId)
+      if (hqMatch) return hqMatch
+    }
+  }
+
+  // 3. Configuração global do parceiro (store_id IS NULL)
+  const nullStore = rows.find((r: any) => r.store_id == null)
+  if (nullStore) return nullStore
+
+  // 4. Fallback: mais recente
+  return rows[0]
 }
 
 function mapRuleRow(row: any): DeliveryFeeRule {
@@ -219,7 +214,7 @@ async function resolveDeliveryContext(
   return ctx
 }
 
-const PARTNER_DELIVERY_CONFIG_TTL_MS = 60_000
+const PARTNER_DELIVERY_CONFIG_TTL_MS = 180_000 // 3 minutes (clearPartnerDeliveryConfigCache invalidates on edit)
 const PARTNER_DELIVERY_CONFIG_MAX = 500
 const partnerDeliveryConfigCache = new Map<string, { data: any; expiresAt: number }>()
 const partnerDeliveryConfigInFlight = new Map<string, Promise<any>>()
@@ -266,12 +261,16 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
       rulesQuery = rulesQuery.is("store_id", null)
     }
 
-    const [settingsRow, { data: rules }, superFreteIntegration, superFreteAllowed] = await Promise.all([
+    const [settingsRow, { data: rules }, superFreteAllowed] = await Promise.all([
       resolveDeliverySettingsRow(supabase, partnerId, storeId),
       rulesQuery.order("start_time"),
-      findSuperFreteIntegration(supabase, partnerId),
       hasSuperFreteAccess(partnerId, plan.slug).catch(() => false),
     ])
+
+    // Só consulta partner_integrations (SuperFrete) quando o plano/add-on realmente libera SuperFrete.
+    const superFreteIntegration = superFreteAllowed
+      ? await findSuperFreteIntegration(supabase, partnerId)
+      : null
 
     // Pacote Venda Online (R$ 19,90 no Grátis) libera também o delivery local normal;
     // cobrança por km adicional e regras por horário continuam exclusivos do Escalar.

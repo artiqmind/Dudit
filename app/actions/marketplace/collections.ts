@@ -8,7 +8,6 @@ import { RateLimitCategory } from "@/lib/rate-limiter"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 import { safeRevalidateTag } from "@/lib/utils/revalidation"
 import { moderateProductContent } from "@/lib/moderation/product-moderation"
-import { filterMarketplaceVisibleProducts, filterMarketplaceVisibleServices } from "@/lib/resolve-marketplace-visibility"
 import { AVATAR_COLORS, getBannerUrlByColor } from "@/lib/utils/avatar"
 import { isUuid } from "@/lib/utils/short-id"
 import { sanitizeUUID } from "@/lib/security/input-sanitizer"
@@ -228,7 +227,7 @@ export async function getItemCollectionIds(userId: string, itemType: string, ite
   return data.map((ci: any) => ci.collection_id)
 }
 
-export async function getCollection(id: string) {
+async function fetchCollectionRecord(id: string) {
   const supabase = getAdminClient()
 
   let query = supabase
@@ -251,25 +250,62 @@ export async function getCollection(id: string) {
 
   const { data: collection, error } = await query.maybeSingle()
 
-
   if (error) {
     console.error("getCollection error:", error)
     return null
   }
 
-  if (collection?.author_id) {
-    const { data: author } = await supabase
-      .from("user_profiles")
-      .select("user_id, full_name")
-      .eq("user_id", collection.author_id)
-      .maybeSingle()
+  return collection
+}
 
-    collection.author = author
-      ? { id: author.user_id, full_name: author.full_name, avatar_url: null }
-      : null
+async function fetchCollectionAuthor(authorId: string) {
+  const supabase = getAdminClient()
+  const { data: author } = await supabase
+    .from("user_profiles")
+    .select("user_id, full_name")
+    .eq("user_id", authorId)
+    .maybeSingle()
+
+  return author
+    ? { id: author.user_id, full_name: author.full_name, avatar_url: null }
+    : null
+}
+
+export async function getCollection(id: string) {
+  const collection = await fetchCollectionRecord(id)
+  if (!collection) return null
+
+  if (collection.author_id) {
+    collection.author = await fetchCollectionAuthor(collection.author_id)
   }
 
   return collection
+}
+
+/**
+ * Loads the collection, author and resolved marketplace items in a single
+ * server pass. After the collection lookup, author and items are resolved in
+ * parallel, so the detail page ships with its items in the SSR payload instead
+ * of triggering a second client-side server action waterfall.
+ */
+export async function getCollectionWithItems(id: string) {
+  const collection = await fetchCollectionRecord(id)
+  if (!collection) return null
+
+  const links = Array.isArray(collection.items)
+    ? [...collection.items].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    : []
+
+  const [author, items] = await Promise.all([
+    collection.author_id ? fetchCollectionAuthor(collection.author_id) : Promise.resolve(null),
+    resolveCollectionItems(links),
+  ])
+
+  return {
+    ...collection,
+    author,
+    items,
+  }
 }
 
 export async function getUserCollections(userId: string, cursor?: string, limit = 20) {
@@ -357,30 +393,19 @@ export async function getCommunityCollections(cursor?: string, limit = 20) {
   return { items, nextCursor, hasMore }
 }
 
-export async function getCollectionItems(collectionId: string, storeId?: string) {
-  const supabase = await getSupabaseServerClient()
+async function resolveCollectionItems(links: any[], storeId?: string) {
+  if (!links || links.length === 0) return []
 
-  const { data: links } = await supabase
-    .from("collection_items")
-    .select("id, item_type, item_id, sort_order")
-    .eq("collection_id", collectionId)
-    .order("sort_order", { ascending: true })
-
-  if (!links || links.length === 0) return { items: [], links: [] }
-
+  const supabase = getAdminClient()
   const productIds = links.filter((l: any) => l.item_type === "product").map((l: any) => l.item_id)
   const serviceIds = links.filter((l: any) => l.item_type === "service").map((l: any) => l.item_id)
 
   const [productsRes, servicesRes] = await Promise.all([
     productIds.length > 0
-      ? (() => {
-          let q = supabase
-            .rpc("get_marketplace_products_public", {
-              p_product_ids: productIds,
-              p_store_id: storeId || null,
-            })
-          return q
-        })()
+      ? supabase.rpc("get_marketplace_products_public", {
+          p_product_ids: productIds,
+          p_store_id: storeId || null,
+        })
       : Promise.resolve({ data: [] }),
     serviceIds.length > 0
       ? (() => {
@@ -394,23 +419,22 @@ export async function getCollectionItems(collectionId: string, storeId?: string)
             `)
             .in("id", serviceIds)
             .eq("is_active", true)
+            .eq("show_in_marketplace", true)
           if (storeId) q = q.eq("store_id", storeId)
           return q
         })()
       : Promise.resolve({ data: [] }),
   ])
 
-  let productsData = (productsRes.data || []) as any[]
-  let servicesData = (servicesRes.data || []) as any[]
+  if (productsRes?.error) {
+    console.error("getCollectionItems products error:", productsRes.error)
+  }
+  if (servicesRes?.error) {
+    console.error("getCollectionItems services error:", servicesRes.error)
+  }
 
-  if (productsData.length > 0) {
-    const visibleProductIds = await filterMarketplaceVisibleProducts(productsData.map((p: any) => p.id))
-    productsData = productsData.filter((p: any) => visibleProductIds.has(p.id))
-  }
-  if (servicesData.length > 0) {
-    const visibleServiceIds = await filterMarketplaceVisibleServices(servicesData.map((s: any) => s.id))
-    servicesData = servicesData.filter((s: any) => visibleServiceIds.has(s.id))
-  }
+  const productsData = (productsRes?.data || []) as any[]
+  const servicesData = (servicesRes?.data || []) as any[]
 
   // Normalize products for ItemCard compatibility
   const productMap = new Map<string, any>()
@@ -505,23 +529,35 @@ export async function getCollectionItems(collectionId: string, storeId?: string)
     })
   }
 
-
-  const items = links
+  return links
     .map((link: any) => {
       if (link.item_type === "product") return productMap.get(link.item_id) || null
       if (link.item_type === "service") return serviceMap.get(link.item_id) || null
       return null
     })
     .filter(Boolean)
+}
 
+export async function getCollectionItems(collectionId: string, storeId?: string) {
+  const supabase = getAdminClient()
+
+  const { data: links } = await supabase
+    .from("collection_items")
+    .select("id, item_type, item_id, sort_order")
+    .eq("collection_id", collectionId)
+    .order("sort_order", { ascending: true })
+
+  if (!links || links.length === 0) return { items: [], links: [] }
+
+  const items = await resolveCollectionItems(links, storeId)
   return { items, links }
 }
 
-export async function recordCollectionView(id: string): Promise<void> {
+export async function recordCollectionView(id: string, platformIP?: string | null): Promise<void> {
   try {
     const collectionId = sanitizeUUID(id)
     if (!collectionId) return
-    const rateLimit = await requireRateLimit(RateLimitCategory.API_GENERAL)
+    const rateLimit = await requireRateLimit(RateLimitCategory.API_GENERAL, undefined, platformIP)
     if (!rateLimit.success) return
     const admin = getAdminClient()
     await admin.rpc("increment_collection_views", { p_collection_id: collectionId })

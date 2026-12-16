@@ -1,15 +1,18 @@
 import { cache } from "react"
 import { notFound, redirect } from "next/navigation"
-import { getCollection, recordCollectionView } from "@/app/actions/marketplace/collections"
+import { after } from "next/server"
+import { headers } from "next/headers"
+import { getCollectionWithItems, recordCollectionView } from "@/app/actions/marketplace/collections"
 import { CollectionDetailPage } from "@/components/marketplace/CollectionDetailPage"
 import { getCollectionUrl } from "@/lib/utils/url-generator"
 import { getCurrentUser } from "@/lib/auth/server-user"
+import { getTrustedClientIP } from "@/lib/security/client-ip"
 import { Metadata } from "next"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 
 export const dynamic = "force-dynamic"
 
-const getCollectionCached = cache(getCollection)
+const getCollectionCached = cache(getCollectionWithItems)
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -58,11 +61,18 @@ export default async function CollectionPage({ params }: PageProps) {
     redirect(canonicalUrl)
   }
 
-  // Fire-and-forget view increment (skip when the author is viewing/editing their own collection)
+  // Fire-and-forget view increment (skip when the author is viewing/editing their own collection).
+  // Runs after the response is sent so Redis/DB latency never delays the page.
   if (!currentUser || currentUser.id !== collection.author_id) {
-    recordCollectionView(collection.id).catch(() => {})
+    const requestHeaders = await headers()
+    const platformIP = getTrustedClientIP(requestHeaders)
+    after(() => {
+      recordCollectionView(collection.id, platformIP).catch(() => {})
+    })
   }
 
-  return <CollectionDetailPage collection={collection} />
+  const { items: collectionItems, ...collectionData } = collection
+
+  return <CollectionDetailPage collection={collectionData} initialItems={collectionItems} />
 }
 

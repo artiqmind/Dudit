@@ -9,7 +9,7 @@ export function IndiqueEGanheBanner({ className = "" }: { className?: string }) 
             className={`block w-full overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green ${className}`}
         >
             <img
-                src="/images/banners/Indique%20e%20ganhe.png"
+                src="/images/banners/IndiqueEGanhe.png"
                 alt="Indique a Dudit. Ganhe todo mês: seu amigo ganha 15 dias grátis e você recebe 20% de comissão recorrente."
                 width={1400}
                 height={180}

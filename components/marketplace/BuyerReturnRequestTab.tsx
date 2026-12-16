@@ -123,6 +123,11 @@ export function BuyerReturnRequestTab({
         })
     }, [returnRequest.exchange_items_snapshot])
 
+    const hasOnlyServices = useMemo(
+        () => returnedItems.length > 0 && returnedItems.every((i: any) => i.isService),
+        [returnedItems]
+    )
+
     const creditAvailable = useMemo(
         () => returnedItems.reduce((sum: number, i: any) => sum + Number(i.lineTotal || 0), 0),
         [returnedItems]
@@ -432,7 +437,7 @@ export function BuyerReturnRequestTab({
                 )}
 
                 {/* Logística Reversa */}
-                {reverseMethod && (
+                {reverseMethod && !hasOnlyServices && (
                     <FormSection hasSeparator title="Logística Reversa">
                         <div className="space-y-1">
                             <SummaryRow

@@ -1728,9 +1728,10 @@ export default function CreateReturnPage({
                                                                                     // Map order items to returns checklist items
                                                                                     const mappedItems = (order.order_items || []).map((item: any) => {
                                                                                         const isServiceItem = !!item.service_id || item.line_type === "service_booking"
+                                                                                        const variantImgKey = item.product_variants?.variant_options?.image || null
                                                                                         const imgKey = Array.isArray(item.products?.images) && item.products.images[0]
                                                                                             ? item.products.images[0]
-                                                                                            : (item.products?.video_thumbnail || item.products?.images
+                                                                                            : (variantImgKey || item.products?.video_thumbnail || item.products?.images
                                                                                                 || (Array.isArray(item.services?.images) && item.services.images[0]
                                                                                                     ? item.services.images[0]
                                                                                                     : item.services?.video_thumbnail || item.services?.images || null))
@@ -2945,7 +2946,7 @@ export default function CreateReturnPage({
                                         </TabsContent>
                                     ))}
 
-                                    <TabsContent value="evidence" className="mt-0">
+                                    <TabsContent value="evidence" forceMount className="mt-0 data-[state=inactive]:hidden">
                                         <FadeIn key="evidence" className="space-y-6">
                                             <GenericAttachmentsTab
                                                 entityId={returnRequest?.id}

@@ -38,13 +38,13 @@ const HERO_BANNERS: Array<{
     campaign?: string
 }> = [
         {
-            id: "banner-1",
-            src: "/images/banners/Banner-1.png",
+            id: "banner-comprar",
+            src: "/images/banners/BannerComprar.png",
             alt: "Dudit - Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil",
         },
         {
-            id: "banner-2",
-            src: "/images/banners/Banner-2.png",
+            id: "banner-vender",
+            src: "/images/banners/BannerVender.png",
             alt: "Dudit - Anuncie seus produtos e comece a vender para todo o Brasil",
             href: "/erp/produtos?create=true&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
             guestHref: "/auth/login?mode=partner&announce=product&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",

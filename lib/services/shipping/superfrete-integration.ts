@@ -20,15 +20,18 @@ export function resolveSuperFreteEnvironment(
   return process.env.NODE_ENV === "production" ? "production" : "sandbox"
 }
 
-const SUPERFRETE_CACHE_TTL_MS = 60_000
+const SUPERFRETE_CACHE_TTL_MS = 300_000 // 5 minutes (invalidateSuperFreteIntegrationCache invalidates on edit)
 const SUPERFRETE_CACHE_MAX = 500
 const superFreteIntegrationCache = new Map<string, { data: PartnerIntegrationRow | null; expiresAt: number }>()
+const superFreteIntegrationInFlight = new Map<string, Promise<PartnerIntegrationRow | null>>()
 
 export function invalidateSuperFreteIntegrationCache(partnerId?: string): void {
   if (partnerId) {
     superFreteIntegrationCache.delete(partnerId)
+    superFreteIntegrationInFlight.delete(partnerId)
   } else {
     superFreteIntegrationCache.clear()
+    superFreteIntegrationInFlight.clear()
   }
 }
 
@@ -41,22 +44,34 @@ export async function findSuperFreteIntegration(
     return cached.data
   }
 
-  const { data } = await supabase
-    .from("partner_integrations")
-    .select("*")
-    .eq("partner_id", partnerId)
-    .eq("provider_slug", SUPERFRETE_PROVIDER)
-    .maybeSingle()
+  const existing = superFreteIntegrationInFlight.get(partnerId)
+  if (existing) return existing
 
-  const row = (data as PartnerIntegrationRow) || null
-  if (superFreteIntegrationCache.size >= SUPERFRETE_CACHE_MAX) {
-    superFreteIntegrationCache.clear()
-  }
-  superFreteIntegrationCache.set(partnerId, {
-    data: row,
-    expiresAt: Date.now() + SUPERFRETE_CACHE_TTL_MS,
+  const pending = (async (): Promise<PartnerIntegrationRow | null> => {
+    const { data } = await supabase
+      .from("partner_integrations")
+      .select("*")
+      .eq("partner_id", partnerId)
+      .eq("provider_slug", SUPERFRETE_PROVIDER)
+      .maybeSingle()
+
+    const row = (data as PartnerIntegrationRow) || null
+    if (superFreteIntegrationCache.size >= SUPERFRETE_CACHE_MAX) {
+      superFreteIntegrationCache.clear()
+    }
+    superFreteIntegrationCache.set(partnerId, {
+      data: row,
+      expiresAt: Date.now() + SUPERFRETE_CACHE_TTL_MS,
+    })
+    return row
+  })().finally(() => {
+    if (superFreteIntegrationInFlight.get(partnerId) === pending) {
+      superFreteIntegrationInFlight.delete(partnerId)
+    }
   })
-  return row
+
+  superFreteIntegrationInFlight.set(partnerId, pending)
+  return pending
 }
 
 export function buildSuperFreteClient(

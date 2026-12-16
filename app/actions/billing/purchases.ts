@@ -6,49 +6,9 @@ import { requirePartnerAccess } from "@/lib/auth/authorization"
 import { getAdminRole, requireAdminScope, requireScope } from "@/lib/auth/admin-authorization"
 import { resolveBillingPartnerScope } from "@/lib/billing/auth-helper"
 import { logBillingAudit } from "@/lib/billing/audit"
+import { applyPurchasesFilters as applyFilters, loadPurchasesPage } from "@/lib/billing/purchases-query"
 import type { BillingPurchase, CreatePurchaseInput, PurchaseWithRelations, BillingPageResult, BillingPageData, BillingFilters } from "@/lib/billing/types"
 import { validateCSRFForAction } from "@/lib/security/csrf-middleware"
-
-function applyFilters(query: any, filters?: BillingFilters, skipPartnerId = false) {
-    if (!skipPartnerId && filters?.partner_id) {
-        query = query.eq("partner_id", filters.partner_id)
-    }
-    if (filters?.purchase_type && filters.purchase_type !== "all") {
-        if (Array.isArray(filters.purchase_type)) {
-            if (filters.purchase_type.length === 1) {
-                query = query.eq("purchase_type", filters.purchase_type[0])
-            } else if (filters.purchase_type.length > 1) {
-                query = query.in("purchase_type", filters.purchase_type)
-            }
-        } else {
-            query = query.eq("purchase_type", filters.purchase_type)
-        }
-    }
-    if (filters?.status) {
-        if (Array.isArray(filters.status)) {
-            if (filters.status.length === 1) {
-                query = query.eq("status", filters.status[0])
-            } else if (filters.status.length > 1) {
-                query = query.in("status", filters.status)
-            }
-        } else {
-            query = query.eq("status", filters.status)
-        }
-    }
-    if (filters?.gateway) {
-        query = query.eq("gateway", filters.gateway)
-    }
-    if (filters?.search) {
-        query = query.or(`description.ilike.%${filters.search}%,purchase_type.ilike.%${filters.search}%`)
-    }
-    if (filters?.date_from) {
-        query = query.gte("created_at", filters.date_from)
-    }
-    if (filters?.date_to) {
-        query = query.lte("created_at", filters.date_to)
-    }
-    return query
-}
 
 export async function listPurchasesAction(
     cursor?: string | null,
@@ -211,48 +171,7 @@ export async function listPurchasesPageAction(
     const user = await getCurrentUser()
     if (!user) return { data: [], total: 0, page, pageSize }
 
-    const scope = await resolveBillingPartnerScope(user, filters?.partner_id)
-    if (!scope.allowed) {
-        return { data: [], total: 0, page, pageSize }
-    }
-
-    const admin = getAdminClient()
-    let dataQuery = admin
-        .from("billing_purchases")
-        .select("*, partners!billing_purchases_partner_id_fkey(id, stores(name)), billing_payments(payment_method_type)", { count: "exact" })
-
-    if (scope.partnerIds) {
-        if (scope.partnerIds.length === 1) {
-            dataQuery = dataQuery.eq("partner_id", scope.partnerIds[0])
-        } else {
-            dataQuery = dataQuery.in("partner_id", scope.partnerIds)
-        }
-    }
-
-    dataQuery = applyFilters(dataQuery, filters, true)
-        .order(sortBy || "created_at", { ascending: sortDir === "asc" })
-        .range((page - 1) * pageSize, (page - 1) * pageSize + pageSize - 1)
-
-    const { data, count, error } = await dataQuery
-
-    if (error) {
-        console.error("[Billing] listPurchasesPage error:", error.message)
-        return { data: [], total: 0, page, pageSize }
-    }
-
-    return {
-        data: (data || []).map((item: any) => {
-            const firstPayment = (item.billing_payments && item.billing_payments[0]) || null
-            return {
-                ...item,
-                partner_name: item.partners?.stores?.[0]?.name || null,
-                payment_method_type: firstPayment?.payment_method_type || null,
-            }
-        }),
-        total: count ?? 0,
-        page,
-        pageSize,
-    }
+    return loadPurchasesPage(user, page, pageSize, filters, sortBy, sortDir)
 }
 
 export async function updatePurchaseStatusAction(

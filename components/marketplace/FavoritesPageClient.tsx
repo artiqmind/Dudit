@@ -6,9 +6,8 @@ import { useSupabase } from "@/providers/supabase-provider"
 import { useFavorites } from "@/providers/favorites-provider"
 import { getUserFavoritesAction } from "@/app/actions/marketplace/favorites"
 import { ItemCard } from "./shared-components"
-import { Button, IconPlaceholder, DefaultModal, SkeletonLoader, Input, Tabs, TabsList, TabsTrigger } from "@/components/reusable"
+import { Button, IconPlaceholder, DefaultModal, SkeletonLoader, Input, Tabs, TabsList, TabsTrigger, OptionButtonList } from "@/components/reusable"
 import Pagination from "@/components/reusable/Pagination"
-import { RadioButton } from "@/components/reusable/RadioButton"
 import { useRouter } from "next/navigation"
 
 const ITEMS_PER_PAGE = 24
@@ -295,24 +294,17 @@ export function FavoritesPageClient({
             <DefaultModal
                 isOpen={isSortModalOpen}
                 onClose={() => setIsSortModalOpen(false)}
-                title="Ordenar por"
-                maxWidth="md"
+                title="Ordenar"
+                maxWidth="sm"
             >
-                <div className="flex flex-col gap-1 py-2 px-4">
-                    {SORT_OPTIONS.map((opt) => (
-                        <RadioButton
-                            key={opt.value}
-                            name="fav_sort_option"
-                            value={opt.value}
-                            checked={sortBy === opt.value}
-                            onChange={() => {
-                                setSortBy(opt.value)
-                                setIsSortModalOpen(false)
-                            }}
-                            label={opt.label}
-                        />
-                    ))}
-                </div>
+                <OptionButtonList
+                    options={SORT_OPTIONS}
+                    value={sortBy}
+                    onChange={(value) => {
+                        setSortBy(value)
+                        setIsSortModalOpen(false)
+                    }}
+                />
             </DefaultModal>
         </>
     )

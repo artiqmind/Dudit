@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { getProductDisplayImages, PLACEHOLDER } from "@/lib/utils/product-display-images"
 import { formatCurrency } from "@/lib/utils"
-import { extractRelatedSeoIntents } from "./intent-seo"
+import { extractRelatedSeoIntents, resolveSchemaBusinessType } from "./intent-seo"
 
 export interface NormalizedSpec {
   name: string
@@ -393,10 +393,36 @@ export function buildProductSeo({
         ...(returnMethods.length > 0 ? { returnMethod: returnMethods } : {}),
         returnFees,
       },
-      seller: {
-        "@type": "Organization",
-        name: storeName,
-      },
+      seller: (() => {
+        const sellerAddress =
+          (Array.isArray(storeData?.addresses) ? storeData.addresses[0] : storeData?.addresses) ||
+          (Array.isArray(partnerRecord?.addresses) ? partnerRecord.addresses[0] : partnerRecord?.addresses) ||
+          null
+        const sellerType = sellerAddress
+          ? resolveSchemaBusinessType(storeName, categoryName, product.name, tags)
+          : "Organization"
+        return {
+          "@type": sellerType,
+          name: storeName,
+          ...(sellerAddress?.city ? {
+            address: {
+              "@type": "PostalAddress",
+              ...(sellerAddress.street ? { streetAddress: sellerAddress.street } : {}),
+              addressLocality: sellerAddress.city,
+              ...(sellerAddress.state ? { addressRegion: sellerAddress.state } : {}),
+              ...(sellerAddress.zip_code ? { postalCode: sellerAddress.zip_code } : {}),
+              addressCountry: "BR",
+            },
+          } : {}),
+          ...(sellerAddress?.latitude && sellerAddress?.longitude ? {
+            geo: {
+              "@type": "GeoCoordinates",
+              latitude: sellerAddress.latitude,
+              longitude: sellerAddress.longitude,
+            },
+          } : {}),
+        }
+      })(),
     },
     ...(avgRating && reviewCount > 0 ? {
       aggregateRating: {
@@ -562,6 +588,14 @@ export function buildServiceSeo({
   const storeName = partner?.store_name || "Profissional Dudit"
   const address = partner?.addresses?.[0]
 
+  const providerBusinessType = resolveSchemaBusinessType(
+    storeName,
+    service.name,
+    service.service_type,
+    service.category?.name || service.category_name || service.category,
+    tags
+  )
+
   const schemaJsonLd: Record<string, any> = {
     "@context": "https://schema.org",
     "@type": "Service",
@@ -571,7 +605,7 @@ export function buildServiceSeo({
     image: serviceImages,
     keywords: keywords.join(", "),
     provider: {
-      "@type": "LocalBusiness",
+      "@type": providerBusinessType === "LocalBusiness" ? "LocalBusiness" : [providerBusinessType, "LocalBusiness"],
       name: storeName,
       ...(partner?.store_image_url ? { image: partner.store_image_url } : {}),
       ...(address ? {

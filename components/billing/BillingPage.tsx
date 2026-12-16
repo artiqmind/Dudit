@@ -199,25 +199,6 @@ export function BillingPage({ initialPartnerId, showTitle }: BillingPageProps) {
         if (page !== 1) setPage(1)
     }
 
-    useEffect(() => {
-        if (!purchasesQuery.data) return
-        const totalPages = Math.max(1, Math.ceil((purchasesQuery.data.total || 0) / pageSize))
-        const targets: number[] = []
-        for (let offset = 1; offset <= 3; offset++) {
-            const next = page + offset
-            if (next <= totalPages) targets.push(next)
-        }
-        if (page > 1) targets.push(page - 1)
-
-        for (const target of targets) {
-            void queryClient.prefetchQuery({
-                queryKey: makeQueryKey(target),
-                queryFn: () => fetchPage(target),
-                staleTime: 60_000,
-            })
-        }
-    }, [purchasesQuery.data, page, pageSize, makeQueryKey, fetchPage, queryClient])
-
     const refresh = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: ["billing-purchases"] })
     }, [queryClient])

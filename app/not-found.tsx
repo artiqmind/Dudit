@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
     return (
-        <div className="flex flex-col min-h-screen">
+        <div data-not-found-page="true" className="flex flex-col min-h-screen">
             <header className="lg:flex flex-col w-full bg-brand-dark dark:bg-dark-surface border-b border-white/10 sticky top-0 z-50 shadow-md">
                 <div className="w-full h-[68px] flex items-center justify-center max-w-[1400px] px-2 mx-auto gap-4">
                     <a href="/" className="cursor-pointer shrink-0 z-[110] pt-1">

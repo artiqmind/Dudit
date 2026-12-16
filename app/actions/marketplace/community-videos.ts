@@ -25,10 +25,6 @@ import { listActivePromotionsInBatch } from "@/app/actions/shared/promotions"
 import { computeItemDisplayPrice } from "@/lib/services/pricing-engine"
 import { getProductUrl, getServiceUrl, getCollectionUrl } from "@/lib/utils/url-generator"
 import { getPrimaryProductDisplayImage } from "@/lib/utils/product-display-images"
-import {
-  filterMarketplaceVisibleProducts,
-  filterMarketplaceVisibleServices,
-} from "@/lib/resolve-marketplace-visibility"
 
 type ActionResult<T = void> = { success: true; data?: T } | { success: false; error: string }
 
@@ -277,28 +273,24 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
       return stores || []
     })(),
     (async () => {
-      if (productItems.length === 0) return { rows: [] as any[], visibleIds: new Set<string>() }
+      if (productItems.length === 0) return [] as any[]
       const pIds = [...new Set(productItems.map((i) => i.linked_item_id!))]
-      const [{ data }, visibleIds] = await Promise.all([
-        admin
-          .from("products")
-          .select("id, name, price, promotional_price, images, show_price_in_store, short_id, partner_id, category_id")
-          .in("id", pIds),
-        filterMarketplaceVisibleProducts(pIds),
-      ])
-      return { rows: data || [], visibleIds }
+      const { data, error } = await admin
+        .from("products")
+        .select("id, name, price, promotional_price, images, show_price_in_store, show_in_marketplace, deleted_at, short_id, partner_id")
+        .in("id", pIds)
+      if (error) console.error("[getCommunityVideos] Products query error:", error)
+      return (data || []).filter((p: any) => p.show_in_marketplace !== false && !p.deleted_at)
     })(),
     (async () => {
-      if (serviceItems.length === 0) return { rows: [] as any[], visibleIds: new Set<string>() }
+      if (serviceItems.length === 0) return [] as any[]
       const sIds = [...new Set(serviceItems.map((i) => i.linked_item_id!))]
-      const [{ data }, visibleIds] = await Promise.all([
-        admin
-          .from("services")
-          .select("id, name, price, promotional_price, images, show_price_in_store, short_id, partner_id, category_id")
-          .in("id", sIds),
-        filterMarketplaceVisibleServices(sIds),
-      ])
-      return { rows: data || [], visibleIds }
+      const { data, error } = await admin
+        .from("services")
+        .select("id, name, price, promotional_price, images, show_price_in_store, show_in_marketplace, deleted_at, short_id, partner_id")
+        .in("id", sIds)
+      if (error) console.error("[getCommunityVideos] Services query error:", error)
+      return (data || []).filter((s: any) => s.show_in_marketplace !== false && !s.deleted_at)
     })(),
     (async () => {
       if (collectionItems.length === 0) return [] as any[]
@@ -352,17 +344,16 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
   }
 
   // Attach enriched linked products
-  if (productsRes.rows.length > 0) {
-    const prodMap = new Map<string, any>(productsRes.rows.map((p: any) => [p.id, p]))
+  if (productsRes.length > 0) {
+    const prodMap = new Map<string, any>(productsRes.map((p: any) => [p.id, p]))
     for (const item of productItems) {
       const p = prodMap.get(item.linked_item_id!)
-      if (!p || !productsRes.visibleIds.has(p.id)) continue
+      if (!p) continue
       const partnerPromos = (promotionsMap as Record<string, any[]>)[p.partner_id] || []
       const unitPrice = Number(p.price) || 0
       const individualPromo = p.promotional_price ? Number(p.promotional_price) : null
       const pricing = computeItemDisplayPrice(unitPrice, individualPromo, partnerPromos, {
         productId: p.id,
-        categoryId: p.category_id || undefined,
       })
       const storeRow = (item.store_id ? storeByIdMap.get(item.store_id) : null) || storeByPartnerMap.get(item.partner_id)
       const urlPartner = storeRow || { id: p.partner_id }
@@ -384,17 +375,16 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
   }
 
   // Attach enriched linked services
-  if (servicesRes.rows.length > 0) {
-    const servMap = new Map<string, any>(servicesRes.rows.map((s: any) => [s.id, s]))
+  if (servicesRes.length > 0) {
+    const servMap = new Map<string, any>(servicesRes.map((s: any) => [s.id, s]))
     for (const item of serviceItems) {
       const s = servMap.get(item.linked_item_id!)
-      if (!s || !servicesRes.visibleIds.has(s.id)) continue
+      if (!s) continue
       const partnerPromos = (promotionsMap as Record<string, any[]>)[s.partner_id] || []
       const unitPrice = Number(s.price) || 0
       const individualPromo = s.promotional_price ? Number(s.promotional_price) : null
       const pricing = computeItemDisplayPrice(unitPrice, individualPromo, partnerPromos, {
         serviceId: s.id,
-        categoryId: s.category_id || undefined,
       })
       const rawImages = s.images
       const img =
@@ -451,7 +441,7 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
 const getCachedCommunityVideosFirstPage = unstable_cache(
   (cityKey: string, limit: number) =>
     _fetchCommunityVideosUncached(cityKey === "__all__" ? undefined : cityKey, undefined, limit),
-  ["community-videos-first-page-v2"],
+  ["community-videos-first-page-v3"],
   { revalidate: 120, tags: ["community-videos"] }
 )
 
@@ -961,6 +951,54 @@ export async function getUserLikedCommunityVideoIds(videoIds: string[]): Promise
     return data.map((r: any) => r.video_id).filter(Boolean)
   } catch {
     return []
+  }
+}
+
+export async function getCommunityVideoById(id: string): Promise<CommunityVideoItem | null> {
+  try {
+    const videoId = sanitizeUUID(id)
+    if (!videoId) return null
+
+    const admin = getAdminClient()
+    const { data: rawVideo } = await admin
+      .from("community_videos")
+      .select("*")
+      .eq("id", videoId)
+      .eq("moderation_status", "approved")
+      .maybeSingle()
+
+    if (!rawVideo) return null
+
+    const video: CommunityVideoItem = {
+      ...(rawVideo as any),
+      likes_count: Number((rawVideo as any).likes_count ?? 0),
+    }
+
+    let storeQuery = admin
+      .from("stores")
+      .select("id, short_id, slug, name, logo_url, partner_id, addresses!store_id!left(city, state)")
+      .eq("is_active", true)
+
+    storeQuery = video.store_id
+      ? storeQuery.eq("id", video.store_id)
+      : storeQuery.eq("partner_id", video.partner_id)
+
+    const { data: storeRow } = await storeQuery.limit(1).maybeSingle()
+    const s = storeRow as any
+
+    video.partner = {
+      name: s?.name || "Loja parceira",
+      store_image_url: s?.logo_url || null,
+      short_id: s?.short_id || null,
+      id: s?.id || null,
+      slug: s?.slug || null,
+      city: s?.addresses?.[0]?.city || null,
+      state: s?.addresses?.[0]?.state || null,
+    }
+
+    return video
+  } catch {
+    return null
   }
 }
 

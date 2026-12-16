@@ -81,8 +81,17 @@ function mapReturnEventToHistoryEntry(
         isDuditTeamActorName(actorName)
     )
 
+    const existingChangeLines = Array.isArray(event.change_lines) && event.change_lines.length > 0
+        ? event.change_lines.map((rawLine: string) => humanizeTimelineChangeLine(rawLine)).filter(Boolean)
+        : []
+    const hasExistingCreationLine = existingChangeLines.some((line: string) =>
+        /solicita[çc][ãa]o de (troca\/devolu[çc][ãa]o|devolu[çc][ãa]o\/troca) criada/i.test(line)
+    )
+
     if (actionType === "created") {
-        changeLines.push("Solicitação de troca/devolução criada.")
+        if (!hasExistingCreationLine) {
+            changeLines.push("Solicitação de troca/devolução criada.")
+        }
     } else if (event.previous_status && event.new_status && event.previous_status !== event.new_status) {
         changeLines.push(humanizeTimelineChangeLine(`alterou status: ${getReturnStatusLabel(event.previous_status)} → ${getReturnStatusLabel(event.new_status)}`))
     }

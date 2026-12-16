@@ -3,7 +3,7 @@ import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { ExplorarPageClient } from "@/components/marketplace/ExplorarPageClient"
 import { getCachedExploreCategories, getCachedExploreProducts, resolveCityAndStateFromSlug } from "@/app/actions/marketplace/products"
 import { resolveCityCoordsFromSlug } from "@/app/actions/marketplace/search"
-import { getCommunityVideos } from "@/app/actions/marketplace/community-videos"
+import { getCommunityVideos, getCommunityVideoById } from "@/app/actions/marketplace/community-videos"
 import type { Metadata } from "next"
 import { getCurrentUser } from "@/lib/auth/authorization"
 import { parseMarketplaceType } from "@/lib/types/marketplace"
@@ -16,11 +16,19 @@ import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import type { SponsoredAd } from "@/lib/ads/types"
 import ThreeDotsLoader from "@/components/reusable/ThreeDotsLoader"
 import { cookies } from "next/headers"
-import { FALLBACK_CATEGORIES, ESTADO_MAP, CATEGORY_SLUG_MAP } from "@/components/marketplace/explorar-constants"
+import {
+    FALLBACK_CATEGORIES,
+    FALLBACK_SERVICE_CATEGORIES,
+    FALLBACK_PARTNER_CATEGORIES,
+    ESTADO_MAP,
+    CATEGORY_SLUG_MAP,
+    LEGACY_CATEGORY_SLUG_REDIRECTS,
+} from "@/components/marketplace/explorar-constants"
+import { buildLocalSeoFaq, LOCAL_EXPLORE_FEATURED_INTENTS } from "@/lib/seo/intent-seo"
 import { matchesShippingFilter } from "@/components/marketplace/explorar-filters"
 import { FormSection } from "@/components/reusable/FormSection"
 import { ListItem } from "@/components/reusable/ListItem"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { isValidCitySlug } from "@/lib/validation/city"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { Button } from "@/components/reusable/Button"
@@ -47,6 +55,43 @@ export async function generateMetadata({
     const resolvedParams = await params
     const resolvedSearchParams = await searchParams
     const hasSearchQuery = typeof resolvedSearchParams?.q === "string" && resolvedSearchParams.q.trim().length > 0
+    const sharedVideoId = typeof resolvedSearchParams?.video === "string" ? resolvedSearchParams.video.trim() : null
+
+    // Rich OpenGraph / Twitter preview when a community video link (?video=<id>) is shared
+    if (sharedVideoId) {
+        const sharedVideo = await getCommunityVideoById(sharedVideoId).catch(() => null)
+        if (sharedVideo) {
+            const storeName = sharedVideo.partner?.name || "Loja parceira"
+            const locationLabel = [sharedVideo.partner?.city, sharedVideo.partner?.state].filter(Boolean).join(", ")
+            const videoTitle = sharedVideo.title || `Vídeo de ${storeName}`
+            const videoDesc =
+                sharedVideo.description?.slice(0, 155) ||
+                `Assista ao vídeo de ${storeName}${locationLabel ? ` (${locationLabel})` : ""} na Dudit.`
+            const shareUrl = `https://dudit.com.br/explorar?video=${sharedVideo.id}`
+            return {
+                title: `${videoTitle} — ${storeName} | Dudit`,
+                description: videoDesc,
+                alternates: { canonical: shareUrl },
+                openGraph: {
+                    type: "video.other",
+                    locale: "pt_BR",
+                    siteName: "Dudit",
+                    title: `${videoTitle} — ${storeName}`,
+                    description: videoDesc,
+                    url: shareUrl,
+                    images: sharedVideo.video_thumbnail
+                        ? [{ url: sharedVideo.video_thumbnail, alt: videoTitle }]
+                        : undefined,
+                },
+                twitter: {
+                    card: "summary_large_image",
+                    title: `${videoTitle} — ${storeName}`,
+                    description: videoDesc,
+                    images: sharedVideo.video_thumbnail ? [sharedVideo.video_thumbnail] : undefined,
+                },
+            }
+        }
+    }
     const slug = resolvedParams.slug || []
     if (slug.length > 2) {
         return {
@@ -55,7 +100,8 @@ export async function generateMetadata({
         }
     }
 
-    const [location, category] = slug
+    const [location, rawCategory] = slug
+    const category = rawCategory ? (LEGACY_CATEGORY_SLUG_REDIRECTS[rawCategory] || rawCategory) : undefined
 
     if (location && !isValidLocationSlug(location)) {
         return {
@@ -73,9 +119,11 @@ export async function generateMetadata({
 
     const categoryName = category ? (CATEGORY_SLUG_MAP[category] || category.replace(/-/g, " ")) : null
 
-    // Build canonical URL without query params
-    const pathParts = slug.length > 0 ? ["/explorar", ...slug] : ["/explorar"]
-    const canonical = `https://dudit.com.br${pathParts.join("/")}`
+    // Build canonical URL without query params (always using canonical category slug)
+    const canonicalParts = location
+        ? (category ? ["/explorar", location, category] : ["/explorar", location])
+        : ["/explorar"]
+    const canonical = `https://dudit.com.br${canonicalParts.join("/")}`
 
     // Base site name and OG image
     const ogSiteName = "Dudit"
@@ -248,6 +296,9 @@ export default async function ExplorarPage({
     }
 
     const routeCategorySlug = routeSlugs[1] || ""
+    if (routeCategorySlug && LEGACY_CATEGORY_SLUG_REDIRECTS[routeCategorySlug]) {
+        permanentRedirect(`/explorar/${routeFirstSlug}/${LEGACY_CATEGORY_SLUG_REDIRECTS[routeCategorySlug]}`)
+    }
     if (routeCategorySlug && !CATEGORY_SLUG_MAP[routeCategorySlug]) {
         notFound()
     }
@@ -382,13 +433,8 @@ export default async function ExplorarPage({
 
                     {(() => {
                         const productCategories = FALLBACK_CATEGORIES.filter(cat => cat.slug !== "servicos")
-                        const serviceCategories = [
-                            { slug: "reformas-e-manutencao", name: "Reformas e Manutenção", icon_url: "/images/categories/services/Servicos-gerais.png" },
-                            { slug: "assistencia-tecnica", name: "Assistência Técnica", icon_url: "/images/categories/services/Assitencia-tecnica.png" },
-                            { slug: "beleza-e-estetica", name: "Beleza e Estética", icon_url: "/images/categories/services/Beleza-e-estetica.png" },
-                            { slug: "fretes-e-profissionais", name: "Fretes e Profissionais", icon_url: "/images/categories/services/Profissionais.png" },
-                            { slug: "outros-servicos", name: "Outros Serviços", icon_url: "/images/categories/Outros.png" },
-                        ]
+                        const serviceCategories = FALLBACK_SERVICE_CATEGORIES
+                        const partnerCategories = FALLBACK_PARTNER_CATEGORIES
 
                         return (
                             <>
@@ -437,6 +483,43 @@ export default async function ExplorarPage({
                                         ))}
                                     </div>
                                 </FormSection>
+
+                                <FormSection title="Tipos de Lojas e Negócios" hasSeparator>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        {partnerCategories.map((cat) => (
+                                            <IntentPrefetchLink key={cat.slug} href={`/explorar/${landingCitySlug}/${cat.slug}?type=vitrines`} className="block">
+                                                <ListItem
+                                                    icon={
+                                                        <img
+                                                            src={cat.icon_url}
+                                                            alt={cat.name}
+                                                            className="w-6 h-6 object-contain"
+                                                        />
+                                                    }
+                                                    className="px-4 py-3"
+                                                    title={cat.name}
+                                                    showChevron
+                                                />
+                                            </IntentPrefetchLink>
+                                        ))}
+                                    </div>
+                                </FormSection>
+
+                                {landingCitySlug !== "brasil" && !landingCitySlug.startsWith("estado-") && (
+                                    <FormSection title={`Buscas populares em ${resolvedCityName || "sua cidade"}`} hasSeparator>
+                                        <div className="flex flex-wrap gap-2">
+                                            {LOCAL_EXPLORE_FEATURED_INTENTS.map((intent) => (
+                                                <IntentPrefetchLink
+                                                    key={intent.slug}
+                                                    href={`/${landingCitySlug}/${intent.slug}`}
+                                                    className="px-3 py-1.5 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-xs font-medium text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green transition-colors"
+                                                >
+                                                    {intent.label}
+                                                </IntentPrefetchLink>
+                                            ))}
+                                        </div>
+                                    </FormSection>
+                                )}
 
                                 <FormSection title="Explorar por Estado" hasSeparator>
                                     <div className="flex flex-wrap gap-2">
@@ -970,6 +1053,101 @@ export default async function ExplorarPage({
         resultCount: productsWithDistance.length,
         adCount: searchAds.length + exploreAds.length,
     })
+    const communityVideosLd =
+        communityVideosData.items.length > 0
+            ? {
+                  "@context": "https://schema.org",
+                  "@type": "ItemList",
+                  name: "Vídeos da comunidade",
+                  numberOfItems: Math.min(communityVideosData.items.length, 12),
+                  itemListElement: communityVideosData.items.slice(0, 12).map((video, idx) => {
+                      const storeName = video.partner?.name || "Loja parceira"
+                      const storeUrl = video.partner?.id ? `https://dudit.com.br${getStoreUrl(video.partner)}` : undefined
+                      const videoName = video.title || video.linked_item?.name || `Vídeo de ${storeName}`
+                      const videoDesc =
+                          video.description ||
+                          `Vídeo curto de ${storeName}${video.partner?.city ? ` em ${video.partner.city}${video.partner.state ? `, ${video.partner.state}` : ""}` : ""} na Dudit.`
+                      const durationSec = Math.max(1, Math.round(Number(video.duration) || 15))
+                      return {
+                          "@type": "ListItem",
+                          position: idx + 1,
+                          item: {
+                              "@type": "VideoObject",
+                              name: videoName,
+                              description: videoDesc,
+                              thumbnailUrl: [video.video_thumbnail],
+                              contentUrl: video.video_url,
+                              embedUrl: `https://dudit.com.br/explorar?video=${video.id}`,
+                              duration: `PT${durationSec}S`,
+                              uploadDate: video.published_at || video.created_at,
+                              inLanguage: "pt-BR",
+                              publisher: {
+                                  "@type": "Organization",
+                                  name: storeName,
+                                  ...(storeUrl ? { url: storeUrl } : {}),
+                              },
+                              ...(video.partner?.city
+                                  ? {
+                                        contentLocation: {
+                                            "@type": "Place",
+                                            name: [video.partner.city, video.partner.state].filter(Boolean).join(", "),
+                                            address: {
+                                                "@type": "PostalAddress",
+                                                addressLocality: video.partner.city,
+                                                ...(video.partner.state ? { addressRegion: video.partner.state } : {}),
+                                                addressCountry: "BR",
+                                            },
+                                        },
+                                    }
+                                  : {}),
+                              interactionStatistic: [
+                                  {
+                                      "@type": "InteractionCounter",
+                                      interactionType: { "@type": "WatchAction" },
+                                      userInteractionCount: Number(video.views_count || 0),
+                                  },
+                                  ...(Number(video.likes_count || 0) > 0
+                                      ? [
+                                            {
+                                                "@type": "InteractionCounter",
+                                                interactionType: { "@type": "LikeAction" },
+                                                userInteractionCount: Number(video.likes_count || 0),
+                                            },
+                                        ]
+                                      : []),
+                              ],
+                          },
+                      }
+                  }),
+              }
+            : null
+
+    // FAQ estruturado (SEO local + GEO para IAs) para páginas de categoria/intenção
+    const seoTopicLabel = query || categoria || ""
+    const isNationalScope = !cidade || cidade === "brasil"
+    const seoFaqItems = seoTopicLabel
+        ? buildLocalSeoFaq({
+            term: seoTopicLabel,
+            locationLabel: locationDisplayForLd,
+            isNational: isNationalScope,
+            itemCount: productsWithDistance.length,
+        })
+        : []
+    const faqPageLd = seoFaqItems.length > 0
+        ? {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: seoFaqItems.map((item) => ({
+                "@type": "Question",
+                name: item.question,
+                acceptedAnswer: {
+                    "@type": "Answer",
+                    text: item.answer,
+                },
+            })),
+        }
+        : null
+
     return (
         <div className="min-h-screen bg-white dark:bg-dark-background pt-[40px] lg:pt-[110px] font-sans flex flex-col">
             <script
@@ -980,6 +1158,18 @@ export default async function ExplorarPage({
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(collectionPageLd) }}
             />
+            {faqPageLd && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(faqPageLd) }}
+                />
+            )}
+            {communityVideosLd && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(communityVideosLd) }}
+                />
+            )}
             <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />
 
             <Suspense fallback={
@@ -1013,6 +1203,47 @@ export default async function ExplorarPage({
                     communityVideos={communityVideosData.items}
                 />
             </Suspense>
+
+            {seoFaqItems.length > 0 && (
+                <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 border-t border-brand-border/60 dark:border-dark-border/60">
+                    <h2 className="text-base sm:text-lg font-bold text-brand-dark dark:text-dark-heading mb-4">
+                        Perguntas frequentes sobre {seoTopicLabel} {isNationalScope ? "no Brasil" : `em ${locationDisplayForLd}`}
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {seoFaqItems.map((faq) => (
+                            <div
+                                key={faq.question}
+                                className="rounded-xl border border-brand-border/70 dark:border-dark-border bg-white dark:bg-dark-surface p-4"
+                            >
+                                <h3 className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-1.5">
+                                    {faq.question}
+                                </h3>
+                                <p className="text-xs leading-relaxed text-brand-muted dark:text-dark-muted">
+                                    {faq.answer}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                    {!isNationalScope && !isStateRoute && cidade && (
+                        <div className="mt-6">
+                            <p className="text-xs font-semibold text-brand-muted dark:text-dark-muted mb-2.5">
+                                Outras buscas populares em {locationDisplayForLd}:
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {LOCAL_EXPLORE_FEATURED_INTENTS.slice(0, 12).map((intent) => (
+                                    <IntentPrefetchLink
+                                        key={intent.slug}
+                                        href={`/${cidade}/${intent.slug}`}
+                                        className="px-3 py-1 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-xs text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green transition-colors"
+                                    >
+                                        {intent.label} em {locationDisplayForLd}
+                                    </IntentPrefetchLink>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </section>
+            )}
 
             <div className="[overflow-anchor:none]">
                 <MarketplaceFooter />

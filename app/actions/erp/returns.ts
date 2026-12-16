@@ -317,10 +317,11 @@ async function getClientUserAgent(): Promise<string> {
 function normalizeReturnRow(row: any): ReturnRequestListItem & { returnEvents?: any[] } {
     const items = (row.return_items || []).map((item: any) => {
         const productImages = item.products?.images
+        const variantImage = item.product_variants?.variant_options?.image || null
         const serviceImages = item.order_items?.services?.images
         const image = (Array.isArray(productImages) && productImages[0]
             ? productImages[0]
-            : item.products?.video_thumbnail || productImages
+            : variantImage || item.products?.video_thumbnail || productImages
             || (Array.isArray(serviceImages) && serviceImages[0]
                 ? serviceImages[0]
                 : item.order_items?.services?.video_thumbnail || serviceImages
@@ -331,7 +332,9 @@ function normalizeReturnRow(row: any): ReturnRequestListItem & { returnEvents?: 
             orderItemId: item.order_item_id,
             productId: item.product_id,
             serviceId: item.order_items?.service_id || null,
-            lineType: item.order_items?.line_type || (item.order_items?.service_id ? "service_booking" : "product"),
+            lineType: (item.order_items?.service_id || item.order_items?.line_type === "service_booking")
+                ? "service_booking"
+                : (item.order_items?.line_type || "product"),
             variantId: item.variant_id,
             productName: item.product_name_snapshot,
             sku: item.sku_snapshot || item.order_items?.services?.sku || null,
@@ -489,7 +492,8 @@ export async function getReturnRequestsPageAction(
           id, order_item_id, product_id, variant_id, product_name_snapshot, sku_snapshot,
           unit_price_snapshot, net_item_value_snapshot, ordered_quantity, quantity, condition, reason, desired_resolution,
           products!product_id(images, video_thumbnail),
-          order_items!order_item_id(services(id, name, sku, images, video_thumbnail))
+          product_variants!variant_id(variant_options),
+          order_items!order_item_id(service_id, line_type, services(id, name, sku, images, video_thumbnail))
         ),
         return_evidence(id, file_url, file_type, thumbnail_url),
         return_refunds(payment_method)
@@ -557,7 +561,7 @@ export async function getReturnRequestDetailsAction(
             .select(`
         *,
         orders!order_id(order_number, customer_name, customer_id, total_amount, amount_paid, paid_amount, payment_method, payment_provider, mp_payment_id, situation, delivery_status, delivery_type, delivery_address, buyer_id, store_id),
-        return_items!return_items_return_request_id_fkey(*, products!product_id(images, video_thumbnail), order_items!order_item_id(service_id, line_type, services(images, sku))),
+        return_items!return_items_return_request_id_fkey(*, products!product_id(images, video_thumbnail), product_variants!variant_id(variant_options), order_items!order_item_id(service_id, line_type, services(images, sku))),
         return_evidence(*),
         return_refunds(*),
         store_credits(*)
@@ -3128,6 +3132,9 @@ export async function fetchReturnOrderBucketAction(partnerId: string) {
             images,
             video_thumbnail,
             name
+          ),
+          product_variants!variant_id (
+            variant_options
           ),
           services (
             id,

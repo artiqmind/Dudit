@@ -222,9 +222,22 @@ async function _getProductVariants(productId: string) {
 }
 
 // --- REVIEWS (DIRECT - NO CACHE) ---
+const PRODUCT_REVIEWS_MEM_TTL_MS = 5 * 60 * 1000
+const PRODUCT_REVIEWS_MEM_MAX = 500
+const productReviewsMemCache = new Map<string, { data: any[]; expiresAt: number }>()
+const productReviewsInFlight = new Map<string, Promise<any[]>>()
+
 async function _getProductReviews(productId: string, storeId?: string | null) {
   const storeKey = storeId || "none"
-  return unstable_cache(
+  const memKey = `${productId}:${storeKey}`
+  const now = Date.now()
+  const mem = productReviewsMemCache.get(memKey)
+  if (mem && now < mem.expiresAt) return mem.data
+
+  const existing = productReviewsInFlight.get(memKey)
+  if (existing) return existing
+
+  const pending = unstable_cache(
     async () => {
   const supabase = getAdminClient()
   let resolvedId = productId
@@ -310,9 +323,27 @@ async function _getProductReviews(productId: string, storeId?: string | null) {
     ["marketplace-product-reviews", productId, storeKey],
     {
       tags: ["marketplace-reviews", `product-${productId}`],
-      revalidate: 300,
+      revalidate: 1800,
     }
   )()
+    .then((rows) => {
+      if (productReviewsMemCache.size >= PRODUCT_REVIEWS_MEM_MAX) {
+        productReviewsMemCache.clear()
+      }
+      productReviewsMemCache.set(memKey, {
+        data: rows,
+        expiresAt: Date.now() + PRODUCT_REVIEWS_MEM_TTL_MS,
+      })
+      return rows
+    })
+    .finally(() => {
+      if (productReviewsInFlight.get(memKey) === pending) {
+        productReviewsInFlight.delete(memKey)
+      }
+    })
+
+  productReviewsInFlight.set(memKey, pending)
+  return pending
 }
 
 // React cache() wrappers - deduplicate within SSR request
@@ -322,8 +353,20 @@ export const getProductVariants = cache(_getProductVariants)
 export const getProductReviews = cache(_getProductReviews) as unknown as typeof _getProductReviews
 
 // --- SOLD COUNT ---
+const PRODUCT_SOLD_COUNT_MEM_TTL_MS = 5 * 60 * 1000
+const PRODUCT_SOLD_COUNT_MEM_MAX = 1000
+const productSoldCountMemCache = new Map<string, { data: number; expiresAt: number }>()
+const productSoldCountInFlight = new Map<string, Promise<number>>()
+
 async function _getProductSoldCount(productId: string): Promise<number> {
-  return unstable_cache(
+  const now = Date.now()
+  const mem = productSoldCountMemCache.get(productId)
+  if (mem && now < mem.expiresAt) return mem.data
+
+  const existing = productSoldCountInFlight.get(productId)
+  if (existing) return existing
+
+  const pending = unstable_cache(
     async () => {
       const supabase = getAdminClient()
       const { data, error } = await supabase
@@ -339,9 +382,27 @@ async function _getProductSoldCount(productId: string): Promise<number> {
     ["marketplace-product-sold-count", productId],
     {
       tags: ["marketplace-sold-count", `product-${productId}`],
-      revalidate: 300,
+      revalidate: 1800,
     }
   )()
+    .then((count) => {
+      if (productSoldCountMemCache.size >= PRODUCT_SOLD_COUNT_MEM_MAX) {
+        productSoldCountMemCache.clear()
+      }
+      productSoldCountMemCache.set(productId, {
+        data: count,
+        expiresAt: Date.now() + PRODUCT_SOLD_COUNT_MEM_TTL_MS,
+      })
+      return count
+    })
+    .finally(() => {
+      if (productSoldCountInFlight.get(productId) === pending) {
+        productSoldCountInFlight.delete(productId)
+      }
+    })
+
+  productSoldCountInFlight.set(productId, pending)
+  return pending
 }
 
 export const getProductSoldCount = cache(_getProductSoldCount)

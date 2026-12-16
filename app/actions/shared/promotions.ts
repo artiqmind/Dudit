@@ -1174,6 +1174,11 @@ async function _listActivePromotionsForMarketplaceCore(
   return await filterRawPromotionsByGiftStock(activePromos, supabase)
 }
 
+const MARKETPLACE_PROMOS_MEM_TTL_MS = 120_000
+const MARKETPLACE_PROMOS_MEM_MAX = 500
+const marketplacePromosMemCache = new Map<string, { data: any[]; expiresAt: number }>()
+const marketplacePromosInFlight = new Map<string, Promise<any[]>>()
+
 export async function listActivePromotionsForMarketplaceAction(
   partnerId: string,
   customerId?: string | null,
@@ -1184,14 +1189,40 @@ export async function listActivePromotionsForMarketplaceAction(
     return _listActivePromotionsForMarketplaceCore(partnerId, customerId, storeId)
   }
   const storeKey = storeId || "none"
-  return unstable_cache(
+  const memKey = `${partnerId}:${storeKey}`
+  const now = Date.now()
+  const mem = marketplacePromosMemCache.get(memKey)
+  if (mem && now < mem.expiresAt) return mem.data
+
+  const existing = marketplacePromosInFlight.get(memKey)
+  if (existing) return existing
+
+  const pending = unstable_cache(
     async () => _listActivePromotionsForMarketplaceCore(partnerId, null, storeId),
     ["marketplace-active-promotions", partnerId, storeKey],
     {
       tags: ["promotions", `partner-${partnerId}`],
-      revalidate: 60,
+      revalidate: 120,
     }
   )()
+    .then((rows) => {
+      if (marketplacePromosMemCache.size >= MARKETPLACE_PROMOS_MEM_MAX) {
+        marketplacePromosMemCache.clear()
+      }
+      marketplacePromosMemCache.set(memKey, {
+        data: rows,
+        expiresAt: Date.now() + MARKETPLACE_PROMOS_MEM_TTL_MS,
+      })
+      return rows
+    })
+    .finally(() => {
+      if (marketplacePromosInFlight.get(memKey) === pending) {
+        marketplacePromosInFlight.delete(memKey)
+      }
+    })
+
+  marketplacePromosInFlight.set(memKey, pending)
+  return pending
 }
 
 const ACTIVE_PROMOTIONS_CACHE_TTL_MS = 60_000

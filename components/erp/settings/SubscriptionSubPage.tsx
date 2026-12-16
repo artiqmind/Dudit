@@ -49,7 +49,7 @@ import {
     getLatestPurchaseForSubscriptionAction,
     getLatestCompletedPurchaseForPartnerAction,
 } from "@/app/actions/billing/purchases"
-import { createRefundPublicLinkAction, getActiveRefundForPartnerAction } from "@/app/actions/billing/refunds"
+import { createRefundPublicLinkAction } from "@/app/actions/billing/refunds"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { getHardcodedPlan } from "@/lib/subscription/feature-labels"
@@ -538,21 +538,12 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                 ? [...plansRes.data].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 : []
 
-            let refund: any = null
-            if (statusRes.success && statusRes.data) {
-                const pId = partnerId || statusRes.data.partner_id
-                if (pId) {
-                    const refundRes = await getActiveRefundForPartnerAction(pId, statusRes.data.subscription?.id)
-                    if (refundRes.success && refundRes.data) {
-                        refund = refundRes.data
-                    }
-                }
-            }
+            const subData = statusRes.success && statusRes.data ? statusRes.data : null
 
             return {
                 plans: sortedPlans,
-                subData: statusRes.success && statusRes.data ? statusRes.data : null,
-                activeRefund: refund,
+                subData,
+                activeRefund: subData?.active_refund ?? null,
             }
         },
         staleTime: 60_000,

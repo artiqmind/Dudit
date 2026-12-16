@@ -477,6 +477,74 @@ export async function expireAllExpiredEnforcements(
     let expiredStoreShowcases = 0
 
     try {
+        // Fast path: 1 single RPC executes all 5 sweeps + restore_resolved_sla_showcases atomically
+        // instead of 6 REST calls every 10 minutes. Falls back to individual queries if RPC is absent.
+        if (typeof admin?.rpc === "function") {
+            const { data: sweepData, error: sweepErr } = await admin.rpc("expire_all_enforcements_sweep", {
+                p_now: nowIso,
+            })
+
+            if (!sweepErr && sweepData && typeof sweepData === "object") {
+                expiredUsers = Number(sweepData.expired_users || 0)
+                expiredPartners = Number(sweepData.expired_partners || 0)
+                expiredErpDisables = Number(sweepData.expired_erp_disables || 0)
+                expiredStores = Number(sweepData.expired_stores || 0)
+                expiredPartnerShowcases = Number(sweepData.expired_partner_showcases || 0)
+                expiredStoreShowcases = Number(sweepData.expired_store_showcases || 0)
+
+                for (const uid of Array.isArray(sweepData.affected_user_ids) ? sweepData.affected_user_ids : []) {
+                    if (uid) affectedUserIds.add(String(uid))
+                }
+                for (const pid of Array.isArray(sweepData.affected_partner_ids) ? sweepData.affected_partner_ids : []) {
+                    if (pid) affectedPartnerIds.add(String(pid))
+                }
+
+                if (affectedUserIds.size > 0 || affectedPartnerIds.size > 0) {
+                    await revalidateUsersAndPartners(affectedUserIds, affectedPartnerIds, admin)
+                }
+
+                if (expiredPartnerShowcases > 0 || expiredStoreShowcases > 0) {
+                    try {
+                        const { revalidateExploreSearch, revalidateMarketplace } = await import("@/lib/utils/revalidation")
+                        await Promise.allSettled([revalidateExploreSearch({ silent: true }), revalidateMarketplace()])
+                    } catch (err) {
+                        console.error("[ENFORCEMENT_EXPIRATION] Marketplace revalidation failed:", err)
+                    }
+                }
+
+                const slaPayload = sweepData.sla_restore
+                if (Array.isArray(slaPayload?.restored_stores) && slaPayload.restored_stores.length > 0) {
+                    try {
+                        const { handleRestoredSlaShowcasesRpcResult } = await import(
+                            "@/lib/services/showcase-sla-notifications.service"
+                        )
+                        const slaRestore = await handleRestoredSlaShowcasesRpcResult(slaPayload, admin)
+                        if (slaRestore.restoredCount > 0) {
+                            expiredStoreShowcases += slaRestore.restoredCount
+                        }
+                    } catch (err) {
+                        console.error("[ENFORCEMENT_EXPIRATION] Auto-SLA showcase post-restore handling failed:", err)
+                    }
+                }
+
+                return {
+                    expiredUsers,
+                    expiredPartners,
+                    expiredErpDisables,
+                    expiredStores,
+                    expiredPartnerShowcases,
+                    expiredStoreShowcases,
+                    totalCleared:
+                        expiredUsers +
+                        expiredPartners +
+                        expiredErpDisables +
+                        expiredStores +
+                        expiredPartnerShowcases +
+                        expiredStoreShowcases,
+                }
+            }
+        }
+
         const [usersRes, partnersRes, storesRes, partnerShowcasesRes, storeShowcasesRes] = await Promise.all([
             admin
                 .from("user_profiles")

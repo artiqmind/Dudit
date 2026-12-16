@@ -85,34 +85,17 @@ export async function GET(req: Request) {
 
     const supabase = getAdminClient()
 
-    const { data: integrations, error: integrationsError } = await supabase
-      .from("partner_integrations")
-      .select("partner_id")
-      .eq("provider_slug", SUPERFRETE_PROVIDER)
-      .eq("status", "connected")
-      .not("access_token_encrypted", "is", null)
-
-    if (integrationsError) {
-      throw new Error(integrationsError.message)
-    }
-
-    const partnerIds = (integrations || []).map((row: any) => row.partner_id)
-    if (partnerIds.length === 0) {
-      return NextResponse.json({ success: true, checked: 0, processed: 0, failed: 0, total: 0 })
-    }
-
     const since = new Date(Date.now() - MAX_SHIPMENT_AGE_DAYS * 24 * 60 * 60 * 1000).toISOString()
 
-    // Só etiquetas abertas. Ordenar por updated_at faz o lote girar: cada
-    // passagem grava last_event_at no payload e joga a etiqueta para o fim.
-    const { data: shipments, error: shipmentsError } = await supabase
+    // Consulta etiquetas abertas primeiro (1 query): quando não há etiquetas em aberto
+    // (maioria das execuções de madrugada/ociosas), evita bater em partner_integrations.
+    const { data: rawShipments, error: shipmentsError } = await supabase
       .from("order_shipments")
       .select(
         "id, order_id, partner_id, kind, return_request_id, status, tracking_number, tracking_url, payload, external_label_id, created_at",
       )
       .eq("provider_slug", SUPERFRETE_PROVIDER)
       .not("external_label_id", "is", null)
-      .in("partner_id", partnerIds)
       .in("status", ["pending", "released", "posted", "in_transit"])
       .gte("created_at", since)
       .order("updated_at", { ascending: true })
@@ -122,7 +105,40 @@ export async function GET(req: Request) {
       throw new Error(shipmentsError.message)
     }
 
+    if (!rawShipments || rawShipments.length === 0) {
+      return NextResponse.json({ success: true, checked: 0, processed: 0, failed: 0, total: 0 })
+    }
+
+    const uniquePartnerIds = Array.from(
+      new Set((rawShipments as ShipmentRow[]).map((s) => s.partner_id).filter(Boolean)),
+    )
+
+    const { data: integrations, error: integrationsError } = await supabase
+      .from("partner_integrations")
+      .select("*")
+      .eq("provider_slug", SUPERFRETE_PROVIDER)
+      .eq("status", "connected")
+      .not("access_token_encrypted", "is", null)
+      .in("partner_id", uniquePartnerIds)
+
+    if (integrationsError) {
+      throw new Error(integrationsError.message)
+    }
+
     const clients = new Map<string, ReturnType<typeof buildSuperFreteClient>>()
+    const connectedPartnerIds = new Set<string>()
+    for (const row of integrations || []) {
+      const pid = (row as any).partner_id as string | undefined
+      if (!pid) continue
+      connectedPartnerIds.add(pid)
+      clients.set(pid, buildSuperFreteClient(row as any))
+    }
+
+    const shipments = (rawShipments as ShipmentRow[]).filter((s) => connectedPartnerIds.has(s.partner_id))
+    if (shipments.length === 0) {
+      return NextResponse.json({ success: true, checked: 0, processed: 0, failed: 0, total: 0 })
+    }
+
     const getClient = async (partnerId: string) => {
       if (!clients.has(partnerId)) {
         const integration = await findSuperFreteIntegration(supabase, partnerId)

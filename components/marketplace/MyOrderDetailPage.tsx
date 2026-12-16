@@ -3310,6 +3310,9 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                                         <span className="ml-1.5 text-xs text-red-500 font-bold">(Já devolvido)</span>
                                                                     )}
                                                                 </p>
+                                                                {item.product_variants?.variant_name && (
+                                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">{item.product_variants.variant_name}</p>
+                                                                )}
                                                                 <p className="text-xs text-brand-inactive-text dark:text-dark-body">Comprado: {formatProductQuantity(item.quantity, item.products?.unit, true)}</p>
                                                             </div>
                                                         </div>

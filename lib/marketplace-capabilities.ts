@@ -63,7 +63,7 @@ interface CacheEntry<T> {
   expiresAt: number
 }
 
-const CAPABILITIES_CACHE_TTL_MS = 60_000 // 60 seconds (invalidated on plan/settings changes)
+const CAPABILITIES_CACHE_TTL_MS = 180_000 // 3 minutes (invalidated on plan/settings changes; checkout revalidates authoritatively)
 const CAPABILITIES_CACHE_MAX = 1000
 const capabilitiesCache = new Map<string, CacheEntry<MarketplaceCapabilities>>()
 const capabilitiesInFlight = new Map<string, Promise<MarketplaceCapabilities>>()
@@ -216,16 +216,18 @@ export const resolveMarketplaceCapabilities = cache(
 
     const whatsappPhone = storePhone || null
 
+    const rawPartnerBusinessInfo = (partner as any)?.business_info ?? null
+
     const [mpAddonAccess, superFreteAddonAccess, ordersAddonFloor] =
       planSlug === "escalar"
         ? [true, true, null]
         : await Promise.all([
             planHasFeature("mercado_pago_checkout")
               ? Promise.resolve(true)
-              : hasMercadoPagoAccess(partnerId, planSlug).catch(() => false),
-            hasSuperFreteAccess(partnerId, planSlug).catch(() => false),
+              : hasMercadoPagoAccess(partnerId, planSlug, rawPartnerBusinessInfo).catch(() => false),
+            hasSuperFreteAccess(partnerId, planSlug, rawPartnerBusinessInfo).catch(() => false),
             planSlug === "free"
-              ? getAddonLimitFloor(partnerId, "monthly_orders", planSlug).catch(() => null)
+              ? getAddonLimitFloor(partnerId, "monthly_orders", planSlug, rawPartnerBusinessInfo).catch(() => null)
               : Promise.resolve(null),
           ])
 

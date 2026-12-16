@@ -7,7 +7,7 @@ import ExplorarPage from '@/app/explorar/[[...slug]]/page'
 import { getCachedStoreBySlug } from '@/app/actions/marketplace/stores'
 import { buildStoreCitySlug } from '@/app/actions/marketplace/stores-utils'
 import { resolveCityAndStateFromSlug } from '@/app/actions/marketplace/products'
-import { CATEGORY_SLUG_MAP } from '@/components/marketplace/explorar-constants'
+import { CATEGORY_SLUG_MAP, LEGACY_CATEGORY_SLUG_REDIRECTS } from '@/components/marketplace/explorar-constants'
 import { SEO_INTENT_LABELS } from '@/lib/seo/intent-seo'
 import { StorePage, generateStoreMetadata } from './store-page'
 
@@ -48,12 +48,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedCity = await resolveCityAndStateFromSlug(cidadeUf)
   const cityFormatted = resolvedCity?.city || cidadeUf.split('-').slice(0, -1).join(' ').replace(/\b\w/g, l => l.toUpperCase())
   const stateFormatted = resolvedCity?.state || cidadeUf.split('-').pop()?.toUpperCase() || ''
-  const termFormatted = CATEGORY_SLUG_MAP[slug] || SEO_INTENT_LABELS[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+  const normalizedSlug = slug.toLowerCase()
+  const canonicalCategorySlug = LEGACY_CATEGORY_SLUG_REDIRECTS[normalizedSlug] || (CATEGORY_SLUG_MAP[normalizedSlug] ? normalizedSlug : null)
+  const termFormatted = (canonicalCategorySlug && CATEGORY_SLUG_MAP[canonicalCategorySlug]) || SEO_INTENT_LABELS[normalizedSlug] || slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 
   const query = termFormatted
-  const isKnownCategory = Boolean(CATEGORY_SLUG_MAP[slug])
-  const results = isKnownCategory ? null : await searchMarketplaceDirect(query, 'tudo', { geral: 1 })
-  const hasResults = isKnownCategory || Boolean(results && results.length > 0)
+  const isKnownCategory = Boolean(canonicalCategorySlug)
+  // Verifica oferta real na cidade (evita indexar páginas vazias / thin content)
+  const results = isKnownCategory
+    ? null
+    : await searchMarketplaceDirect(query, 'tudo', { geral: 1, cidade: cidadeUf.toLowerCase() })
+  const hasResults = Boolean(results && results.length > 0) || isKnownCategory
 
   return {
     title: `${termFormatted} em ${cityFormatted} - ${stateFormatted} | Dudit`,
@@ -61,6 +66,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     keywords: [
       `${termFormatted} em ${cityFormatted}`,
       `${termFormatted} em ${cityFormatted} ${stateFormatted}`,
+      `${termFormatted} perto de mim`,
       `comprar ${termFormatted} em ${cityFormatted}`,
       `lojas de ${termFormatted} em ${cityFormatted}`,
       `serviços de ${termFormatted} em ${cityFormatted}`,
@@ -78,9 +84,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
     },
     alternates: {
-      canonical: CATEGORY_SLUG_MAP[slug]
-        ? `https://dudit.com.br/explorar/${cidadeUf.toLowerCase()}/${slug.toLowerCase()}`
-        : `https://dudit.com.br/${cidadeUf.toLowerCase()}/${slug.toLowerCase()}`,
+      canonical: canonicalCategorySlug
+        ? `https://dudit.com.br/explorar/${cidadeUf.toLowerCase()}/${canonicalCategorySlug}`
+        : `https://dudit.com.br/${cidadeUf.toLowerCase()}/${normalizedSlug}`,
     },
     openGraph: {
       title: `${termFormatted} em ${cityFormatted} | Dudit`,
@@ -130,15 +136,23 @@ export default async function CityTermPage({ params }: Props) {
     return <StorePage storeData={store} />
   }
 
-  const categoryName = CATEGORY_SLUG_MAP[slug]
+  // Redireciona 301 slugs de categorias (novas ou legadas) para a URL canônica /explorar/{cidade}/{categoria}
+  const redirectedCategory = LEGACY_CATEGORY_SLUG_REDIRECTS[slug]
+  if (redirectedCategory) {
+    permanentRedirect(`/explorar/${cidadeUf}/${redirectedCategory}`)
+  }
+  if (CATEGORY_SLUG_MAP[slug]) {
+    permanentRedirect(`/explorar/${cidadeUf}/${slug}`)
+  }
+
   const intentLabel = SEO_INTENT_LABELS[slug]
 
   const overrideParams = {
-    slug: [cidadeUf, categoryName ? slug : ""].filter(Boolean)
+    slug: [cidadeUf].filter(Boolean)
   }
 
   const overrideSearchParams = {
-    ...(categoryName ? {} : { q: intentLabel || slug.replace(/-/g, ' ') }),
+    q: intentLabel || slug.replace(/-/g, ' '),
     type: "tudo" as const
   }
 

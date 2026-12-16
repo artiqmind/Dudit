@@ -169,13 +169,26 @@ async function _getMarketplaceService(serviceId: string, storeId?: string | null
 
 export const getMarketplaceService = cache(_getMarketplaceService)
 
+const SERVICE_REVIEWS_MEM_TTL_MS = 5 * 60 * 1000
+const SERVICE_REVIEWS_MEM_MAX = 500
+const serviceReviewsMemCache = new Map<string, { data: any[]; expiresAt: number }>()
+const serviceReviewsInFlight = new Map<string, Promise<any[]>>()
+
 /**
  * Fetch the reviews for a specific service.
  */
 export async function getServiceReviews(serviceId: string, storeId?: string | null) {
   if (!serviceId) return []
   const storeKey = storeId || "none"
-  return unstable_cache(
+  const memKey = `${serviceId}:${storeKey}`
+  const now = Date.now()
+  const mem = serviceReviewsMemCache.get(memKey)
+  if (mem && now < mem.expiresAt) return mem.data
+
+  const existing = serviceReviewsInFlight.get(memKey)
+  if (existing) return existing
+
+  const pending = unstable_cache(
     async () => {
   const supabase = getAdminClient()
   let resolvedId = serviceId
@@ -267,9 +280,27 @@ export async function getServiceReviews(serviceId: string, storeId?: string | nu
     ["marketplace-service-reviews", serviceId, storeKey],
     {
       tags: ["marketplace-reviews", `service-${serviceId}`],
-      revalidate: 300,
+      revalidate: 1800,
     }
   )()
+    .then((rows) => {
+      if (serviceReviewsMemCache.size >= SERVICE_REVIEWS_MEM_MAX) {
+        serviceReviewsMemCache.clear()
+      }
+      serviceReviewsMemCache.set(memKey, {
+        data: rows,
+        expiresAt: Date.now() + SERVICE_REVIEWS_MEM_TTL_MS,
+      })
+      return rows
+    })
+    .finally(() => {
+      if (serviceReviewsInFlight.get(memKey) === pending) {
+        serviceReviewsInFlight.delete(memKey)
+      }
+    })
+
+  serviceReviewsInFlight.set(memKey, pending)
+  return pending
 }
 
 /**

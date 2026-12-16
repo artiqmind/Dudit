@@ -351,11 +351,14 @@ function hasPaidAddonAccess(record: StoredAddonRecord | null): boolean {
   return false
 }
 
-const PARTNER_ADDON_CACHE_TTL_MS = 60_000
+const PARTNER_ADDON_CACHE_TTL_MS = 300_000 // 5 minutes (persistPartnerAddonRecord invalidates immediately)
 const PARTNER_ADDON_CACHE_MAX = 1000
 const partnerAddonRecordCache = new Map<string, { data: StoredAddonRecord | null; expiresAt: number }>()
+const partnerAddonsMapInFlight = new Map<string, Promise<Map<AddonSlug, StoredAddonRecord | null>>>()
+const ALL_ADDON_SLUGS = Object.keys(ADDON_REGISTRY) as AddonSlug[]
 
 export function invalidatePartnerAddonCache(partnerId: string, addonSlug?: AddonSlug): void {
+  partnerAddonsMapInFlight.delete(partnerId)
   if (addonSlug) {
     partnerAddonRecordCache.delete(`${partnerId}:${addonSlug}`)
     return
@@ -367,56 +370,17 @@ export function invalidatePartnerAddonCache(partnerId: string, addonSlug?: Addon
   }
 }
 
-async function getPartnerAddonRecord(
-  partnerId: string,
-  addonSlug: AddonSlug,
-): Promise<StoredAddonRecord | null> {
-  const cacheKey = `${partnerId}:${addonSlug}`
-  const cached = partnerAddonRecordCache.get(cacheKey)
-  if (cached && Date.now() < cached.expiresAt) {
-    return cached.data
-  }
+function parseLegacyBusinessInfoAddons(
+  businessInfo: any,
+): Partial<Record<AddonSlug, StoredAddonRecord>> {
+  const result: Partial<Record<AddonSlug, StoredAddonRecord>> = {}
+  const addonsConfig = businessInfo?.addons
+  if (!addonsConfig || typeof addonsConfig !== "object") return result
 
-  const admin = getAdminClient()
-
-  // 1. Tentar ler da tabela partner_addons
-  try {
-    const { data: row, error } = await admin
-      .from("partner_addons")
-      .select(
-        "is_enabled, subscription_status, mp_preapproval_id, mp_init_point, billing_email, current_period_start, current_period_end, cancel_at_period_end, cancelled_at, settings, updated_at",
-      )
-      .eq("partner_id", partnerId)
-      .eq("addon_slug", addonSlug)
-      .maybeSingle()
-
-    if (!error && row) {
-      const record = row as StoredAddonRecord
-      if (partnerAddonRecordCache.size >= PARTNER_ADDON_CACHE_MAX) {
-        partnerAddonRecordCache.clear()
-      }
-      partnerAddonRecordCache.set(cacheKey, {
-        data: record,
-        expiresAt: Date.now() + PARTNER_ADDON_CACHE_TTL_MS,
-      })
-      return record
-    }
-  } catch {
-    // Fallback para JSONB caso a tabela/colunas ainda estejam sendo migradas
-  }
-
-  // 2. Fallback: partners.business_info->'addons'
-  try {
-    const { data: partner } = await admin
-      .from("partners")
-      .select("business_info")
-      .eq("id", partnerId)
-      .maybeSingle()
-
-    const addonsConfig = partner?.business_info?.addons
-    if (addonsConfig && typeof addonsConfig === "object" && addonSlug in addonsConfig) {
-      const raw = addonsConfig[addonSlug] || {}
-      const record: StoredAddonRecord = {
+  for (const slug of ALL_ADDON_SLUGS) {
+    if (slug in addonsConfig) {
+      const raw = addonsConfig[slug] || {}
+      result[slug] = {
         is_enabled: typeof raw.enabled === "boolean" ? raw.enabled : undefined,
         subscription_status: (raw.subscription_status as AddonSubscriptionStatus) || "none",
         mp_preapproval_id: raw.mp_preapproval_id ?? null,
@@ -428,27 +392,82 @@ async function getPartnerAddonRecord(
         cancelled_at: raw.cancelled_at ?? null,
         updated_at: raw.updated_at ?? null,
       }
-      if (partnerAddonRecordCache.size >= PARTNER_ADDON_CACHE_MAX) {
-        partnerAddonRecordCache.clear()
-      }
-      partnerAddonRecordCache.set(cacheKey, {
-        data: record,
-        expiresAt: Date.now() + PARTNER_ADDON_CACHE_TTL_MS,
-      })
-      return record
     }
-  } catch {
-    // ignore
+  }
+  return result
+}
+
+async function loadAllPartnerAddonRecords(
+  partnerId: string,
+  knownBusinessInfo?: any,
+): Promise<Map<AddonSlug, StoredAddonRecord | null>> {
+  const existing = partnerAddonsMapInFlight.get(partnerId)
+  if (existing) return existing
+
+  const pending = (async (): Promise<Map<AddonSlug, StoredAddonRecord | null>> => {
+    const map = new Map<AddonSlug, StoredAddonRecord | null>()
+    const rows = await getAllPartnerAddonRows(partnerId)
+    for (const row of rows) {
+      map.set(row.addon_slug, row)
+    }
+
+    // Fallback legado: partners.business_info->'addons' (somente 1 query por parceiro,
+    // ou 0 queries se o caller já forneceu knownBusinessInfo).
+    let legacyAddons: Partial<Record<AddonSlug, StoredAddonRecord>> = {}
+    if (knownBusinessInfo !== undefined) {
+      legacyAddons = parseLegacyBusinessInfoAddons(knownBusinessInfo)
+    } else if (rows.length < ALL_ADDON_SLUGS.length) {
+      try {
+        const admin = getAdminClient()
+        const { data: partner } = await admin
+          .from("partners")
+          .select("business_info")
+          .eq("id", partnerId)
+          .maybeSingle()
+        legacyAddons = parseLegacyBusinessInfoAddons(partner?.business_info)
+      } catch {
+        // ignore
+      }
+    }
+
+    const expiresAt = Date.now() + PARTNER_ADDON_CACHE_TTL_MS
+    if (partnerAddonRecordCache.size + ALL_ADDON_SLUGS.length >= PARTNER_ADDON_CACHE_MAX) {
+      partnerAddonRecordCache.clear()
+    }
+
+    for (const slug of ALL_ADDON_SLUGS) {
+      const record = map.get(slug) ?? legacyAddons[slug] ?? null
+      map.set(slug, record)
+      partnerAddonRecordCache.set(`${partnerId}:${slug}`, {
+        data: record,
+        expiresAt,
+      })
+    }
+
+    return map
+  })().finally(() => {
+    if (partnerAddonsMapInFlight.get(partnerId) === pending) {
+      partnerAddonsMapInFlight.delete(partnerId)
+    }
+  })
+
+  partnerAddonsMapInFlight.set(partnerId, pending)
+  return pending
+}
+
+async function getPartnerAddonRecord(
+  partnerId: string,
+  addonSlug: AddonSlug,
+  knownBusinessInfo?: any,
+): Promise<StoredAddonRecord | null> {
+  const cacheKey = `${partnerId}:${addonSlug}`
+  const cached = partnerAddonRecordCache.get(cacheKey)
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.data
   }
 
-  if (partnerAddonRecordCache.size >= PARTNER_ADDON_CACHE_MAX) {
-    partnerAddonRecordCache.clear()
-  }
-  partnerAddonRecordCache.set(cacheKey, {
-    data: null,
-    expiresAt: Date.now() + PARTNER_ADDON_CACHE_TTL_MS,
-  })
-  return null
+  const all = await loadAllPartnerAddonRecords(partnerId, knownBusinessInfo)
+  return all.get(addonSlug) ?? null
 }
 
 async function persistPartnerAddonRecord(
@@ -1700,6 +1719,7 @@ export async function hasPartnerAddonAccess(
   partnerId: string,
   addonSlug: AddonSlug,
   knownPlanSlug?: string,
+  knownBusinessInfo?: any,
 ): Promise<boolean> {
   let planSlug = knownPlanSlug
   if (!planSlug) {
@@ -1711,7 +1731,7 @@ export async function hasPartnerAddonAccess(
     }
   }
   if (planSlug === "escalar") return true
-  const record = await getPartnerAddonRecord(partnerId, addonSlug)
+  const record = await getPartnerAddonRecord(partnerId, addonSlug, knownBusinessInfo)
   return hasPaidAddonAccess(record)
 }
 
@@ -1724,6 +1744,7 @@ export async function hasPartnerAddonAccess(
 export async function hasSuperFreteAccess(
   partnerId: string,
   knownPlanSlug?: string,
+  knownBusinessInfo?: any,
 ): Promise<boolean> {
   let planSlug = knownPlanSlug
   if (!planSlug) {
@@ -1737,8 +1758,8 @@ export async function hasSuperFreteAccess(
   if (planSlug === "escalar") return true
 
   const [shippingRec, packRec] = await Promise.all([
-    getPartnerAddonRecord(partnerId, "national_shipping"),
-    getPartnerAddonRecord(partnerId, "national_selling_pack"),
+    getPartnerAddonRecord(partnerId, "national_shipping", knownBusinessInfo),
+    getPartnerAddonRecord(partnerId, "national_selling_pack", knownBusinessInfo),
   ])
   return hasPaidAddonAccess(shippingRec) || hasPaidAddonAccess(packRec)
 }
@@ -1751,6 +1772,7 @@ export async function hasSuperFreteAccess(
 export async function hasMercadoPagoAccess(
   partnerId: string,
   knownPlanSlug?: string,
+  knownBusinessInfo?: any,
 ): Promise<boolean> {
   let planSlug = knownPlanSlug
   if (!planSlug) {
@@ -1763,7 +1785,7 @@ export async function hasMercadoPagoAccess(
   }
   if (planSlug === "crescer" || planSlug === "escalar") return true
 
-  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack")
+  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack", knownBusinessInfo)
   return hasPaidAddonAccess(packRec)
 }
 
@@ -1775,8 +1797,9 @@ export async function hasMercadoPagoAccess(
 export async function hasReturnsAccess(
   partnerId: string,
   knownPlanSlug?: string,
+  knownBusinessInfo?: any,
 ): Promise<boolean> {
-  return hasMercadoPagoAccess(partnerId, knownPlanSlug)
+  return hasMercadoPagoAccess(partnerId, knownPlanSlug, knownBusinessInfo)
 }
 
 /**
@@ -1787,6 +1810,7 @@ export async function getAddonLimitFloor(
   partnerId: string,
   limitName: string,
   knownPlanSlug?: string,
+  knownBusinessInfo?: any,
 ): Promise<number | null> {
   let floor: number | null = null
   if (limitName === "items" || limitName === "products" || limitName === "services") {
@@ -1809,6 +1833,6 @@ export async function getAddonLimitFloor(
   }
   if (planSlug !== "free") return null
 
-  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack")
+  const packRec = await getPartnerAddonRecord(partnerId, "national_selling_pack", knownBusinessInfo)
   return hasPaidAddonAccess(packRec) ? floor : null
 }

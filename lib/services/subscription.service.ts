@@ -163,10 +163,10 @@ interface CacheEntry<T> {
  * so this TTL only matters for the gap between a webhook updating the DB
  * and the next plan resolution call.
  */
-const PARTNER_PLAN_TTL_MS = 120_000    // 2 minutes (webhooks/updates invalidate immediately)
-const PARTNER_BANNER_TTL_MS = 120_000  // 2 minutes (invalidated alongside partnerPlanCache)
-const ALL_PLANS_TTL_MS = 600_000       // 10 minutes
-const USAGE_COUNTERS_TTL_MS = 45_000   // 45 seconds (mutations invalidate immediately)
+const PARTNER_PLAN_TTL_MS = 300_000    // 5 minutes (webhooks/updates invalidate immediately)
+const PARTNER_BANNER_TTL_MS = 300_000  // 5 minutes (invalidated alongside partnerPlanCache)
+const ALL_PLANS_TTL_MS = 1_800_000     // 30 minutes (plans are static; invalidateAllPlanCaches clears on edit)
+const USAGE_COUNTERS_TTL_MS = 120_000  // 2 minutes (mutations invalidate immediately)
 
 const partnerPlanCache = new Map<string, CacheEntry<Plan>>()
 const partnerPlanInFlight = new Map<string, Promise<Plan>>()
@@ -194,48 +194,59 @@ function getCached<T>(cache: CacheEntry<T> | undefined | null): T | null {
 // ─── Free Plan Fallback ─────────────────────────────────────────────────────
 
 let freePlanCache: CacheEntry<Plan> | null = null
+let freePlanInFlight: Promise<Plan> | null = null
 
 export async function getFreePlan(): Promise<Plan> {
   const cached = getCached(freePlanCache)
   if (cached) return cached
+  if (freePlanInFlight) return freePlanInFlight
 
-  const admin = getAdminClient()
-  const { data, error } = await admin
-    .from("plans")
-    .select("*")
-    .eq("slug", "free")
-    .eq("is_active", true)
-    .single()
+  const pending = (async (): Promise<Plan> => {
+    const admin = getAdminClient()
+    const { data, error } = await admin
+      .from("plans")
+      .select("*")
+      .eq("slug", "free")
+      .eq("is_active", true)
+      .single()
 
-  if (error || !data) {
-    // Hardcoded emergency fallback - should never happen in practice
-    console.error("[SUBSCRIPTION] Free plan not found in database, using emergency fallback")
-    return {
-      id: "00000000-0000-0000-0000-000000000000",
-      name: "Começar",
-      slug: "free",
-      price: 0,
-      // Keep aligned with DB migration 20261213 (Começar/Crescer/Escalar "limits_json").
-      limits_json: {
-        items: 15,
-        images_per_item: 5,
-        monthly_orders: 25,
-        monthly_appointments: 30,
-        monthly_quotes: 10,
-        monthly_service_orders: 15,
-        users: 1,
-        recurring_plans: 0,
-        active_subscriptions: 0,
-      },
-      features_json: ["public_storefront", "technical_specs", "pdv_basic", "whatsapp_orders", "whatsapp_bookings", "qr_code_profile"],
-      sort_order: 0,
-      is_active: true,
+    if (error || !data) {
+      // Hardcoded emergency fallback - should never happen in practice
+      console.error("[SUBSCRIPTION] Free plan not found in database, using emergency fallback")
+      return {
+        id: "00000000-0000-0000-0000-000000000000",
+        name: "Começar",
+        slug: "free",
+        price: 0,
+        // Keep aligned with DB migration 20261213 (Começar/Crescer/Escalar "limits_json").
+        limits_json: {
+          items: 15,
+          images_per_item: 5,
+          monthly_orders: 25,
+          monthly_appointments: 30,
+          monthly_quotes: 10,
+          monthly_service_orders: 15,
+          users: 1,
+          recurring_plans: 0,
+          active_subscriptions: 0,
+        },
+        features_json: ["public_storefront", "technical_specs", "pdv_basic", "whatsapp_orders", "whatsapp_bookings", "qr_code_profile"],
+        sort_order: 0,
+        is_active: true,
+      }
     }
-  }
 
-  const plan = data as Plan
-  freePlanCache = { data: plan, expiresAt: Date.now() + ALL_PLANS_TTL_MS }
-  return plan
+    const plan = data as Plan
+    freePlanCache = { data: plan, expiresAt: Date.now() + ALL_PLANS_TTL_MS }
+    return plan
+  })().finally(() => {
+    if (freePlanInFlight === pending) {
+      freePlanInFlight = null
+    }
+  })
+
+  freePlanInFlight = pending
+  return pending
 }
 
 // ─── Core Functions ─────────────────────────────────────────────────────────

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Button, DefaultModal, Input, FormTextarea, FormSection, IconPlaceholder, ThreeDotsLoader, AlertModal } from "@/components/reusable"
+import { Button, DefaultModal, Input, FormTextarea, FormSection, IconPlaceholder, AlertModal } from "@/components/reusable"
 import { ChevronLeftIcon, EditIcon, TrashIcon, ChevronDownIcon, CollectionsIcon } from "@/lib/icons"
 import { ItemCard } from "@/components/marketplace/shared-components"
 import { UserProfileImage } from "@/lib/utils/UserProfileImage"
@@ -14,15 +14,14 @@ import { registerCollectionDetailMenu } from "@/lib/collection-detail-menu"
 
 interface CollectionDetailProps {
     collection: any
+    initialItems?: any[]
 }
 
-export function CollectionDetailPage({ collection }: CollectionDetailProps) {
+export function CollectionDetailPage({ collection, initialItems = [] }: CollectionDetailProps) {
     const router = useRouter()
     const { user } = useSupabase()
     const { toast } = useToast()
-    const [items, setItems] = useState<any[]>([])
-    const [isLoading, setIsLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+    const items = initialItems
     const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
 
     // Edit modal state
@@ -38,23 +37,6 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
 
     const authorName = collection.author?.full_name || "Usuário"
     const isOwner = !!(user && collection.author_id === user.id)
-
-    useEffect(() => {
-        const loadItems = async () => {
-            setIsLoading(true)
-            setError(null)
-            try {
-                const { getCollectionItems } = await import("@/app/actions/marketplace/collections")
-                const result = await getCollectionItems(collection.id)
-                setItems(result.items || [])
-            } catch (err: any) {
-                setError(err.message || "Erro ao carregar itens")
-            } finally {
-                setIsLoading(false)
-            }
-        }
-        loadItems()
-    }, [collection.id])
 
     useEffect(() => {
         registerCollectionDetailMenu({
@@ -221,20 +203,8 @@ export function CollectionDetailPage({ collection }: CollectionDetailProps) {
                 )}
 
                 {/* Items Section */}
-                <FormSection title={`Itens (${isLoading ? "..." : items.length})`}>
-                    {isLoading ? (
-                        <div className="flex items-center justify-center py-12">
-                            <ThreeDotsLoader />
-                        </div>
-                    ) : error ? (
-                        <IconPlaceholder
-                            placeholderType="image"
-                            imageSrc="/images/mascots/Ops.png"
-                            imageAlt="Erro"
-                            title="Ops! Algo deu errado"
-                            subtitle="Não foi possível carregar a coleção. Tente novamente mais tarde."
-                        />
-                    ) : items.length === 0 ? (
+                <FormSection title={`Itens (${items.length})`}>
+                    {items.length === 0 ? (
                         <IconPlaceholder
                             icon={CollectionsIcon}
                             title="Coleção vazia"

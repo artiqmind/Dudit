@@ -88,30 +88,58 @@ export const SEO_INTENT_LABELS: Record<string, string> = {
   "papelaria": "Papelaria",
   "floricultura": "Floricultura",
   "otica": "Ótica",
+  // Serviços e produtos buscados diretamente (alta conversão local/nacional)
+  "troca-de-oleo": "Troca de Óleo",
+  "alinhamento-e-balanceamento": "Alinhamento e Balanceamento",
+  "guincho": "Guincho",
+  "corte-de-cabelo": "Corte de Cabelo",
+  "conserto-de-celular": "Conserto de Celular",
+  "instalacao-de-ar-condicionado": "Instalação de Ar-Condicionado",
+  "manutencao-eletrica": "Manutenção Elétrica",
+  "diarista": "Diarista e Limpeza",
+  "limpeza-residencial": "Limpeza Residencial",
+  "aulas-particulares": "Aulas Particulares",
+  "personal-trainer": "Personal Trainer",
+  "agua-e-gas": "Água e Gás",
+  "camisa": "Camisas",
+  "camiseta": "Camisetas",
+  "tenis": "Tênis",
+  "vestido": "Vestidos",
+  "celular": "Celulares",
+  "notebook": "Notebooks",
+  "perfume": "Perfumes",
+  "suplemento": "Suplementos",
+  "racao": "Ração",
+  "pneu": "Pneus",
+  "moveis": "Móveis",
 }
 
 /** Principais intenções locais exibidas na malha de links internos SSR das páginas de cidade */
 export const LOCAL_EXPLORE_FEATURED_INTENTS: SeoIntentEntry[] = [
-  { slug: "comida", label: "Comida" },
-  { slug: "delivery", label: "Delivery" },
+  { slug: "eletricista", label: "Eletricistas" },
+  { slug: "encanador", label: "Encanadores" },
+  { slug: "oficina-mecanica", label: "Oficinas Mecânicas" },
+  { slug: "troca-de-oleo", label: "Troca de Óleo" },
+  { slug: "barbearia", label: "Barbearias" },
+  { slug: "corte-de-cabelo", label: "Corte de Cabelo" },
+  { slug: "salao-de-beleza", label: "Salões de Beleza" },
   { slug: "restaurante", label: "Restaurantes" },
-  { slug: "lanchonete", label: "Lanchonetes" },
+  { slug: "delivery", label: "Delivery" },
   { slug: "pizzaria", label: "Pizzarias" },
+  { slug: "lanchonete", label: "Lanchonetes" },
   { slug: "marmitaria", label: "Marmitarias" },
   { slug: "padaria", label: "Padarias" },
   { slug: "mercado", label: "Mercados" },
-  { slug: "oficina-mecanica", label: "Oficinas Mecânicas" },
-  { slug: "mecanico", label: "Mecânicos" },
-  { slug: "borracharia", label: "Borracharias" },
   { slug: "pet-shop", label: "Pet Shops" },
-  { slug: "barbearia", label: "Barbearias" },
-  { slug: "salao-de-beleza", label: "Salões de Beleza" },
-  { slug: "loja-de-roupas", label: "Lojas de Roupas" },
-  { slug: "eletricista", label: "Eletricistas" },
-  { slug: "encanador", label: "Encanadores" },
+  { slug: "banho-e-tosa", label: "Banho e Tosa" },
   { slug: "assistencia-tecnica", label: "Assistência Técnica" },
+  { slug: "conserto-de-celular", label: "Conserto de Celular" },
+  { slug: "ar-condicionado", label: "Ar-Condicionado" },
+  { slug: "borracharia", label: "Borracharias" },
+  { slug: "loja-de-roupas", label: "Lojas de Roupas" },
   { slug: "farmacia", label: "Farmácias" },
   { slug: "materiais-de-construcao", label: "Materiais de Construção" },
+  { slug: "frete", label: "Fretes e Mudanças" },
 ]
 
 /**
@@ -120,35 +148,41 @@ export const LOCAL_EXPLORE_FEATURED_INTENTS: SeoIntentEntry[] = [
  */
 const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   // Automotivo / Mecânica / Oficina
-  oleo: ["oficina-mecanica", "mecanica", "mecanico", "oficina", "auto-center"],
+  oleo: ["troca-de-oleo", "oficina-mecanica", "mecanica", "mecanico", "oficina", "auto-center"],
   motor: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   freio: ["oficina-mecanica", "mecanica", "mecanico", "oficina", "auto-center"],
   pastilha: ["oficina-mecanica", "mecanica", "oficina", "autopecas"],
   amortecedor: ["oficina-mecanica", "mecanica", "oficina", "auto-center"],
   suspensao: ["oficina-mecanica", "mecanica", "oficina", "auto-center"],
   embreagem: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
-  alinhamento: ["oficina-mecanica", "auto-center", "mecanica", "oficina"],
-  balanceamento: ["oficina-mecanica", "auto-center", "borracharia"],
+  alinhamento: ["alinhamento-e-balanceamento", "oficina-mecanica", "auto-center", "mecanica", "oficina"],
+  balanceamento: ["alinhamento-e-balanceamento", "oficina-mecanica", "auto-center", "borracharia"],
   revisao: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   injecao: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   mecanico: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   mecanica: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   oficina: ["oficina-mecanica", "mecanica", "mecanico", "oficina"],
   automotivo: ["oficina-mecanica", "mecanica", "oficina", "autopecas"],
-  pneu: ["borracharia", "auto-center", "oficina-mecanica"],
-  pneus: ["borracharia", "auto-center", "oficina-mecanica"],
+  pneu: ["pneu", "borracharia", "auto-center", "oficina-mecanica"],
+  pneus: ["pneu", "borracharia", "auto-center", "oficina-mecanica"],
   borracharia: ["borracharia", "auto-center"],
   bateria: ["autoeletrica", "auto-center", "oficina-mecanica"],
   alternador: ["autoeletrica", "oficina-mecanica"],
   funilaria: ["funilaria", "oficina"],
   martelinho: ["funilaria", "oficina"],
+  guincho: ["guincho", "oficina-mecanica"],
 
   // Casa, Elétrica, Hidráulica e Reformas
-  chuveiro: ["eletricista"],
-  tomada: ["eletricista"],
-  disjuntor: ["eletricista"],
-  eletricista: ["eletricista"],
-  eletrica: ["eletricista"],
+  chuveiro: ["eletricista", "manutencao-eletrica"],
+  tomada: ["eletricista", "manutencao-eletrica"],
+  disjuntor: ["eletricista", "manutencao-eletrica"],
+  eletricista: ["eletricista", "manutencao-eletrica"],
+  eletrica: ["eletricista", "manutencao-eletrica"],
+  fios: ["eletricista", "materiais-de-construcao"],
+  iluminacao: ["eletricista", "manutencao-eletrica"],
+  diarista: ["diarista", "limpeza-residencial"],
+  faxina: ["diarista", "limpeza-residencial"],
+  limpeza: ["limpeza-residencial", "diarista"],
   vazamento: ["encanador", "desentupidora"],
   torneira: ["encanador", "materiais-de-construcao"],
   cano: ["encanador", "materiais-de-construcao"],
@@ -176,21 +210,23 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   mudanca: ["frete"],
 
   // Tecnologia e Assistência Técnica
-  celular: ["assistencia-tecnica", "informatica"],
-  smartphone: ["assistencia-tecnica", "informatica"],
-  iphone: ["assistencia-tecnica", "informatica"],
-  tela: ["assistencia-tecnica"],
-  notebook: ["informatica", "assistencia-tecnica"],
+  celular: ["celular", "conserto-de-celular", "assistencia-tecnica", "informatica"],
+  smartphone: ["celular", "conserto-de-celular", "assistencia-tecnica", "informatica"],
+  iphone: ["celular", "conserto-de-celular", "assistencia-tecnica", "informatica"],
+  tela: ["conserto-de-celular", "assistencia-tecnica"],
+  notebook: ["notebook", "informatica", "assistencia-tecnica"],
   computador: ["informatica", "assistencia-tecnica"],
   formatacao: ["informatica", "assistencia-tecnica"],
 
   // Beleza e Estética
-  barba: ["barbearia"],
-  barbeiro: ["barbearia"],
-  barbearia: ["barbearia"],
-  degrade: ["barbearia", "salao-de-beleza"],
-  corte: ["barbearia", "salao-de-beleza"],
-  cabelo: ["salao-de-beleza", "barbearia"],
+  barba: ["barbearia", "corte-de-cabelo"],
+  barbeiro: ["barbearia", "corte-de-cabelo"],
+  barbearia: ["barbearia", "corte-de-cabelo"],
+  degrade: ["corte-de-cabelo", "barbearia", "salao-de-beleza"],
+  corte: ["corte-de-cabelo", "barbearia", "salao-de-beleza"],
+  cabelo: ["corte-de-cabelo", "salao-de-beleza", "barbearia"],
+  perfume: ["perfume"],
+  cosmetico: ["perfume"],
   escova: ["salao-de-beleza"],
   manicure: ["manicure", "salao-de-beleza"],
   pedicure: ["manicure", "salao-de-beleza"],
@@ -244,7 +280,7 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   buffet: ["buffet"],
 
   // Pets
-  racao: ["pet-shop"],
+  racao: ["racao", "pet-shop"],
   pet: ["pet-shop"],
   cachorro: ["pet-shop", "veterinario", "banho-e-tosa"],
   gato: ["pet-shop", "veterinario"],
@@ -252,14 +288,14 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   veterinario: ["veterinario", "pet-shop"],
 
   // Moda e Vestuário
-  camisa: ["loja-de-roupas", "moda"],
-  camiseta: ["loja-de-roupas", "moda"],
+  camisa: ["camisa", "loja-de-roupas", "moda"],
+  camiseta: ["camiseta", "camisa", "loja-de-roupas", "moda"],
   calca: ["loja-de-roupas", "moda"],
-  vestido: ["loja-de-roupas", "moda"],
+  vestido: ["vestido", "loja-de-roupas", "moda"],
   shorts: ["loja-de-roupas", "moda"],
   jaqueta: ["loja-de-roupas", "moda"],
   roupa: ["loja-de-roupas", "moda"],
-  tenis: ["calcados", "moda"],
+  tenis: ["tenis", "calcados", "moda"],
   sapato: ["calcados", "moda"],
   sandalia: ["calcados", "moda"],
   oculos: ["otica", "moda"],
@@ -267,10 +303,13 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   // Saúde
   remedio: ["farmacia"],
   medicamento: ["farmacia"],
-  vitamina: ["farmacia"],
-  suplemento: ["farmacia", "academia"],
+  vitamina: ["suplemento", "farmacia"],
+  suplemento: ["suplemento", "farmacia", "academia"],
   dentista: ["dentista", "clinica"],
-  personal: ["academia"],
+  personal: ["personal-trainer", "academia"],
+  aula: ["aulas-particulares"],
+  gas: ["agua-e-gas"],
+  moveis: ["moveis", "loja-de-moveis"],
 
   // Outros varejos locais
   flor: ["floricultura"],
@@ -281,13 +320,18 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
 
 /** Frases compostas que ativam intenções locais mesmo quando palavras isoladas são genéricas */
 const PHRASE_TO_INTENT_SLUGS: { pattern: RegExp; slugs: string[] }[] = [
-  { pattern: /\btroca\s+de\s+oleo\b/, slugs: ["oficina-mecanica", "mecanica", "mecanico", "oficina", "auto-center"] },
-  { pattern: /\bar\s+condicionado\b/, slugs: ["ar-condicionado", "refrigeracao"] },
+  { pattern: /\btroca\s+de\s+oleo\b/, slugs: ["troca-de-oleo", "oficina-mecanica", "mecanica", "mecanico", "oficina", "auto-center"] },
+  { pattern: /\bcorte\s+de\s+cabelo\b/, slugs: ["corte-de-cabelo", "barbearia", "salao-de-beleza"] },
+  { pattern: /\bconserto\s+de\s+celular\b/, slugs: ["conserto-de-celular", "assistencia-tecnica"] },
+  { pattern: /\bar\s+condicionado\b/, slugs: ["ar-condicionado", "instalacao-de-ar-condicionado", "refrigeracao"] },
   { pattern: /\bbanho\s+e\s+tosa\b/, slugs: ["banho-e-tosa", "pet-shop"] },
   { pattern: /\bpet\s*shop\b/, slugs: ["pet-shop"] },
   { pattern: /\bauto\s*center\b/, slugs: ["auto-center", "oficina-mecanica", "mecanica"] },
   { pattern: /\bauto\s*eletrica\b/, slugs: ["autoeletrica", "oficina-mecanica"] },
   { pattern: /\bmaterial\s+de\s+construcao\b/, slugs: ["materiais-de-construcao"] },
+  { pattern: /\bagua\s+e\s+gas\b/, slugs: ["agua-e-gas"] },
+  { pattern: /\bpersonal\s+trainer\b/, slugs: ["personal-trainer", "academia"] },
+  { pattern: /\baula[s]?\s+particular(es)?\b/, slugs: ["aulas-particulares"] },
 ]
 
 function normalizeForIntentMatch(text: string): string {
@@ -350,4 +394,132 @@ export function extractRelatedSeoIntents(
     if (label) entries.push({ slug, label })
   }
   return entries
+}
+
+/**
+ * Mapeamento de intenções / categorias para subtipos Schema.org de LocalBusiness.
+ * Aumenta a precisão de entidade local no Google e em mecanismos de IA (GEO).
+ */
+const INTENT_TO_SCHEMA_BUSINESS_TYPE: Record<string, string> = {
+  "eletricista": "Electrician",
+  "manutencao-eletrica": "Electrician",
+  "encanador": "Plumber",
+  "desentupidora": "Plumber",
+  "chaveiro": "Locksmith",
+  "ar-condicionado": "HVACBusiness",
+  "instalacao-de-ar-condicionado": "HVACBusiness",
+  "refrigeracao": "HVACBusiness",
+  "pintor": "HousePainter",
+  "pedreiro": "GeneralContractor",
+  "oficina-mecanica": "AutoRepair",
+  "mecanica": "AutoRepair",
+  "mecanico": "AutoRepair",
+  "oficina": "AutoRepair",
+  "auto-center": "AutoRepair",
+  "troca-de-oleo": "AutoRepair",
+  "alinhamento-e-balanceamento": "AutoRepair",
+  "borracharia": "TireShop",
+  "autoeletrica": "AutoRepair",
+  "autopecas": "AutoPartsStore",
+  "funilaria": "AutoBodyShop",
+  "lava-rapido": "AutoWash",
+  "estetica-automotiva": "AutoWash",
+  "barbearia": "BarberShop",
+  "corte-de-cabelo": "HairSalon",
+  "salao-de-beleza": "HairSalon",
+  "estetica": "BeautySalon",
+  "manicure": "NailSalon",
+  "restaurante": "Restaurant",
+  "pizzaria": "Restaurant",
+  "hamburgueria": "FastFoodRestaurant",
+  "lanchonete": "FastFoodRestaurant",
+  "marmitaria": "Restaurant",
+  "padaria": "Bakery",
+  "confeitaria": "Bakery",
+  "doceria": "Bakery",
+  "cafeteria": "CafeOrCoffeeShop",
+  "sorveteria": "IceCreamShop",
+  "acaiteria": "IceCreamShop",
+  "mercado": "GroceryStore",
+  "supermercado": "GroceryStore",
+  "distribuidora-de-bebidas": "LiquorStore",
+  "farmacia": "Pharmacy",
+  "dentista": "Dentist",
+  "clinica": "MedicalClinic",
+  "fisioterapia": "Physiotherapy",
+  "academia": "HealthClub",
+  "pet-shop": "PetStore",
+  "banho-e-tosa": "PetStore",
+  "veterinario": "VeterinaryCare",
+  "clinica-veterinaria": "VeterinaryCare",
+  "loja-de-roupas": "ClothingStore",
+  "moda": "ClothingStore",
+  "camisa": "ClothingStore",
+  "camiseta": "ClothingStore",
+  "vestido": "ClothingStore",
+  "calcados": "ShoeStore",
+  "tenis": "ShoeStore",
+  "loja-de-moveis": "FurnitureStore",
+  "moveis": "FurnitureStore",
+  "materiais-de-construcao": "HardwareStore",
+  "loja-de-celulares": "MobilePhoneStore",
+  "celular": "MobilePhoneStore",
+  "assistencia-tecnica": "ElectronicsStore",
+  "conserto-de-celular": "MobilePhoneStore",
+  "informatica": "ComputerStore",
+  "floricultura": "Florist",
+  "advogado": "LegalService",
+  "contador": "AccountingService",
+}
+
+export function resolveSchemaBusinessType(
+  ...sources: Array<string | string[] | null | undefined>
+): string {
+  const intents = extractRelatedSeoIntents(...sources)
+  for (const intent of intents) {
+    const schemaType = INTENT_TO_SCHEMA_BUSINESS_TYPE[intent.slug]
+    if (schemaType) return schemaType
+  }
+  return "LocalBusiness"
+}
+
+export interface LocalSeoFaqItem {
+  question: string
+  answer: string
+}
+
+/**
+ * Gera FAQs estruturadas para páginas locais/nacionais de exploração e intenção.
+ * Melhora Rich Snippets (FAQPage) e citações diretas em buscas generativas (GEO).
+ */
+export function buildLocalSeoFaq({
+  term,
+  locationLabel,
+  isNational = false,
+  itemCount = 0,
+}: {
+  term: string
+  locationLabel: string
+  isNational?: boolean
+  itemCount?: number
+}): LocalSeoFaqItem[] {
+  const scopeText = isNational ? "em todo o Brasil" : `em ${locationLabel}`
+  const countText = itemCount > 0
+    ? `Atualmente você encontra ${itemCount} ${itemCount === 1 ? "opção disponível" : "opções disponíveis"}`
+    : "Você encontra lojas, profissionais e ofertas atualizadas"
+
+  return [
+    {
+      question: `Onde encontrar ${term.toLowerCase()} ${scopeText}?`,
+      answer: `${countText} de ${term.toLowerCase()} ${scopeText} na Dudit. Compare preços, avaliações, distância e compre ou agende diretamente com o vendedor ou prestador.`,
+    },
+    {
+      question: `Como contratar ou comprar ${term.toLowerCase()} perto de mim pela Dudit?`,
+      answer: `Basta escolher a loja, produto ou serviço desejado ${scopeText}, conferir se há retirada local, entrega rápida ou atendimento a domicílio, e finalizar direto pelo catálogo ou WhatsApp com 0% de comissão de marketplace.`,
+    },
+    {
+      question: `Sou vendedor ou prestador de ${term.toLowerCase()} ${scopeText}, como aparecer aqui?`,
+      answer: `Você pode criar sua vitrine gratuita na Dudit, cadastrar seus produtos ou serviços com endereço e área de atendimento, e passar a aparecer nas buscas locais ${scopeText} sem pagar comissão por venda.`,
+    },
+  ]
 }

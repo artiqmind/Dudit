@@ -7,6 +7,14 @@ export interface EvolutionDeletionConnection {
   api_key_encrypted?: string | null
 }
 
+function normalizeEvolutionApiUrl(raw: string): string {
+  let url = raw.replace(/^[\s\u200B\uFEFF\u00A0]+|[\s\u200B\uFEFF\u00A0]+$/g, "")
+  if (url && !/^https?:\/\//i.test(url)) {
+    url = `https://${url}`
+  }
+  return url.replace(/\/+$/, "")
+}
+
 /**
  * Resolves the Evolution API URL/key for a connection row.
  * Prefers the per-connection values stored at creation time and falls back to
@@ -15,14 +23,12 @@ export interface EvolutionDeletionConnection {
 export function resolveEvolutionDeletionTarget(
   connection: EvolutionDeletionConnection,
 ): { apiUrl: string; apiKey: string } | null {
-  const apiUrl = (
+  const apiUrl = normalizeEvolutionApiUrl(
     connection.api_url ||
     process.env.EVOLUTION_API_URL ||
     process.env.WHATSAPP_EVOLUTION_API_URL ||
-    ""
+    "",
   )
-    .trim()
-    .replace(/\/+$/, "")
 
   const apiKey = (
     decryptWhatsappSecret(connection.api_key_encrypted) ||

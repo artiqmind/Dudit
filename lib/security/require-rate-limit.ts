@@ -33,9 +33,11 @@ import { getTrustedClientIP } from "@/lib/security/client-ip"
 async function getClientIP(platformIP?: string | null): Promise<string> {
     try {
         const headersList = await headers()
-    return getTrustedClientIP(headersList, platformIP)
+        return getTrustedClientIP(headersList, platformIP)
     } catch {
-        return "unknown"
+        // Request APIs are unavailable inside after() callbacks in Server Components.
+        // Fall back to the platform IP captured before scheduling the callback.
+        return getTrustedClientIP({ get: () => null }, platformIP)
     }
 }
 

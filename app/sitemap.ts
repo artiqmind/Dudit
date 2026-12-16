@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next'
 import { getAdminClient } from "@/lib/supabase/admin"
 import { getStoreUrl, getProductUrl, getServiceUrl, getPlanUrl } from "@/lib/utils/url-generator"
 import { getProductDisplayImages, PLACEHOLDER } from "@/lib/utils/product-display-images"
-import { CATEGORY_SLUG_MAP } from "@/components/marketplace/explorar-constants"
+import { CATEGORY_SLUG_MAP, LEGACY_CATEGORY_SLUG_REDIRECTS } from "@/components/marketplace/explorar-constants"
 import { extractRelatedSeoIntents } from "@/lib/seo/intent-seo"
 import { helpCategories } from "@/lib/help-data"
 import { BLOG_CATEGORIES } from "@/lib/blog/categories"
@@ -52,7 +52,9 @@ function resolveCategorySlug(raw: unknown): string | null {
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
-    return NORMALIZED_CATEGORY_TO_SLUG.get(norm) || null
+    const direct = NORMALIZED_CATEGORY_TO_SLUG.get(norm)
+    if (direct) return direct
+    return LEGACY_CATEGORY_SLUG_REDIRECTS[norm] || null
 }
 
 function toCitySlug(city?: string | null, state?: string | null): string | null {

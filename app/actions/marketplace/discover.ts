@@ -1511,13 +1511,16 @@ export interface ThemeDefinition {
 }
 
 export const THEME_DEFINITIONS: ThemeDefinition[] = [
-    { id: "theme_alimentacao", title: "🍽️ Sabores da região", subtitle: "Delícias e gastronomia perto de você", category: "Alimentação", slug: "alimentacao", emoji: "🍽️" },
-    { id: "theme_casa", title: "🏠 Dando um trato na casa", subtitle: "Itens para organizar, decorar e renovar seu lar", category: "Casa", slug: "casa", emoji: "🏠" },
-    { id: "theme_tecnologia", title: "💻 Tecnologia pra facilitar", subtitle: "Eletrônicos e tecnologia para o seu dia a dia", category: "Tecnologia", slug: "tecnologia", emoji: "💻" },
-    { id: "theme_moda", title: "👗 Renove o visual", subtitle: "Roupas, calçados e acessórios cheios de estilo", category: "Moda e Beleza", slug: "moda-e-beleza", emoji: "👗" },
-    { id: "theme_saude", title: "💚 Cuide de você", subtitle: "Produtos para seu bem-estar e cuidados pessoais", category: "Saúde", slug: "saude", emoji: "💚" },
-    { id: "theme_automotivo", title: "🚗 Cuidado com o veículo", subtitle: "Acessórios e produtos para seu carro ou moto", category: "Automotivo", slug: "automotivo", emoji: "🚗" },
-    { id: "theme_pets", title: "🐾 Mimos pro seu pet", subtitle: "Tudo o que seu companheiro de quatro patas merece", category: "Pets", slug: "pets", emoji: "🐾" },
+    { id: "theme_alimentacao", title: "🍽️ Sabores da região", subtitle: "Delícias, bebidas e gastronomia perto de você", category: "Alimentação e Bebidas", slug: "alimentacao-e-bebidas", emoji: "🍽️" },
+    { id: "theme_moda", title: "👗 Renove o visual", subtitle: "Roupas, calçados e acessórios cheios de estilo", category: "Moda e Acessórios", slug: "moda-e-acessorios", emoji: "👗" },
+    { id: "theme_beleza", title: "✨ Beleza e cuidados", subtitle: "Perfumes, maquiagem e skincare perto de você", category: "Beleza e Cuidados", slug: "beleza-e-cuidados", emoji: "✨" },
+    { id: "theme_casa", title: "🏠 Dando um trato na casa", subtitle: "Móveis, decoração e utilidades para seu lar", category: "Casa, Móveis e Decoração", slug: "casa-e-decoracao", emoji: "🏠" },
+    { id: "theme_tecnologia", title: "💻 Tecnologia pra facilitar", subtitle: "Celulares, eletrônicos e informática para o seu dia a dia", category: "Tecnologia e Eletrônicos", slug: "tecnologia-e-eletronicos", emoji: "💻" },
+    { id: "theme_automotivo", title: "🚗 Cuidado com o veículo", subtitle: "Peças, pneus e acessórios para seu carro ou moto", category: "Automotivo e Motos", slug: "automotivo", emoji: "🚗" },
+    { id: "theme_construcao", title: "🛠️ Obra e ferramentas", subtitle: "Materiais de construção, elétrica e ferramentas", category: "Construção e Ferramentas", slug: "construcao-e-ferramentas", emoji: "🛠️" },
+    { id: "theme_saude", title: "💚 Cuide de você", subtitle: "Suplementos, farmácia e bem-estar", category: "Saúde e Bem-Estar", slug: "saude-e-bem-estar", emoji: "💚" },
+    { id: "theme_pets", title: "🐾 Mimos pro seu pet", subtitle: "Ração, petiscos e tudo que seu pet merece", category: "Pets", slug: "pets", emoji: "🐾" },
+    { id: "theme_lazer", title: "🎁 Presentes, papelaria e lazer", subtitle: "Brinquedos, esportes, flores e presentes", category: "Esporte, Lazer e Papelaria", slug: "lazer-e-papelaria", emoji: "🎁" },
 ]
 
 function matchThemeCategory(item: RawProduct, targetCategory: string): boolean {

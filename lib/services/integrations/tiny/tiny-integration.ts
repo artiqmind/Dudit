@@ -28,22 +28,37 @@ export interface TinyIntegrationMetadata {
   last_webhook_event?: string | null
 }
 
+const tinyIntegrationInFlight = new Map<string, Promise<PartnerIntegrationRow | null>>()
+
 /**
  * Busca o registro de conexão do Tiny ERP para um parceiro
+ * (deduplica chamadas simultâneas em voo sem cachear estado antigo).
  */
 export async function findTinyIntegration(
   supabase: any,
   partnerId: string
 ): Promise<PartnerIntegrationRow | null> {
-  const { data, error } = await supabase
-    .from("partner_integrations")
-    .select("*")
-    .eq("partner_id", partnerId)
-    .eq("provider_slug", TINY_PROVIDER)
-    .maybeSingle()
+  const existing = tinyIntegrationInFlight.get(partnerId)
+  if (existing) return existing
 
-  if (error || !data) return null
-  return data as PartnerIntegrationRow
+  const pending = (async (): Promise<PartnerIntegrationRow | null> => {
+    const { data, error } = await supabase
+      .from("partner_integrations")
+      .select("*")
+      .eq("partner_id", partnerId)
+      .eq("provider_slug", TINY_PROVIDER)
+      .maybeSingle()
+
+    if (error || !data) return null
+    return data as PartnerIntegrationRow
+  })().finally(() => {
+    if (tinyIntegrationInFlight.get(partnerId) === pending) {
+      tinyIntegrationInFlight.delete(partnerId)
+    }
+  })
+
+  tinyIntegrationInFlight.set(partnerId, pending)
+  return pending
 }
 
 /**

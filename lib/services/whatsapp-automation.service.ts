@@ -486,6 +486,44 @@ export async function onDeliveryStatusChanged(delivery: Record<string, unknown>,
 
   const admin = getAdminClient()
 
+  // Resolve a loja da entrega/pedido para usar a conexão WhatsApp da loja certa
+  // (com fallback para a conexão global do partner quando a loja não tiver uma).
+  let storeId = delivery.store_id ? String(delivery.store_id) : null
+  let orderId = (delivery.order_id as string | undefined) || null
+
+  if (!storeId && deliveryId) {
+    const { data: deliveryRow } = await admin
+      .from("deliveries")
+      .select("store_id")
+      .eq("id", deliveryId)
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+
+    if (deliveryRow?.store_id) storeId = String(deliveryRow.store_id)
+  }
+
+  if (!orderId && deliveryId) {
+    const { data: deliveryOrderRow } = await admin
+      .from("delivery_orders")
+      .select("order_id")
+      .eq("delivery_id", deliveryId)
+      .limit(1)
+      .maybeSingle()
+
+    if (deliveryOrderRow?.order_id) orderId = String(deliveryOrderRow.order_id)
+  }
+
+  if (!storeId && orderId) {
+    const { data: orderRow } = await admin
+      .from("orders")
+      .select("store_id")
+      .eq("id", orderId)
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+
+    if (orderRow?.store_id) storeId = String(orderRow.store_id)
+  }
+
   // Get store name from stores table
   const { data: hqStore } = await admin
     .from("stores")
@@ -497,10 +535,11 @@ export async function onDeliveryStatusChanged(delivery: Record<string, unknown>,
 
   await dispatchWhatsappAutomation({
     partnerId,
+    storeId,
     trigger,
     entityType: "delivery",
     entityId: deliveryId,
-    orderId: delivery.order_id as string | undefined,
+    orderId: orderId || undefined,
     deliveryId,
     customerId: delivery.customer_id as string | null,
     templateVariables: {
@@ -514,6 +553,20 @@ export async function onQuoteShared(quote: Record<string, unknown>) {
   const partnerId = String(quote.partner_id)
   const admin = getAdminClient()
 
+  // Resolve a loja do orçamento para usar a conexão WhatsApp da loja certa
+  // (com fallback para a conexão global do partner quando a loja não tiver uma).
+  let storeId = quote.store_id ? String(quote.store_id) : null
+  if (!storeId && quote.id) {
+    const { data: quoteRow } = await admin
+      .from("quotes")
+      .select("store_id")
+      .eq("id", String(quote.id))
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+
+    if (quoteRow?.store_id) storeId = String(quoteRow.store_id)
+  }
+
   // Get store name from stores table
   const { data: hqStore } = await admin
     .from("stores")
@@ -525,6 +578,7 @@ export async function onQuoteShared(quote: Record<string, unknown>) {
 
   await dispatchWhatsappAutomation({
     partnerId,
+    storeId,
     trigger: "quote_shared",
     entityType: "quote",
     entityId: String(quote.id),
@@ -549,6 +603,7 @@ export async function onQuoteShared(quote: Record<string, unknown>) {
     if (reminderAt.getTime() > Date.now()) {
       await scheduleWhatsappJob({
         partnerId,
+        storeId,
         jobType: "quote_reminder",
         entityType: "quote",
         entityId: String(quote.id),

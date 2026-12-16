@@ -7,6 +7,7 @@ import { TAGS } from "@/lib/utils/revalidation-tags"
 const IS_PARTNER_MEM_TTL_MS = 60_000
 const IS_PARTNER_MEM_MAX = 1000
 const isPartnerMemCache = new Map<string, { value: boolean; expiresAt: number }>()
+const isPartnerInFlight = new Map<string, Promise<boolean>>()
 
 const USER_FULL_NAME_MEM_TTL_MS = 60_000
 const USER_FULL_NAME_MEM_MAX = 1000
@@ -94,12 +95,24 @@ async function getCachedIsUserPartner(userId: string): Promise<boolean> {
     const mem = isPartnerMemCache.get(userId)
     if (mem && now < mem.expiresAt) return mem.value
 
-    const isPartner = await getCachedIsUserPartnerStatic(userId)()
-    if (isPartnerMemCache.size >= IS_PARTNER_MEM_MAX) {
-        isPartnerMemCache.clear()
-    }
-    isPartnerMemCache.set(userId, { value: isPartner, expiresAt: now + IS_PARTNER_MEM_TTL_MS })
-    return isPartner
+    const existing = isPartnerInFlight.get(userId)
+    if (existing) return existing
+
+    const pending = (async (): Promise<boolean> => {
+        const isPartner = await getCachedIsUserPartnerStatic(userId)()
+        if (isPartnerMemCache.size >= IS_PARTNER_MEM_MAX) {
+            isPartnerMemCache.clear()
+        }
+        isPartnerMemCache.set(userId, { value: isPartner, expiresAt: Date.now() + IS_PARTNER_MEM_TTL_MS })
+        return isPartner
+    })().finally(() => {
+        if (isPartnerInFlight.get(userId) === pending) {
+            isPartnerInFlight.delete(userId)
+        }
+    })
+
+    isPartnerInFlight.set(userId, pending)
+    return pending
 }
 
 type MarketplaceSessionData = {
@@ -118,15 +131,20 @@ type MarketplaceSessionData = {
     cartCount: number
 }
 
-async function getMarketplaceSessionCore(userId: string, logLabel: string): Promise<MarketplaceSessionData> {
-    console.log(`[SUPABASE CALL] ${logLabel}(${userId})`)
+// React.cache() no core garante que getMarketplaceHomeSessionData(userId) e
+// getUserSessionData(userId) chamados no mesmo request RSC compartilhem 1 única
+// execução (em vez de duplicar user_profiles, addresses e cart_items).
+const getMarketplaceSessionCore = cache(async (userId: string): Promise<MarketplaceSessionData> => {
     const supabase = await getSupabaseServerClient()
 
     const [profileRes, addressRes, cartRes] = await Promise.all([
         supabase.from("user_profiles").select("id, full_name").eq("user_id", userId).maybeSingle(),
+        // 1 única query prioriza is_default=true e faz fallback automático para o mais recente
         supabase.from("addresses").select("street, number, zip_code, city, state, latitude, longitude")
             .eq("user_id", userId)
-            .eq("is_default", true)
+            .order("is_default", { ascending: false, nullsFirst: false })
+            .order("created_at", { ascending: false })
+            .limit(1)
             .maybeSingle(),
         // Linhas de assinatura são artefato do checkout direto da página do
         // plano e não contam como itens da sacola.
@@ -139,16 +157,16 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
     if (cartRes.error) console.error("[SessionData] Cart fetch error:", cartRes.error)
 
     const profileData = profileRes.data || null
-    let addressData = addressRes.data || null
+    const addressData = addressRes.data || null
 
-    if (!addressData) {
-        const fallbackAddressRes = await supabase.from("addresses")
-            .select("street, number, zip_code, city, state, latitude, longitude")
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle()
-        addressData = fallbackAddressRes.data || null
+    if (profileData) {
+        if (userFullNameMemCache.size >= USER_FULL_NAME_MEM_MAX) {
+            userFullNameMemCache.clear()
+        }
+        userFullNameMemCache.set(userId, {
+            value: profileData.full_name ?? null,
+            expiresAt: Date.now() + USER_FULL_NAME_MEM_TTL_MS,
+        })
     }
 
     const cartItems = cartRes.data || []
@@ -170,7 +188,7 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
             : null,
         cartCount: cartItems.reduce((acc: number, item: any) => acc + (item.quantity || 1), 0),
     }
-}
+})
 
 /**
  * Only the session data needed to render the public marketplace home.
@@ -178,21 +196,17 @@ async function getMarketplaceSessionCore(userId: string, logLabel: string): Prom
  * rather than making every visit to the home query ERP-related tables.
  */
 export const getMarketplaceHomeSessionData = cache(async (userId: string) => {
-    return getMarketplaceSessionCore(userId, "getMarketplaceHomeSessionData")
+    return getMarketplaceSessionCore(userId)
 })
 
 export const getUserSessionData = cache(async (userId: string) => {
-    console.log(`[SUPABASE CALL] getUserSessionData(${userId})`)
-
     const [core, isPartner] = await Promise.all([
-        getMarketplaceSessionCore(userId, "getUserSessionData/core"),
+        getMarketplaceSessionCore(userId),
         getCachedIsUserPartner(userId),
     ])
 
-    const result = {
+    return {
         ...core,
         isPartner,
     }
-
-    return result
 })

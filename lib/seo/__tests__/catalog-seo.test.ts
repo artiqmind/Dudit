@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { normalizeCatalogSpecs, normalizeCatalogTags, normalizeValidGtin, buildProductSeo, buildServiceSeo } from "../catalog-seo"
+import { extractRelatedSeoIntents, resolveSchemaBusinessType, buildLocalSeoFaq } from "../intent-seo"
 
 describe("catalog-seo", () => {
   it("normalizes array specs", () => {
@@ -280,5 +281,41 @@ describe("catalog-seo", () => {
       productUrl: "https://dudit.com.br/lucelia-sp/bolo/p/mto",
     })
     expect(schemaJsonLd.offers.availability).toBe("https://schema.org/InStock")
+  })
+
+  it("resolves specific Schema.org LocalBusiness types and direct service/product intents", () => {
+    expect(resolveSchemaBusinessType("Eletricista Residencial 24h", "Instalação de chuveiro")).toBe("Electrician")
+    expect(resolveSchemaBusinessType("Troca de Óleo Completa", "Oficina Mecânica")).toBe("AutoRepair")
+    expect(resolveSchemaBusinessType("Corte de Cabelo Masculino", "Barbearia")).toBe("HairSalon")
+    expect(resolveSchemaBusinessType("Camisa Polo Algodão", "Moda")).toBe("ClothingStore")
+    expect(resolveSchemaBusinessType("Item Genérico Sem Match")).toBe("LocalBusiness")
+
+    const intents = extractRelatedSeoIntents("Corte de Cabelo Degradê", "Barbearia").map((i) => i.slug)
+    expect(intents).toContain("corte-de-cabelo")
+    expect(intents).toContain("barbearia")
+
+    const faq = buildLocalSeoFaq({ term: "Eletricista", locationLabel: "Maringá, PR", itemCount: 5 })
+    expect(faq).toHaveLength(3)
+    expect(faq[0].question).toContain("eletricista")
+    expect(faq[0].answer).toContain("5 opções disponíveis")
+  })
+
+  it("enriches Product seller with LocalBusiness address when store has address", () => {
+    const { schemaJsonLd } = buildProductSeo({
+      product: {
+        id: "p-camisa",
+        name: "Camisa Social Slim",
+        price: 129.9,
+        stores: {
+          name: "Moda Lucélia",
+          addresses: [{ city: "Lucélia", state: "SP", street: "Av. Brasil, 100", latitude: -21.72, longitude: -51.01 }],
+        },
+      },
+      city: "Lucélia",
+      productUrl: "https://dudit.com.br/lucelia-sp/camisa-social-slim/p/cam",
+    })
+    expect(schemaJsonLd.offers.seller["@type"]).toBe("ClothingStore")
+    expect(schemaJsonLd.offers.seller.address.addressLocality).toBe("Lucélia")
+    expect(schemaJsonLd.offers.seller.geo.latitude).toBe(-21.72)
   })
 })

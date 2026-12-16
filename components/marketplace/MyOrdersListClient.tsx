@@ -9,8 +9,7 @@ import { ReviewButton } from "@/components/marketplace/review-button";
 import { OrderRetryPayment } from "@/components/order-retry-payment";
 import { BatchOrderStatusSyncOnLoad } from "@/components/order-status-sync-on-load";
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url";
-import { Button, IconPlaceholder, Tooltip, Badge, Tabs, TabsList, TabsTrigger, Input, DefaultModal } from "@/components/reusable";
-import { RadioButton } from "@/components/reusable/RadioButton";
+import { Button, IconPlaceholder, Tooltip, Badge, Tabs, TabsList, TabsTrigger, Input, DefaultModal, OptionButtonList } from "@/components/reusable";
 import Pagination from "@/components/reusable/Pagination";
 import { CheckCircleIcon, AlertCircleIcon, XIcon, ClockIcon, ReturnIcon, TruckIcon, MoneyIcon, SearchIcon, FilterIcon, ChevronDownIcon } from '@/lib/icons';
 import {
@@ -59,6 +58,25 @@ const ORDER_TYPE_OPTIONS: { value: OrderTypeFilter; label: string }[] = [
     { value: "servicos", label: "Serviços" },
     { value: "assinaturas", label: "Assinaturas" },
 ]
+
+// Pedidos com mais itens que isso colapsam o restante em um card com miniaturas
+const COLLAPSED_ITEMS_TRIGGER = 5
+// Quantidade de itens exibidos normalmente antes do card colapsado
+const COLLAPSED_ITEMS_VISIBLE = 4
+// Máximo de miniaturas dentro do card colapsado (quando há excedente, uma célula vira "+N")
+const COLLAPSED_ITEMS_PREVIEW_MAX = 4
+
+function getOrderItemThumbnail(item: any): string {
+    return getPrimaryProductDisplayImage({
+        images: item?.products?.images || item?.services?.images || null,
+        video_thumbnail: item?.products?.video_thumbnail || null,
+        fallback_variant_image: item?.product_variants?.variant_options?.image || null,
+    })
+}
+
+function getOrderItemDisplayName(item: any): string {
+    return item?.products?.name || item?.services?.name || item?.recurring_plans?.name || item?.product_name || "Item"
+}
 
 const matchesOrderType = (order: any, type: OrderTypeFilter) => {
     if (type === "todos") return true
@@ -724,6 +742,20 @@ export function MyOrdersListClient({
                                                 : "/images/Placeholder.png";
 
                                             const orderItems = order.order_items || [];
+                                            const isCollapsedItems = orderItems.length > COLLAPSED_ITEMS_TRIGGER;
+                                            const visibleOrderItems = isCollapsedItems
+                                                ? orderItems.slice(0, COLLAPSED_ITEMS_VISIBLE)
+                                                : orderItems;
+                                            const hiddenOrderItems = isCollapsedItems
+                                                ? orderItems.slice(COLLAPSED_ITEMS_VISIBLE)
+                                                : [];
+                                            // 5 a 8 itens: mostra todas as miniaturas restantes (até 4).
+                                            // 9+ itens: mostra 3 miniaturas + célula "+N" com o restante.
+                                            const hiddenPreviewCount = hiddenOrderItems.length > COLLAPSED_ITEMS_PREVIEW_MAX
+                                                ? COLLAPSED_ITEMS_PREVIEW_MAX - 1
+                                                : hiddenOrderItems.length;
+                                            const hiddenPreviewItems = hiddenOrderItems.slice(0, hiddenPreviewCount);
+                                            const hiddenOverflowCount = hiddenOrderItems.length - hiddenPreviewItems.length;
                                             const reviewableItems = orderItems.filter((item: any) => isOrderItemReviewable(item));
                                             const unreviewedItems = reviewableItems.filter((item: any) => !reviewedItemsSet.has(`${order.id}:${item.product_id || item.service_id}`));
                                             const isOrderFullyReviewed = reviewableItems.length > 0 && unreviewedItems.length === 0;
@@ -793,13 +825,9 @@ export function MyOrdersListClient({
 
                                                         {/* Items List */}
                                                         <div className="space-y-4">
-                                                            {order.order_items?.map((item: any) => {
+                                                            {visibleOrderItems.map((item: any) => {
                                                                 const { discountedPrice, hasItemDiscount, basePrice } = calculateDiscountedPrice(item, order);
-                                                                const itemImage = getPrimaryProductDisplayImage({
-                                                                    images: item.products?.images || item.services?.images || null,
-                                                                    video_thumbnail: item.products?.video_thumbnail || null,
-                                                                    fallback_variant_image: item.product_variants?.variant_options?.image || null,
-                                                                });
+                                                                const itemImage = getOrderItemThumbnail(item);
 
                                                                 const isService = !!item.service_id || item.line_type === "service_booking";
                                                                 const isPlan = !!item.recurring_plan_id || item.line_type === "subscription";
@@ -909,6 +937,44 @@ export function MyOrdersListClient({
                                                                     </Link>
                                                                 );
                                                             })}
+
+                                                            {/* Itens restantes colapsados em um card com miniaturas */}
+                                                            {isCollapsedItems && (
+                                                                <div
+                                                                    className="flex gap-4 p-2 -mx-2 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-zinc-800/50"
+                                                                    aria-label={`Ver todos os ${orderItems.length} itens do pedido`}
+                                                                >
+                                                                    <div className="w-12 h-12 shrink-0 rounded-[8px] border border-brand-border dark:border-dark-border bg-white dark:bg-zinc-800 p-0.5 grid grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden">
+                                                                        {hiddenPreviewItems.map((hiddenItem: any, hiddenIndex: number) => (
+                                                                            <div
+                                                                                key={hiddenItem.id || hiddenIndex}
+                                                                                className="rounded-[3px] overflow-hidden flex items-center justify-center bg-white dark:bg-zinc-900"
+                                                                            >
+                                                                                <img
+                                                                                    src={getOrderItemThumbnail(hiddenItem)}
+                                                                                    alt={getOrderItemDisplayName(hiddenItem)}
+                                                                                    loading="lazy"
+                                                                                    decoding="async"
+                                                                                    className="w-full h-full object-contain mix-blend-multiply dark:mix-blend-normal"
+                                                                                />
+                                                                            </div>
+                                                                        ))}
+                                                                        {hiddenOverflowCount > 0 && (
+                                                                            <div className="rounded-[3px] bg-brand-green/10 dark:bg-brand-green/20 flex items-center justify-center">
+                                                                                <span className="text-[10px] font-bold text-brand-green leading-none">+{hiddenOverflowCount}</span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="flex-1 min-w-0 flex flex-col justify-center">
+                                                                        <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading mb-0.5">
+                                                                            +{hiddenOrderItems.length} {hiddenOrderItems.length === 1 ? "item" : "itens"}
+                                                                        </h4>
+                                                                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                                            Ver todos os {orderItems.length} itens do pedido
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            )}
                                                         </div>
 
                                                         {/* Actions Footer */}
@@ -1027,42 +1093,32 @@ export function MyOrdersListClient({
                 title="Filtros"
                 maxWidth="md"
             >
-                <div className="flex flex-col gap-1 py-2 px-4 max-h-[70vh] overflow-y-auto">
+                <div className="flex flex-col gap-1">
                     <span className="text-xs font-bold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body mt-2">
                         Ordenar por
                     </span>
-                    {ORDER_SORT_OPTIONS.map((opt) => (
-                        <RadioButton
-                            key={opt.value}
-                            name="order_sort_option"
-                            value={opt.value}
-                            checked={sortBy === opt.value}
-                            onChange={() => {
-                                setSortBy(opt.value);
-                                setCurrentPage(1);
-                            }}
-                            label={opt.label}
-                        />
-                    ))}
+                    <OptionButtonList
+                        options={ORDER_SORT_OPTIONS}
+                        value={sortBy}
+                        onChange={(value) => {
+                            setSortBy(value);
+                            setCurrentPage(1);
+                        }}
+                    />
 
                     <div className="h-px bg-brand-border dark:bg-dark-border my-2" />
 
                     <span className="text-xs font-bold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body mt-2">
                         Tipo de item
                     </span>
-                    {ORDER_TYPE_OPTIONS.map((opt) => (
-                        <RadioButton
-                            key={opt.value}
-                            name="order_type_option"
-                            value={opt.value}
-                            checked={typeFilter === opt.value}
-                            onChange={() => {
-                                setTypeFilter(opt.value);
-                                setCurrentPage(1);
-                            }}
-                            label={opt.label}
-                        />
-                    ))}
+                    <OptionButtonList
+                        options={ORDER_TYPE_OPTIONS}
+                        value={typeFilter}
+                        onChange={(value) => {
+                            setTypeFilter(value);
+                            setCurrentPage(1);
+                        }}
+                    />
 
                     {activeFiltersCount > 0 && (
                         <Button

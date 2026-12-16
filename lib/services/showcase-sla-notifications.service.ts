@@ -315,6 +315,45 @@ export interface RestoreResolvedSlaShowcasesResult {
  * once all overdue marketplace return requests (`PENDING_REVIEW`) have been answered.
  * Safe to call immediately on return response or from periodic crons (uses DB row locking).
  */
+/**
+ * Handles notifications and cache/Redis revalidation for the raw JSONB payload
+ * returned by `restore_resolved_sla_showcases` (also reused by the consolidated
+ * `expire_all_enforcements_sweep` RPC).
+ */
+export async function handleRestoredSlaShowcasesRpcResult(
+  rpcResult: any,
+  supabase?: any,
+): Promise<RestoreResolvedSlaShowcasesResult> {
+  const restoredStores: RestoredStoreSlaInfo[] = Array.isArray(rpcResult?.restored_stores)
+    ? rpcResult.restored_stores
+    : []
+
+  if (restoredStores.length === 0) {
+    return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
+  }
+
+  const admin = supabase ?? getAdminClient()
+  const [notifResult] = await Promise.allSettled([
+    notifyShowcaseSlaChanges({
+      restoredStores,
+      processedAt: rpcResult?.processed_at,
+    }),
+    revalidateShowcaseSlaStores(restoredStores, admin),
+  ])
+
+  const stats =
+    notifResult.status === "fulfilled"
+      ? notifResult.value
+      : { notificationsSent: 0, emailsSent: 0 }
+
+  return {
+    restoredCount: restoredStores.length,
+    restoredStores,
+    notificationsSent: stats.notificationsSent,
+    emailsSent: stats.emailsSent,
+  }
+}
+
 export async function tryRestoreResolvedSlaShowcases(options?: {
   storeId?: string | null
   supabase?: any
@@ -330,34 +369,7 @@ export async function tryRestoreResolvedSlaShowcases(options?: {
       return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
     }
 
-    const rpcResult = (data as any) ?? {}
-    const restoredStores: RestoredStoreSlaInfo[] = Array.isArray(rpcResult.restored_stores)
-      ? rpcResult.restored_stores
-      : []
-
-    if (restoredStores.length === 0) {
-      return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }
-    }
-
-    const [notifResult] = await Promise.allSettled([
-      notifyShowcaseSlaChanges({
-        restoredStores,
-        processedAt: rpcResult.processed_at,
-      }),
-      revalidateShowcaseSlaStores(restoredStores, admin),
-    ])
-
-    const stats =
-      notifResult.status === "fulfilled"
-        ? notifResult.value
-        : { notificationsSent: 0, emailsSent: 0 }
-
-    return {
-      restoredCount: restoredStores.length,
-      restoredStores,
-      notificationsSent: stats.notificationsSent,
-      emailsSent: stats.emailsSent,
-    }
+    return handleRestoredSlaShowcasesRpcResult((data as any) ?? {}, admin)
   } catch (err) {
     console.error("[showcase-sla] Unexpected error restoring resolved SLA showcases:", err)
     return { restoredCount: 0, restoredStores: [], notificationsSent: 0, emailsSent: 0 }

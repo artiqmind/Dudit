@@ -3517,7 +3517,13 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
         import("@/lib/services/whatsapp-automation.service")
           .then(({ onDeliveryStatusChanged }) =>
             onDeliveryStatusChanged(
-              { partner_id: params.partnerId, id: params.deliveryId, delivery_id: params.deliveryId },
+              {
+                partner_id: params.partnerId,
+                id: params.deliveryId,
+                delivery_id: params.deliveryId,
+                store_id: deliveryStoreId,
+                order_id: orderIds[0] || null,
+              },
               nextStatus,
             ),
           )

@@ -72,9 +72,38 @@ type ActivePage =
   | "delivery"
   | "resources"
 
+const PAGE_TO_SLUG: Record<string, string> = {
+  "business-data": "dados-do-negocio",
+  "team": "equipe-e-acessos",
+  "subscription": "assinatura",
+  "sales-settings": "vendas-gerais",
+  "receipts": "recibos-impressao",
+  "payment-methods": "formas-de-pagamento",
+  "comissao": "comissao",
+  "trocas": "trocas-devolucoes",
+  "vitrine": "vitrine",
+  "delivery": "entrega",
+  "integrations": "integracoes",
+  "resources": "gerenciar-recursos",
+}
+
+const SLUG_TO_PAGE: Record<string, ActivePage> = {
+  ...Object.entries(PAGE_TO_SLUG).reduce(
+    (acc, [page, slug]) => ({ ...acc, [slug]: page as ActivePage }),
+    {} as Record<string, ActivePage>
+  ),
+  "recibo-devolucao": "trocas", // Legacy fallback compatibility
+  "configuracoes-sistema": "receipts", // Legacy fallback compatibility
+  "entregas": "delivery", // Legacy fallback compatibility
+}
+
 export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProps) {
   const searchParams = useSearchParams()
-  const [activePage, setActivePage] = useState<ActivePage>("home")
+  // Resolve the initial page from the URL on the first render so direct links
+  // (e.g. ?tab=assinatura) don't briefly mount the settings home.
+  const [activePage, setActivePage] = useState<ActivePage>(
+    () => SLUG_TO_PAGE[searchParams.get("tab") ?? ""] ?? "home"
+  )
   const [activeTab, setActiveTab] = useState("empresa")
   const [mpConnected] = useState(!!partner.mp_user_id)
   const [superfreteConnected] = useState(Boolean(partner.superfreteConnected))
@@ -82,31 +111,6 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const { planSlug, canRbac } = usePermissions()
   const { openPlanUpgrade } = usePlanUpgrade()
   const { selectedStore } = useStore()
-
-  const PAGE_TO_SLUG: Record<string, string> = {
-    "business-data": "dados-do-negocio",
-    "team": "equipe-e-acessos",
-    "subscription": "assinatura",
-    "sales-settings": "vendas-gerais",
-    "receipts": "recibos-impressao",
-    "payment-methods": "formas-de-pagamento",
-    "comissao": "comissao",
-    "trocas": "trocas-devolucoes",
-    "vitrine": "vitrine",
-    "delivery": "entrega",
-    "integrations": "integracoes",
-    "resources": "gerenciar-recursos",
-  }
-
-  const SLUG_TO_PAGE: Record<string, ActivePage> = {
-    ...Object.entries(PAGE_TO_SLUG).reduce(
-      (acc, [page, slug]) => ({ ...acc, [slug]: page as ActivePage }),
-      {} as Record<string, ActivePage>
-    ),
-    "recibo-devolucao": "trocas", // Legacy fallback compatibility
-    "configuracoes-sistema": "receipts", // Legacy fallback compatibility
-    "entregas": "delivery", // Legacy fallback compatibility
-  }
 
   const navigateToSubpage = (page: ActivePage, historyMode: "push" | "replace" = "push") => {
     setActivePage(page)
@@ -208,7 +212,9 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
       const res = await getPartnerAddonsAction()
       return res.success && res.data ? res.data : []
     },
-    enabled: Boolean(partner.id && planSlug !== "escalar"),
+    // Addons only drive settings cards/gates; the subscription page doesn't
+    // need them, so skip this server action while it is the active page.
+    enabled: Boolean(partner.id && planSlug !== "escalar" && activePage !== "subscription"),
     staleTime: 2 * 60_000,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: false,

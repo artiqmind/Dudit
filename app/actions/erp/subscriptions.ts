@@ -22,8 +22,97 @@ import {
   ensurePendingInvoiceForCheckout,
 } from "@/lib/services/mercadopago/subscriptions"
 import { computeSubscriptionPeriods } from "@/lib/billing/subscription-period"
+import { loadActiveRefundCandidates, pickActiveRefund } from "@/lib/billing/refund-queries"
+import { runAfterResponse } from "@/lib/utils/after-response"
 import { SUBSCRIPTION_MESSAGES } from "@/lib/constants/messages"
 import { sendPlanChangedEmail } from "@/lib/services/email-templates/internal-notifications.template"
+
+// ============================================================================
+// READ HELPERS
+// ============================================================================
+
+/**
+ * Latest unfinished upgrade/downgrade attempt of the partner.
+ * Runs in parallel with the rest of the page payload.
+ */
+async function loadPendingSubscriptionAttempt(partnerId: string): Promise<any | null> {
+  try {
+    const admin = getAdminClient()
+    const { data } = await admin
+      .from("subscriptions")
+      .select(
+        "id, plan_id, status, created_at, billing_email, mercado_pago_subscription_id, plan:plans!plan_id(id, name, slug, price)",
+      )
+      .eq("partner_id", partnerId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    return data ?? null
+  } catch (err: any) {
+    console.error("[Subscriptions] Error fetching pending plan change:", err?.message)
+    return null
+  }
+}
+
+/**
+ * Pending/failed purchase (with invoice) of a subscription.
+ * Returns null instead of throwing so a read failure never breaks the page.
+ */
+async function loadPurchaseWithInvoice(subscriptionId: string): Promise<any | null> {
+  try {
+    const admin = getAdminClient()
+    const { data, error } = await admin
+      .from("billing_purchases")
+      .select("*, billing_invoices(*)")
+      .eq("subscription_id", subscriptionId)
+      .in("status", ["pending", "failed"])
+      .order("billing_period_start", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (error) throw error
+    return data ?? null
+  } catch (err: any) {
+    console.error("[Subscriptions] Error fetching pending invoice purchase:", err?.message)
+    return null
+  }
+}
+
+/**
+ * Overdue/open invoice of the current cycle, shaped for the subscription UI.
+ */
+async function loadPendingInvoiceForSubscription(subscription: any, plan: any): Promise<any | null> {
+  try {
+    const pendingPurchase = await loadPurchaseWithInvoice(subscription.id)
+    if (!pendingPurchase) return null
+
+    const invoice = (pendingPurchase as any).billing_invoices?.[0] || null
+    const dueDate = pendingPurchase.billing_period_start || null
+
+    return {
+      purchase_id: pendingPurchase.id,
+      invoice_id: invoice?.id || pendingPurchase.invoice_id || null,
+      invoice_number: invoice?.invoice_number || null,
+      // Vencimento = início do ciclo desta fatura.
+      due_date: dueDate,
+      period_start: pendingPurchase.billing_period_start || null,
+      period_end: pendingPurchase.billing_period_end || null,
+      amount: Number(pendingPurchase.total_amount || plan.price),
+      status: pendingPurchase.status,
+      days_overdue: dueDate
+        ? Math.max(
+            0,
+            Math.floor((Date.now() - new Date(dueDate).getTime()) / (24 * 60 * 60 * 1000)),
+          )
+        : null,
+    }
+  } catch (err: any) {
+    console.error("[Subscriptions] Error fetching pending invoice:", err?.message)
+    return null
+  }
+}
 
 // ============================================================================
 // READ ACTIONS
@@ -51,9 +140,13 @@ export async function getSubscriptionStatusAction(): Promise<ActionResponse<any>
 
     // 1. Resolve active plan first (triggers expiration downgrade if past period end)
     const plan = await getPartnerPlan(partner.id)
-    const [subscription, counters] = await Promise.all([
+    // Everything below is independent of the active plan resolution and can run
+    // in parallel with the subscription, counters, pending upgrade and refund.
+    const [subscription, counters, pendingSub, refundCandidates] = await Promise.all([
       getPartnerSubscription(partner.id),
       getUsageCounters(partner.id),
+      loadPendingSubscriptionAttempt(partner.id),
+      loadActiveRefundCandidates(partner.id),
     ])
 
     let subscriptionPayload: any = subscription
@@ -74,25 +167,13 @@ export async function getSubscriptionStatusAction(): Promise<ActionResponse<any>
     // The local status is owned by the billing sync (webhook + reconciliation).
     // A preapproval being "authorized" does NOT mean the current cycle was paid,
     // so we never flip the subscription to active from a page load.
-    if (
-      subscriptionPayload &&
-      subscription?.mercado_pago_subscription_id &&
-      !subscription.cancel_at_period_end
-    ) {
-      try {
-        const mpStatus = await getMpSubscriptionStatus(subscription.mercado_pago_subscription_id)
-        subscriptionPayload.mp_status = mpStatus?.status ?? null
-        // Expose the preapproval checkout link only for an unfinished checkout;
-        // an active contract has nothing left to pay on that link.
-        const initPoint =
-          subscription.status === "pending" && typeof mpStatus?.init_point === "string"
-            ? mpStatus.init_point
-            : null
-        subscriptionPayload.payment_url = initPoint
-      } catch {
-        // Non-critical: fall back to the local state.
-      }
-    }
+    const mainMpSubscriptionId =
+      subscriptionPayload && subscription && !subscription.cancel_at_period_end
+        ? subscription.mercado_pago_subscription_id
+        : null
+    const mainMpStatusPromise: Promise<any> = mainMpSubscriptionId
+      ? getMpSubscriptionStatus(mainMpSubscriptionId).catch(() => null)
+      : Promise.resolve(null)
 
     // Upcoming charge date comes from the calendar anchor, never from MP's
     // next_payment_date (which can drift after retries).
@@ -122,145 +203,111 @@ export async function getSubscriptionStatusAction(): Promise<ActionResponse<any>
     }
 
     // ── Overdue/open invoice of the current cycle ──
-    let nextInvoice: any = null
-    if (
+    const nextInvoicePromise: Promise<any | null> =
       subscriptionPayload &&
       subscription &&
       ["past_due", "pending"].includes(subscription.status)
-    ) {
-      try {
-        const admin = getAdminClient()
-        const { data: pendingPurchase } = await admin
-          .from("billing_purchases")
-          .select("*, billing_invoices(*)")
-          .eq("subscription_id", subscription.id)
-          .in("status", ["pending", "failed"])
-          .order("billing_period_start", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-
-        if (pendingPurchase) {
-          const invoice = (pendingPurchase as any).billing_invoices?.[0] || null
-          const dueDate = pendingPurchase.billing_period_start || null
-          nextInvoice = {
-            purchase_id: pendingPurchase.id,
-            invoice_id: invoice?.id || pendingPurchase.invoice_id || null,
-            invoice_number: invoice?.invoice_number || null,
-            // Vencimento = início do ciclo desta fatura.
-            due_date: dueDate,
-            period_start: pendingPurchase.billing_period_start || null,
-            period_end: pendingPurchase.billing_period_end || null,
-            amount: Number(pendingPurchase.total_amount || plan.price),
-            status: pendingPurchase.status,
-            days_overdue: dueDate
-              ? Math.max(
-                  0,
-                  Math.floor((Date.now() - new Date(dueDate).getTime()) / (24 * 60 * 60 * 1000)),
-                )
-              : null,
-          }
-        }
-      } catch (err: any) {
-        console.error("[Subscriptions] Error fetching pending invoice:", err?.message)
-      }
-    }
+        ? loadPendingInvoiceForSubscription(subscription, plan)
+        : Promise.resolve(null)
 
     // ── Pending plan-change attempt ──
     // An upgrade/downgrade checkout creates a pending subscription while the
     // current paid one stays active. Surface the latest attempt separately so
     // the UI can show "aguardando pagamento" without pretending the current
     // plan (or the free plan) is the one that wasn't paid.
-    let pendingChange: any = null
-    try {
-      const admin = getAdminClient()
-      const { data: pendingSub } = await admin
-        .from("subscriptions")
-        .select(
-          "id, plan_id, status, created_at, billing_email, mercado_pago_subscription_id, plan:plans!plan_id(id, name, slug, price)",
-        )
-        .eq("partner_id", partner.id)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
+    const pendingPlan = (pendingSub as any)?.plan
+    const pendingPrice = Number(pendingPlan?.price || 0)
+    const hasPayablePendingChange = Boolean(
+      pendingSub && pendingPrice > 0 && pendingPlan?.slug !== "free",
+    )
 
-      const pendingPlan = (pendingSub as any)?.plan
-      const pendingPrice = Number(pendingPlan?.price || 0)
+    let pendingPurchasePromise: Promise<any | null> = Promise.resolve(null)
+    let pendingMpStatusPromise: Promise<any> = Promise.resolve(null)
+    let isStalePendingChange = false
 
-      if (pendingSub && pendingPrice > 0 && pendingPlan?.slug !== "free") {
-        const createdAtMs = pendingSub.created_at ? new Date(pendingSub.created_at).getTime() : 0
-        const isStale = createdAtMs > 0 && (Date.now() - createdAtMs) > PAST_DUE_GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000
+    if (hasPayablePendingChange && pendingSub) {
+      const createdAtMs = pendingSub.created_at ? new Date(pendingSub.created_at).getTime() : 0
+      const isStale =
+        createdAtMs > 0 && Date.now() - createdAtMs > PAST_DUE_GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000
 
-        if (isStale) {
-          // Abandoned checkout attempt older than 3 days: auto-cancel lazily so user sees clean state
-          await cancelPendingPlanChangeAttempts(partner.id)
-          pendingChange = null
-        } else {
-          const loadPendingPurchase = () =>
-            admin
-              .from("billing_purchases")
-              .select("*, billing_invoices(*)")
-              .eq("subscription_id", pendingSub.id)
-              .in("status", ["pending", "failed"])
-              .order("billing_period_start", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-
-          let { data: pendingPurchase } = await loadPendingPurchase()
-
-          // Legacy attempts created before the invoice invariant may have no
-          // purchase. Materialize it lazily so the latest unfinished plan change
-          // is always visible and payable in the billing history.
-          if (!pendingPurchase) {
-            await ensurePendingInvoiceForCheckout(pendingSub.id, null)
-            const retry = await loadPendingPurchase()
-            pendingPurchase = retry.data
-          }
-
-          const pendingInvoice = (pendingPurchase as any)?.billing_invoices?.[0] || null
-          const dueDate =
-            pendingPurchase?.billing_period_start || (pendingSub as any).created_at || null
-
-          let pendingPaymentUrl: string | null = null
-          if (pendingSub.mercado_pago_subscription_id) {
-            try {
-              const mpStatus = await getMpSubscriptionStatus(
-                pendingSub.mercado_pago_subscription_id,
-              )
-              if (typeof mpStatus?.init_point === "string") {
-                pendingPaymentUrl = mpStatus.init_point
-              }
-            } catch {
-              // Non-critical: the UI falls back to the manual PIX flow.
-            }
-          }
-
-          pendingChange = {
-            subscription_id: pendingSub.id,
-            plan_id: pendingSub.plan_id,
-            plan_name: pendingPlan.name,
-            plan_slug: pendingPlan.slug,
-            amount: Number(pendingPurchase?.total_amount ?? pendingPrice),
-            status: pendingPurchase?.status ?? "pending",
-            payment_url: pendingPaymentUrl,
-            created_at: (pendingSub as any).created_at ?? null,
-            invoice: pendingPurchase
-              ? {
-                  purchase_id: pendingPurchase.id,
-                  invoice_id: pendingInvoice?.id || pendingPurchase.invoice_id || null,
-                  invoice_number: pendingInvoice?.invoice_number || null,
-                  due_date: dueDate,
-                  period_start: pendingPurchase.billing_period_start || null,
-                  period_end: pendingPurchase.billing_period_end || null,
-                  amount: Number(pendingPurchase.total_amount || pendingPrice),
-                  status: pendingPurchase.status,
-                }
-              : null,
-          }
+      if (isStale) {
+        // Abandoned checkout attempt older than 3 days: cancel lazily in the
+        // background so the page never waits on the cleanup.
+        isStalePendingChange = true
+        runAfterResponse(() => cancelPendingPlanChangeAttempts(partner.id))
+      } else {
+        pendingPurchasePromise = loadPurchaseWithInvoice(pendingSub.id)
+        if (pendingSub.mercado_pago_subscription_id) {
+          pendingMpStatusPromise =
+            subscription?.mercado_pago_subscription_id === pendingSub.mercado_pago_subscription_id
+              ? mainMpStatusPromise
+              : getMpSubscriptionStatus(pendingSub.mercado_pago_subscription_id).catch(() => null)
         }
       }
-    } catch (err: any) {
-      console.error("[Subscriptions] Error fetching pending plan change:", err?.message)
+    }
+
+    const [mainMpStatus, nextInvoice, initialPendingPurchase, pendingMpStatus] = await Promise.all([
+      mainMpStatusPromise,
+      nextInvoicePromise,
+      pendingPurchasePromise,
+      pendingMpStatusPromise,
+    ])
+
+    if (subscriptionPayload && mainMpSubscriptionId) {
+      subscriptionPayload.mp_status = mainMpStatus?.status ?? null
+      // Expose the preapproval checkout link only for an unfinished checkout;
+      // an active contract has nothing left to pay on that link.
+      subscriptionPayload.payment_url =
+        subscription?.status === "pending" && typeof mainMpStatus?.init_point === "string"
+          ? mainMpStatus.init_point
+          : null
+    }
+
+    let pendingChange: any = null
+    if (hasPayablePendingChange && pendingSub && !isStalePendingChange) {
+      try {
+        let pendingPurchase = initialPendingPurchase
+
+        // Legacy attempts created before the invoice invariant may have no
+        // purchase. Materialize it lazily so the latest unfinished plan change
+        // is always visible and payable in the billing history.
+        if (!pendingPurchase) {
+          await ensurePendingInvoiceForCheckout(pendingSub.id, null)
+          pendingPurchase = await loadPurchaseWithInvoice(pendingSub.id)
+        }
+
+        const pendingInvoice = pendingPurchase?.billing_invoices?.[0] || null
+        const dueDate =
+          pendingPurchase?.billing_period_start || pendingSub.created_at || null
+
+        const pendingPaymentUrl =
+          typeof pendingMpStatus?.init_point === "string" ? pendingMpStatus.init_point : null
+
+        pendingChange = {
+          subscription_id: pendingSub.id,
+          plan_id: pendingSub.plan_id,
+          plan_name: pendingPlan.name,
+          plan_slug: pendingPlan.slug,
+          amount: Number(pendingPurchase?.total_amount ?? pendingPrice),
+          status: pendingPurchase?.status ?? "pending",
+          payment_url: pendingPaymentUrl,
+          created_at: pendingSub.created_at ?? null,
+          invoice: pendingPurchase
+            ? {
+                purchase_id: pendingPurchase.id,
+                invoice_id: pendingInvoice?.id || pendingPurchase.invoice_id || null,
+                invoice_number: pendingInvoice?.invoice_number || null,
+                due_date: dueDate,
+                period_start: pendingPurchase.billing_period_start || null,
+                period_end: pendingPurchase.billing_period_end || null,
+                amount: Number(pendingPurchase.total_amount || pendingPrice),
+                status: pendingPurchase.status,
+              }
+            : null,
+        }
+      } catch (err: any) {
+        console.error("[Subscriptions] Error fetching pending plan change:", err?.message)
+      }
     }
 
     return successResponse({
@@ -276,6 +323,7 @@ export async function getSubscriptionStatusAction(): Promise<ActionResponse<any>
       subscription: subscriptionPayload,
       next_invoice: nextInvoice,
       pending_change: pendingChange,
+      active_refund: pickActiveRefund(refundCandidates, subscription?.id),
       usage: counters || {
         products_count: 0,
         users_count: 0,

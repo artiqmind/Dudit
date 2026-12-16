@@ -1,7 +1,7 @@
 "use client"
 
 import DefaultModal from "@/components/reusable/DefaultModal"
-import { Check } from "lucide-react"
+import { OptionButtonList } from "@/components/reusable/OptionButtonList"
 import type { SortOption } from "./explorar-constants"
 
 interface ExplorarSortBottomSheetProps {
@@ -22,24 +22,14 @@ export function ExplorarSortBottomSheet({
     return (
         <DefaultModal isOpen={isOpen} onClose={onClose} title="Ordenar" maxWidth="sm">
             <div className="space-y-2">
-                {sortOptions.map((option) => (
-                    <button
-                        key={option.value}
-                        onClick={() => {
-                            onSortChange(option.value)
-                            onClose()
-                        }}
-                        className={`flex w-full items-center justify-between text-left px-3 py-2 rounded-[8px] text-[15px] transition-colors flex items-center gap-3 ${sortBy === option.value
-                            ? "bg-[#ecfdf5] dark:bg-brand-dark/10 text-brand-green font-semibold"
-                            : "text-brand-inactive-text dark:text-dark-body hover:bg-brand-gray dark:hover:bg-dark-border/50"
-                            }`}
-                    >
-                        <span>{option.label}</span>
-                        {sortBy === option.value && (
-                            <Check className="h-4 w-4" />
-                        )}
-                    </button>
-                ))}
+                <OptionButtonList
+                    options={sortOptions}
+                    value={sortBy}
+                    onChange={(value) => {
+                        onSortChange(value)
+                        onClose()
+                    }}
+                />
             </div>
         </DefaultModal>
     )

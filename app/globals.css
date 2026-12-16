@@ -46,6 +46,11 @@
   display: none;
 }
 
+/* A página "Ops! Essa página não está na vitrine." não exibe o menu inferior do marketplace. */
+body:has([data-not-found-page]) [data-marketplace-bottom-menu] {
+  display: none;
+}
+
 /* Keep list pagination reachable while a selection action bar is visible. */
 @media (min-width: 1024px) {
   body[data-floating-action-bar-active="true"] [data-pagination-fixed="true"] {

@@ -12,6 +12,7 @@ import { notifyPartnerTeam } from "@/lib/billing/notifications"
 import { createRefundPublicToken, hashRefundPublicToken, isRefundPublicTokenFormat } from "@/lib/security/refund-public-token"
 import { decryptCpfIfEncrypted } from "@/lib/crypto"
 import { resolveBillingPartnerScope } from "@/lib/billing/auth-helper"
+import { loadActiveRefundCandidates, pickActiveRefund } from "@/lib/billing/refund-queries"
 import { verifyUserPassword } from "@/lib/auth/verify-password"
 
 // ─── SCHEMAS ─────────────────────────────────────────────────────────────────
@@ -302,54 +303,8 @@ export async function getActiveRefundForPartnerAction(partnerId: string, subscri
             return { success: false, error: "Acesso não autorizado." }
         }
 
-        const supabase = createAdminClient()
-
-        // First try with subscription_id filter if provided
-        if (subscriptionId) {
-            let query = supabase
-                .from("billing_refund_requests")
-                .select(`
-                    id, status, amount, refunded_amount, reason_category,
-                    reason_description, requested_at, created_at, grace_period_ends_at,
-                    is_within_7_days, purchase_id, subscription_id
-                `)
-                .eq("partner_id", partnerId)
-                .eq("subscription_id", subscriptionId)
-                .in("status", ["pending", "under_review", "approved"])
-                .order("created_at", { ascending: false })
-                .limit(1)
-
-            const { data, error } = await query.maybeSingle()
-            if (error) {
-                console.error("[getActiveRefundForPartnerAction] Error (with subscription_id):", error)
-                return { success: false, error: error.message }
-            }
-
-            if (data) {
-                return { success: true, data }
-            }
-        }
-
-        // Fallback: search by partner_id only (covers cases where subscription_id is null or differs)
-        const { data, error } = await supabase
-            .from("billing_refund_requests")
-            .select(`
-                id, status, amount, refunded_amount, reason_category,
-                reason_description, requested_at, created_at, grace_period_ends_at,
-                is_within_7_days, purchase_id, subscription_id
-            `)
-            .eq("partner_id", partnerId)
-            .in("status", ["pending", "under_review", "approved"])
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle()
-
-        if (error) {
-            console.error("[getActiveRefundForPartnerAction] Error (fallback):", error)
-            return { success: false, error: error.message }
-        }
-
-        return { success: true, data: data || null }
+        const candidates = await loadActiveRefundCandidates(partnerId)
+        return { success: true, data: pickActiveRefund(candidates, subscriptionId) }
     } catch (err: any) {
         console.error("[getActiveRefundForPartnerAction] Unexpected error:", err)
         return { success: false, error: err.message }

@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useState, useCallback, useEffect, useMemo } from "react"
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react"
 import dynamic from "next/dynamic"
+import { useSearchParams } from "next/navigation"
 import { HorizontalCarousel } from "./shared-components"
 import { CommunityVideoCard } from "./CommunityVideoCard"
 import {
@@ -11,7 +12,11 @@ import {
   type UserInterestSummary,
 } from "@/lib/marketplace/user-interests"
 import { rerankVideosPreservingGeoTier } from "@/lib/marketplace/video-ranking"
-import { getUserLikedCommunityVideoIds } from "@/app/actions/marketplace/community-videos"
+import {
+  getCommunityVideoById,
+  getUserLikedCommunityVideoIds,
+  recordVideoView,
+} from "@/app/actions/marketplace/community-videos"
 import { useSupabase } from "@/providers/supabase-provider"
 
 const VideoModal = dynamic(
@@ -29,6 +34,9 @@ export function CommunityVideosCarousel({
   title = "Vídeos da comunidade",
 }: CommunityVideosCarouselProps) {
   const { user } = useSupabase()
+  const searchParams = useSearchParams()
+  const videoParam = searchParams?.get("video") || null
+  const deepLinkedRef = useRef<string | null>(null)
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null)
   const [videoDataCache, setVideoDataCache] = useState<Map<string, any>>(new Map())
   const [interestSummary, setInterestSummary] = useState<UserInterestSummary | null>(null)
@@ -86,12 +94,61 @@ export function CommunityVideosCarousel({
         setVideoDataCache((prev) => new Map(prev).set(videoId, video))
       }
       setSelectedVideoId(videoId)
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href)
+        url.searchParams.set("video", videoId)
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+      }
     },
     [orderedVideos],
   )
 
+  // Auto-open video when accessed via shared link (?video=<id>)
+  useEffect(() => {
+    if (!videoParam || deepLinkedRef.current === videoParam) return
+    deepLinkedRef.current = videoParam
+
+    const found = videos.find((v) => v.id === videoParam)
+    if (found) {
+      setVideoDataCache((prev) => new Map(prev).set(found.id, found))
+      setSelectedVideoId(found.id)
+      recordVideoView(found.id).catch(() => {})
+      return
+    }
+
+    let cancelled = false
+    getCommunityVideoById(videoParam)
+      .then((fetched) => {
+        if (cancelled || !fetched) return
+        setVideoDataCache((prev) => new Map(prev).set(fetched.id, fetched))
+        setSelectedVideoId(fetched.id)
+        recordVideoView(fetched.id).catch(() => {})
+        if (user?.id) {
+          getUserLikedCommunityVideoIds([fetched.id])
+            .then((liked) => {
+              if (!cancelled && liked.includes(fetched.id)) {
+                setLikedIds((prev) => new Set(prev).add(fetched.id))
+              }
+            })
+            .catch(() => {})
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [videoParam, videos, user?.id])
+
   const handleClose = useCallback(() => {
     setSelectedVideoId(null)
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has("video")) {
+        url.searchParams.delete("video")
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+      }
+    }
   }, [])
 
   const handleLikeChanged = useCallback((videoId: string, liked: boolean, likesCount: number) => {
@@ -104,22 +161,24 @@ export function CommunityVideosCarousel({
     setLikesCountOverrides((prev) => new Map(prev).set(videoId, likesCount))
   }, [])
 
-  if (!orderedVideos || orderedVideos.length === 0) return null
+  if ((!orderedVideos || orderedVideos.length === 0) && !selectedVideoId) return null
 
   return (
     <>
-      <HorizontalCarousel
-        title={title}
-        items={orderedVideos}
-        itemWidthClass="w-[176px] sm:w-[190px]"
-        renderItem={(video: any, idx?: number) => (
-          <CommunityVideoCard
-            video={video}
-            onOpen={handleOpen}
-            priority={(idx ?? orderedVideos.indexOf(video)) < 4}
-          />
-        )}
-      />
+      {orderedVideos.length > 0 && (
+        <HorizontalCarousel
+          title={title}
+          items={orderedVideos}
+          itemWidthClass="w-[176px] sm:w-[190px]"
+          renderItem={(video: any, idx?: number) => (
+            <CommunityVideoCard
+              video={video}
+              onOpen={handleOpen}
+              priority={(idx ?? orderedVideos.indexOf(video)) < 4}
+            />
+          )}
+        />
+      )}
       <VideoModal
         video={selectedVideo}
         isOpen={!!selectedVideoId}

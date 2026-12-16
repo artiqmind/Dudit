@@ -102,6 +102,9 @@ export default async function ProductDetailsPage({
   }
   // ------------------------------------------
 
+  const pRaw = Array.isArray(product.partners) ? product.partners[0] : product.partners
+  const partnerOwnerUserId: string | undefined = pRaw?.user_id ?? undefined
+
   // 2. Fetch variants + reviews + sold count + capabilities + user session + detail ads + promotions + delivery config + canBuy in parallel
   const [userSession, variants, reviews, soldCount, capabilities, detailAds, initialPromotions, initialDeliveryConfig, initialCanBuy] = await Promise.all([
     userSessionPromise,
@@ -125,7 +128,7 @@ export default async function ProductDetailsPage({
       ? getPartnerDeliveryConfigAction(product.partner_id, storeId).catch(() => null)
       : Promise.resolve(null),
     product.partner_id
-      ? checkCanUserBuyFromStoreAction(product.partner_id, storeId).catch(() => undefined)
+      ? checkCanUserBuyFromStoreAction(product.partner_id, storeId, partnerOwnerUserId).catch(() => undefined)
       : Promise.resolve(undefined),
   ])
 

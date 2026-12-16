@@ -156,71 +156,65 @@ export const CommunityVideoCard = memo(function CommunityVideoCard({
         </div>
       </div>
 
-      {/* Below thumbnail: Linked item (title + square thumb + price) or video title */}
+      {/* Below thumbnail: Linked item (square thumb on left + 1-line title & price on right) or video title */}
       {linked ? (
-        <div className="px-0.5 flex flex-col gap-1.5">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-[13px] font-normal text-brand-dark line-clamp-2 leading-snug flex-1 min-w-0 dark:text-dark-heading">
+        <div className="px-0.5 flex items-center gap-2">
+          {linked.imageUrl && (
+            linked.url ? (
+              <Link
+                href={linked.url}
+                prefetch={false}
+                onClick={handleLinkedItemClick}
+                className="w-10 h-10 rounded-[8px] overflow-hidden bg-brand-gray shrink-0 border border-black/5 dark:bg-dark-border/30 dark:border-white/10"
+                aria-label={`Ver ${linked.name}`}
+              >
+                <img
+                  src={linked.imageUrl}
+                  alt={linked.name}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </Link>
+            ) : (
+              <div className="w-10 h-10 rounded-[8px] overflow-hidden bg-brand-gray shrink-0 border border-black/5 dark:bg-dark-border/30 dark:border-white/10">
+                <img
+                  src={linked.imageUrl}
+                  alt={linked.name}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            )
+          )}
+
+          <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+            <h3 className="text-[13px] font-normal text-brand-dark truncate leading-snug dark:text-dark-heading">
               {linked.name}
             </h3>
-            {linked.imageUrl && (
-              linked.url ? (
-                <Link
-                  href={linked.url}
-                  prefetch={false}
-                  onClick={handleLinkedItemClick}
-                  className="w-10 h-10 rounded-[8px] overflow-hidden bg-brand-gray shrink-0 border border-black/5 dark:bg-dark-border/30 dark:border-white/10"
-                  aria-label={`Ver ${linked.name}`}
-                >
-                  <img
-                    src={linked.imageUrl}
-                    alt={linked.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </Link>
-              ) : (
-                <div className="w-10 h-10 rounded-[8px] overflow-hidden bg-brand-gray shrink-0 border border-black/5 dark:bg-dark-border/30 dark:border-white/10">
-                  <img
-                    src={linked.imageUrl}
-                    alt={linked.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              )
-            )}
-          </div>
 
-          {linked.type === "collection" ? (
-            <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-              {linked.itemsCount || 0} {(linked.itemsCount || 0) === 1 ? "item" : "itens"}
-            </span>
-          ) : linked.showPrice === false ? (
-            <span className="text-xs font-semibold text-brand-dark dark:text-dark-heading">
-              Preço sob consulta
-            </span>
-          ) : displayPrice != null ? (
-            <div className="flex flex-col">
-              {hasDiscount && (
-                <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                  {linked.referencePrice != null && linked.referencePrice > displayPrice && (
-                    <span className="text-[11px] text-brand-inactive-text line-through leading-tight dark:text-dark-body">
-                      {formatCurrency(linked.referencePrice)}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 text-[10px] font-bold leading-tight whitespace-nowrap bg-brand-green-secondary text-brand-green dark:bg-emerald-900/30 dark:text-emerald-400">
+            {linked.type === "collection" ? (
+              <span className="text-xs text-brand-inactive-text truncate dark:text-dark-body">
+                {linked.itemsCount || 0} {(linked.itemsCount || 0) === 1 ? "item" : "itens"}
+              </span>
+            ) : linked.showPrice === false ? (
+              <span className="text-xs font-semibold text-brand-dark truncate dark:text-dark-heading">
+                Preço sob consulta
+              </span>
+            ) : displayPrice != null ? (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-sm font-bold text-brand-dark leading-tight truncate dark:text-dark-heading">
+                  {formatCurrency(displayPrice)}
+                </span>
+                {hasDiscount && (
+                  <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 text-[10px] font-bold leading-tight whitespace-nowrap shrink-0 bg-brand-green-secondary text-brand-green dark:bg-emerald-900/30 dark:text-emerald-400">
                     {linked.discountPercent}% OFF
                   </span>
-                </div>
-              )}
-              <span className="text-sm font-bold text-brand-dark leading-tight dark:text-dark-heading">
-                {formatCurrency(displayPrice)}
-              </span>
-            </div>
-          ) : null}
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="px-0.5">

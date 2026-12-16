@@ -48,28 +48,29 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public, extensions, pg_temp
 AS $$
+#variable_conflict use_column
 DECLARE
   v_deleted INTEGER;
   v_new_count INTEGER;
 BEGIN
   -- Garante que o vídeo existe e está aprovado
   IF NOT EXISTS (
-    SELECT 1 FROM public.community_videos
-    WHERE id = p_video_id AND moderation_status = 'approved'
+    SELECT 1 FROM public.community_videos cv
+    WHERE cv.id = p_video_id AND cv.moderation_status = 'approved'
   ) THEN
     RETURN;
   END IF;
 
-  DELETE FROM public.community_video_likes
-  WHERE video_id = p_video_id AND user_id = p_user_id;
+  DELETE FROM public.community_video_likes cvl
+  WHERE cvl.video_id = p_video_id AND cvl.user_id = p_user_id;
 
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
 
   IF v_deleted > 0 THEN
-    UPDATE public.community_videos
-    SET likes_count = GREATEST(0, likes_count - 1)
-    WHERE id = p_video_id
-    RETURNING community_videos.likes_count INTO v_new_count;
+    UPDATE public.community_videos cv
+    SET likes_count = GREATEST(0, cv.likes_count - 1)
+    WHERE cv.id = p_video_id
+    RETURNING cv.likes_count INTO v_new_count;
 
     RETURN QUERY SELECT false, COALESCE(v_new_count, 0);
   ELSE
@@ -77,10 +78,10 @@ BEGIN
     VALUES (p_video_id, p_user_id)
     ON CONFLICT (video_id, user_id) DO NOTHING;
 
-    UPDATE public.community_videos
-    SET likes_count = likes_count + 1
-    WHERE id = p_video_id
-    RETURNING community_videos.likes_count INTO v_new_count;
+    UPDATE public.community_videos cv
+    SET likes_count = cv.likes_count + 1
+    WHERE cv.id = p_video_id
+    RETURNING cv.likes_count INTO v_new_count;
 
     RETURN QUERY SELECT true, COALESCE(v_new_count, 0);
   END IF;

@@ -18,16 +18,21 @@ export async function assertCanBuyFromStore(
   userId: string,
   partnerId: string,
   storeId?: string | null,
+  knownPartnerOwnerId?: string | null,
 ): Promise<{ success?: boolean; error?: string }> {
   const admin = getAdminClient()
 
-  const { data: partner } = await admin
-    .from("partners")
-    .select("user_id")
-    .eq("id", partnerId)
-    .maybeSingle()
+  let ownerUserId = knownPartnerOwnerId
+  if (ownerUserId === undefined) {
+    const { data: partner } = await admin
+      .from("partners")
+      .select("user_id")
+      .eq("id", partnerId)
+      .maybeSingle()
+    ownerUserId = partner?.user_id ?? null
+  }
 
-  if (partner?.user_id === userId) {
+  if (ownerUserId === userId) {
     return { error: "Você não pode comprar da sua própria loja." }
   }
 
@@ -75,12 +80,16 @@ export async function assertCanBuyFromStore(
   return { error: "Você não pode comprar de uma loja da qual faz parte da equipe." }
 }
 
-export async function checkCanUserBuyFromStoreAction(partnerId: string, storeId?: string | null) {
+export async function checkCanUserBuyFromStoreAction(
+  partnerId: string,
+  storeId?: string | null,
+  knownPartnerOwnerId?: string | null,
+) {
   try {
     const { getCurrentUser } = await import("@/lib/auth/authorization")
     const user = await getCurrentUser()
     if (!user) return { canBuy: true, isOwner: false, isTeamMember: false }
-    const guard = await assertCanBuyFromStore(user.id, partnerId, storeId)
+    const guard = await assertCanBuyFromStore(user.id, partnerId, storeId, knownPartnerOwnerId)
     if (guard.error) {
       const isOwner = guard.error.includes("sua própria loja")
       return { canBuy: false, isOwner, isTeamMember: !isOwner, reason: guard.error }

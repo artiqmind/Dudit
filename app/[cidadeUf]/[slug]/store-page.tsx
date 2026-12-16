@@ -9,7 +9,7 @@ import { getMarketplaceHomeSessionData } from "@/lib/data/user"
 import { getStoreUrl } from "@/lib/utils/url-generator"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
-import { extractRelatedSeoIntents } from "@/lib/seo/intent-seo"
+import { extractRelatedSeoIntents, resolveSchemaBusinessType } from "@/lib/seo/intent-seo"
 import { getAdminClient } from "@/lib/supabase/admin"
 import {
     attachSingleStoreServicesAvailability,
@@ -147,9 +147,24 @@ export async function StorePage({ storeData }: { storeData: any }) {
         ])
     ).filter(Boolean)
 
+    const specificBusinessType = resolveSchemaBusinessType(
+        partnerData.storeName,
+        partnerData.storeDescription,
+        allOfferCategories,
+        filteredServices.slice(0, 10).map((s: any) => s.name),
+    )
+    const storeSchemaTypes = Array.from(
+        new Set([
+            ...(specificBusinessType !== "LocalBusiness" ? [specificBusinessType] : []),
+            "Store",
+            "LocalBusiness",
+            "Organization",
+        ])
+    )
+
     const schemaJsonLd = {
         "@context": "https://schema.org",
-        "@type": ["Store", "LocalBusiness", "Organization"],
+        "@type": storeSchemaTypes,
         name: partnerData.storeName,
         url: canonicalUrl,
         image: partnerData.storeImageUrl || absoluteAsset("/images/Logo.png"),
