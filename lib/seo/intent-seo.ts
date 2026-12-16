@@ -267,7 +267,6 @@ const TOKEN_TO_INTENT_SLUGS: Record<string, string[]> = {
   churrasco: ["acougue", "restaurante", "comida"],
   lavagem: ["lava-rapido", "estetica-automotiva"],
   polimento: ["estetica-automotiva", "lava-rapido"],
-  moveis: ["loja-de-moveis"],
   sofa: ["loja-de-moveis"],
   presente: ["loja-de-presentes"],
   fisioterapia: ["fisioterapia", "clinica"],

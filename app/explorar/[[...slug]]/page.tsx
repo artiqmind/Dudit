@@ -327,6 +327,20 @@ export default async function ExplorarPage({
         return `${normCity}-${state.toLowerCase()}`
     }
 
+    const slugToCityDisplay = (slug: string): string => {
+        if (slug === "brasil") return "Brasil"
+        if (slug.startsWith("estado-")) {
+            const uf = slug.replace("estado-", "").toUpperCase()
+            return ESTADO_MAP[uf as keyof typeof ESTADO_MAP] || uf
+        }
+        // slug format: cidade-estado (e.g., "sao-paulo-sp")
+        const parts = slug.split("-")
+        if (parts.length < 2) return slug
+        const state = parts.pop()?.toUpperCase() || ""
+        const city = parts.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+        return state ? `${city}, ${state}` : city
+    }
+
     // Inicia a sessão do usuário em segundo plano de forma paralela
     const userSessionPromise = getCurrentUser()
         .then(async (user) => {
@@ -372,6 +386,7 @@ export default async function ExplorarPage({
         } else if (userProfile?.city && userProfile?.state) {
             landingCitySlug = normalizeCityToSlug(userProfile.city, userProfile.state)
         }
+        const landingCityDisplay = slugToCityDisplay(landingCitySlug)
 
         await traceRequestPhase("page.explore.data_ready", pageStartedAt, { route: "landing" })
         return (
@@ -506,7 +521,7 @@ export default async function ExplorarPage({
                                 </FormSection>
 
                                 {landingCitySlug !== "brasil" && !landingCitySlug.startsWith("estado-") && (
-                                    <FormSection title={`Buscas populares em ${resolvedCityName || "sua cidade"}`} hasSeparator>
+                                    <FormSection title={`Buscas populares em ${landingCityDisplay}`} hasSeparator>
                                         <div className="flex flex-wrap gap-2">
                                             {LOCAL_EXPLORE_FEATURED_INTENTS.map((intent) => (
                                                 <IntentPrefetchLink
@@ -770,7 +785,7 @@ export default async function ExplorarPage({
     let moreDistantSellers: any[] = fetched.moreDistantSellers
     let moreDistantItems: any[] = fetched.moreDistantItems
 
-    let resolvedCityName: string | null = resolvedCity ? `${resolvedCity.city} - ${resolvedCity.state}` : null
+    const resolvedCityName: string | null = resolvedCity ? `${resolvedCity.city} - ${resolvedCity.state}` : null
 
     const cookieStoreForCoords = await cookies()
     const rawCookieCoords = cookieStoreForCoords.get("dudit_coords")?.value
