@@ -21,6 +21,8 @@ interface AdminReturnDetailClientProps {
      */
     onBack?: () => void
     mode?: "view" | "edit"
+    /** Exibe a opção "Editar" no menu do detalhe (modo leitura). */
+    onEdit?: () => void
 }
 
 type ReturnAdminActionContext = {
@@ -36,7 +38,7 @@ type ReturnAdminActionContext = {
  * "Comprador e Loja" e o AdminActionModal antes de salvar (motivo + risk score
  * + notificação ao vendedor). A edição da Dudit entra na timeline da devolução.
  */
-export default function AdminReturnDetailClient({ detail, onBack, mode = "edit" }: AdminReturnDetailClientProps) {
+export default function AdminReturnDetailClient({ detail, onBack, mode = "edit", onEdit }: AdminReturnDetailClientProps) {
     const router = useRouter()
     const { toast } = useToast()
     const { modal: actionModal, runAction } = useAdminActionModal()
@@ -109,6 +111,13 @@ export default function AdminReturnDetailClient({ detail, onBack, mode = "edit" 
                 notes: data.observations || "",
                 idempotencyKey: `admin-update:${request.id}:${Date.now()}`,
                 accountId: shouldApproveRefund ? (data.accountId || null) : null,
+                reverseLogisticsMethod: data.reverseLogisticsMethod ?? undefined,
+                reverseLogisticsStatus: data.reverseLogisticsStatus ?? undefined,
+                returnFreightPayer: data.returnFreightPayer ?? undefined,
+                reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode ?? undefined,
+                reverseLogisticsNotes: data.reverseLogisticsNotes ?? undefined,
+                exchangeDeliveryType: data.exchangeDeliveryType ?? undefined,
+                exchangeDeliveryStatus: data.exchangeDeliveryStatus ?? undefined,
             }, {
                 adminBypass: true,
                 actionCtx: data.adminActionCtx ?? null,
@@ -175,6 +184,7 @@ export default function AdminReturnDetailClient({ detail, onBack, mode = "edit" 
                         mode={mode}
                         returnRequest={request}
                         onBack={handleBack}
+                        onEdit={onEdit}
                         onSave={handleSave}
                         isSaving={isSaving}
                         adminContext

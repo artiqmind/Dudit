@@ -17,6 +17,10 @@ export function normalizeAdminReturnRow(row: any): ReturnRequest & Record<string
     id: item.id,
     orderItemId: item.order_item_id,
     productId: item.product_id,
+    serviceId: item.order_items?.service_id || null,
+    lineType: (item.order_items?.service_id || item.order_items?.line_type === "service_booking")
+      ? "service_booking"
+      : (item.order_items?.line_type || "product"),
     variantId: item.variant_id,
     productName: item.product_name_snapshot,
     sku: item.sku_snapshot || item.order_items?.services?.sku || null,
@@ -47,9 +51,25 @@ export function normalizeAdminReturnRow(row: any): ReturnRequest & Record<string
 
   const storeName = row.stores?.name || row.stores?.trade_name || null
 
+  const returnEvents = (row.auditLogs || row.returnEvents || []).map((e: any) => ({
+    id: e.id,
+    return_request_id: e.return_request_id || row.id,
+    previous_status: e.previous_status ?? e.from_status ?? null,
+    new_status: e.new_status ?? e.to_status ?? null,
+    changed_by: e.changed_by ?? e.actor_user_id ?? null,
+    actor_name: e.actor_name || undefined,
+    notes: e.notes ?? e.message ?? null,
+    change_lines: Array.isArray(e.change_lines) ? e.change_lines : [],
+    metadata: e.metadata || {},
+    event_type: e.event_type,
+    source: e.source ?? null,
+    created_at: e.created_at,
+  }))
+
   return {
     id: row.id,
     partnerId: row.partner_id,
+    storeId: row.store_id || row.orders?.store_id || null,
     orderId: row.order_id,
     orderNumber: row.order_number_snapshot || row.orders?.order_number || String(row.order_id || "").slice(0, 8),
     customerId: row.customer_id || row.customer_user_id || "",
@@ -59,6 +79,7 @@ export function normalizeAdminReturnRow(row: any): ReturnRequest & Record<string
     customerAddress: row.orders?.delivery_address || undefined,
     orderStatus: row.orders?.situation || undefined,
     deliveryStatus: row.orders?.delivery_status || undefined,
+    deliveryType: row.orders?.delivery_type || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at || row.created_at,
     source: row.source || "marketplace",
@@ -70,7 +91,8 @@ export function normalizeAdminReturnRow(row: any): ReturnRequest & Record<string
     refundValue,
     refundType,
     storeCreditValue,
-    evidenceImages: (row.return_evidence || []).map((e: any) => e.file_url).filter(Boolean),    observations: row.customer_details || row.customer_message || row.seller_notes || row.internal_notes || "",
+    evidenceImages: (row.return_evidence || []).map((e: any) => e.file_url).filter(Boolean),
+    observations: row.customer_details || row.customer_message || row.seller_notes || row.internal_notes || "",
     customerMessage: row.customer_message || row.customer_details || "",
     sellerNotes: row.seller_notes || "",
     expiresAt: row.expires_at || null,
@@ -88,12 +110,21 @@ export function normalizeAdminReturnRow(row: any): ReturnRequest & Record<string
     orderPaidAmount: orderPaid,
     refundPaymentMethod: row.refund_payment_method || undefined,
     exchangeOrderId: row.exchange_order_id || null,
+    exchangeOrderNumber: row.exchangeOrderNumber || undefined,
+    exchangeOrderDeliveryStatus: row.exchangeOrderDeliveryStatus || null,
+    exchangeOrderDeliveryType: row.exchangeOrderDeliveryType || null,
     exchangeSubstatus: row.exchange_substatus || null,
     exchangeShortfallAmount: toNumber(row.exchange_shortfall_amount),
     exchangeSurplusAmount: toNumber(row.exchange_surplus_amount),
     exchangeItemsSnapshot: Array.isArray(row.exchange_items_snapshot) ? row.exchange_items_snapshot : null,
     exchangeBalanceResolution: row.exchange_balance_resolution || null,
+    reverseLogisticsMethod: row.reverse_logistics_method || null,
+    reverseLogisticsStatus: row.reverse_logistics_status || null,
+    returnFreightPayer: row.return_freight_payer || null,
+    reverseLogisticsTrackingCode: row.reverse_logistics_tracking_code || null,
+    reverseLogisticsNotes: row.reverse_logistics_notes || null,
     items,
+    returnEvents,
     storeName,
   }
 }

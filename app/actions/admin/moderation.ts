@@ -1616,7 +1616,7 @@ export async function getModerationItemDetail(
     const { data: product } = await supabase
         .from("products")
         .select(`
-            id, name, description, price, images, moderation_status, created_at, store_id,
+            id, name, description, price, images, moderation_status, moderation_reason, created_at, store_id,
             category_id, category:product_categories!category_id(name),
             brand, brand_id, brand_rel:brands!brand_id(name),
             video_url, video_type, video_thumbnail,
@@ -1660,6 +1660,7 @@ export async function getModerationItemDetail(
                 store_logo_url: st?.logo_url || undefined,
                 owner_user_id: product.partner?.user_id || undefined,
                 moderation_status: product.moderation_status,
+                moderation_reason: product.moderation_reason || null,
                 risk_score: st?.risk_score ?? 0,
                 created_at: product.created_at,
                 category_name: product.category?.name || null,
@@ -1675,7 +1676,7 @@ export async function getModerationItemDetail(
     const { data: service } = await supabase
         .from("services")
         .select(`
-            id, name, description, price, images, moderation_status, created_at, store_id,
+            id, name, description, price, images, moderation_status, moderation_reason, created_at, store_id,
             video_url, video_type, video_thumbnail,
             partner:partners!inner(id, user_id),
             store:stores!store_id!left(id, name, phone, description, banner_url, gallery, logo_url, risk_score)
@@ -1717,6 +1718,7 @@ export async function getModerationItemDetail(
                 store_logo_url: st?.logo_url || undefined,
                 owner_user_id: service.partner?.user_id || undefined,
                 moderation_status: service.moderation_status,
+                moderation_reason: service.moderation_reason || null,
                 risk_score: st?.risk_score ?? 0,
                 created_at: service.created_at,
                 category_name: null,
@@ -1724,6 +1726,196 @@ export async function getModerationItemDetail(
                 video_url: service.video_url || null,
                 video_type: service.video_type || null,
                 video_thumbnail: service.video_thumbnail || null,
+            },
+        }
+    }
+
+    // Try recurring plan
+    const { data: plan } = await supabase
+        .from("recurring_plans")
+        .select(`
+            id, name, description, images, moderation_status, moderation_reason, created_at, store_id,
+            partner:partners!inner(id, user_id),
+            store:stores!store_id!left(id, name, phone, description, banner_url, gallery, logo_url, risk_score)
+        `)
+        .eq("id", id)
+        .maybeSingle()
+
+    if (plan) {
+        const st = plan.store
+        let ownerName = ""
+        if (plan.partner?.user_id) {
+            const { data: owner } = await supabase
+                .from("user_profiles")
+                .select("full_name")
+                .eq("user_id", plan.partner.user_id)
+                .single()
+            ownerName = owner?.full_name || ""
+        }
+        return {
+            success: true,
+            data: {
+                id: plan.id,
+                type: "recurring_plan",
+                title: plan.name,
+                description: plan.description,
+                price: 0,
+                images: plan.images || [],
+                owner_store_name: st?.name || "Desconhecido",
+                owner_user_name: ownerName,
+                partner_id: plan.partner?.id || "",
+                store_id: plan.store_id || undefined,
+                store_name: st?.name || undefined,
+                store_phone: st?.phone || undefined,
+                store_description: st?.description || undefined,
+                store_banner_url: st?.banner_url || undefined,
+                store_gallery: st?.gallery || undefined,
+                store_logo_url: st?.logo_url || undefined,
+                owner_user_id: plan.partner?.user_id || undefined,
+                moderation_status: plan.moderation_status,
+                moderation_reason: plan.moderation_reason || null,
+                risk_score: st?.risk_score ?? 0,
+                created_at: plan.created_at,
+                category_name: null,
+                brand_name: null,
+                video_url: null,
+                video_type: null,
+                video_thumbnail: null,
+            },
+        }
+    }
+
+    // Try community video
+    const { data: video } = await supabase
+        .from("community_videos")
+        .select("id, partner_id, store_id, title, description, video_url, video_thumbnail, moderation_status, created_at")
+        .eq("id", id)
+        .maybeSingle()
+
+    if (video) {
+        let partner: any = null
+        let store: any = null
+        let ownerName = ""
+        if (video.partner_id) {
+            const { data: partnerData } = await supabase
+                .from("partners")
+                .select("id, user_id")
+                .eq("id", video.partner_id)
+                .maybeSingle()
+            partner = partnerData
+        }
+        if (video.store_id) {
+            const { data: storeData } = await supabase
+                .from("stores")
+                .select("id, name, phone, description, banner_url, gallery, logo_url, risk_score")
+                .eq("id", video.store_id)
+                .maybeSingle()
+            store = storeData
+        } else if (partner?.id) {
+            const { data: hqStore } = await supabase
+                .from("stores")
+                .select("id, name, phone, description, banner_url, gallery, logo_url, risk_score")
+                .eq("partner_id", partner.id)
+                .order("is_headquarters", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            store = hqStore
+        }
+        if (partner?.user_id) {
+            const { data: owner } = await supabase
+                .from("user_profiles")
+                .select("full_name")
+                .eq("user_id", partner.user_id)
+                .maybeSingle()
+            ownerName = owner?.full_name || ""
+        }
+        return {
+            success: true,
+            data: {
+                id: video.id,
+                type: "community_video",
+                title: video.title || "Vídeo da comunidade",
+                description: video.description,
+                price: 0,
+                images: [video.video_thumbnail].filter(Boolean),
+                owner_store_name: store?.name || "Desconhecido",
+                owner_user_name: ownerName,
+                partner_id: video.partner_id || "",
+                store_id: store?.id || undefined,
+                store_name: store?.name || undefined,
+                store_phone: store?.phone || undefined,
+                store_description: store?.description || undefined,
+                store_banner_url: store?.banner_url || undefined,
+                store_gallery: store?.gallery || undefined,
+                store_logo_url: store?.logo_url || undefined,
+                owner_user_id: partner?.user_id || undefined,
+                moderation_status: video.moderation_status,
+                moderation_reason: null,
+                risk_score: store?.risk_score ?? 0,
+                created_at: video.created_at,
+                category_name: null,
+                brand_name: null,
+                video_url: video.video_url || null,
+                video_type: video.video_url
+                    ? video.video_url.includes("youtube")
+                        ? "youtube"
+                        : video.video_url.includes("vimeo")
+                            ? "vimeo"
+                            : "upload"
+                    : null,
+                video_thumbnail: video.video_thumbnail || null,
+            },
+        }
+    }
+
+    // Try return dispute
+    const { data: dispute } = await supabase
+        .from("return_requests")
+        .select(`
+            id, order_id, partner_id, customer_message, reason, created_at, order_number_snapshot,
+            partners(id, user_id),
+            stores(id, name, risk_score),
+            return_evidence(file_url)
+        `)
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle()
+
+    if (dispute) {
+        const store = (dispute as any).stores?.[0]
+        let ownerName = ""
+        if ((dispute.partners as any)?.user_id) {
+            const { data: owner } = await supabase
+                .from("user_profiles")
+                .select("full_name")
+                .eq("user_id", (dispute.partners as any).user_id)
+                .single()
+            ownerName = owner?.full_name || ""
+        }
+        return {
+            success: true,
+            data: {
+                id: dispute.id,
+                type: "return_dispute",
+                title: `Disputa de devolução ${dispute.order_number_snapshot || String(dispute.order_id).slice(0, 8)}`,
+                description: [dispute.reason, dispute.customer_message].filter(Boolean).join(" - ") || null,
+                price: 0,
+                images: (dispute.return_evidence || []).map((e: any) => e.file_url).filter(Boolean),
+                owner_store_name: store?.name || "Desconhecido",
+                owner_user_name: ownerName,
+                partner_id: dispute.partner_id || "",
+                store_id: store?.id || undefined,
+                store_name: store?.name || undefined,
+                owner_user_id: (dispute.partners as any)?.user_id || undefined,
+                moderation_status: "pending_moderation",
+                moderation_reason: null,
+                risk_score: store?.risk_score ?? 0,
+                created_at: dispute.created_at,
+                category_name: null,
+                brand_name: null,
+                video_url: null,
+                video_type: null,
+                video_thumbnail: null,
             },
         }
     }

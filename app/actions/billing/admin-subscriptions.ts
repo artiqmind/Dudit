@@ -145,6 +145,99 @@ export async function adminListBillingSubscriptionsAction(params?: {
     }
 }
 
+export async function adminGetBillingSubscriptionDetailAction(subscriptionId: string): Promise<{
+    success: boolean
+    data?: any | null
+    error?: string
+}> {
+    try {
+        await requireAdminScope("billing_control", "admin")
+        if (!subscriptionId) {
+            return { success: false, error: "ID da assinatura é obrigatório." }
+        }
+
+        const supabase = getAdminClient()
+        const selectQuery = `
+            id, partner_id, user_id, purchase_type, purchaseable_type, purchaseable_id,
+            amount, total_amount, discount_amount, currency, status, gateway, gateway_payment_id,
+            description, metadata, subscription_id, order_id, created_at, updated_at,
+            partner:partner_id (
+                id,
+                stores (id, name, logo_url, is_headquarters)
+            ),
+            billing_payments (
+                id, payment_method_type, status, paid_at, amount, gateway_payment_id
+            ),
+            billing_invoices (
+                id, invoice_number, status, invoice_data
+            )
+        `
+
+        let { data, error } = await supabase
+            .from("billing_purchases")
+            .select(selectQuery)
+            .eq("id", subscriptionId)
+            .maybeSingle()
+
+        if (error) {
+            console.error("[adminGetBillingSubscriptionDetailAction] Error:", error)
+            return { success: false, error: error.message }
+        }
+
+        if (!data) {
+            const fallback = await supabase
+                .from("billing_purchases")
+                .select(selectQuery)
+                .eq("subscription_id", subscriptionId)
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            if (fallback.error) {
+                console.error("[adminGetBillingSubscriptionDetailAction] Fallback error:", fallback.error)
+                return { success: false, error: fallback.error.message }
+            }
+            data = fallback.data
+        }
+
+        if (!data) return { success: true, data: null }
+
+        let plan = null
+        if (data.purchaseable_id) {
+            const { data: planData } = await supabase
+                .from("billing_plans")
+                .select("id, name, slug, price, interval")
+                .eq("id", data.purchaseable_id)
+                .maybeSingle()
+            plan = planData || null
+        }
+
+        let subscription = null
+        if (data.subscription_id) {
+            const { data: subData } = await supabase
+                .from("subscriptions")
+                .select("id, status, current_period_start, current_period_end, trial_end, cancel_at_period_end, mercado_pago_subscription_id, cancelled_at, ended_at")
+                .eq("id", data.subscription_id)
+                .maybeSingle()
+            subscription = subData || null
+        }
+
+        return {
+            success: true,
+            data: {
+                ...data,
+                partner_name: data.partner?.stores?.[0]?.name || null,
+                plan,
+                subscription,
+                payments: data.billing_payments || [],
+                invoice: data.billing_invoices?.[0] || null,
+            },
+        }
+    } catch (error: any) {
+        console.error("[adminGetBillingSubscriptionDetailAction] Error:", error)
+        return { success: false, error: error?.message || "Erro ao buscar assinatura." }
+    }
+}
+
 export interface AdminGrantPartnerPlanInput {
     partnerId: string
     planSlug: "free" | "crescer" | "escalar" | string

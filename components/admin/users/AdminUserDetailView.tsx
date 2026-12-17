@@ -36,7 +36,7 @@ import {
     InfoCard,
 } from "@/components/reusable"
 import { AdminEnforcementModal } from "../AdminEnforcementModal"
-import { HistoryTimeline } from "@/components/erp/shared/HistoryTimeline"
+import { HistoryTimeline, type HistoryEntry } from "@/components/erp/shared/HistoryTimeline"
 import { formatAdminAuditLogsToHistoryEntries } from "@/lib/admin/audit-timeline"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils"
@@ -94,6 +94,115 @@ const formatRequestTypeLabel = (raw?: string | null): string => {
     return r ? r.charAt(0).toUpperCase() + r.slice(1) : "Devolução"
 }
 
+const formatMemberRoleLabel = (raw?: string | null) => {
+    const r = String(raw || "").trim().toLowerCase()
+    const labels: Record<string, string> = {
+        owner: "Proprietário",
+        admin: "Administrador",
+        manager: "Gerente",
+        editor: "Editor",
+        delivery: "Entregador",
+        viewer: "Visualizador",
+        member: "Membro",
+    }
+    return labels[r] || (r ? r.charAt(0).toUpperCase() + r.slice(1) : "Membro")
+}
+
+const buildUserHistoryEntries = ({
+    userName,
+    profile,
+    orders,
+    returns,
+    auditEvents,
+    auditLogs,
+}: {
+    userName: string
+    profile: any
+    orders: any[]
+    returns: any[]
+    auditEvents: any[]
+    auditLogs: any[]
+}): HistoryEntry[] => {
+    const entries: HistoryEntry[] = []
+
+    // Admin audit events (bans, risk score, enforcements, etc.)
+    entries.push(...formatAdminAuditLogsToHistoryEntries(auditEvents || []))
+
+    // ERP / platform audit logs (orders, returns, store events, etc.)
+    for (const log of auditLogs || []) {
+        const rawLines = Array.isArray(log.change_lines)
+            ? log.change_lines
+            : typeof log.change_lines === "string"
+                ? [log.change_lines]
+                : ["Evento registrado."]
+        entries.push({
+            id: `audit-${log.id}`,
+            actor_name: log.actor_name || "Sistema",
+            change_lines: rawLines,
+            created_at: log.created_at,
+            metadata: { ...(log.metadata || {}), source: log.source || "erp" },
+            entry_type: log.action_type || "event",
+            highlight: false,
+        })
+    }
+
+    // Orders placed by this user
+    for (const o of orders || []) {
+        const statusLabel =
+            o.situation === "paid" ? "Pago" : o.situation === "cancelled" ? "Cancelado" : "Pendente"
+        entries.push({
+            id: `order-${o.id}`,
+            actor_name: userName,
+            change_lines: [
+                `Realizou o pedido #${o.order_number || String(o.id).slice(0, 8)}${o.stores?.name ? ` na loja ${o.stores.name}` : ""}.`,
+                `Valor: ${formatCurrency(Number(o.total_amount || 0))}`,
+                `Status: ${statusLabel}`,
+            ],
+            created_at: o.created_at,
+            entry_type:
+                o.situation === "cancelled" ? "cancelled" : o.situation === "paid" ? "paid" : "order_created",
+            highlight: false,
+        })
+    }
+
+    // Return / exchange requests opened by this user
+    for (const r of returns || []) {
+        const statusKey = String(r.status || "").toLowerCase()
+        entries.push({
+            id: `return-${r.id}`,
+            actor_name: userName,
+            change_lines: [
+                `Abriu uma solicitação de ${formatRequestTypeLabel(r.request_type).toLowerCase()} #${String(r.id).slice(0, 8)}.`,
+                `Status: ${formatReturnStatusLabel(r.status)}`,
+                `Valor: ${formatCurrency(Number(r.refund_amount || 0))}`,
+            ],
+            created_at: r.created_at,
+            entry_type:
+                statusKey === "rejected"
+                    ? "rejected"
+                    : ["approved", "completed", "resolved"].includes(statusKey)
+                        ? "approved"
+                        : "pending",
+            highlight: false,
+        })
+    }
+
+    // Account creation
+    if (profile?.created_at) {
+        entries.push({
+            id: `user-created-${profile.user_id}`,
+            actor_name: "Sistema",
+            change_lines: ["Conta criada na plataforma."],
+            created_at: profile.created_at,
+            entry_type: "created",
+            highlight: false,
+        })
+    }
+
+    entries.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    return entries
+}
+
 interface AdminUserDetailViewProps {
     userId: string
     initialData?: any
@@ -108,10 +217,12 @@ export function AdminUserDetailView({
     onUserUpdated,
 }: AdminUserDetailViewProps) {
     const [detail, setDetail] = useState<any>(initialData || null)
-    const [isLoading, setIsLoading] = useState(!initialData)
+    const [isLoading, setIsLoading] = useState(true)
+    const [loadError, setLoadError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState("profile")
     const [isScrolled, setIsScrolled] = useState(false)
     const scrollRef = useRef<HTMLDivElement>(null)
+    const requestIdRef = useRef(0)
     const [isPending, startTransition] = useTransition()
 
     // Modals
@@ -135,17 +246,28 @@ export function AdminUserDetailView({
     }, [])
 
     const loadDetail = useCallback(async () => {
+        const requestId = ++requestIdRef.current
+        setIsLoading(true)
+        setLoadError(null)
         try {
             const data = await getAdminUserDetail(userId)
-            if (data) {
+            if (requestId !== requestIdRef.current) return
+            if (data && data.profile) {
                 setDetail(data)
                 setNewRiskScore(String(data.profile?.risk_score || 0))
+            } else {
+                setDetail(null)
+                setLoadError("Usuário não encontrado ou dados indisponíveis.")
             }
-        } catch (err) {
+        } catch (err: any) {
+            if (requestId !== requestIdRef.current) return
             console.error("Error fetching user detail:", err)
+            setLoadError(err?.message || "Erro ao carregar dados do usuário")
             toast.error("Erro ao carregar dados do usuário")
         } finally {
-            setIsLoading(false)
+            if (requestId === requestIdRef.current) {
+                setIsLoading(false)
+            }
         }
     }, [userId])
 
@@ -178,23 +300,56 @@ export function AdminUserDetailView({
         return (
             <div className="flex flex-col items-center justify-center min-h-[400px] p-6 text-center">
                 <IconPlaceholder
-                    icon={UserIcon}
+                    icon={loadError ? AlertTriangleIcon : UserIcon}
                     containerSize="w-16 h-16 mb-2"
                     iconSize="w-6 h-6"
-                    title="Usuário não encontrado"
-                    subtitle="A conta pode ter sido removida ou o identificador é inválido."
+                    title={loadError ? "Não foi possível carregar o usuário" : "Usuário não encontrado"}
+                    subtitle={
+                        loadError
+                            ? "Ocorreu uma falha ao buscar os dados. Tente novamente."
+                            : "A conta pode ter sido removida ou o identificador é inválido."
+                    }
                     itemButton={{
                         text: "Voltar para lista",
                         action: onBack,
                         variant: "outline",
                     }}
                 />
+                <div className="mt-4 flex gap-2">
+                    <Button variant="filled" size="sm" onClick={loadDetail} disabled={isLoading}>
+                        Tentar Novamente
+                    </Button>
+                </div>
             </div>
         )
     }
 
-    const { authUser, partner, orders, returns, auditEvents } = detail
+    if (!detail || !detail.profile) return null
+
+    const {
+        authUser,
+        partner,
+        orders = [],
+        returns = [],
+        auditEvents = [],
+        auditLogs = [],
+        partners = [],
+        linkedStores = [],
+    } = detail
     const isBanned = !!profile.banned_at
+    const storesList = linkedStores.length > 0
+        ? linkedStores
+        : (partner?.stores?.length
+            ? partner.stores
+            : partners.flatMap((p: any) => (p.stores || []).map((s: any) => ({ ...s, is_owner: p.user_id === profile.user_id, relationship: p.user_id === profile.user_id ? "owner" : "member" }))))
+    const historyEntries = buildUserHistoryEntries({
+        userName,
+        profile,
+        orders,
+        returns,
+        auditEvents,
+        auditLogs,
+    })
 
     const handleConfirmBan = async ({ reason, durationDays, stepUpToken, riskScore, notifyOwner }: { reason: string; durationDays: number | null; stepUpToken: string; riskScore?: number | null; notifyOwner: boolean }) => {
         try {
@@ -324,11 +479,12 @@ export function AdminUserDetailView({
 
                                     {/* Tabs */}
                                     <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
-                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
+                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0 overflow-x-auto">
                                             <TabsTrigger value="profile">Perfil & Cadastro</TabsTrigger>
+                                            <TabsTrigger value="stores">Lojas Vinculadas ({storesList.length})</TabsTrigger>
                                             <TabsTrigger value="orders">Compras ({orders.length})</TabsTrigger>
                                             <TabsTrigger value="returns">Devoluções ({returns.length})</TabsTrigger>
-                                            <TabsTrigger value="audit">Auditoria ({auditEvents.length})</TabsTrigger>
+                                            <TabsTrigger value="history">Histórico ({historyEntries.length})</TabsTrigger>
                                         </TabsList>
                                     </div>
                                 </div>
@@ -341,7 +497,7 @@ export function AdminUserDetailView({
                                     <TabsContent value="profile" className="mt-0">
                                         <FadeIn key="profile">
                                             {isBanned && (
-                                                <>
+                                                <div className="mb-6">
                                                     <InfoCard
                                                         title="Usuário Bloqueado / Banido"
                                                         message={`Motivo: ${profile.banned_reason || "Sem motivo informado."} • Banido em: ${formatDate(profile.banned_at)}${profile.banned_until ? ` • Vigência até: ${formatDate(profile.banned_until)}` : " • Permanente"}`}
@@ -349,112 +505,155 @@ export function AdminUserDetailView({
                                                         bottomElement={<Button
                                                             variant="link"
                                                             onClick={() => {
-                                                                navigator.clipboard.writeText(profile.banned_case_id)
-                                                                toast.success("Protocolo do caso copiado!")
+                                                                if (profile.banned_case_id) {
+                                                                    navigator.clipboard.writeText(profile.banned_case_id)
+                                                                    toast.success("Protocolo do caso copiado!")
+                                                                }
                                                             }}
                                                         >
-                                                            <span>Caso: {profile.banned_case_id}</span>
+                                                            <span>Caso: {profile.banned_case_id || "—"}</span>
                                                             <span className="text-sm font-semibold">
                                                                 Copiar
                                                             </span>
                                                         </Button>} />
-
-                                                    <div className="grid grid-cols-12 gap-y-8 md:gap-y-0">
-                                                        {/* Coluna principal */}
-                                                        <div className="col-span-12 xl:col-span-8 pr-0 xl:pr-12 space-y-6">
-                                                            <FormSection title="Dados Pessoais & Conta">
-                                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">Nome Completo</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {profile.full_name || "Não informado"}
-                                                                        </span>
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">E-mail de Login</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {authUser?.email || "Sem e-mail"}
-                                                                        </span>
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">Telefone</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {profile.phone || "Não informado"}
-                                                                        </span>
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">CPF</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {profile.cpf || "Não informado"}
-                                                                        </span>
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">Provedor de Login</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {formatProviderLabel(authUser?.app_metadata?.provider)}
-                                                                        </span>
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="text-xs font-semibold text-brand-inactive-text block">Data de Cadastro</span>
-                                                                        <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
-                                                                            {formatDate(profile.created_at)}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </FormSection>
-
-                                                            {/* Lojas vinculadas */}
-                                                            {partner && partner.stores && partner.stores.length > 0 && (
-                                                                <FormSection title="Lojas Vinculadas como Parceiro" hasSeparator>
-                                                                    <div className="space-y-3">
-                                                                        {partner.stores.map((s: any) => (
-                                                                            <ListItem
-                                                                                key={s.id}
-                                                                                icon={StoreIcon}
-                                                                                title={s.name}
-                                                                                description={`Score de Risco: ${s.risk_score || 0} pts • ${s.is_active ? "Ativa" : "Suspensa"}`}
-                                                                                right={<Link
-                                                                                    href={`/ddt-admin/partners?view=${s.id}`}
-                                                                                    className="text-xs font-bold text-brand-green hover:underline"
-                                                                                >
-                                                                                    Ver Loja
-                                                                                </Link>}
-                                                                                className="px-4 py-3" />
-                                                                        ))}
-                                                                    </div>
-                                                                </FormSection>
-                                                            )}
-                                                        </div>
-
-                                                        {/* Sidebar */}
-                                                        <div className="col-span-12 xl:col-span-4 pl-0 xl:pl-12 border-0 xl:border-l border-brand-border dark:border-dark-border space-y-6">
-                                                            <SidebarCard hasSeparator hasTopStrip title=" Score de Risco do Usuário">
-                                                                <div className="flex justify-between items-center text-sm">
-                                                                    <span className="text-brand-inactive-text">Pontuação Atual</span>
-                                                                    <Badge variant={(profile.risk_score || 0) >= 50 ? "red" : (profile.risk_score || 0) >= 25 ? "orange" : "gray"}>
-                                                                        {profile.risk_score || 0} pts
-                                                                    </Badge>
-                                                                </div>
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => {
-                                                                        setNewRiskScore(String(profile.risk_score || 0))
-                                                                        setRiskModalOpen(true)
-                                                                    }}
-                                                                    className="w-full mt-4"
-                                                                >
-                                                                    Ajustar Score
-                                                                </Button>
-                                                            </SidebarCard>
-                                                        </div>
-                                                    </div>
-                                                </>
+                                                </div>
                                             )}
+
+                                            <div className="grid grid-cols-12 gap-y-8 md:gap-y-0">
+                                                {/* Coluna principal */}
+                                                <div className="col-span-12 xl:col-span-8 pr-0 xl:pr-12 space-y-6">
+                                                    <FormSection title="Dados Pessoais & Conta">
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">Nome Completo</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {profile.full_name || "Não informado"}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">E-mail de Login</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {authUser?.email || profile.email || "Sem e-mail"}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">Telefone</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {profile.phone || "Não informado"}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">CPF</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {profile.cpf || "Não informado"}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">Provedor de Login</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {formatProviderLabel(authUser?.app_metadata?.provider)}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">Data de Cadastro</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading mt-0.5 block">
+                                                                    {formatDate(profile.created_at)}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-xs font-semibold text-brand-inactive-text block">ID do Usuário</span>
+                                                                <span className="font-mono text-xs font-semibold text-brand-dark dark:text-dark-heading mt-1 block break-all">
+                                                                    {profile.user_id}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </FormSection>
+                                                </div>
+
+                                                {/* Sidebar */}
+                                                <div className="col-span-12 xl:col-span-4 pl-0 xl:pl-12 border-0 xl:border-l border-brand-border dark:border-dark-border space-y-6">
+                                                    <SidebarCard hasSeparator hasTopStrip title=" Score de Risco do Usuário">
+                                                        <div className="flex justify-between items-center text-sm">
+                                                            <span className="text-brand-inactive-text">Pontuação Atual</span>
+                                                            <Badge variant={(profile.risk_score || 0) >= 50 ? "red" : (profile.risk_score || 0) >= 25 ? "orange" : "gray"}>
+                                                                {profile.risk_score || 0} pts
+                                                            </Badge>
+                                                        </div>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => {
+                                                                setNewRiskScore(String(profile.risk_score || 0))
+                                                                setRiskModalOpen(true)
+                                                            }}
+                                                            className="w-full mt-4"
+                                                        >
+                                                            Ajustar Score
+                                                        </Button>
+                                                    </SidebarCard>
+
+                                                    <SidebarCard hasSeparator hasTopStrip title="Resumo">
+                                                        <div className="space-y-2 text-sm">
+                                                            <div className="flex justify-between text-brand-inactive-text">
+                                                                <span>Lojas vinculadas</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{storesList.length}</span>
+                                                            </div>
+                                                            <div className="flex justify-between text-brand-inactive-text">
+                                                                <span>Compras</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{orders.length}</span>
+                                                            </div>
+                                                            <div className="flex justify-between text-brand-inactive-text">
+                                                                <span>Devoluções</span>
+                                                                <span className="font-bold text-brand-dark dark:text-dark-heading">{returns.length}</span>
+                                                            </div>
+                                                        </div>
+                                                    </SidebarCard>
+                                                </div>
+                                            </div>
                                         </FadeIn>
                                     </TabsContent>
 
-                                    {/* Aba 2: Compras */}
+                                    {/* Aba 2: Lojas Vinculadas */}
+                                    <TabsContent value="stores" className="mt-0">
+                                        <FadeIn key="stores">
+                                            <FormSection title={`Lojas Vinculadas (${storesList.length})`}>
+                                                {storesList.length === 0 ? (
+                                                    <IconPlaceholder
+                                                        icon={StoreIcon}
+                                                        containerSize="w-14 h-14 mb-2"
+                                                        iconSize="w-6 h-6"
+                                                        title="Nenhuma loja vinculada"
+                                                        subtitle="Este usuário não é proprietário nem membro de nenhuma loja."
+                                                    />
+                                                ) : (
+                                                    <div className="space-y-3">
+                                                        {storesList.map((s: any) => {
+                                                            const isOwner = s.is_owner === true || s.relationship === "owner"
+                                                            const roleLabel = isOwner ? "Proprietário" : formatMemberRoleLabel(s.member_role)
+                                                            const isStoreActive = s.is_active !== false && !s.suspended_at
+                                                            return (
+                                                                <ListItem
+                                                                    key={s.id}
+                                                                    icon={StoreIcon}
+                                                                    title={s.name || "Loja"}
+                                                                    description={`${roleLabel} • ${isStoreActive ? "Ativa" : "Suspensa"} • Score de Risco: ${s.risk_score || 0} pts`}
+                                                                    right={<Link
+                                                                        href={`/ddt-admin/partners?view=${s.id}`}
+                                                                        className="text-xs font-bold text-brand-green hover:underline"
+                                                                    >
+                                                                        Ver Loja
+                                                                    </Link>}
+                                                                    className="px-4 py-3"
+                                                                />
+                                                            )
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </FormSection>
+                                        </FadeIn>
+                                    </TabsContent>
+
+                                    {/* Aba 3: Compras */}
                                     <TabsContent value="orders" className="mt-0">
                                         <FadeIn key="orders">
                                             <FormSection title="Histórico de Compras">
@@ -538,13 +737,13 @@ export function AdminUserDetailView({
                                         </FadeIn>
                                     </TabsContent>
 
-                                    {/* Aba 4: Auditoria */}
-                                    <TabsContent value="audit" className="mt-0">
-                                        <FadeIn key="audit">
-                                            <FormSection title={`Logs de Auditoria (${auditEvents.length})`}>
+                                    {/* Aba 5: Histórico */}
+                                    <TabsContent value="history" className="mt-0">
+                                        <FadeIn key="history">
+                                            <FormSection title={`Histórico do Cliente (${historyEntries.length})`}>
                                                 <HistoryTimeline
-                                                    entries={formatAdminAuditLogsToHistoryEntries(auditEvents)}
-                                                    emptyMessage="Não há ações administrativas registradas para este usuário."
+                                                    entries={historyEntries}
+                                                    emptyMessage="Não há eventos registrados para este usuário."
                                                 />
                                             </FormSection>
                                         </FadeIn>

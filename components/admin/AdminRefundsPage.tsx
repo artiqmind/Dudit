@@ -14,6 +14,7 @@ import {
 import { TabCountBadge } from "@/components/reusable/TabCountBadge"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { adminListRefundRequestsAction } from "@/app/actions/billing/refunds"
+import { getAdminRefundRequestDetail } from "@/app/actions/admin/refund-detail"
 import { AdminRefundReviewModal } from "@/components/admin/AdminRefundReviewModal"
 import {
     SearchIcon,
@@ -123,7 +124,21 @@ export function AdminRefundsPage() {
     useEffect(() => {
         if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
             const found = data.find((r) => r.id === entityState.entityId)
-            if (found) setSelectedRefund(found)
+            if (found) {
+                setSelectedRefund(found)
+                return
+            }
+            let cancelled = false
+            getAdminRefundRequestDetail(entityState.entityId)
+                .then((detail) => {
+                    if (!cancelled && detail?.refund) setSelectedRefund(detail.refund)
+                })
+                .catch((err) => {
+                    console.error("[AdminRefundsPage] Error loading deep-linked refund:", err)
+                })
+            return () => {
+                cancelled = true
+            }
         } else if (!entityState.isOpen) {
             setSelectedRefund(null)
         }

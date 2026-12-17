@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import {
     ChevronLeftIcon,
@@ -17,11 +17,13 @@ import {
     IconPlaceholder,
     FormSection,
     SidebarCard,
+    ThreeDotsLoader,
 } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import type { PlanChangeEvent } from "@/app/actions/admin/analytics"
+import { getAdminPlanChangeDetailAction } from "@/app/actions/admin/analytics"
 import { getPlanChangeMeta, getPlanChangeRawLabel } from "./PartnerPlanChangeListRow"
 
 interface PartnerPlanChangeDetailViewProps {
@@ -312,6 +314,62 @@ export function PartnerPlanChangeDetailView({
                 </div>
             </div>
         </FadeIn>
+    )
+}
+
+interface PartnerPlanChangeDetailLoaderProps {
+    eventId: string
+    initialEvent?: PlanChangeEvent | null
+    periodRange?: { label: string; start: string; end: string }
+    onBack: () => void
+}
+
+export function PartnerPlanChangeDetailLoader({
+    eventId,
+    initialEvent,
+    periodRange,
+    onBack,
+}: PartnerPlanChangeDetailLoaderProps) {
+    const [event, setEvent] = useState<PlanChangeEvent | null>(initialEvent || null)
+    const [isLoading, setIsLoading] = useState(!initialEvent)
+
+    useEffect(() => {
+        if (initialEvent) {
+            setEvent(initialEvent)
+            setIsLoading(false)
+            return
+        }
+        let cancelled = false
+        setIsLoading(true)
+        getAdminPlanChangeDetailAction(eventId)
+            .then((data) => {
+                if (!cancelled) setEvent(data)
+            })
+            .catch((err) => {
+                console.error("[ADMIN_PLAN_CHANGE_DETAIL] Failed to fetch detail:", err)
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [eventId, initialEvent])
+
+    if (isLoading && !event) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <ThreeDotsLoader />
+            </div>
+        )
+    }
+
+    return (
+        <PartnerPlanChangeDetailView
+            event={event || undefined}
+            periodRange={periodRange}
+            onBack={onBack}
+        />
     )
 }
 

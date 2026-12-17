@@ -25,6 +25,8 @@ import {
     ActionsDropdown,
     DropdownItem,
     SidebarCard,
+    ThreeDotsLoader,
+    IconPlaceholder,
 } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate } from "@/lib/utils"
@@ -37,7 +39,9 @@ import {
     removeModerationImage,
     removeModerationImagesBatch,
     getAdminEntityTimeline,
+    getModerationItemDetail,
 } from "@/app/actions/admin/moderation"
+import { PackageIcon } from "@/lib/icons"
 import { extractFlaggedImages, isImageFlagged } from "@/lib/utils/product-display-images"
 import { useAdminActionModal } from "../AdminActionModal"
 import { HistoryTimeline, type HistoryEntry } from "@/components/erp/shared/HistoryTimeline"
@@ -970,4 +974,73 @@ function ImageLightbox({
             </div>
         </div>
     )
+}
+
+interface AdminModerationDetailLoaderProps {
+    itemId: string
+    initialItem?: ModerationItem | null
+    onBack: () => void
+}
+
+export function AdminModerationDetailLoader({
+    itemId,
+    initialItem,
+    onBack,
+}: AdminModerationDetailLoaderProps) {
+    const [item, setItem] = useState<ModerationItem | null>(initialItem || null)
+    const [isLoading, setIsLoading] = useState(!initialItem)
+
+    useEffect(() => {
+        if (initialItem) {
+            setItem(initialItem)
+            setIsLoading(false)
+            return
+        }
+        let cancelled = false
+        setIsLoading(true)
+        getModerationItemDetail(itemId)
+            .then((res) => {
+                if (!cancelled && res.success && res.data) {
+                    setItem(res.data)
+                }
+            })
+            .catch((err) => {
+                console.error("[ADMIN_MODERATION_DETAIL] Failed to fetch detail:", err)
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [itemId, initialItem])
+
+    if (isLoading && !item) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <ThreeDotsLoader />
+            </div>
+        )
+    }
+
+    if (!item) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[400px] p-6 text-center">
+                <IconPlaceholder
+                    icon={PackageIcon}
+                    containerSize="w-16 h-16 mb-2"
+                    iconSize="w-6 h-6"
+                    title="Item não encontrado"
+                    subtitle="O item pode ter sido removido ou o link está incorreto."
+                    itemButton={{
+                        text: "Voltar para moderação",
+                        action: onBack,
+                        variant: "outline",
+                    }}
+                />
+            </div>
+        )
+    }
+
+    return <AdminModerationDetailView item={item} onBack={onBack} />
 }

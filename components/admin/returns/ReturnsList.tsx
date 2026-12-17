@@ -19,9 +19,6 @@ import ReturnPageControls from "@/components/erp/returns/ReturnPageControls";
 import type { ReturnRequest } from "@/components/erp/returns/types";
 import { getReturnResolutionLabel } from "@/lib/returns/types";
 import AdminReturnDetailView from "./AdminReturnDetailView";
-import { PermissionProvider } from "@/lib/permission-context";
-import { ROUTE_PERMISSION_PRESETS } from "@/lib/permissions/route-permissions";
-import { StoreProvider } from "@/lib/store-context";
 import { TabCountBadge } from "@/components/reusable/TabCountBadge";
 import { cn } from "@/lib/utils";
 import {
@@ -367,48 +364,25 @@ export default function ReturnsList({ initialData, initialStats }: ReturnsListPr
 
     // If viewing detail
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentReq = requests.find(r => r.id === entityState.entityId);
-        const partnerId = currentReq?.partnerId || "";
-
+        const returnId = entityState.entityId;
         return (
-            <PermissionProvider
-                role="OWNER"
-                routePermissions={ROUTE_PERMISSION_PRESETS.OWNER}
-                partnerId={partnerId}
-                businessInfo={{}}
-                planSlug="escalar"
-            >
-                <StoreProvider partnerId={partnerId}>
-                    <AdminReturnDetailView
-                        detail={{ request: currentReq }}
-                        onBack={closeEntity}
-                    />
-                </StoreProvider>
-            </PermissionProvider>
+            <AdminReturnDetailView
+                returnId={returnId}
+                mode="view"
+                onBack={closeEntity}
+                onEdit={() => openEntity("edit", returnId)}
+            />
         );
     }
 
     // If editing
     if (entityState.isOpen && entityState.action === "edit" && entityState.entityId) {
-        const currentReq = requests.find(r => r.id === entityState.entityId);
-        const partnerId = currentReq?.partnerId || "";
-
         return (
-            <PermissionProvider
-                role="OWNER"
-                routePermissions={ROUTE_PERMISSION_PRESETS.OWNER}
-                partnerId={partnerId}
-                businessInfo={{}}
-                planSlug="escalar"
-            >
-                <StoreProvider partnerId={partnerId}>
-                    <AdminReturnDetailView
-                        detail={{ request: currentReq }}
-                        onBack={closeEntity}
-                        initialMode="edit"
-                    />
-                </StoreProvider>
-            </PermissionProvider>
+            <AdminReturnDetailView
+                returnId={entityState.entityId}
+                mode="edit"
+                onBack={closeEntity}
+            />
         );
     }
 

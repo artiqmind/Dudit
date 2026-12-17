@@ -108,8 +108,9 @@ export function formatAdminAuditLogToHistoryEntry(
     const title = resolveActionTitle(actionType, meta)
     const changeLines: string[] = [`Ação: ${title}`]
 
-    if (meta.storeName) {
-        changeLines.push(`Loja: ${meta.storeName}`)
+    const storeName = meta.storeName || meta.store_name
+    if (storeName) {
+        changeLines.push(`Loja: ${storeName}`)
     }
 
     if (meta.reason && typeof meta.reason === "string" && meta.reason.trim()) {
@@ -132,8 +133,10 @@ export function formatAdminAuditLogToHistoryEntry(
         changeLines.push(`Vigência até: ${formatExpirationPtBr(untilIso)}`)
     }
 
-    if (meta.oldScore !== undefined && meta.newScore !== undefined) {
-        changeLines.push(`Score de risco: ${meta.oldScore} → ${meta.newScore}`)
+    const oldScore = meta.oldScore ?? meta.old_score
+    const newScore = meta.newScore ?? meta.new_score
+    if (oldScore !== undefined && newScore !== undefined) {
+        changeLines.push(`Score de risco: ${oldScore} → ${newScore}`)
     } else if (meta.riskScore !== undefined && meta.riskScore !== null) {
         changeLines.push(`Score de risco definido para: ${meta.riskScore}`)
     }

@@ -133,13 +133,14 @@ export async function adminListPurchasesAction(params?: {
             new Set((data || []).map((r: any) => r.purchaseable_id).filter(Boolean))
         )
         const { data: plansData } = planIds.length
-            ? await supabase.from("billing_plans").select("id, name, slug, price").in("id", planIds)
+            ? await supabase.from("billing_plans").select("id, name, slug, price, interval").in("id", planIds)
             : { data: [] }
         const planMap = new Map((plansData || []).map((p: any) => [p.id, p]))
 
         const enrichedData = (data || []).map((r: any) => ({
             ...r,
             partner_name: r.partner?.stores?.[0]?.name || null,
+            plan: r.purchaseable_id ? planMap.get(r.purchaseable_id) || null : null,
             purchase: r.purchaseable_id ? { plan: planMap.get(r.purchaseable_id) || null } : null,
             payments: r.billing_payments || [],
             invoice: r.billing_invoices?.[0] || null,
@@ -170,5 +171,83 @@ export async function adminListPurchasesAction(params?: {
     } catch (error: any) {
         console.error("[adminListPurchasesAction] Error:", error)
         return { success: false, error: error?.message || "Erro ao listar compras." }
+    }
+}
+
+interface AdminPurchaseDetailResult {
+    success: boolean
+    data?: any | null
+    error?: string
+}
+
+export async function adminGetPurchaseDetailAction(purchaseId: string): Promise<AdminPurchaseDetailResult> {
+    try {
+        await requireAdminScope("billing_control", "admin")
+        if (!purchaseId) {
+            return { success: false, error: "ID da compra é obrigatório." }
+        }
+
+        const supabase = getAdminClient()
+        const { data, error } = await supabase
+            .from("billing_purchases")
+            .select(`
+                id, partner_id, user_id, purchase_type, purchaseable_type, purchaseable_id,
+                amount, total_amount, discount_amount, currency, status, gateway, gateway_payment_id,
+                description, metadata, subscription_id, order_id, created_at, updated_at,
+                partner:partner_id (
+                    id,
+                    stores (id, name, logo_url, is_headquarters)
+                ),
+                billing_payments (
+                    id, payment_method_type, status, paid_at, amount, gateway_payment_id
+                ),
+                billing_invoices (
+                    id, invoice_number, status, invoice_data
+                )
+            `)
+            .eq("id", purchaseId)
+            .maybeSingle()
+
+        if (error) {
+            console.error("[adminGetPurchaseDetailAction] Error:", error)
+            return { success: false, error: error.message }
+        }
+        if (!data) return { success: true, data: null }
+
+        let plan = null
+        if (data.purchaseable_id) {
+            const { data: planData } = await supabase
+                .from("billing_plans")
+                .select("id, name, slug, price, interval")
+                .eq("id", data.purchaseable_id)
+                .maybeSingle()
+            plan = planData || null
+        }
+
+        let subscription = null
+        if (data.subscription_id) {
+            const { data: subData } = await supabase
+                .from("subscriptions")
+                .select("id, status, current_period_start, current_period_end, trial_end, cancel_at_period_end, mercado_pago_subscription_id")
+                .eq("id", data.subscription_id)
+                .maybeSingle()
+            subscription = subData || null
+        }
+
+        return {
+            success: true,
+            data: {
+                ...data,
+                partner_name: data.partner?.stores?.[0]?.name || null,
+                plan,
+                subscription,
+                purchase: plan ? { plan } : null,
+                payments: data.billing_payments || [],
+                invoice: data.billing_invoices?.[0] || null,
+            },
+        }
+    } catch (error: any) {
+        console.error("[adminGetPurchaseDetailAction] Error:", error)
+        return { success: false, error: error?.message || "Erro ao buscar compra." }
     }
 }

@@ -8,7 +8,7 @@ import DropdownItem from "@/components/reusable/DropdownItem"
 import ModerationListRow from "./ModerationListRow"
 import ModerationGridCard from "./ModerationGridCard"
 import ModerationPageControls from "./ModerationPageControls"
-import AdminModerationDetailView from "./AdminModerationDetailView"
+import AdminModerationDetailView, { AdminModerationDetailLoader } from "./AdminModerationDetailView"
 import { AdminQuickModerationModal } from "./AdminQuickModerationModal"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
@@ -204,15 +204,13 @@ const ModerationList = ({
 
     // ─── If viewing detail (inline) ──────────────────────────────────────────────────────────
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentItem = items.find((i) => i.id === entityState.entityId)
-        if (currentItem) {
-            return (
-                <AdminModerationDetailView
-                    item={currentItem}
-                    onBack={closeEntity}
-                />
-            )
-        }
+        return (
+            <AdminModerationDetailLoader
+                itemId={entityState.entityId}
+                initialItem={items.find((i) => i.id === entityState.entityId) || null}
+                onBack={closeEntity}
+            />
+        )
     }
 
     return (

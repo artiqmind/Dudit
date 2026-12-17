@@ -27,6 +27,7 @@ import {
     DropdownItem,
     ListItem,
     SidebarCard,
+    ThreeDotsLoader,
 } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils"
@@ -35,6 +36,7 @@ import { toast } from "@/hooks/use-notification"
 import { useSidebar } from "@/lib/sidebar-context"
 import { AdminStoreCard } from "@/components/admin/AdminStoreCard"
 import { resolvePaymentMethodDetails } from "@/lib/billing/payment-method-helper"
+import { adminGetBillingSubscriptionDetailAction } from "@/app/actions/billing/admin-subscriptions"
 
 const getStatusMeta = (status?: string | null) => {
     const s = String(status || "").toLowerCase()
@@ -621,6 +623,52 @@ export function AdminSubscriptionDetailView({ detail, onBack }: AdminSubscriptio
             </div>
         </>
     )
+}
+
+interface AdminSubscriptionDetailLoaderProps {
+    subscriptionId: string
+    initialSubscription?: any | null
+    onBack: () => void
+}
+
+export function AdminSubscriptionDetailLoader({
+    subscriptionId,
+    initialSubscription,
+    onBack,
+}: AdminSubscriptionDetailLoaderProps) {
+    const [subscription, setSubscription] = useState<any>(initialSubscription || null)
+    const [isLoading, setIsLoading] = useState(!initialSubscription)
+
+    useEffect(() => {
+        let cancelled = false
+        setIsLoading(true)
+        adminGetBillingSubscriptionDetailAction(subscriptionId)
+            .then((res) => {
+                if (cancelled) return
+                if (res.success && res.data) {
+                    setSubscription((prev: any) => ({ ...(prev || {}), ...res.data }))
+                }
+            })
+            .catch((err) => {
+                console.error("[ADMIN_SUBSCRIPTION_DETAIL] Failed to fetch detail:", err)
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [subscriptionId])
+
+    if (isLoading && !subscription) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <ThreeDotsLoader />
+            </div>
+        )
+    }
+
+    return <AdminSubscriptionDetailView detail={subscription} onBack={onBack} />
 }
 
 export default AdminSubscriptionDetailView

@@ -14,7 +14,7 @@ import { getAuditLogs, getAuditLogStats, type AuditLogStats } from "@/app/action
 import type { AuditLogRow, CursorPaginatedResult } from "@/lib/admin/types"
 import AuditLogListRow, { ACTION_TYPE_LABELS, TARGET_TYPE_LABELS, getActionBadge } from "./AuditLogListRow"
 import AuditLogPageControls, { type AuditFilterState, INITIAL_AUDIT_FILTERS } from "./AuditLogPageControls"
-import { AdminAuditDetailView } from "./AdminAuditDetailView"
+import { AdminAuditDetailLoader } from "./AdminAuditDetailView"
 import { useEntityState } from "@/hooks/use-entity-state"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useDebouncedSearch } from "@/hooks/use-debounced-search"
@@ -208,15 +208,13 @@ export default function AuditLogList({ initialData, initialStats }: AuditLogList
     // NOTE: must stay after every hook call, otherwise opening the detail
     // unmounts hooks on the same component and triggers React error #300.
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentLog = logs.find((l: any) => l.id === entityState.entityId)
-        if (currentLog) {
-            return (
-                <AdminAuditDetailView
-                    log={currentLog}
-                    onBack={closeEntity}
-                />
-            )
-        }
+        return (
+            <AdminAuditDetailLoader
+                logId={entityState.entityId}
+                initialLog={logs.find((l: any) => l.id === entityState.entityId) || null}
+                onBack={closeEntity}
+            />
+        )
     }
 
     return (

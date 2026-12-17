@@ -5,7 +5,7 @@ import { Button, Badge, IconPlaceholder, Pagination } from "@/components/reusabl
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import PurchasesListRow from "./PurchasesListRow"
 import PurchasesPageControls, { type PurchaseFilterState } from "./PurchasesPageControls"
-import AdminPurchaseDetailView from "./AdminPurchaseDetailView"
+import { AdminPurchaseDetailLoader } from "./AdminPurchaseDetailView"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
 import { ExportFileIcon } from "@/lib/icons"
@@ -250,15 +250,13 @@ export default function PurchasesList({ initialData, initialStats, initialTotalC
 
     // If viewing detail of a specific purchase via URL (?view=id)
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentPurchase = purchases.find(p => p.id === entityState.entityId)
-        if (currentPurchase) {
-            return (
-                <AdminPurchaseDetailView
-                    detail={currentPurchase}
-                    onBack={closeEntity}
-                />
-            )
-        }
+        return (
+            <AdminPurchaseDetailLoader
+                purchaseId={entityState.entityId}
+                initialPurchase={purchases.find(p => p.id === entityState.entityId) || null}
+                onBack={closeEntity}
+            />
+        )
     }
 
     const getTabLabel = (tab: string) => {

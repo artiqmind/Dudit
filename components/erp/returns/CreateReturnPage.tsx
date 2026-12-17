@@ -284,14 +284,14 @@ export default function CreateReturnPage({
     const [isRetryingRefund, setIsRetryingRefund] = useState(false)
 
     const isViewOnly = useMemo(() => {
-        if (adminContext) return false
+        if (adminContext) return mode === "view"
         return mode === "view" || !!(returnRequest && ["APPROVED", "REJECTED", "RESOLVED", "EXPIRED"].includes(returnRequest.status))
     }, [mode, returnRequest, adminContext])
 
     // Even after APPROVED (or while PROCESSING), reverse logistics (physical return tracking/receipt)
     // and internal seller notes can still be updated so the return doesn't get stuck in "Aguardando devolução".
     const canEditReverseLogistics = useMemo(() => {
-        if (adminContext) return true
+        if (adminContext) return mode !== "view"
         if (mode === "create") return true
         if (!returnRequest) return false
         if (["REJECTED", "EXPIRED"].includes(returnRequest.status)) return false

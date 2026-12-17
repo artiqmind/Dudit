@@ -260,6 +260,29 @@ export async function getAuditLogs(
 
 // ─── Get Target Audit History ───────────────────────────────────────────────
 
+export async function getAuditLogById(id: string): Promise<AuditLogRow | null> {
+    if (!id) return null
+    await requireAdminScope("audit_access")
+    await requireRateLimit(RateLimitCategory.ADMIN_READ)
+
+    const admin = getAdminClient()
+    const { data, error } = await admin
+        .from("admin_audit_logs")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle()
+
+    if (error) {
+        console.error("[ADMIN_AUDIT] Failed to fetch log by id:", error.message)
+        return null
+    }
+    if (!data) return null
+
+    const items = [data as AuditLogRow]
+    await enrichAuditLogs(admin, items)
+    return items[0]
+}
+
 export async function getTargetAuditHistory(targetId: string): Promise<AuditLogRow[]> {
     await requireAdminScope("audit_access")
     await requireRateLimit(RateLimitCategory.ADMIN_READ)

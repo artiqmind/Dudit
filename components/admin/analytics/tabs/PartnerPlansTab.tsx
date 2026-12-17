@@ -25,7 +25,7 @@ import PartnerPlansPageControls, {
 import PartnerPlanChangeListRow, {
     PartnerPlanChangeMobileCard,
 } from "../PartnerPlanChangeListRow"
-import { PartnerPlanChangeDetailView } from "../PartnerPlanChangeDetailView"
+import { PartnerPlanChangeDetailLoader } from "../PartnerPlanChangeDetailView"
 
 interface PartnerPlansTabProps {
     data: PartnerAnalyticsData
@@ -197,10 +197,11 @@ export function PartnerPlansTab({ data }: PartnerPlansTabProps) {
 
     // Detail view via URL (?view=id)
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const selected = recentPlanChanges.find((event) => event.id === entityState.entityId)
+        const selected = recentPlanChanges.find((event) => event.id === entityState.entityId) || null
         return (
-            <PartnerPlanChangeDetailView
-                event={selected}
+            <PartnerPlanChangeDetailLoader
+                eventId={entityState.entityId}
+                initialEvent={selected}
                 periodRange={periodRange}
                 onBack={closeEntity}
             />

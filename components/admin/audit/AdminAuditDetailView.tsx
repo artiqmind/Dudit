@@ -31,6 +31,8 @@ import { ACTION_TYPE_LABELS, TARGET_TYPE_LABELS, getActionBadge } from "./AuditL
 import Link from "next/link"
 import { toast } from "@/hooks/use-notification"
 import { SidebarContext } from "@/lib/sidebar-context"
+import { ThreeDotsLoader } from "@/components/reusable"
+import { getAuditLogById } from "@/app/actions/admin/audit-logs"
 
 interface AdminAuditDetailViewProps {
     log: AuditLogRow
@@ -345,6 +347,73 @@ export function AdminAuditDetailView({
             </div>
         </>
     )
+}
+
+interface AdminAuditDetailLoaderProps {
+    logId: string
+    initialLog?: AuditLogRow | null
+    onBack: () => void
+}
+
+export function AdminAuditDetailLoader({
+    logId,
+    initialLog,
+    onBack,
+}: AdminAuditDetailLoaderProps) {
+    const [log, setLog] = useState<AuditLogRow | null>(initialLog || null)
+    const [isLoading, setIsLoading] = useState(!initialLog)
+
+    useEffect(() => {
+        if (initialLog) {
+            setLog(initialLog)
+            setIsLoading(false)
+            return
+        }
+        let cancelled = false
+        setIsLoading(true)
+        getAuditLogById(logId)
+            .then((data) => {
+                if (!cancelled) setLog(data)
+            })
+            .catch((err) => {
+                console.error("[ADMIN_AUDIT] Failed to fetch detail:", err)
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [logId, initialLog])
+
+    if (isLoading && !log) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <ThreeDotsLoader />
+            </div>
+        )
+    }
+
+    if (!log) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[400px] p-6 text-center">
+                <IconPlaceholder
+                    icon={DatabaseIcon}
+                    containerSize="w-16 h-16 mb-2"
+                    iconSize="w-6 h-6"
+                    title="Registro não encontrado"
+                    subtitle="O log pode ter sido removido ou o link está incorreto."
+                    itemButton={{
+                        text: "Voltar aos logs",
+                        action: onBack,
+                        variant: "outline",
+                    }}
+                />
+            </div>
+        )
+    }
+
+    return <AdminAuditDetailView log={log} onBack={onBack} />
 }
 
 export default AdminAuditDetailView

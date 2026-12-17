@@ -24,6 +24,7 @@ import {
     DropdownItem,
     ListItem,
     SidebarCard,
+    ThreeDotsLoader,
 } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils"
@@ -32,6 +33,7 @@ import { toast } from "@/hooks/use-notification"
 import { useSidebar } from "@/lib/sidebar-context"
 import { AdminStoreCard } from "@/components/admin/AdminStoreCard"
 import { resolvePaymentMethodDetails } from "@/lib/billing/payment-method-helper"
+import { adminGetPurchaseDetailAction } from "@/app/actions/billing/admin-purchases"
 
 function formatFileSize(bytes?: number): string {
     if (!bytes || bytes <= 0) return ""
@@ -619,6 +621,52 @@ export function AdminPurchaseDetailView({ detail, onBack }: AdminPurchaseDetailV
             </div>
         </>
     )
+}
+
+interface AdminPurchaseDetailLoaderProps {
+    purchaseId: string
+    initialPurchase?: any | null
+    onBack: () => void
+}
+
+export function AdminPurchaseDetailLoader({
+    purchaseId,
+    initialPurchase,
+    onBack,
+}: AdminPurchaseDetailLoaderProps) {
+    const [purchase, setPurchase] = useState<any>(initialPurchase || null)
+    const [isLoading, setIsLoading] = useState(!initialPurchase)
+
+    useEffect(() => {
+        let cancelled = false
+        setIsLoading(true)
+        adminGetPurchaseDetailAction(purchaseId)
+            .then((res) => {
+                if (cancelled) return
+                if (res.success && res.data) {
+                    setPurchase((prev: any) => ({ ...(prev || {}), ...res.data }))
+                }
+            })
+            .catch((err) => {
+                console.error("[ADMIN_PURCHASE_DETAIL] Failed to fetch detail:", err)
+            })
+            .finally(() => {
+                if (!cancelled) setIsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [purchaseId])
+
+    if (isLoading && !purchase) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <ThreeDotsLoader />
+            </div>
+        )
+    }
+
+    return <AdminPurchaseDetailView detail={purchase} onBack={onBack} />
 }
 
 export default AdminPurchaseDetailView

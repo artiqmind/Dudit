@@ -254,6 +254,7 @@ async function fetchPlanChangeEvents(
     admin: any,
     range: PeriodRange,
     enrich: boolean,
+    allowBillingEventId?: string,
 ): Promise<PlanChangeEvent[]> {
     const [billingRes, auditRes, plansRes] = await Promise.all([
         admin
@@ -366,7 +367,7 @@ async function fetchPlanChangeEvents(
                 auditEvent.eventType === eventType &&
                 Math.abs(auditEvent.time - time) <= 10 * 60 * 1000
         )
-        if (duplicatedByAudit) return
+        if (duplicatedByAudit && ev.id !== allowBillingEventId) return
 
         rawEvents.push({
             id: `billing-${ev.id}`,
@@ -531,6 +532,57 @@ async function fetchPlanChangeEvents(
 }
 
 // ─── Server Actions ─────────────────────────────────────────────────────────
+
+/**
+ * Get a single plan change event by its composite ID (audit-<uuid> / billing-<uuid>).
+ */
+export async function getAdminPlanChangeDetailAction(eventId: string): Promise<PlanChangeEvent | null> {
+    if (!eventId) return null
+    await requireAdminScope("audit_access")
+    await requireRateLimit(RateLimitCategory.ADMIN_READ)
+
+    const admin = getAdminClient()
+    let table: "audit_logs" | "billing_events" | null = null
+    let rawId = ""
+    if (eventId.startsWith("audit-")) {
+        table = "audit_logs"
+        rawId = eventId.slice(6)
+    } else if (eventId.startsWith("billing-")) {
+        table = "billing_events"
+        rawId = eventId.slice(8)
+    }
+    if (!table || !rawId) return null
+
+    const { data: row } = await admin
+        .from(table)
+        .select("id, created_at")
+        .eq("id", rawId)
+        .maybeSingle()
+
+    if (!row?.created_at) return null
+    const center = new Date(row.created_at).getTime()
+    if (!Number.isFinite(center)) return null
+
+    const startDate = new Date(center - 10 * 60 * 1000)
+    const endDate = new Date(center + 10 * 60 * 1000)
+    const range: PeriodRange = {
+        startDate,
+        endDate,
+        startIso: startDate.toISOString(),
+        endIso: endDate.toISOString(),
+        previousStartIso: new Date(startDate.getTime() - 20 * 60 * 1000).toISOString(),
+        previousEndIso: startDate.toISOString(),
+        periodLabel: "Detalhe",
+    }
+
+    const events = await fetchPlanChangeEvents(
+        admin,
+        range,
+        true,
+        table === "billing_events" ? rawId : undefined,
+    )
+    return events.find((event) => event.id === eventId) || null
+}
 
 /**
  * Get aggregated Overview Metrics for Dudit Admin.

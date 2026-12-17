@@ -5,7 +5,7 @@ import { Button, Badge, IconPlaceholder, Pagination } from "@/components/reusabl
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import RefundListRow from "./RefundListRow"
 import RefundsPageControls, { type RefundFilterState } from "./RefundsPageControls"
-import AdminRefundDetailView from "./AdminRefundDetailView"
+import { AdminRefundDetailLoader } from "./AdminRefundDetailLoader"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
 import { StoreIcon, ExportFileIcon } from "@/lib/icons"
@@ -254,15 +254,16 @@ export default function RefundsList({ initialData, initialStats, initialTotalCou
 
     // If viewing detail of a specific refund via URL (?view=id)
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentRefund = refunds.find(r => r.id === entityState.entityId)
-        if (currentRefund) {
-            return (
-                <AdminRefundDetailView
-                    detail={{ refund: currentRefund, events: [] }}
-                    onBack={closeEntity}
-                />
-            )
-        }
+        return (
+            <AdminRefundDetailLoader
+                refundId={entityState.entityId}
+                initialRefund={refunds.find(r => r.id === entityState.entityId) || null}
+                onBack={() => {
+                    closeEntity()
+                    refreshData()
+                }}
+            />
+        )
     }
 
     return (

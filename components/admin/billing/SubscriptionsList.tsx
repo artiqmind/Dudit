@@ -5,7 +5,7 @@ import { Button, Badge, IconPlaceholder, Pagination } from "@/components/reusabl
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import SubscriptionsListRow from "./SubscriptionsListRow"
 import SubscriptionsPageControls, { type SubscriptionFilterState } from "./SubscriptionsPageControls"
-import AdminSubscriptionDetailView from "./AdminSubscriptionDetailView"
+import { AdminSubscriptionDetailLoader } from "./AdminSubscriptionDetailView"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
 import { ExportFileIcon } from "@/lib/icons"
@@ -219,15 +219,13 @@ export default function SubscriptionsList({ initialData, initialStats, initialTo
 
     // If viewing detail of a specific subscription via URL (?view=id)
     if (entityState.isOpen && entityState.action === "view" && entityState.entityId) {
-        const currentSub = subscriptions.find(s => s.id === entityState.entityId)
-        if (currentSub) {
-            return (
-                <AdminSubscriptionDetailView
-                    detail={currentSub}
-                    onBack={closeEntity}
-                />
-            )
-        }
+        return (
+            <AdminSubscriptionDetailLoader
+                subscriptionId={entityState.entityId}
+                initialSubscription={subscriptions.find(s => s.id === entityState.entityId) || null}
+                onBack={closeEntity}
+            />
+        )
     }
 
     const getTabLabel = (tab: string) => {
