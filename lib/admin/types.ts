@@ -72,6 +72,9 @@ export enum AdminActionType {
 
     // Returns (admin editing seller return requests)
     RETURN_UPDATE = "return.update",
+    RETURN_MP_REFUND_OTP_REQUESTED = "return.mp_refund_otp_requested",
+    RETURN_MP_REFUND_EXECUTED = "return.mp_refund_executed",
+    RETURN_MP_REFUND_FAILED = "return.mp_refund_failed",
 
     // Service Orders (admin editing seller service orders)
     SERVICE_ORDER_UPDATE = "service_order.update",

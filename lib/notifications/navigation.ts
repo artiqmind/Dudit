@@ -24,6 +24,9 @@ export function getNotificationHref(params: {
 
   if (entityType === "order" && entityId) {
     if (audience === "seller" || audience === "admin") {
+      if (typeof data?.return_request_id === "string" && data.return_request_id) {
+        return `/erp/devolucoes?view=${encodeURIComponent(data.return_request_id)}`
+      }
       return `/erp/pedidos?view=${encodeURIComponent(entityId)}`
     }
     const orderNumber = data?.orderNumber as string | undefined ?? data?.order_number as string | undefined

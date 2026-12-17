@@ -33,12 +33,12 @@ export interface LegalDocumentReference {
 }
 
 export const CURRENT_LEGAL_DOCUMENTS: LegalDocumentReference[] = [
-  { tipo: "terms", versao: "1.0", url: "/institucional/termos" },
+  { tipo: "terms", versao: "1.2", url: "/institucional/termos" },
   { tipo: "privacy", versao: "1.0", url: "/institucional/privacidade" },
 ]
 
 export const CURRENT_PARTNER_LEGAL_DOCUMENTS: LegalDocumentReference[] = [
-  { tipo: "terms", versao: "1.0", url: "/institucional/termos" },
+  { tipo: "terms", versao: "1.2", url: "/institucional/termos" },
   { tipo: "privacy", versao: "1.0", url: "/institucional/privacidade" },
   { tipo: "dpa", versao: "1.0", url: "/institucional/dpa" },
 ]

@@ -1586,12 +1586,21 @@ export default function CreateReturnPage({
                                 {/* Title row */}
                                 <div className="hidden md:flex items-start justify-between md:py-0 md:mb-0">
                                     <div className="flex flex-col gap-1 overflow-hidden min-w-0">
-                                        <h1 className={`font-bold transition-all duration-500 ease-in-out flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
+                                        <h1 className={`font-bold transition-all duration-500 ease-in-out flex flex-wrap items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
                                             <span className="hidden md:inline truncate">{pageTitle}</span>
                                             {mode !== "create" && returnRequest && (
-                                                <Badge variant={getReturnStatusMeta(returnStatus).variant}>
-                                                    {getReturnStatusMeta(returnStatus).label}
-                                                </Badge>
+                                                <>
+                                                    <Badge variant={getReturnStatusMeta(returnStatus).variant}>
+                                                        {getReturnStatusMeta(returnStatus).label}
+                                                    </Badge>
+                                                    {(Boolean(returnRequest.reportedToDuditAt) || returnStatus === "ESCALATED") &&
+                                                        !["RESOLVED", "EXPIRED"].includes(returnStatus) &&
+                                                        returnStatus !== "ESCALATED" && (
+                                                            <Badge variant="purple">
+                                                                Em mediação Dudit
+                                                            </Badge>
+                                                        )}
+                                                </>
                                             )}
                                         </h1>
                                         <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>

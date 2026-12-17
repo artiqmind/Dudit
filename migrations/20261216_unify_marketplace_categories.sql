@@ -380,32 +380,32 @@ BEGIN
   -- 4.1 Inserir/Atualizar categorias raiz novas
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Restaurantes e Alimentação', 'restaurantes-e-alimentacao', 'utensils', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Alimentacao.png', parent_id = NULL
   RETURNING id INTO cat_restaurantes;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Mercados e Bebidas', 'mercados-e-bebidas', 'shopping-bag', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Mercados-e-bebidas.png', parent_id = NULL
   RETURNING id INTO cat_mercados;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Moda, Calçados e Beleza', 'moda-e-beleza', 'shirt', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Moda-e-beleza.png', parent_id = NULL
   RETURNING id INTO cat_moda;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Casa, Construção e Móveis', 'casa-e-construcao', 'home', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Casa-e-moveis.png', parent_id = NULL
   RETURNING id INTO cat_casa;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Tecnologia e Assistência', 'tecnologia-e-assistencia', 'smartphone', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Tecnologia-e-assistencia.png', parent_id = NULL
   RETURNING id INTO cat_tech;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Automotivo e Oficinas', 'automotivo-e-oficinas', 'car', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Auto-e-moto.png', parent_id = NULL
   RETURNING id INTO cat_auto;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
@@ -415,22 +415,22 @@ BEGIN
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Saúde e Farmácias', 'saude-e-farmacias', 'activity', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Saude-e-farmacia.png', parent_id = NULL
   RETURNING id INTO cat_saude;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Pet Shops e Veterinárias', 'pet-shops-e-veterinarias', 'paw-print', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Pets-veterinaria.png', parent_id = NULL
   RETURNING id INTO cat_pets;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Profissionais e Prestadores', 'profissionais-e-prestadores', 'wrench', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Prestadores.png', parent_id = NULL
   RETURNING id INTO cat_profissionais;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Outros Negócios', 'outros-negocios', 'grid', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/Outros.png', parent_id = NULL
   RETURNING id INTO cat_outros;
 
   -- 4.2 Subcategorias (ON CONFLICT atualiza parent_id e name sem quebrar FKs de parceiros!)

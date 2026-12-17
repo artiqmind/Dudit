@@ -10,6 +10,7 @@ import {
   getMpRefreshTokenEncrypted,
   mapToMpPartnerFields,
 } from "@/lib/services/payments/mercadopago-integration"
+import { getMercadoPagoDisconnectLockStatus } from "@/lib/services/payments/mercadopago-disconnect-guard"
 import { recordIntegrationDisconnected } from "@/lib/services/compliance/integration-history"
 import { requirePartnerAccessWithPermission, requireUser } from "@/lib/auth/authorization"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
@@ -45,6 +46,19 @@ export async function disconnectMercadoPagoAction() {
   await requirePartnerAccessWithPermission(ctx.partnerId, "settings", "settings_integrations", user)
 
   const admin = getAdminClient()
+
+  // Bloqueio temporário enquanto houver disputa/denúncia em mediação pela Dudit (Cláusula 6.3.3 dos Termos de Uso)
+  const disconnectLock = await getMercadoPagoDisconnectLockStatus(admin, ctx.partnerId)
+  if (disconnectLock.blocked) {
+    return {
+      error:
+        disconnectLock.reason ||
+        "Não é possível desconectar o Mercado Pago enquanto houver disputas em mediação abertas.",
+      blockedByDisputes: true,
+      disconnectLock,
+    }
+  }
+
   const integration = await findMercadoPagoIntegration(admin, ctx.partnerId)
 
   // Revoga o token no Mercado Pago antes de limpar localmente

@@ -31,6 +31,7 @@ export default function AdminReturnDetailView({
 }: AdminReturnDetailViewProps) {
     const [detail, setDetail] = useState<any>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [refreshKey, setRefreshKey] = useState(0)
 
     useEffect(() => {
         let cancelled = false
@@ -57,7 +58,7 @@ export default function AdminReturnDetailView({
         return () => {
             cancelled = true
         }
-    }, [returnId])
+    }, [returnId, refreshKey])
 
     if (isLoading) {
         return (
@@ -92,6 +93,7 @@ export default function AdminReturnDetailView({
             onBack={onBack}
             mode={mode}
             onEdit={onEdit}
+            onRefresh={() => setRefreshKey((k) => k + 1)}
         />
     )
 }

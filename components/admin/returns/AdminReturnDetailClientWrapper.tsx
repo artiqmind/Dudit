@@ -24,6 +24,7 @@ export default function AdminReturnDetailClientWrapper({
 }: AdminReturnDetailClientWrapperProps) {
     const [detail, setDetail] = useState<any>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [refreshKey, setRefreshKey] = useState(0)
 
     useEffect(() => {
         let cancelled = false
@@ -44,7 +45,7 @@ export default function AdminReturnDetailClientWrapper({
         return () => {
             cancelled = true
         }
-    }, [returnId])
+    }, [returnId, refreshKey])
 
     if (isLoading) {
         return (
@@ -73,5 +74,5 @@ export default function AdminReturnDetailClientWrapper({
         )
     }
 
-    return <AdminReturnDetailClient detail={detail} onBack={onBack} />
+    return <AdminReturnDetailClient detail={detail} onBack={onBack} onRefresh={() => setRefreshKey((k) => k + 1)} />
 }

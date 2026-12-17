@@ -9,6 +9,7 @@ import CreateReturnPage from "@/components/erp/returns/CreateReturnPage"
 import { useAdminActionModal, type AdminActionPayload } from "@/components/admin/AdminActionModal"
 import { AdminBuyerCard } from "@/components/admin/AdminBuyerCard"
 import { AdminStoreCard } from "@/components/admin/AdminStoreCard"
+import { SuperAdminMpRefundPanel } from "@/components/admin/returns/SuperAdminMpRefundPanel"
 import { processReturnRequestAction } from "@/app/actions/erp/returns"
 import { useToast } from "@/hooks/use-toast"
 
@@ -23,6 +24,8 @@ interface AdminReturnDetailClientProps {
     mode?: "view" | "edit"
     /** Exibe a opção "Editar" no menu do detalhe (modo leitura). */
     onEdit?: () => void
+    /** Recarrega o detalhe da devolução após ações críticas (ex.: reembolso MP). */
+    onRefresh?: () => void
 }
 
 type ReturnAdminActionContext = {
@@ -38,7 +41,7 @@ type ReturnAdminActionContext = {
  * "Comprador e Loja" e o AdminActionModal antes de salvar (motivo + risk score
  * + notificação ao vendedor). A edição da Dudit entra na timeline da devolução.
  */
-export default function AdminReturnDetailClient({ detail, onBack, mode = "edit", onEdit }: AdminReturnDetailClientProps) {
+export default function AdminReturnDetailClient({ detail, onBack, mode = "edit", onEdit, onRefresh }: AdminReturnDetailClientProps) {
     const router = useRouter()
     const { toast } = useToast()
     const { modal: actionModal, runAction } = useAdminActionModal()
@@ -139,6 +142,8 @@ export default function AdminReturnDetailClient({ detail, onBack, mode = "edit",
         }
     }, [partnerId, request?.id, request?.status, handleBack, router, toast])
 
+    const isSuperAdmin = detail?.currentAdminRole === "super_admin"
+
     const extraTabs = [
         {
             value: "parties",
@@ -163,6 +168,23 @@ export default function AdminReturnDetailClient({ detail, onBack, mode = "edit",
                 </div>
             ),
         },
+        ...(isSuperAdmin && request?.id
+            ? [
+                {
+                    value: "mp-refund",
+                    label: "Reembolso Dudit (MP)",
+                    content: (
+                        <SuperAdminMpRefundPanel
+                            returnRequestId={request.id}
+                            onRefundCompleted={() => {
+                                onRefresh?.()
+                                router.refresh()
+                            }}
+                        />
+                    ),
+                },
+            ]
+            : []),
     ]
 
     return (

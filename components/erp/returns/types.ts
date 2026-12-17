@@ -56,6 +56,8 @@ export type ReturnRequest = Omit<ReturnRequestListItem, "items"> & {
   exchangeBalanceResolution?: "store_credit" | "refund" | null
   /** Nome da loja/vendedor (usado apenas no painel admin). */
   storeName?: string | null
+  reportedToDuditAt?: string | null
+  duditReportId?: string | null
 }
 
 export interface ReturnEvent {

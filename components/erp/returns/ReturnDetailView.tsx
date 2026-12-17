@@ -195,10 +195,16 @@ export function ReturnDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={statusMeta.variant} className="text-sm">
             {statusMeta.label}
           </Badge>
+          {Boolean(request.reportedToDuditAt) &&
+            !["RESOLVED", "EXPIRED", "ESCALATED"].includes(request.status) && (
+              <Badge variant="purple" className="text-sm">
+                Em mediação Dudit
+              </Badge>
+            )}
           {onPrint && (
             <Button
               variant="outline"

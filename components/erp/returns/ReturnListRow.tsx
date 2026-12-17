@@ -132,12 +132,23 @@ const ReturnListRow = React.memo(({ returnRequest, columns, onDetails, onEdit, o
             {getReturnResolutionLabel(returnRequest.approvedResolution || returnRequest.desiredResolution || returnRequest.refundType || "refund")}
           </span>
         )
-      case "status":
+      case "status": {
+        const isReportedInMediation =
+          Boolean(returnRequest.reportedToDuditAt) &&
+          !["RESOLVED", "EXPIRED", "ESCALATED"].includes(returnRequest.status)
         return (
-          <Badge variant={statusMeta.variant} className="w-fit">
-            {statusMeta.label}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={statusMeta.variant} className="w-fit">
+              {statusMeta.label}
+            </Badge>
+            {isReportedInMediation && (
+              <Badge variant="purple" className="w-fit">
+                Em mediação Dudit
+              </Badge>
+            )}
+          </div>
         )
+      }
       case "actions":
         return (
           <div className="flex justify-center action-btn" onClick={(e) => e.stopPropagation()}>

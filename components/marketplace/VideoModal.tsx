@@ -303,18 +303,30 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed inset-0 z-[9999] bg-black/95 select-none overflow-hidden flex items-center justify-center"
+            className="fixed inset-0 z-[9999] bg-black/95 select-none overflow-hidden flex items-center justify-center sm:p-3 lg:p-4"
             style={{ zIndex }}
             onClick={onClose}
           >
-            {/* Centered 9:16 Stage (full-bleed on mobile, sleek frame on desktop) */}
+            {/* Stage: full-bleed 9:16 on mobile (Instagram-style), full-width TikTok-style on tablet/desktop */}
             <div
-              className="relative w-full h-full sm:w-auto sm:h-[92dvh] sm:aspect-[9/16] sm:max-w-[92vw] sm:rounded-[20px] overflow-hidden bg-black shadow-2xl flex items-center justify-center"
+              className="relative w-full h-full sm:rounded-[20px] lg:rounded-[24px] overflow-hidden bg-black shadow-2xl flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation()
                 togglePlay()
               }}
             >
+              {/* Blurred poster backdrop on tablet/desktop to fill the side areas */}
+              <div className="hidden sm:block absolute inset-0 pointer-events-none" aria-hidden="true">
+                {video.video_thumbnail && (
+                  <img
+                    src={video.video_thumbnail}
+                    alt=""
+                    className="w-full h-full object-cover scale-110 blur-2xl opacity-50"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/70" />
+              </div>
+
               {/* Video Element (Custom Controls) */}
               <video
                 ref={videoRef}
@@ -331,7 +343,7 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
                     setDuration(e.currentTarget.duration)
                   }
                 }}
-                className="w-full h-full object-contain bg-black cursor-pointer"
+                className="relative z-10 w-full h-full object-contain cursor-pointer"
               >
                 {video.video_url && <source src={video.video_url} />}
               </video>
@@ -349,7 +361,7 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
 
               {/* Top Gradient + Close & Mute Buttons */}
               <div
-                className="absolute inset-x-0 top-0 z-30 flex items-center justify-between p-3 sm:p-4 bg-gradient-to-b from-black/60 via-black/20 to-transparent"
+                className="absolute inset-x-0 top-0 z-30 flex items-center justify-between p-3 sm:px-5 sm:py-4 lg:px-7 lg:py-5 bg-gradient-to-b from-black/60 via-black/20 to-transparent"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -383,11 +395,11 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
               </div>
 
               {/* Bottom Gradient for text legibility */}
-              <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-10" />
+              <div className="absolute inset-x-0 bottom-0 h-56 sm:h-64 lg:h-72 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-10" />
 
               {/* Right Action Rail (Like + Share + More/Report via ActionsDropdown) */}
               <div
-                className="absolute right-3 bottom-12 sm:bottom-14 z-30 flex flex-col items-center gap-3.5"
+                className="absolute right-3 bottom-12 sm:right-5 sm:bottom-16 lg:right-8 lg:bottom-20 z-30 flex flex-col items-center gap-3.5 sm:gap-4"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex flex-col items-center gap-1">
@@ -441,7 +453,7 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
 
               {/* Bottom Left: Store Info + Description + Linked Item */}
               <div
-                className="absolute bottom-7 left-3 sm:left-4 right-16 z-30 pointer-events-auto"
+                className="absolute bottom-7 left-3 sm:left-6 lg:left-10 sm:bottom-10 lg:bottom-12 right-16 sm:right-24 lg:right-28 sm:max-w-md lg:max-w-xl z-30 pointer-events-auto"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-2.5 lg:gap-3 mb-2">
@@ -587,9 +599,9 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
                 aria-valuemax={Math.round(duration)}
                 aria-valuenow={Math.round(currentTime)}
                 title={`${formatTime(currentTime)} / ${formatTime(duration)}`}
-                className="absolute inset-x-0 bottom-0 z-30 h-4 flex items-end cursor-pointer group/progress"
+                className="absolute inset-x-0 bottom-0 z-30 h-4 sm:h-5 flex items-end cursor-pointer group/progress"
               >
-                <div className="w-full h-1 group-hover/progress:h-1.5 bg-white/25 transition-all">
+                <div className="w-full h-1 sm:h-1.5 group-hover/progress:h-1.5 sm:group-hover/progress:h-2 bg-white/25 transition-all">
                   <div
                     className="h-full bg-white transition-[width] duration-100 ease-linear"
                     style={{ width: `${progressPercent}%` }}

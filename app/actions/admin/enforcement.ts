@@ -102,6 +102,39 @@ async function enrichAdminAuditEventsWithActorNames(supabase: any, events: any[]
     }))
 }
 
+async function enrichAuditLogsWithActorNames(supabase: any, logs: any[]): Promise<any[]> {
+    if (!Array.isArray(logs) || logs.length === 0) return []
+
+    const actorIds = Array.from(
+        new Set(logs.map((l: any) => l?.actor_user_id).filter(Boolean))
+    )
+    const nameMap = new Map<string, string>()
+
+    if (actorIds.length > 0) {
+        try {
+            const { data: profiles } = await supabase
+                .from("user_profiles")
+                .select("user_id, full_name")
+                .in("user_id", actorIds)
+            for (const p of profiles || []) {
+                if (p?.user_id && p?.full_name) {
+                    nameMap.set(p.user_id, p.full_name)
+                }
+            }
+        } catch (err) {
+            console.warn("[ENFORCEMENT] Failed to resolve audit actor names:", err)
+        }
+    }
+
+    return logs.map((l: any) => ({
+        ...l,
+        actor_name:
+            (l?.actor_name && String(l.actor_name).trim()) ||
+            (l?.actor_user_id && nameMap.get(l.actor_user_id)) ||
+            "Sistema",
+    }))
+}
+
 // ─── Helper: deactivate all products for a partner ──────────────────────
 
 async function deactivatePartnerProducts(partnerId: string): Promise<void> {
@@ -329,68 +362,231 @@ export async function getAdminUserDetail(userId: string): Promise<any | null> {
     await requireAdminScope("user_enforcement", "admin")
     await requireRateLimit(RateLimitCategory.ADMIN_READ)
 
+    if (!userId || typeof userId !== "string") return null
+
     const supabase: any = getAdminClient()
-    await Promise.all([
+
+    // Best-effort expiry cleanup: never block/abort loading the detail page.
+    await Promise.allSettled([
         clearExpiredUserBan(userId, supabase),
         clearExpiredEnforcementsForUserPartners(userId, supabase),
     ])
 
-    // 1. Profile
-    const { data: profile } = await supabase
-        .from("user_profiles")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle()
-
-    // 2. Auth User
-    let authUser = null
-    try {
-        const { data: u } = await supabase.auth.admin.getUserById(userId)
-        authUser = u?.user || null
-    } catch (e) {
-        console.error("[getAdminUserDetail] Error fetching auth user:", e)
+    const safeQuery = async <T,>(label: string, run: () => Promise<T>, fallback: T): Promise<T> => {
+        try {
+            const result: any = await run()
+            if (result?.error) {
+                console.error(`[getAdminUserDetail] ${label} failed:`, result.error.message || result.error)
+            }
+            return result ?? fallback
+        } catch (err: any) {
+            console.error(`[getAdminUserDetail] ${label} threw:`, err?.message || err)
+            return fallback
+        }
     }
 
-    // 3. Partner & Stores
-    const { data: partner } = await supabase
-        .from("partners")
-        .select("*, stores(id, name, partner_id, is_active, logo_url, banner_url, phone, description, risk_score, slug, short_id, is_headquarters, gallery, created_at, updated_at)")
-        .eq("user_id", userId)
-        .maybeSingle()
+    // 1. Profile + auth user + partner relations + linked customers in parallel
+    const authPromise = (async () => {
+        try {
+            const { data: u } = await supabase.auth.admin.getUserById(userId)
+            return u?.user || null
+        } catch (e) {
+            console.error("[getAdminUserDetail] Error fetching auth user:", e)
+            return null
+        }
+    })()
 
-    // 4. Orders made by user (buyer)
-    const { data: orders } = await supabase
-        .from("orders")
-        .select("id, order_number, total_amount, situation, delivery_status, created_at, stores(name)")
-        .eq("buyer_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(10)
+    const [profileRes, authUser, ownedPartnersRes, membershipsRes, linkedCustomersRes] = await Promise.all([
+        safeQuery("profile", () => supabase
+            .from("user_profiles")
+            .select("*")
+            .eq("user_id", userId)
+            .maybeSingle(), { data: null } as any),
+        authPromise,
+        safeQuery("owned partners", () => supabase
+            .from("partners")
+            .select("*")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: true }), { data: null } as any),
+        safeQuery("partner memberships", () => supabase
+            .from("partner_users")
+            .select("id, partner_id, role, role_id, created_at")
+            .eq("user_id", userId), { data: null } as any),
+        safeQuery("linked customers", () => supabase
+            .from("customers")
+            .select("id")
+            .or(`user_id.eq.${userId},marketplace_user_id.eq.${userId}`)
+            .limit(200), { data: null } as any),
+    ])
 
-    // 5. Return requests by user
-    const { data: returns } = await supabase
-        .from("return_requests")
-        .select("id, request_type, status, refund_amount, created_at")
-        .eq("customer_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(10)
+    let profile = profileRes?.data || null
+    if (!profile && authUser) {
+        profile = {
+            user_id: userId,
+            full_name:
+                authUser.user_metadata?.full_name ||
+                authUser.user_metadata?.name ||
+                authUser.email?.split("@")[0] ||
+                "Usuário",
+            email: authUser.email || null,
+            phone: authUser.user_metadata?.phone || authUser.phone || null,
+            cpf: null,
+            created_at: authUser.created_at || new Date().toISOString(),
+            risk_score: 0,
+            banned_at: null,
+        }
+    }
+    if (!profile) return null
 
-    // 6. Audit logs targeting this user
-    const { data: rawAuditEvents } = await supabase
-        .from("admin_audit_logs")
-        .select("*")
-        .eq("target_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(50)
+    const ownedPartners = (ownedPartnersRes?.data || []) as any[]
+    const memberships = (membershipsRes?.data || []) as any[]
+    const ownedPartnerIds = new Set(ownedPartners.map((p: any) => String(p.id)).filter(Boolean))
+    const invitedPartnerIds = Array.from(new Set(
+        memberships
+            .map((m: any) => m?.partner_id ? String(m.partner_id) : null)
+            .filter((id): id is string => !!id && !ownedPartnerIds.has(id))
+    ))
 
-    const auditEvents = await enrichAdminAuditEventsWithActorNames(supabase, rawAuditEvents || [])
+    let invitedPartners: any[] = []
+    if (invitedPartnerIds.length > 0) {
+        const invitedRes = await safeQuery("invited partners", () => supabase
+            .from("partners")
+            .select("*")
+            .in("id", invitedPartnerIds), { data: null } as any)
+        invitedPartners = (invitedRes?.data || []) as any[]
+    }
+
+    const partnerById = new Map<string, any>()
+    for (const p of [...ownedPartners, ...invitedPartners]) {
+        if (p?.id) partnerById.set(String(p.id), p)
+    }
+    const partnerIds = Array.from(partnerById.keys())
+
+    // 2. All stores linked to those partners (multi-store partners)
+    let rawStores: any[] = []
+    if (partnerIds.length > 0) {
+        const storesRes = await safeQuery("stores", () => supabase
+            .from("stores")
+            .select("id, name, partner_id, is_active, logo_url, banner_url, phone, description, risk_score, slug, short_id, is_headquarters, suspended_at, suspended_until, suspended_reason, suspended_case_id, showcase_suspended_at, created_at, updated_at")
+            .in("partner_id", partnerIds)
+            .order("is_headquarters", { ascending: false }), { data: null } as any)
+        rawStores = (storesRes?.data || []) as any[]
+    }
+
+    const membershipByPartnerId = new Map<string, any>()
+    for (const m of memberships) {
+        if (m?.partner_id) membershipByPartnerId.set(String(m.partner_id), m)
+    }
+
+    const linkedStores = rawStores
+        .map((store: any) => {
+            const pid = String(store.partner_id)
+            const partner = partnerById.get(pid)
+            const isOwner = ownedPartnerIds.has(pid)
+            const membership = membershipByPartnerId.get(pid)
+            return {
+                ...store,
+                partner_is_active: partner?.is_active ?? null,
+                partner_erp_disabled: partner?.erp_disabled ?? null,
+                partner_suspended_at: partner?.suspended_at ?? null,
+                relationship: isOwner ? "owner" : "member",
+                is_owner: isOwner,
+                member_role: isOwner ? "OWNER" : String(membership?.role_id || membership?.role || "member"),
+                linked_at: isOwner
+                    ? (partner?.created_at ?? store.created_at)
+                    : (membership?.created_at ?? store.created_at),
+            }
+        })
+        .sort((a: any, b: any) => {
+            if (a.is_owner !== b.is_owner) return a.is_owner ? -1 : 1
+            if (a.is_headquarters !== b.is_headquarters) return a.is_headquarters ? -1 : 1
+            return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+        })
+
+    const primaryPartner = ownedPartners[0] || invitedPartners[0] || null
+    const partner = primaryPartner
+        ? {
+            ...primaryPartner,
+            stores: linkedStores.filter((s: any) => String(s.partner_id) === String(primaryPartner.id)),
+        }
+        : null
+    const partners = Array.from(partnerById.values()).map((p: any) => ({
+        ...p,
+        stores: linkedStores.filter((s: any) => String(s.partner_id) === String(p.id)),
+    }))
+
+    // 3. Orders / returns: include linked ERP customer identities so old/offline
+    // orders and return requests attached to customers.id also show up.
+    const linkedCustomerIds = Array.from(new Set(
+        ((linkedCustomersRes?.data || []) as any[])
+            .map((c: any) => c?.id ? String(c.id) : null)
+            .filter((id): id is string => !!id)
+    ))
+    const linkedCustomerList = linkedCustomerIds.slice(0, 40).join(",")
+
+    const orderOrParts = [`buyer_id.eq.${userId}`]
+    const returnOrParts = [`customer_user_id.eq.${userId}`, `customer_id.eq.${userId}`, `created_by.eq.${userId}`]
+    if (linkedCustomerList) {
+        orderOrParts.push(`customer_id.in.(${linkedCustomerList})`, `buyer_id.in.(${linkedCustomerList})`)
+        returnOrParts.push(`customer_id.in.(${linkedCustomerList})`)
+    }
+
+    const [ordersRes, returnsRes, adminAuditRes, systemAuditRes] = await Promise.all([
+        safeQuery("orders", () => supabase
+            .from("orders")
+            .select("id, order_number, total_amount, situation, delivery_status, created_at, buyer_id, customer_id, partner_id, stores(name)")
+            .or(orderOrParts.join(","))
+            .order("created_at", { ascending: false })
+            .limit(50), { data: null } as any),
+        safeQuery("returns", () => supabase
+            .from("return_requests")
+            .select("id, request_type, status, refund_amount, created_at, order_id, partner_id, store_id, order_number_snapshot, customer_user_id")
+            .is("deleted_at", null)
+            .or(returnOrParts.join(","))
+            .order("created_at", { ascending: false })
+            .limit(50), { data: null } as any),
+        safeQuery("admin audit logs", () => {
+            const targets = [
+                userId,
+                ...partnerIds,
+                ...linkedStores.map((s: any) => String(s.id)),
+            ].filter(Boolean)
+            return supabase
+                .from("admin_audit_logs")
+                .select("*")
+                .in("target_id", targets)
+                .order("created_at", { ascending: false })
+                .limit(100)
+        }, { data: null } as any),
+        safeQuery("audit logs", () => {
+            const orParts = [`actor_user_id.eq.${userId}`]
+            if (partnerIds.length > 0) {
+                orParts.push(`partner_id.in.(${partnerIds.join(",")})`)
+            }
+            return supabase
+                .from("audit_logs")
+                .select("*")
+                .or(orParts.join(","))
+                .order("created_at", { ascending: false })
+                .limit(100)
+        }, { data: null } as any),
+    ])
+
+    const [auditEvents, auditLogs] = await Promise.all([
+        enrichAdminAuditEventsWithActorNames(supabase, adminAuditRes?.data || []),
+        enrichAuditLogsWithActorNames(supabase, systemAuditRes?.data || []),
+    ])
 
     return {
         profile,
         authUser,
         partner,
-        orders: orders || [],
-        returns: returns || [],
+        partners,
+        linkedStores,
+        orders: ordersRes?.data || [],
+        returns: returnsRes?.data || [],
         auditEvents,
+        auditLogs,
     }
 }
 

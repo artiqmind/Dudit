@@ -31,6 +31,10 @@ import {
   MERCADOPAGO_PROVIDER,
   mapToMpPartnerFields,
 } from "@/lib/services/payments/mercadopago-integration"
+import {
+  getMercadoPagoDisconnectLockStatus,
+  type MpDisconnectLockStatus,
+} from "@/lib/services/payments/mercadopago-disconnect-guard"
 import { getWhatsappIntegrationAction, type WhatsappConnectionView } from "@/app/actions/whatsapp"
 import type { MpAcceptedPaymentMethods } from "@/app/actions/mercadopago"
 import type { SuperFreteConfig, SuperFreteStatus } from "@/app/actions/shipping/superfrete"
@@ -53,6 +57,7 @@ export interface IntegrationsOverviewData {
   mercadoPagoAllowed: boolean
   superFreteAllowed: boolean
   mpAcceptedPaymentMethods: MpAcceptedPaymentMethods | null
+  mpDisconnectLock: MpDisconnectLockStatus
   superfrete: SuperFreteStatus | null
   tiny: TinyStatus
   bling: BlingStatus
@@ -108,7 +113,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
       }
     }
 
-    const [addons, waRes, superfrete] = await Promise.all([
+    const [addons, waRes, superfrete, mpDisconnectLock] = await Promise.all([
       getAllPartnerAddons(partnerId, planSlug).catch(() => [] as PartnerAddonStatus[]),
       isEscalar
         ? getWhatsappIntegrationAction().catch(() => null)
@@ -149,6 +154,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
           config: (integration?.config as SuperFreteConfig) || null,
         }
       })(),
+      getMercadoPagoDisconnectLockStatus(admin, partnerId),
     ])
 
     // Mercado Pago accepted payment methods
@@ -234,6 +240,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
         mercadoPagoAllowed,
         superFreteAllowed,
         mpAcceptedPaymentMethods,
+        mpDisconnectLock,
         superfrete,
         tiny,
         bling,

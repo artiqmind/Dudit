@@ -38,6 +38,7 @@ function getStatusActionLabel(actionType: string) {
         case "resolved": return "Solicitação resolvida"
         case "updated": return "Solicitação atualizada"
         case "mercadopago_refund_executed": return "Reembolso via Mercado Pago executado"
+        case "dudit_mercadopago_refund": return "Reembolso via Mercado Pago executado pela Dudit"
         default: return actionType || "Atualização"
     }
 }

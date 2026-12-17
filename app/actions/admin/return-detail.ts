@@ -8,7 +8,7 @@ import { normalizeAdminReturnRow } from "@/lib/returns/normalize-admin-return"
 
 export async function getAdminReturnRequestDetail(returnRequestId: string) {
   await requireRateLimit(RateLimitCategory.ERP_GENERAL)
-  await requireAdminScope("moderation")
+  const adminUser = await requireAdminScope("moderation")
 
   const admin = getAdminClient()
 
@@ -20,7 +20,8 @@ export async function getAdminReturnRequestDetail(returnRequestId: string) {
       stores(id, name, risk_score, person_type, logo_url, phone, cnpj, partners!left(id)),
       orders!order_id(
         id, order_number, customer_name, customer_id, buyer_id, situation, delivery_status, delivery_address,
-        total_amount, amount_paid, paid_amount, payment_method, payment_provider, created_at, return_policy_snapshot,
+        total_amount, amount_paid, paid_amount, payment_method, payment_provider, payment_breakdown,
+        mp_payment_id, mp_date_approved, created_at, return_policy_snapshot,
         order_items(id, product_name, product_price, quantity, subtotal, net_item_value)
       ),
       return_items!return_items_return_request_id_fkey(
@@ -28,7 +29,12 @@ export async function getAdminReturnRequestDetail(returnRequestId: string) {
         net_item_value_snapshot, reason, condition, unit_price_snapshot
       ),
       return_evidence(id, file_url, file_key, file_type, file_name, created_at),
-      return_messages(id, sender_role, message, created_at)
+      return_messages(id, sender_role, message, created_at),
+      return_refunds(
+        id, amount, refund_type, status, payment_provider, payment_method,
+        mp_payment_id, mp_refund_id, mp_refund_status, initiated_by_role,
+        admin_reason, error_message, created_at
+      )
     `)
     .eq("id", returnRequestId)
     .is("deleted_at", null)
@@ -108,11 +114,13 @@ export async function getAdminReturnRequestDetail(returnRequestId: string) {
   const normalized = normalizeAdminReturnRow({ ...request, auditLogs: returnEvents })
 
   return {
+    currentAdminRole: adminUser.role,
     request: {
       ...normalized,
       stores: request.stores || null,
       orders: request.orders || null,
       return_messages: request.return_messages || [],
+      return_refunds: request.return_refunds || [],
     },
     buyerProfile: buyerProfile
       ? {

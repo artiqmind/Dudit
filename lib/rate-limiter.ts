@@ -38,6 +38,8 @@ export enum RateLimitCategory {
   ADMIN = "ADMIN",
   ADMIN_ACTION = "ADMIN_ACTION",
   ADMIN_STEP_UP = "ADMIN_STEP_UP",
+  ADMIN_REFUND_OTP_REQUEST = "ADMIN_REFUND_OTP_REQUEST",
+  ADMIN_REFUND_EXECUTE = "ADMIN_REFUND_EXECUTE",
   ADMIN_READ = "ADMIN_READ",
   PARTNER_REGISTER = "PARTNER_REGISTER",
   ACCOUNT_DELETE = "ACCOUNT_DELETE",
@@ -240,6 +242,18 @@ export const RATE_LIMIT_CONFIGS: Record<RateLimitCategory, RateLimitConfig> = {
   [RateLimitCategory.ADMIN_STEP_UP]: {
     maxRequests: 5,
     window: "1 m",
+    identifierType: IdentifierType.USER_PLUS_IP,
+    failClosed: true,
+  },
+  [RateLimitCategory.ADMIN_REFUND_OTP_REQUEST]: {
+    maxRequests: 5,
+    window: "15 m",
+    identifierType: IdentifierType.USER_PLUS_IP,
+    failClosed: true,
+  },
+  [RateLimitCategory.ADMIN_REFUND_EXECUTE]: {
+    maxRequests: 3,
+    window: "10 m",
     identifierType: IdentifierType.USER_PLUS_IP,
     failClosed: true,
   },

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { usePermissions } from "@/lib/permission-context"
 import { getIntegrationsOverviewAction } from "@/app/actions/erp/integrations/overview"
+import type { MpDisconnectLockStatus } from "@/lib/services/payments/mercadopago-disconnect-guard"
 import { Button, InfoCard, DefaultModal, ListItem, Badge, IconPlaceholder, AlertModal, SavingStatusModal, Input, FormDropdown, FormSection, Tooltip, Tabs, TabsList, TabsTrigger, TabsContent, Spinner, PhoneInput } from "@/components/reusable"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
 import { Switch } from "@/components/reusable/Switch"
@@ -381,6 +382,13 @@ export const IntegrationsSubPage = ({
     const [acceptedMethods, setAcceptedMethods] = useState<MpAcceptedPaymentMethods>(DEFAULT_MP_ACCEPTED_PAYMENT_METHODS)
     const [isLoadingMethods, setIsLoadingMethods] = useState(false)
     const [isSavingMethods, setIsSavingMethods] = useState<string | null>(null)
+    const [mpDisconnectLock, setMpDisconnectLock] = useState<MpDisconnectLockStatus>({
+        blocked: false,
+        count: 0,
+        disputes: [],
+        reason: null,
+    })
+    const [mpDisconnectBlockedModalOpen, setMpDisconnectBlockedModalOpen] = useState(false)
 
     // Addons / Sales Accelerators state
     const [addons, setAddons] = useState<PartnerAddonStatus[]>([])
@@ -1346,6 +1354,9 @@ export const IntegrationsSubPage = ({
         if (overviewData.mpAcceptedPaymentMethods) {
             setAcceptedMethods(overviewData.mpAcceptedPaymentMethods)
         }
+        if (overviewData.mpDisconnectLock) {
+            setMpDisconnectLock(overviewData.mpDisconnectLock)
+        }
 
         if (overviewData.superfrete) {
             setSfStatus(overviewData.superfrete)
@@ -1506,7 +1517,14 @@ export const IntegrationsSubPage = ({
         const result = await disconnectMercadoPagoAction()
 
         if (result.error) {
-            toast.error(`Erro: ${result.error}`)
+            if ("blockedByDisputes" in result && result.blockedByDisputes) {
+                if ("disconnectLock" in result && result.disconnectLock) {
+                    setMpDisconnectLock(result.disconnectLock)
+                }
+                setMpDisconnectBlockedModalOpen(true)
+            } else {
+                toast.error(`Erro: ${result.error}`)
+            }
         } else {
             toast.success("Mercado Pago desconectado com sucesso.")
             window.location.reload()
@@ -1885,6 +1903,19 @@ export const IntegrationsSubPage = ({
                                             <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-4 leading-relaxed font-normal">
                                                 Conecte sua conta para receber pagamentos online. Aceite cartões, PIX e boleto.
                                             </p>
+                                            {mpConnected && mpDisconnectLock.blocked && (
+                                                <div className="mt-3">
+                                                    <InfoCard
+                                                        color="orange"
+                                                        title="Desconexão temporariamente bloqueada"
+                                                        message={
+                                                            mpDisconnectLock.count === 1
+                                                                ? "Há 1 troca/devolução denunciada em mediação pela Dudit. A desconexão será liberada automaticamente após a conclusão."
+                                                                : `Há ${mpDisconnectLock.count} trocas/devoluções denunciadas em mediação pela Dudit. A desconexão será liberada automaticamente após a conclusão.`
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
                                         </div>
 
                                         <div className="mt-4">
@@ -1912,6 +1943,8 @@ export const IntegrationsSubPage = ({
                                                         if (isLoading || isCheckingPlan) return
                                                         if (checked) {
                                                             handleConnectClick()
+                                                        } else if (mpDisconnectLock.blocked) {
+                                                            setMpDisconnectBlockedModalOpen(true)
                                                         } else {
                                                             setConfirmMpDisconnectOpen(true)
                                                         }
@@ -3399,6 +3432,93 @@ export const IntegrationsSubPage = ({
                         variant="danger"
                         isDestructive
                     />
+
+                    {/* Mercado Pago Disconnect Temporarily Blocked Modal */}
+                    <DefaultModal
+                        isOpen={mpDisconnectBlockedModalOpen}
+                        onClose={() => setMpDisconnectBlockedModalOpen(false)}
+                        title="Desconexão do Mercado Pago bloqueada temporariamente"
+                        maxWidth="md"
+                        footer={
+                            <>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setMpDisconnectBlockedModalOpen(false)}
+                                >
+                                    Entendi
+                                </Button>
+                                <Button
+                                    onClick={() => {
+                                        setMpDisconnectBlockedModalOpen(false)
+                                        window.location.href = "/erp/devolucoes"
+                                    }}
+                                >
+                                    Ir para Devoluções
+                                </Button>
+                            </>
+                        }
+                    >
+                        <div className="space-y-4 text-sm text-brand-dark dark:text-dark-heading">
+                            <InfoCard
+                                color="orange"
+                                message={
+                                    mpDisconnectLock.reason ||
+                                    "Não é possível desconectar sua conta do Mercado Pago enquanto existir uma disputa ou denúncia de troca/devolução em mediação aberta na Dudit."
+                                }
+                            />
+
+                            {mpDisconnectLock.disputes.length > 0 && (
+                                <div className="space-y-2">
+                                    <p className="text-xs font-bold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body">
+                                        Solicitações em mediação ({mpDisconnectLock.count})
+                                    </p>
+                                    <div className="rounded-xl border border-brand-border dark:border-dark-border divide-y divide-brand-border/50 dark:divide-dark-border/50 overflow-hidden">
+                                        {mpDisconnectLock.disputes.map((d) => (
+                                            <div
+                                                key={d.id}
+                                                className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white dark:bg-dark-surface"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold text-brand-dark dark:text-dark-heading">
+                                                        {d.returnCode}
+                                                        {d.orderNumber ? ` • Pedido #${d.orderNumber}` : ""}
+                                                    </p>
+                                                    <p className="text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                                        Em análise / mediação pela equipe Dudit
+                                                    </p>
+                                                </div>
+                                                <a
+                                                    href={`/erp/devolucoes?view=${encodeURIComponent(d.id)}`}
+                                                    className="text-xs font-semibold text-brand-green hover:underline shrink-0"
+                                                >
+                                                    Ver solicitação
+                                                </a>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="rounded-xl bg-brand-gray/50 dark:bg-dark-border/30 p-3.5 text-xs text-brand-inactive-text dark:text-dark-body space-y-1.5 leading-relaxed">
+                                <p>
+                                    <strong className="text-brand-dark dark:text-dark-heading">Quando a desconexão é liberada?</strong>{" "}
+                                    Automaticamente assim que a disputa for resolvida ou encerrada na tela de Devoluções.
+                                </p>
+                                <p>
+                                    <strong className="text-brand-dark dark:text-dark-heading">Importante (Cláusula 6.3.3 dos Termos de Uso):</strong>{" "}
+                                    revogar o acesso da Dudit diretamente no painel do Mercado Pago para frustrar uma mediação em andamento pode resultar em pausa da vitrine, aumento do índice de risco e demais medidas administrativas previstas nos{" "}
+                                    <a
+                                        href="/institucional/termos"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-brand-green font-semibold underline"
+                                    >
+                                        Termos de Uso
+                                    </a>.
+                                </p>
+                            </div>
+                        </div>
+                    </DefaultModal>
 
                     {/* Tiny ERP Configuration Modal */}
                     <DefaultModal

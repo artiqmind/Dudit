@@ -2182,12 +2182,23 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             slaStatus: activeReturnRequest.sla_status,
             reportedToDuditAt: activeReturnRequest.reported_to_dudit_at,
         });
+        const isReportedInMediation =
+            Boolean(activeReturnRequest.reported_to_dudit_at) &&
+            !["RESOLVED", "EXPIRED", "ESCALATED"].includes(activeReturnRequest.status);
+
+        const cardTitle = isReportedInMediation
+            ? `${returnStatusCfg.title} • Em mediação pela Dudit`
+            : returnStatusCfg.title;
+        const cardColor = isReportedInMediation ? "purple" : returnStatusCfg.color;
+        const cardMessage = isReportedInMediation
+            ? `Seu reporte foi enviado à Equipe Dudit e a solicitação está em análise de mediação. ${returnStatusCfg.description}`
+            : returnStatusCfg.description;
 
         return (
             <InfoCard
-                title={returnStatusCfg.title}
-                color={returnStatusCfg.color}
-                message={returnStatusCfg.description}
+                title={cardTitle}
+                color={cardColor}
+                message={cardMessage}
                 bottomElement={
                     <div className="flex flex-wrap items-center gap-4">
                         <Button

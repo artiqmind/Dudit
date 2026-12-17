@@ -30,7 +30,7 @@ import { ExplorarMobileControls } from "./ExplorarMobileControls"
 import { ExplorarHeaderSection } from "./ExplorarHeaderSection"
 import { ExplorarViewControls } from "./ExplorarViewControls"
 import { SmartSearchBadge, ProximityRingsSection } from "./SmartSearchSections"
-import { ExplorarCityModal, ExplorarDemandModal } from "./ExplorarModals"
+import { ExplorarCityModal } from "./ExplorarModals"
 import type { ParsedSearchIntent } from "@/lib/search/intent-parser"
 import { buildProximityRings, type ProximityRingsResult } from "@/lib/search/proximity-rings"
 import { ExploreContentSkeleton } from "./explorar-skeleton"
@@ -336,7 +336,6 @@ export function ExplorarPageClient({
     const [hasMountedFilters, setHasMountedFilters] = useState(false)
     const [isSortBottomSheetOpen, setIsSortBottomSheetOpen] = useState(false)
     const [hasMountedSort, setHasMountedSort] = useState(false)
-    const [isDemandModalOpen, setIsDemandModalOpen] = useState(false)
 
     const handleOpenFilters = useCallback(() => {
         setHasMountedFilters(true)
@@ -1566,9 +1565,9 @@ export function ExplorarPageClient({
         const shippingOnly = normalized.filter((item) => matchesShippingFilter(item))
         if (selectedCategories.length > 0) {
             const byCategory = shippingOnly.filter((item) => matchesSelectedCategory(item))
-            if (byCategory.length > 0) return byCategory.slice(0, 12)
+            if (byCategory.length > 0) return byCategory.slice(0, 6)
         }
-        return shippingOnly.slice(0, 12)
+        return shippingOnly.slice(0, 6)
     }, [initialNationalFallbackItems, normalizeMarketplaceItems, selectedCategories, matchesSelectedCategory])
 
     const showNationalFallback =
@@ -1709,18 +1708,6 @@ export function ExplorarPageClient({
         const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
         window.open(url, "_blank")
     }, [selectedCitySlug, query, selectedCategories])
-
-    const handleOpenDemandModal = useCallback(() => {
-        setIsDemandModalOpen(true)
-    }, [])
-
-    const demandDefaultTerm = query || (selectedCategories.length > 0 ? selectedCategories[0] : "")
-    const demandDefaultType: "comprar" | "contratar" | "loja" =
-        currentType === "servicos"
-            ? "contratar"
-            : (currentType === "vitrines" || currentType === "negocios")
-                ? "loja"
-                : "comprar"
 
     /**
      * Aplica um patch nos filtros (usado pelos chips de filtro ativo e pelo
@@ -2110,9 +2097,8 @@ export function ExplorarPageClient({
     // filtros, ordenação e badge de busca inteligente visíveis para o usuário filtrar.
     const isEmptyListing = useMemo(() => {
         if (isContentLoading) return false
-        if (isCategoryMode) return false
         return !hasAnyRawResults && filteredResults.length === 0
-    }, [isContentLoading, isCategoryMode, hasAnyRawResults, filteredResults.length])
+    }, [isContentLoading, hasAnyRawResults, filteredResults.length])
 
     // ─── Themed rotating sections (desativadas temporariamente no lançamento) ───
     const themedSections: any[] = []
@@ -2143,6 +2129,36 @@ export function ExplorarPageClient({
         else selectGroupCategory(currentType, cat.name)
     }
 
+    const renderMerchantBanner = (extraClassName = "mt-10") => (
+        <div className={`relative bg-brand-dark rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden ${extraClassName}`}>
+            <div className="absolute inset-0 opacity-10 pointer-events-none select-none" aria-hidden="true">
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border border-white rounded-full" />
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] border border-white rounded-full" />
+            </div>
+            <p className="text-base md:text-lg font-bold text-white text-center sm:text-left relative z-10 leading-snug">
+                {selectedCitySlug && selectedCitySlug !== "brasil"
+                    ? selectedCitySlug.startsWith("estado-")
+                        ? `Tem um negócio em ${ESTADO_MAP[selectedCitySlug.replace("estado-", "").toLowerCase()] || selectedCitySlug.replace("estado-", "").toUpperCase()}? Venda com 0% de comissão.`
+                        : `Tem um negócio em ${formatCitySlug(selectedCitySlug).split(" - ")[0]}? Venda com 0% de comissão.`
+                    : "Tem um negócio? Venda na sua cidade e em todo o Brasil com 0% de comissão."}
+            </p>
+            <Button asChild className="h-10 shrink-0 relative z-10">
+                <Link
+                    href="/auth/login?mode=partner"
+                    prefetch={false}
+                    onClick={() => trackEvent("cta_clicked", {
+                        source: "explorar_merchant_banner",
+                        target: "start_selling",
+                        city: selectedCitySlug || "brasil",
+                        ...getAcquisitionContext(),
+                    })}
+                >
+                    Começar grátis
+                </Link>
+            </Button>
+        </div>
+    )
+
     return (
         <>
             {!hideHeaderAndFooter && <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />}
@@ -2168,8 +2184,8 @@ export function ExplorarPageClient({
                 {/* MAIN CONTENT */}
                 <div className={`container mx-auto max-w-[1400px] flex-grow pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing ? 'mt-12' : ''
                     }`}>
-                    {/* CATEGORIAS EM CÍRCULOS (type-aware) - Hide when completely empty or in recommendations */}
-                    {!query && categoryCircles.length > 0 && !isLandingPage && !isCategoryMode && !isEmptyListing && selectedSection !== "for-you" && (
+                    {/* CATEGORIAS EM CÍRCULOS (type-aware) - sempre visíveis (inclusive quando não há resultados) */}
+                    {!query && categoryCircles.length > 0 && !isLandingPage && selectedSection !== "for-you" && (
                         <div className="mb-6 lg:mb-8">
                             <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">Categorias</h2>
                             <div className="flex gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-2" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
@@ -2308,7 +2324,7 @@ export function ExplorarPageClient({
                                         }}
                                     />
                                 </div>
-                            ) : !hasAnyRawResults && !isCategoryMode ? (
+                            ) : !hasAnyRawResults ? (
                                 <div className="space-y-10">
                                     <div className="flex justify-center">
                                         <IconPlaceholder
@@ -2319,33 +2335,20 @@ export function ExplorarPageClient({
                                             subtitle={emptySubtitle}
                                             buttons={[
                                                 {
-                                                    text: "Eu vendo",
-                                                    action: () => {
-                                                        router.push(userProfile ? "/erp/inicio" : "/auth/login?mode=partner")
-                                                    },
-                                                    variant: "default"
-                                                },
-                                                {
                                                     text: seeAllLocationLabel,
                                                     action: seeAllLocationHref,
-                                                    variant: "outline"
-                                                },
-                                                {
-                                                    text: "Estou procurando isso",
-                                                    action: handleOpenDemandModal,
-                                                    variant: "outline"
+                                                    variant: "default"
                                                 }
                                             ]}
                                         />
                                     </div>
 
+                                    {renderMerchantBanner("mt-0")}
+
                                     {showNationalFallback && (
-                                        <section className="pt-8 border-t border-gray-100 dark:border-dark-border">
+                                        <section className="pt-8 border-t border-brand-border dark:border-dark-border">
                                             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
                                                 <div>
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-green/10 text-brand-green mb-2">
-                                                        Envio Fácil
-                                                    </span>
                                                     <h2 className="text-lg sm:text-xl font-bold text-brand-dark dark:text-dark-heading">
                                                         Disponíveis com envio para todo o Brasil
                                                     </h2>
@@ -2353,17 +2356,22 @@ export function ExplorarPageClient({
                                                         Enquanto novas lojas chegam na sua cidade, você já pode comprar destes vendedores com entrega no seu endereço.
                                                     </p>
                                                 </div>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => handleSelectCity("brasil")}
-                                                    className="shrink-0"
-                                                >
-                                                    Ver tudo no Brasil
+                                                <Button asChild variant="outline" className="shrink-0">
+                                                    <Link href="/explorar/brasil?envio=1" prefetch={false}>
+                                                        Ver tudo no Brasil
+                                                    </Link>
                                                 </Button>
                                             </div>
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                                                {normalizedNationalFallback.map((item) => renderDistantItem(item))}
+                                            {/* Desktop: grade com até 6 itens. Tablet/mobile: carrossel horizontal. */}
+                                            <div className="mt-4 flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-2 lg:grid lg:grid-cols-6 lg:gap-6 lg:overflow-visible lg:pb-0">
+                                                {normalizedNationalFallback.map((item, index) => (
+                                                    <div
+                                                        key={`national-fallback-${item.itemType || "item"}-${item.id ?? index}`}
+                                                        className="w-[150px] shrink-0 snap-start sm:w-[230px] lg:w-auto"
+                                                    >
+                                                        {renderDistantItem(item)}
+                                                    </div>
+                                                ))}
                                             </div>
                                         </section>
                                     )}
@@ -2385,21 +2393,9 @@ export function ExplorarPageClient({
                                                 subtitle={emptySubtitle}
                                                 buttons={[
                                                     {
-                                                        text: "Eu vendo",
-                                                        action: () => {
-                                                            router.push(userProfile ? "/erp/inicio" : "/auth/login?mode=partner")
-                                                        },
-                                                        variant: "default"
-                                                    },
-                                                    {
                                                         text: seeAllLocationLabel,
                                                         action: seeAllLocationHref,
-                                                        variant: "outline"
-                                                    },
-                                                    {
-                                                        text: "Estou procurando isso",
-                                                        action: handleOpenDemandModal,
-                                                        variant: "outline"
+                                                        variant: "default"
                                                     }
                                                 ]}
                                             />
@@ -2509,45 +2505,13 @@ export function ExplorarPageClient({
                                                 imageAlt="Não temos nada assim ainda!"
                                                 title="Não temos nada assim ainda!"
                                                 subtitle="Ainda não temos itens nessa cidade ou com essa combinação de filtros. Que tal limpar os filtros?"
-                                                buttons={
-                                                    activeFiltersCount > 0
-                                                        ? [
-                                                            {
-                                                                text: "Limpar filtros",
-                                                                action: clearFilters,
-                                                                variant: "default"
-                                                            },
-                                                            {
-                                                                text: seeAllLocationLabel,
-                                                                action: seeAllLocationHref,
-                                                                variant: "outline"
-                                                            },
-                                                            {
-                                                                text: "Estou procurando isso",
-                                                                action: handleOpenDemandModal,
-                                                                variant: "outline"
-                                                            }
-                                                        ]
-                                                        : [
-                                                            {
-                                                                text: "Eu vendo",
-                                                                action: () => {
-                                                                    router.push(userProfile ? "/erp/inicio" : "/auth/login?mode=partner")
-                                                                },
-                                                                variant: "default"
-                                                            },
-                                                            {
-                                                                text: seeAllLocationLabel,
-                                                                action: seeAllLocationHref,
-                                                                variant: "outline"
-                                                            },
-                                                            {
-                                                                text: "Estou procurando isso",
-                                                                action: handleOpenDemandModal,
-                                                                variant: "outline"
-                                                            }
-                                                        ]
-                                                }
+                                                buttons={[
+                                                    {
+                                                        text: seeAllLocationLabel,
+                                                        action: seeAllLocationHref,
+                                                        variant: "default"
+                                                    }
+                                                ]}
                                             />
                                         </div>
                                     ) : null}
@@ -2577,35 +2541,7 @@ export function ExplorarPageClient({
                                     />
 
                                     {/* Banner compacto de captação de lojistas */}
-                                    {!isLandingPage && !isEmptyListing && (
-                                        <div className="mt-10 relative bg-brand-dark rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden">
-                                            <div className="absolute inset-0 opacity-10 pointer-events-none select-none" aria-hidden="true">
-                                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border border-white rounded-full" />
-                                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] border border-white rounded-full" />
-                                            </div>
-                                            <p className="text-base md:text-lg font-bold text-white text-center sm:text-left relative z-10 leading-snug">
-                                                {selectedCitySlug && selectedCitySlug !== "brasil"
-                                                    ? selectedCitySlug.startsWith("estado-")
-                                                        ? `Tem um negócio em ${ESTADO_MAP[selectedCitySlug.replace("estado-", "").toLowerCase()] || selectedCitySlug.replace("estado-", "").toUpperCase()}? Venda com 0% de comissão.`
-                                                        : `Tem um negócio em ${formatCitySlug(selectedCitySlug).split(" - ")[0]}? Venda com 0% de comissão.`
-                                                    : "Tem um negócio? Venda na sua cidade e em todo o Brasil com 0% de comissão."}
-                                            </p>
-                                            <Button asChild className="h-10 shrink-0 relative z-10">
-                                                <Link
-                                                    href="/auth/login?mode=partner"
-                                                    prefetch={false}
-                                                    onClick={() => trackEvent("cta_clicked", {
-                                                        source: "explorar_merchant_banner",
-                                                        target: "start_selling",
-                                                        city: selectedCitySlug || "brasil",
-                                                        ...getAcquisitionContext(),
-                                                    })}
-                                                >
-                                                    Começar grátis
-                                                </Link>
-                                            </Button>
-                                        </div>
-                                    )}
+                                    {!isLandingPage && !isEmptyListing && renderMerchantBanner()}
                                 </>
                             )}
 
@@ -2741,15 +2677,6 @@ export function ExplorarPageClient({
                     </div>
                 </DefaultModal>
             )}
-
-            {/* 3. DEMAND MODAL & THANK YOU MODAL (isolados para não re-renderizar a grade ao digitar) */}
-            <ExplorarDemandModal
-                isOpen={isDemandModalOpen}
-                onClose={() => setIsDemandModalOpen(false)}
-                defaultTerm={demandDefaultTerm}
-                defaultType={demandDefaultType}
-                selectedCitySlug={selectedCitySlug}
-            />
         </>
     )
 }

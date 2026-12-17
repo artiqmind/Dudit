@@ -197,6 +197,15 @@ export function BuyerReturnRequestTab({
         reportedToDuditAt: returnRequest.reported_to_dudit_at,
     })
 
+    const duditExecutedRefunds = useMemo(() => {
+        const list = Array.isArray(returnRequest.return_refunds) ? returnRequest.return_refunds : []
+        return list.filter(
+            (r: any) =>
+                r?.initiated_by_role === "dudit_super_admin" &&
+                (r?.status === "APPROVED" || r?.status === "PROCESSING")
+        )
+    }, [returnRequest.return_refunds])
+
     const summaryCard = (
         <div className="border border-brand-border dark:border-dark-border rounded-xl overflow-hidden bg-white dark:bg-dark-surface">
             <div className="text-md bg-brand-gray dark:bg-dark-border/50 px-6 py-4 border-b border-brand-border dark:border-dark-border font-bold text-brand-dark dark:text-dark-heading">
@@ -207,9 +216,17 @@ export function BuyerReturnRequestTab({
                     <SummaryRow
                         label="Status da solicitação"
                         value={
-                            <Badge variant={statusMeta.variant}>
-                                {statusMeta.label}
-                            </Badge>
+                            <div className="flex flex-wrap justify-end items-center gap-1.5">
+                                <Badge variant={statusMeta.variant}>
+                                    {statusMeta.label}
+                                </Badge>
+                                {Boolean(returnRequest.reported_to_dudit_at) &&
+                                    !["RESOLVED", "EXPIRED", "ESCALATED"].includes(returnRequest.status) && (
+                                        <Badge variant="purple">
+                                            Em mediação Dudit
+                                        </Badge>
+                                    )}
+                            </div>
                         }
                     />
                     <SummaryRow
@@ -340,6 +357,55 @@ export function BuyerReturnRequestTab({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left Column */}
             <div className="lg:col-span-8 space-y-8">
+                {duditExecutedRefunds.length > 0 && (
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/25 p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                                Reembolso realizado pela Equipe Dudit
+                            </span>
+                            <Badge variant="green">Ação da Dudit</Badge>
+                        </div>
+                        <p className="text-xs text-emerald-900/90 dark:text-emerald-200/90 leading-relaxed">
+                            Após análise da solicitação, a equipe de mediação da Dudit executou o reembolso diretamente via Mercado Pago.
+                        </p>
+                        <div className="space-y-2 pt-1">
+                            {duditExecutedRefunds.map((ref: any) => (
+                                <div
+                                    key={ref.id}
+                                    className="rounded-lg bg-white/80 dark:bg-dark-surface/80 border border-emerald-200/70 dark:border-emerald-900/40 p-3 text-xs space-y-1"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-bold text-brand-dark dark:text-dark-heading text-sm">
+                                            {formatCurrency(Number(ref.amount || 0))}{" "}
+                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+                                                ({ref.refund_type === "full" ? "Integral" : "Parcial"})
+                                            </span>
+                                        </span>
+                                        <Badge variant={ref.status === "APPROVED" ? "green" : "orange"}>
+                                            {ref.status === "APPROVED"
+                                                ? "Aprovado no Mercado Pago"
+                                                : "Em processamento (Pix/Banco)"}
+                                        </Badge>
+                                    </div>
+                                    {ref.admin_reason && (
+                                        <p className="text-brand-dark dark:text-dark-heading whitespace-pre-wrap">
+                                            <strong>Motivo:</strong> {ref.admin_reason}
+                                        </p>
+                                    )}
+                                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                        {ref.mp_refund_id && (
+                                            <span>
+                                                ID do reembolso MP: <strong className="font-mono">{ref.mp_refund_id}</strong>
+                                            </span>
+                                        )}
+                                        {ref.created_at && <span>Data: {formatDateTime(ref.created_at)}</span>}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 {/* Produtos para Devolução */}
                 <FormSection title="Produtos para Devolução">
                     {returnedItems.length === 0 ? (
