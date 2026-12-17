@@ -11,6 +11,12 @@ import {
 } from "@/lib/services/addon.service"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { resolveActiveResources, type SystemResourceId } from "@/lib/system-resources"
+import { invalidatePartnerCapabilitiesCache } from "@/lib/services/partner-capabilities"
+import {
+  isMercadoPagoConnected,
+  pickMercadoPagoIntegration,
+} from "@/lib/services/payments/mercadopago-integration"
+import { evaluateDuditOrderFlowEligibility } from "@/lib/order-flow-eligibility"
 
 export type MarketplaceOrderFlow = "whatsapp" | "dudit"
 
@@ -71,6 +77,7 @@ const campaignEligibilityCache = new Map<string, CacheEntry<boolean>>()
 const campaignEligibilityInflight = new Map<string, Promise<string[]>>()
 
 export function invalidateMarketplaceCapabilitiesCache(partnerId?: string): void {
+  invalidatePartnerCapabilitiesCache(partnerId)
   // Ensure new callers after a plan/settings change do not join a lookup that
   // started before the invalidation.
   campaignEligibilityInflight.clear()
@@ -188,7 +195,7 @@ export const resolveMarketplaceCapabilities = cache(
     const [{ data: partner }, plan, storePhone, usageCounters] = await Promise.all([
       admin
         .from("partners")
-        .select("id, order_flow, business_info")
+        .select("id, order_flow, business_info, partner_integrations(provider_slug, status, account_id)")
         .eq("id", partnerId)
         .maybeSingle(),
       getPartnerPlan(partnerId).catch(() => null),
@@ -208,7 +215,7 @@ export const resolveMarketplaceCapabilities = cache(
     const hasResource = (resourceId: SystemResourceId) => resourceSet.has(resourceId)
 
     const planSlug = plan?.slug || "free"
-    const baseOrderFlow = resolveBaseOrderFlow((partner as any)?.order_flow, businessInfo)
+    const configuredOrderFlow = resolveBaseOrderFlow((partner as any)?.order_flow, businessInfo)
     const planFeatures = new Set<string>(
       Array.isArray(plan?.features_json) ? plan!.features_json : [],
     )
@@ -230,6 +237,16 @@ export const resolveMarketplaceCapabilities = cache(
               ? getAddonLimitFloor(partnerId, "monthly_orders", planSlug, rawPartnerBusinessInfo).catch(() => null)
               : Promise.resolve(null),
           ])
+
+    const mpIntegration = pickMercadoPagoIntegration((partner as any)?.partner_integrations)
+    const mpConnected = isMercadoPagoConnected(mpIntegration)
+    const duditFlowEligibility = evaluateDuditOrderFlowEligibility({
+      planSlug,
+      hasSellingPackAddon: mpAddonAccess,
+      mpConnected,
+    })
+    const baseOrderFlow: MarketplaceOrderFlow =
+      configuredOrderFlow === "dudit" && duditFlowEligibility.eligible ? "dudit" : "whatsapp"
 
     const productsEnabled = hasResource("products")
     const servicesEnabled = hasResource("services")
@@ -254,6 +271,8 @@ export const resolveMarketplaceCapabilities = cache(
     if (!hasResource("recurringSubscriptions")) reasons.push("recurring_subscriptions_disabled")
     if (!hasMinimumPlan(planSlug, "crescer")) reasons.push("plan_crescer_required")
     if (!hasMinimumPlan(planSlug, "escalar")) reasons.push("plan_escalar_required")
+    if (!duditFlowEligibility.hasPaidPlanOrAddon) reasons.push("dudit_flow_requires_paid_plan_or_addon")
+    if (!duditFlowEligibility.hasMercadoPagoConnected) reasons.push("dudit_flow_requires_mercadopago")
 
     // ── Cotas mensais do plano ────────────────────────────────────────────────
     // A vitrine precisa saber ANTES de o comprador montar o carrinho se a loja

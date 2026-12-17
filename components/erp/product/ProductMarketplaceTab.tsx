@@ -6,12 +6,13 @@ import { extractSpecifications } from "@/lib/utils/specifications"
 import { Input, FormDropdown, RichTextEditor, Button, Accordion, IconPlaceholder, FormSection, Badge, Checkbox, SidebarCard } from "@/components/reusable"
 import { TagsManagerModal } from "@/components/erp/shared/TagsManagerModal"
 import { TagsListItem } from "@/components/erp/shared/TagsListItem"
-import { TrashIcon, ArrowUpDownIcon, ChevronDownIcon } from "@/lib/icons"
+import { TrashIcon, ArrowUpDownIcon, ChevronDownIcon, LockIcon } from "@/lib/icons"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import ProductVideoSection from "./ProductVideoSection"
 import { ProductAddonsSection } from "./ProductAddonsSection"
 import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
 import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
+import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import {
     DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
     type FulfillmentMode,
@@ -43,6 +44,7 @@ interface ProductMarketplaceTabProps {
     video: any
     onVideoChange: (video: any) => void
     videoPlanBlocked?: boolean
+    addonsPlanBlocked?: boolean
     storeFulfillmentCapabilities?: StoreFulfillmentCapabilities
     isDesapego?: boolean
 }
@@ -55,9 +57,11 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
     video,
     onVideoChange,
     videoPlanBlocked = false,
+    addonsPlanBlocked = false,
     storeFulfillmentCapabilities = DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
     isDesapego = false,
 }) => {
+    const { openPlanUpgrade } = usePlanUpgrade()
     const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
     const [isTagsModalOpen, setIsTagsModalOpen] = useState(false)
 
@@ -176,11 +180,26 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
 
                     {/* Complementos e Adicionais */}
                     <FormSection hasSeparator title="Complementos e Adicionais" description="Ideal para itens de alimentação, lanches, combos ou opções adicionais personalizadas.">
-                        <ProductAddonsSection
-                            addonGroups={productData?.addon_groups || []}
-                            onChange={() => { }}
-                            isEditing={false}
-                        />
+                        {addonsPlanBlocked ? (
+                            <div className="flex flex-col items-center">
+                                <IconPlaceholder
+                                    icon={LockIcon}
+                                    title="Complementos e Adicionais"
+                                    subtitle="Disponível nos planos Crescer e Escalar."
+                                    itemButton={{
+                                        text: "Fazer upgrade",
+                                        action: () => openPlanUpgrade("crescer"),
+                                        variant: "outline",
+                                    }}
+                                />
+                            </div>
+                        ) : (
+                            <ProductAddonsSection
+                                addonGroups={productData?.addon_groups || []}
+                                onChange={() => { }}
+                                isEditing={false}
+                            />
+                        )}
                     </FormSection>
 
                     {/* Vídeo */}
@@ -402,19 +421,37 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                     <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
                     <Accordion
                         title={
-                            <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">
+                            <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6 inline-flex items-center gap-2">
                                 Complementos e Adicionais
+                                {addonsPlanBlocked ? (
+                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                                ) : null}
                             </span>
                         }
                         defaultOpen={false}
                         triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading text-left"
                     >
                         <div className="pt-2">
-                            <ProductAddonsSection
-                                addonGroups={productData?.addon_groups || []}
-                                onChange={(groups) => manualChange("addon_groups", groups)}
-                                isEditing={isEditing}
-                            />
+                            {addonsPlanBlocked ? (
+                                <div className="flex flex-col items-center">
+                                    <IconPlaceholder
+                                        icon={LockIcon}
+                                        title="Complementos e Adicionais"
+                                        subtitle="Disponível nos planos Crescer e Escalar."
+                                        itemButton={{
+                                            text: "Fazer upgrade",
+                                            action: () => openPlanUpgrade("crescer"),
+                                            variant: "outline",
+                                        }}
+                                    />
+                                </div>
+                            ) : (
+                                <ProductAddonsSection
+                                    addonGroups={productData?.addon_groups || []}
+                                    onChange={(groups) => manualChange("addon_groups", groups)}
+                                    isEditing={isEditing}
+                                />
+                            )}
                         </div>
                     </Accordion>
                 </div>

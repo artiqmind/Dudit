@@ -4,7 +4,8 @@ export const dynamic = "force-dynamic"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { getAdminClient } from "@/lib/supabase/admin"
-import { getCurrentUser, requireMinimumPlan } from "@/lib/auth/authorization"
+import { getCurrentUser } from "@/lib/auth/authorization"
+import { hasMercadoPagoAccess } from "@/lib/services/addon.service"
 import { encrypt } from "@/lib/cryptoService"
 import { decryptCPF } from "@/lib/crypto"
 import { MERCADOPAGO_PROVIDER, findMercadoPagoIntegration } from "@/lib/services/payments/mercadopago-integration"
@@ -83,9 +84,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    try {
-      await requireMinimumPlan(partner.id, "crescer")
-    } catch {
+    // Mercado Pago é liberado por plano Crescer/Escalar OU pelo Pacote Venda
+    // Online (add-on nacional no plano Começar).
+    const mpAllowed = await hasMercadoPagoAccess(partner.id).catch(() => false)
+    if (!mpAllowed) {
       return NextResponse.redirect(
         `${appUrl}/erp/configuracoes?tab=integracoes&mp_error=plano_insuficiente`
       )
@@ -402,9 +404,11 @@ export async function GET(request: NextRequest) {
 
     // limpa cache
     try {
-      const { revalidateCart } = await import(
-        "@/lib/utils/revalidation"
-      )
+      const [{ revalidateCart }, { invalidateMarketplaceCapabilitiesCache }] = await Promise.all([
+        import("@/lib/utils/revalidation"),
+        import("@/lib/marketplace-capabilities"),
+      ])
+      invalidateMarketplaceCapabilitiesCache(partnerId)
       await revalidateCart()
     } catch (err) {
       console.error("Error clearing cache:", err)

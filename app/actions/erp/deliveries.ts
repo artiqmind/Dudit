@@ -449,7 +449,7 @@ async function enforceDeliveryPlanAccess(partnerId: string, orderCount: number) 
     if (!superFreteAllowed) {
       return {
         allowed: false as const,
-        error: "Seu plano atual não possui acesso ao módulo de entregas. Ative o plano Escalar ou o aplicativo de Frete Nacional.",
+        error: "Seu plano atual não possui acesso ao módulo de entregas. Ative o Pacote Venda Online, o plano Escalar ou o aplicativo Frete Nacional (SuperFrete).",
         maxOrders: rule.maxOrders,
         planSlug: plan.slug,
       }
@@ -1915,26 +1915,23 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       return { success: false as const, error: "Sem permissão para configurar entregas." }
     }
 
-    const plan = await getPartnerPlan(partnerId)
-    const rule = resolveDeliveryLimitByPlanSlug(plan.slug)
-    if (rule.blocked) {
+    const planCheck = await enforceDeliveryPlanAccess(partnerId, 1)
+    if (!planCheck.allowed) {
       return {
         success: true as const,
         allowed: false,
-        planSlug: plan.slug,
-        maxOrders: rule.maxOrders,
-        message: "Seu plano atual não possui acesso ao módulo de entregas.",
+        planSlug: planCheck.planSlug,
+        maxOrders: planCheck.maxOrders,
+        message: planCheck.error,
       }
     }
 
     return {
       success: true as const,
       allowed: true,
-      planSlug: plan.slug,
-      maxOrders: rule.maxOrders,
-      message: rule.maxOrders === 1
-        ? "Seu plano permite apenas 1 pedido por entrega. Faça upgrade para múltiplos pedidos."
-        : null,
+      planSlug: planCheck.planSlug,
+      maxOrders: planCheck.maxOrders,
+      message: null,
     }
   }
 

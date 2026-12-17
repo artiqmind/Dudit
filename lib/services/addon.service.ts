@@ -8,6 +8,10 @@ import {
   cancelMpPreapproval,
 } from "@/lib/services/mercadopago/subscriptions"
 import { SecureLogger } from "@/lib/secure-logger"
+import {
+  invalidatePartnerDeliveryConfigCache,
+  invalidateStoreCapabilityCache,
+} from "@/lib/delivery/order-cache"
 
 export type AddonSlug =
   | "cart_abandonment"
@@ -573,6 +577,10 @@ async function persistPartnerAddonRecord(
       },
     })
     .eq("id", partnerId)
+
+  // Mudanças de add-on logístico alteram capabilities de entrega em tempo real.
+  invalidatePartnerDeliveryConfigCache(partnerId)
+  invalidateStoreCapabilityCache(partnerId)
 }
 
 /**
@@ -625,13 +633,19 @@ export async function checkIsAddonActive(
 async function ensureLogisticsAddonOrderFlow(partnerId: string): Promise<void> {
   try {
     const admin = getAdminClient()
-    const { data: partner } = await admin
-      .from("partners")
-      .select("order_flow, business_info")
-      .eq("id", partnerId)
-      .maybeSingle()
+    const [{ data: partner }, { findMercadoPagoIntegration, isMercadoPagoConnected }] = await Promise.all([
+      admin
+        .from("partners")
+        .select("order_flow, business_info")
+        .eq("id", partnerId)
+        .maybeSingle(),
+      import("@/lib/services/payments/mercadopago-integration"),
+    ])
 
     if (!partner) return
+
+    const mpIntegration = await findMercadoPagoIntegration(admin, partnerId).catch(() => null)
+    const mpConnected = isMercadoPagoConnected(mpIntegration)
 
     const currentFlow = (partner as any).order_flow
     const currentBusinessInfo =
@@ -640,7 +654,7 @@ async function ensureLogisticsAddonOrderFlow(partnerId: string): Promise<void> {
         : {}
 
     const updates: Record<string, unknown> = {}
-    if (currentFlow !== "dudit") {
+    if (currentFlow !== "dudit" && mpConnected) {
       updates.order_flow = "dudit"
     }
 
@@ -675,6 +689,8 @@ async function ensureLogisticsAddonOrderFlow(partnerId: string): Promise<void> {
     } catch {
       // ignore
     }
+    invalidatePartnerDeliveryConfigCache(partnerId)
+    invalidateStoreCapabilityCache(partnerId)
   } catch (err: any) {
     SecureLogger.warn("[addon.service] Failed to auto-enable dudit order_flow for logistics addon", {
       partnerId,

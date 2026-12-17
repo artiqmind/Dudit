@@ -107,6 +107,10 @@ export interface DashboardLayout {
   needsOnboarding?: boolean;
   onboardingCompleted?: boolean;
   businessInfo?: any;
+  /** Recursos ativos resolvidos (`business_info.activeResources` + defaults do modo). */
+  activeResources?: string[];
+  /** Se existe ao menos uma forma de pagamento ativa do parceiro. */
+  hasActivePaymentMethods?: boolean;
   greeting: {
     title: string;
     subtitle: string;

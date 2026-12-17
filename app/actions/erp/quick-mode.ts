@@ -41,6 +41,7 @@ export async function getQuickModeHomeDataAction(partnerId: string) {
                 const [
                     partnerRes,
                     storeRes,
+                    paymentMethodsRes,
                     productsCountRes,
                     servicesCountRes,
                     ordersCountRes,
@@ -50,6 +51,7 @@ export async function getQuickModeHomeDataAction(partnerId: string) {
                 ] = await Promise.all([
                     supabase.from("partners").select("business_info").eq("id", partnerId).single(),
                     supabase.from("stores").select("name").eq("partner_id", partnerId).order("is_headquarters", { ascending: false }).limit(1).maybeSingle(),
+                    supabase.from("payment_methods").select("id, is_active").eq("partner_id", partnerId),
                     scopeActiveOnly(supabase.from("products").select("id", { count: "exact", head: true }).eq("partner_id", partnerId).eq("is_active", true)),
                     scopeActiveOnly(supabase.from("services").select("id", { count: "exact", head: true }).eq("partner_id", partnerId).eq("is_active", true)),
                     supabase.from("orders").select("id", { count: "exact", head: true }).eq("partner_id", partnerId),
@@ -90,6 +92,10 @@ export async function getQuickModeHomeDataAction(partnerId: string) {
                     recentOrders: recentOrdersRes.data || [],
                     storeName: storeRes.data?.name || "",
                     businessInfo,
+                    activeResources: resolveActiveResources(businessInfo),
+                    hasActivePaymentMethods: (paymentMethodsRes.data || []).some(
+                        (m: any) => m.is_active !== false,
+                    ),
                     // O botão do Guia de Configuração só some para quem já
                     // concluiu o wizard - o estado precisa vir do banco.
                     onboardingCompleted: onboarding.completed,
@@ -105,7 +111,7 @@ export async function getQuickModeHomeDataAction(partnerId: string) {
     }
 }
 
-import { getDefaultResourcesForModeAndCategory } from "@/lib/system-resources"
+import { getDefaultResourcesForModeAndCategory, resolveActiveResources } from "@/lib/system-resources"
 import type { BusinessMode } from "@/lib/business-info"
 
 export async function upgradeToERPAction(partnerId: string) {
@@ -183,6 +189,13 @@ export async function switchBusinessModeAction(partnerId: string, targetMode: Bu
         // Usa `updateTag` (expiração imediata, read-your-own-writes) em vez de
         // `revalidateTag(..., "max")` (stale-while-revalidate), para que o reload
         // imediato não sirva o dashboard antigo em cache (ex.: ainda em Desapego).
+        try {
+            const { invalidatePartnerCapabilitiesCache } = await import("@/lib/services/partner-capabilities")
+            invalidatePartnerCapabilitiesCache(partnerId)
+        } catch {
+            // ignore
+        }
+
         try {
             updateTag(TAGS.userAccess(user.id))
             updateTag(TAGS.partner(partnerId))

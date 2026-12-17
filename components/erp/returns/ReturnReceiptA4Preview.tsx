@@ -83,7 +83,7 @@ export default function ReturnReceiptA4Preview({
     partnerAvatar,
     primaryColor,
     secondaryColor,
-    showAcknowledgment = true,
+    showAcknowledgment = false,
     printMode = false,
 }: ReturnReceiptA4PreviewProps) {
     const isExchange = returnRequest.desiredResolution === "exchange" || returnRequest.approvedResolution === "exchange"

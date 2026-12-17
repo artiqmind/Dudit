@@ -6,6 +6,7 @@ import {
     estimateDeliveryFeeLabel,
     estimateDeliveryTime,
     estimateDeliveryTimeRange,
+    isStoreDeliveryActive,
 } from "./location.service"
 
 describe("location.service delivery estimates for short / zero distance", () => {
@@ -75,5 +76,52 @@ describe("location.service delivery estimates for short / zero distance", () => 
         )
         expect(dist).toBeGreaterThan(1)
         expect(dist).toBeLessThan(1.2)
+    })
+
+    it("does not calculate delivery time or fee when delivery is inactive or unconfigured", () => {
+        const userPoint = { lat: -23.5505, lng: -46.6333 }
+        const storePoint = { lat: -23.5605, lng: -46.6333 }
+
+        expect(isStoreDeliveryActive(null)).toBe(false)
+        expect(isStoreDeliveryActive(undefined)).toBe(false)
+        expect(isStoreDeliveryActive({})).toBe(false)
+        expect(isStoreDeliveryActive({ is_delivery_enabled: false })).toBe(false)
+        expect(isStoreDeliveryActive({ is_delivery_enabled: true })).toBe(true)
+
+        const [unconfigured, disabled] = enrichMarketplaceDistance(
+            [
+                {
+                    id: "store-no-settings",
+                    partners: {
+                        latitude: storePoint.lat,
+                        longitude: storePoint.lng,
+                        delivery_settings: null,
+                    },
+                },
+                {
+                    id: "store-disabled",
+                    partners: {
+                        latitude: storePoint.lat,
+                        longitude: storePoint.lng,
+                        delivery_settings: {
+                            base_fee: 5,
+                            max_delivery_km: 10,
+                            is_delivery_enabled: false,
+                        },
+                    },
+                },
+            ],
+            userPoint,
+        )
+
+        expect(unconfigured.partners.distance_km).toBeGreaterThan(1)
+        expect(unconfigured.partners.distance_km_formatted).toBeTruthy()
+        expect(unconfigured.partners.delivery_time_formatted).toBeNull()
+        expect(unconfigured.partners.delivery_fee_formatted).toBeNull()
+
+        expect(disabled.partners.distance_km).toBeGreaterThan(1)
+        expect(disabled.partners.distance_km_formatted).toBeTruthy()
+        expect(disabled.partners.delivery_time_formatted).toBeNull()
+        expect(disabled.partners.delivery_fee_formatted).toBeNull()
     })
 })

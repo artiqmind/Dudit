@@ -25,7 +25,7 @@ type SaleReceiptA4PreviewProps = {
 const SaleReceiptA4Preview = ({
     data,
     footerMessage,
-    showAcknowledgment = true,
+    showAcknowledgment = false,
     printMode = false,
 }: SaleReceiptA4PreviewProps) => {
     const primaryColor = data.primaryColor || QUOTE_PREVIEW_PRIMARY_COLOR
@@ -55,7 +55,7 @@ const SaleReceiptA4Preview = ({
         data.deliveryType === "delivery" &&
         data.items.length > 0
     )
-    const shouldShowAck = showAcknowledgment && data.showAcknowledgment !== false
+    const shouldShowAck = showAcknowledgment && data.showAcknowledgment === true
 
     const pages = useMemo(() => {
         const ROW_HEIGHT = 40

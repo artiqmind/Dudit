@@ -555,6 +555,10 @@ export async function createProductComprehensiveAction(data: {
         // 3. Normalização e validação em memória de variantes e fornecedores (zero DB cost)
         let rawVariants = data.pending_variants || data.variants || []
         const hasVariants = Array.isArray(rawVariants) && rawVariants.length > 0
+        const incomingAddonGroups = Array.isArray(data.technicalSpecs?.addon_groups)
+            ? data.technicalSpecs.addon_groups
+            : []
+        const hasAddonGroups = incomingAddonGroups.length > 0
 
         // Duplicata: clona imagens das variantes para arquivos independentes no R2
         if (data.isDuplicate && hasVariants) {
@@ -615,7 +619,8 @@ export async function createProductComprehensiveAction(data: {
             limitCheck,
             imagesLimitCheck,
             partnerDataRes,
-            variantsFeatureAllowed
+            variantsFeatureAllowed,
+            addonsFeatureAllowed
         ] = await Promise.all([
             requirePermission(finalPartnerId, "products", "create", _user),
             (async () => {
@@ -628,7 +633,8 @@ export async function createProductComprehensiveAction(data: {
             checkLimit(finalPartnerId, "items"),
             checkLimit(finalPartnerId, "images_per_item", totalImagesCount),
             getAdminClient().from('partners').select('business_info').eq('id', finalPartnerId).single(),
-            hasVariants ? canUseFeature(finalPartnerId, "product_variants") : Promise.resolve(true)
+            hasVariants ? canUseFeature(finalPartnerId, "product_variants") : Promise.resolve(true),
+            hasAddonGroups ? canUseFeature(finalPartnerId, "product_complements") : Promise.resolve(true)
         ])
 
         if (!limitCheck.allowed) {
@@ -644,6 +650,9 @@ export async function createProductComprehensiveAction(data: {
         }
         if (hasVariants && !variantsFeatureAllowed) {
             return errorResponse("Seu plano não permite o uso de variantes. Faça upgrade para desbloquear.")
+        }
+        if (hasAddonGroups && !addonsFeatureAllowed) {
+            return errorResponse("Seu plano não permite o uso de complementos e adicionais. Faça upgrade para desbloquear.")
         }
 
         const businessInfo = normalizeBusinessInfo(partnerDataRes.data?.business_info)
@@ -1125,7 +1134,7 @@ export async function updateProductComprehensiveAction(productId: string, data: 
         // 2. CSRF + ownership em paralelo (independentes)
         const [csrf, product] = await Promise.all([
             validateCSRF(data as Record<string, unknown>),
-            fetchProductAndVerifyOwnership(productId, "edit", "id, partner_id, store_id, stock_quantity, images, sku, name, description, moderation_status, video_type, video_url, video_thumbnail, external_provider, external_id"),
+            fetchProductAndVerifyOwnership(productId, "edit", "id, partner_id, store_id, stock_quantity, images, sku, name, description, moderation_status, video_type, video_url, video_thumbnail, external_provider, external_id, technical_specs"),
         ])
         if (!csrf.valid) return errorResponse(csrf.error || "CSRF inválido")
         const cleanupUser = await requireUser()
@@ -1142,6 +1151,19 @@ export async function updateProductComprehensiveAction(productId: string, data: 
         }
         if (data.images !== undefined && (!Array.isArray(data.images) || data.images.length > 50 || data.images.some((image) => typeof image !== "string" || image.length > 2048))) {
             return errorResponse("Lista de imagens inválida")
+        }
+
+        const incomingAddonGroups = Array.isArray(data.technicalSpecs?.addon_groups)
+            ? data.technicalSpecs.addon_groups
+            : []
+        if (incomingAddonGroups.length > 0) {
+            const currentAddonGroups = Array.isArray((product as any).technical_specs?.addon_groups)
+                ? (product as any).technical_specs.addon_groups
+                : []
+            const addonsChanged = JSON.stringify(currentAddonGroups) !== JSON.stringify(incomingAddonGroups)
+            if (addonsChanged && !(await canUseFeature(product.partner_id, "product_complements"))) {
+                return errorResponse("Seu plano não permite o uso de complementos e adicionais. Faça upgrade para desbloquear.")
+            }
         }
 
         if (data.stockQuantity !== undefined && Number(data.stockQuantity) !== Number(product.stock_quantity || 0)) {

@@ -27,6 +27,11 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
+  // Rota dedicada de captura de indicação (/r/CODIGO): não precisa passar pelo middleware do Supabase
+  if (path.startsWith("/r/")) {
+    return NextResponse.next()
+  }
+
   const isStaticLegalOrHelpPage =
     path.startsWith("/institucional/") ||
     path.startsWith("/ajuda/") ||

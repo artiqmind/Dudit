@@ -71,7 +71,7 @@ export type CarrierQuoteResult =
 export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
   switch (reason) {
     case "plan":
-      return "Entrega nacional exige o plano Escalar ou o aplicativo de Frete Nacional (SuperFrete)."
+      return "Entrega nacional exige o plano Escalar, o Pacote Venda Online ou o aplicativo Frete Nacional (SuperFrete)."
     case "origin_missing":
       return "Frete indisponível: cadastre o CEP de origem nas configurações do SuperFrete."
     case "invalid_destination":

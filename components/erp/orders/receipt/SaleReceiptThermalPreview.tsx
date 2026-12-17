@@ -28,7 +28,7 @@ type SaleReceiptThermalPreviewProps = {
 export default function SaleReceiptThermalPreview({
     data,
     footerMessage,
-    showAcknowledgment = true,
+    showAcknowledgment = false,
     printMode = false,
     thermalWidth = "80mm",
 }: SaleReceiptThermalPreviewProps) {
@@ -43,7 +43,7 @@ export default function SaleReceiptThermalPreview({
         data.items.length > 0
     )
 
-    const shouldShowAck = showAcknowledgment && data.showAcknowledgment !== false
+    const shouldShowAck = showAcknowledgment && data.showAcknowledgment === true
 
     return (
         <ReceiptThermalShell printMode={printMode} thermalWidth={thermalWidth}>

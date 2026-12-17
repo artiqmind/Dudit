@@ -1027,6 +1027,13 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     businessMode={data.businessMode || (data.isDesapego ? "desapego" : data.isQuickMode ? "quick" : "erp")}
                     sellsProducts={data.sellsProducts}
                     sellsServices={data.sellsServices}
+                    initialActiveResources={
+                        data.activeResources ??
+                        (Array.isArray(data.businessInfo?.activeResources)
+                            ? data.businessInfo.activeResources
+                            : undefined)
+                    }
+                    initialPaymentMethodsActive={data.hasActivePaymentMethods}
                     onSuccess={() => {
                         setOnboardingCompleted(true);
                         setShowOnboardingWizard(false);

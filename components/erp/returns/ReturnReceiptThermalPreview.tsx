@@ -73,7 +73,7 @@ export default function ReturnReceiptThermalPreview({
     partnerHeader,
     partnerName,
     footerMessage,
-    showAcknowledgment = true,
+    showAcknowledgment = false,
     printMode = false,
     thermalWidth = "80mm",
 }: ReturnReceiptThermalPreviewProps) {

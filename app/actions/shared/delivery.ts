@@ -6,7 +6,7 @@ import { getAdminClient } from "@/lib/supabase/admin"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { getPartnerCapabilities } from "@/lib/services/partner-capabilities"
 import { calculateDeliveryFee, getEffectiveMaxDeliveryKm, hasDeliveryRatesConfigured, type DeliveryFeeRule, type DeliverySettings } from "@/lib/delivery/fee"
-import { resolveDeliveryPlanCapability } from "@/lib/delivery/plan"
+import { applyDeliveryAddonAccess, resolveDeliveryPlanCapability } from "@/lib/delivery/plan"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { calculateDistance, geocodeAddress } from "@/lib/services/location.service"
@@ -90,6 +90,25 @@ function mapRuleRow(row: any): DeliveryFeeRule {
   }
 }
 
+/**
+ * Capacidade efetiva de entrega considerando plano + add-ons logísticos.
+ *
+ * `deliveryOnly` evita consultar os add-ons quando o plano já inclui delivery
+ * (Crescer/Escalar) — usado em fluxos quentes como cotação de frete.
+ */
+async function resolvePartnerDeliveryCapability(
+  partnerId: string,
+  planSlug: string,
+  options?: { deliveryOnly?: boolean },
+): Promise<ReturnType<typeof resolveDeliveryPlanCapability>> {
+  const base = resolveDeliveryPlanCapability(planSlug)
+  const needsAddonLookup = options?.deliveryOnly ? !base.deliveryEnabled : !base.carrierEnabled
+  const addonAccess = needsAddonLookup
+    ? await hasSuperFreteAccess(partnerId, planSlug).catch(() => false)
+    : base.carrierEnabled
+  return applyDeliveryAddonAccess(base, addonAccess)
+}
+
 // Configuração de entrega (settings + regras + coordenada de origem) é estática
 // por parceiro/loja - não depende do destino nem do subtotal. O carrinho cota o
 // frete a cada alteração de seleção/quantidade/endereço; sem cache cada cotação
@@ -103,9 +122,11 @@ import {
   invalidateStoreCapabilityCache,
   invalidateServiceAttendanceCache,
   invalidateCarrierFreeShippingRulesCache,
+  invalidatePartnerDeliveryConfigCache,
   deliveryContext,
   storeCapability,
   serviceAttendance,
+  partnerDeliveryConfig,
   type DeliveryContext,
 } from "@/lib/delivery/order-cache"
 import {
@@ -214,29 +235,11 @@ async function resolveDeliveryContext(
   return ctx
 }
 
-const PARTNER_DELIVERY_CONFIG_TTL_MS = 180_000 // 3 minutes (clearPartnerDeliveryConfigCache invalidates on edit)
-const PARTNER_DELIVERY_CONFIG_MAX = 500
-const partnerDeliveryConfigCache = new Map<string, { data: any; expiresAt: number }>()
-const partnerDeliveryConfigInFlight = new Map<string, Promise<any>>()
-
-function clearPartnerDeliveryConfigCache(partnerId: string): void {
-  for (const key of partnerDeliveryConfigCache.keys()) {
-    if (key.startsWith(`${partnerId}|`)) {
-      partnerDeliveryConfigCache.delete(key)
-    }
-  }
-  for (const key of partnerDeliveryConfigInFlight.keys()) {
-    if (key.startsWith(`${partnerId}|`)) {
-      partnerDeliveryConfigInFlight.delete(key)
-    }
-  }
-}
-
 export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?: string | null) {
   const cacheKey = `${partnerId}|${storeId || ""}`
-  const cached = partnerDeliveryConfigCache.get(cacheKey)
-  if (cached && Date.now() < cached.expiresAt) {
-    return cached.data as {
+  const cached = partnerDeliveryConfig.get(cacheKey, Date.now())
+  if (cached) {
+    return cached as {
       success: true
       planSlug: string
       capability: ReturnType<typeof resolveDeliveryPlanCapability>
@@ -246,13 +249,12 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
     }
   }
 
-  const existing = partnerDeliveryConfigInFlight.get(cacheKey)
+  const existing = partnerDeliveryConfig.getInFlight(cacheKey)
   if (existing) return existing
 
   const pending = (async () => {
     const supabase = getAdminClient()
     const plan = await getPartnerPlan(partnerId)
-    const baseCapability = resolveDeliveryPlanCapability(plan.slug)
 
     let rulesQuery = supabase.from("delivery_fee_rules").select("*").eq("partner_id", partnerId)
     if (storeId) {
@@ -261,26 +263,22 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
       rulesQuery = rulesQuery.is("store_id", null)
     }
 
-    const [settingsRow, { data: rules }, superFreteAllowed] = await Promise.all([
+    // Pacote Venda Online (R$ 19,90 no Grátis) libera delivery local, atendimento
+    // a domicílio e frete por transportadora; cobrança por km adicional, distância
+    // máxima e regras por horário continuam exclusivos do Escalar.
+    const [settingsRow, { data: rules }, capability] = await Promise.all([
       resolveDeliverySettingsRow(supabase, partnerId, storeId),
       rulesQuery.order("start_time"),
-      hasSuperFreteAccess(partnerId, plan.slug).catch(() => false),
+      resolvePartnerDeliveryCapability(partnerId, plan.slug),
     ])
 
     // Só consulta partner_integrations (SuperFrete) quando o plano/add-on realmente libera SuperFrete.
-    const superFreteIntegration = superFreteAllowed
+    const superFreteIntegration = capability.carrierEnabled
       ? await findSuperFreteIntegration(supabase, partnerId)
       : null
 
-    // Pacote Venda Online (R$ 19,90 no Grátis) libera também o delivery local normal;
-    // cobrança por km adicional e regras por horário continuam exclusivos do Escalar.
-    const capability = {
-      ...baseCapability,
-      deliveryEnabled: baseCapability.deliveryEnabled || superFreteAllowed,
-    }
-
     const hasSuperFrete = Boolean(
-      superFreteAllowed &&
+      capability.carrierEnabled &&
       superFreteIntegration &&
       superFreteIntegration.status === "connected" &&
       superFreteIntegration.access_token_encrypted,
@@ -297,21 +295,13 @@ export async function getPartnerDeliveryConfigAction(partnerId: string, storeId?
       rules: normalizedRules,
     }
 
-    if (partnerDeliveryConfigCache.size >= PARTNER_DELIVERY_CONFIG_MAX) {
-      partnerDeliveryConfigCache.clear()
-    }
-    partnerDeliveryConfigCache.set(cacheKey, {
-      data: result,
-      expiresAt: Date.now() + PARTNER_DELIVERY_CONFIG_TTL_MS,
-    })
+    partnerDeliveryConfig.set(cacheKey, result)
     return result
   })().finally(() => {
-    if (partnerDeliveryConfigInFlight.get(cacheKey) === pending) {
-      partnerDeliveryConfigInFlight.delete(cacheKey)
-    }
+    partnerDeliveryConfig.clearInFlight(cacheKey, pending)
   })
 
-  partnerDeliveryConfigInFlight.set(cacheKey, pending)
+  partnerDeliveryConfig.setInFlight(cacheKey, pending)
   return pending
 }
 
@@ -343,7 +333,10 @@ export async function resolveStoreFulfillmentCapabilities(
     ? config.capability.deliveryEnabled
     : baseCapability.deliveryEnabled
   const settings = config.success ? config.settings : null
-  const deliveriesEnabled = capabilities.hasDeliveries
+  // O módulo de entregas precisa estar ativo e o plano/add-on precisa liberar
+  // delivery. `hasDeliveries` considera apenas o plano, então parceiros no
+  // Começar com o Pacote Venda Online ficavam sem delivery no checkout.
+  const deliveriesEnabled = capabilities.isResourceActive("deliveries") && effectiveDeliveryEnabled
 
   const caps: StoreFulfillmentCapabilities = {
     delivery: deliveriesEnabled && effectiveDeliveryEnabled && Boolean(settings?.isDeliveryEnabled ?? false),
@@ -376,14 +369,7 @@ export async function upsertPartnerDeliveryConfigAction(input: {
   }
   const supabase = await getSupabaseServerClient()
   const plan = await getPartnerPlan(input.partnerId)
-  const baseCapability = resolveDeliveryPlanCapability(plan.slug)
-  const superFreteAllowed = baseCapability.deliveryEnabled
-    ? true
-    : await hasSuperFreteAccess(input.partnerId, plan.slug).catch(() => false)
-  const capability = {
-    ...baseCapability,
-    deliveryEnabled: baseCapability.deliveryEnabled || superFreteAllowed,
-  }
+  const capability = await resolvePartnerDeliveryCapability(input.partnerId, plan.slug, { deliveryOnly: true })
 
   if (!capability.deliveryEnabled) {
     return { success: false as const, error: "Seu plano atual não possui recurso de entrega." }
@@ -403,7 +389,7 @@ export async function upsertPartnerDeliveryConfigAction(input: {
     deliveryPayer: input.settings.deliveryPayer === "seller" ? "seller" : "customer",
   }
 
-  if (plan.slug === "free" && !superFreteAllowed && normalized.deliveryPayer === "seller") {
+  if (plan.slug === "free" && !capability.addonUnlocked && normalized.deliveryPayer === "seller") {
     return { success: false as const, error: "A opção \"Quem paga a entrega\" está disponível no Pacote Venda Online ou nos planos Crescer e Escalar." }
   }
 
@@ -446,7 +432,7 @@ export async function upsertPartnerDeliveryConfigAction(input: {
   if (!capability.advancedEnabled) {
     await supabase.from("delivery_fee_rules").delete().eq("partner_id", input.partnerId)
   }
-  clearPartnerDeliveryConfigCache(input.partnerId)
+  invalidatePartnerDeliveryConfigCache(input.partnerId)
   invalidateDeliveryContextCache(input.partnerId)
   invalidateStoreCapabilityCache(input.partnerId)
   return { success: true as const }
@@ -482,7 +468,7 @@ export async function upsertDeliveryFeeRuleAction(input: {
   }
   const { error } = await supabase.from("delivery_fee_rules").upsert(payload)
   if (error) return { success: false as const, error: error.message }
-  clearPartnerDeliveryConfigCache(input.partnerId)
+  invalidatePartnerDeliveryConfigCache(input.partnerId)
   invalidateDeliveryContextCache(input.partnerId)
   return { success: true as const }
 }
@@ -493,7 +479,7 @@ export async function deleteDeliveryFeeRuleAction(partnerId: string, ruleId: str
   const supabase = await getSupabaseServerClient()
   const { error } = await supabase.from("delivery_fee_rules").delete().eq("partner_id", partnerId).eq("id", ruleId)
   if (error) return { success: false as const, error: error.message }
-  clearPartnerDeliveryConfigCache(partnerId)
+  invalidatePartnerDeliveryConfigCache(partnerId)
   invalidateDeliveryContextCache(partnerId)
   return { success: true as const }
 }
@@ -546,12 +532,7 @@ export async function quoteDeliveryFeeAction(input: {
     dbDestCoordsPromise,
   ])
 
-  const baseCapability = resolveDeliveryPlanCapability(plan.slug)
-  const deliveryAllowed = baseCapability.deliveryEnabled || (await hasSuperFreteAccess(input.partnerId, plan.slug).catch(() => false))
-  const capability = {
-    ...baseCapability,
-    deliveryEnabled: deliveryAllowed,
-  }
+  const capability = await resolvePartnerDeliveryCapability(input.partnerId, plan.slug, { deliveryOnly: true })
   if (!capability.deliveryEnabled) {
     return { success: false as const, error: "Entrega não disponível no plano atual." }
   }
@@ -768,10 +749,15 @@ export async function upsertServiceAttendanceSettingsAction(input: {
   }
 
   const plan = await getPartnerPlan(input.partnerId)
-  if (!hasMinimumPlan(plan.slug, "crescer")) {
+  // Atendimento a domicílio acompanha o delivery: plano Crescer+ ou add-on
+  // logístico (Pacote Venda Online no Começar / Frete Nacional no Crescer).
+  const serviceAttendanceAllowed =
+    hasMinimumPlan(plan.slug, "crescer") ||
+    (await hasSuperFreteAccess(input.partnerId, plan.slug).catch(() => false))
+  if (!serviceAttendanceAllowed) {
     return {
       success: false as const,
-      error: "Atendimento a domicílio de serviços está disponível a partir do plano Crescer.",
+      error: "Atendimento a domicílio de serviços está disponível no Pacote Venda Online ou a partir do plano Crescer.",
     }
   }
 

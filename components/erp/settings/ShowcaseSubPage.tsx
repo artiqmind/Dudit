@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import React, { useState, useCallback, useRef, useTransition, useMemo, useEffect } from "react"
 import Link from "next/link"
@@ -41,16 +41,25 @@ import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
 import { SupportModal } from "@/components/support/SupportModal"
 import { useSupabase } from "@/providers/supabase-provider"
 import { formatShowcaseSuspensionReason, SHOWCASE_SLA_HELP_URL } from "@/lib/store-context"
+import { evaluateDuditOrderFlowEligibility } from "@/lib/order-flow-eligibility"
 
 export const ShowcaseSubPage = ({
     store,
     partnerId,
     partnerOrderFlow,
+    mpConnected = false,
+    hasSellingPackAddon = false,
+    onNavigateToIntegrations,
+    onNavigateToSubscription,
     onBack,
 }: {
     store: any
     partnerId: string
     partnerOrderFlow?: string | null
+    mpConnected?: boolean
+    hasSellingPackAddon?: boolean
+    onNavigateToIntegrations?: () => void
+    onNavigateToSubscription?: () => void
     onBack: () => void
 }) => {
     const { success: notifySuccess, error: notifyError } = useNotification()
@@ -68,6 +77,18 @@ export const ShowcaseSubPage = ({
     const isQuickMode = businessInfo.mode === "quick" || businessInfo.mode === "showcase"
     const [activeTab, setActiveTab] = useState<"general" | "address" | "gallery">("general")
 
+    const duditFlowEligibility = useMemo(
+        () =>
+            evaluateDuditOrderFlowEligibility({
+                planSlug,
+                hasSellingPackAddon,
+                mpConnected,
+            }),
+        [planSlug, hasSellingPackAddon, mpConnected],
+    )
+    const rawInitialOrderFlow = partnerOrderFlow || (isQuickMode ? "whatsapp" : "dudit")
+    const effectiveInitialOrderFlow = duditFlowEligibility.eligible ? rawInitialOrderFlow : "whatsapp"
+
     const handleScroll = useCallback(() => {
         if (scrollContainerRef.current) setIsScrolled(scrollContainerRef.current.scrollTop > 5)
     }, [])
@@ -78,7 +99,7 @@ export const ShowcaseSubPage = ({
         isShowcaseActive: store.is_showcase_active ?? true,
         acceptOrdersWhenClosed: store.accept_orders_when_closed ?? true,
         gallery: store.gallery || [],
-        orderFlow: partnerOrderFlow || (isQuickMode ? "whatsapp" : "dudit"),
+        orderFlow: effectiveInitialOrderFlow,
     })
 
     const initialStoreAddr = store.addresses?.[0] || store.address || {}
@@ -173,6 +194,27 @@ export const ShowcaseSubPage = ({
         generalInfo: { ...generalInfo },
         address: { ...address },
     }))
+
+    useEffect(() => {
+        if (!duditFlowEligibility.eligible && generalInfo.orderFlow === "dudit") {
+            setGeneralInfo((prev) => ({ ...prev, orderFlow: "whatsapp" }))
+            setInitialState((prev) => ({
+                ...prev,
+                generalInfo: { ...prev.generalInfo, orderFlow: "whatsapp" },
+            }))
+        } else if (
+            duditFlowEligibility.eligible &&
+            rawInitialOrderFlow === "dudit" &&
+            initialState.generalInfo.orderFlow === "whatsapp" &&
+            generalInfo.orderFlow === "whatsapp"
+        ) {
+            setGeneralInfo((prev) => ({ ...prev, orderFlow: "dudit" }))
+            setInitialState((prev) => ({
+                ...prev,
+                generalInfo: { ...prev.generalInfo, orderFlow: "dudit" },
+            }))
+        }
+    }, [duditFlowEligibility.eligible, rawInitialOrderFlow])
 
     const isDirty = useMemo(() => {
         return JSON.stringify(initialState.generalInfo) !== JSON.stringify(generalInfo) ||
@@ -334,9 +376,15 @@ export const ShowcaseSubPage = ({
 
             try {
                 if (!isDesapego) {
-                    await updatePartnerAction(partnerId, {
-                        orderFlow: generalInfo.orderFlow as any,
+                    const orderFlowToSave = duditFlowEligibility.eligible ? generalInfo.orderFlow : "whatsapp"
+                    const partnerRes = await updatePartnerAction(partnerId, {
+                        orderFlow: orderFlowToSave as any,
                     })
+                    if (partnerRes?.error) {
+                        notifyError(partnerRes.error)
+                        setIsLoading(false)
+                        return
+                    }
                 }
 
                 const result = await updateStoreAction({
@@ -902,17 +950,23 @@ export const ShowcaseSubPage = ({
                                             <ListItem
                                                 title="Gerenciar tudo na Dudit"
                                                 description="Os clientes finalizam a compra pelo checkout da Dudit e você gerencia os pedidos e pagamentos pelo painel."
-                                                icon={<MonitorIcon className="text-brand-green" size={20} />}
-                                                onClick={() => setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })}
+                                                icon={<MonitorIcon className={duditFlowEligibility.eligible ? "text-brand-green" : "text-brand-inactive-text"} size={20} />}
+                                                onClick={() => {
+                                                    if (!duditFlowEligibility.eligible) return
+                                                    setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
+                                                }}
                                                 right={
                                                     <RadioButton
                                                         name="orderFlow"
                                                         value="dudit"
-                                                        checked={generalInfo.orderFlow === "dudit"}
-                                                        onChange={() => setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })}
+                                                        checked={duditFlowEligibility.eligible && generalInfo.orderFlow === "dudit"}
+                                                        onChange={() => {
+                                                            if (!duditFlowEligibility.eligible) return
+                                                            setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
+                                                        }}
                                                     />
                                                 }
-                                                className="py-4 px-6 gap-4 cursor-pointer"
+                                                className={`py-4 px-6 gap-4 ${duditFlowEligibility.eligible ? "cursor-pointer" : "opacity-60 pointer-events-none cursor-not-allowed"}`}
                                             />
                                             <ListItem
                                                 title="Receber apenas pelo WhatsApp"
@@ -923,13 +977,64 @@ export const ShowcaseSubPage = ({
                                                     <RadioButton
                                                         name="orderFlow"
                                                         value="whatsapp"
-                                                        checked={generalInfo.orderFlow === "whatsapp"}
+                                                        checked={!duditFlowEligibility.eligible || generalInfo.orderFlow === "whatsapp"}
                                                         onChange={() => setGeneralInfo({ ...generalInfo, orderFlow: "whatsapp" })}
                                                     />
                                                 }
                                                 className="py-4 px-6 gap-4 cursor-pointer"
                                             />
                                         </div>
+
+                                        {!duditFlowEligibility.eligible && (
+                                            <div className="mt-3">
+                                                <InfoCard
+                                                    color="orange"
+                                                    title="Requisitos para receber pedidos pela Dudit"
+                                                    message="Para manter a segurança das compras e evitar golpes, o fluxo de pedidos pela Dudit exige um plano pago (Crescer ou Escalar) ou o add-on Pacote Venda Online e uma conta do Mercado Pago conectada. Enquanto isso, sua vitrine finaliza pedidos pelo WhatsApp."
+                                                    bottomElement={
+                                                        <div className="space-y-3 pt-1">
+                                                            <ul className="space-y-1 text-xs font-medium text-brand-dark dark:text-dark-heading">
+                                                                <li className={duditFlowEligibility.hasPaidPlanOrAddon ? "text-brand-green" : ""}>
+                                                                    {duditFlowEligibility.hasPaidPlanOrAddon ? "✓" : "•"} Plano pago (Crescer ou Escalar) ou add-on Pacote Venda Online
+                                                                </li>
+                                                                <li className={duditFlowEligibility.hasMercadoPagoConnected ? "text-brand-green" : ""}>
+                                                                    {duditFlowEligibility.hasMercadoPagoConnected ? "✓" : "•"} Conta do Mercado Pago conectada
+                                                                </li>
+                                                            </ul>
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                {!duditFlowEligibility.hasPaidPlanOrAddon && (
+                                                                    <>
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() => onNavigateToSubscription?.()}
+                                                                        >
+                                                                            Ver planos
+                                                                        </Button>
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() => onNavigateToIntegrations?.()}
+                                                                        >
+                                                                            Pacote Venda Online
+                                                                        </Button>
+                                                                    </>
+                                                                )}
+                                                                {!duditFlowEligibility.hasMercadoPagoConnected && (
+                                                                    <Button
+                                                                        variant="filled"
+                                                                        size="sm"
+                                                                        onClick={() => onNavigateToIntegrations?.()}
+                                                                    >
+                                                                        Conectar Mercado Pago
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    }
+                                                />
+                                            </div>
+                                        )}
                                     </FormSection>
 
                                     {/* Banner da Vitrine */}

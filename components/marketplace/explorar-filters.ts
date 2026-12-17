@@ -6,6 +6,8 @@
  * servidor.
  */
 
+import { isStoreDeliveryActive } from "@/lib/services/location.service"
+
 /** Categoria "pseudo" que agrupa tudo que não está numa categoria conhecida. */
 export const OUTROS_CATEGORY = "Outros"
 
@@ -232,9 +234,7 @@ export function getItemDeliverySettings(item: any): any {
 }
 
 export function isDeliveryEnabled(item: any): boolean {
-    const settings = getItemDeliverySettings(item)
-    if (!settings) return true
-    return settings.is_delivery_enabled !== false && settings.isDeliveryEnabled !== false
+    return isStoreDeliveryActive(getItemDeliverySettings(item))
 }
 
 export function hasFreeDelivery(item: any): boolean {

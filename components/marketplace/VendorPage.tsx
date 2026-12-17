@@ -16,7 +16,7 @@ import { useSupabase } from "@/providers/supabase-provider"
 import { trackEvent } from "@/lib/analytics"
 import { formatCurrency, formatDate, formatMonth, formatYear, formatNumber } from "@/lib/utils"
 import { normalizeOpeningHours, getOpenNowStatus } from "@/lib/utils/opening-hours"
-import { calculateDistance, estimateAverageDeliveryTime, estimateDeliveryFeeLabel, formatAverageDeliveryTimeFromRange, estimateDeliveryTimeRange } from "@/lib/services/location.service"
+import { calculateDistance, estimateAverageDeliveryTime, estimateDeliveryFeeLabel, formatAverageDeliveryTimeFromRange, estimateDeliveryTimeRange, isStoreDeliveryActive } from "@/lib/services/location.service"
 import { getEffectiveMaxDeliveryKm, MAX_LOCAL_DELIVERY_FALLBACK_KM } from "@/lib/delivery/fee"
 import { Tabs, TabsList, TabsTrigger } from "@/components/reusable/Tabs"
 import { pushUrl, replaceUrl } from "@/lib/navigation/history"
@@ -1051,7 +1051,7 @@ function DeliveryCalculatorModal({
         const storeLng = partner?.lng ?? partner?.longitude ?? null
         const rawSettings = partner?.delivery_settings || null
         const settings = Array.isArray(rawSettings) ? rawSettings[0] : rawSettings
-        const isDeliveryEnabled = settings?.is_delivery_enabled !== false && settings?.isDeliveryEnabled !== false
+        const isDeliveryEnabled = isStoreDeliveryActive(settings)
 
         let distanceKm: number | null = null
         if (destCoords && storeLat != null && storeLng != null && !isNaN(Number(storeLat)) && !isNaN(Number(storeLng))) {
@@ -1587,7 +1587,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
 
     // Resolve cálculo no servidor se a loja não tiver latitude/longitude direta
     useEffect(() => {
-        if (!effectiveCoords) {
+        if (!effectiveCoords || !isStoreDeliveryActive(partner?.delivery_settings)) {
             setServerDelivery(null)
             return
         }
@@ -1638,7 +1638,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
     const deliveryInfo = useMemo(() => {
         const rawSettings = partner?.delivery_settings || null
         const settings = Array.isArray(rawSettings) ? rawSettings[0] : rawSettings
-        const isDeliveryEnabled = settings?.is_delivery_enabled !== false && settings?.isDeliveryEnabled !== false
+        const isDeliveryEnabled = isStoreDeliveryActive(settings)
         const sellsProducts = partner?.offeringType ? partner.offeringType !== "services" : (products?.length > 0)
 
         const storeLat = partner?.lat ?? partner?.latitude ?? null

@@ -695,18 +695,17 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                                 </div>
 
                                 <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
-                                {!isDesapego && (
                                     <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="general">
                                             Dados gerais
                                             {getTabErrorCount("general") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
                                         </TabsTrigger>
-                                        {!isQuick && (
+                                        {!isQuick && !isDesapego && (
                                             <TabsTrigger value="resources" disabled={isLoadingDetails}>
                                                 Itens e Recursos
                                             </TabsTrigger>
                                         )}
-                                        {!isQuick && (
+                                        {!isQuick && !isDesapego && (
                                             <TabsTrigger value="staff" disabled={isLoadingDetails}>
                                                 Profissionais
                                             </TabsTrigger>
@@ -714,7 +713,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                                         <TabsTrigger value="marketplace" disabled={isLoadingDetails}>
                                             Vitrine online
                                         </TabsTrigger>
-                                        {serviceData.show_in_marketplace && internalMode === "details" && (
+                                        {!isDesapego && serviceData.show_in_marketplace && internalMode === "details" && (
                                             <TabsTrigger value="metrics" disabled={isLoadingDetails}>
                                                 <span className="inline-flex items-center gap-2">
                                                     Métricas
@@ -730,7 +729,6 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                                             </TabsTrigger>
                                         ))}
                                     </TabsList>
-                                )}
                                 </div>
                             </div>
                         </div>

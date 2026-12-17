@@ -14,7 +14,6 @@ import {
     Users,
     Settings2Icon,
     ExportFileIcon,
-    UploadIcon,
     StarIcon,
     CalendarOffIcon,
     ReloadIcon
@@ -50,7 +49,6 @@ interface AppointmentsPageControlsProps {
     onResetView: () => void;
     onExport: () => void;
     isExporting: boolean;
-    onImport?: () => void;
     onOpenSuggestions?: () => void;
     hasEscalarPlan?: boolean;
 }
@@ -76,7 +74,6 @@ const AppointmentsPageControls: React.FC<AppointmentsPageControlsProps> = ({
     onResetView,
     onExport,
     isExporting,
-    onImport,
     onOpenSuggestions,
     hasEscalarPlan,
 }) => {
@@ -336,14 +333,6 @@ const AppointmentsPageControls: React.FC<AppointmentsPageControlsProps> = ({
                                 >
                                     <ExportFileIcon size={16} /> {isExporting ? "Exportando..." : "Exportar"}
                                 </button>
-                                {onImport && (
-                                    <button
-                                        onClick={onImport}
-                                        className="flex items-center gap-2 w-full text-left px-3 py-2 text-sm font-semibold text-gray-750 hover:bg-gray-50 dark:text-dark-body dark:hover:bg-zinc-800 rounded-md"
-                                    >
-                                        <UploadIcon size={16} /> Importar agendamentos
-                                    </button>
-                                )}
                             </div>
                         </Dropdown>
 

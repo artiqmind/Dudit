@@ -83,9 +83,7 @@ export async function generateFailedRowsReport(
       ? "produtos"
       : entityType === "services"
         ? "servicos"
-        : entityType === "appointments"
-          ? "agendamentos"
-          : "clientes"
+        : "clientes"
   const filename = `falhas-importacao-${entitySlug}-${Date.now().toString().slice(-6)}.xlsx`
 
   return {

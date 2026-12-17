@@ -41,7 +41,7 @@ export default function ReturnPrintModal({ isOpen, onClose, returnId, partnerId,
     const [format, setFormat] = useState<Format>("thermal")
     const [isDownloading, setIsDownloading] = useState(false)
     const [returnRequest, setReturnRequest] = useState<any>(null)
-    const [showAcknowledgment, setShowAcknowledgment] = useState(true)
+    const [showAcknowledgment, setShowAcknowledgment] = useState(false)
     const [footerMessage, setFooterMessage] = useState<string | null>(null)
     const [partnerHeader, setPartnerHeader] = useState<SaleReceiptPartnerHeader>({
         fantasyName: "",
@@ -82,12 +82,12 @@ export default function ReturnPrintModal({ isOpen, onClose, returnId, partnerId,
                 setPartnerHeader(headerRes.data)
             }
             if (policyRes.success && policyRes.data?.policy) {
-                setShowAcknowledgment(policyRes.data.policy.receiptShowAcknowledgment !== false)
+                setShowAcknowledgment(policyRes.data.policy.receiptShowAcknowledgment === true)
                 setFooterMessage(policyRes.data.policy.receiptMessage?.trim() || null)
             } else {
                 const snapshot = returnRes.success ? (returnRes.data as any)?.policySnapshot : null
                 if (snapshot?.receipt_show_acknowledgment !== undefined) {
-                    setShowAcknowledgment(snapshot.receipt_show_acknowledgment !== false)
+                    setShowAcknowledgment(snapshot.receipt_show_acknowledgment === true)
                 }
                 if (snapshot?.receipt_message) {
                     setFooterMessage(String(snapshot.receipt_message).trim() || null)

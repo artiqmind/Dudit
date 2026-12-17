@@ -49,6 +49,7 @@ import {
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { useNotification } from "@/hooks/use-notification"
 import { useMediaQuery } from "@/hooks"
+import { pushUrl } from "@/lib/navigation/history"
 
 function toMinutes(time: string): number {
     const [h, m] = String(time || "00:00").split(":").map((v) => Number(v || 0))
@@ -84,11 +85,12 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
     const { success: notifySuccess, error: notifyError } = useNotification()
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
-    const [planSlug, setPlanSlug] = useState("free")
     const [isScrolled, setIsScrolled] = useState(false)
     const scrollContainerRef = useRef<HTMLDivElement>(null)
     const [advancedEnabled, setAdvancedEnabled] = useState(false)
     const [deliveryEnabled, setDeliveryEnabled] = useState(false)
+    const [carrierEnabled, setCarrierEnabled] = useState(false)
+    const [serviceAttendanceEnabled, setServiceAttendanceEnabled] = useState(false)
     const [chargeByDistance, setChargeByDistance] = useState(false)
     const [editingRule, setEditingRule] = useState<any | null>(null)
     const [ruleToDelete, setRuleToDelete] = useState<any | null>(null)
@@ -163,8 +165,8 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
         if (scrollContainerRef.current) setIsScrolled(scrollContainerRef.current.scrollTop > 5)
     }, [])
 
-    const isFree = planSlug === "free"
-    const canConfigureLocalDelivery = !isFree || deliveryEnabled
+    // A capacidade já vem efetiva do servidor (plano + add-ons logísticos).
+    const canConfigureLocalDelivery = deliveryEnabled
 
     const handlePayerSelect = useCallback((payer: "customer" | "seller") => {
         if (!canConfigureLocalDelivery) {
@@ -178,9 +180,10 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
         setLoading(true)
         const res = await getPartnerDeliveryConfigAction(partnerId, storeId)
         if (res.success) {
-            setPlanSlug(res.planSlug)
             setDeliveryEnabled(Boolean(res.capability.deliveryEnabled))
             setAdvancedEnabled(res.capability.advancedEnabled)
+            setCarrierEnabled(Boolean(res.capability.carrierEnabled))
+            setServiceAttendanceEnabled(Boolean(res.capability.serviceAttendanceEnabled))
             const sfEnabled = Boolean(res.hasSuperFrete)
             setHasSuperFrete(sfEnabled)
             setSettings({
@@ -293,20 +296,22 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 } else {
                                                     notifyError("Erro ao salvar", res.error || "Ocorreu um erro ao salvar as configurações.")
                                                 }
-                                                const svcRes = await upsertServiceAttendanceSettingsAction({
-                                                    partnerId,
-                                                    storeId,
-                                                    settings: {
-                                                        maxServiceKm: serviceSettings.maxServiceKm ? Number(serviceSettings.maxServiceKm) : null,
-                                                        travelFeeMode: serviceSettings.travelFeeMode,
-                                                        freeTravelKm: Number(serviceSettings.freeTravelKm || 0),
-                                                        travelFlatFee: Number(serviceSettings.travelFlatFee || 0),
-                                                        travelPerKm: Number(serviceSettings.travelPerKm || 0),
-                                                        enforceServiceArea: serviceSettings.enforceServiceArea,
-                                                    },
-                                                })
-                                                if (!svcRes.success) {
-                                                    notifyError("Erro ao salvar atendimento", svcRes.error || "Não foi possível salvar as configurações de atendimento de serviços.")
+                                                if (serviceAttendanceEnabled) {
+                                                    const svcRes = await upsertServiceAttendanceSettingsAction({
+                                                        partnerId,
+                                                        storeId,
+                                                        settings: {
+                                                            maxServiceKm: serviceSettings.maxServiceKm ? Number(serviceSettings.maxServiceKm) : null,
+                                                            travelFeeMode: serviceSettings.travelFeeMode,
+                                                            freeTravelKm: Number(serviceSettings.freeTravelKm || 0),
+                                                            travelFlatFee: Number(serviceSettings.travelFlatFee || 0),
+                                                            travelPerKm: Number(serviceSettings.travelPerKm || 0),
+                                                            enforceServiceArea: serviceSettings.enforceServiceArea,
+                                                        },
+                                                    })
+                                                    if (!svcRes.success) {
+                                                        notifyError("Erro ao salvar atendimento", svcRes.error || "Não foi possível salvar as configurações de atendimento de serviços.")
+                                                    }
                                                 }
                                                 await reload()
                                                 setSaving(false)
@@ -321,8 +326,8 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 {/* Tabs */}
                                 <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
                                     <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
-                                        <TabsTrigger value="delivery">{hasSuperFrete ? "Delivery" : "Entrega"}</TabsTrigger>
-                                        {hasSuperFrete && (
+                                        <TabsTrigger value="delivery">{carrierEnabled ? "Delivery" : "Entrega"}</TabsTrigger>
+                                        {carrierEnabled && (
                                             <TabsTrigger value="carrier">Transportadora</TabsTrigger>
                                         )}
                                         <TabsTrigger value="service">Atendimento a domicílio</TabsTrigger>
@@ -372,7 +377,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                                     }
                                                                     setSettings(s => ({ ...s, isDeliveryEnabled: checked }))
                                                                 }}
-                                                                className={isFree ? "opacity-50 pointer-events-none" : ""}
+                                                                className=""
                                                             />
                                                         </div>
 
@@ -390,7 +395,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                                     }
                                                                     setSettings(s => ({ ...s, isPickupEnabled: checked }))
                                                                 }}
-                                                                className={isFree ? "opacity-50 pointer-events-none" : ""}
+                                                                className=""
                                                             />
                                                         </div>
 
@@ -405,7 +410,6 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                             title={
                                                                 <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading inline-flex items-center gap-2">
                                                                     Distância e Entrega
-                                                                    {isFree && <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />}
                                                                 </span>
                                                             }
                                                             defaultOpen={true}
@@ -633,12 +637,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
 
                                                 {/* Mobile/Tablet - Quem paga a entrega como FormSection */}
                                                 <div className="lg:hidden">
-                                                    <FormSection title={
-                                                        <span className="inline-flex items-center gap-2">
-                                                            Quem paga a entrega
-                                                            {isFree && <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />}
-                                                        </span>
-                                                    }>
+                                                    <FormSection title="Quem paga a entrega">
                                                         <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body -mt-4 mb-3">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
                                                         <div className="flex rounded-lg border border-brand-border dark:border-dark-border overflow-hidden">
                                                             <button
@@ -647,7 +646,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                                 className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${settings.deliveryPayer === "customer"
                                                                     ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
                                                                     : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                    } ${isFree ? "opacity-50" : ""}`}
+                                                                    }`}
                                                             >
                                                                 Cliente
                                                             </button>
@@ -657,7 +656,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                                 className={`flex-1 px-3 py-2 text-xs font-medium transition-colors border-l border-brand-border dark:border-dark-border ${settings.deliveryPayer === "seller"
                                                                     ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
                                                                     : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                    } ${isFree ? "opacity-50" : ""}`}
+                                                                    }`}
                                                             >
                                                                 Vendedor
                                                             </button>
@@ -668,12 +667,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
 
                                             {/* Right Column / Sidebar - Entrega tab */}
                                             <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                                <SidebarCard hasTopStrip hasSeparator title={
-                                                    <span className="inline-flex items-center gap-2">
-                                                        Quem paga a entrega
-                                                        {isFree && <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />}
-                                                    </span>
-                                                }>
+                                                <SidebarCard hasTopStrip hasSeparator title="Quem paga a entrega">
                                                     <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
                                                     <div className="flex rounded-lg border border-brand-border dark:border-dark-border overflow-hidden">
                                                         <button
@@ -682,7 +676,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                             className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${settings.deliveryPayer === "customer"
                                                                 ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
                                                                 : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                } ${isFree ? "opacity-50" : ""}`}
+                                                                }`}
                                                         >
                                                             Cliente
                                                         </button>
@@ -692,7 +686,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                             className={`flex-1 px-3 py-2 text-xs font-medium transition-colors border-l border-brand-border dark:border-dark-border ${settings.deliveryPayer === "seller"
                                                                 ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
                                                                 : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                } ${isFree ? "opacity-50" : ""}`}
+                                                                }`}
                                                         >
                                                             Vendedor
                                                         </button>
@@ -705,9 +699,22 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 </TabsContent>
 
                                 {/* Tab: Transportadora (SuperFrete) */}
-                                {hasSuperFrete && (
+                                {carrierEnabled && (
                                     <TabsContent value="carrier" className="mt-0 focus-visible:outline-none">
                                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                            {!hasSuperFrete ? (
+                                                <div className="py-12">
+                                                    <IconPlaceholder
+                                                        icon={TruckIcon}
+                                                        title="Conecte o SuperFrete para configurar o frete por transportadora"
+                                                        subtitle="O frete nacional por transportadora já está liberado no seu plano/add-on. Conecte sua conta SuperFrete em Configurações > Integrações para criar regras de frete grátis por estado."
+                                                        itemButton={{
+                                                            text: "Ir para Integrações",
+                                                            action: () => pushUrl("/erp/configuracoes?tab=integracoes"),
+                                                        }}
+                                                    />
+                                                </div>
+                                            ) : (
                                             <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                                 {/* Main Content - Left Column */}
                                                 <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
@@ -938,6 +945,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                     </SidebarCard>
                                                 </div>
                                             </div>
+                                            )}
                                         </motion.div>
                                     </TabsContent>
                                 )}
@@ -945,14 +953,14 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 {/* Tab: Atendimento a domicílio */}
                                 <TabsContent value="service" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                                        {isFree ? (
+                                        {!serviceAttendanceEnabled ? (
                                             <div className="py-12">
                                                 <IconPlaceholder
                                                     placeholderType="image"
                                                     imageSrc="/images/mascots/Servicos.png"
-                                                    imageAlt="Recurso do plano Crescer"
-                                                    title="Atendimento a domicílio no plano Crescer"
-                                                    subtitle="Configure distância máxima e taxas de deslocamento para serviços a domicílio a partir do plano Crescer."
+                                                    imageAlt="Recurso do Pacote Venda Online ou plano Crescer"
+                                                    title="Atendimento a domicílio no Pacote Venda Online ou plano Crescer"
+                                                    subtitle="Configure distância máxima e taxas de deslocamento para serviços a domicílio com o Pacote Venda Online ou a partir do plano Crescer."
                                                     itemButton={{
                                                         text: "Conhecer plano Crescer",
                                                         action: () => openPlanUpgrade("crescer"),
@@ -1062,20 +1070,22 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                             } else {
                                 notifyError("Erro ao salvar", res.error || "Ocorreu um erro ao salvar as configurações.")
                             }
-                            const svcRes = await upsertServiceAttendanceSettingsAction({
-                                partnerId,
-                                storeId,
-                                settings: {
-                                    maxServiceKm: serviceSettings.maxServiceKm ? Number(serviceSettings.maxServiceKm) : null,
-                                    travelFeeMode: serviceSettings.travelFeeMode,
-                                    freeTravelKm: Number(serviceSettings.freeTravelKm || 0),
-                                    travelFlatFee: Number(serviceSettings.travelFlatFee || 0),
-                                    travelPerKm: Number(serviceSettings.travelPerKm || 0),
-                                    enforceServiceArea: serviceSettings.enforceServiceArea,
-                                },
-                            })
-                            if (!svcRes.success) {
-                                notifyError("Erro ao salvar atendimento", svcRes.error || "Não foi possível salvar as configurações de atendimento de serviços.")
+                            if (serviceAttendanceEnabled) {
+                                const svcRes = await upsertServiceAttendanceSettingsAction({
+                                    partnerId,
+                                    storeId,
+                                    settings: {
+                                        maxServiceKm: serviceSettings.maxServiceKm ? Number(serviceSettings.maxServiceKm) : null,
+                                        travelFeeMode: serviceSettings.travelFeeMode,
+                                        freeTravelKm: Number(serviceSettings.freeTravelKm || 0),
+                                        travelFlatFee: Number(serviceSettings.travelFlatFee || 0),
+                                        travelPerKm: Number(serviceSettings.travelPerKm || 0),
+                                        enforceServiceArea: serviceSettings.enforceServiceArea,
+                                    },
+                                })
+                                if (!svcRes.success) {
+                                    notifyError("Erro ao salvar atendimento", svcRes.error || "Não foi possível salvar as configurações de atendimento de serviços.")
+                                }
                             }
                             await reload()
                             setSaving(false)

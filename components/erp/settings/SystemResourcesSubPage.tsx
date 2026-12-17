@@ -30,6 +30,10 @@ interface SystemResourcesSubPageProps {
         resourcesVersion?: number
     }
     planSlug: string
+    /** Pacote Venda Online / Frete Nacional liberam entregas no plano Começar. */
+    hasLogisticsAddon?: boolean
+    /** Pacote Venda Online libera devoluções no plano Começar. */
+    hasSellingPackAddon?: boolean
     onBack: () => void
 }
 
@@ -49,7 +53,7 @@ const RESOURCE_OFF_IMPACT: Partial<Record<SystemResourceId, string>> = {
 
 const HARD_BLOCK_RESOURCES: SystemResourceId[] = ["orders", "recurringSubscriptions"]
 
-export function SystemResourcesSubPage({ businessInfo, planSlug, onBack }: SystemResourcesSubPageProps) {
+export function SystemResourcesSubPage({ businessInfo, planSlug, hasLogisticsAddon = false, hasSellingPackAddon = false, onBack }: SystemResourcesSubPageProps) {
     const { openPlanUpgrade } = usePlanUpgrade()
     const initialResources = React.useMemo(() => resolveActiveResources(businessInfo), [businessInfo])
     const [selected, setSelected] = React.useState<SystemResourceId[]>(initialResources)
@@ -90,9 +94,17 @@ export function SystemResourcesSubPage({ businessInfo, planSlug, onBack }: Syste
 
     const isDesapego = businessInfo?.mode === "desapego"
 
+    const isResourcePlanAllowed = React.useCallback((resource: (typeof SYSTEM_RESOURCES)[number]): boolean => {
+        if (!resource.minimumPlan) return true
+        if (hasMinimumPlan(planSlug, resource.minimumPlan)) return true
+        if (resource.id === "deliveries" && hasLogisticsAddon) return true
+        if (resource.id === "returns" && hasSellingPackAddon) return true
+        return false
+    }, [planSlug, hasLogisticsAddon, hasSellingPackAddon])
+
     const toggleResource = (resourceId: SystemResourceId, checked: boolean) => {
         const resource = SYSTEM_RESOURCES.find((r) => r.id === resourceId)
-        if (resource?.minimumPlan && checked && !hasMinimumPlan(planSlug, resource.minimumPlan)) {
+        if (resource?.minimumPlan && checked && !isResourcePlanAllowed(resource)) {
             openPlanUpgrade(resource.minimumPlan)
             return
         }
@@ -251,7 +263,7 @@ export function SystemResourcesSubPage({ businessInfo, planSlug, onBack }: Syste
                                             const checked = selectedSet.has(resource.id)
                                             const locked = isResourceLocked(resource.id)
                                             const requiredPlan = resource.minimumPlan
-                                            const isPlanBlocked = requiredPlan ? !hasMinimumPlan(planSlug, requiredPlan) : false
+                                            const isPlanBlocked = requiredPlan ? !isResourcePlanAllowed(resource) : false
                                             const star = requiredPlan ? planStarIconForTarget(requiredPlan) : null
 
                                             return (

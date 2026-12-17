@@ -133,7 +133,7 @@ export default async function PrintReciboPage({ params, searchParams }: PageProp
     const thermalWidth = format === "thermal-58" ? "58mm" : "80mm"
     const defaultFooterMsg = policyRes.data?.receipt_message?.trim() || DEFAULT_RECEIPT_FOOTER_MESSAGE
     const footerMessage = resolvedSearchParams.footerMessage || defaultFooterMsg
-    const defaultAck = policyRes.data?.receipt_show_acknowledgment !== false
+    const defaultAck = policyRes.data?.receipt_show_acknowledgment === true
     const showAcknowledgment =
         resolvedSearchParams.showAcknowledgment !== undefined
             ? resolvedSearchParams.showAcknowledgment !== "false"

@@ -639,7 +639,7 @@ export function buildSaleReceiptFromOrder(
     null;
 
   const returnPolicyBlock =
-    policySnap && policySnap.receipt_show_policy_block !== false
+    policySnap && policySnap.receipt_show_policy_block === true
       ? {
           commercialDeadlineDays: Number(
             policySnap?.commercial?.commercial_deadline_days ?? 30,
@@ -653,8 +653,8 @@ export function buildSaleReceiptFromOrder(
       : null;
 
   const showAcknowledgment = policySnap
-    ? policySnap.receipt_show_acknowledgment !== false
-    : true;
+    ? policySnap.receipt_show_acknowledgment === true
+    : false;
 
   return {
     customerName:
@@ -810,7 +810,7 @@ export function buildSaleReceiptFromCartSnapshot(
     deliveryType: "pickup",
     isOnlinePayment: false,
     notes: snapshot.notes?.trim() || null,
-    showAcknowledgment: true,
+    showAcknowledgment: false,
     partner,
     primaryColor: options?.primaryColor,
     secondaryColor: options?.secondaryColor,

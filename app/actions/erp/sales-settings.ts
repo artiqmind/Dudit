@@ -226,8 +226,8 @@ export async function getReceiptSettingsAction(partnerId: string) {
       success: true as const,
        data: {
          receiptMessage: (policyData?.receipt_message as string | null) ?? null,
-         receiptShowPolicyBlock: (policyData?.receipt_show_policy_block as boolean | null) ?? true,
-         receiptShowAcknowledgment: (policyData?.receipt_show_acknowledgment as boolean | null) ?? true,
+         receiptShowPolicyBlock: (policyData?.receipt_show_policy_block as boolean | null) ?? false,
+         receiptShowAcknowledgment: (policyData?.receipt_show_acknowledgment as boolean | null) ?? false,
          showStorePhone: rawSales?.showStorePhone !== false,
          showStoreAddress: rawSales?.showStoreAddress !== false,
          showSellerName: rawSales?.showSellerName !== false,
@@ -274,8 +274,8 @@ export async function updateReceiptSettingsAction(
         .from("partner_return_policies")
         .update({
           receipt_message: data.receiptMessage !== undefined ? data.receiptMessage : undefined,
-          receipt_show_policy_block: data.receiptShowPolicyBlock !== undefined ? data.receiptShowPolicyBlock : true,
-          receipt_show_acknowledgment: data.receiptShowAcknowledgment !== undefined ? data.receiptShowAcknowledgment : true,
+          receipt_show_policy_block: data.receiptShowPolicyBlock !== undefined ? data.receiptShowPolicyBlock : false,
+          receipt_show_acknowledgment: data.receiptShowAcknowledgment !== undefined ? data.receiptShowAcknowledgment : false,
           updated_at: new Date().toISOString(),
         })
         .eq("partner_id", partnerId)
@@ -296,8 +296,8 @@ export async function updateReceiptSettingsAction(
           additional_warranty_days: DEFAULT_POLICY.additionalWarrantyDays,
           full_policy_text: DEFAULT_POLICY.fullPolicyText,
           receipt_message: data.receiptMessage || null,
-          receipt_show_policy_block: data.receiptShowPolicyBlock ?? true,
-          receipt_show_acknowledgment: data.receiptShowAcknowledgment ?? true,
+          receipt_show_policy_block: data.receiptShowPolicyBlock ?? false,
+          receipt_show_acknowledgment: data.receiptShowAcknowledgment ?? false,
           updated_at: new Date().toISOString(),
         })
 

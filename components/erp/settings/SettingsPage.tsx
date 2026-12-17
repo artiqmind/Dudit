@@ -50,6 +50,7 @@ import { useStore } from "@/lib/store-context"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { isSystemResourceActive } from "@/lib/system-resources"
+import { evaluateDuditOrderFlowEligibility } from "@/lib/order-flow-eligibility"
 
 interface SettingsTabsProps {
   partner: any
@@ -520,7 +521,15 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
               onBack={() => navigateToSubpage("home")}
               planGate={paymentsPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined}
               storeId={selectedStore?.id}
-              orderFlow={(partner as any)?.order_flow || (isQuick ? "whatsapp" : "dudit")}
+              orderFlow={
+                evaluateDuditOrderFlowEligibility({
+                  planSlug,
+                  hasSellingPackAddon: hasMpAddon,
+                  mpConnected,
+                }).eligible
+                  ? ((partner as any)?.order_flow || (isQuick ? "whatsapp" : "dudit"))
+                  : "whatsapp"
+              }
               isQuick={isQuick}
             />
           )}
@@ -539,9 +548,21 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
           {activePage === "subscription" && canAccessSubscription && <SubscriptionSubPage key="subscription" partnerId={partner.id} onBack={() => navigateToSubpage("home")} />}
           {activePage === "comissao" && canAccessCommissions && <CommissionsSubPage key="comissao" partnerId={partner.id} onBack={() => navigateToSubpage("home")} planGate={commissionsPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
           {activePage === "trocas" && <ReturnPolicySubPage key="trocas" partnerId={partner.id} onBack={() => navigateToSubpage("home")} />}
-          {activePage === "vitrine" && selectedStore && <ShowcaseSubPage key="vitrine" store={selectedStore} partnerId={partner.id} partnerOrderFlow={partner.order_flow} onBack={() => navigateToSubpage("home")} />}
+          {activePage === "vitrine" && selectedStore && (
+            <ShowcaseSubPage
+              key="vitrine"
+              store={selectedStore}
+              partnerId={partner.id}
+              partnerOrderFlow={partner.order_flow}
+              mpConnected={mpConnected}
+              hasSellingPackAddon={hasMpAddon}
+              onNavigateToIntegrations={() => navigateToSubpage("integrations")}
+              onNavigateToSubscription={() => navigateToSubpage("subscription")}
+              onBack={() => navigateToSubpage("home")}
+            />
+          )}
           {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} onBack={() => navigateToSubpage("home")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
-          {activePage === "resources" && <SystemResourcesSubPage key="resources" businessInfo={businessInfo} planSlug={planSlug} onBack={() => navigateToSubpage("home")} />}
+          {activePage === "resources" && <SystemResourcesSubPage key="resources" businessInfo={businessInfo} planSlug={planSlug} hasLogisticsAddon={hasSfAddon} hasSellingPackAddon={hasMpAddon} onBack={() => navigateToSubpage("home")} />}
         </AnimatePresence>
       </div>
     </FadeIn>

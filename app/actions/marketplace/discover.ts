@@ -8,6 +8,7 @@ import { calculateDistance, enrichMarketplaceDistance, formatDistanceLabel } fro
 import { applySellerDiversity, calcCategoryBrowseScore, calcTrendingScore } from "@/lib/marketplace/ranking"
 import { applyMarketplaceBadges } from "@/lib/marketplace/badges"
 import { enrichServicesWithAvailability } from "@/lib/search/service-availability"
+import { sanitizeStoreDeliverySettingsForMarketplace } from "@/lib/delivery/marketplace-delivery"
 
 function hasMpHolderVerified(partner: any): boolean {
     const integrations = partner?.partner_integrations
@@ -720,7 +721,7 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> 
             phone, rating, is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation, is_manually_verified, created_at,
             addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
             delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
-            partners!inner(id, showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), partner_integrations(provider_slug, status, metadata), reviews(count))
+            partners!inner(id, business_info, category_id, showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), partner_integrations(provider_slug, status, metadata), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
         `)
         .eq("is_active", true)
         .in("partner_id", allIds)
@@ -731,10 +732,11 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> 
 
     if (error || !data) return []
     const { isShowcaseAdminSuspended } = await import("@/lib/commerce/store-showcase")
-    return (data as any[]).filter((s: any) => {
+    const visibleStores = (data as any[]).filter((s: any) => {
         const p = Array.isArray(s.partners) ? s.partners[0] : s.partners
         return !isShowcaseAdminSuspended(s) && !isShowcaseAdminSuspended(p)
     })
+    return sanitizeStoreDeliverySettingsForMarketplace(visibleStores)
 })
 
 // ─── SECTION FETCHERS ───────────────────────────────────────────────────────
@@ -1710,6 +1712,8 @@ function mapVitrineItem(store: any) {
     const reviewsCount = p?.reviews?.[0]?.count || 0
     const isManuallyVerified = Boolean(store.is_manually_verified)
     const mpHolderVerified = hasMpHolderVerified(p)
+    const rawCategory = Array.isArray(p?.category) ? p.category[0] : p?.category
+    const categoryName = rawCategory?.parent?.name || rawCategory?.name || null
     return {
         id: store.id,
         short_id: store.short_id || null,
@@ -1728,7 +1732,7 @@ function mapVitrineItem(store: any) {
         images: storeImage ? [storeImage] : [],
         rating: store.rating,
         reviewsCount,
-        category: null,
+        category: categoryName,
         delivery_settings: rawDelivery || null,
         partners: {
             id: store.id,

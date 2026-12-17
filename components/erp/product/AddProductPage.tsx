@@ -176,6 +176,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
     const metricsPlanBlocked = !hasMinimumPlan(planSlug, "escalar")
     const metadataPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
     const videoPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
+    const addonsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
     const suppliersPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
 
     const businessInfo = useMemo(() => normalizeBusinessInfo(contextBusinessInfo), [contextBusinessInfo])
@@ -1205,13 +1206,13 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                 </div>
 
                                 {/* Tabs */}
-                                {!isDesapego && (
-                                    <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
-                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
-                                            <TabsTrigger value="general">
-                                                Dados gerais
-                                                {getTabErrorCount("general") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
-                                            </TabsTrigger>
+                                <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
+                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
+                                        <TabsTrigger value="general">
+                                            Dados gerais
+                                            {getTabErrorCount("general") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
+                                        </TabsTrigger>
+                                        {!isDesapego && (
                                             <TabsTrigger value="variations" disabled={isLoadingDetails}>
                                                 <span className="inline-flex items-center gap-2">
                                                     Variações
@@ -1221,42 +1222,42 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                                     {getTabErrorCount("variations") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
                                                 </span>
                                             </TabsTrigger>
-                                            {!isQuick && (
-                                                <TabsTrigger value="suppliers" disabled={isLoadingDetails}>
-                                                    <span className="inline-flex items-center gap-2">
-                                                        Fornecedores
-                                                        {suppliersPlanBlocked ? (
-                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                                        ) : null}
-                                                        {getTabErrorCount("suppliers") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
-                                                    </span>
-                                                </TabsTrigger>
-                                            )}
-                                            {productData.show_in_marketplace && (
-                                                <TabsTrigger value="marketplace" disabled={isLoadingDetails}>
-                                                    Vitrine online
-                                                    {getTabErrorCount("marketplace") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
-                                                </TabsTrigger>
-                                            )}
-                                            {productData.show_in_marketplace && internalMode === "details" && (
-                                                <TabsTrigger value="metrics" disabled={isLoadingDetails}>
-                                                    <span className="inline-flex items-center gap-2">
-                                                        Métricas
-                                                        {metricsPlanBlocked ? (
-                                                            <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
-                                                        ) : null}
-                                                        {getTabErrorCount("metrics") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
-                                                    </span>
-                                                </TabsTrigger>
-                                            )}
-                                            {extraTabs?.map((tab) => (
-                                                <TabsTrigger key={tab.value} value={tab.value} disabled={isLoadingDetails}>
-                                                    {tab.label}
-                                                </TabsTrigger>
-                                            ))}
-                                        </TabsList>
-                                    </div>
-                                )}
+                                        )}
+                                        {!isQuick && !isDesapego && (
+                                            <TabsTrigger value="suppliers" disabled={isLoadingDetails}>
+                                                <span className="inline-flex items-center gap-2">
+                                                    Fornecedores
+                                                    {suppliersPlanBlocked ? (
+                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                                                    ) : null}
+                                                    {getTabErrorCount("suppliers") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
+                                                </span>
+                                            </TabsTrigger>
+                                        )}
+                                        {(isDesapego || productData.show_in_marketplace) && (
+                                            <TabsTrigger value="marketplace" disabled={isLoadingDetails}>
+                                                Vitrine online
+                                                {getTabErrorCount("marketplace") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
+                                            </TabsTrigger>
+                                        )}
+                                        {!isDesapego && productData.show_in_marketplace && internalMode === "details" && (
+                                            <TabsTrigger value="metrics" disabled={isLoadingDetails}>
+                                                <span className="inline-flex items-center gap-2">
+                                                    Métricas
+                                                    {metricsPlanBlocked ? (
+                                                        <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
+                                                    ) : null}
+                                                    {getTabErrorCount("metrics") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
+                                                </span>
+                                            </TabsTrigger>
+                                        )}
+                                        {extraTabs?.map((tab) => (
+                                            <TabsTrigger key={tab.value} value={tab.value} disabled={isLoadingDetails}>
+                                                {tab.label}
+                                            </TabsTrigger>
+                                        ))}
+                                    </TabsList>
+                                </div>
                             </div>
                         </div>
 
@@ -1334,7 +1335,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                         )}
                                     </FadeIn>
                                 )}
-                                {activeTab === "marketplace" && productData.show_in_marketplace && (
+                                {activeTab === "marketplace" && (isDesapego || productData.show_in_marketplace) && (
                                     <FadeIn key="marketplace" className="block">
                                         {isLoadingDetails ? (
                                             <div className="flex flex-col items-center justify-center pt-24 pb-32">
@@ -1354,6 +1355,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                                 }}
                                                 onVideoChange={(video) => setProductData((prev: any) => ({ ...prev, ...video }))}
                                                 videoPlanBlocked={videoPlanBlocked}
+                                                addonsPlanBlocked={addonsPlanBlocked}
                                                 storeFulfillmentCapabilities={storeFulfillmentCaps}
                                                 isDesapego={isDesapego}
                                             />

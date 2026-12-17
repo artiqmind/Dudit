@@ -129,9 +129,12 @@ describe("entrega e distância", () => {
     it("separa entrega de retirada", () => {
         const comEntrega = { itemType: "loja", id: "1", delivery_settings: { is_delivery_enabled: true } }
         const soRetirada = { itemType: "loja", id: "2", delivery_settings: { is_delivery_enabled: false } }
+        const semConfig = { itemType: "loja", id: "3", delivery_settings: null }
         expect(matchesDeliveryFilter(comEntrega, "entrega")).toBe(true)
         expect(matchesDeliveryFilter(soRetirada, "entrega")).toBe(false)
         expect(matchesDeliveryFilter(soRetirada, "retirada")).toBe(true)
+        expect(matchesDeliveryFilter(semConfig, "entrega")).toBe(false)
+        expect(matchesDeliveryFilter(semConfig, "retirada")).toBe(true)
     })
 
     it("identifica entrega grátis", () => {

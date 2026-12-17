@@ -7,7 +7,7 @@ import { AnimatePresence } from "framer-motion"
 import { Button, IconPlaceholder, Pagination, Tabs, TabsList, TabsTrigger, ThreeDotsLoader, DefaultModal, Checkbox, SelectionBanner } from "@/components/reusable"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
+import { pushUrl } from "@/lib/navigation/history"
 import { PlusIcon, ExportFileIcon, ReturnIcon, XIcon, TrashIcon } from "@/lib/icons"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useEntityState } from "@/hooks/use-entity-state"
@@ -92,7 +92,6 @@ export default function ReturnsPage({
     initialHasMore = false,
 }: ReturnsPageProps) {
     const { toast } = useToast()
-    const { openPlanUpgrade } = usePlanUpgrade()
     const { planSlug, canRbac } = usePermissions()
     const { exportData, isExporting, columnSelectionModal, closeColumnSelectionModal, handleColumnConfirm, selectionModal, closeSelectionModal, handleExportSelected, handleExportAll } = useErpExport(planSlug)
     const { confirm } = useAlertModal()
@@ -620,10 +619,10 @@ export default function ReturnsPage({
                         imageSrc="/images/mascots/Devolucoes.png"
                         imageAlt="Recurso bloqueado"
                         title="Trocas e Devoluções"
-                        subtitle="Gerencie trocas e devoluções de forma organizada. Disponível nos planos Crescer e Escalar."
+                        subtitle="Gerencie trocas e devoluções de forma organizada. Disponível no Pacote Venda Online ou nos planos Crescer e Escalar."
                         itemButton={{
-                            text: "Fazer upgrade",
-                            action: () => openPlanUpgrade(planGate.requiredPlanSlug)
+                            text: "Ver planos e aplicativos",
+                            action: () => pushUrl("/erp/configuracoes?tab=integracoes&section=aplicativos")
                         }}
                     />
                 </div>

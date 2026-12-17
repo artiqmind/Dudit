@@ -10,6 +10,8 @@ import { createProductComprehensiveAction } from "@/app/actions/erp/products"
 import { useNotification } from "@/hooks/use-notification"
 import { formatCurrency } from "@/lib/utils"
 import type { ExtractedMenuAddonGroup, ExtractedMenuProduct } from "@/lib/services/ai-generator.service"
+import { usePermissions } from "@/lib/permission-context"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 
 interface ImportMenuModalProps {
     isOpen: boolean
@@ -70,6 +72,8 @@ export function ImportMenuModal({
     onImportSuccess,
 }: ImportMenuModalProps) {
     const { success: notifySuccess, error: notifyError } = useNotification()
+    const { planSlug } = usePermissions()
+    const addonsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const [step, setStep] = useState<"upload" | "review">("upload")
@@ -163,11 +167,12 @@ export function ImportMenuModal({
             setProducts(
                 extractedProducts.map((p, idx) => ({
                     ...p,
+                    addon_groups: addonsPlanBlocked ? [] : (p.addon_groups || []),
                     _uid: `menu_item_${idx}_${Date.now()}`,
                     selected: true,
                 }))
             )
-            setSharedAddonGroups(extractedShared)
+            setSharedAddonGroups(addonsPlanBlocked ? [] : extractedShared)
             setStep("review")
             notifySuccess(
                 "Cardápio lido com IA!",

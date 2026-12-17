@@ -95,7 +95,7 @@ export default async function PrintTrocaPage({ params, searchParams }: PageProps
     const format = isThermal ? (rawFormat as "thermal" | "thermal-58") : "a4"
     const thermalWidth: "80mm" | "58mm" = format === "thermal-58" ? "58mm" : "80mm"
     const footerMessage = policyRes.data?.receipt_message?.trim() || null
-    const showAcknowledgment = policyRes.data?.receipt_show_acknowledgment !== false
+    const showAcknowledgment = policyRes.data?.receipt_show_acknowledgment === true
 
     return (
         <PrintLayout paperSize={format === "thermal-58" ? "thermal-58" : format === "thermal" ? "thermal" : "a4"}>

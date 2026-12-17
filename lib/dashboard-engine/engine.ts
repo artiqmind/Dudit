@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPartnerPlan } from "@/lib/services/subscription.service";
 import { normalizeBusinessInfo, readOnboardingState } from "@/lib/business-info";
+import { resolveActiveResources } from "@/lib/system-resources";
 import { DashboardContext, DashboardLayout } from "./types";
 import { getStoreUrl } from "@/lib/utils/url-generator";
 import { getActiveStoreId } from "@/lib/auth/partner-context";
@@ -386,6 +387,10 @@ export async function getDashboardLayout(
     needsOnboarding,
     onboardingCompleted,
     businessInfo: partner.business_info,
+    activeResources: resolveActiveResources(businessInfo),
+    hasActivePaymentMethods: (paymentMethodsRes.data || []).some(
+      (m: any) => m.is_active !== false
+    ),
     greeting,
     checklist,
     cards,

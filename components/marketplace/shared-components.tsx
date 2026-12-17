@@ -19,7 +19,7 @@ import { useSupabase } from "@/providers/supabase-provider"
 import { listActivePromotionsInBatch } from "@/app/actions/shared/promotions"
 import { computeItemDisplayPrice, findApplicableBuyXPayYPromotion } from "@/lib/services/pricing-engine"
 import { getLocationLabel, normalizeStateUf, type LocationContext } from "@/lib/utils/location-label"
-import { calculateDistance, formatDistanceLabel, estimateAverageDeliveryTime, formatAverageDeliveryTimeFromRange, estimateDeliveryFeeLabel, formatServiceDuration } from "@/lib/services/location.service"
+import { calculateDistance, formatDistanceLabel, estimateAverageDeliveryTime, formatAverageDeliveryTimeFromRange, estimateDeliveryFeeLabel, formatServiceDuration, isStoreDeliveryActive } from "@/lib/services/location.service"
 import { getEffectiveDeliveryRadiusLimit } from "@/lib/delivery/fee"
 import { trackEvent } from "@/lib/analytics"
 import Button from "../reusable/Button"
@@ -273,34 +273,43 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
         ? null
         : (distanceKm != null ? formatDistanceLabel(distanceKm) : (vitrine.distance_km_formatted || null))
 
-    const rawDeliverySettings = vitrine.delivery_settings || null
+    const rawCategory = typeof vitrine.category === "string"
+        ? vitrine.category.trim()
+        : (typeof partner?.category === "string" ? partner.category.trim() : "")
+    const categoryLabel = !hideCategory && rawCategory && rawCategory.toLowerCase() !== "loja parceira"
+        ? rawCategory
+        : null
+
+    const rawDeliverySettings = vitrine.delivery_settings ?? partner?.delivery_settings ?? null
     const deliverySettings = Array.isArray(rawDeliverySettings) ? rawDeliverySettings[0] : rawDeliverySettings
-    const isDeliveryEnabled = deliverySettings?.is_delivery_enabled !== false && deliverySettings?.isDeliveryEnabled !== false
+    const isDeliveryEnabled = isStoreDeliveryActive(deliverySettings)
     const hasProducts = vitrine.has_products !== false && vitrine.type !== "services_only"
 
-    // Only show delivery time if the store has products and delivery is enabled (not pickup only, not services only)
-    const showDeliveryTime = isDeliveryEnabled && hasProducts
+    // Only calculate/show delivery time and fee if the store has active delivery and sells products
+    const canDeliver = isDeliveryEnabled && hasProducts
 
-    // Check if seller is outside the delivery radius
-    const maxDeliveryKm = getEffectiveDeliveryRadiusLimit(deliverySettings)
-    const outOfRadius = isDeliveryEnabled
-        && hasProducts
+    // Check if seller is outside the delivery radius (only when delivery is active)
+    const maxDeliveryKm = canDeliver ? getEffectiveDeliveryRadiusLimit(deliverySettings) : null
+    const outOfRadius = canDeliver
+        && maxDeliveryKm != null
         && distanceKm != null
         && distanceKm > maxDeliveryKm
 
-    const deliveryTime = (showDeliveryTime && !outOfRadius && !locationOnly)
+    const deliveryTime = (canDeliver && !outOfRadius && !locationOnly)
         ? (distanceKm != null ? estimateAverageDeliveryTime(distanceKm) : (vitrine.delivery_time_formatted ? formatAverageDeliveryTimeFromRange(vitrine.delivery_time_formatted) : null))
         : null
 
-    const deliveryFeeLabel = (outOfRadius || locationOnly) ? null : (estimateDeliveryFeeLabel({
-        distanceKm,
-        baseFee: deliverySettings?.base_fee ?? deliverySettings?.baseFee,
-        includedKm: deliverySettings?.included_km ?? deliverySettings?.includedKm,
-        extraKmPrice: deliverySettings?.extra_km_price ?? deliverySettings?.extraKmPrice,
-        maxDeliveryKm: deliverySettings?.max_delivery_km ?? deliverySettings?.maxDeliveryKm,
-        isDeliveryEnabled,
-        deliveryPayer: deliverySettings?.delivery_payer ?? deliverySettings?.deliveryPayer,
-    }) || vitrine.delivery_fee_formatted || (!isDeliveryEnabled ? "Retirada grátis" : null))
+    const deliveryFeeLabel = (!canDeliver || outOfRadius || locationOnly)
+        ? null
+        : (estimateDeliveryFeeLabel({
+            distanceKm,
+            baseFee: deliverySettings?.base_fee ?? deliverySettings?.baseFee,
+            includedKm: deliverySettings?.included_km ?? deliverySettings?.includedKm,
+            extraKmPrice: deliverySettings?.extra_km_price ?? deliverySettings?.extraKmPrice,
+            maxDeliveryKm: deliverySettings?.max_delivery_km ?? deliverySettings?.maxDeliveryKm,
+            isDeliveryEnabled: true,
+            deliveryPayer: deliverySettings?.delivery_payer ?? deliverySettings?.deliveryPayer,
+        }) || vitrine.delivery_fee_formatted || null)
 
     const isFreeDelivery = deliveryFeeLabel ? (deliveryFeeLabel.toLowerCase().includes("grátis") || deliveryFeeLabel.toLowerCase().includes("gratis")) : false
     const verificationStatus = resolveStoreVerificationStatus({
@@ -350,9 +359,25 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                     </div>
                     <div className="flex items-center gap-1.5 text-[12px] md:text-[13px] text-brand-inactive-text mt-0.5 dark:text-dark-body truncate">
                         {isBroadScope && locationLabel ? (
-                            <span className="shrink-0">{locationLabel}</span>
+                            <>
+                                {categoryLabel && (
+                                    <>
+                                        <span className="truncate">{categoryLabel}</span>
+                                        <span className="w-1 h-1 rounded-full bg-brand-inactive-text/50 shrink-0" />
+                                    </>
+                                )}
+                                <span className="shrink-0">{locationLabel}</span>
+                            </>
                         ) : (
                             <>
+                                {categoryLabel && (
+                                    <>
+                                        <span className="truncate">{categoryLabel}</span>
+                                        {(locationLabel || deliveryTime || distanceLabel || deliveryFeeLabel) && (
+                                            <span className="w-1 h-1 rounded-full bg-brand-inactive-text/50 shrink-0" />
+                                        )}
+                                    </>
+                                )}
                                 {locationLabel && (
                                     <>
                                         <span className="shrink-0">{locationLabel}</span>
@@ -662,7 +687,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
 
     const rawDeliverySettings = partner?.delivery_settings || (product as any).delivery_settings || null
     const deliverySettings = Array.isArray(rawDeliverySettings) ? rawDeliverySettings[0] : rawDeliverySettings
-    const isDeliveryEnabled = deliverySettings?.is_delivery_enabled !== false && deliverySettings?.isDeliveryEnabled !== false
+    const isDeliveryEnabled = isStoreDeliveryActive(deliverySettings)
     const isPickupEnabled = deliverySettings?.is_pickup_enabled !== false && deliverySettings?.isPickupEnabled !== false
     const showDeliveryTime = !isBroadScope && itemType === "produto" && isDeliveryEnabled
 
@@ -696,15 +721,15 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
         ? (distanceKm != null ? estimateAverageDeliveryTime(distanceKm) : ((product as any).delivery_time_formatted || partner?.delivery_time_formatted ? formatAverageDeliveryTimeFromRange((product as any).delivery_time_formatted || partner?.delivery_time_formatted) : null))
         : null
 
-    const rawFee = outOfRadius ? null : (estimateDeliveryFeeLabel({
+    const rawFee = (!isDeliveryEnabled || outOfRadius) ? null : (estimateDeliveryFeeLabel({
         distanceKm,
         baseFee: deliverySettings?.base_fee ?? deliverySettings?.baseFee,
         includedKm: deliverySettings?.included_km ?? deliverySettings?.includedKm,
         extraKmPrice: deliverySettings?.extra_km_price ?? deliverySettings?.extraKmPrice,
         maxDeliveryKm: deliverySettings?.max_delivery_km ?? deliverySettings?.maxDeliveryKm,
-        isDeliveryEnabled,
+        isDeliveryEnabled: true,
         deliveryPayer: deliverySettings?.delivery_payer ?? deliverySettings?.deliveryPayer,
-    }) || partner?.delivery_fee_formatted || (product as any).delivery_fee_formatted || (!isDeliveryEnabled ? "Retirada grátis" : null))
+    }) || partner?.delivery_fee_formatted || (product as any).delivery_fee_formatted || null)
 
     const isFreeDelivery = rawFee ? (rawFee.toLowerCase().includes("grátis") || rawFee.toLowerCase().includes("gratis")) : false
     const baseFeeValue = Number(deliverySettings?.base_fee ?? deliverySettings?.baseFee ?? 0)

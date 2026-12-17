@@ -80,8 +80,8 @@ export const DEFAULT_POLICY: Omit<PartnerReturnPolicy, "partnerId"> = {
   commercialNotes: null,
   fullPolicyText: "",
   receiptMessage: null,
-  receiptShowPolicyBlock: true,
-  receiptShowAcknowledgment: true,
+  receiptShowPolicyBlock: false,
+  receiptShowAcknowledgment: false,
 }
 
 export function buildDefaultPolicyText(storeName?: string | null): string {
@@ -194,8 +194,8 @@ export function normalizePolicyRow(row: Record<string, unknown>, partnerId: stri
     commercialNotes: (row.commercial_notes as string) || null,
     fullPolicyText: String(row.full_policy_text || ""),
     receiptMessage: (row.receipt_message as string) || null,
-    receiptShowPolicyBlock: row.receipt_show_policy_block !== false,
-    receiptShowAcknowledgment: row.receipt_show_acknowledgment !== false,
+    receiptShowPolicyBlock: row.receipt_show_policy_block === true,
+    receiptShowAcknowledgment: row.receipt_show_acknowledgment === true,
     updatedAt: (row.updated_at as string) || null,
   }
 }

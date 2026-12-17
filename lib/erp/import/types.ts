@@ -1,4 +1,4 @@
-export type EntityType = "products" | "customers" | "services" | "appointments"
+export type EntityType = "products" | "customers" | "services"
 
 export type SemanticFieldType =
   | "string"

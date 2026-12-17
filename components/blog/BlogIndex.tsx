@@ -150,8 +150,6 @@ export default function BlogIndex({ posts, initialQuery = "" }: BlogIndexProps) 
                         <IconPlaceholder
                             title="O Dino está preparando as primeiras dicas"
                             subtitle="Em breve você encontrará conteúdos sobre segurança, finanças, vendas e rotinas de gestão. Enquanto isso, a Central de Ajuda já está cheia de tutoriais."
-                            titleClass="text-xl font-bold text-brand-dark dark:text-dark-heading mb-2"
-                            subtitleClass="text-brand-inactive-text dark:text-dark-body max-w-md mb-2 text-sm"
                             itemButton={{
                                 text: "Ir para a Central de Ajuda",
                                 action: "/ajuda",

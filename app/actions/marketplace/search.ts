@@ -18,6 +18,7 @@ import { enrichServicesWithAvailability } from "@/lib/search/service-availabilit
 import { resolveAiSearchIntent } from "@/lib/search/ai-intent-fallback"
 import { applySellerDiversity, calcCategoryBrowseScore, rankMarketplaceItems } from "@/lib/marketplace/ranking"
 import { recordMarketplaceSearchTelemetry } from "@/lib/services/analytics.service"
+import { sanitizeStoreDeliverySettingsForMarketplace } from "@/lib/delivery/marketplace-delivery"
 import { getVariantFinalPrice } from "@/lib/services/variant-pricing"
 import { traceRequestPhase } from "@/lib/observability/request-trace"
 
@@ -1714,9 +1715,12 @@ async function hydrateMarketplaceSearchHits(
         promises.push(
             supabase.from("stores").select(`
                 id, short_id, name, slug, description, logo_url, banner_url, rating, created_at, is_showcase_active, is_manually_verified, partner_id, marketplace_reputation, addresses!store_id!left(city, state, neighborhood, latitude, longitude), delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
-                partners!inner(id, created_at, category_id, partner_integrations(provider_slug, status, metadata), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
+                partners!inner(id, business_info, created_at, category_id, partner_integrations(provider_slug, status, metadata), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
             `).in("id", lojasIds)
-                .then((res: { data: any[] | null }) => ({ type: "loja", data: res.data }))
+                .then(async (res: { data: any[] | null }) => ({
+                    type: "loja",
+                    data: res.data ? await sanitizeStoreDeliverySettingsForMarketplace(res.data) : res.data,
+                }))
         )
     }
     if (planosIds.length > 0) {
@@ -2285,7 +2289,7 @@ async function searchMarketplaceByCity(
                     addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
                     delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
                     partners!inner(
-                        id, is_active, showcase_suspended_at, showcase_suspended_until, category_id,
+                        id, business_info, is_active, showcase_suspended_at, showcase_suspended_until, category_id,
                         partner_integrations(provider_slug, status, metadata),
                         addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default),
                         category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name))
@@ -2388,7 +2392,7 @@ async function searchMarketplaceByCity(
         if (storeBrowseLimit > 0) {
             const res = resList[idx++]
             if (res?.error) console.error("[searchMarketplaceByCity] Partner details query error:", res.error)
-            filteredPartners = res?.data || []
+            filteredPartners = await sanitizeStoreDeliverySettingsForMarketplace(res?.data || [])
         }
         if (type === 'tudo' || type === 'produtos') {
             const res = resList[idx++]

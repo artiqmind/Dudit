@@ -355,6 +355,24 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // Dedicated referral capture route (/r/CODIGO): never cached
+        source: '/r/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'private, no-store, no-cache, must-revalidate',
+          },
+          {
+            key: 'CDN-Cache-Control',
+            value: 'no-store',
+          },
+          {
+            key: 'Cloudflare-CDN-Cache-Control',
+            value: 'no-store',
+          },
+        ],
+      },
     ]
   },
   async redirects() {

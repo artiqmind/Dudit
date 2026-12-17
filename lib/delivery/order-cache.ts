@@ -13,11 +13,15 @@ export type DeliveryContext = {
 
 const DELIVERY_CONTEXT_TTL_MS = 30 * 1000
 const DELIVERY_CONTEXT_CACHE_MAX = 200
+const PARTNER_DELIVERY_CONFIG_TTL_MS = 180_000
+const PARTNER_DELIVERY_CONFIG_MAX = 500
 
 const deliveryContextCache = new Map<string, { at: number; ctx: DeliveryContext }>()
 const storeCapabilityCache = new Map<string, { at: number; caps: StoreFulfillmentCapabilities }>()
 const serviceAttendanceCache = new Map<string, { at: number; settings: ServiceAttendanceSettings }>()
 const carrierFreeShippingRulesCache = new Map<string, { at: number; rules: CarrierFreeShippingRule[] }>()
+const partnerDeliveryConfigCache = new Map<string, { data: any; expiresAt: number }>()
+const partnerDeliveryConfigInFlight = new Map<string, Promise<any>>()
 
 function prune(now: number, ttlMs: number, max: number, map: Map<string, { at: number }>) {
     for (const [key, entry] of map) {
@@ -56,6 +60,45 @@ export function invalidateCarrierFreeShippingRulesCache(partnerId: string): void
     for (const key of carrierFreeShippingRulesCache.keys()) {
         if (key.startsWith(prefix)) carrierFreeShippingRulesCache.delete(key)
     }
+}
+
+export function invalidatePartnerDeliveryConfigCache(partnerId: string): void {
+    const prefix = `${partnerId}|`
+    for (const key of partnerDeliveryConfigCache.keys()) {
+        if (key.startsWith(prefix)) partnerDeliveryConfigCache.delete(key)
+    }
+    for (const key of partnerDeliveryConfigInFlight.keys()) {
+        if (key.startsWith(prefix)) partnerDeliveryConfigInFlight.delete(key)
+    }
+}
+
+/** Cache de getPartnerDeliveryConfigAction (capabilities + settings + rules). */
+export const partnerDeliveryConfig = {
+    get(key: string, now: number): any | undefined {
+        const cached = partnerDeliveryConfigCache.get(key)
+        if (cached && now < cached.expiresAt) return cached.data
+        return undefined
+    },
+    set(key: string, data: any): void {
+        if (partnerDeliveryConfigCache.size >= PARTNER_DELIVERY_CONFIG_MAX) {
+            partnerDeliveryConfigCache.clear()
+        }
+        partnerDeliveryConfigCache.set(key, {
+            data,
+            expiresAt: Date.now() + PARTNER_DELIVERY_CONFIG_TTL_MS,
+        })
+    },
+    getInFlight(key: string): Promise<any> | undefined {
+        return partnerDeliveryConfigInFlight.get(key)
+    },
+    setInFlight(key: string, promise: Promise<any>): void {
+        partnerDeliveryConfigInFlight.set(key, promise)
+    },
+    clearInFlight(key: string, promise: Promise<any>): void {
+        if (partnerDeliveryConfigInFlight.get(key) === promise) {
+            partnerDeliveryConfigInFlight.delete(key)
+        }
+    },
 }
 
 export const deliveryContext = {

@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { getCurrentUser, requireMinimumPlan } from "@/lib/auth/authorization"
+import { getCurrentUser } from "@/lib/auth/authorization"
+import { hasMercadoPagoAccess } from "@/lib/services/addon.service"
 import { generateOAuthState } from "@/lib/security/oauth-state"
 
 export const dynamic = "force-dynamic"
@@ -47,9 +48,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    try {
-      await requireMinimumPlan(partner.id, "crescer")
-    } catch {
+    // Mercado Pago é liberado por plano Crescer/Escalar OU pelo Pacote Venda
+    // Online (add-on nacional no plano Começar).
+    const mpAllowed = await hasMercadoPagoAccess(partner.id).catch(() => false)
+    if (!mpAllowed) {
       return NextResponse.redirect(
         `${appUrl}/erp/configuracoes?tab=integracoes&mp_error=plano_insuficiente`
       )

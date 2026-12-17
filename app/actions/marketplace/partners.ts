@@ -20,6 +20,9 @@ import { syncPartnerItemsToExploreRedis, syncToExploreRedis } from "@/lib/redis-
 import { getRandomDefaultBanner } from "@/lib/utils/banner"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 import { getFiscalPublishBlockReason } from "@/lib/fiscal/publish-gate"
+import { getDuditOrderFlowEligibility } from "@/lib/partner-order-flow"
+import { formatDuditOrderFlowBlockError } from "@/lib/order-flow-eligibility"
+import { invalidateMarketplaceCapabilitiesCache } from "@/lib/marketplace-capabilities"
 
 // --- CLIENTES ---
 
@@ -770,6 +773,12 @@ export async function updatePartnerAction(partnerId: string, data: any) {
   }
 
   if (data.orderFlow !== undefined) {
+    if (data.orderFlow === "dudit") {
+      const eligibility = await getDuditOrderFlowEligibility(partnerId)
+      if (!eligibility.eligible) {
+        return { error: formatDuditOrderFlowBlockError(eligibility) }
+      }
+    }
     updateData.order_flow = data.orderFlow
   }
 
@@ -784,6 +793,10 @@ export async function updatePartnerAction(partnerId: string, data: any) {
       console.error("Erro no update de partner:", error)
       return { error: "Erro ao atualizar dados: " + error.message }
     }
+  }
+
+  if (data.orderFlow !== undefined) {
+    invalidateMarketplaceCapabilitiesCache(partnerId)
   }
 
   await revalidatePartnerProfile(partnerId)

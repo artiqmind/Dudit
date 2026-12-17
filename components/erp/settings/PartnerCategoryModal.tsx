@@ -8,6 +8,7 @@ import { Input, ListItem } from "@/components/reusable"
 import { Spinner } from "@/components/reusable/Spinner"
 import { ChevronRight, ChevronLeft, Tag } from "lucide-react"
 import { SearchIcon } from "@/lib/icons"
+import { FALLBACK_PARTNER_CATEGORIES } from "@/components/marketplace/explorar-constants"
 
 interface Category {
     id: string
@@ -15,6 +16,19 @@ interface Category {
     slug: string
     parent_id: string | null
     icon_url?: string | null
+}
+
+const PARTNER_CATEGORY_ICON_FALLBACKS: Record<string, string> = {
+    ...Object.fromEntries(FALLBACK_PARTNER_CATEGORIES.map((cat) => [cat.slug, cat.icon_url])),
+    "outros-negocios": "/images/categories/Outros.png",
+}
+
+function getCategoryIconUrl(category: Category): string | null {
+    const icon = category.icon_url?.trim()
+    if (icon && (icon.startsWith("http://") || icon.startsWith("https://") || icon.startsWith("/"))) {
+        return icon
+    }
+    return PARTNER_CATEGORY_ICON_FALLBACKS[category.slug] || null
 }
 
 interface PartnerCategoryModalProps {
@@ -184,9 +198,9 @@ export default function PartnerCategoryModal({
                             >
                                 {currentParent && !search && (
                                     <ListItem
-                                        icon={currentParent.icon_url ? (
+                                        icon={getCategoryIconUrl(currentParent) ? (
                                             <img
-                                                src={currentParent.icon_url}
+                                                src={getCategoryIconUrl(currentParent)!}
                                                 alt={currentParent.name}
                                                 className="w-full h-full object-contain p-1"
                                             />
@@ -217,9 +231,9 @@ export default function PartnerCategoryModal({
                                     return (
                                         <ListItem
                                             key={cat.id}
-                                            icon={cat.icon_url ? (
+                                            icon={getCategoryIconUrl(cat) ? (
                                                 <img
-                                                    src={cat.icon_url}
+                                                    src={getCategoryIconUrl(cat)!}
                                                     alt={cat.name}
                                                     className="w-full h-full object-contain p-1"
                                                 />

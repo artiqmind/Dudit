@@ -64,6 +64,11 @@ export interface MyReferralDashboardData {
   commissions: MyReferralCommissionItem[]
 }
 
+const REFERRAL_DASHBOARD_MEM_TTL_MS = 60_000
+const REFERRAL_DASHBOARD_MEM_MAX = 500
+const referralDashboardMemCache = new Map<string, { data: MyReferralDashboardData; expiresAt: number }>()
+const referralDashboardInFlight = new Map<string, Promise<MyReferralDashboardData | null>>()
+
 export async function getMyReferralDashboardAction(): Promise<{
   success: boolean
   data?: MyReferralDashboardData
@@ -75,9 +80,25 @@ export async function getMyReferralDashboardAction(): Promise<{
       return { success: false, error: "Não autenticado" }
     }
 
+    const now = Date.now()
+    const cached = referralDashboardMemCache.get(user.id)
+    if (cached && now < cached.expiresAt) {
+      return { success: true, data: cached.data }
+    }
+
+    const existing = referralDashboardInFlight.get(user.id)
+    if (existing) {
+      const inflightData = await existing
+      if (!inflightData) {
+        return { success: false, error: "Não foi possível carregar seu link de indicação." }
+      }
+      return { success: true, data: inflightData }
+    }
+
+    const loader = (async (): Promise<MyReferralDashboardData | null> => {
     const profile = await getOrCreateReferralProfile(user.id)
     if (!profile) {
-      return { success: false, error: "Não foi possível carregar seu link de indicação." }
+      return null
     }
 
     const admin = getAdminClient()
@@ -220,11 +241,9 @@ export async function getMyReferralDashboardAction(): Promise<{
 
     const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br").replace(/\/+$/, "")
 
-    return {
-      success: true,
-      data: {
+    const dashboardData: MyReferralDashboardData = {
         referralCode: profile.referral_code,
-        referralLink: `${baseUrl}/institucional/vender?ref=${profile.referral_code}`,
+        referralLink: `${baseUrl}/r/${profile.referral_code}`,
         commissionRate: profile.commission_rate,
         isActive: profile.is_active !== false,
         holdingDays: REFERRAL_HOLDING_DAYS,
@@ -247,8 +266,28 @@ export async function getMyReferralDashboardAction(): Promise<{
         },
         referrals,
         commissions,
-      },
     }
+
+    if (referralDashboardMemCache.size >= REFERRAL_DASHBOARD_MEM_MAX) {
+      referralDashboardMemCache.clear()
+    }
+    referralDashboardMemCache.set(user.id, {
+      data: dashboardData,
+      expiresAt: Date.now() + REFERRAL_DASHBOARD_MEM_TTL_MS,
+    })
+    return dashboardData
+    })().finally(() => {
+      if (referralDashboardInFlight.get(user.id) === loader) {
+        referralDashboardInFlight.delete(user.id)
+      }
+    })
+
+    referralDashboardInFlight.set(user.id, loader)
+    const data = await loader
+    if (!data) {
+      return { success: false, error: "Não foi possível carregar seu link de indicação." }
+    }
+    return { success: true, data }
   } catch (err: any) {
     console.error("[getMyReferralDashboardAction] Error:", err)
     return { success: false, error: err?.message || "Erro ao carregar indicações." }
@@ -264,7 +303,12 @@ export async function saveMyReferralPixKeyAction(
     if (!user) {
       return { success: false, error: "Não autenticado" }
     }
-    return await updateReferralPixKey(user.id, pixKey, pixKeyType)
+    const res = await updateReferralPixKey(user.id, pixKey, pixKeyType)
+    if (res.success) {
+      referralDashboardMemCache.delete(user.id)
+      referralDashboardInFlight.delete(user.id)
+    }
+    return res
   } catch (err: any) {
     return { success: false, error: err?.message || "Erro ao salvar chave Pix." }
   }

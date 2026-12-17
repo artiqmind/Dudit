@@ -140,6 +140,8 @@ export async function disconnectMercadoPagoAction() {
     .eq("partner_id", ctx.partnerId)
     .eq("integration_source", "mercadopago")
 
+  const { invalidateMarketplaceCapabilitiesCache } = await import("@/lib/marketplace-capabilities")
+  invalidateMarketplaceCapabilitiesCache(ctx.partnerId)
   revalidateTag(`mp-status-${ctx.partnerId}`, "max")
   revalidatePath("/erp/configuracoes")
   return { success: true }

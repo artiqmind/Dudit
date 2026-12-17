@@ -33,6 +33,7 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { FormTextarea, MoneyInput } from "@/components/reusable"
 import { useModalLayer } from "@/lib/modal-stack"
+import { isOnboardingGoalActiveFromResources } from "@/lib/erp/onboarding-goals"
 
 export interface ERPOnboardingWizardProps {
   isOpen: boolean
@@ -43,6 +44,10 @@ export interface ERPOnboardingWizardProps {
   businessMode?: "desapego" | "quick" | "showcase" | "erp"
   sellsProducts?: boolean
   sellsServices?: boolean
+  /** Recursos ativos atuais do parceiro (para pré-marcar os objetivos). */
+  initialActiveResources?: string[]
+  /** Indica se o parceiro já possui alguma forma de pagamento ativa. */
+  initialPaymentMethodsActive?: boolean
   onSuccess?: () => void
 }
 
@@ -61,6 +66,8 @@ export function ERPOnboardingWizard({
   businessMode = "quick",
   sellsProducts = true,
   sellsServices = false,
+  initialActiveResources,
+  initialPaymentMethodsActive,
   onSuccess,
 }: ERPOnboardingWizardProps) {
   const router = useRouter()
@@ -173,14 +180,40 @@ export function ERPOnboardingWizard({
   }, [isDesapego, isERP, sellsProducts, sellsServices])
 
   const defaultGoalIds = React.useMemo(() => {
+    const active = Array.isArray(initialActiveResources) && initialActiveResources.length > 0
+      ? initialActiveResources
+      : null
+
     if (isDesapego) {
       const g: string[] = []
       if (sellsProducts) g.push("products")
       if (sellsServices) g.push("services")
       return g.length > 0 ? g : ["products"]
     }
+
+    if (active) {
+      return availableGoalOptions
+        .filter((opt) => {
+          if (opt.id === "payment_methods") return initialPaymentMethodsActive !== false
+          return isOnboardingGoalActiveFromResources({
+            mode: businessMode,
+            goalId: opt.id,
+            activeResources: active,
+          })
+        })
+        .map((opt) => opt.id)
+    }
+
     return availableGoalOptions.map((o) => o.id)
-  }, [isDesapego, sellsProducts, sellsServices, availableGoalOptions])
+  }, [
+    isDesapego,
+    sellsProducts,
+    sellsServices,
+    availableGoalOptions,
+    initialActiveResources,
+    initialPaymentMethodsActive,
+    businessMode,
+  ])
 
   const [selectedGoals, setSelectedGoals] = useState<string[]>(defaultGoalIds)
 
@@ -270,6 +303,7 @@ export function ERPOnboardingWizard({
       const res = await completeERPOnboardingWizardAction({
         partnerId,
         goals: selectedGoals,
+        availableGoals: availableGoalOptions.map((option) => option.id),
         firstItem: hasValidItem
           ? {
             name: itemName.trim(),

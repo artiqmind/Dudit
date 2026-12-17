@@ -30,37 +30,31 @@ const TEMPLATE_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
 async function fetchPermissionTemplateFromDb(): Promise<PermissionTemplate> {
   const admin = getAdminClient()
-  const { data } = await admin
+  // 1 única query busca __base_template e o fallback operator simultaneamente
+  const { data: rows } = await admin
     .from("roles")
-    .select("permissions")
-    .eq("id", TEMPLATE_ROLE_ID)
-    .maybeSingle()
+    .select("id, permissions")
+    .in("id", [TEMPLATE_ROLE_ID, TEMPLATE_FALLBACK_SOURCE_ROLE])
 
-  // Safe fallback: if missing or invalid, normalize against itself (all false)
-  // by using the stored template if present; otherwise throw-less deny-all.
-  const raw = data?.permissions
+  const baseRow = Array.isArray(rows) ? rows.find((r: any) => r.id === TEMPLATE_ROLE_ID) : null
+  const raw = baseRow?.permissions
   if (raw && typeof raw === "object") {
     const template = raw as PermissionTemplate
     templateCache = { data: template, expiresAt: Date.now() + TEMPLATE_CACHE_TTL_MS }
     return template
   }
 
-  const { data: example } = await admin
-    .from("roles")
-    .select("permissions")
-    .eq("id", TEMPLATE_FALLBACK_SOURCE_ROLE)
-    .maybeSingle()
-
-  const derived = deriveTemplateFromExample(example?.permissions)
+  const exampleRow = Array.isArray(rows) ? rows.find((r: any) => r.id === TEMPLATE_FALLBACK_SOURCE_ROLE) : null
+  const derived = deriveTemplateFromExample(exampleRow?.permissions)
   if (derived) {
     templateCache = { data: derived, expiresAt: Date.now() + TEMPLATE_CACHE_TTL_MS }
     return derived
   }
 
-  // Safe deny-all fallback: if DB is in an unexpected state, return an empty object
-  // which will default-deny in can() due to missing keys.
+  // Safe deny-all fallback: roles table only changes via migrations, so cache for the full TTL
+  // instead of re-querying every 10 seconds when empty.
   const emptyTemplate = {} as PermissionTemplate
-  templateCache = { data: emptyTemplate, expiresAt: Date.now() + 10_000 } // 10s fallback
+  templateCache = { data: emptyTemplate, expiresAt: Date.now() + TEMPLATE_CACHE_TTL_MS }
   return emptyTemplate
 }
 

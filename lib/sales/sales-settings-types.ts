@@ -31,8 +31,8 @@ export interface ReceiptSettings {
 
 export const DEFAULT_RECEIPT_SETTINGS: ReceiptSettings = {
   receiptMessage: "Obrigado pela preferência e volte sempre!",
-  receiptShowPolicyBlock: true,
-  receiptShowAcknowledgment: true,
+  receiptShowPolicyBlock: false,
+  receiptShowAcknowledgment: false,
   showStorePhone: true,
   showStoreAddress: true,
   showSellerName: true,

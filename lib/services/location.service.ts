@@ -188,6 +188,13 @@ export function formatServiceDuration(minutes: number | string | null | undefine
     return `Duração: ${timeStr}`
 }
 
+export function isStoreDeliveryActive(deliverySettings?: any | null): boolean {
+    const settings = Array.isArray(deliverySettings) ? deliverySettings[0] : deliverySettings
+    if (!settings || typeof settings !== "object") return false
+    const flag = settings.is_delivery_enabled ?? settings.isDeliveryEnabled
+    return flag === true
+}
+
 export interface DeliveryFeeEstimateParams {
     distanceKm?: number | null
     baseFee?: number | null
@@ -495,22 +502,24 @@ export function enrichMarketplaceDistance<T extends { partners?: any }>(
         if (!normalizedPartner) return item
 
         const distanceKm = Number(calculateDistance(normalizedUser, normalizedPartner).toFixed(1))
-        const deliverySettings = partner?.delivery_settings || (item as any)?.delivery_settings || null
+        const rawDeliverySettings = partner?.delivery_settings ?? (item as any)?.delivery_settings ?? null
+        const deliverySettings = Array.isArray(rawDeliverySettings) ? rawDeliverySettings[0] : rawDeliverySettings
+        const deliveryActive = isStoreDeliveryActive(deliverySettings)
         const effectiveMaxKm = getEffectiveDeliveryRadiusLimit(deliverySettings)
-        const isOutsideRadius = distanceKm > effectiveMaxKm
-        
-        const deliveryFeeFormatted = isOutsideRadius ? null : estimateDeliveryFeeLabel({
+        const isOutsideRadius = deliveryActive && distanceKm > effectiveMaxKm
+
+        const deliveryFeeFormatted = (!deliveryActive || isOutsideRadius) ? null : estimateDeliveryFeeLabel({
             distanceKm,
             baseFee: deliverySettings?.base_fee ?? deliverySettings?.baseFee,
             includedKm: deliverySettings?.included_km ?? deliverySettings?.includedKm,
             extraKmPrice: deliverySettings?.extra_km_price ?? deliverySettings?.extraKmPrice,
             maxDeliveryKm: deliverySettings?.max_delivery_km ?? deliverySettings?.maxDeliveryKm,
-            isDeliveryEnabled: deliverySettings?.is_delivery_enabled ?? deliverySettings?.isDeliveryEnabled,
+            isDeliveryEnabled: true,
             deliveryPayer: deliverySettings?.delivery_payer ?? deliverySettings?.deliveryPayer,
         })
 
         const distanceFormatted = formatDistanceLabel(distanceKm)
-        const deliveryTimeFormatted = isOutsideRadius ? null : estimateDeliveryTimeRange(distanceKm)
+        const deliveryTimeFormatted = (!deliveryActive || isOutsideRadius) ? null : estimateDeliveryTimeRange(distanceKm)
 
         return {
             ...item,

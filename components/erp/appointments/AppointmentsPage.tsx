@@ -1,11 +1,9 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import {
     PlusIcon,
     ExportFileIcon,
     Settings2Icon,
-    UploadIcon,
     StarIcon,
     CalendarOffIcon,
     ReloadIcon,
@@ -131,7 +129,6 @@ const AppointmentsPage = ({
     initialRange?: { startDate: string; endDate: string; truncated?: boolean } | null;
     openingHours?: any;
 }) => {
-    const router = useRouter();
     const APPOINTMENT_COLUMNS = useMemo<Array<{
         id: string;
         label: string;
@@ -1019,9 +1016,6 @@ const AppointmentsPage = ({
                                         <DropdownItem onClick={handleExport} >
                                             <ExportFileIcon size={16} /> {isExporting ? "Exportando..." : "Exportar"}
                                         </DropdownItem>
-                                        <DropdownItem onClick={() => router.push('/erp/agendamentos/importar')}>
-                                            <UploadIcon size={16} /> Importar agendamentos
-                                        </DropdownItem>
                                     </Dropdown>
                                     <Button onClick={() => handleOpenCreate()} leftIcon={<PlusIcon size={18} />}>
                                         Novo agendamento
@@ -1054,7 +1048,6 @@ const AppointmentsPage = ({
                                 }}
                                 onExport={handleExport}
                                 isExporting={isExporting}
-                                onImport={() => router.push('/erp/agendamentos/importar')}
                                 onOpenSuggestions={handleOpenSuggestions}
                                 hasEscalarPlan={hasEscalarPlan}
                             />

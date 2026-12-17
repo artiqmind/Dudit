@@ -1166,8 +1166,8 @@ export default function DeliveriesPage({
                                                                 ? undefined
                                                                 : planGate
                                                                     ? {
-                                                                        text: "Ver Plano Escalar",
-                                                                        action: () => openPlanUpgrade("escalar"),
+                                                                        text: "Ver planos e aplicativos",
+                                                                        action: () => router.push("/erp/configuracoes?tab=integracoes&section=aplicativos"),
                                                                     }
                                                                     : isDelivery
                                                                         ? undefined

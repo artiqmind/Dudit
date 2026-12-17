@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useMemo, useCallback } from "react"
-import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard, RichTextEditor } from "@/components/reusable"
+import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon } from "@/lib/icons"
 import ProductImagesSection from "./ProductImagesSection"
@@ -652,14 +652,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                             label="Aceita troca por outro item"
                                             onChange={(checked) => handleFieldChange({ target: { name: "accepts_trades", value: checked } })}
                                             name="accepts_trades"
-                                            disabled={!isEditing}
-                                        />
-                                    </div>
-                                    <div className="pt-2">
-                                        <RichTextEditor
-                                            label="Descrição"
-                                            value={productData.description || ""}
-                                            onChange={(val) => handleFieldChange({ target: { name: "description", value: val } })}
                                             disabled={!isEditing}
                                         />
                                     </div>

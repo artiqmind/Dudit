@@ -40,7 +40,7 @@ export default function SaleReceiptPrintModal({ isOpen, onClose, orderId }: Sale
     const [activeTab, setActiveTab] = useState("Opções")
     const [format, setFormat] = useState<SaleReceiptFormat>("thermal")
     const [footerMessage, setFooterMessage] = useState(DEFAULT_RECEIPT_FOOTER_MESSAGE)
-    const [showAcknowledgment, setShowAcknowledgment] = useState(true)
+    const [showAcknowledgment, setShowAcknowledgment] = useState(false)
     const [data, setData] = useState<SaleReceiptData | null>(null)
     const [loading, setLoading] = useState(false)
     const [isDownloading, setIsDownloading] = useState(false)
@@ -89,7 +89,7 @@ export default function SaleReceiptPrintModal({ isOpen, onClose, orderId }: Sale
 
             const defaultAck = policyRes?.success && policyRes.data?.policy?.receiptShowAcknowledgment !== undefined
                 ? policyRes.data.policy.receiptShowAcknowledgment
-                : true
+                : false
             setShowAcknowledgment(defaultAck)
 
             const partnerHeader = headerRes.success && headerRes.data ? headerRes.data : {
