@@ -389,8 +389,14 @@ export async function deleteFileFromR2(key: string) {
  */
 export async function deleteManagedFileFromAllBuckets(key: string): Promise<void> {
   const userScopedPath = key?.match(/^users\/[0-9a-f-]{36}\/(.*)$/i)?.[1] || ""
-  const isPublishedMedia = ["products/", "services/", "partners/", "community-videos/"]
-    .some((prefix) => userScopedPath.startsWith(prefix))
+  const isPublishedMedia = [
+    "products/",
+    "services/",
+    "partners/",
+    "partner-logos/",
+    "partner-banners/",
+    "community-videos/",
+  ].some((prefix) => userScopedPath.startsWith(prefix))
   const isLegacyServiceOrderAttachment = /^users\/[0-9a-f-]{36}\/(?:service-orders[^/]+|serviceOrderAttachments[^/]+)$/i.test(key || "")
   if (
     !key || key.includes("..") || key.startsWith("/") ||

@@ -1,3 +1,5 @@
+import { createCategorySlug } from "@/lib/utils/slugify"
+
 /**
  * Slugs de categoria válidos no caminho /explorar/{cidade}/{categoria}.
  * Inclui as categorias de produtos, de serviços e de lojas (vitrines) — alinhadas
@@ -42,6 +44,164 @@ export const CATEGORY_SLUG_MAP: { [key: string]: string } = {
     "pet-shops-e-veterinarias": "Pet Shops e Veterinárias",
     "profissionais-e-prestadores": "Profissionais e Prestadores",
     "outros-negocios": "Outros Negócios",
+}
+
+export type CategoryImpliedType = "produtos" | "servicos" | "vitrines"
+
+const PRODUCT_CATEGORY_SLUGS = [
+    "alimentacao-e-bebidas",
+    "moda-e-acessorios",
+    "beleza-e-cuidados",
+    "casa-e-decoracao",
+    "tecnologia-e-eletronicos",
+    "automotivo",
+    "construcao-e-ferramentas",
+    "saude-e-bem-estar",
+    "pets",
+    "lazer-e-papelaria",
+    "servicos",
+    "outros",
+] as const
+
+const SERVICE_CATEGORY_SLUGS = [
+    "reformas-e-manutencao",
+    "servicos-automotivos",
+    "beleza-e-estetica",
+    "assistencia-tecnica",
+    "servicos-de-saude",
+    "servicos-pet",
+    "fretes-limpeza-e-eventos",
+    "aulas-e-consultorias",
+    "outros-servicos",
+] as const
+
+const PARTNER_CATEGORY_SLUGS = [
+    "restaurantes-e-alimentacao",
+    "mercados-e-bebidas",
+    "moda-e-beleza",
+    "casa-e-construcao",
+    "tecnologia-e-assistencia",
+    "automotivo-e-oficinas",
+    "saloes-e-barbearias",
+    "saude-e-farmacias",
+    "pet-shops-e-veterinarias",
+    "profissionais-e-prestadores",
+    "outros-negocios",
+] as const
+
+export interface CategoryTypeEntry {
+    slug: string
+    name: string
+    type: CategoryImpliedType
+}
+
+const CATEGORY_TYPE_ENTRIES: CategoryTypeEntry[] = [
+    ...PRODUCT_CATEGORY_SLUGS.map((slug) => ({ slug, name: CATEGORY_SLUG_MAP[slug], type: "produtos" as const })),
+    ...SERVICE_CATEGORY_SLUGS.map((slug) => ({ slug, name: CATEGORY_SLUG_MAP[slug], type: "servicos" as const })),
+    ...PARTNER_CATEGORY_SLUGS.map((slug) => ({ slug, name: CATEGORY_SLUG_MAP[slug], type: "vitrines" as const })),
+]
+
+const CATEGORY_TYPE_ENTRY_BY_SLUG = new Map(CATEGORY_TYPE_ENTRIES.map((entry) => [entry.slug, entry]))
+
+function normalizeCategoryLookup(value: string): string {
+    return value
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/&/g, "e")
+        .replace(/[-_,]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+}
+
+/** Categorias de "Outros" são o bucket genérico e precisam do parâmetro `type`. */
+export function isAmbiguousOutrosCategorySlug(slug: string | null | undefined): boolean {
+    if (!slug) return false
+    const normalized = String(slug).toLowerCase().trim()
+    return normalized === "outros" || normalized.startsWith("outros-")
+}
+
+export function isAmbiguousOutrosCategoryName(name: string | null | undefined): boolean {
+    if (!name) return false
+    const normalized = normalizeCategoryLookup(String(name))
+    return normalized === "outros" || normalized.startsWith("outros ")
+}
+
+function normalizeTypeHint(typeHint?: string | null): CategoryImpliedType | null {
+    if (!typeHint) return null
+    const normalized = String(typeHint).toLowerCase()
+    if (normalized === "produtos") return "produtos"
+    if (normalized === "servicos") return "servicos"
+    if (normalized === "vitrines" || normalized === "negocios") return "vitrines"
+    return null
+}
+
+/**
+ * Tipo implícito de uma categoria pelo slug canônico.
+ * Retorna null para "Outros" (categoria genérica) e slugs desconhecidos.
+ */
+export function getCategoryImpliedTypeBySlug(slug: string | null | undefined): CategoryImpliedType | null {
+    if (!slug) return null
+    const normalized = String(slug).toLowerCase().trim()
+    if (isAmbiguousOutrosCategorySlug(normalized)) return null
+    return CATEGORY_TYPE_ENTRY_BY_SLUG.get(normalized)?.type || null
+}
+
+/**
+ * Tipo implícito de uma categoria pelo nome.
+ * Nomes repetidos entre tipos (ex.: "Pets") só resolvem com `preferredType`.
+ */
+export function getCategoryImpliedTypeByName(
+    name: string | null | undefined,
+    preferredType?: string | null
+): CategoryImpliedType | null {
+    if (!name) return null
+    if (isAmbiguousOutrosCategoryName(name)) return null
+    const normalizedName = normalizeCategoryLookup(String(name))
+    const matches = CATEGORY_TYPE_ENTRIES.filter(
+        (entry) => normalizeCategoryLookup(entry.name) === normalizedName
+    )
+    if (matches.length === 0) return null
+
+    const preferred = normalizeTypeHint(preferredType)
+    if (preferred && matches.some((entry) => entry.type === preferred)) return preferred
+
+    const uniqueTypes = Array.from(new Set(matches.map((entry) => entry.type)))
+    return uniqueTypes.length === 1 ? uniqueTypes[0] : null
+}
+
+/** Resolve o slug canônico de uma categoria pelo nome (com dica de tipo). */
+export function findCategorySlugByName(name: string, preferredType?: string | null): string | null {
+    const normalizedName = normalizeCategoryLookup(name)
+    const preferred = normalizeTypeHint(preferredType)
+    const matches = CATEGORY_TYPE_ENTRIES.filter(
+        (entry) => normalizeCategoryLookup(entry.name) === normalizedName
+    )
+    if (matches.length === 0) return null
+    if (preferred) {
+        const preferredMatch = matches.find((entry) => entry.type === preferred)
+        if (preferredMatch) return preferredMatch.slug
+    }
+    return matches[0]?.slug || null
+}
+
+/** Slug canônico de uma categoria pelo nome (evita divergência com o mapa de rotas). */
+export function getCanonicalCategorySlug(
+    categoryName: string,
+    preferredType?: CategoryImpliedType | string | null
+): string {
+    return findCategorySlugByName(categoryName, preferredType) || createCategorySlug(categoryName)
+}
+
+/** Link canônico de categoria: só mantém `?type=` para categorias "Outros". */
+export function buildExploreCategoryHref(
+    citySlug: string,
+    categoryName: string,
+    type: CategoryImpliedType
+): string {
+    const categorySlug = getCanonicalCategorySlug(categoryName, type)
+    const typeQuery = isAmbiguousOutrosCategorySlug(categorySlug) ? `?type=${type}` : ""
+    return `/explorar/${citySlug}/${categorySlug}${typeQuery}`
 }
 
 /**

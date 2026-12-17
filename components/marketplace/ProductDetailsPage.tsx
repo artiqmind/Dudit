@@ -47,7 +47,7 @@ import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificatio
 import { calculateSellerReputationLevel, resolveStoreVerificationStatus } from "@/lib/marketplace/seller-level"
 import { useModalLayer } from "@/lib/modal-stack"
 import { getStoreUrl, getProductUrl, formatCityStateSlug } from "@/lib/utils/url-generator"
-import { createCategorySlug } from "@/lib/utils/slugify"
+import { buildExploreCategoryHref } from "./explorar-constants"
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
 import { computeItemDisplayPrice, findApplicableBuyXPayYPromotion } from "@/lib/services/pricing-engine"
 import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services/variant-pricing"
@@ -2858,14 +2858,14 @@ export function ProductDetailsPageClient({
                         <ChevronRightIcon size={10} />
                         {product.marketplace_category?.parent?.name || product.marketplace_category?.name ? (
                             <>
-                                <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}/${createCategorySlug(product.marketplace_category.parent?.name || product.marketplace_category.name)}?type=produtos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                                <Link href={buildExploreCategoryHref(formatCityStateSlug(partner.city, partner.state), product.marketplace_category.parent?.name || product.marketplace_category.name, "produtos")} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                                     {product.marketplace_category.parent?.name || product.marketplace_category.name}
                                 </Link>
                                 <ChevronRightIcon size={10} />
                             </>
                         ) : product.category && !product.marketplace_category ? (
                             <>
-                                <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}/${createCategorySlug(product.category)}?type=produtos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                                <Link href={buildExploreCategoryHref(formatCityStateSlug(partner.city, partner.state), product.category, "produtos")} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                                     {product.category}
                                 </Link>
                                 <ChevronRightIcon size={10} />

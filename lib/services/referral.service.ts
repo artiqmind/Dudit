@@ -658,6 +658,7 @@ export async function syncReferralCommissionForPurchase(input: {
 
     if (!referral) return
     if (referral.status && referral.status !== "active") return
+    if (!referral.referrer_user_id) return
 
     const { data: profile } = await admin
       .from("referral_profiles")

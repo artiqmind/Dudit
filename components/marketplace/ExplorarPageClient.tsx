@@ -34,7 +34,15 @@ import { ExplorarCityModal } from "./ExplorarModals"
 import type { ParsedSearchIntent } from "@/lib/search/intent-parser"
 import { buildProximityRings, type ProximityRingsResult } from "@/lib/search/proximity-rings"
 import { ExploreContentSkeleton } from "./explorar-skeleton"
-import { CATEGORY_SLUG_MAP, COMMON_CITY_ACCENTS, FALLBACK_CATEGORIES, ESTADO_MAP } from "./explorar-constants"
+import {
+    CATEGORY_SLUG_MAP,
+    COMMON_CITY_ACCENTS,
+    FALLBACK_CATEGORIES,
+    ESTADO_MAP,
+    getCanonicalCategorySlug,
+    getCategoryImpliedTypeByName,
+    getCategoryImpliedTypeBySlug,
+} from "./explorar-constants"
 import type { SortOption } from "./explorar-constants"
 
 // Code-splitting para os bottom sheets pesados (evita carregar Framer Motion e swipe hooks na carga inicial)
@@ -201,17 +209,6 @@ export function ExplorarPageClient({
         }
         return `${city} - ${state}`
     }, [cidade, resolvedCityName, cityAccentCache])
-
-    const categoryToSlug = useCallback((name: string) => {
-        return name
-            .toLowerCase()
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .replace(/ & /g, "-e-")
-            .replace(/&/g, "e")
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/(^-|-$)/g, "")
-    }, [])
 
     const pathCategorySlug = slug[1] || ""
     const pathCategory = pathCategorySlug ? (CATEGORY_SLUG_MAP[pathCategorySlug] || pathCategorySlug) : ""
@@ -492,7 +489,14 @@ export function ExplorarPageClient({
     ) => {
         const queryParams = new URLSearchParams()
         if (searchQ) queryParams.set("q", searchQ)
-        if (typeStr && typeStr !== "tudo") queryParams.set("type", typeStr)
+        const firstCategory = categories.length > 0 ? categories[0] : ""
+        // Categoria com tipo implícito não carrega `?type=` (ex.:
+        // /explorar/cidade/alimentacao-e-bebidas). Só "Outros" mantém o tipo.
+        const impliedCategoryType = firstCategory
+            ? getCategoryImpliedTypeByName(firstCategory, typeStr)
+            : null
+        const effectiveType = impliedCategoryType ? "" : typeStr
+        if (effectiveType && effectiveType !== "tudo") queryParams.set("type", effectiveType)
 
         const sVal = sectionVal !== undefined ? sectionVal : selectedSection
         if (sVal) {
@@ -510,7 +514,7 @@ export function ExplorarPageClient({
         const queryStr = queryParams.toString()
         const queryPart = queryStr ? `?${queryStr}` : ""
 
-        const catSlug = categories.length > 0 ? categoryToSlug(categories[0]) : ""
+        const catSlug = firstCategory ? getCanonicalCategorySlug(firstCategory, typeStr) : ""
 
         let targetUrl = ""
         if (city && catSlug) {
@@ -575,9 +579,6 @@ export function ExplorarPageClient({
             return
         }
 
-        const urlType = searchParams.get("type") || "tudo"
-        setCurrentType(urlType as any)
-
         // URL viva > params do router: os params podem estar defasados depois
         // de um pushState (o App Router mantém a árvore da rota anterior).
         // Quando a URL viva é uma rota /explorar, nunca fazer fallback para
@@ -598,14 +599,24 @@ export function ExplorarPageClient({
         const pathCategory = pathCategorySlug ? (CATEGORY_SLUG_MAP[pathCategorySlug] || pathCategorySlug) : null
 
         let nextCats: string[] = []
+        let urlCat = ""
         if (pathCategory) {
             nextCats = [pathCategory]
         } else {
-            const urlCat = searchParams.get("categoria")
+            urlCat = searchParams.get("categoria") || ""
             if (urlCat) {
                 nextCats = urlCat.split(",").map(c => CATEGORY_SLUG_MAP[c.toLowerCase()] || c)
             }
         }
+
+        // Categoria com tipo implícito não traz `?type=` na URL canônica.
+        const explicitType = searchParams.get("type")
+        const urlType = explicitType
+            || (pathCategorySlug ? getCategoryImpliedTypeBySlug(pathCategorySlug) : null)
+            || (urlCat ? getCategoryImpliedTypeBySlug(urlCat) : null)
+            || (nextCats.length === 1 ? getCategoryImpliedTypeByName(nextCats[0], explicitType || "tudo") : null)
+            || "tudo"
+        setCurrentType(urlType as any)
 
         setSelectedCategories(nextCats)
 
@@ -633,21 +644,26 @@ export function ExplorarPageClient({
             const pCatSlug = live.category
             const pCat = pCatSlug ? (CATEGORY_SLUG_MAP[pCatSlug] || pCatSlug) : null
 
-            const typeParam = url.searchParams.get("type") || "tudo"
+            const explicitType = url.searchParams.get("type")
             const sectionParam = url.searchParams.get("section")
             const catParam = url.searchParams.get("categoria")
 
-            setCurrentType(typeParam as any)
+            let nextCats: string[] = []
+            if (pCat) {
+                nextCats = [pCat]
+            } else if (catParam) {
+                nextCats = catParam.split(",").map(c => CATEGORY_SLUG_MAP[c.toLowerCase()] || c)
+            }
+
+            const resolvedType = explicitType
+                || (pCatSlug ? getCategoryImpliedTypeBySlug(pCatSlug) : null)
+                || (catParam ? getCategoryImpliedTypeBySlug(catParam) : null)
+                || (nextCats.length === 1 ? getCategoryImpliedTypeByName(nextCats[0], explicitType || "tudo") : null)
+                || "tudo"
+            setCurrentType(resolvedType as any)
             setSelectedSection(sectionParam || null)
             if (pCity) setSelectedCitySlug(pCity)
-
-            if (pCat) {
-                setSelectedCategories([pCat])
-            } else if (catParam) {
-                setSelectedCategories(catParam.split(",").map(c => CATEGORY_SLUG_MAP[c.toLowerCase()] || c))
-            } else {
-                setSelectedCategories([])
-            }
+            setSelectedCategories(nextCats)
 
             applyFiltersFromUrl(url.searchParams)
         }
@@ -1148,19 +1164,33 @@ export function ExplorarPageClient({
         [currentType, activeCategoriesList]
     )
 
+    // Tipo implícito da categoria selecionada (ex.: "Alimentação e Bebidas" →
+    // produtos). Nesses casos o filtro de Tipo some e a URL não carrega `?type=`.
+    // Categorias "Outros" continuam ambíguas e mantêm o tipo explícito.
+    const impliedCategoryType = useMemo(
+        () => (selectedCategories.length === 1
+            ? getCategoryImpliedTypeByName(selectedCategories[0], currentType)
+            : null),
+        [selectedCategories, currentType]
+    )
+    const isCategoryTypeImplied = Boolean(impliedCategoryType)
+
     const pageMode = useMemo((): PageMode => {
-        if (query || (currentType !== 'tudo' && currentType !== 'em-alta' && currentType !== 'novos-anunciados')) return "search"
+        if (query) return "search"
         if (selectedSection) return "section-detail"
         if (selectedCategories.length > 0) return "category"
+        if (currentType !== 'tudo' && currentType !== 'em-alta' && currentType !== 'novos-anunciados') return "search"
         return "sections"
     }, [query, currentType, selectedSection, selectedCategories])
 
     const filterConfig = useMemo(() => {
+        const base = getFilterConfig(selectedSection, pageMode, currentType)
         return {
-            ...getFilterConfig(selectedSection, pageMode, currentType),
+            ...base,
+            ...(isCategoryTypeImplied ? { showType: false } : {}),
             showDistance: isSpecificCityScope,
         }
-    }, [selectedSection, pageMode, currentType, isSpecificCityScope])
+    }, [selectedSection, pageMode, currentType, isCategoryTypeImplied, isSpecificCityScope])
 
     const contextualSortOptions = useMemo(() => {
         return getSortOptionsForMode(pageMode, selectedSection, currentType)
@@ -1430,9 +1460,9 @@ export function ExplorarPageClient({
         if (showcaseOnly) count++
         if (!groupByProximity) count++
         if (sortBy !== "relevancia") count++
-        if (currentType !== "tudo") count++
+        if (currentType !== "tudo" && !isCategoryTypeImplied) count++
         return count
-    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType])
+    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, isCategoryTypeImplied])
 
     const isCategoryMode = pageMode === "category" && selectedCategories.length === 1
     const categoryName = isCategoryMode ? selectedCategories[0] : null
@@ -1488,14 +1518,19 @@ export function ExplorarPageClient({
         categoryStores.length >= 2
     )
 
-    const toggleCategory = (catName: string) => {
+    const toggleCategory = (catName: string, groupType?: string) => {
         triggerFilterLoading()
         // Calcula fora do updater: updateUrl pode disparar navegação
         // (router.push) e chamar isso dentro do updater rodaria a navegação
         // durante o render do React.
-        const next = selectedCategories.includes(catName) ? [] : [catName]
+        const isRemoving = selectedCategories.includes(catName)
+        const next = isRemoving ? [] : [catName]
         setSelectedCategories(next)
-        updateUrl(selectedCitySlug, next, query, currentType)
+        const nextType = isRemoving ? "tudo" : (groupType || currentType)
+        if (isRemoving || (groupType && groupType !== currentType)) {
+            setCurrentType(nextType)
+        }
+        updateUrl(selectedCitySlug, next, query, nextType)
     }
 
     const handleSelectCity = (citySlug: string | null) => {
@@ -1772,7 +1807,14 @@ export function ExplorarPageClient({
         groupByProximity?: boolean
     }) => {
         triggerFilterLoading()
-        setCurrentType(filters.type as any)
+        const impliedType = filters.categories.length === 1
+            ? getCategoryImpliedTypeByName(filters.categories[0], filters.type)
+            : null
+        // Ao remover a categoria que implicava o tipo, volta para "Tudo"
+        // (/explorar/{cidade}) em vez de manter um ?type= artificial.
+        const removedImpliedCategory = isCategoryTypeImplied && filters.categories.length === 0
+        const nextType = removedImpliedCategory ? "tudo" : (impliedType || filters.type)
+        setCurrentType(nextType as any)
         setSelectedCategories(filters.categories)
         setMinPrice(filters.minPrice)
         setMaxPrice(filters.maxPrice)
@@ -1785,7 +1827,7 @@ export function ExplorarPageClient({
         setShowcaseOnly(filters.showcaseOnly === true)
         const nextGroupByProximity = filters.groupByProximity !== false
         setGroupByProximity(nextGroupByProximity)
-        updateUrl(selectedCitySlug, filters.categories, query, filters.type, selectedSection, {
+        updateUrl(selectedCitySlug, filters.categories, query, nextType, selectedSection, {
             categories: filters.categories,
             minPrice: filters.minPrice,
             maxPrice: filters.maxPrice,
@@ -1800,7 +1842,7 @@ export function ExplorarPageClient({
         })
     }
 
-    const typeOptions = [
+    const typeOptions = isCategoryTypeImplied ? [] : [
         { value: "tudo", label: "Tudo" },
         { value: "produtos", label: "Produtos" },
         { value: "servicos", label: "Serviços" },
@@ -1923,7 +1965,7 @@ export function ExplorarPageClient({
                 onRemove: () => patchFilters({ sortBy: "relevancia" }),
             })
         }
-        if (currentType !== "tudo") {
+        if (currentType !== "tudo" && !isCategoryTypeImplied) {
             const typeLabel = typeOptions.find(o => o.value === currentType)?.label || currentType
             chips.push({
                 key: "type",
@@ -1938,7 +1980,7 @@ export function ExplorarPageClient({
         }
         return chips
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug])
+    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug, isCategoryTypeImplied, typeOptions])
 
     const getItemUrl = (item: any) => {
         if (item.itemType === "loja") return getStoreUrl(item.partners || item)
@@ -2272,7 +2314,8 @@ export function ExplorarPageClient({
                                     } else if (isCategoryMode) {
                                         triggerFilterLoading()
                                         setSelectedCategories([])
-                                        updateUrl(selectedCitySlug, [], query, currentType)
+                                        setCurrentType("tudo")
+                                        updateUrl(selectedCitySlug, [], query, "tudo")
                                     } else {
                                         router.back()
                                     }
@@ -2635,7 +2678,7 @@ export function ExplorarPageClient({
                                             return (
                                                 <button
                                                     key={`${group.key}-${cat.name}`}
-                                                    onClick={() => toggleCategory(cat.name)}
+                                                    onClick={() => toggleCategory(cat.name, group.key)}
                                                     className="w-full text-left px-4 py-2.5 flex items-center justify-between text-sm font-medium text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/30 rounded-lg transition-colors"
                                                 >
                                                     <div className="flex items-center gap-3">

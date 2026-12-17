@@ -23,6 +23,9 @@ import {
     ESTADO_MAP,
     CATEGORY_SLUG_MAP,
     LEGACY_CATEGORY_SLUG_REDIRECTS,
+    buildExploreCategoryHref,
+    getCategoryImpliedTypeBySlug,
+    getCategoryImpliedTypeByName,
 } from "@/components/marketplace/explorar-constants"
 import { matchesShippingFilter } from "@/components/marketplace/explorar-filters"
 import { FormSection } from "@/components/reusable/FormSection"
@@ -302,8 +305,30 @@ export default async function ExplorarPage({
         notFound()
     }
 
+    // Categoria com tipo implícito não deve carregar `?type=` na URL.
+    // Ex.: /explorar/lucelia-sp/alimentacao-e-bebidas?type=produtos → sem o type.
+    const routeImpliedCategoryType = getCategoryImpliedTypeBySlug(routeCategorySlug)
+    if (routeImpliedCategoryType && resolvedSearchParams.type !== undefined) {
+        const nextParams = new URLSearchParams()
+        for (const [key, value] of Object.entries(resolvedSearchParams)) {
+            if (key === "type" || value === undefined) continue
+            if (Array.isArray(value)) {
+                value.forEach((item) => nextParams.append(key, item))
+            } else {
+                nextParams.append(key, value)
+            }
+        }
+        const nextQuery = nextParams.toString()
+        permanentRedirect(`/explorar/${routeFirstSlug}/${routeCategorySlug}${nextQuery ? `?${nextQuery}` : ""}`)
+    }
+
+    const rawCategoriaFromQuery = typeof resolvedSearchParams.categoria === "string" ? resolvedSearchParams.categoria : ""
+
     const query = typeof resolvedSearchParams.q === "string" ? resolvedSearchParams.q : ""
     const type = parseMarketplaceType(resolvedSearchParams.type)
+    const queryImpliedCategoryType = rawCategoriaFromQuery
+        ? (getCategoryImpliedTypeByName(rawCategoriaFromQuery, type) || getCategoryImpliedTypeBySlug(rawCategoriaFromQuery))
+        : null
     const section = typeof resolvedSearchParams.section === "string" ? resolvedSearchParams.section : undefined
 
     const hasSearchIntent = !!query
@@ -455,7 +480,7 @@ export default async function ExplorarPage({
                                 <FormSection title="Categorias de Produtos">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                         {productCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={`/explorar/${landingCitySlug}/${cat.slug}`} className="block">
+                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "produtos")} className="block">
                                                 <ListItem
                                                     icon={
                                                         cat.icon_url ? (
@@ -480,7 +505,7 @@ export default async function ExplorarPage({
                                 <FormSection title="Categorias de Serviços" hasSeparator>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                         {serviceCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={`/explorar/${landingCitySlug}/${cat.slug}`} className="block">
+                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "servicos")} className="block">
                                                 <ListItem
                                                     icon={
                                                         <img
@@ -501,7 +526,7 @@ export default async function ExplorarPage({
                                 <FormSection title="Tipos de Lojas e Negócios" hasSeparator>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                         {partnerCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={`/explorar/${landingCitySlug}/${cat.slug}?type=vitrines`} className="block">
+                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "vitrines")} className="block">
                                                 <ListItem
                                                     icon={
                                                         <img
@@ -610,10 +635,15 @@ export default async function ExplorarPage({
 
     const categorySlug = slug[1] || ""
     const categoriaFromPath = categorySlug ? (CATEGORY_SLUG_MAP[categorySlug] || categorySlug) : ""
-    const categoriaFromQuery = typeof resolvedSearchParams.categoria === "string" ? resolvedSearchParams.categoria : ""
+    const categoriaFromQuery = rawCategoriaFromQuery
+        ? (CATEGORY_SLUG_MAP[rawCategoriaFromQuery.toLowerCase()] || rawCategoriaFromQuery)
+        : ""
     const categoria = categoriaFromPath || categoriaFromQuery
 
-    const serverFetchType = type
+    const impliedCategoryType = routeImpliedCategoryType
+        || queryImpliedCategoryType
+        || (categoria ? getCategoryImpliedTypeByName(categoria, type) : null)
+    const serverFetchType = impliedCategoryType || type
 
     // Map section to a display title
     const sectionTitles: Record<string, string> = {
@@ -1154,7 +1184,7 @@ export default async function ExplorarPage({
                     initialCategories={initialCategories}
                     initialSection={section}
                     query={query}
-                    type={type}
+                    type={serverFetchType}
                     cidade={searchSlug}
                     resolvedCityName={resolvedCityName}
                     categoria={categoria}

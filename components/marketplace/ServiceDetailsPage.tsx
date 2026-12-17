@@ -73,7 +73,8 @@ import { StorePoliciesModal } from "./StorePoliciesModal"
 import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
 import { calculateSellerReputationLevel, resolveStoreVerificationStatus } from "@/lib/marketplace/seller-level"
 import { getStoreUrl, getServiceUrl, formatCityStateSlug } from "@/lib/utils/url-generator"
-import { createSlug, createCategorySlug } from "@/lib/utils/slugify"
+import { createSlug } from "@/lib/utils/slugify"
+import { buildExploreCategoryHref } from "./explorar-constants"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
@@ -2342,14 +2343,14 @@ export function ServiceDetailsPageClient({
                         <ChevronRightIcon size={10} />
                         {service.marketplace_category?.parent?.name || service.marketplace_category?.name ? (
                             <>
-                                <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}/${createCategorySlug(service.marketplace_category.parent?.name || service.marketplace_category.name)}?type=servicos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                                <Link href={buildExploreCategoryHref(formatCityStateSlug(partner.city, partner.state), service.marketplace_category.parent?.name || service.marketplace_category.name, "servicos")} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                                     {service.marketplace_category.parent?.name || service.marketplace_category.name}
                                 </Link>
                                 <ChevronRightIcon size={10} />
                             </>
                         ) : service.service_categories?.name && !service.marketplace_category ? (
                             <>
-                                <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}/${createCategorySlug(service.service_categories.name)}?type=servicos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                                <Link href={buildExploreCategoryHref(formatCityStateSlug(partner.city, partner.state), service.service_categories.name, "servicos")} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                                     {service.service_categories.name}
                                 </Link>
                                 <ChevronRightIcon size={10} />

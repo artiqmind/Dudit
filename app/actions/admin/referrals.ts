@@ -221,6 +221,7 @@ export async function adminGetReferralsOverviewAction(): Promise<{
 
     const referralsByReferrer = new Map<string, AdminReferredPartnerDetail[]>()
     for (const r of referrals as any[]) {
+      if (!r.referrer_user_id) continue
       const subInfo = activePlanByPartner.get(r.referred_partner_id)
       const list = referralsByReferrer.get(r.referrer_user_id) || []
       list.push({
@@ -241,6 +242,7 @@ export async function adminGetReferralsOverviewAction(): Promise<{
 
     const commissionsByReferrer = new Map<string, AdminReferralCommissionDetail[]>()
     for (const c of commissions as any[]) {
+      if (!c.referrer_user_id) continue
       const fallbackAvailableAt = new Date(
         new Date(c.created_at).getTime() + REFERRAL_HOLDING_DAYS * 24 * 60 * 60 * 1000
       ).toISOString()
