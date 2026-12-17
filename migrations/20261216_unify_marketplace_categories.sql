@@ -410,7 +410,7 @@ BEGIN
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)
   VALUES ('Salões, Barbearias e Estética', 'saloes-e-barbearias', 'scissors', NULL)
-  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url, parent_id = NULL
+  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, icon_url = 'https://img.dudit.com.br/static/categories/stores/Saloes-estetica.png', parent_id = NULL
   RETURNING id INTO cat_beleza;
 
   INSERT INTO public.marketplace_partner_categories (name, slug, icon_url, parent_id)

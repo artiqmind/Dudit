@@ -4,9 +4,9 @@ import React, { useState, useEffect, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { createClient } from "@/lib/supabase/client"
-import { Input } from "@/components/reusable"
+import { Input, ListItem } from "@/components/reusable"
 import { Spinner } from "@/components/reusable/Spinner"
-import { ChevronRight, ChevronLeft, Search, Tag } from "lucide-react"
+import { ChevronRight, ChevronLeft, Tag } from "lucide-react"
 import { SearchIcon } from "@/lib/icons"
 
 interface Category {
@@ -180,11 +180,20 @@ export default function PartnerCategoryModal({
                                 initial={{ opacity: 0, x: 10 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -10 }}
-                                className="space-y-2"
+                                className="space-y-2 w-full"
                             >
                                 {currentParent && !search && (
-                                    <button
-                                        type="button"
+                                    <ListItem
+                                        icon={currentParent.icon_url ? (
+                                            <img
+                                                src={currentParent.icon_url}
+                                                alt={currentParent.name}
+                                                className="w-full h-full object-contain p-1"
+                                            />
+                                        ) : (
+                                            <Tag className="w-5 h-5 text-brand-green" />
+                                        )}
+                                        title={`Selecionar toda a categoria "${currentParent.name}"`}
                                         onClick={() => {
                                             onSelect({
                                                 categoryId: currentParent.id,
@@ -194,52 +203,41 @@ export default function PartnerCategoryModal({
                                             })
                                             onClose()
                                         }}
-                                        className="w-full flex items-center justify-between p-3 bg-brand-green/5 hover:bg-brand-green/10 rounded-lg border border-brand-green/20 transition-all text-left font-medium text-brand-green mb-2"
-                                    >
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-10 h-10 rounded-lg bg-brand-green/10 flex items-center justify-center shrink-0">
-                                                <Tag className="w-5 h-5 text-brand-green" />
-                                            </div>
-                                            <span className="text-sm font-semibold truncate">
-                                                Selecionar toda a categoria "{currentParent.name}"
-                                            </span>
-                                        </div>
-                                    </button>
+                                        showChevron
+                                        wrapRight={false}
+                                        titleClassName="text-brand-green"
+                                        iconContainerClassName="bg-brand-green/10 border-brand-green/20"
+                                        className="w-full px-4 py-3 gap-4 mb-2 border-brand-green/20 bg-brand-green/5 hover:bg-brand-green/10 hover:border-brand-green/40"
+                                    />
                                 )}
                                 {displayCategories.map((cat) => {
                                     const hasSubs = allCategories.some(c => c.parent_id === cat.id)
                                     const parentCat = cat.parent_id ? allCategories.find(p => p.id === cat.parent_id) : null
 
                                     return (
-                                        <button
+                                        <ListItem
                                             key={cat.id}
-                                            onClick={() => handleCategoryClick(cat)}
-                                            className="w-full flex items-center justify-between p-3 hover:bg-brand-gray rounded-lg border border-transparent hover:border-gray-200 transition-all group text-left"
-                                        >
-                                            <div className="flex items-center gap-3 min-w-0">
-                                                <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden flex items-center justify-center border border-gray-100 group-hover:border-gray-300 transition-colors shrink-0">
-                                                    <Tag className="w-5 h-5 text-gray-400" />
-                                                </div>
-
-                                                <div className="flex flex-col min-w-0">
-                                                    <span className="text-sm font-medium text-gray-700 group-hover:text-brand-dark truncate">
-                                                        {cat.name}
-                                                    </span>
-                                                    {parentCat && (
-                                                        <span className="text-xs text-gray-400 truncate">
-                                                            em {parentCat.name}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            {hasSubs ? (
-                                                <ChevronRight className="w-5 h-5 text-gray-300 group-hover:text-brand-green transition-colors shrink-0" />
+                                            icon={cat.icon_url ? (
+                                                <img
+                                                    src={cat.icon_url}
+                                                    alt={cat.name}
+                                                    className="w-full h-full object-contain p-1"
+                                                />
                                             ) : (
-                                                <span className="text-[11px] bg-brand-green/10 text-brand-green px-2 py-0.5 rounded-full font-bold uppercase tracking-wider shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <Tag className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
+                                            )}
+                                            title={cat.name}
+                                            description={parentCat ? `em ${parentCat.name}` : undefined}
+                                            onClick={() => handleCategoryClick(cat)}
+                                            showChevron={hasSubs}
+                                            wrapRight={false}
+                                            right={!hasSubs ? (
+                                                <span className="text-[11px] bg-brand-green/10 text-brand-green px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
                                                     Selecionar
                                                 </span>
-                                            )}
-                                        </button>
+                                            ) : undefined}
+                                            className="w-full px-4 py-3 gap-4"
+                                        />
                                     )
                                 })}
                             </motion.div>

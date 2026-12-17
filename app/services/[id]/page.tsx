@@ -104,7 +104,7 @@ function AuthContent() {
 
         {/* Footer Mobile */}
         <div className="lg:hidden mt-8 text-center text-xs text-gray-400">
-          © {new Date().getFullYear()} Dudit Inc.{" "}
+          © {new Date().getFullYear()} Dudit{" "}
           <Link href="/institucional/termos" prefetch={false} className="hover:underline ml-2">Termos</Link>{" "}
           &bull;{" "}
           <Link href="/institucional/privacidade" prefetch={false} className="hover:underline">Privacidade</Link>

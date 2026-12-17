@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -96,6 +96,28 @@ const marginCards = [
 
 export default function InstitucionalVenderPage() {
     const [openIndex, setOpenIndex] = useState<number | null>(0);
+    const [refCode, setRefCode] = useState<string | null>(null);
+
+    useEffect(() => {
+        try {
+            const raw = new URLSearchParams(window.location.search).get("ref")?.trim().toUpperCase();
+            if (raw && /^[A-Z0-9_-]{4,24}$/.test(raw)) {
+                setRefCode(raw);
+                window.sessionStorage.setItem("dudit_ref_code", raw);
+            } else {
+                const stored = window.sessionStorage.getItem("dudit_ref_code")?.trim().toUpperCase();
+                if (stored && /^[A-Z0-9_-]{4,24}$/.test(stored)) {
+                    setRefCode(stored);
+                }
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+
+    const partnerSignupHref = refCode
+        ? `/auth/login?mode=partner&ref=${encodeURIComponent(refCode)}`
+        : "/auth/login?mode=partner";
 
     return (
         <div className="min-h-screen bg-white dark:bg-dark-surface">
@@ -126,7 +148,7 @@ export default function InstitucionalVenderPage() {
                             <div className="mb-4 flex flex-wrap gap-3">
                                 <Button asChild size="lg">
                                     <Link
-                                        href="/auth/login?mode=partner"
+                                        href={partnerSignupHref}
                                         prefetch={false}
                                         onClick={() => trackEvent("cta_clicked", { source: "vender_hero", target: "start_selling", ...getAcquisitionContext() })}
                                     >
@@ -414,6 +436,7 @@ export default function InstitucionalVenderPage() {
                     title="Bora colocar seus anúncios no ar?"
                     description="Crie sua vitrine de graça em poucos minutos, venda na sua cidade ou pro Brasil inteiro e fique com 100% do valor da venda."
                     buttonLabel="Criar minha vitrine grátis"
+                    buttonHref={partnerSignupHref}
                     secondaryNote={
                         <span>
                             Já usa a Dudit?{" "}

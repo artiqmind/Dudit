@@ -461,6 +461,13 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                 }
             }
 
+            let fallbackRefCode: string | null = searchParams.get("ref")
+            if (!fallbackRefCode && typeof window !== "undefined") {
+                try {
+                    fallbackRefCode = window.sessionStorage.getItem("dudit_ref_code")
+                } catch { }
+            }
+
             const { registerPartner } = await import("@/app/actions/marketplace/partners")
             const res = await registerPartner({
                 signupUserId: isUserLoggedIn ? undefined : userId,
@@ -484,6 +491,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                 longitude: partnerData.address.longitude ?? undefined,
                 storeDescription: partnerData.description || "",
                 storeImageUrl: partnerData.storeImageUrl || "",
+                referralCode: fallbackRefCode || undefined,
             })
 
             if (!res.success) throw new Error(res.error)

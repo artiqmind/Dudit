@@ -163,21 +163,26 @@ export default function MarketplaceCategoryModal({
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -10 }}
                                 transition={{ duration: 0.15 }}
-                                className="space-y-4"
+                                className="space-y-2 w-full"
                             >
                                 {filteredCategories.map((cat) => (
-                                    <button
+                                    <ListItem
                                         key={cat.id}
+                                        icon={cat.icon_url ? (
+                                            <img
+                                                src={cat.icon_url}
+                                                alt={cat.name}
+                                                className="w-full h-full object-contain p-1"
+                                            />
+                                        ) : (
+                                            <Package className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
+                                        )}
+                                        title={cat.name}
                                         onClick={() => handleCategoryClick(cat)}
-                                        className="w-full flex items-center"
-                                    >
-                                        <ListItem
-                                            icon={cat.icon_url || "/images/Placeholder.png"}
-                                            title={cat.name}
-                                            className="px-4 py-3"
-                                            left={<ChevronRight className="w-5 h-5 text-brand-inactive-text dark:text-dark-body group-hover:text-brand-dark dark:group-hover:text-dark-heading transition-colors" />}
-                                        />
-                                    </button>
+                                        showChevron
+                                        wrapRight={false}
+                                        className="w-full px-4 py-3"
+                                    />
                                 ))}
                             </motion.div>
                         </AnimatePresence>

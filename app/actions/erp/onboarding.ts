@@ -4,11 +4,153 @@ import { getAdminClient } from "@/lib/supabase/admin"
 import { requireUser } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { toBusinessInfoRecord } from "@/lib/business-info"
-import { createServiceAction } from "@/app/actions/erp/servicos"
-import { createProductComprehensiveAction } from "@/app/actions/erp/products"
 import { updateTag } from "next/cache"
 import { safeRevalidateTag, safeRevalidatePath } from "@/lib/utils/revalidation"
 import { TAGS } from "@/lib/utils/revalidation-tags"
+import { generateSKUBase, generateSKUWithSuffix } from "@/lib/utils/code-generators"
+import { sanitizeInput } from "@/lib/input-validator"
+import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
+import { moderateProductContent } from "@/lib/moderation/product-moderation"
+
+type AdminClient = ReturnType<typeof getAdminClient>
+
+const getBrasiliaTime = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+
+const isUniqueViolation = (error: any) =>
+    error?.code === "23505" || String(error?.message || "").toLowerCase().includes("unique")
+
+async function createInitialService(
+    admin: AdminClient,
+    params: {
+        partnerId: string
+        storeId: string | null
+        name: string
+        price: number
+        description?: string
+        durationMinutes: number
+    }
+): Promise<{ id?: string; error?: string }> {
+    const skuBase = generateSKUBase(params.name)
+    const now = getBrasiliaTime()
+    const payload: Record<string, any> = {
+        partner_id: params.partnerId,
+        store_id: params.storeId,
+        name: sanitizeInput(params.name, 150),
+        description: params.description ? sanitizeRichText(params.description) : null,
+        sku: skuBase,
+        unit: "Sessão",
+        cost_price: 0,
+        price: params.price,
+        price_type: "fixed",
+        billing_unit: "per_service",
+        duration_minutes: Math.max(10, Number(params.durationMinutes) || 45),
+        buffer_minutes: 0,
+        service_type: "in_person",
+        show_in_marketplace: true,
+        show_price_in_store: true,
+        tags: [],
+        resources: [],
+        assigned_staff: { all: true, staff_ids: [] },
+        status: "ativo",
+        fulfillment_modes: ["on_site"],
+        payment_requirement: "full_payment",
+        images: [],
+        is_unavailable_type: false,
+        moderation_status: "approved",
+        created_at: now,
+        updated_at: now,
+    }
+
+    let lastError: any = null
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) payload.sku = generateSKUWithSuffix(skuBase, attempt)
+        const { data, error } = await admin.from("services").insert(payload).select("id").single()
+        if (!error && data?.id) return { id: data.id }
+        if (error && isUniqueViolation(error)) {
+            lastError = error
+            continue
+        }
+        return { error: error?.message || "Falha ao cadastrar serviço" }
+    }
+    return { error: lastError?.message || "Falha ao cadastrar serviço" }
+}
+
+async function createInitialProduct(
+    admin: AdminClient,
+    params: {
+        partnerId: string
+        storeId: string | null
+        name: string
+        price: number
+        brand?: string
+        description?: string
+    }
+): Promise<{ id?: string; error?: string }> {
+    const skuBase = generateSKUBase(params.name)
+    const now = getBrasiliaTime()
+
+    let lastError: any = null
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const sku = attempt > 0 ? generateSKUWithSuffix(skuBase, attempt) : skuBase
+        const productPayload = {
+            partner_id: params.partnerId,
+            store_id: params.storeId || null,
+            name: sanitizeInput(params.name, 150),
+            description: params.description ? sanitizeRichText(params.description) : null,
+            price: params.price,
+            promotional_price: null,
+            cost_price: 0,
+            stock_quantity: 1,
+            min_stock: 0,
+            max_stock: 0,
+            sku,
+            brand: params.brand || null,
+            condition: "Novo",
+            product_type: "Físico",
+            status: "ativo",
+            images: [],
+            is_on_promotion: false,
+            show_price_in_store: true,
+            show_in_marketplace: true,
+            allow_sell_without_stock: false,
+            availability_value: 0,
+            availability_unit: "Dias",
+            technical_specs: {},
+            fulfillment_modes: ["delivery", "pickup"],
+            tags: [],
+            moderation_status: "approved",
+            created_at: now,
+            updated_at: now,
+        }
+
+        const { data, error } = await admin.rpc("create_product_transaction", {
+            p_product: productPayload,
+            p_variants: [],
+            p_suppliers: [],
+        })
+
+        if (!error && data?.id) {
+            const productId = String(data.id)
+            if (params.brand) {
+                await admin.from("products").update({ brand: params.brand }).eq("id", productId)
+            }
+            await admin
+                .from("product_fiscal_profiles")
+                .upsert(
+                    { product_id: productId, cst_ibs_cbs: "000", c_class_trib: "000001" },
+                    { onConflict: "product_id" },
+                )
+            return { id: productId }
+        }
+
+        if (error && isUniqueViolation(error)) {
+            lastError = error
+            continue
+        }
+        return { error: error?.message || "Falha ao cadastrar produto" }
+    }
+    return { error: lastError?.message || "Falha ao cadastrar produto" }
+}
 
 export type ERPOnboardingWizardInput = {
     partnerId: string
@@ -18,6 +160,8 @@ export type ERPOnboardingWizardInput = {
         price: number
         itemType?: "service" | "product"
         durationMinutes?: number
+        brand?: string
+        description?: string
     } | null
 }
 
@@ -85,7 +229,55 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
             onboardingCompletedAt: new Date().toISOString(),
         }
 
-        // 2. Atualiza partners table (e stores table se houver)
+        const storeId = storeRes.data?.id || null
+
+        // 2. Cadastra o primeiro item se fornecido (antes de marcar o guia como concluído,
+        // para que uma falha não faça o usuário achar que o item foi criado).
+        let createdItemId: string | null = null
+        if (firstItem && firstItem.name?.trim() && Number(firstItem.price) > 0) {
+            const trimmedName = firstItem.name.trim()
+            const trimmedDescription = firstItem.description?.trim() || undefined
+            const trimmedBrand = firstItem.brand?.trim() || undefined
+            const numPrice = Number(firstItem.price)
+            const itemType = firstItem.itemType || "service"
+
+            await requirePermission(partnerId, itemType === "service" ? "services" : "products", "create", user)
+
+            const moderation = await moderateProductContent({
+                name: trimmedName,
+                description: trimmedDescription,
+                userId: partnerId,
+            })
+            if (!moderation.valid) {
+                return { success: false, error: moderation.error || "Conteúdo não aprovado pela moderação" }
+            }
+
+            const result = itemType === "service"
+                ? await createInitialService(admin, {
+                    partnerId,
+                    storeId,
+                    name: trimmedName,
+                    price: numPrice,
+                    description: trimmedDescription,
+                    durationMinutes: Math.max(10, Number(firstItem.durationMinutes || 45)),
+                })
+                : await createInitialProduct(admin, {
+                    partnerId,
+                    storeId,
+                    name: trimmedName,
+                    price: numPrice,
+                    brand: trimmedBrand,
+                    description: trimmedDescription,
+                })
+
+            if (result.error || !result.id) {
+                console.error("[ONBOARDING] Falha ao criar item inicial:", result.error)
+                return { success: false, error: `Não foi possível cadastrar o item: ${result.error || "erro desconhecido"}` }
+            }
+            createdItemId = result.id
+        }
+
+        // 3. Atualiza partners table (e stores table se houver)
         const updatePromises: Promise<any>[] = [
             admin.from("partners").update({
                 business_info: updatedBusinessInfo,
@@ -112,52 +304,6 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
         if (partnerUpdateRes?.error) {
             console.error("[ONBOARDING] Erro ao atualizar business_info do parceiro:", partnerUpdateRes.error)
             return { success: false, error: "Erro ao salvar configurações do negócio" }
-        }
-
-        const storeId = storeRes.data?.id || null
-
-        // 3. Cadastra o primeiro item se fornecido
-        let createdItemId: string | null = null
-        if (firstItem && firstItem.name?.trim() && Number(firstItem.price) > 0) {
-            const trimmedName = firstItem.name.trim()
-            const numPrice = Number(firstItem.price)
-            const itemType = firstItem.itemType || "service"
-
-            if (itemType === "service") {
-                try {
-                    const res = await createServiceAction({
-                        partnerId,
-                        storeId,
-                        name: trimmedName,
-                        price: numPrice,
-                        duration_minutes: Math.max(10, Number(firstItem.durationMinutes || 45)),
-                        service_type: "in_person",
-                        show_in_marketplace: true,
-                    })
-                    if (res?.success && res.data?.id) {
-                        createdItemId = res.data.id
-                    }
-                } catch (err) {
-                    console.warn("[ONBOARDING] Falha ao criar serviço inicial:", err)
-                }
-            } else {
-                try {
-                    const res = await createProductComprehensiveAction({
-                        partnerId,
-                        storeId: storeId || "",
-                        name: trimmedName,
-                        price: numPrice,
-                        stockQuantity: 1,
-                        isActive: true,
-                        showInMarketplace: true,
-                    })
-                    if (res?.success && (res as any).data?.id) {
-                        createdItemId = (res as any).data.id
-                    }
-                } catch (err) {
-                    console.warn("[ONBOARDING] Falha ao criar produto inicial:", err)
-                }
-            }
         }
 
         // 4. Invalidação de cache (expiração imediata para read-your-own-writes)

@@ -31,7 +31,7 @@ import { completeERPOnboardingWizardAction } from "@/app/actions/erp/onboarding"
 import { useToast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { MoneyInput } from "@/components/reusable"
+import { FormTextarea, MoneyInput } from "@/components/reusable"
 import { useModalLayer } from "@/lib/modal-stack"
 
 export interface ERPOnboardingWizardProps {
@@ -210,6 +210,8 @@ export function ERPOnboardingWizard({
   })
   const [itemName, setItemName] = useState("")
   const [itemPrice, setItemPrice] = useState(0)
+  const [itemBrand, setItemBrand] = useState("")
+  const [itemDescription, setItemDescription] = useState("")
   const [serviceDuration, setServiceDuration] = useState<number>(45)
 
   // Link copiado
@@ -274,6 +276,8 @@ export function ERPOnboardingWizard({
             price: itemPrice,
             itemType,
             durationMinutes: itemType === "service" ? (Number(serviceDuration) || 45) : undefined,
+            brand: itemType === "product" ? (itemBrand.trim() || undefined) : undefined,
+            description: itemDescription.trim() || undefined,
           }
           : null,
       })
@@ -357,8 +361,8 @@ export function ERPOnboardingWizard({
     if (step === 2) {
       if (isDesapego) {
         return itemType === "service"
-          ? "Apenas o nome, valor e duração estimada para começar a divulgar."
-          : "Informe o nome e o valor de desapego para começar a divulgar."
+          ? "Informe nome, valor, duração estimada e descrição para começar a divulgar."
+          : "Informe nome, valor de desapego, marca e descrição para começar a divulgar."
       }
       if (itemType === "service") return "Apenas o nome, valor e duração estimada para deixar sua agenda pronta."
       return "Informe o nome e o valor de venda para começar a divulgar."
@@ -458,17 +462,13 @@ export function ERPOnboardingWizard({
                                     />
                                   </div>
                                 }
-                                className={cn(
-                                  "px-4 py-3 cursor-pointer transition-colors",
-                                  isChecked && "border-brand-green bg-brand-green/5"
-                                )}
+                                className="px-4 py-3"
                               />
                             )
                           })}
 
                           <div className="pt-4 flex gap-3">
                             <Button
-                              type="button"
                               onClick={handleNextFromGoals}
                               disabled={selectedGoals.length === 0}
                               className="w-full"
@@ -553,6 +553,29 @@ export function ERPOnboardingWizard({
                               onChange={(value) => setItemPrice(value)}
                             />
 
+                            {isDesapego && itemType === "product" && (
+                              <Input
+                                label="Marca (opcional)"
+                                placeholder="Ex: Nike, Samsung, Natura..."
+                                value={itemBrand}
+                                onChange={(e) => setItemBrand(e.target.value)}
+                              />
+                            )}
+
+                            {isDesapego && (
+                              <FormTextarea
+                                label="Descrição (opcional)"
+                                placeholder={
+                                  itemType === "service"
+                                    ? "Descreva o serviço, o que está incluso, diferenciais..."
+                                    : "Descreva o produto, estado de conservação, detalhes..."
+                                }
+                                value={itemDescription}
+                                onChange={(e) => setItemDescription(e.target.value)}
+                                rows={3}
+                              />
+                            )}
+
                             {itemType === "service" && (
                               <div className="space-y-1.5">
                                 <Input
@@ -590,7 +613,7 @@ export function ERPOnboardingWizard({
                               variant="outline"
                               onClick={prevStep}
                               disabled={isSubmitting}
-                              className="flex-1 bg-transparent"
+                              className="flex-1"
                             >
                               Voltar
                             </Button>
@@ -604,14 +627,14 @@ export function ERPOnboardingWizard({
                           </div>
 
                           <div className="text-center pt-2">
-                            <button
-                              type="button"
+                            <Button
+                              variant="link"
                               onClick={() => handleFinish(true)}
                               disabled={isSubmitting}
-                              className="text-xs font-semibold text-brand-inactive-text hover:text-brand-dark dark:hover:text-white transition-colors cursor-pointer"
+                              className="text-xs"
                             >
                               Pular cadastro por enquanto
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -667,7 +690,7 @@ export function ERPOnboardingWizard({
 
               {/* Footer Mobile */}
               <div className="lg:hidden mt-4 text-center text-xs text-gray-400">
-                © {new Date().getFullYear()} Dudit Inc.
+                © {new Date().getFullYear()} Dudit
               </div>
             </div>
 

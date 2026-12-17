@@ -218,13 +218,13 @@ async function collectUserIdentitySignals(
   const emails = new Set<string>()
   const documents = new Set<string>()
 
-  const [profileRes, refProfileRes, partnersRes] = await Promise.all([
-    admin.from("profiles").select("email").eq("id", userId).maybeSingle(),
+  const [authUserRes, refProfileRes, partnersRes] = await Promise.all([
+    admin.auth.admin.getUserById(userId),
     admin.from("referral_profiles").select("pix_key, pix_key_type").eq("user_id", userId).maybeSingle(),
     admin.from("partners").select("id").eq("user_id", userId),
   ])
 
-  const normEmail = normalizeEmailForAntiFraud(profileRes.data?.email)
+  const normEmail = normalizeEmailForAntiFraud(authUserRes.data?.user?.email)
   if (normEmail) emails.add(normEmail)
 
   if (refProfileRes.data?.pix_key) {

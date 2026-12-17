@@ -273,7 +273,15 @@ const nextConfig = {
       },
       {
         // Public static/content pages (no server-side auth): edge-cacheable
+        // Exclui requests com ?ref= para nunca cachear links de indicação na CDN
+        // (senão a Cloudflare remove/ignora o Set-Cookie: dudit_ref do proxy.ts).
         source: '/(institucional|segmentos|ferramentas|blog|ajuda|mapa-do-site)(.*)',
+        missing: [
+          {
+            type: 'query',
+            key: 'ref',
+          },
+        ],
         headers: [
           {
             key: 'Cache-Control',
@@ -282,6 +290,30 @@ const nextConfig = {
           {
             key: 'CDN-Cache-Control',
             value: 'public, max-age=3600, stale-while-revalidate=86400',
+          },
+        ],
+      },
+      {
+        // Links de indicação (?ref=CODIGO): nunca cachear na CDN para preservar Set-Cookie
+        source: '/(institucional|segmentos|ferramentas|blog|ajuda|mapa-do-site)(.*)',
+        has: [
+          {
+            type: 'query',
+            key: 'ref',
+          },
+        ],
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'private, no-store, no-cache, must-revalidate',
+          },
+          {
+            key: 'CDN-Cache-Control',
+            value: 'no-store',
+          },
+          {
+            key: 'Cloudflare-CDN-Cache-Control',
+            value: 'no-store',
           },
         ],
       },

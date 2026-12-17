@@ -8,6 +8,12 @@ export async function proxy(request: NextRequest) {
   const validRef = rawRef && /^[A-Za-z0-9_-]{4,24}$/.test(rawRef.trim()) ? rawRef.trim().toUpperCase() : null
 
   const attachRefCookie = (res: NextResponse) => {
+    if (validRef) {
+      // Impede CDN (Cloudflare) de cachear respostas com ?ref= e remover o Set-Cookie
+      res.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate")
+      res.headers.set("CDN-Cache-Control", "no-store")
+      res.headers.set("Cloudflare-CDN-Cache-Control", "no-store")
+    }
     const existingRef = request.cookies.get("dudit_ref")?.value
     if (validRef && !existingRef) {
       res.cookies.set("dudit_ref", validRef, {

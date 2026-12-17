@@ -203,7 +203,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
 
   const showVitrine = canRbac("settings.settings_vitrine") && isSystemResourceActive(businessInfo, "showcase")
   const canAccessSubscription = canRbac("settings.settings_plan")
-  const canAccessIntegrations = canRbac("settings.settings_integrations") && !isDesapego
+  const canAccessIntegrations = canRbac("settings.settings_integrations")
   const canAccessCommissions = canRbac("settings.settings_comissions") && !isDesapego && !isQuick
   const canAccessTeam = canRbac("settings.settings_team") && !isDesapego && !isQuick
   const { data: partnerAddons = [] } = useQuery({
@@ -227,7 +227,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
 
   const canAccessPayments = canRbac("settings.settings_payments") && !isDesapego
   const canAccessReturns = canRbac("settings.settings_returns") && !isDesapego && (!isQuick || hasMpAddon || hasMinimumPlan(planSlug, "crescer"))
-  const canAccessDelivery = canRbac("settings.settings_delivery") && !isDesapego
+  const canAccessDelivery = canRbac("settings.settings_delivery") && (!isDesapego || hasSfAddon)
   const canAccessSalesSettings = canRbac("settings.settings_negocio") && !isDesapego
   const canAccessReceipts = canRbac("settings.settings_messages") && !isDesapego
   const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
@@ -319,6 +319,26 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
                               title="Gerenciar recursos"
                               description="Ative ou desative anúncios de produtos e serviços."
                               onClick={() => navigateToSubpage("resources")}
+                              showChevron
+                              className="px-4 py-3"
+                            />
+                          )}
+                          {isDesapego && canAccessIntegrations && (
+                            <ListItem
+                              icon={LinkIcon}
+                              title="Integrações"
+                              description="Conecte-se com plataformas externas e APIs de terceiros."
+                              onClick={() => navigateToSubpage("integrations")}
+                              showChevron
+                              className="px-4 py-3"
+                            />
+                          )}
+                          {isDesapego && canAccessDelivery && (
+                            <ListItem
+                              icon={MotorbikeIcon}
+                              title="Logística e Entrega"
+                              description="Configure o frete por transportadora, taxas de entrega e horários."
+                              onClick={() => navigateToSubpage("delivery")}
                               showChevron
                               className="px-4 py-3"
                             />

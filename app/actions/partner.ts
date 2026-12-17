@@ -123,23 +123,6 @@ export async function createPartnerAction(data: CreatePartnerData) {
       return { success: false, error: `Erro ao criar parceria: ${partnerError.message}` }
     }
 
-    // Vincula indicação se o usuário chegou por um link ?ref=CODIGO
-    try {
-      const { cookies } = await import("next/headers")
-      const cookieStore = await cookies()
-      const refCode = cookieStore.get("dudit_ref")?.value
-      if (refCode) {
-        const { attachReferralToNewPartner } = await import("@/lib/services/referral.service")
-        await attachReferralToNewPartner({
-          referredPartnerId: partner.id,
-          referredUserId: data.userId,
-          referralCode: refCode,
-        })
-      }
-    } catch (refErr) {
-      console.warn("[createPartnerAction] Referral attach skipped:", refErr)
-    }
-
     // Auto-create default headquarters store for the partner
     const { data: store, error: storeError } = await supabaseAdmin
       .from("stores")
@@ -163,6 +146,23 @@ export async function createPartnerAction(data: CreatePartnerData) {
 
     if (storeError) {
       console.error("[createPartnerAction] Failed to create default store:", storeError.message)
+    }
+
+    // Vincula indicação após criar a loja (para que CPF/CNPJ já existam no anti-fraude)
+    try {
+      const { cookies } = await import("next/headers")
+      const cookieStore = await cookies()
+      const refCode = cookieStore.get("dudit_ref")?.value
+      if (refCode) {
+        const { attachReferralToNewPartner } = await import("@/lib/services/referral.service")
+        await attachReferralToNewPartner({
+          referredPartnerId: partner.id,
+          referredUserId: data.userId,
+          referralCode: refCode,
+        })
+      }
+    } catch (refErr) {
+      console.warn("[createPartnerAction] Referral attach skipped:", refErr)
     }
 
     // Inicializar contadores de uso (usage_counters) para o parceiro

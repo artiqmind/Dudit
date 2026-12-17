@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useMemo, useCallback } from "react"
-import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
+import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard, RichTextEditor } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon } from "@/lib/icons"
 import ProductImagesSection from "./ProductImagesSection"
@@ -262,6 +262,13 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                    <div className="flex flex-col">
+                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
+                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                            {brandName}
+                                        </span>
+                                    </div>
+
                                     <div className="flex flex-col">
                                         <span className="text-sm text-brand-inactive-text dark:text-dark-body">Condição do Item</span>
                                         <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
@@ -600,14 +607,38 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                 </>
                             ) : (
                                 <div className="col-span-12 space-y-4">
-                                    <FormDropdown
-                                        label="Condição do Item"
-                                        options={CONDITION_OPTIONS}
-                                        value={productData.condicao || productData.condition || "Novo"}
-                                        setValue={(v) => handleFieldChange({ target: { name: "condicao", value: v } })}
-                                        disabled={!isEditing}
-                                        width="w-full"
-                                    />
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                                        <FormDropdown
+                                            label="Condição do Item"
+                                            options={CONDITION_OPTIONS}
+                                            value={productData.condicao || productData.condition || "Novo"}
+                                            setValue={(v) => handleFieldChange({ target: { name: "condicao", value: v } })}
+                                            disabled={!isEditing}
+                                            width="w-full"
+                                        />
+                                        <FormCombobox
+                                            label="Marca"
+                                            options={brands}
+                                            value={productData.brand_id || productData.brand || ""}
+                                            onChange={handleBrandChange}
+                                            disabled={!isEditing}
+                                            width="w-full"
+                                            creatable={true}
+                                            searchPlaceholder="Buscar ou digitar marca..."
+                                            placeholder="Selecione ou digite..."
+                                            createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
+                                            actionItem={{
+                                                label: metadataPlanBlocked ? (
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        Nova marca
+                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                    </span>
+                                                ) : "Criar nova marca",
+                                                icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                                onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
+                                            }}
+                                        />
+                                    </div>
                                     <div className="flex flex-wrap items-center gap-6 pt-1">
                                         <Checkbox
                                             checked={!!productData.accepts_offers}
@@ -621,6 +652,14 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                             label="Aceita troca por outro item"
                                             onChange={(checked) => handleFieldChange({ target: { name: "accepts_trades", value: checked } })}
                                             name="accepts_trades"
+                                            disabled={!isEditing}
+                                        />
+                                    </div>
+                                    <div className="pt-2">
+                                        <RichTextEditor
+                                            label="Descrição"
+                                            value={productData.description || ""}
+                                            onChange={(val) => handleFieldChange({ target: { name: "description", value: val } })}
                                             disabled={!isEditing}
                                         />
                                     </div>

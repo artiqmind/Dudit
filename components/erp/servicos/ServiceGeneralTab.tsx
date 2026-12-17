@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useMemo } from "react"
-import { Input, FormDropdown, Checkbox, MoneyInput, Combobox, InfoCard, FormSection, Spinner, ListItem, SidebarCard } from "@/components/reusable"
+import { Input, FormDropdown, Checkbox, MoneyInput, Combobox, InfoCard, FormSection, Spinner, ListItem, SidebarCard, RichTextEditor } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
 import type { FulfillmentMode } from "@/lib/commerce/capabilities"
@@ -14,6 +14,7 @@ import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { usePermissions } from "@/lib/permission-context"
+import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
 
 const FormCombobox = ({
     label, value, onChange, options, disabled, width = "w-full", actionItem
@@ -199,6 +200,15 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                         </div>
                     </FormSection>
 
+                    {isDesapego && serviceData.description && (
+                        <FormSection hasSeparator title="Descrição" className="mb-8">
+                            <div
+                                className="rich-text-content text-sm md:text-base text-brand-dark dark:text-dark-heading leading-relaxed"
+                                dangerouslySetInnerHTML={{ __html: sanitizeRichText(serviceData.description) }}
+                            />
+                        </FormSection>
+                    )}
+
                     {/* Preço e Cobrança */}
                     <FormSection hasSeparator title="Preço e Cobrança">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -372,6 +382,17 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                     }
                                 />
                             </div>
+
+                            {isDesapego && (
+                                <div className="col-span-12">
+                                    <RichTextEditor
+                                        label="Descrição"
+                                        value={serviceData.description || ""}
+                                        onChange={(val) => handleFieldChange({ target: { name: "description", value: val } })}
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            )}
 
                             <div className="col-span-12 lg:col-span-6">
                                 <FormDropdown

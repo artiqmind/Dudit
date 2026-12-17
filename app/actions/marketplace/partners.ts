@@ -916,23 +916,6 @@ export async function registerPartner(data: any) {
       throw error
     }
 
-    // Vincula indicação se o usuário chegou por um link ?ref=CODIGO
-    try {
-      const { cookies } = await import("next/headers")
-      const cookieStore = await cookies()
-      const refCode = cookieStore.get("dudit_ref")?.value
-      if (refCode) {
-        const { attachReferralToNewPartner } = await import("@/lib/services/referral.service")
-        await attachReferralToNewPartner({
-          referredPartnerId: newPartner.id,
-          referredUserId: userId,
-          referralCode: refCode,
-        })
-      }
-    } catch (refErr) {
-      console.warn("[registerPartner] Referral attach skipped:", refErr)
-    }
-
     // Auto-create default headquarters store for the partner
     const { data: newStore, error: storeError } = await supabaseAdmin
       .from("stores")
@@ -959,6 +942,24 @@ export async function registerPartner(data: any) {
       .single()
     if (storeError) {
       console.error("[registerPartner] Failed to create default store:", storeError.message)
+    }
+
+    // Vincula indicação após criar a loja (para que CPF/CNPJ já existam no anti-fraude).
+    // Aceita o cookie HttpOnly `dudit_ref` ou fallback explícito vindo da URL/sessionStorage.
+    try {
+      const { cookies } = await import("next/headers")
+      const cookieStore = await cookies()
+      const refCode = cookieStore.get("dudit_ref")?.value || data.referralCode
+      if (refCode) {
+        const { attachReferralToNewPartner } = await import("@/lib/services/referral.service")
+        await attachReferralToNewPartner({
+          referredPartnerId: newPartner.id,
+          referredUserId: userId,
+          referralCode: refCode,
+        })
+      }
+    } catch (refErr) {
+      console.warn("[registerPartner] Referral attach skipped:", refErr)
     }
 
     // 3. Inserir o Endereço na tabela ADDRESSES (separando Store e User para respeitar a constraint check_address_type)
