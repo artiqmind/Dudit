@@ -28,6 +28,7 @@ export interface Product {
   stock_available?: number
   category: string | null
   category_id: string | null
+  marketplace_category_id?: string | null
   subcategory: string | null
   subcategory_id: string | null
   is_active: boolean

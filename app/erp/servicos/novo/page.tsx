@@ -28,7 +28,7 @@ export default async function NewServicePage() {
           </Button>
         </div>
 
-        <ServiceForm partnerId={partnerId} />
+        <ServiceForm partnerId={partnerId} mode="erp" />
       </div>
     </div>
   )

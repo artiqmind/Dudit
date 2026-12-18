@@ -6,9 +6,8 @@ import { Input, FormDropdown, Checkbox, MoneyInput, Combobox, InfoCard, FormSect
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
 import type { FulfillmentMode } from "@/lib/commerce/capabilities"
-import FormTextarea from "@/components/reusable/FormTextarea"
 import { formatCurrency } from "@/lib/utils"
-import { PlusIcon, DiceIcon, SparklesIcon, ClockIcon, StarIcon } from "@/lib/icons"
+import { PlusIcon, DiceIcon, SparklesIcon, ClockIcon, StarIcon, PackageIcon } from "@/lib/icons"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
@@ -312,7 +311,7 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                     {isQuickMode && !isDesapego && (
                         <>
                             <ListItem
-                                icon={<Package className="w-5 h-5" />}
+                                icon={<PackageIcon className="w-5 h-5" />}
                                 title={serviceData?.marketplace_category_id ? "Categoria" : "Nenhuma categoria"}
                                 description={serviceData?.marketplace_category_id || "Selecione uma categoria"}
                                 onClick={() => {
