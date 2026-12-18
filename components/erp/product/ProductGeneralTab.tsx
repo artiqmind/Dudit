@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useMemo, useCallback } from "react"
 import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
-import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon, BrandIcon } from "@/lib/icons"
+import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon } from "@/lib/icons"
 import ProductImagesSection from "./ProductImagesSection"
 import { Combobox } from "@/components/reusable"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
@@ -1122,9 +1122,9 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                         </div>
 
                         {/* Desktop: SidebarCard */}
-                        {isQuickMode && !isDesapego && (
-                            <SidebarCard hasSeparator hasTopStrip title="Organização">
+                        <SidebarCard hasSeparator hasTopStrip title="Organização">
                                 <div className="space-y-5">
+                                    {!hasVariants && (
                                     <Input
                                         label="Código do Produto"
                                         name="sku"
@@ -1146,103 +1146,103 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                     />
                                 )}
 
-                                {!isQuickMode && (
-                                    <>
-                                        <div className="space-y-1.5 w-full">
-                                            <Input
-                                                label="Código de Barras (EAN/GTIN)"
-                                                name="gtin"
-                                                value={productData.gtin || ""}
-                                                onChange={handleFieldChange}
-                                                disabled={!isEditing || isExternalErpLocked}
-                                                dataField="gtin"
-                                                suffix={
-                                                    !isExternalErpLocked ? (
-                                                        <div
-                                                            onClick={onGenerateBarcode}
-                                                            className="cursor-pointer p-1 text-brand-inactive-text hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
-                                                        >
-                                                            <DiceIcon size={20} />
-                                                        </div>
-                                                    ) : undefined
-                                                }
+                                    {!isQuickMode && (
+                                        <>
+                                            <div className="space-y-1.5 w-full">
+                                                <Input
+                                                    label="Código de Barras (EAN/GTIN)"
+                                                    name="gtin"
+                                                    value={productData.gtin || ""}
+                                                    onChange={handleFieldChange}
+                                                    disabled={!isEditing || isExternalErpLocked}
+                                                    dataField="gtin"
+                                                    suffix={
+                                                        !isExternalErpLocked ? (
+                                                            <div
+                                                                onClick={onGenerateBarcode}
+                                                                className="cursor-pointer p-1 text-brand-inactive-text hover:text-brand-dark dark:hover:text-dark-heading transition-colors"
+                                                            >
+                                                                <DiceIcon size={20} />
+                                                            </div>
+                                                        ) : undefined
+                                                    }
+                                                />
+                                            </div>
+
+                                            <FormCombobox
+                                                label="Categoria"
+                                                options={categories}
+                                                value={productData.category_id}
+                                                onChange={(v) => handleFieldChange({ target: { name: "category_id", value: v } })}
+                                                disabled={!isEditing}
+                                                width="w-full"
+                                                dataField="category_id"
+                                                actionItem={{
+                                                    label: metadataPlanBlocked ? (
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            Nova categoria
+                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                        </span>
+                                                    ) : "Criar nova categoria",
+                                                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                                    onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("category")
+                                                }}
                                             />
-                                        </div>
 
-                                        <FormCombobox
-                                            label="Categoria"
-                                            options={categories}
-                                            value={productData.category_id}
-                                            onChange={(v) => handleFieldChange({ target: { name: "category_id", value: v } })}
-                                            disabled={!isEditing}
-                                            width="w-full"
-                                            dataField="category_id"
-                                            actionItem={{
-                                                label: metadataPlanBlocked ? (
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        Nova categoria
-                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                    </span>
-                                                ) : "Criar nova categoria",
-                                                icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("category")
-                                            }}
-                                        />
+                                            <FormCombobox
+                                                label="Subcategoria"
+                                                options={subCategories}
+                                                value={productData.subcategory_id}
+                                                onChange={(v) => handleFieldChange({ target: { name: "subcategory_id", value: v } })}
+                                                disabled={!isEditing}
+                                                width="w-full"
+                                                actionItem={{
+                                                    label: metadataPlanBlocked ? (
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            Nova subcategoria
+                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                        </span>
+                                                    ) : "Criar nova subcategoria",
+                                                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                                    onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("subcategory")
+                                                }}
+                                            />
 
-                                        <FormCombobox
-                                            label="Subcategoria"
-                                            options={subCategories}
-                                            value={productData.subcategory_id}
-                                            onChange={(v) => handleFieldChange({ target: { name: "subcategory_id", value: v } })}
-                                            disabled={!isEditing}
-                                            width="w-full"
-                                            actionItem={{
-                                                label: metadataPlanBlocked ? (
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        Nova subcategoria
-                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                    </span>
-                                                ) : "Criar nova subcategoria",
-                                                icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("subcategory")
-                                            }}
-                                        />
+                                            <FormCombobox
+                                                label="Marca"
+                                                options={brands}
+                                                value={productData.brand_id || productData.brand || ""}
+                                                onChange={handleBrandChange}
+                                                disabled={!isEditing}
+                                                width="w-full"
+                                                creatable={true}
+                                                searchPlaceholder="Buscar ou digitar nova marca..."
+                                                placeholder="Selecione ou digite..."
+                                                createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
+                                                actionItem={{
+                                                    label: metadataPlanBlocked ? (
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            Nova marca
+                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                        </span>
+                                                    ) : "Criar nova marca",
+                                                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                                    onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
+                                                }}
+                                            />
 
-                                        <FormCombobox
-                                            label="Marca"
-                                            options={brands}
-                                            value={productData.brand_id || productData.brand || ""}
-                                            onChange={handleBrandChange}
-                                            disabled={!isEditing}
-                                            width="w-full"
-                                            creatable={true}
-                                            searchPlaceholder="Buscar ou digitar nova marca..."
-                                            placeholder="Selecione ou digite..."
-                                            createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
-                                            actionItem={{
-                                                label: metadataPlanBlocked ? (
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        Nova marca
-                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                    </span>
-                                                ) : "Criar nova marca",
-                                                icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
-                                            }}
-                                        />
-
-                                        <FormCombobox
-                                            label="Unidade"
-                                            options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
-                                            value={productData.unidade}
-                                            onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
-                                            disabled={!isEditing || isExternalErpLocked}
-                                            width="w-full"
-                                        />
-                                    </>
-                                )}
-                            </div>
-                        </SidebarCard>
+                                            <FormCombobox
+                                                label="Unidade"
+                                                options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
+                                                value={productData.unidade}
+                                                onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
+                                                disabled={!isEditing || isExternalErpLocked}
+                                                width="w-full"
+                                            />
+                                        </>
+                                    )}
+                                </div>
+                            </SidebarCard>
                     </>
                 )}
 
