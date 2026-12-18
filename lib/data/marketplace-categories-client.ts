@@ -38,28 +38,55 @@ export async function getMarketplaceCategoriesClient(parentId: string | null = n
   return result
 }
 
+export interface MarketplaceCategoryInfo {
+  name: string
+  path: string
+  iconUrl: string | null
+}
+
 /**
- * Client-side fetcher for full category path.
+ * Client-side fetcher for full category path, leaf name, and icon URL.
  */
-export async function getCategoryPathClient(categoryId: string, type: "product" | "service" = "product") {
+export async function getCategoryInfoClient(
+  categoryId: string,
+  type: "product" | "service" = "product"
+): Promise<MarketplaceCategoryInfo> {
   const supabase = createClient()
   const tableName = type === "service" ? "marketplace_service_categories" : "marketplace_product_categories"
-  const path = []
+  const path: string[] = []
   let currentId: string | null = categoryId
+  let leafName = ""
+  let iconUrl: string | null = null
 
   while (currentId && !currentId.startsWith("auto-")) {
     const { data, error }: { data: any; error: any } = await supabase
       .from(tableName)
-      .select("id, name, parent_id")
+      .select("id, name, icon_url, parent_id")
       .eq("id", currentId)
       .single()
 
     if (error || !data) break
+    if (!leafName) leafName = data.name
+    if (!iconUrl && typeof data.icon_url === "string" && data.icon_url.trim()) {
+      iconUrl = data.icon_url.trim()
+    }
     path.unshift(data.name)
     currentId = data.parent_id
   }
 
-  return path.join(" > ")
+  return {
+    name: leafName,
+    path: path.join(" > "),
+    iconUrl,
+  }
+}
+
+/**
+ * Client-side fetcher for full category path.
+ */
+export async function getCategoryPathClient(categoryId: string, type: "product" | "service" = "product") {
+  const info = await getCategoryInfoClient(categoryId, type)
+  return info.path
 }
 
 /**

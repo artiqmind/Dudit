@@ -7,10 +7,9 @@ import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
 import type { FulfillmentMode } from "@/lib/commerce/capabilities"
 import { formatCurrency } from "@/lib/utils"
-import { PlusIcon, DiceIcon, SparklesIcon, ClockIcon, StarIcon, PackageIcon } from "@/lib/icons"
+import { PlusIcon, DiceIcon, SparklesIcon, ClockIcon, StarIcon } from "@/lib/icons"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import ProductImagesSection from "@/components/erp/product/ProductImagesSection"
-import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { usePermissions } from "@/lib/permission-context"
 
@@ -225,7 +224,7 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                 </div>
                             )}
 
-                            {!isFree && (
+                            {!isFree && !isDesapego && (
                                 <div className="flex flex-col">
                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body">Preço Promocional</span>
                                     <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
@@ -293,39 +292,20 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                         icon={ClockIcon}
                                         title="Duração do Serviço"
                                         description={serviceData.duration_minutes ? `${serviceData.duration_minutes} minutos` : "Não informada"}
-                                        className="p-4 cursor-default"
+                                        className="px-4 py-3"
                                     />
                                     {!isQuickMode && (
                                         <ListItem
                                             icon={ClockIcon}
                                             title="Tempo de Buffer (Intervalo)"
                                             description={serviceData.buffer_minutes ? `${serviceData.buffer_minutes} minutos` : "Nenhum buffer cadastrado"}
-                                            className="p-4 cursor-default"
+                                            className="px-4 py-3"
                                         />
                                     )}
                                 </div>
                             </SidebarCard>
                         )
                     }
-
-                    {isQuickMode && !isDesapego && (
-                        <>
-                            <ListItem
-                                icon={<PackageIcon className="w-5 h-5" />}
-                                title={serviceData?.marketplace_category_id ? "Categoria" : "Nenhuma categoria"}
-                                description={serviceData?.marketplace_category_id || "Selecione uma categoria"}
-                                onClick={() => {
-                                    // Focus/trigger category selection
-                                }}
-                            />
-                            <OfficialCategoryCard
-                                categoryId={serviceData?.marketplace_category_id}
-                                onChange={(id) => manualChange("marketplace_category_id", id)}
-                                type="service"
-                                isEditing={false}
-                            />
-                        </>
-                    )}
                 </div >
             </div >
         )
@@ -433,30 +413,41 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
 
                         {isQuickMode ? (
                             !isFree && (
-                                <div className="flex flex-col">
-                                    <MoneyInput
-                                        label={serviceData.price_type === 'starting_at' ? "Preço Base" : "Preço de Venda"}
-                                        name="price"
-                                        value={serviceData.price || ""}
-                                        onChange={(val) => handleFieldChange({ target: { name: "price", value: val } })}
-                                        disabled={!isEditing || !showPrice}
-                                        required={showPrice}
-                                        error={fieldErrors?.has("price")}
-                                        errorMessage={fieldErrors?.has("price") ? "Preço é obrigatório" : undefined}
-                                        dataField="price"
-                                    />
-                                    {isEditing && showPrice && (
-                                        <SalePriceCalculator
-                                            costPrice={Number(serviceData.cost_price || 0)}
-                                            sellingPrice={Number(serviceData.price || 0)}
-                                            defaultMarginPercent={defaultMargin}
-                                            onApply={(cost, sell) => {
-                                                handleFieldChange({ target: { name: "cost_price", value: cost } })
-                                                handleFieldChange({ target: { name: "price", value: sell } })
-                                            }}
+                                <>
+                                    <div className="flex flex-col">
+                                        <MoneyInput
+                                            label={serviceData.price_type === 'starting_at' ? "Preço Base" : "Preço de Venda"}
+                                            name="price"
+                                            value={serviceData.price || ""}
+                                            onChange={(val) => handleFieldChange({ target: { name: "price", value: val } })}
+                                            disabled={!isEditing || !showPrice}
+                                            required={showPrice}
+                                            error={fieldErrors?.has("price")}
+                                            errorMessage={fieldErrors?.has("price") ? "Preço é obrigatório" : undefined}
+                                            dataField="price"
+                                        />
+                                        {isEditing && showPrice && !isDesapego && (
+                                            <SalePriceCalculator
+                                                costPrice={Number(serviceData.cost_price || 0)}
+                                                sellingPrice={Number(serviceData.price || 0)}
+                                                defaultMarginPercent={defaultMargin}
+                                                onApply={(cost, sell) => {
+                                                    handleFieldChange({ target: { name: "cost_price", value: cost } })
+                                                    handleFieldChange({ target: { name: "price", value: sell } })
+                                                }}
+                                            />
+                                        )}
+                                    </div>
+                                    {!isDesapego && (
+                                        <MoneyInput
+                                            label="Preço Promocional"
+                                            name="promotional_price"
+                                            value={serviceData.promotional_price || ""}
+                                            onChange={(val) => handleFieldChange({ target: { name: "promotional_price", value: val } })}
+                                            disabled={!isEditing || !showPrice}
                                         />
                                     )}
-                                </div>
+                                </>
                             )
                         ) : (
                             <FormDropdown
@@ -546,6 +537,7 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                     if (!checked) {
                                         handleFieldChange({ target: { name: "price", value: 0 } })
                                         handleFieldChange({ target: { name: "cost_price", value: 0 } })
+                                        handleFieldChange({ target: { name: "promotional_price", value: 0 } })
                                     }
                                 }}
                                 name="show_price_in_store"
@@ -661,15 +653,6 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                         </SidebarCard>
                     )
                 }
-
-                {isQuickMode && (
-                    <OfficialCategoryCard
-                        categoryId={serviceData?.marketplace_category_id}
-                        onChange={(id) => manualChange("marketplace_category_id", id)}
-                        type="service"
-                        isEditing={isEditing}
-                    />
-                )}
             </div>
         </div>
     )

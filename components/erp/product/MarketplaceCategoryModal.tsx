@@ -19,7 +19,7 @@ interface Category {
 interface MarketplaceCategoryModalProps {
     isOpen: boolean
     onClose: () => void
-    onSelect: (category: { id: string; name: string; path: string }) => void
+    onSelect: (category: { id: string; name: string; path: string; iconUrl?: string | null }) => void
     type?: "product" | "service"
 }
 
@@ -76,11 +76,14 @@ export default function MarketplaceCategoryModal({
         } else {
             const breadcrumbs = [...history, category]
             const fullPath = breadcrumbs.map(c => c.name).join(" > ")
+            const resolvedIconUrl =
+                [...breadcrumbs].reverse().find(c => c.icon_url?.trim())?.icon_url?.trim() || null
 
             onSelect({
                 id: category.id,
                 name: category.name,
-                path: fullPath
+                path: fullPath,
+                iconUrl: resolvedIconUrl,
             })
             onClose()
         }

@@ -48,6 +48,7 @@ const REQUIRED_FIELDS = [
 
 const getEmptyService = () => ({
     id: "", name: "", category: "", category_id: "", sku: "", description: "", subcategory: "", subcategory_id: "",
+    marketplace_category_id: null as string | null,
     price: null as unknown as number, promotional_price: null as unknown as number, cost_price: null as unknown as number, price_type: "fixed", billing_unit: "per_service",
     duration_minutes: null as unknown as number, buffer_minutes: null as unknown as number, service_type: "in_person",
     images: [], primary_image_index: 0, video_type: null, video_url: "", video_thumbnail: null, video_duration: null, video_provider_id: null,
@@ -493,6 +494,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                 requiresManualModeration: hasFlaggedUploads || (serviceData as any).moderation_status === "pending_moderation",
                 sku: serviceData.sku, category_id: serviceData.category_id,
                 subcategory_id: serviceData.subcategory_id,
+                marketplace_category_id: serviceData.marketplace_category_id || null,
                 price: Number(serviceData.price),
                 cost_price: Number(serviceData.cost_price) || 0,
                 promotional_price: serviceData.promotional_price ? Number(serviceData.promotional_price) : null,

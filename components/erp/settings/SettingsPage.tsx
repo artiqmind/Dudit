@@ -5,7 +5,6 @@ import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
-import { AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { Tabs, TabsList, TabsTrigger, TabsContent, ListItem } from "@/components/reusable"
 import {
@@ -98,17 +97,32 @@ const SLUG_TO_PAGE: Record<string, ActivePage> = {
   "entregas": "delivery", // Legacy fallback compatibility
 }
 
+const getTabForSubpage = (page: ActivePage): "empresa" | "vendas" | "adicionais" => {
+  if (["business-data", "vitrine", "team", "subscription"].includes(page)) {
+    return "empresa"
+  }
+  if (["sales-settings", "receipts", "payment-methods", "delivery", "comissao", "trocas"].includes(page)) {
+    return "vendas"
+  }
+  return "adicionais"
+}
+
 export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
-  // Resolve the initial page from the URL on the first render so direct links
-  // (e.g. ?tab=assinatura) don't briefly mount the settings home.
+  // Resolve the initial page and tab from the URL on the first render so direct links
+  // (e.g. ?tab=assinatura or ?tab=vendas) don't briefly mount the wrong view.
   const [activePage, setActivePage] = useState<ActivePage>(
     () => SLUG_TO_PAGE[searchParams.get("tab") ?? ""] ?? "home"
   )
-  const [activeTab, setActiveTab] = useState("empresa")
-  const [mpConnected] = useState(!!partner.mp_user_id)
-  const [superfreteConnected] = useState(Boolean(partner.superfreteConnected))
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const tab = searchParams.get("tab")
+    if (tab === "empresa" || tab === "vendas" || tab === "adicionais") return tab
+    const mappedPage = tab ? SLUG_TO_PAGE[tab] : undefined
+    return mappedPage ? getTabForSubpage(mappedPage) : "empresa"
+  })
+  const mpConnected = Boolean(partner.mp_user_id)
+  const superfreteConnected = Boolean(partner.superfreteConnected)
   const { setHeaderOverride } = useSidebar()
   const { planSlug, canRbac } = usePermissions()
   const { openPlanUpgrade } = usePlanUpgrade()
@@ -116,20 +130,19 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
 
   const navigateToSubpage = (page: ActivePage, historyMode: "push" | "replace" = "push") => {
     setActivePage(page)
-    const slug = PAGE_TO_SLUG[page] || (page === "home" ? "" : page)
-    if (slug) {
-      const url = new URL(window.location.href)
-      url.searchParams.set("tab", slug)
-      const nextUrl = `${url.pathname}${url.search}${url.hash}`
-      if (historyMode === "replace") router.replace(nextUrl)
-      else router.push(nextUrl)
-    } else {
-      const url = new URL(window.location.href)
-      url.searchParams.delete("tab")
-      const nextUrl = `${url.pathname}${url.search}${url.hash}`
-      if (historyMode === "replace") router.replace(nextUrl)
-      else router.push(nextUrl)
+    if (page !== "home") {
+      setActiveTab(getTabForSubpage(page))
     }
+    const slug = PAGE_TO_SLUG[page] || (page === "home" ? "" : page)
+    const url = new URL(window.location.href)
+    if (slug) {
+      url.searchParams.set("tab", slug)
+    } else {
+      url.searchParams.delete("tab")
+    }
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`
+    if (historyMode === "replace") router.replace(nextUrl)
+    else router.push(nextUrl)
   }
 
   const handleCategoryTabChange = (tab: string) => {
@@ -150,18 +163,16 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
       setActivePage("home")
       return
     }
-    if (SLUG_TO_PAGE[tab]) {
-      setActivePage(SLUG_TO_PAGE[tab])
-      if (["business-data", "team", "subscription"].includes(SLUG_TO_PAGE[tab])) {
-        setActiveTab("empresa")
-      } else if (["sales-settings", "receipts", "payment-methods", "comissao", "trocas"].includes(SLUG_TO_PAGE[tab])) {
-        setActiveTab("vendas")
-      } else {
-        setActiveTab("adicionais")
-      }
-    } else if (["empresa", "vendas", "adicionais"].includes(tab)) {
+    const mappedPage = SLUG_TO_PAGE[tab]
+    if (mappedPage) {
+      setActivePage(mappedPage)
+      setActiveTab(getTabForSubpage(mappedPage))
+    } else if (tab === "empresa" || tab === "vendas" || tab === "adicionais") {
       setActiveTab(tab)
       setActivePage("home")
+    } else {
+      setActivePage("home")
+      setActiveTab("empresa")
     }
   }, [searchParams])
 
@@ -228,12 +239,24 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
 
   const canAccessPayments = canRbac("settings.settings_payments") && !isDesapego
   const canAccessReturns = canRbac("settings.settings_returns") && !isDesapego && (!isQuick || hasMpAddon || hasMinimumPlan(planSlug, "crescer"))
-  const canAccessDelivery = canRbac("settings.settings_delivery") && (!isDesapego || hasSfAddon)
+  const canAccessDelivery = canRbac("settings.settings_delivery")
   const canAccessSalesSettings = canRbac("settings.settings_negocio") && !isDesapego
   const canAccessReceipts = canRbac("settings.settings_messages") && !isDesapego
   const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
   const canAccessResources = canRbac("settings.settings_resources")
+  const hasSalesSettings =
+    canAccessSalesSettings ||
+    canAccessPayments ||
+    canAccessDelivery ||
+    canAccessCommissions ||
+    canAccessReturns
   const hasAdditionalSettings = canAccessResources || canAccessIntegrations
+  const availableTabs: Array<"empresa" | "vendas" | "adicionais"> = [
+    "empresa",
+    ...(hasSalesSettings ? (["vendas"] as const) : []),
+    ...(hasAdditionalSettings ? (["adicionais"] as const) : []),
+  ]
+  const resolvedActiveTab = availableTabs.includes(activeTab as any) ? activeTab : "empresa"
   const teamPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
   const paymentsPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasMpAddon
   const commissionsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
@@ -258,233 +281,200 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   return (
     <FadeIn className="flex flex-col h-full bg-white dark:bg-dark-background transition-colors duration-300">
       <div className="mx-auto w-full pt-4 flex flex-col h-full overflow-hidden relative">
-        <AnimatePresence mode="wait">
-          {activePage === "home" && (
-            <FadeIn key="home" className="flex flex-col h-full overflow-hidden">
-              <div className="hidden md:flex items-start justify-between mb-6 flex-none px-4 md:px-8">
-                <div className="flex flex-col gap-2 pt-1">
-                  <h1 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none">
-                    Configurações do negócio
-                  </h1>
-                  <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
-                    Gerencie todas as definições da sua empresa e vendas
-                  </p>
-                </div>
+        {activePage === "home" && (
+          <FadeIn key="home" className="flex flex-col h-full overflow-hidden">
+            <div className="hidden md:flex items-start justify-between mb-6 flex-none px-4 md:px-8">
+              <div className="flex flex-col gap-2 pt-1">
+                <h1 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none">
+                  Configurações do negócio
+                </h1>
+                <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
+                  Gerencie todas as definições da sua empresa e vendas
+                </p>
               </div>
+            </div>
 
-              <Tabs value={activeTab} onValueChange={handleCategoryTabChange} className="flex flex-col h-full px-4 md:px-8">
-                {!isDesapego && (
-                  <TabsList className="bg-transparent p-0 gap-8 w-full justify-start border-b border-brand-border dark:border-dark-border mb-8">
-                    <TabsTrigger value="empresa">
-                      Configurações do negócio
-                    </TabsTrigger>
-                    <TabsTrigger value="vendas">
-                      Configurações de vendas
-                    </TabsTrigger>
-                    {hasAdditionalSettings && (
-                      <TabsTrigger value="adicionais">
-                        Configurações adicionais
-                      </TabsTrigger>
+            <Tabs value={resolvedActiveTab} onValueChange={handleCategoryTabChange} className="flex flex-col h-full px-4 md:px-8">
+              <TabsList className="bg-transparent p-0 gap-8 w-full justify-start border-b border-brand-border dark:border-dark-border mb-8">
+                <TabsTrigger value="empresa">
+                  Configurações do negócio
+                </TabsTrigger>
+                {hasSalesSettings && (
+                  <TabsTrigger value="vendas">
+                    Configurações de vendas
+                  </TabsTrigger>
+                )}
+                {hasAdditionalSettings && (
+                  <TabsTrigger value="adicionais">
+                    Configurações adicionais
+                  </TabsTrigger>
+                )}
+              </TabsList>
+
+              <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+                <TabsContent value="empresa" className="mt-0 focus-visible:outline-none">
+                  {resolvedActiveTab === "empresa" && (
+                    <FadeIn key="tab-empresa" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                      {canAccessBusinessData && (
+                        <ListItem
+                          icon={StoreManagementIcon}
+                          title="Dados do Negócio"
+                          description="Gerencie informações da empresa, endereço e contatos comerciais."
+                          onClick={() => navigateToSubpage("business-data")}
+                          showChevron
+                          className="px-4 py-3"
+                        />
+                      )}
+                      {showVitrine && (
+                        <ListItem
+                          icon={Store}
+                          title="Minha Vitrine"
+                          description={isDesapego ? "Personalize banner, logo, status da vitrine e endereço." : "Personalize o banner, logo e o status de exibição da sua vitrine online."}
+                          onClick={() => navigateToSubpage("vitrine")}
+                          showChevron
+                          className="px-4 py-3"
+                        />
+                      )}
+                      {canAccessTeam && (
+                        <ListItem
+                          icon={Users}
+                          title={teamPlanBlocked ? (
+                            <span className="inline-flex items-center gap-2">
+                              Equipe e Acessos
+                              <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                            </span>
+                          ) : "Equipe e Acessos"}
+                          description="Convide membros, defina funções e gerencie permissões de acesso."
+                          onClick={() => teamPlanBlocked ? openPlanUpgrade("crescer") : navigateToSubpage("team")}
+                          showChevron
+                          className="px-4 py-3"
+                        />
+                      )}
+                      {canAccessSubscription && (
+                        <ListItem
+                          icon={CreditCardIcon}
+                          title="Minha Assinatura"
+                          description="Visualize seu plano atual, faturas e métodos de pagamento."
+                          onClick={() => navigateToSubpage("subscription")}
+                          showChevron
+                          className="px-4 py-3"
+                        />
+                      )}
+                    </FadeIn>
+                  )}
+                </TabsContent>
+
+                {hasSalesSettings && (
+                  <TabsContent value="vendas" className="mt-0 focus-visible:outline-none">
+                    {resolvedActiveTab === "vendas" && (
+                      <FadeIn key="tab-vendas" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        {canAccessSalesSettings && (
+                          <ListItem
+                            icon={ShoppingCartIcon}
+                            title="Configurações Gerais"
+                            description="Margem de lucro, descontos, estoque, PDV e modelos de recibos."
+                            onClick={() => navigateToSubpage("sales-settings")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
+                        )}
+                        {canAccessPayments && (
+                          <ListItem
+                            icon={MoneyIcon}
+                            title={paymentsPlanBlocked ? (
+                              <span className="inline-flex items-center gap-2">
+                                Formas de Pagamento
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                              </span>
+                            ) : "Formas de Pagamento"}
+                            description="Configure os métodos de pagamento aceitos e as taxas de operadoras."
+                            onClick={() => navigateToSubpage("payment-methods")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
+                        )}
+                        {canAccessDelivery && (
+                          <ListItem
+                            icon={MotorbikeIcon}
+                            title={deliveryPlanBlocked ? (
+                              <span className="inline-flex items-center gap-2">
+                                Logística e Entrega
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                              </span>
+                            ) : "Logística e Entrega"}
+                            description={isDesapego ? "Configure o frete por transportadora, taxas de entrega e horários." : "Configure taxas de entrega, raios de atendimento e horários."}
+                            onClick={() => navigateToSubpage("delivery")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
+                        )}
+                        {canAccessCommissions && (
+                          <ListItem
+                            icon={TagIcon}
+                            title={commissionsPlanBlocked ? (
+                              <span className="inline-flex items-center gap-2">
+                                Comissão
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                              </span>
+                            ) : "Comissão"}
+                            description="Defina regras de comissão para vendedores e entregadores."
+                            onClick={() => navigateToSubpage("comissao")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
+                        )}
+                        {canAccessReturns && (
+                          <ListItem
+                            icon={PackageReceiveIcon}
+                            title="Trocas e Devoluções"
+                            description="Defina as políticas de troca e devoluções do seu negócio."
+                            onClick={() => navigateToSubpage("trocas")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
+                        )}
+                      </FadeIn>
                     )}
-                  </TabsList>
+                  </TabsContent>
                 )}
 
-                <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
-                  <AnimatePresence mode="wait">
-                    <TabsContent value="empresa" key="empresa" className="mt-0 focus-visible:outline-none">
-                      {activeTab === "empresa" && (
-                        <FadeIn className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                          {canAccessBusinessData && (
-                            <ListItem
-                              icon={StoreManagementIcon}
-                              title="Dados do Negócio"
-                              description="Gerencie informações da empresa, endereço e contatos comerciais."
-                              onClick={() => navigateToSubpage("business-data")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {showVitrine && (
-                            <ListItem
-                              icon={Store}
-                              title="Minha Vitrine"
-                              description={isDesapego ? "Personalize banner, logo, status da vitrine e endereço." : "Personalize o banner, logo e o status de exibição da sua vitrine online."}
-                              onClick={() => navigateToSubpage("vitrine")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {isDesapego && canAccessResources && (
-                            <ListItem
-                              icon={CadastrosIcon}
-                              title="Gerenciar recursos"
-                              description="Ative ou desative anúncios de produtos e serviços."
-                              onClick={() => navigateToSubpage("resources")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {isDesapego && canAccessIntegrations && (
-                            <ListItem
-                              icon={LinkIcon}
-                              title="Integrações"
-                              description="Conecte-se com plataformas externas e APIs de terceiros."
-                              onClick={() => navigateToSubpage("integrations")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {isDesapego && canAccessDelivery && (
-                            <ListItem
-                              icon={MotorbikeIcon}
-                              title="Logística e Entrega"
-                              description="Configure o frete por transportadora, taxas de entrega e horários."
-                              onClick={() => navigateToSubpage("delivery")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {canAccessTeam && (
-                            <ListItem
-                              icon={Users}
-                              title={teamPlanBlocked ? (
-                                <span className="inline-flex items-center gap-2">
-                                  Equipe e Acessos
-                                  <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                </span>
-                              ) : "Equipe e Acessos"}
-                              description="Convide membros, defina funções e gerencie permissões de acesso."
-                              onClick={() => teamPlanBlocked ? openPlanUpgrade("crescer") : navigateToSubpage("team")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                          {canAccessSubscription && (
-                            <ListItem
-                              icon={CreditCardIcon}
-                              title="Minha Assinatura"
-                              description="Visualize seu plano atual, faturas e métodos de pagamento."
-                              onClick={() => navigateToSubpage("subscription")}
-                              showChevron
-                              className="px-4 py-3"
-                            />
-                          )}
-                        </FadeIn>
-                      )}
-                    </TabsContent>
-
-                    {!isDesapego && (
-                      <TabsContent value="vendas" key="vendas" className="mt-0 focus-visible:outline-none">
-                        {activeTab === "vendas" && (
-                          <FadeIn className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {canAccessSalesSettings && (
-                              <ListItem
-                                icon={ShoppingCartIcon}
-                                title="Configurações Gerais"
-                                description="Margem de lucro, descontos, estoque, PDV e modelos de recibos."
-                                onClick={() => navigateToSubpage("sales-settings")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                            {canAccessPayments && (
-                              <ListItem
-                                icon={MoneyIcon}
-                                title={paymentsPlanBlocked ? (
-                                  <span className="inline-flex items-center gap-2">
-                                    Formas de Pagamento
-                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                  </span>
-                                ) : "Formas de Pagamento"}
-                                description="Configure os métodos de pagamento aceitos e as taxas de operadoras."
-                                onClick={() => navigateToSubpage("payment-methods")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                            {canAccessDelivery && (
-                              <ListItem
-                                icon={MotorbikeIcon}
-                                title={deliveryPlanBlocked ? (
-                                  <span className="inline-flex items-center gap-2">
-                                    Logística e Entrega
-                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                  </span>
-                                ) : "Logística e Entrega"}
-                                description="Configure taxas de entrega, raios de atendimento e horários."
-                                onClick={() => navigateToSubpage("delivery")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                            {canAccessCommissions && (
-                              <ListItem
-                                icon={TagIcon}
-                                title={commissionsPlanBlocked ? (
-                                  <span className="inline-flex items-center gap-2">
-                                    Comissão
-                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                  </span>
-                                ) : "Comissão"}
-                                description="Defina regras de comissão para vendedores e entregadores."
-                                onClick={() => navigateToSubpage("comissao")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                            {canAccessReturns && (
-                              <ListItem
-                                icon={PackageReceiveIcon}
-                                title="Trocas e Devoluções"
-                                description="Defina as políticas de troca e devoluções do seu negócio."
-                                onClick={() => navigateToSubpage("trocas")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                          </FadeIn>
+                {hasAdditionalSettings && (
+                  <TabsContent value="adicionais" className="mt-0 focus-visible:outline-none">
+                    {resolvedActiveTab === "adicionais" && (
+                      <FadeIn key="tab-adicionais" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                        {canAccessResources && (
+                          <ListItem
+                            icon={CadastrosIcon}
+                            title="Gerenciar recursos"
+                            description={isDesapego ? "Ative ou desative anúncios de produtos e serviços." : "Ative ou desative módulos do sistema para limpar o menu."}
+                            onClick={() => navigateToSubpage("resources")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
                         )}
-                      </TabsContent>
-                    )}
-
-                    {!isDesapego && hasAdditionalSettings && (
-                      <TabsContent value="adicionais" key="adicionais" className="mt-0 focus-visible:outline-none">
-                        {activeTab === "adicionais" && (
-                          <FadeIn className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {canAccessResources && (
-                              <ListItem
-                                icon={CadastrosIcon}
-                                title="Gerenciar recursos"
-                                description="Ative ou desative módulos do sistema para limpar o menu."
-                                onClick={() => navigateToSubpage("resources")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                            {canAccessIntegrations && (
-                              <ListItem
-                                icon={LinkIcon}
-                                title={integrationsPlanBlocked ? (
-                                  <span className="inline-flex items-center gap-2">
-                                    Integrações
-                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                  </span>
-                                ) : "Integrações"}
-                                description="Conecte-se com plataformas externas e APIs de terceiros."
-                                onClick={() => navigateToSubpage("integrations")}
-                                showChevron
-                                className="px-4 py-3"
-                              />
-                            )}
-                          </FadeIn>
+                        {canAccessIntegrations && (
+                          <ListItem
+                            icon={LinkIcon}
+                            title={integrationsPlanBlocked ? (
+                              <span className="inline-flex items-center gap-2">
+                                Integrações
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                              </span>
+                            ) : "Integrações"}
+                            description="Conecte-se com plataformas externas e APIs de terceiros."
+                            onClick={() => navigateToSubpage("integrations")}
+                            showChevron
+                            className="px-4 py-3"
+                          />
                         )}
-                      </TabsContent>
+                      </FadeIn>
                     )}
-                  </AnimatePresence>
-                </div>
-              </Tabs>
-            </FadeIn>
-          )}
+                  </TabsContent>
+                )}
+              </div>
+            </Tabs>
+          </FadeIn>
+        )}
 
           {activePage === "business-data" && (
             <BusinessDataSubPage
@@ -563,7 +553,6 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
           )}
           {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} onBack={() => navigateToSubpage("home")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
           {activePage === "resources" && <SystemResourcesSubPage key="resources" businessInfo={businessInfo} planSlug={planSlug} hasLogisticsAddon={hasSfAddon} hasSellingPackAddon={hasMpAddon} onBack={() => navigateToSubpage("home")} />}
-        </AnimatePresence>
       </div>
     </FadeIn>
   )

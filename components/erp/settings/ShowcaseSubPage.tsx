@@ -375,16 +375,14 @@ export const ShowcaseSubPage = ({
             }
 
             try {
-                if (!isDesapego) {
-                    const orderFlowToSave = duditFlowEligibility.eligible ? generalInfo.orderFlow : "whatsapp"
-                    const partnerRes = await updatePartnerAction(partnerId, {
-                        orderFlow: orderFlowToSave as any,
-                    })
-                    if (partnerRes?.error) {
-                        notifyError(partnerRes.error)
-                        setIsLoading(false)
-                        return
-                    }
+                const orderFlowToSave = duditFlowEligibility.eligible ? generalInfo.orderFlow : "whatsapp"
+                const partnerRes = await updatePartnerAction(partnerId, {
+                    orderFlow: orderFlowToSave as any,
+                })
+                if (partnerRes?.error) {
+                    notifyError(partnerRes.error)
+                    setIsLoading(false)
+                    return
                 }
 
                 const result = await updateStoreAction({
@@ -503,6 +501,100 @@ export const ShowcaseSubPage = ({
         return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`;
     }, [address]);
 
+    const orderFlowSection = (
+        <FormSection hasSeparator title="Fluxo operacional dos pedidos">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <ListItem
+                    title="Gerenciar tudo na Dudit"
+                    description="Os clientes finalizam a compra pelo checkout da Dudit e você gerencia os pedidos e pagamentos pelo painel."
+                    icon={<MonitorIcon className={duditFlowEligibility.eligible ? "text-brand-green" : "text-brand-inactive-text"} size={20} />}
+                    onClick={() => {
+                        if (!duditFlowEligibility.eligible) return
+                        setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
+                    }}
+                    right={
+                        <RadioButton
+                            name="orderFlow"
+                            value="dudit"
+                            checked={duditFlowEligibility.eligible && generalInfo.orderFlow === "dudit"}
+                            onChange={() => {
+                                if (!duditFlowEligibility.eligible) return
+                                setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
+                            }}
+                        />
+                    }
+                    className={`py-4 px-6 gap-4 ${duditFlowEligibility.eligible ? "cursor-pointer" : "opacity-60 pointer-events-none cursor-not-allowed"}`}
+                />
+                <ListItem
+                    title="Receber apenas pelo WhatsApp"
+                    description="Ao finalizar o pedido, o cliente é redirecionado para o seu WhatsApp com a mensagem do pedido já estruturada."
+                    icon={<WhatsappIcon className="text-brand-green" size={20} />}
+                    onClick={() => setGeneralInfo({ ...generalInfo, orderFlow: "whatsapp" })}
+                    right={
+                        <RadioButton
+                            name="orderFlow"
+                            value="whatsapp"
+                            checked={!duditFlowEligibility.eligible || generalInfo.orderFlow === "whatsapp"}
+                            onChange={() => setGeneralInfo({ ...generalInfo, orderFlow: "whatsapp" })}
+                        />
+                    }
+                    className="py-4 px-6 gap-4 cursor-pointer"
+                />
+            </div>
+
+            {!duditFlowEligibility.eligible && (
+                <div className="mt-3">
+                    <InfoCard
+                        color="orange"
+                        title="Requisitos para receber pedidos pela Dudit"
+                        message="Para manter a segurança das compras e evitar golpes, o fluxo de pedidos pela Dudit exige um plano pago (Crescer ou Escalar) ou o add-on Pacote Venda Online e uma conta do Mercado Pago conectada. Enquanto isso, sua vitrine finaliza pedidos pelo WhatsApp."
+                        bottomElement={
+                            <div className="space-y-3 pt-1">
+                                <ul className="space-y-1 text-xs font-medium text-brand-dark dark:text-dark-heading">
+                                    <li className={duditFlowEligibility.hasPaidPlanOrAddon ? "text-brand-green" : ""}>
+                                        {duditFlowEligibility.hasPaidPlanOrAddon ? "✓" : "•"} Plano pago (Crescer ou Escalar) ou add-on Pacote Venda Online
+                                    </li>
+                                    <li className={duditFlowEligibility.hasMercadoPagoConnected ? "text-brand-green" : ""}>
+                                        {duditFlowEligibility.hasMercadoPagoConnected ? "✓" : "•"} Conta do Mercado Pago conectada
+                                    </li>
+                                </ul>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {!duditFlowEligibility.hasPaidPlanOrAddon && (
+                                        <>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => onNavigateToSubscription?.()}
+                                            >
+                                                Ver planos
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => onNavigateToIntegrations?.()}
+                                            >
+                                                Pacote Venda Online
+                                            </Button>
+                                        </>
+                                    )}
+                                    {!duditFlowEligibility.hasMercadoPagoConnected && (
+                                        <Button
+                                            variant="filled"
+                                            size="sm"
+                                            onClick={() => onNavigateToIntegrations?.()}
+                                        >
+                                            Conectar Mercado Pago
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        }
+                    />
+                </div>
+            )}
+        </FormSection>
+    )
+
     return (
         <FadeIn className="h-full">
             <div className="flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
@@ -618,6 +710,9 @@ export const ShowcaseSubPage = ({
                                                     />
                                                 </div>
                                             </FormSection>
+
+                                            {/* Fluxo operacional dos pedidos */}
+                                            {orderFlowSection}
 
                                             {/* Banner da Vitrine */}
                                             <FormSection hasSeparator title="Banner da Vitrine">
@@ -945,97 +1040,7 @@ export const ShowcaseSubPage = ({
                                     </FormSection>
 
                                     {/* Fluxo operacional dos pedidos */}
-                                    <FormSection hasSeparator title="Fluxo operacional dos pedidos">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                            <ListItem
-                                                title="Gerenciar tudo na Dudit"
-                                                description="Os clientes finalizam a compra pelo checkout da Dudit e você gerencia os pedidos e pagamentos pelo painel."
-                                                icon={<MonitorIcon className={duditFlowEligibility.eligible ? "text-brand-green" : "text-brand-inactive-text"} size={20} />}
-                                                onClick={() => {
-                                                    if (!duditFlowEligibility.eligible) return
-                                                    setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
-                                                }}
-                                                right={
-                                                    <RadioButton
-                                                        name="orderFlow"
-                                                        value="dudit"
-                                                        checked={duditFlowEligibility.eligible && generalInfo.orderFlow === "dudit"}
-                                                        onChange={() => {
-                                                            if (!duditFlowEligibility.eligible) return
-                                                            setGeneralInfo({ ...generalInfo, orderFlow: "dudit" })
-                                                        }}
-                                                    />
-                                                }
-                                                className={`py-4 px-6 gap-4 ${duditFlowEligibility.eligible ? "cursor-pointer" : "opacity-60 pointer-events-none cursor-not-allowed"}`}
-                                            />
-                                            <ListItem
-                                                title="Receber apenas pelo WhatsApp"
-                                                description="Ao finalizar o pedido, o cliente é redirecionado para o seu WhatsApp com a mensagem do pedido já estruturada."
-                                                icon={<WhatsappIcon className="text-brand-green" size={20} />}
-                                                onClick={() => setGeneralInfo({ ...generalInfo, orderFlow: "whatsapp" })}
-                                                right={
-                                                    <RadioButton
-                                                        name="orderFlow"
-                                                        value="whatsapp"
-                                                        checked={!duditFlowEligibility.eligible || generalInfo.orderFlow === "whatsapp"}
-                                                        onChange={() => setGeneralInfo({ ...generalInfo, orderFlow: "whatsapp" })}
-                                                    />
-                                                }
-                                                className="py-4 px-6 gap-4 cursor-pointer"
-                                            />
-                                        </div>
-
-                                        {!duditFlowEligibility.eligible && (
-                                            <div className="mt-3">
-                                                <InfoCard
-                                                    color="orange"
-                                                    title="Requisitos para receber pedidos pela Dudit"
-                                                    message="Para manter a segurança das compras e evitar golpes, o fluxo de pedidos pela Dudit exige um plano pago (Crescer ou Escalar) ou o add-on Pacote Venda Online e uma conta do Mercado Pago conectada. Enquanto isso, sua vitrine finaliza pedidos pelo WhatsApp."
-                                                    bottomElement={
-                                                        <div className="space-y-3 pt-1">
-                                                            <ul className="space-y-1 text-xs font-medium text-brand-dark dark:text-dark-heading">
-                                                                <li className={duditFlowEligibility.hasPaidPlanOrAddon ? "text-brand-green" : ""}>
-                                                                    {duditFlowEligibility.hasPaidPlanOrAddon ? "✓" : "•"} Plano pago (Crescer ou Escalar) ou add-on Pacote Venda Online
-                                                                </li>
-                                                                <li className={duditFlowEligibility.hasMercadoPagoConnected ? "text-brand-green" : ""}>
-                                                                    {duditFlowEligibility.hasMercadoPagoConnected ? "✓" : "•"} Conta do Mercado Pago conectada
-                                                                </li>
-                                                            </ul>
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                {!duditFlowEligibility.hasPaidPlanOrAddon && (
-                                                                    <>
-                                                                        <Button
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            onClick={() => onNavigateToSubscription?.()}
-                                                                        >
-                                                                            Ver planos
-                                                                        </Button>
-                                                                        <Button
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            onClick={() => onNavigateToIntegrations?.()}
-                                                                        >
-                                                                            Pacote Venda Online
-                                                                        </Button>
-                                                                    </>
-                                                                )}
-                                                                {!duditFlowEligibility.hasMercadoPagoConnected && (
-                                                                    <Button
-                                                                        variant="filled"
-                                                                        size="sm"
-                                                                        onClick={() => onNavigateToIntegrations?.()}
-                                                                    >
-                                                                        Conectar Mercado Pago
-                                                                    </Button>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    }
-                                                />
-                                            </div>
-                                        )}
-                                    </FormSection>
+                                    {orderFlowSection}
 
                                     {/* Banner da Vitrine */}
                                     <FormSection hasSeparator title="Banner da Vitrine">

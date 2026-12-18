@@ -34,7 +34,7 @@ function getCategoryIconUrl(category: Category): string | null {
 interface PartnerCategoryModalProps {
     isOpen: boolean
     onClose: () => void
-    onSelect: (category: { categoryId: string; subcategoryId: string | null; name: string; path: string }) => void
+    onSelect: (category: { categoryId: string; subcategoryId: string | null; name: string; path: string; iconUrl?: string | null }) => void
 }
 
 export default function PartnerCategoryModal({
@@ -100,11 +100,13 @@ export default function PartnerCategoryModal({
                 // It is a subcategory
                 const parent = allCategories.find(p => p.id === category.parent_id)
                 const fullPath = parent ? `${parent.name} > ${category.name}` : category.name
+                const iconUrl = getCategoryIconUrl(category) || (parent ? getCategoryIconUrl(parent) : null)
                 onSelect({
                     categoryId: category.parent_id,
                     subcategoryId: category.id,
                     name: category.name,
-                    path: fullPath
+                    path: fullPath,
+                    iconUrl,
                 })
             } else {
                 // It is a top-level category without subcategories
@@ -112,7 +114,8 @@ export default function PartnerCategoryModal({
                     categoryId: category.id,
                     subcategoryId: null,
                     name: category.name,
-                    path: category.name
+                    path: category.name,
+                    iconUrl: getCategoryIconUrl(category),
                 })
             }
             onClose()
@@ -213,7 +216,8 @@ export default function PartnerCategoryModal({
                                                 categoryId: currentParent.id,
                                                 subcategoryId: null,
                                                 name: currentParent.name,
-                                                path: currentParent.name
+                                                path: currentParent.name,
+                                                iconUrl: getCategoryIconUrl(currentParent),
                                             })
                                             onClose()
                                         }}

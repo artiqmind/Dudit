@@ -11,6 +11,7 @@ import { XIcon, StoreIcon, ArrowUpDownIcon, TrashIcon, ChevronDownIcon } from "@
 import ProductVideoSection from "@/components/erp/product/ProductVideoSection"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
+import { planStarIconForTarget } from "@/components/erp/subscription/PlanUpgradeModal"
 
 interface ServiceMarketplaceTabProps {
     serviceData: any
@@ -309,8 +310,11 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                 <div className="mt-8 mb-8">
                     <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
                     <Accordion title={
-                        <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">
+                        <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6 inline-flex items-center gap-2">
                             Vídeo
+                            {videoPlanBlocked ? (
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                            ) : null}
                         </span>} defaultOpen={false} triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading text-left">
                         <div className="pt-2">
                             <ProductVideoSection itemType="service" itemId={itemId} video={video} onChange={onVideoChange} isEditing={isEditing} videoPlanBlocked={videoPlanBlocked} />

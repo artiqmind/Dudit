@@ -40,7 +40,7 @@ import { ChevronLeftIcon, SaveIcon, Store, ChevronRightIcon, UserIcon, StoreIcon
 import PartnerCategoryModal from "./PartnerCategoryModal"
 import { FiscalProfileSection, type FiscalProfileFormValue } from "./FiscalProfileSection"
 import { getDefaultAnnualLimit, TAX_PROFILE_META, type TaxProfile } from "@/lib/fiscal-entity"
-import { getPartnerCategoryPathClient } from "@/lib/data/partner-categories-client"
+import { getPartnerCategoryInfoClient } from "@/lib/data/partner-categories-client"
 import { useNotification } from "@/hooks/use-notification"
 import { useScrollToFirstError } from "@/hooks/use-scroll-to-first-error"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
@@ -140,18 +140,24 @@ export const BusinessDataSubPage = ({
 
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
     const [categoryPath, setCategoryPath] = useState("")
+    const [categoryIconUrl, setCategoryIconUrl] = useState<string | null>(null)
 
     useEffect(() => {
-        const loadCategoryPath = async () => {
+        let alive = true
+        const loadCategoryInfo = async () => {
             const activeId = generalInfo.subcategoryId || generalInfo.categoryId
             if (activeId) {
-                const path = await getPartnerCategoryPathClient(activeId)
-                setCategoryPath(path)
+                const info = await getPartnerCategoryInfoClient(activeId)
+                if (!alive) return
+                setCategoryPath(info.path)
+                setCategoryIconUrl(info.iconUrl)
             } else {
                 setCategoryPath("")
+                setCategoryIconUrl(null)
             }
         }
-        loadCategoryPath()
+        loadCategoryInfo()
+        return () => { alive = false }
     }, [generalInfo.categoryId, generalInfo.subcategoryId])
 
     useEffect(() => {
@@ -991,16 +997,23 @@ export const BusinessDataSubPage = ({
                                         <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0">
                                             <SidebarCard hasTopStrip hasSeparator title="Categoria do Negócio">
                                                 <div className="flex flex-col gap-4">
-                                                    <button
-                                                        type="button"
+                                                    <ListItem
+                                                        icon={categoryIconUrl ? (
+                                                            <img
+                                                                src={categoryIconUrl}
+                                                                alt={categoryPath || "Categoria do Negócio"}
+                                                                className="w-full h-full object-contain p-1"
+                                                            />
+                                                        ) : (
+                                                            <TagIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
+                                                        )}
+                                                        title={categoryPath || "Selecione uma categoria..."}
+                                                        description={categoryPath ? "Clique para alterar" : "Selecione a categoria do seu negócio"}
                                                         onClick={() => setIsCategoryModalOpen(true)}
-                                                        className="w-full text-left p-4 border border-brand-border dark:border-dark-border rounded-xl bg-brand-gray/10 hover:bg-brand-gray/20 dark:bg-dark-background/10 dark:hover:bg-dark-background/20 flex items-center justify-between transition-all"
-                                                    >
-                                                        <span className="text-sm font-medium text-brand-dark dark:text-dark-heading truncate pr-2">
-                                                            {categoryPath || "Selecione uma categoria..."}
-                                                        </span>
-                                                        <ChevronRightIcon className="w-5 h-5 text-gray-400 shrink-0" />
-                                                    </button>
+                                                        showChevron
+                                                        wrapRight={false}
+                                                        className="w-full p-4"
+                                                    />
 
                                                     {categoryPath && (
                                                         <button
@@ -1012,6 +1025,7 @@ export const BusinessDataSubPage = ({
                                                                     subcategoryId: null
                                                                 }))
                                                                 setCategoryPath("")
+                                                                setCategoryIconUrl(null)
                                                             }}
                                                             className="text-xs font-bold text-brand-red hover:underline self-start"
                                                         >
@@ -1289,13 +1303,14 @@ export const BusinessDataSubPage = ({
                 <PartnerCategoryModal
                     isOpen={isCategoryModalOpen}
                     onClose={() => setIsCategoryModalOpen(false)}
-                    onSelect={({ categoryId, subcategoryId, path }) => {
+                    onSelect={({ categoryId, subcategoryId, path, iconUrl }) => {
                         setGeneralInfo(prev => ({
                             ...prev,
                             categoryId,
                             subcategoryId
                         }))
                         setCategoryPath(path)
+                        setCategoryIconUrl(iconUrl ?? null)
                     }}
                 />
 

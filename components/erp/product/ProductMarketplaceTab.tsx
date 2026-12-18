@@ -419,50 +419,55 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                 </div>
 
                 {/* --- COMPLEMENTOS / ADICIONAIS (iFood Style) --- */}
-                <div className="mt-8 mb-8">
-                    <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
-                    <Accordion
-                        title={
-                            <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6 inline-flex items-center gap-2">
-                                Complementos e Adicionais
+                {!isDigital && (
+                    <div className="mt-8 mb-8">
+                        <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
+                        <Accordion
+                            title={
+                                <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6 inline-flex items-center gap-2">
+                                    Complementos e Adicionais
+                                    {addonsPlanBlocked ? (
+                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                                    ) : null}
+                                </span>
+                            }
+                            defaultOpen={false}
+                            triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading text-left"
+                        >
+                            <div className="pt-2">
                                 {addonsPlanBlocked ? (
-                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
-                                ) : null}
-                            </span>
-                        }
-                        defaultOpen={false}
-                        triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading text-left"
-                    >
-                        <div className="pt-2">
-                            {addonsPlanBlocked ? (
-                                <div className="flex flex-col items-center">
-                                    <IconPlaceholder
-                                        icon={LockIcon}
-                                        title="Complementos e Adicionais"
-                                        subtitle="Disponível nos planos Crescer e Escalar."
-                                        itemButton={{
-                                            text: "Fazer upgrade",
-                                            action: () => openPlanUpgrade("crescer"),
-                                            variant: "outline",
-                                        }}
+                                    <div className="flex flex-col items-center">
+                                        <IconPlaceholder
+                                            icon={LockIcon}
+                                            title="Complementos e Adicionais"
+                                            subtitle="Disponível nos planos Crescer e Escalar."
+                                            itemButton={{
+                                                text: "Fazer upgrade",
+                                                action: () => openPlanUpgrade("crescer"),
+                                                variant: "outline",
+                                            }}
+                                        />
+                                    </div>
+                                ) : (
+                                    <ProductAddonsSection
+                                        addonGroups={productData?.addon_groups || []}
+                                        onChange={(groups) => manualChange("addon_groups", groups)}
+                                        isEditing={isEditing}
                                     />
-                                </div>
-                            ) : (
-                                <ProductAddonsSection
-                                    addonGroups={productData?.addon_groups || []}
-                                    onChange={(groups) => manualChange("addon_groups", groups)}
-                                    isEditing={isEditing}
-                                />
-                            )}
-                        </div>
-                    </Accordion>
-                </div>
+                                )}
+                            </div>
+                        </Accordion>
+                    </div>
+                )}
 
                 <div className="mb-8">
                     <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
                     <Accordion title={
-                        <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">
+                        <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6 inline-flex items-center gap-2">
                             Vídeo
+                            {videoPlanBlocked ? (
+                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-4 h-4 object-contain" />
+                            ) : null}
                         </span>} defaultOpen={false} triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading text-left">
                         <div className="pt-2">
                             <ProductVideoSection itemType="product" itemId={itemId} video={video} onChange={onVideoChange} isEditing={isEditing} videoPlanBlocked={videoPlanBlocked} />

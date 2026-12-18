@@ -479,8 +479,8 @@ export async function updateServiceAction(data: any): Promise<ActionResponse<any
         if (data.is_active !== undefined) {
             payload.status = data.is_active ? "ativo" : "inativo"
         }
-        if (data.marketplace_category_id !== undefined) payload.marketplace_category_id = data.marketplace_category_id
-        if (data.marketplaceCategoryId !== undefined) payload.marketplace_category_id = data.marketplaceCategoryId
+        if (data.marketplace_category_id !== undefined) payload.marketplace_category_id = data.marketplace_category_id || null
+        if (data.marketplaceCategoryId !== undefined) payload.marketplace_category_id = data.marketplaceCategoryId || null
         if (data.fulfillment_modes !== undefined) payload.fulfillment_modes = data.fulfillment_modes
         if (data.fulfillmentModes !== undefined) payload.fulfillment_modes = data.fulfillmentModes
         if (data.payment_requirement !== undefined) payload.payment_requirement = data.payment_requirement
