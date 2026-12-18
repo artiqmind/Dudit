@@ -309,16 +309,24 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                         )
                     }
 
-                    {
-                        isQuickMode && (
+                    {isQuickMode && !isDesapego && (
+                        <>
+                            <ListItem
+                                icon={<Package className="w-5 h-5" />}
+                                title={serviceData?.marketplace_category_id ? "Categoria" : "Nenhuma categoria"}
+                                description={serviceData?.marketplace_category_id || "Selecione uma categoria"}
+                                onClick={() => {
+                                    // Focus/trigger category selection
+                                }}
+                            />
                             <OfficialCategoryCard
                                 categoryId={serviceData?.marketplace_category_id}
                                 onChange={(id) => manualChange("marketplace_category_id", id)}
                                 type="service"
                                 isEditing={false}
                             />
-                        )
-                    }
+                        </>
+                    )}
                 </div >
             </div >
         )

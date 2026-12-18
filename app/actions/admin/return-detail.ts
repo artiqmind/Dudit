@@ -26,7 +26,8 @@ export async function getAdminReturnRequestDetail(returnRequestId: string) {
       ),
       return_items!return_items_return_request_id_fkey(
         id, order_item_id, product_id, variant_id, product_name_snapshot, sku_snapshot, quantity, ordered_quantity,
-        net_item_value_snapshot, reason, condition, unit_price_snapshot
+        net_item_value_snapshot, reason, condition, unit_price_snapshot,
+        stock_return_planned_qty, stock_return_received_qty, stock_return_planned_at, stock_return_last_received_at
       ),
       return_evidence(id, file_url, file_key, file_type, file_name, created_at),
       return_messages(id, sender_role, message, created_at),

@@ -55,7 +55,7 @@ export function PixQrDisplayModal({
         >
             <div className="relative flex flex-col items-center justify-start pt-6 pb-2 w-full text-center">
                 {/* Pix Logo Icon */}
-                <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                     <img
                         src="/images/icons/payments/Pix.png"
                         alt="Pix"

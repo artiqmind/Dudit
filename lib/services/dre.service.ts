@@ -310,6 +310,7 @@ async function computeDrePeriod(
       orders!order_id(situation),
       return_items!return_items_return_request_id_fkey(
         quantity,
+        stock_return_received_qty,
         order_items!order_item_id(unit_cost, service_id, line_type)
       )
     `)

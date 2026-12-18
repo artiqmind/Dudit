@@ -343,6 +343,10 @@ function normalizeReturnRow(row: any): ReturnRequestListItem & { returnEvents?: 
             netItemValue: toNumber(item.net_item_value_snapshot),
             quantity: Number(item.quantity || 0),
             orderedQuantity: Number(item.ordered_quantity || 0),
+            stockReturnPlannedQty: Number(item.stock_return_planned_qty || 0),
+            stockReturnReceivedQty: Number(item.stock_return_received_qty || 0),
+            stockReturnPlannedAt: item.stock_return_planned_at || null,
+            stockReturnLastReceivedAt: item.stock_return_last_received_at || null,
             reason: item.reason,
             condition: item.condition,
         }
@@ -491,6 +495,7 @@ export async function getReturnRequestsPageAction(
         return_items!return_items_return_request_id_fkey(
           id, order_item_id, product_id, variant_id, product_name_snapshot, sku_snapshot,
           unit_price_snapshot, net_item_value_snapshot, ordered_quantity, quantity, condition, reason, desired_resolution,
+          stock_return_planned_qty, stock_return_received_qty, stock_return_planned_at, stock_return_last_received_at,
           products!product_id(images, video_thumbnail),
           product_variants!variant_id(variant_options),
           order_items!order_item_id(service_id, line_type, services(id, name, sku, images, video_thumbnail))
@@ -674,7 +679,7 @@ export async function getReturnRequestDetailsAction(
             return exOrder || null
         }
 
-        const [buyerDetails, auditLogsRes, exchangeOrder] = await Promise.all([
+        const [buyerDetails, auditLogsRes, exchangeOrder, stockReceiptsRes] = await Promise.all([
             fetchBuyerDetails(),
             supabase
                 .from("audit_logs")
@@ -683,8 +688,18 @@ export async function getReturnRequestDetailsAction(
                 .eq("entity_id", requestId)
                 .order("created_at", { ascending: false }),
             fetchExchangeOrder(),
+            supabase
+                .from("return_stock_receipts")
+                .select(`
+                    id, return_request_id, store_id, movement_id, stock_mode, received_by, notes, created_at,
+                    return_stock_receipt_items(id, return_item_id, quantity, product_id, variant_id)
+                `)
+                .eq("return_request_id", requestId)
+                .eq("partner_id", partnerId)
+                .order("created_at", { ascending: false }),
         ])
         const auditLogsData = auditLogsRes.data
+        const stockReceiptsData = stockReceiptsRes.error ? [] : (stockReceiptsRes.data || [])
 
         // Enrich exchange_items_snapshot with product metadata from exchange order (or products table)
         let enrichedExchangeSnapshot = Array.isArray(data.exchange_items_snapshot) ? data.exchange_items_snapshot : []
@@ -808,6 +823,35 @@ export async function getReturnRequestDetailsAction(
             exchangeOrder,
             auditLogs: returnEvents,
         })
+        const stockItemMetaById = new Map<string, { productName?: string | null; sku?: string | null }>()
+        for (const item of normalized.items || []) {
+            stockItemMetaById.set(String(item.id), {
+                productName: item.productName,
+                sku: item.sku || null,
+            })
+        }
+        normalized.stockReceipts = (stockReceiptsData || []).map((receipt: any) => ({
+            id: receipt.id,
+            returnRequestId: receipt.return_request_id,
+            storeId: receipt.store_id || null,
+            movementId: receipt.movement_id || null,
+            stockMode: receipt.stock_mode || "in",
+            receivedBy: receipt.received_by || null,
+            notes: receipt.notes || null,
+            createdAt: receipt.created_at,
+            items: (Array.isArray(receipt.return_stock_receipt_items) ? receipt.return_stock_receipt_items : []).map((ri: any) => {
+                const meta = stockItemMetaById.get(String(ri.return_item_id))
+                return {
+                    id: ri.id,
+                    returnItemId: ri.return_item_id,
+                    quantity: Number(ri.quantity || 0),
+                    productId: ri.product_id || null,
+                    variantId: ri.variant_id || null,
+                    productName: meta?.productName || null,
+                    sku: meta?.sku || null,
+                }
+            }),
+        }))
         const evidenceRows = (data.return_evidence || []) as any[]
         if (evidenceRows.length) {
             const { generateSignedDownloadUrl } = await import("@/lib/r2/server")
@@ -1737,10 +1781,6 @@ const updateReverseLogisticsSchema = z.object({
     reverseLogisticsTrackingCode: z.string().trim().max(120).nullable().optional(),
     reverseLogisticsNotes: z.string().trim().max(500).nullable().optional(),
     sellerNotes: z.string().max(500).nullable().optional(),
-    returnToInventoryItems: z.array(z.object({
-        id: z.string().uuid(),
-        quantity: z.number().int().positive(),
-    })).optional().nullable(),
 })
 
 export async function updateReturnReverseLogisticsAction(input: unknown) {
@@ -1805,92 +1845,6 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
 
         if (updateErr) throw updateErr
 
-        let stockRestored = false
-        if (Array.isArray(data.returnToInventoryItems) && data.returnToInventoryItems.length > 0) {
-            const capabilities = await getPartnerCapabilities(data.partnerId, { storeId: requestStoreId })
-            if (capabilities.hasStockMovements) {
-                const { data: existingMovement } = await supabase
-                    .from("stock_movements")
-                    .select("id")
-                    .eq("source_return_request_id", data.requestId)
-                    .limit(1)
-                    .maybeSingle()
-
-                if (!existingMovement) {
-                    const itemIds = data.returnToInventoryItems.map((i) => i.id)
-                    const { data: dbItems } = await supabase
-                        .from("return_items")
-                        .select("id, order_item_id, product_id, variant_id")
-                        .eq("return_request_id", data.requestId)
-
-                    const qtyMap = new Map(data.returnToInventoryItems.map((i) => [i.id, i.quantity]))
-                    const toRestore: Array<{ product_id: string; variant_id: string | null; quantity: number }> = (dbItems || [])
-                        .filter((item: any) => itemIds.includes(item.id) || itemIds.includes(item.order_item_id))
-                        .map((item: any) => ({
-                            product_id: String(item.product_id || ""),
-                            variant_id: item.variant_id || null,
-                            quantity: qtyMap.get(item.id) || qtyMap.get(item.order_item_id) || 1,
-                        }))
-                        .filter((item: { product_id: string; variant_id: string | null; quantity: number }) => Boolean(item.product_id) && item.quantity > 0)
-
-                    if (toRestore.length > 0) {
-                        const orderInfo = (request as any).orders
-                        const { shouldDeductInventory, releaseOrderInventory } = await import("@/lib/stock/reservations")
-                        const wasPhysicallyDeducted = Boolean(
-                            orderInfo?.inventory_deducted ||
-                            shouldDeductInventory(orderInfo?.delivery_status || null)
-                        )
-
-                        if (!wasPhysicallyDeducted) {
-                            await releaseOrderInventory({
-                                client: supabase,
-                                partnerId: data.partnerId,
-                                orderId: request.order_id,
-                                items: toRestore,
-                                storeId: requestStoreId,
-                            })
-                        } else {
-                            const { data: stockMovementRes, error: stockMovementErr } = await supabase.rpc("create_batch_stock_movement", {
-                                p_partner_id: data.partnerId,
-                                p_movement_type: "in",
-                                p_reason: "RETURN_IN",
-                                p_notes: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                                p_created_by: user.id,
-                                p_items: toRestore,
-                                p_store_id: requestStoreId,
-                            })
-                            if (stockMovementErr) throw stockMovementErr
-
-                            await Promise.all([...new Set(toRestore.map((item) => item.product_id))].map((productId) =>
-                                invalidateProductCache(productId, data.partnerId, "update", { silent: true })
-                            ))
-
-                            const movementId = (stockMovementRes as any)?.id || null
-                            if (movementId) {
-                                await Promise.all([
-                                    supabase
-                                        .from("stock_movements")
-                                        .update({
-                                            source_return_request_id: data.requestId,
-                                            store_id: requestStoreId,
-                                            reason: "RETURN_IN",
-                                            reference_name: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                                            notes: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                                        })
-                                        .eq("id", movementId),
-                                    supabase
-                                        .from("return_requests")
-                                        .update({ inventory_movement_id: movementId })
-                                        .eq("id", data.requestId),
-                                ])
-                            }
-                        }
-                        stockRestored = true
-                    }
-                }
-            }
-        }
-
         const { getReverseLogisticsMethodLabel, getReverseLogisticsStatusLabel } = await import("@/lib/returns/types")
         const changeLines: string[] = []
         if (nextMethod !== request.reverse_logistics_method) {
@@ -1901,9 +1855,6 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
         }
         if (patch.reverse_logistics_tracking_code !== request.reverse_logistics_tracking_code && patch.reverse_logistics_tracking_code) {
             changeLines.push(`Rastreio / referência atualizado: ${patch.reverse_logistics_tracking_code}.`)
-        }
-        if (stockRestored) {
-            changeLines.push("Itens restaurados ao estoque físico.")
         }
         if (changeLines.length === 0) {
             changeLines.push("Logística reversa atualizada.")
@@ -1922,18 +1873,309 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
                 source: "erp",
                 reverse_logistics_method: nextMethod,
                 reverse_logistics_status: nextStatus,
-                stock_restored: stockRestored,
             },
         })
 
         await revalidateReturns(data.partnerId, request.order_id, data.requestId)
-        if (stockRestored) {
+
+        return successResponse({ id: data.requestId, stockRestored: false })
+    } catch (e: any) {
+        return errorResponse(getReturnUserMessage(e, "Erro ao atualizar logística reversa."))
+    }
+}
+
+const returnStockPlanSchema = z.object({
+    partnerId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    items: z.array(z.object({
+        returnItemId: z.string().uuid(),
+        quantity: z.number().int().positive().max(999),
+    })).max(100).default([]),
+})
+
+const confirmReturnStockReceiptSchema = z.object({
+    partnerId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    items: z.array(z.object({
+        returnItemId: z.string().uuid(),
+        quantity: z.number().int().positive().max(999),
+    })).min(1).max(100),
+    notes: z.string().trim().max(500).nullable().optional(),
+})
+
+const RETURN_STOCK_PLAN_ALLOWED_STATUSES = ["APPROVED", "WAITING_ITEM_RETURN", "PROCESSING", "RESOLVED"]
+
+async function authorizeReturnStockAction(params: {
+    partnerId: string
+    requestId: string
+    user: Awaited<ReturnType<typeof requireUser>>
+    adminBypass?: boolean
+}) {
+    const supabase = createAdminClient()
+    const requestQuery = supabase
+        .from("return_requests")
+        .select(`
+            id, partner_id, store_id, order_id, status,
+            orders!order_id(store_id)
+        `)
+        .eq("id", params.requestId)
+        .eq("partner_id", params.partnerId)
+        .is("deleted_at", null)
+        .single()
+
+    let reqResult: Awaited<typeof requestQuery>
+    if (params.adminBypass) {
+        const [, res] = await Promise.all([
+            requireAdminScope("moderation"),
+            requestQuery,
+        ])
+        reqResult = res
+    } else {
+        const [, access, res] = await Promise.all([
+            requireReturnsModuleAccess(params.partnerId),
+            requirePermission(params.partnerId, "orders", "edit", params.user),
+            requestQuery,
+        ])
+        assertPermission(access, "orders.can_refund")
+        reqResult = res
+    }
+
+    const { data: request, error } = reqResult
+    if (error || !request) throw new Error("Solicitação não encontrada.")
+
+    const storeId = request.store_id || (request as any).orders?.store_id || null
+    if (!params.adminBypass && storeId) {
+        await requireStorePermission(storeId, params.partnerId, "orders", "can_refund")
+    }
+
+    if (["REJECTED", "EXPIRED"].includes(request.status)) {
+        throw new Error("Não é possível movimentar estoque de uma solicitação recusada ou expirada.")
+    }
+    if (!RETURN_STOCK_PLAN_ALLOWED_STATUSES.includes(request.status)) {
+        throw new Error("Aprove a solicitação antes de planejar ou confirmar o recebimento no estoque.")
+    }
+
+    return { supabase, request, storeId }
+}
+
+export async function updateReturnStockPlanAction(
+    input: unknown,
+    opts?: { adminBypass?: boolean },
+) {
+    await requireRateLimit(RateLimitCategory.ERP_GENERAL)
+    try {
+        const user = await requireUser()
+        const data = returnStockPlanSchema.parse(input)
+        const { supabase, request, storeId } = await authorizeReturnStockAction({
+            partnerId: data.partnerId,
+            requestId: data.requestId,
+            user,
+            adminBypass: Boolean(opts?.adminBypass),
+        })
+
+        const { data: rpcResult, error } = await supabase.rpc("set_return_stock_plan", {
+            p_partner_id: data.partnerId,
+            p_request_id: data.requestId,
+            p_actor_user_id: user.id,
+            p_items: data.items.map((item) => ({
+                return_item_id: item.returnItemId,
+                quantity: item.quantity,
+            })),
+        })
+        if (error) throw new Error(error.message || "Erro ao salvar planejamento de estoque.")
+
+        const result = (rpcResult || {}) as any
+        const plannedItems = Number(result.planned_items || 0)
+        const totalPlanned = Number(result.total_planned || 0)
+        const changeLines = totalPlanned > 0
+            ? [`Plano de retorno ao estoque atualizado: ${plannedItems} item(ns), ${totalPlanned} unidade(s) planejada(s).`]
+            : ["Plano de retorno ao estoque limpo: nenhum item será reposto ao estoque."]
+
+        await logAuditEvent({
+            partnerId: data.partnerId,
+            storeId,
+            entityType: "return_request",
+            entityId: data.requestId,
+            actionType: "updated",
+            actorUserId: user.id,
+            source: "erp",
+            changeLines,
+            metadata: {
+                source: "erp",
+                stock_plan: data.items,
+                planned_items: plannedItems,
+                total_planned: totalPlanned,
+                request_status: request.status,
+            },
+        })
+
+        await revalidateReturns(data.partnerId, request.order_id, data.requestId)
+
+        return successResponse({
+            requestId: data.requestId,
+            plannedItems,
+            totalPlanned,
+        })
+    } catch (e: any) {
+        return errorResponse(e?.message || "Erro ao salvar planejamento de estoque.")
+    }
+}
+
+export async function confirmReturnStockReceiptAction(
+    input: unknown,
+    opts?: { adminBypass?: boolean },
+) {
+    await requireRateLimit(RateLimitCategory.ERP_GENERAL)
+    try {
+        const user = await requireUser()
+        const data = confirmReturnStockReceiptSchema.parse(input)
+        const { supabase, request, storeId } = await authorizeReturnStockAction({
+            partnerId: data.partnerId,
+            requestId: data.requestId,
+            user,
+            adminBypass: Boolean(opts?.adminBypass),
+        })
+
+        const notes = data.notes ? sanitizeNotes(data.notes) : null
+        const { data: rpcResult, error } = await supabase.rpc("confirm_return_stock_receipt", {
+            p_partner_id: data.partnerId,
+            p_request_id: data.requestId,
+            p_actor_user_id: user.id,
+            p_items: data.items.map((item) => ({
+                return_item_id: item.returnItemId,
+                quantity: item.quantity,
+            })),
+            p_notes: notes,
+        })
+        if (error) throw new Error(error.message || "Erro ao confirmar recebimento no estoque.")
+
+        const result = (rpcResult || {}) as any
+        const receiptItems: any[] = Array.isArray(result.items) ? result.items : []
+        const pendingItems: any[] = Array.isArray(result.pending_items) ? result.pending_items : []
+        const movementId: string | null = result.movement_id || null
+        const stockMode: string = result.stock_mode || "in"
+        const receiptId: string | null = result.receipt_id || null
+        const effectiveStoreId = result.store_id || storeId
+        const totalQty = receiptItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+        const successLabel = `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`
+
+        const uniqueProductIds = [...new Set(
+            receiptItems.map((item) => String(item.product_id || "")).filter(Boolean)
+        )]
+        if (uniqueProductIds.length > 0) {
+            await Promise.all(uniqueProductIds.map((productId) =>
+                invalidateProductCache(productId, data.partnerId, "update", { silent: true })
+            ))
+        }
+        if (stockMode === "in" && uniqueProductIds.length > 0) {
+            const syncTargets = new Map<string, { productId: string; variantId?: string }>()
+            for (const item of receiptItems) {
+                const productId = String(item.product_id || "")
+                if (!productId) continue
+                const variantId = item.variant_id ? String(item.variant_id) : undefined
+                syncTargets.set(`${productId}:${variantId || ""}`, { productId, variantId })
+            }
+
+            after(async () => {
+                try {
+                    const { syncStockToConnectedErps } = await import("@/lib/services/integrations/erp-sync")
+                    for (const target of syncTargets.values()) {
+                        try {
+                            let newStock = 0
+                            if (target.variantId) {
+                                const { data: vRow } = await supabase
+                                    .from("product_variants")
+                                    .select("stock_quantity")
+                                    .eq("id", target.variantId)
+                                    .maybeSingle()
+                                newStock = Number(vRow?.stock_quantity || 0)
+                            } else {
+                                const { data: pRow } = await supabase
+                                    .from("products")
+                                    .select("stock_quantity")
+                                    .eq("id", target.productId)
+                                    .maybeSingle()
+                                newStock = Number(pRow?.stock_quantity || 0)
+                            }
+                            await syncStockToConnectedErps({
+                                partnerId: data.partnerId,
+                                productId: target.productId,
+                                variantId: target.variantId,
+                                newStock,
+                                reason: successLabel,
+                            })
+                        } catch (syncErr) {
+                            console.warn("[confirmReturnStockReceipt] Erro ao sincronizar estoque no ERP:", syncErr)
+                        }
+                    }
+                } catch (syncImportErr) {
+                    console.warn("[confirmReturnStockReceipt] Falha ao carregar integração ERP:", syncImportErr)
+                }
+            })
+        }
+
+        const changeLines: string[] = [
+            `Recebimento de devolução confirmado: ${receiptItems.length} item(ns), ${totalQty} unidade(s).`,
+        ]
+        if (stockMode === "in") {
+            changeLines.push(
+                `Entrada no estoque físico (RETURN_IN) gerada${movementId ? ` — movimentação ${movementId.slice(0, 8)}.` : "."}`
+            )
+        } else {
+            changeLines.push("Pedido sem baixa física: reservas liberadas sem alterar o estoque físico.")
+        }
+        if (pendingItems.length > 0) {
+            const pendingSummary = pendingItems
+                .map((item) => `${item.product_name || "Item"} (${Number(item.pending_quantity || 0)} pendente(s))`)
+                .join(", ")
+            changeLines.push(`Itens planejados ainda pendentes: ${pendingSummary}.`)
+        } else {
+            changeLines.push("Todos os itens planejados foram recebidos.")
+        }
+        if (notes) {
+            changeLines.push(`Observação do recebimento: ${notes}`)
+        }
+
+        await logAuditEvent({
+            partnerId: data.partnerId,
+            storeId: effectiveStoreId,
+            entityType: "return_request",
+            entityId: data.requestId,
+            actionType: "updated",
+            actorUserId: user.id,
+            source: "erp",
+            changeLines,
+            metadata: {
+                source: "erp",
+                stock_receipt: true,
+                receipt_id: receiptId,
+                movement_id: movementId,
+                stock_mode: stockMode,
+                items: receiptItems,
+                pending_items: pendingItems,
+                all_planned_received: Boolean(result.all_planned_received),
+                notes,
+                request_status: request.status,
+            },
+        })
+
+        await revalidateReturns(data.partnerId, request.order_id, data.requestId)
+        if (stockMode === "in") {
             await revalidateStockMovements(data.partnerId)
         }
 
-        return successResponse({ id: data.requestId, stockRestored })
+        return successResponse({
+            requestId: data.requestId,
+            receiptId,
+            movementId,
+            storeId: effectiveStoreId,
+            stockMode,
+            items: receiptItems,
+            pendingItems,
+            allPlannedReceived: Boolean(result.all_planned_received),
+        })
     } catch (e: any) {
-        return errorResponse(getReturnUserMessage(e, "Erro ao atualizar logística reversa."))
+        return errorResponse(e?.message || "Erro ao confirmar recebimento no estoque.")
     }
 }
 
@@ -1958,7 +2200,7 @@ export async function processReturnRequestAction(
             .select(`
                 id, partner_id, store_id, order_id, status, request_type, source, reason_category, desired_resolution, approved_resolution, order_total_snapshot, customer_id, customer_name_snapshot, customer_email_snapshot,
                 orders!order_id(order_number, total_amount, amount_paid, payment_provider, mp_payment_id, payment_breakdown, buyer_id, customer_name, store_id, inventory_deducted, delivery_status),
-                return_items!return_items_return_request_id_fkey(net_item_value_snapshot)
+                return_items!return_items_return_request_id_fkey(id, order_item_id, product_id, variant_id, quantity, net_item_value_snapshot, stock_return_planned_qty, stock_return_received_qty)
             `)
             .eq("id", data.requestId)
             .eq("partner_id", data.partnerId)
@@ -2113,16 +2355,11 @@ export async function processReturnRequestAction(
             : (isApprovedStatus && data.refundAmount > 0 ? "APPROVED" : (data.refundStatus || "PENDING"))
 
         const orderInfo = (request as any).orders
-        const { shouldDeductInventory, releaseOrderInventory } = await import("@/lib/stock/reservations")
-        const wasPhysicallyDeducted = Boolean(
-            orderInfo?.inventory_deducted ||
-            shouldDeductInventory(orderInfo?.delivery_status || null)
-        )
-
         const useSelectiveReturn = data.returnToInventoryItems !== undefined && data.returnToInventoryItems !== null
-        // Se o pedido estava apenas RESERVADO (sem baixa física), passa false na RPC para não somar no estoque físico;
-        // a liberação da reserva é feita logo abaixo via releaseOrderInventory.
-        const pReturnToInventoryForRpc = (!wasPhysicallyDeducted || useSelectiveReturn) ? false : data.returnToInventory
+        // O retorno ao estoque acontece em duas etapas: na aprovação apenas
+        // planejamos os itens; a entrada física/reserva só é processada quando
+        // o recebimento é confirmado (confirm_return_stock_receipt).
+        const pReturnToInventoryForRpc = false
 
         const approvedResolution = request.desired_resolution || request.approved_resolution
         const isExchange = approvedResolution === "exchange"
@@ -2212,136 +2449,90 @@ export async function processReturnRequestAction(
             ])
         }
 
-        // Selective inventory return handling
-        let returnToStockItems: { product_id: string; variant_id: string | null; quantity: number }[] = []
-        if (useSelectiveReturn && data.returnToInventoryItems && data.returnToInventoryItems.length > 0) {
-            const itemIds = data.returnToInventoryItems.map(i => i.id)
-            const { data: dbItems, error: dbItemsErr } = await supabase
-                .from("return_items")
-                .select("id, order_item_id, product_id, variant_id")
-                .eq("return_request_id", data.requestId)
+        // Planejamento de retorno ao estoque (sem movimentar estoque nesta etapa).
+        let stockPlanSaved: { plannedItems: number; totalPlanned: number } | null = null
+        const effectiveNextStatus = data.nextStatus || request.status
+        const isStockPlanStatus = ["APPROVED", "WAITING_ITEM_RETURN", "PROCESSING", "RESOLVED"].includes(effectiveNextStatus)
+        const hasStockPlanIntent =
+            data.returnToInventoryItems !== undefined && data.returnToInventoryItems !== null
+                ? true
+                : Boolean(data.returnToInventory)
 
-            if (dbItemsErr) throw dbItemsErr
+        if (isStockPlanStatus && hasStockPlanIntent) {
+            const dbReturnItems = Array.isArray((request as any).return_items) ? (request as any).return_items : []
+            let planPayload: Array<{ return_item_id: string; quantity: number }> = []
 
-            const matchedDbItems = (dbItems || []).filter((item: any) =>
-                itemIds.includes(item.id) || itemIds.includes(item.order_item_id)
-            )
-
-            const qtyMap = new Map(data.returnToInventoryItems.map(i => [i.id, i.quantity]))
-            returnToStockItems = matchedDbItems.map((item: any) => ({
-                product_id: item.product_id,
-                variant_id: item.variant_id || null,
-                quantity: qtyMap.get(item.id) || qtyMap.get(item.order_item_id) || 1,
-            }))
-        } else if (data.returnToInventory && !useSelectiveReturn) {
-            const { data: dbItems, error: dbItemsErr } = await supabase
-                .from("return_items")
-                .select("product_id, variant_id, quantity")
-                .eq("return_request_id", data.requestId)
-
-            if (dbItemsErr) throw dbItemsErr
-
-            returnToStockItems = (dbItems || []).map((item: any) => ({
-                product_id: item.product_id,
-                variant_id: item.variant_id || null,
-                quantity: item.quantity,
-            }))
-        }
-
-        if (capabilities.hasStockMovements && returnToStockItems.length > 0) {
-            const effectiveStoreId = (request as any).store_id || orderInfo?.store_id || null
-
-            if (!wasPhysicallyDeducted) {
-                // O pedido ainda estava apenas RESERVADO (nunca houve baixa física no estoque).
-                // Liberar a reserva reduz stock_reserved e devolve para stock_available, SEM somar no estoque físico (stock_quantity).
-                await releaseOrderInventory({
-                    client: supabase,
-                    partnerId: request.partner_id,
-                    orderId: request.order_id,
-                    items: returnToStockItems,
-                    storeId: effectiveStoreId,
-                })
-            } else {
-                const { data: existingMovement } = await supabase
-                    .from("stock_movements")
-                    .select("id")
-                    .eq("source_return_request_id", data.requestId)
-                    .limit(1)
-                    .maybeSingle()
-
-                if (!existingMovement) {
-                    const { data: stockMovementRes, error: stockMovementErr } = await supabase.rpc("create_batch_stock_movement", {
-                        p_partner_id: request.partner_id,
-                        p_movement_type: "in",
-                        p_reason: "RETURN_IN",
-                        p_notes: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                        p_created_by: user.id,
-                        p_items: returnToStockItems,
-                        p_store_id: effectiveStoreId,
-                    })
-
-                    if (stockMovementErr) throw stockMovementErr
-
-                    await Promise.all([...new Set(returnToStockItems.map((item) => item.product_id))].map((productId) =>
-                        invalidateProductCache(productId, request.partner_id, "update", { silent: true })
-                    ))
-
-                    const v_stock_movement_id = stockMovementRes?.id || null
-                    if (v_stock_movement_id) {
-                        await supabase
-                            .from("stock_movements")
-                            .update({
-                                source_return_request_id: data.requestId,
-                                store_id: effectiveStoreId,
-                                reason: "RETURN_IN",
-                                reference_name: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                                notes: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`
-                            })
-                            .eq("id", v_stock_movement_id)
-
-                        await supabase
-                            .from("return_requests")
-                            .update({
-                                inventory_movement_id: v_stock_movement_id
-                            })
-                            .eq("id", data.requestId)
-                    }
-
-                    // Sincroniza a devolução ao estoque físico no ERP conectado (Tiny / Bling) de forma não-bloqueante
-                    import("@/lib/services/integrations/erp-sync")
-                        .then(async ({ syncStockToConnectedErps }) => {
-                            for (const retItem of returnToStockItems) {
-                                try {
-                                    let newStock = 0
-                                    if (retItem.variant_id) {
-                                        const { data: vRow } = await supabase
-                                            .from("product_variants")
-                                            .select("stock_quantity")
-                                            .eq("id", retItem.variant_id)
-                                            .maybeSingle()
-                                        newStock = Number(vRow?.stock_quantity || 0)
-                                    } else {
-                                        const { data: pRow } = await supabase
-                                            .from("products")
-                                            .select("stock_quantity")
-                                            .eq("id", retItem.product_id)
-                                            .maybeSingle()
-                                        newStock = Number(pRow?.stock_quantity || 0)
-                                    }
-                                    await syncStockToConnectedErps({
-                                        partnerId: request.partner_id,
-                                        productId: retItem.product_id,
-                                        variantId: retItem.variant_id || undefined,
-                                        newStock,
-                                        reason: `Devolução DVL-${data.requestId.slice(0, 6).toUpperCase()}`,
-                                    })
-                                } catch (syncErr) {
-                                    console.warn("[processReturnRequest] Erro ao sincronizar estoque devolvido no ERP:", syncErr)
-                                }
-                            }
-                        })
-                        .catch(() => {})
+            if (useSelectiveReturn) {
+                const requestedItems = data.returnToInventoryItems || []
+                const itemById = new Map<string, any>()
+                for (const ri of dbReturnItems) {
+                    itemById.set(String(ri.id), ri)
+                    if (ri.order_item_id) itemById.set(String(ri.order_item_id), ri)
                 }
+                const seen = new Set<string>()
+                for (const item of requestedItems) {
+                    const dbItem = itemById.get(String(item.id))
+                    if (!dbItem) throw new Error("Item de devolução não encontrado para planejamento de estoque.")
+                    if (!dbItem.product_id) throw new Error("Itens de serviço não movimentam estoque.")
+                    if (item.quantity > Number(dbItem.quantity || 0)) {
+                        throw new Error("Quantidade planejada excede a quantidade devolvida.")
+                    }
+                    const key = String(dbItem.id)
+                    if (seen.has(key)) continue
+                    seen.add(key)
+                    planPayload.push({ return_item_id: key, quantity: item.quantity })
+                }
+            } else {
+                for (const ri of dbReturnItems) {
+                    if (!ri.product_id) continue
+                    planPayload.push({ return_item_id: String(ri.id), quantity: Number(ri.quantity || 0) })
+                }
+            }
+
+            const { data: planResult, error: planError } = await supabase.rpc("set_return_stock_plan", {
+                p_partner_id: data.partnerId,
+                p_request_id: data.requestId,
+                p_actor_user_id: user.id,
+                p_items: planPayload,
+            })
+            if (planError) throw new Error(planError.message || "Erro ao salvar planejamento de retorno ao estoque.")
+
+            const planData = (planResult || {}) as any
+            stockPlanSaved = {
+                plannedItems: Number(planData.planned_items || 0),
+                totalPlanned: Number(planData.total_planned || 0),
+            }
+
+            await logAuditEvent({
+                partnerId: request.partner_id,
+                storeId: requestStoreId || orderInfo?.store_id || null,
+                entityType: "return_request",
+                entityId: data.requestId,
+                actionType: "updated",
+                actorUserId: user.id,
+                source: "erp",
+                changeLines: [
+                    stockPlanSaved.totalPlanned > 0
+                        ? `Plano de retorno ao estoque definido: ${stockPlanSaved.plannedItems} item(ns), ${stockPlanSaved.totalPlanned} unidade(s) planejada(s) para chegada.`
+                        : "Nenhum item foi planejado para retorno ao estoque.",
+                ],
+                metadata: {
+                    source: "erp",
+                    stock_plan: planPayload,
+                    planned_items: stockPlanSaved.plannedItems,
+                    total_planned: stockPlanSaved.totalPlanned,
+                },
+            })
+        } else if (isRejectedStatus) {
+            // Solicitação recusada não mantém itens planejados para reposição.
+            const { error: clearPlanError } = await supabase
+                .from("return_items")
+                .update({ stock_return_planned_qty: 0 })
+                .eq("return_request_id", data.requestId)
+                .eq("stock_return_received_qty", 0)
+                .gt("stock_return_planned_qty", 0)
+            if (clearPlanError) {
+                console.warn("[processReturnRequest] Falha ao limpar plano de estoque de solicitação recusada:", clearPlanError)
             }
         }
 
@@ -2543,8 +2734,7 @@ export async function processReturnRequestAction(
         }
 
         const shouldRevalidateStock = capabilities.hasStockMovements && (
-            data.returnToInventory ||
-            returnToStockItems.length > 0 ||
+            Boolean(stockPlanSaved) ||
             Boolean(result?.exchange_order_id)
         )
         const shouldRevalidateFinance = capabilities.hasFinancial && (
@@ -2765,8 +2955,8 @@ export async function processReturnRequestAction(
 
         return successResponse(
             result && typeof result === "object"
-                ? { ...result, showcaseRestored }
-                : { result, showcaseRestored }
+                ? { ...result, showcaseRestored, stockPlan: stockPlanSaved }
+                : { result, showcaseRestored, stockPlan: stockPlanSaved }
         )
     } catch (e: any) {
         return errorResponse(e?.message || "Erro ao processar devolução")

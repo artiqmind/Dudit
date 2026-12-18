@@ -8012,7 +8012,7 @@ export async function getERPOrdersPageAction(
                         customers(id, name, email, phone),
                         delivery_orders(delivery_id, status, deliveries(id, delivery_number, status)),
                         order_shipments(id, status, tracking_number, tracking_url, provider_slug, kind, created_at, carrier),
-                        return_requests!order_id(id, status, approved_resolution, desired_resolution, resolution_type, refund_amount, store_credit_amount, inventory_movement_id, return_items!return_items_return_request_id_fkey(order_item_id, quantity)),
+                        return_requests!order_id(id, status, approved_resolution, desired_resolution, resolution_type, refund_amount, store_credit_amount, inventory_movement_id, return_items!return_items_return_request_id_fkey(order_item_id, quantity, stock_return_received_qty)),
                         order_items(id, quantity, product_id, variant_id, service_id, line_type, product_name, product_price, subtotal, is_gift, original_price),
                         payment_method, payment_breakdown, payment_provider,
                         delivery_breakdown,
@@ -8171,11 +8171,15 @@ export async function getERPOrdersPageAction(
       for (const req of reqs) {
         if (req.inventory_movement_id && Array.isArray(req.return_items)) {
           for (const item of req.return_items) {
+            const receivedQty = item.stock_return_received_qty !== undefined && item.stock_return_received_qty !== null
+              ? Number(item.stock_return_received_qty || 0)
+              : Number(item.quantity || 0);
+            if (receivedQty <= 0) continue;
             const current =
               returnedToInventoryQtyMap.get(item.order_item_id) || 0;
             returnedToInventoryQtyMap.set(
               item.order_item_id,
-              current + Number(item.quantity || 0),
+              current + receivedQty,
             );
           }
         }

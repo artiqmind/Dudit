@@ -15,9 +15,10 @@ import { CSRFTokenInput } from "@/components/security/csrf-token-input"
 
 interface ServiceFormProps {
   partnerId: string
+  mode: "desapego" | "vitrine" | "erp"
 }
 
-export function ServiceForm({ partnerId }: ServiceFormProps) {
+export function ServiceForm({ partnerId, mode }: ServiceFormProps) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -25,12 +26,14 @@ export function ServiceForm({ partnerId }: ServiceFormProps) {
     name: "",
     description: "",
     price: 0,
+    promotional_price: mode !== "desapego" ? 0 : null,
   })
 
   const initialSnapshot = useMemo(() => JSON.stringify({
     name: "",
     description: "",
     price: 0,
+    promotional_price: mode !== "desapego" ? 0 : null,
   }), [])
 
   const currentSnapshot = useMemo(() => JSON.stringify(formData), [formData])
@@ -100,6 +103,18 @@ export function ServiceForm({ partnerId }: ServiceFormProps) {
               onChange={(val) => setFormData({ ...formData, price: val })}
             />
           </div>
+
+          {mode !== "desapego" && (
+            <div className="grid gap-2">
+              <Label htmlFor="promotional_price">Preço Promocional (R$)</Label>
+              <MoneyInput
+                id="promotional_price"
+                name="promotional_price"
+                value={formData.promotional_price !== null ? formData.promotional_price : 0}
+                onChange={(val) => setFormData({ ...formData, promotional_price: val })}
+              />
+            </div>
+          )}
 
           {error && <InfoCard message={error} color="red" />}
 

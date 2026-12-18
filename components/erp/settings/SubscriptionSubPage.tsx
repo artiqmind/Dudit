@@ -1582,7 +1582,6 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                 Cancelar
                             </Button>
                             <Button
-                                variant="default"
                                 onClick={handleSubscribe}
                                 isLoading={actionLoading === subscribeModal.planId || actionLoading === "subscribe"}
                                 rightIcon={<ArrowRightIcon size={16} />} className="h-11 flex-1 sm:flex-none"
@@ -1592,9 +1591,9 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                         </>
                     }
                 >
-                    <div className="container mx-auto px-4 w-full py-8 relative flex flex-col space-y-4">
+                    <div className="container mx-auto px-4 w-full py-8 relative flex flex-col items-center space-y-4">
                         {/* Header igual ao step pix */}
-                        <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                        <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                             <img src="/images/icons/payments/MercadoPago.png" alt="Mercado Pago" className="w-8 h-8 object-contain" />
                         </div>
 
@@ -1652,7 +1651,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                         <div className="flex w-full items-center gap-3 sm:justify-end">
                             <Button
                                 variant="outline"
-                               
+
                                 onClick={() => {
                                     setCancelModal(false)
                                     setCancelReason("")
@@ -1664,7 +1663,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                             </Button>
                             <Button
                                 variant="destructive"
-                               
+
                                 onClick={() => {
                                     setCancelModal(false)
                                     setCancelConfirmOpen(true)

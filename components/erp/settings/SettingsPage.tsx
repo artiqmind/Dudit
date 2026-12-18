@@ -5,8 +5,8 @@ import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
-import { pushUrl, replaceUrl } from "@/lib/navigation/history"
 import { AnimatePresence } from "framer-motion"
+import { useRouter } from "next/navigation"
 import { Tabs, TabsList, TabsTrigger, TabsContent, ListItem } from "@/components/reusable"
 import {
   Store,
@@ -100,6 +100,7 @@ const SLUG_TO_PAGE: Record<string, ActivePage> = {
 
 export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProps) {
   const searchParams = useSearchParams()
+  const router = useRouter()
   // Resolve the initial page from the URL on the first render so direct links
   // (e.g. ?tab=assinatura) don't briefly mount the settings home.
   const [activePage, setActivePage] = useState<ActivePage>(
@@ -116,29 +117,28 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const navigateToSubpage = (page: ActivePage, historyMode: "push" | "replace" = "push") => {
     setActivePage(page)
     const slug = PAGE_TO_SLUG[page] || (page === "home" ? "" : page)
-    if (typeof window !== "undefined") {
+    if (slug) {
       const url = new URL(window.location.href)
-      if (slug) {
-        url.searchParams.set("tab", slug)
-        const nextUrl = `${url.pathname}${url.search}${url.hash}`
-        if (historyMode === "replace") replaceUrl(nextUrl)
-        else pushUrl(nextUrl)
-      } else {
-        url.searchParams.delete("tab")
-        const nextUrl = `${url.pathname}${url.search}${url.hash}`
-        if (historyMode === "replace") replaceUrl(nextUrl)
-        else pushUrl(nextUrl)
-      }
+      url.searchParams.set("tab", slug)
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`
+      if (historyMode === "replace") router.replace(nextUrl)
+      else router.push(nextUrl)
+    } else {
+      const url = new URL(window.location.href)
+      url.searchParams.delete("tab")
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`
+      if (historyMode === "replace") router.replace(nextUrl)
+      else router.push(nextUrl)
     }
   }
 
   const handleCategoryTabChange = (tab: string) => {
     if (tab === activeTab) return
     setActiveTab(tab)
-    if (activePage === "home" && typeof window !== "undefined") {
+    if (activePage === "home") {
       const url = new URL(window.location.href)
       url.searchParams.set("tab", tab)
-      pushUrl(`${url.pathname}${url.search}${url.hash}`)
+      router.push(`${url.pathname}${url.search}${url.hash}`)
     }
   }
 

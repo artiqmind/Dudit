@@ -181,6 +181,7 @@ export function computeReturnRequestDreImpact(
     orders?: { situation?: string | null } | Array<{ situation?: string | null }> | null
     return_items?: Array<{
       quantity?: number | string | null
+      stock_return_received_qty?: number | string | null
       order_items?:
       | { unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }
       | Array<{ unit_cost?: number | string | null; service_id?: string | null; line_type?: string | null }>
@@ -210,10 +211,17 @@ export function computeReturnRequestDreImpact(
   let cogsProductsReversal = 0
   let cogsServicesReversal = 0
 
-  // Estorna CMV somente se houve retorno físico ao estoque
+  // Estorna CMV somente se houve retorno físico ao estoque. Em recebimentos
+  // parciais, usa a quantidade efetivamente conferida/entrada no estoque
+  // (stock_return_received_qty); devoluções antigas sem esse campo continuam
+  // usando a quantidade total devolvida.
   if (rr.inventory_movement_id && Array.isArray(rr.return_items)) {
     for (const ri of rr.return_items) {
-      const qty = Math.max(0, Number(ri?.quantity || 0))
+      const hasReceivedQty =
+        ri?.stock_return_received_qty !== undefined &&
+        ri?.stock_return_received_qty !== null
+      const rawQty = hasReceivedQty ? ri.stock_return_received_qty : ri?.quantity
+      const qty = Math.max(0, Number(rawQty || 0))
       if (qty <= 0) continue
       const oi = Array.isArray(ri.order_items) ? ri.order_items[0] : ri.order_items
       const unitCost = Math.max(0, Number(oi?.unit_cost || 0))

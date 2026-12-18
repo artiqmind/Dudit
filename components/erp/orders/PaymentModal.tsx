@@ -3550,7 +3550,7 @@ const PaymentModal = ({
 
                                             {hasPendingExistingDeposit ? (
                                                 <div className="w-full max-w-md mx-auto flex flex-col items-center">
-                                                    <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                                                    <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                                                         <img src="/images/icons/payments/Pix.png" alt="Pix" className="w-8 h-8 object-contain" />
                                                     </div>
 

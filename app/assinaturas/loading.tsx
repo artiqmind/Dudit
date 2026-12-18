@@ -22,15 +22,19 @@ export default function AssinaturasLoading() {
                     {[1, 2, 3, 4].map((i) => (
                         <div key={i} className="bg-white dark:bg-dark-surface rounded-[12px] overflow-hidden">
                             {/* Card Header Loading */}
-                            <div className="px-6 py-4 flex items-center justify-between gap-4">
-                                <div className="flex items-center gap-4">
-                                    <SkeletonLoader width={40} height={40} circle />
+                            <div className="px-6 py-4 flex flex-row items-center justify-between gap-4">
+                                <div className="flex items-center gap-4 min-w-0">
+                                    <SkeletonLoader width={40} height={40} className="rounded-full" />
                                     <div>
                                         <SkeletonLoader width={150} height={20} className="mb-1" />
                                         <SkeletonLoader width={120} height={16} />
+                                        <SkeletonLoader width={100} height={14} />
                                     </div>
                                 </div>
-                                <SkeletonLoader width={70} height={16} />
+                                <div className="flex items-center gap-1.5 text-xs font-bold shrink-0 bg-brand-border dark:bg-dark-border rounded-full px-2 py-1">
+                                    <SkeletonLoader width={50} height={12} />
+                                    <SkeletonLoader width={50} height={12} />
+                                </div>
                             </div>
 
                             {/* Card Content Loading */}
@@ -41,26 +45,30 @@ export default function AssinaturasLoading() {
                                     <SkeletonLoader width={140} height={14} />
                                     <SkeletonLoader width={120} height={14} />
                                     <SkeletonLoader width={220} height={14} />
+                                    <SkeletonLoader width={100} height={14} />
                                 </div>
 
                                 <div className="space-y-4">
                                     {[1, 2].map((j) => (
                                         <div key={j} className="flex gap-4">
-                                            <SkeletonLoader width={48} height={48} className="rounded-[8px] shrink-0" />
                                             <div className="flex-1 pt-1">
                                                 <SkeletonLoader width={160} height={18} className="mb-2" />
                                                 <SkeletonLoader width={100} height={14} />
+                                                <SkeletonLoader width={80} height={14} />
                                             </div>
+                                            <SkeletonLoader width={48} height={48} className="rounded-[8px] shrink-0" />
                                         </div>
                                     ))}
                                 </div>
                             </div>
 
                             {/* Card Footer Loading */}
-                            <div className="px-6 py-4 flex items-center justify-between gap-4">
-                                <div>
+                            <div className="px-6 py-4 flex flex-row justify-between items-center gap-4 px-6 py-4 border-t border-brand-border dark:border-dark-border w-full flex-wrap">
+                                <div className="flex flex-col min-w-0">
                                     <SkeletonLoader width={90} height={14} className="mb-1" />
                                     <SkeletonLoader width={70} height={20} />
+                                    <SkeletonLoader width={100} height={16} className="rounded-[10px]" />
+                                    <SkeletonLoader width={100} height={16} className="rounded-[10px]" />
                                 </div>
                                 <div className="flex gap-3">
                                     <SkeletonLoader width={100} height={40} className="rounded-[10px]" />

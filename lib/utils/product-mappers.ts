@@ -47,5 +47,6 @@ export function mapProductToFormData(initialProduct: Product | null | undefined)
     fulfillment_modes: Array.isArray((initialProduct as any).fulfillment_modes)
       ? (initialProduct as any).fulfillment_modes
       : undefined,
+    marketplace_category_id: initialProduct.marketplace_category_id || null,
   }
 }

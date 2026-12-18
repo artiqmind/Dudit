@@ -295,6 +295,54 @@ describe("computeReturnRequestDreImpact", () => {
     })
   })
 
+  it("estorna CMV apenas pela quantidade efetivamente recebida em devoluções parciais", () => {
+    const impact = computeReturnRequestDreImpact({
+      status: "RESOLVED",
+      approved_resolution: "refund",
+      refund_amount: 50,
+      store_credit_amount: 0,
+      inventory_movement_id: "mov-1",
+      orders: { situation: "paid" },
+      return_items: [
+        {
+          quantity: 3,
+          stock_return_received_qty: 1,
+          order_items: { unit_cost: 20, service_id: null, line_type: "product" },
+        },
+        {
+          quantity: 2,
+          stock_return_received_qty: 2,
+          order_items: { unit_cost: 15, service_id: "svc-1", line_type: "service_booking" },
+        },
+      ],
+    })
+    expect(impact).toEqual({
+      deductionAmount: 50,
+      cogsProductsReversal: 20,
+      cogsServicesReversal: 30,
+    })
+  })
+
+  it("não estorna CMV de item planejado que ainda não foi recebido", () => {
+    const impact = computeReturnRequestDreImpact({
+      status: "RESOLVED",
+      approved_resolution: "refund",
+      refund_amount: 50,
+      store_credit_amount: 0,
+      inventory_movement_id: "mov-1",
+      orders: { situation: "paid" },
+      return_items: [
+        {
+          quantity: 2,
+          stock_return_received_qty: 0,
+          order_items: { unit_cost: 20, service_id: null, line_type: "product" },
+        },
+      ],
+    })
+    expect(impact.cogsProductsReversal).toBe(0)
+    expect(impact.cogsServicesReversal).toBe(0)
+  })
+
   it("deduz refund_amount + store_credit_amount mas não estorna CMV sem retorno ao estoque", () => {
     const impact = computeReturnRequestDreImpact({
       status: "RESOLVED",

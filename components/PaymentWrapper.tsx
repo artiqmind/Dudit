@@ -951,7 +951,7 @@ export function PaymentWrapper({
                             className="bg-transparent overflow-hidden px-4 sm:px-0 flex flex-col items-center"
                         >
                             {/* Header igual ao step pix */}
-                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                                 <img src="/images/icons/payments/MercadoPago.png" alt="Mercado Pago" className="w-8 h-8 object-contain" />
                             </div>
 
@@ -998,7 +998,7 @@ export function PaymentWrapper({
                             transition={{ duration: 0.2 }}
                             className="bg-transparent overflow-hidden px-4 sm:px-0 flex flex-col items-center"
                         >
-                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                                 <img src="/images/icons/payments/Pix.png" alt="Pix" className="w-8 h-8 object-contain" />
                             </div>
 
@@ -1088,7 +1088,7 @@ export function PaymentWrapper({
                             transition={{ duration: 0.2 }}
                             className="bg-transparent overflow-hidden px-4 sm:px-0 flex flex-col items-center"
                         >
-                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                                 <img src="/images/icons/payments/Pix.png" alt="Pix" className="w-8 h-8 object-contain" />
                             </div>
 
@@ -1199,7 +1199,7 @@ export function PaymentWrapper({
                             transition={{ duration: 0.2 }}
                             className="bg-transparent overflow-hidden px-4 sm:px-0 flex flex-col items-center"
                         >
-                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
+                            <div className="w-16 h-16 bg-brand-gray dark:bg-dark-border/50 border border-brand-border dark:border-dark-border rounded-full flex justify-center items-center mb-6">
                                 <img src="/images/icons/payments/Boleto.png" alt="Boleto" className="w-8 h-8 object-contain" />
                             </div>
 

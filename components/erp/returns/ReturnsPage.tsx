@@ -24,7 +24,7 @@ import ReturnPrintModal from "./ReturnPrintModal"
 import CreateReturnPage from "./CreateReturnPage"
 import ReturnPageControls from "./ReturnPageControls"
 import type { ReturnRequest } from "./types"
-import { createReturnRequestAction, getReturnRequestsPageAction, processReturnRequestAction, updateReturnReverseLogisticsAction } from "@/app/actions/erp/returns"
+import { createReturnRequestAction, getReturnRequestsPageAction, processReturnRequestAction, updateReturnReverseLogisticsAction, updateReturnStockPlanAction } from "@/app/actions/erp/returns"
 import {
     getReturnResolutionLabel,
     PRODUCT_RETURN_REASON_OPTIONS,
@@ -312,10 +312,26 @@ export default function ReturnsPage({
                         reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode ?? null,
                         reverseLogisticsNotes: data.reverseLogisticsNotes ?? null,
                         sellerNotes: data.observations ?? undefined,
-                        returnToInventoryItems: data.returnToInventoryItems || null,
                     })
                     if (!logisticsRes.success) throw new Error(logisticsRes.error)
-                    toast({ title: "Sucesso", description: "Logística reversa atualizada com sucesso." })
+                    const hasStockPlanPayload = Array.isArray(data.returnToInventoryItems)
+                    if (hasStockPlanPayload) {
+                        const planRes = await updateReturnStockPlanAction({
+                            partnerId,
+                            requestId: entityState.entityId,
+                            items: (data.returnToInventoryItems as { id: string; quantity: number }[]).map((item) => ({
+                                returnItemId: item.id,
+                                quantity: Number(item.quantity || 0),
+                            })),
+                        })
+                        if (!planRes.success) throw new Error(planRes.error)
+                    }
+                    toast({
+                        title: "Sucesso",
+                        description: hasStockPlanPayload
+                            ? "Logística reversa e planejamento de estoque atualizados com sucesso."
+                            : "Logística reversa atualizada com sucesso.",
+                    })
                     await queryClient.invalidateQueries({ queryKey: ['erp', 'returns', partnerId] })
                     closeEntity()
                     return

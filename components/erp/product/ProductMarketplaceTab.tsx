@@ -179,28 +179,30 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                     </FormSection>
 
                     {/* Complementos e Adicionais */}
-                    <FormSection hasSeparator title="Complementos e Adicionais" description="Ideal para itens de alimentação, lanches, combos ou opções adicionais personalizadas.">
-                        {addonsPlanBlocked ? (
-                            <div className="flex flex-col items-center">
-                                <IconPlaceholder
-                                    icon={LockIcon}
-                                    title="Complementos e Adicionais"
-                                    subtitle="Disponível nos planos Crescer e Escalar."
-                                    itemButton={{
-                                        text: "Fazer upgrade",
-                                        action: () => openPlanUpgrade("crescer"),
-                                        variant: "outline",
-                                    }}
+                    {productData.productType !== "Digital" && (
+                        <FormSection hasSeparator title="Complementos e Adicionais" description="Ideal para itens de alimentação, lanches, combos ou opções adicionais personalizadas.">
+                            {addonsPlanBlocked ? (
+                                <div className="flex flex-col items-center">
+                                    <IconPlaceholder
+                                        icon={LockIcon}
+                                        title="Complementos e Adicionais"
+                                        subtitle="Disponível nos planos Crescer e Escalar."
+                                        itemButton={{
+                                            text: "Fazer upgrade",
+                                            action: () => openPlanUpgrade("crescer"),
+                                            variant: "outline",
+                                        }}
+                                    />
+                                </div>
+                            ) : (
+                                <ProductAddonsSection
+                                    addonGroups={productData?.addon_groups || []}
+                                    onChange={() => { }}
+                                    isEditing={false}
                                 />
-                            </div>
-                        ) : (
-                            <ProductAddonsSection
-                                addonGroups={productData?.addon_groups || []}
-                                onChange={() => { }}
-                                isEditing={false}
-                            />
-                        )}
-                    </FormSection>
+                            )}
+                        </FormSection>
+                    )}
 
                     {/* Vídeo */}
                     <FormSection hasSeparator title="Vídeo">
@@ -456,7 +458,7 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                     </Accordion>
                 </div>
 
-                <div className="mt-8 mb-8">
+                <div className="mb-8">
                     <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
                     <Accordion title={
                         <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">

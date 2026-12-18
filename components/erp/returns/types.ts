@@ -15,6 +15,10 @@ export interface ReturnItem {
   netItemValue?: number
   quantity: number
   orderedQuantity?: number
+  stockReturnPlannedQty?: number
+  stockReturnReceivedQty?: number
+  stockReturnPlannedAt?: string | null
+  stockReturnLastReceivedAt?: string | null
   reason: string
   condition: ReturnCondition | "aberto" | "lacrado" | "danificado"
 }
@@ -58,6 +62,7 @@ export type ReturnRequest = Omit<ReturnRequestListItem, "items"> & {
   storeName?: string | null
   reportedToDuditAt?: string | null
   duditReportId?: string | null
+  stockReceipts?: import("@/lib/returns/types").ReturnStockReceipt[]
 }
 
 export interface ReturnEvent {

@@ -60,6 +60,12 @@ const NUMERIC_FIELDS = new Set([
     "preparation_days", "warranty_value", "availability_value",
 ])
 
+// Apenas dimensões e pesos aceitam decimal (vírgula/ponto).
+// Os demais campos numéricos (preços, estoque, etc.) permanecem como inteiros.
+const DECIMAL_FIELDS = new Set([
+    "weight_gross", "weight_net", "width", "height", "length",
+])
+
 const BOOLEAN_FIELDS = new Set(["is_active", "allow_sell_without_stock", "show_in_marketplace", "show_price_in_store"])
 
 const REQUIRED_FIELDS = [
@@ -430,9 +436,24 @@ const AddProductPage: FC<AddProductPageProps> = ({
                 // and use both "," and "." as decimal separators. It is parsed
                 // into a number only when the product is saved.
                 if (value === null || value === undefined) return { ...prev, [name]: "" }
-                const raw = String(value)
+                let raw = String(value)
                 if (raw === "") return { ...prev, [name]: "" }
-                return { ...prev, [name]: raw.replace(/[^\d,.-]/g, "") }
+                
+                // Apenas campos de dimensões e pesos aceitam decimal
+                if (DECIMAL_FIELDS.has(name)) {
+                    // Allow digits, comma, dot, minus. Normalize dot to comma (pt-BR).
+                    // Ensure only one decimal separator.
+                    raw = raw.replace(/[^\d,.-]/g, "")
+                    raw = raw.replace(/\./g, ",")
+                    const parts = raw.split(",")
+                    if (parts.length > 2) {
+                        raw = parts[0] + "," + parts.slice(1).join("")
+                    }
+                } else {
+                    // Demais numéricos (preços, estoque, etc.): apenas dígitos (inteiros)
+                    raw = raw.replace(/[^\d-]/g, "")
+                }
+                return { ...prev, [name]: raw }
             }
             if (name === "ncm") queueMicrotask(() => handleNcmChange(String(value)))
 

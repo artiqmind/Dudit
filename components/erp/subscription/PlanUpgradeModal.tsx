@@ -178,7 +178,7 @@ function PlanUpgradeModalInner({
       <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-1">
         {target ? `Plano ${getHardcodedPlan(target).name}` : "Upgrade de plano"}
       </h2>
-      <p className="text-[10px] font-bold mb-4 text-brand-green uppercase tracking-wider">
+      <p className="text-xs font-semibold text-brand-green mb-4">
         {target ? getHardcodedPlan(target).objective : ""}
       </p>
       <p className="text-sm text-brand-inactive-text dark:text-dark-body mb-6">
@@ -266,8 +266,8 @@ function PlanUpgradeModalInner({
   }
 
   return (
-      <Portal>
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4" style={{ zIndex }}>
+    <Portal>
+      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4" style={{ zIndex }}>
         <div className={`fixed inset-0 bg-black/60 transition-opacity duration-200 ${anim ? "opacity-100" : "opacity-0"}`} onClick={onClose} />
         <div
           className={`relative z-10 flex w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl shadow-2xl transition-all duration-200 ease-out bg-white dark:bg-dark-surface ${anim ? "scale-100 opacity-100" : "scale-95 opacity-0"

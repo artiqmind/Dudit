@@ -49,7 +49,7 @@ import {
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { useNotification } from "@/hooks/use-notification"
 import { useMediaQuery } from "@/hooks"
-import { pushUrl } from "@/lib/navigation/history"
+import { useRouter } from "next/navigation"
 
 function toMinutes(time: string): number {
     const [h, m] = String(time || "00:00").split(":").map((v) => Number(v || 0))
@@ -81,6 +81,7 @@ function checkOverlap(start1: string, end1: string, start2: string, end2: string
 }
 
 export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }: { partnerId: string; storeId?: string | null; onBack: () => void; planGate?: { requiredPlanSlug: "crescer" | "escalar" } }) {
+  const router = useRouter()
     const { openPlanUpgrade } = usePlanUpgrade()
     const { success: notifySuccess, error: notifyError } = useNotification()
     const [loading, setLoading] = useState(true)
@@ -710,7 +711,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                         subtitle="O frete nacional por transportadora já está liberado no seu plano/add-on. Conecte sua conta SuperFrete em Configurações > Integrações para criar regras de frete grátis por estado."
                                                         itemButton={{
                                                             text: "Ir para Integrações",
-                                                            action: () => pushUrl("/erp/configuracoes?tab=integracoes"),
+                                                            action: () => router.push("/erp/configuracoes?tab=integracoes"),
                                                         }}
                                                     />
                                                 </div>

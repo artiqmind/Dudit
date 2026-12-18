@@ -513,7 +513,7 @@ export async function getAdminReturnRequests(
             exchange_order_id,
             stores!left(id, name, person_type, logo_url, risk_score, phone, cnpj, partners!left(id)),
             orders!order_id(id, order_number, customer_name, situation, delivery_status, delivery_address, total_amount, amount_paid, paid_amount, payment_method, payment_provider, store_id),
-            return_items!return_items_return_request_id_fkey(id, order_item_id, product_id, variant_id, product_name_snapshot, quantity, ordered_quantity, unit_price_snapshot, net_item_value_snapshot, reason, condition),
+            return_items!return_items_return_request_id_fkey(id, order_item_id, product_id, variant_id, product_name_snapshot, quantity, ordered_quantity, unit_price_snapshot, net_item_value_snapshot, reason, condition, stock_return_planned_qty, stock_return_received_qty, stock_return_planned_at, stock_return_last_received_at),
             return_evidence(id, file_url, file_type, file_name, created_at)
         `)
         .is("deleted_at", null)

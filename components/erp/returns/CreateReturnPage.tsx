@@ -35,9 +35,9 @@ import { FadeIn } from "@/components/animations/FadeIn"
 import { GenericAttachmentsTab, type StagedVideoFile } from "../shared/GenericAttachmentsTab"
 import { ALLOWED_VIDEO_MIME_TYPES } from "@/lib/r2/config"
 import { bytesToBase64, compressVideoIfNeeded, readFirstBytes, resolveVideoMimeType } from "@/lib/video/client"
-import { ChevronLeftIcon, SaveIcon, SearchIcon, TrashIcon, AlertCircleIcon, XIcon, PrinterIcon, TruckIcon, StoreIcon, ReturnIcon, ThreeDotsIcon, ShoppingCartIcon } from "@/lib/icons"
+import { ChevronLeftIcon, SaveIcon, SearchIcon, TrashIcon, AlertCircleIcon, XIcon, PrinterIcon, TruckIcon, StoreIcon, ReturnIcon, ThreeDotsIcon, ShoppingCartIcon, PackageReceiveIcon, PackagePlusIcon, CheckCircleIcon, ClockIcon } from "@/lib/icons"
 import { formatCurrency, formatDate, formatDateTime, formatUnit } from "@/lib/utils"
-import { fetchReturnOrderBucketAction, getReturnRequestDetailsAction, retryMercadoPagoRefundAction, saveReturnEvidenceAction, updateReturnReverseLogisticsAction } from "@/app/actions/erp/returns"
+import { confirmReturnStockReceiptAction, fetchReturnOrderBucketAction, getReturnRequestDetailsAction, retryMercadoPagoRefundAction, saveReturnEvidenceAction, updateReturnReverseLogisticsAction, updateReturnStockPlanAction } from "@/app/actions/erp/returns"
 import { getPartnerReturnPolicyAction } from "@/app/actions/erp/return-policies"
 import { getShippingPayerLabel, type ReturnShippingPayer } from "@/lib/returns/policy"
 import { getReturnShippingStateAction, createReturnShippingLabelAction, checkoutSuperFreteLabelAction, getReturnShippingQuotesAction, printSuperFreteLabelAction } from "@/app/actions/shipping/superfrete"
@@ -232,7 +232,7 @@ export default function CreateReturnPage({
     )
     const productBucket = useProductBucket<ProductBucketItem>(fetchPartnerProductsBucket, { pageSize: 10 })
 
-    const { businessInfo: contextBusinessInfo, planSlug } = usePermissions()
+    const { businessInfo: contextBusinessInfo, planSlug, canRbac } = usePermissions()
     const businessInfo = useMemo(() => normalizeBusinessInfo(contextBusinessInfo), [contextBusinessInfo])
     const hasFinancialModule = useMemo(
         () => hasMinimumPlan(planSlug, "crescer") && isSystemResourceActive(businessInfo, "financial"),
@@ -300,7 +300,6 @@ export default function CreateReturnPage({
     }, [adminContext, mode, returnRequest])
 
     const [isSavingLogistics, setIsSavingLogistics] = useState(false)
-    const [pendingPostApprovalLogisticsSave, setPendingPostApprovalLogisticsSave] = useState(false)
 
     const isMarketplaceRequest = useMemo(() => {
         return !!(returnRequest?.source === "marketplace")
@@ -348,8 +347,13 @@ export default function CreateReturnPage({
     const [exchangeDeliveryType, setExchangeDeliveryType] = useState<"delivery" | "pickup">("delivery")
     const [exchangeDeliveryStatus, setExchangeDeliveryStatus] = useState<"not_sent" | "preparing" | "sent" | "pickup_available" | "delivered">("not_sent")
     const [pendingSaveData, setPendingSaveData] = useState<(Partial<ReturnRequest> & Record<string, any>) | null>(null)
-    const [isInventoryRestoreModalOpen, setIsInventoryRestoreModalOpen] = useState(false)
-    const [inventoryRestoreQuantities, setInventoryRestoreQuantities] = useState<Record<string, number>>({})
+    const [isStockPlanModalOpen, setIsStockPlanModalOpen] = useState(false)
+    const [stockPlanQuantities, setStockPlanQuantities] = useState<Record<string, number>>({})
+    const [stockTabPlan, setStockTabPlan] = useState<Record<string, number>>({})
+    const [stockTabReceipt, setStockTabReceipt] = useState<Record<string, number>>({})
+    const [stockReceiptNotes, setStockReceiptNotes] = useState("")
+    const [isSavingStockPlan, setIsSavingStockPlan] = useState(false)
+    const [isConfirmingStockReceipt, setIsConfirmingStockReceipt] = useState(false)
     const [isMpWarningModalOpen, setIsMpWarningModalOpen] = useState(false)
     const [mpWarningChecked, setMpWarningChecked] = useState(false)
     const [evidenceImages, setEvidenceImages] = useState<(string | File)[]>([])
@@ -415,6 +419,54 @@ export default function CreateReturnPage({
 
     const hasServices = useMemo(() => returnItems.some(item => item.lineType === "service_booking"), [returnItems])
     const hasOnlyServices = useMemo(() => returnItems.length > 0 && returnItems.every(item => item.lineType === "service_booking"), [returnItems])
+
+    const stockEligibleItems = useMemo(
+        () => returnItems.filter((item) =>
+            item.checked &&
+            (item.lineType || "product") !== "service_booking" &&
+            !item.serviceId &&
+            Boolean(item.productId)
+        ),
+        [returnItems]
+    )
+    const allStockEligibleItems = useMemo(
+        () => returnItems.filter((item) =>
+            (item.lineType || "product") !== "service_booking" &&
+            !item.serviceId &&
+            Boolean(item.productId)
+        ),
+        [returnItems]
+    )
+    const stockReceipts = useMemo(
+        () => (rawReturnRequestData?.stockReceipts ?? returnRequest?.stockReceipts ?? []) as import("@/lib/returns/types").ReturnStockReceipt[],
+        [rawReturnRequestData, returnRequest]
+    )
+    const RETURN_STOCK_ALLOWED_STATUSES = ["APPROVED", "WAITING_ITEM_RETURN", "PROCESSING", "RESOLVED"]
+    const isReturnStockStatus = RETURN_STOCK_ALLOWED_STATUSES.includes(returnStatus)
+    const canManageReturnStock = mode !== "create" && Boolean(returnRequest) && isReturnStockStatus && (adminContext || canRbac("orders.can_refund"))
+    const shouldAskStockPlanOnSave =
+        !hasOnlyServices &&
+        stockEligibleItems.length > 0 &&
+        ["APPROVED", "PROCESSING", "RESOLVED"].includes(returnStatus)
+    const stockTotals = useMemo(() => {
+        let planned = 0
+        let received = 0
+        let pending = 0
+        for (const item of allStockEligibleItems) {
+            const p = Math.max(0, Number(item.stockReturnPlannedQty ?? 0))
+            const r = Math.max(0, Number(item.stockReturnReceivedQty ?? 0))
+            planned += p
+            received += r
+            pending += Math.max(0, p - r)
+        }
+        return { planned, received, pending }
+    }, [allStockEligibleItems])
+    const stockPlanDirty = useMemo(
+        () => allStockEligibleItems.some((item) =>
+            Number(stockTabPlan[item.id] ?? item.stockReturnPlannedQty ?? 0) !== Number(item.stockReturnPlannedQty ?? 0)
+        ),
+        [allStockEligibleItems, stockTabPlan]
+    )
 
     const isPickupOrder = useMemo(() => {
         const dt = String(
@@ -592,12 +644,23 @@ export default function CreateReturnPage({
                     netItemValue: item.netItemValue ?? item.price,
                     quantity: item.quantity,
                     maxQuantity: item.orderedQuantity || item.quantity,
+                    stockReturnPlannedQty: Number(item.stockReturnPlannedQty ?? item.stock_return_planned_qty ?? 0),
+                    stockReturnReceivedQty: Number(item.stockReturnReceivedQty ?? item.stock_return_received_qty ?? 0),
+                    stockReturnPlannedAt: item.stockReturnPlannedAt ?? item.stock_return_planned_at ?? null,
+                    stockReturnLastReceivedAt: item.stockReturnLastReceivedAt ?? item.stock_return_last_received_at ?? null,
                     checked: true,
                     reason: mapToLegacyReason(item.reason || "other"),
                     condition: mapToLegacyCondition(item.condition || (isServiceItem ? "not_performed" : "opened"), isServiceItem),
                 }
             })
             setReturnItems(items)
+            const nextStockPlan: Record<string, number> = {}
+            for (const item of items) {
+                nextStockPlan[item.id] = Number(item.stockReturnPlannedQty ?? 0)
+            }
+            setStockTabPlan(nextStockPlan)
+            setStockTabReceipt({})
+            setStockReceiptNotes("")
 
             const itemsTotal = calculateReturnNetTotal(
                 items.map((item: any) => ({
@@ -1176,7 +1239,18 @@ export default function CreateReturnPage({
         onSave({ ...data, adminActionCtx: gate?.ctx ?? null })
     }, [adminContext, adminActionGate, computeChangedFields, onSave])
 
-    const persistPostApprovalLogistics = useCallback(async (returnToInventoryItems: { id: string; quantity: number }[] | null) => {
+    const reloadReturnDetails = useCallback(async () => {
+        if (!returnRequest?.id) return
+        const detailRes: any = await getReturnRequestDetailsAction(partnerId, returnRequest.id, { adminBypass: adminContext })
+        if (detailRes.success && detailRes.data) {
+            setRawReturnRequestData(detailRes.data)
+            if (detailRes.data.returnEvents) {
+                setReturnEvents(detailRes.data.returnEvents)
+            }
+        }
+    }, [returnRequest?.id, partnerId, adminContext])
+
+    const persistPostApprovalLogistics = useCallback(async () => {
         if (!returnRequest?.id) return
         setIsSavingLogistics(true)
         try {
@@ -1189,27 +1263,14 @@ export default function CreateReturnPage({
                 reverseLogisticsTrackingCode: hasOnlyServices || reverseLogisticsMethod === "not_required" ? null : (reverseLogisticsTrackingCode.trim() || null),
                 reverseLogisticsNotes: hasOnlyServices ? null : (reverseLogisticsNotes.trim() || null),
                 sellerNotes: observations,
-                returnToInventoryItems,
             })
             if (!res.success) throw new Error(res.error)
-            notifySuccess(
-                res.data?.stockRestored
-                    ? "Logística reversa atualizada e itens restaurados ao estoque!"
-                    : "Logística reversa atualizada com sucesso!"
-            )
-            const detailRes: any = await getReturnRequestDetailsAction(partnerId, returnRequest.id, { adminBypass: adminContext })
-            if (detailRes.success && detailRes.data) {
-                setRawReturnRequestData(detailRes.data)
-                if (detailRes.data.returnEvents) {
-                    setReturnEvents(detailRes.data.returnEvents)
-                }
-            }
+            notifySuccess("Logística reversa atualizada com sucesso!")
+            await reloadReturnDetails()
         } catch (err: any) {
             notifyError(err?.message || "Erro ao atualizar logística reversa.")
         } finally {
             setIsSavingLogistics(false)
-            setPendingPostApprovalLogisticsSave(false)
-            setIsInventoryRestoreModalOpen(false)
         }
     }, [
         returnRequest?.id,
@@ -1221,57 +1282,115 @@ export default function CreateReturnPage({
         reverseLogisticsTrackingCode,
         reverseLogisticsNotes,
         observations,
-        adminContext,
+        reloadReturnDetails,
         notifySuccess,
         notifyError,
     ])
 
     const handleSavePostApprovalLogistics = useCallback(async () => {
         if (!returnRequest?.id || isSavingLogistics) return
-        const prevLogisticsStatus = rawReturnRequestData?.reverseLogisticsStatus || returnRequest.reverseLogisticsStatus || null
-        const isTransitioningToReceived =
-            !hasOnlyServices &&
-            reverseLogisticsMethod !== "not_required" &&
-            reverseLogisticsStatus === "received" &&
-            prevLogisticsStatus !== "received" &&
-            checkedItems.length > 0
+        await persistPostApprovalLogistics()
+    }, [returnRequest?.id, isSavingLogistics, persistPostApprovalLogistics])
 
-        if (isTransitioningToReceived) {
-            const initialQty: Record<string, number> = {}
-            checkedItems.forEach((i) => { initialQty[i.id] = i.quantity })
-            setInventoryRestoreQuantities(initialQty)
-            setPendingPostApprovalLogisticsSave(true)
-            setIsInventoryRestoreModalOpen(true)
-            return
-        }
-
-        await persistPostApprovalLogistics(null)
-    }, [
-        returnRequest?.id,
-        returnRequest?.reverseLogisticsStatus,
-        rawReturnRequestData?.reverseLogisticsStatus,
-        isSavingLogistics,
-        hasOnlyServices,
-        reverseLogisticsMethod,
-        reverseLogisticsStatus,
-        checkedItems,
-        persistPostApprovalLogistics,
-    ])
-
-    const completeSave = useCallback(async (returnToInventoryItems: { id: string; quantity: number }[] | null) => {
-        if (pendingPostApprovalLogisticsSave) {
-            await persistPostApprovalLogistics(returnToInventoryItems)
-            return
-        }
+    const completeSave = useCallback(async (returnToInventoryItems: { id: string; quantity: number }[]) => {
         if (!pendingSaveData) return
         await saveWithAdminGate({
             ...pendingSaveData,
-            returnToInventory: returnToInventoryItems !== null && returnToInventoryItems.length > 0,
+            returnToInventory: returnToInventoryItems.length > 0,
             returnToInventoryItems,
         })
         setPendingSaveData(null)
-        setIsInventoryRestoreModalOpen(false)
-    }, [pendingPostApprovalLogisticsSave, persistPostApprovalLogistics, pendingSaveData, saveWithAdminGate])
+        setIsStockPlanModalOpen(false)
+    }, [pendingSaveData, saveWithAdminGate])
+
+    const handleSaveStockPlan = useCallback(async () => {
+        if (!returnRequest?.id || !canManageReturnStock) return
+        const planItems: { returnItemId: string; quantity: number }[] = []
+        for (const item of allStockEligibleItems) {
+            const planned = Math.max(0, Number(stockTabPlan[item.id] ?? item.stockReturnPlannedQty ?? 0))
+            const received = Number(item.stockReturnReceivedQty ?? 0)
+            if (planned < received) {
+                notifyError(`O item "${item.productName}" já teve ${received} unidade(s) recebida(s). O planejado não pode ser menor que o recebido.`)
+                return
+            }
+            if (planned > item.quantity) {
+                notifyError(`O item "${item.productName}" permite planejar no máximo ${item.quantity} unidade(s).`)
+                return
+            }
+            if (planned > 0) {
+                planItems.push({ returnItemId: item.id, quantity: Math.trunc(planned) })
+            }
+        }
+        setIsSavingStockPlan(true)
+        try {
+            const res: any = await updateReturnStockPlanAction(
+                { partnerId, requestId: returnRequest.id, items: planItems },
+                { adminBypass: adminContext },
+            )
+            if (!res.success) throw new Error(res.error)
+            const totalPlanned = Number(res.data?.totalPlanned ?? 0)
+            notifySuccess(
+                totalPlanned > 0
+                    ? `Planejamento salvo: ${totalPlanned} unidade(s) prevista(s) para retorno ao estoque.`
+                    : "Planejamento salvo: nenhum item será reposto ao estoque."
+            )
+            await reloadReturnDetails()
+        } catch (err: any) {
+            notifyError(err?.message || "Erro ao salvar planejamento de estoque.")
+        } finally {
+            setIsSavingStockPlan(false)
+        }
+    }, [returnRequest?.id, canManageReturnStock, allStockEligibleItems, stockTabPlan, partnerId, adminContext, notifySuccess, notifyError, reloadReturnDetails])
+
+    const handleConfirmStockReceipt = useCallback(async () => {
+        if (!returnRequest?.id || !canManageReturnStock) return
+        const receiptItems: { returnItemId: string; quantity: number }[] = []
+        for (const item of allStockEligibleItems) {
+            const qty = Math.trunc(Number(stockTabReceipt[item.id] ?? 0))
+            if (!Number.isFinite(qty) || qty <= 0) continue
+            const planned = Number(item.stockReturnPlannedQty ?? 0)
+            const received = Number(item.stockReturnReceivedQty ?? 0)
+            const pending = Math.max(0, planned - received)
+            if (planned <= 0) {
+                notifyError(`O item "${item.productName}" ainda não foi planejado para retorno ao estoque.`)
+                return
+            }
+            if (qty > pending) {
+                notifyError(`O item "${item.productName}" possui apenas ${pending} unidade(s) pendente(s) de recebimento.`)
+                return
+            }
+            receiptItems.push({ returnItemId: item.id, quantity: qty })
+        }
+        if (receiptItems.length === 0) {
+            notifyError("Informe a quantidade recebida de ao menos um item para confirmar a chegada.")
+            return
+        }
+        setIsConfirmingStockReceipt(true)
+        try {
+            const res: any = await confirmReturnStockReceiptAction(
+                {
+                    partnerId,
+                    requestId: returnRequest.id,
+                    items: receiptItems,
+                    notes: stockReceiptNotes.trim() || null,
+                },
+                { adminBypass: adminContext },
+            )
+            if (!res.success) throw new Error(res.error)
+            const stockMode = res.data?.stockMode
+            notifySuccess(
+                stockMode === "in"
+                    ? "Recebimento confirmado e entrada no estoque gerada com sucesso!"
+                    : "Recebimento confirmado e reservas do pedido liberadas com sucesso!"
+            )
+            setStockReceiptNotes("")
+            await reloadReturnDetails()
+        } catch (err: any) {
+            notifyError(err?.message || "Erro ao confirmar recebimento no estoque.")
+        } finally {
+            setIsConfirmingStockReceipt(false)
+        }
+    }, [returnRequest?.id, canManageReturnStock, allStockEligibleItems, stockTabReceipt, stockReceiptNotes, partnerId, adminContext, notifySuccess, notifyError, reloadReturnDetails])
 
     const handleSelectCustomer = useCallback((customer: any) => {
         setSelectedOrder((prev: any) => {
@@ -1305,29 +1424,30 @@ export default function CreateReturnPage({
         })
     }, [])
 
+    const openStockPlanModal = useCallback(() => {
+        const initialQty: Record<string, number> = {}
+        stockEligibleItems.forEach((item) => {
+            const existingPlan = Number(item.stockReturnPlannedQty ?? 0)
+            initialQty[item.id] = existingPlan > 0 ? Math.min(existingPlan, item.quantity) : item.quantity
+        })
+        setStockPlanQuantities(initialQty)
+        setIsStockPlanModalOpen(true)
+    }, [stockEligibleItems])
+
     const handleConfirmMpWarning = useCallback(async () => {
         setIsMpWarningModalOpen(false)
         if (!pendingSaveData) return
 
-        const shouldAskInventoryRestore =
-            !adminContext &&
-            !hasOnlyServices &&
-            checkedItems.length > 0 &&
-            (returnStatus === "APPROVED" || returnStatus === "REJECTED") &&
-            reverseLogisticsMethod !== "not_required" &&
-            reverseLogisticsStatus === "received"
-
-        if (shouldAskInventoryRestore) {
-            const initialQty: Record<string, number> = {}
-            checkedItems.forEach(i => { initialQty[i.id] = i.quantity })
-            setInventoryRestoreQuantities(initialQty)
-            setIsInventoryRestoreModalOpen(true)
+        if (shouldAskStockPlanOnSave) {
+            openStockPlanModal()
             return
         }
 
-        await saveWithAdminGate({ ...pendingSaveData, returnToInventory: false, returnToInventoryItems: null })
+        const isApprovedStockStatus = ["APPROVED", "PROCESSING", "RESOLVED"].includes(returnStatus)
+        const emptyPlanForApproval = isApprovedStockStatus && !hasOnlyServices && stockEligibleItems.length === 0 ? [] : null
+        await saveWithAdminGate({ ...pendingSaveData, returnToInventory: false, returnToInventoryItems: emptyPlanForApproval })
         setPendingSaveData(null)
-    }, [pendingSaveData, saveWithAdminGate, checkedItems, resolutionType, returnRequest, adminContext, returnStatus, hasOnlyServices, reverseLogisticsMethod, reverseLogisticsStatus])
+    }, [pendingSaveData, saveWithAdminGate, shouldAskStockPlanOnSave, openStockPlanModal, returnStatus, hasOnlyServices, stockEligibleItems.length])
 
     const handleFormSubmit = async () => {
         if (checkedItems.length === 0) return
@@ -1527,24 +1647,15 @@ export default function CreateReturnPage({
                 return
             }
 
-            const shouldAskInventoryRestore =
-                !adminContext &&
-                !hasOnlyServices &&
-                checkedItems.length > 0 &&
-                (returnStatus === "APPROVED" || returnStatus === "REJECTED") &&
-                reverseLogisticsMethod !== "not_required" &&
-                reverseLogisticsStatus === "received"
-
-            if (shouldAskInventoryRestore) {
+            if (shouldAskStockPlanOnSave) {
                 setPendingSaveData(payload)
-                const initialQty: Record<string, number> = {}
-                checkedItems.forEach(i => { initialQty[i.id] = i.quantity })
-                setInventoryRestoreQuantities(initialQty)
-                setIsInventoryRestoreModalOpen(true)
+                openStockPlanModal()
                 return
             }
 
-            await saveWithAdminGate({ ...payload, returnToInventory: false, returnToInventoryItems: null })
+            const isApprovedStockStatus = ["APPROVED", "PROCESSING", "RESOLVED"].includes(returnStatus)
+            const emptyPlanForApproval = isApprovedStockStatus && !hasOnlyServices && stockEligibleItems.length === 0 ? [] : null
+            await saveWithAdminGate({ ...payload, returnToInventory: false, returnToInventoryItems: emptyPlanForApproval })
         } catch (err) {
             console.error("Error saving return request:", err)
         } finally {
@@ -1651,6 +1762,9 @@ export default function CreateReturnPage({
                                         <TabsTrigger value="general">Dados gerais</TabsTrigger>
                                         {!hasOnlyServices && (
                                             <TabsTrigger value="delivery">Entrega</TabsTrigger>
+                                        )}
+                                        {mode !== "create" && Boolean(returnRequest) && (
+                                            <TabsTrigger value="stock">Estoque</TabsTrigger>
                                         )}
                                         {extraTabs?.map((tab) => (
                                             <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
@@ -2812,7 +2926,7 @@ export default function CreateReturnPage({
                                                                     <InfoCard
                                                                         color="blue"
                                                                         title="Atualização de logística reversa"
-                                                                        message="A solicitação já foi aprovada, mas você ainda pode atualizar a forma de devolução, código de rastreio e marcar como 'Recebido na loja' para restaurar os itens ao estoque."
+                                                                        message="A solicitação já foi aprovada, mas você ainda pode atualizar a forma de devolução, código de rastreio e status físico. O retorno ao estoque é controlado na aba Estoque, com confirmação de chegada item a item."
                                                                     />
                                                                 )}
                                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -2944,6 +3058,246 @@ export default function CreateReturnPage({
                                                     </FormSection>
                                                 ) : (
                                                     <InfoCard color="gray" title="Sem Pedido Selecionado" message="Selecione um pedido na aba Dados gerais para configurar a logística reversa." />
+                                                )}
+                                            </FadeIn>
+                                        </TabsContent>
+                                    )}
+
+                                    {mode !== "create" && returnRequest && (
+                                        <TabsContent value="stock" className="mt-0">
+                                            <FadeIn key="stock" className="space-y-6">
+                                                {["REJECTED", "EXPIRED"].includes(returnStatus) ? (
+                                                    <InfoCard
+                                                        color="gray"
+                                                        title={returnStatus === "REJECTED" ? "Solicitação recusada" : "Solicitação expirada"}
+                                                        message="Devoluções recusadas ou expiradas não geram retorno ao estoque nem movimentação para o ERP."
+                                                    />
+                                                ) : !isReturnStockStatus ? (
+                                                    <InfoCard
+                                                        color="gray"
+                                                        title="Aguardando aprovação"
+                                                        message="Após aprovar a solicitação, será possível planejar quais itens devem retornar ao estoque e confirmar a chegada deles aqui."
+                                                    />
+                                                ) : allStockEligibleItems.length === 0 ? (
+                                                    <InfoCard
+                                                        color="gray"
+                                                        title="Sem itens físicos"
+                                                        message="Esta solicitação não possui produtos físicos que movimentam estoque."
+                                                    />
+                                                ) : (
+                                                    <>
+                                                        <FormSection title="Retorno ao estoque">
+                                                            <div className="space-y-5">
+                                                                <InfoCard
+                                                                    color="blue"
+                                                                    title="Retorno em duas etapas"
+                                                                    message="Planeje abaixo o que deve voltar ao estoque. A entrada física (RETURN_IN) ou liberação de reserva e a sincronização com Tiny/Bling só acontecem após você confirmar a chegada dos itens."
+                                                                />
+
+                                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
+                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
+                                                                            <PackagePlusIcon size={16} /> Planejado
+                                                                        </div>
+                                                                        <p className="mt-1 text-2xl font-bold text-brand-dark dark:text-dark-heading">{stockTotals.planned}</p>
+                                                                    </div>
+                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
+                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
+                                                                            <CheckCircleIcon size={16} /> Recebido
+                                                                        </div>
+                                                                        <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stockTotals.received}</p>
+                                                                    </div>
+                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
+                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
+                                                                            <ClockIcon size={16} /> Pendente
+                                                                        </div>
+                                                                        <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">{stockTotals.pending}</p>
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="rounded-xl overflow-hidden border border-brand-border/50 dark:border-dark-border/50">
+                                                                    <div className="bg-brand-gray dark:bg-dark-border/20 px-4 py-3 grid grid-cols-12 gap-3 items-center border-b border-brand-border/40 dark:border-dark-border/40 text-xs font-bold text-brand-inactive-text dark:text-dark-body">
+                                                                        <span className="col-span-12 md:col-span-4">Item</span>
+                                                                        <span className="hidden md:block md:col-span-1 text-center">Devolvido</span>
+                                                                        <span className="col-span-6 md:col-span-2 text-center">Planejado</span>
+                                                                        <span className="col-span-6 md:col-span-2 text-center">Recebido</span>
+                                                                        <span className="col-span-6 md:col-span-1 text-center">Pendente</span>
+                                                                        <span className="col-span-6 md:col-span-2 text-right pr-1">Confirmar chegada</span>
+                                                                    </div>
+                                                                    <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
+                                                                        {allStockEligibleItems.map((item) => {
+                                                                            const plannedSaved = Math.max(0, Number(item.stockReturnPlannedQty ?? 0))
+                                                                            const receivedSaved = Math.max(0, Number(item.stockReturnReceivedQty ?? 0))
+                                                                            const pending = Math.max(0, plannedSaved - receivedSaved)
+                                                                            const planValue = Math.max(0, Number(stockTabPlan[item.id] ?? plannedSaved))
+                                                                            const receiptValue = Math.max(0, Number(stockTabReceipt[item.id] ?? 0))
+                                                                            const isPartial = receivedSaved > 0 && pending > 0
+                                                                            const isComplete = plannedSaved > 0 && pending === 0
+                                                                            return (
+                                                                                <div key={item.id} className="px-4 py-3 grid grid-cols-12 gap-3 items-center">
+                                                                                    <div className="col-span-12 md:col-span-4 flex items-center gap-3 min-w-0">
+                                                                                        <div className="w-10 h-10 rounded-full overflow-hidden border border-brand-border dark:border-dark-border shrink-0 bg-brand-gray dark:bg-dark-border/30 flex items-center justify-center">
+                                                                                            <img
+                                                                                                src={item.image || "/images/Placeholder.png"}
+                                                                                                alt={item.productName}
+                                                                                                className="w-full h-full object-cover"
+                                                                                            />
+                                                                                        </div>
+                                                                                        <div className="min-w-0">
+                                                                                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">{item.productName}</p>
+                                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
+                                                                                                SKU: {item.sku || "Sem SKU"}
+                                                                                            </p>
+                                                                                            <div className="mt-1">
+                                                                                                {isComplete ? (
+                                                                                                    <Badge variant="green" icon={<CheckCircleIcon />}>Recebido</Badge>
+                                                                                                ) : isPartial ? (
+                                                                                                    <Badge variant="orange">Recebimento parcial</Badge>
+                                                                                                ) : plannedSaved > 0 ? (
+                                                                                                    <Badge variant="blue">Aguardando chegada</Badge>
+                                                                                                ) : (
+                                                                                                    <Badge variant="gray">Não planejado</Badge>
+                                                                                                )}
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div className="hidden md:flex md:col-span-1 justify-center text-sm font-medium text-brand-dark dark:text-dark-heading">
+                                                                                        {item.quantity}
+                                                                                    </div>
+                                                                                    <div className="col-span-6 md:col-span-2 flex justify-center">
+                                                                                        <QuantitySelector
+                                                                                            value={planValue}
+                                                                                            onChange={(val) => setStockTabPlan(prev => ({ ...prev, [item.id]: val }))}
+                                                                                            min={receivedSaved}
+                                                                                            max={item.quantity}
+                                                                                            size="sm"
+                                                                                            disabled={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt}
+                                                                                        />
+                                                                                    </div>
+                                                                                    <div className="col-span-6 md:col-span-2 text-center text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                                        {receivedSaved}
+                                                                                    </div>
+                                                                                    <div className="col-span-6 md:col-span-1 text-center text-sm font-bold text-amber-600 dark:text-amber-400">
+                                                                                        {pending}
+                                                                                    </div>
+                                                                                    <div className="col-span-6 md:col-span-2 flex justify-end">
+                                                                                        <QuantitySelector
+                                                                                            value={receiptValue}
+                                                                                            onChange={(val) => setStockTabReceipt(prev => ({ ...prev, [item.id]: val }))}
+                                                                                            min={0}
+                                                                                            max={pending}
+                                                                                            size="sm"
+                                                                                            disabled={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt || pending <= 0}
+                                                                                        />
+                                                                                    </div>
+                                                                                </div>
+                                                                            )
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+
+                                                                {!canManageReturnStock && (
+                                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                                        Você não possui permissão para planejar ou confirmar recebimentos de estoque nesta solicitação.
+                                                                    </p>
+                                                                )}
+
+                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                                    <div className="space-y-2">
+                                                                        {stockPlanDirty && (
+                                                                            <p className="text-xs text-amber-600 dark:text-amber-400">
+                                                                                Existem alterações no planejamento ainda não salvas. Salve o planejamento antes de confirmar recebimentos.
+                                                                            </p>
+                                                                        )}
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            onClick={handleSaveStockPlan}
+                                                                            disabled={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt}
+                                                                            leftIcon={<SaveIcon size={18} />}
+                                                                        >
+                                                                            {isSavingStockPlan ? "Salvando..." : "Salvar planejamento"}
+                                                                        </Button>
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Button
+                                                                            className="w-full md:w-auto md:float-right"
+                                                                            onClick={handleConfirmStockReceipt}
+                                                                            disabled={
+                                                                                !canManageReturnStock ||
+                                                                                isSavingStockPlan ||
+                                                                                isConfirmingStockReceipt ||
+                                                                                stockPlanDirty ||
+                                                                                !Object.values(stockTabReceipt).some((qty) => Number(qty || 0) > 0)
+                                                                            }
+                                                                            leftIcon={<PackageReceiveIcon size={18} />}
+                                                                        >
+                                                                            {isConfirmingStockReceipt ? "Confirmando..." : "Confirmar recebimento"}
+                                                                        </Button>
+                                                                    </div>
+                                                                </div>
+
+                                                                <FormTextarea
+                                                                    name="stockReceiptNotes"
+                                                                    label="Observação do recebimento (opcional)"
+                                                                    placeholder="Ex.: Chegou apenas 1 unidade; item com avaria; conferido por fulano."
+                                                                    value={stockReceiptNotes}
+                                                                    onChange={(e) => setStockReceiptNotes(e.target.value)}
+                                                                    maxLength={500}
+                                                                    showCharacterCount={true}
+                                                                    rows={2}
+                                                                    disabled={!canManageReturnStock}
+                                                                />
+                                                            </div>
+                                                        </FormSection>
+
+                                                        <FormSection title="Histórico de recebimentos">
+                                                            {stockReceipts.length === 0 ? (
+                                                                <InfoCard
+                                                                    color="gray"
+                                                                    title="Nenhum recebimento confirmado"
+                                                                    message="Quando a chegada for confirmada, os lotes recebidos (inclusive parciais) aparecerão aqui com a movimentação de estoque gerada."
+                                                                />
+                                                            ) : (
+                                                                <div className="space-y-3">
+                                                                    {stockReceipts.map((receipt) => (
+                                                                        <div key={receipt.id} className="rounded-xl border border-brand-border/50 dark:border-dark-border/50 p-4 space-y-2">
+                                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <Badge variant={receipt.stockMode === "in" ? "green" : "blue"}>
+                                                                                        {receipt.stockMode === "in" ? "Entrada no estoque" : "Liberação de reserva"}
+                                                                                    </Badge>
+                                                                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                                                                        {formatDateTime(receipt.createdAt)}
+                                                                                    </span>
+                                                                                </div>
+                                                                                {receipt.movementId && (
+                                                                                    <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                                                        Movimentação: {String(receipt.movementId).slice(0, 8)}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            <ul className="text-sm text-brand-dark dark:text-dark-heading space-y-1">
+                                                                                {(receipt.items || []).map((ri) => (
+                                                                                    <li key={ri.id} className="flex items-center justify-between gap-3">
+                                                                                        <span className="truncate">
+                                                                                            {ri.productName || "Produto"}
+                                                                                            {ri.sku ? ` • ${ri.sku}` : ""}
+                                                                                        </span>
+                                                                                        <span className="font-bold shrink-0">{ri.quantity} un.</span>
+                                                                                    </li>
+                                                                                ))}
+                                                                            </ul>
+                                                                            {receipt.notes && (
+                                                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body whitespace-pre-wrap">
+                                                                                    {receipt.notes}
+                                                                                </p>
+                                                                            )}
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </FormSection>
+                                                    </>
                                                 )}
                                             </FadeIn>
                                         </TabsContent>
@@ -3202,13 +3556,12 @@ export default function CreateReturnPage({
 
 
             <DefaultModal
-                isOpen={isInventoryRestoreModalOpen}
+                isOpen={isStockPlanModalOpen}
                 onClose={() => {
                     setPendingSaveData(null)
-                    setPendingPostApprovalLogisticsSave(false)
-                    setIsInventoryRestoreModalOpen(false)
+                    setIsStockPlanModalOpen(false)
                 }}
-                title="Restaurar itens ao estoque?"
+                title="Planejamento de retorno ao estoque"
                 maxWidth="lg"
                 footer={
                     <div className="flex w-full items-center gap-3 sm:justify-end">
@@ -3216,38 +3569,43 @@ export default function CreateReturnPage({
                             variant="outline"
                             onClick={() => {
                                 setPendingSaveData(null)
-                                setPendingPostApprovalLogisticsSave(false)
-                                setIsInventoryRestoreModalOpen(false)
+                                setIsStockPlanModalOpen(false)
                             }}
-                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
+                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={() => completeSave([])}
                             variant="outlinered"
-                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
+                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Não retornar nenhum
                         </Button>
                         <Button
                             onClick={() => {
-                                const items = Object.entries(inventoryRestoreQuantities)
+                                const items = Object.entries(stockPlanQuantities)
                                     .filter(([_, qty]) => qty > 0)
                                     .map(([id, quantity]) => ({ id, quantity }))
                                 completeSave(items)
                             }}
-                            disabled={isSaving || isSavingLogistics} className="h-11 flex-1 sm:flex-none"
+                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
-                            {isSaving || isSavingLogistics ? "Salvando..." : "Confirmar e salvar"}
+                            {isSaving ? "Salvando..." : "Confirmar e salvar"}
                         </Button>
                     </div>
                 }
             >
                 <div className="flex flex-col gap-4">
                     <p className="text-brand-inactive-text dark:text-dark-body text-sm leading-relaxed">
-                        Selecione quantos itens devolvidos devem retornar ao estoque.
+                        Selecione quantos itens devolvidos estão previstos para retornar ao estoque.
+                        Nenhuma entrada ou baixa de estoque é feita agora: a movimentação acontece somente quando você confirmar o recebimento na aba <strong>Estoque</strong>.
                     </p>
+                    <InfoCard
+                        color="blue"
+                        title="Retorno em duas etapas"
+                        message="Após aprovar, use a aba Estoque para conferir a chegada dos itens (inclusive recebimentos parciais) e gerar a entrada no estoque e a sincronização com Tiny/Bling."
+                    />
 
                     {/* Table-like list of items */}
                     <div className="rounded-xl overflow-hidden mt-2">
@@ -3256,13 +3614,13 @@ export default function CreateReturnPage({
                             <div className="flex items-center gap-3">
                                 <span>Item</span>
                             </div>
-                            <span className="pr-2">Voltar ao estoque</span>
+                            <span className="pr-2">Planejado para retorno</span>
                         </div>
 
                         {/* Rows */}
                         <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40 max-h-[300px] overflow-y-auto custom-scrollbar">
-                            {checkedItems.map((item) => {
-                                const currentQty = inventoryRestoreQuantities[item.id] ?? 0
+                            {stockEligibleItems.map((item) => {
+                                const currentQty = stockPlanQuantities[item.id] ?? 0
                                 return (
                                     <div key={item.id} className="px-4 py-3 flex items-center justify-between hover:bg-brand-gray/30 dark:hover:bg-dark-border/10 transition-colors">
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -3286,7 +3644,7 @@ export default function CreateReturnPage({
                                             <QuantitySelector
                                                 value={currentQty}
                                                 onChange={(val) => {
-                                                    setInventoryRestoreQuantities(prev => ({
+                                                    setStockPlanQuantities(prev => ({
                                                         ...prev,
                                                         [item.id]: val,
                                                     }))

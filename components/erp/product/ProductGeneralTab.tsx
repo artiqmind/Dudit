@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useMemo, useCallback } from "react"
 import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
-import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon } from "@/lib/icons"
+import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon, BrandIcon } from "@/lib/icons"
 import ProductImagesSection from "./ProductImagesSection"
 import { Combobox } from "@/components/reusable"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
@@ -461,45 +461,18 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
 
                 {/* DIREITA (SidebarCard) */}
                 <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0">
-                    {!isDesapego && (
-                        <SidebarCard hasSeparator hasTopStrip title="Organização">
-                            <div className="space-y-4">
-                                <div className="flex justify-between items-center pb-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código (SKU)</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{hasVariants ? "Múltiplos SKUs" : (productData.sku || "-")}</span>
-                                </div>
-
-                                {!isQuickMode && (
-                                    <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código de Barras</span>
-                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.gtin || "-"}</span>
-                                    </div>
-                                )}
-
-                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Categoria</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{categoryName}</span>
-                                </div>
-
-                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Subcategoria</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{subcategoryName}</span>
-                                </div>
-
-                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{brandName}</span>
-                                </div>
-
-                                <div className="flex justify-between items-center py-2">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Unidade</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.unidade || "UN"}</span>
-                                </div>
-                            </div>
-                        </SidebarCard>
+                    {isQuickMode && !isDesapego && (
+                        <ListItem
+                            icon={<Package className="w-5 h-5" />}
+                            title={categoryName || "Nenhuma categoria"}
+                            description={categoryName || "Selecione uma categoria"}
+                            onClick={() => {
+                                // Open category modal
+                            }}
+                        />
                     )}
 
-                    {isQuickMode && (
+                    {isQuickMode && !isDesapego && (
                         <OfficialCategoryCard
                             categoryId={productData?.marketplace_category_id}
                             onChange={(id) => handleFieldChange({ target: { name: "marketplace_category_id", value: id } })}
@@ -982,6 +955,16 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
                                         <Input
+                                            label="Comprimento (cm)"
+                                            name="length"
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={formatDecimalInput(productData.length)}
+                                            onChange={handleFieldChange}
+                                            disabled={!isEditing}
+                                            placeholder="Ex.: 20"
+                                        />
+                                        <Input
                                             label="Largura (cm)"
                                             name="width"
                                             type="text"
@@ -1000,16 +983,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                             onChange={handleFieldChange}
                                             disabled={!isEditing}
                                             placeholder="Ex.: 10"
-                                        />
-                                        <Input
-                                            label="Profund. (cm)"
-                                            name="length"
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={formatDecimalInput(productData.length)}
-                                            onChange={handleFieldChange}
-                                            disabled={!isEditing}
-                                            placeholder="Ex.: 20"
                                         />
                                     </div>
                                 </div>
@@ -1149,9 +1122,9 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                         </div>
 
                         {/* Desktop: SidebarCard */}
-                        <SidebarCard hasSeparator hasTopStrip title="Organização">
-                            <div className="space-y-5">
-                                {!hasVariants && (
+                        {isQuickMode && !isDesapego && (
+                            <SidebarCard hasSeparator hasTopStrip title="Organização">
+                                <div className="space-y-5">
                                     <Input
                                         label="Código do Produto"
                                         name="sku"

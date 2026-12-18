@@ -225,6 +225,28 @@ export type ReturnItemInput = {
   metadata?: Record<string, unknown>
 }
 
+export type ReturnStockReceiptItem = {
+  id: string
+  returnItemId: string
+  quantity: number
+  productId?: string | null
+  variantId?: string | null
+  productName?: string | null
+  sku?: string | null
+}
+
+export type ReturnStockReceipt = {
+  id: string
+  returnRequestId: string
+  storeId?: string | null
+  movementId?: string | null
+  stockMode: "in" | "reservation_release" | string
+  receivedBy?: string | null
+  notes?: string | null
+  createdAt: string
+  items: ReturnStockReceiptItem[]
+}
+
 export type ReturnRequestListItem = {
   id: string
   partnerId: string
@@ -305,9 +327,14 @@ export type ReturnRequestListItem = {
     netItemValue?: number
     quantity: number
     orderedQuantity: number
+    stockReturnPlannedQty?: number
+    stockReturnReceivedQty?: number
+    stockReturnPlannedAt?: string | null
+    stockReturnLastReceivedAt?: string | null
     reason?: string | null
     condition?: string | null
   }>
+  stockReceipts?: ReturnStockReceipt[]
 }
 
 export function getReturnStatusLabel(status: string) {
