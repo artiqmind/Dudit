@@ -14,80 +14,15 @@ import type { HomeSection } from "@/app/actions/marketplace/discover"
 import { useRouter } from "next/navigation"
 import { useLocationRedirect } from "@/hooks/use-location-redirect"
 import { useNotification } from "@/hooks/use-notification"
-import { createAddressAction } from "@/app/actions/shared/addresses"
 import { Button } from "@/components/reusable/Button"
 import { Input } from "@/components/reusable/Input"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { formatCitySlugWithAccents, getCitiesData } from "@/lib/data/cities-loader"
 import { MarketplaceLandingView } from "./MarketplaceLandingView"
-
-const COMMON_CITY_ACCENTS: Record<string, string> = {
-    "sao-paulo": "São Paulo",
-    "cambe": "Cambé",
-    "brasilia": "Brasília",
-    "goiania": "Goiânia",
-    "florianopolis": "Florianópolis",
-    "belem": "Belém",
-    "sao-luis": "São Luís",
-    "maceio": "Maceió",
-    "cuiaba": "Cuiabá",
-    "macapa": "Macapá",
-    "vitoria": "Vitória",
-    "ribeirao-preto": "Ribeirão Preto",
-    "sao-jose-dos-campos": "São José dos Campos",
-    "sao-bernardo-do-campo": "São Bernardo do Campo",
-    "sao-caetano-do-sul": "São Caetano do Sul",
-    "sao-jose-do-rio-preto": "São José do Rio Preto",
-    "sao-goncalo": "São Gonçalo",
-    "sao-joao-de-meriti": "São João de Meriti",
-    "sao-jose": "São José",
-    "petropolis": "Petrópolis",
-    "teresopolis": "Teresópolis",
-    "sao-carlos": "São Carlos",
-    "chapeco": "Chapecó",
-    "marilia": "Marília",
-    "paranagua": "Paranaguá",
-    "cacador": "Caçador",
-    "criciuma": "Criciúma",
-    "tubarao": "Tubarão",
-    "blumenau": "Blumenau",
-    "joinville": "Joinville",
-    "itajai": "Itajaí",
-    "balneario-camboriu": "Balneário Camboriú",
-    "sao-francisco-do-sul": "São Francisco do Sul",
-    "sao-joaquim": "São João",
-    "caxias-do-sul": "Caxias do Sul",
-    "maringa": "Maringá",
-    "cascavel": "Cascavel",
-    "ponta-grossa": "Ponta Grossa",
-    "foz-do-iguacu": "Foz do Iguaçu",
-    "guarapuava": "Guarapuava",
-    "paranavai": "Paranavaí",
-    "apucarana": "Apucarana",
-    "arapongas": "Arapongas",
-    "umuarama": "Umuarama",
-    "toledo": "Toledo",
-    "campo-mourao": "Campo Mourão",
-    "patos-de-minas": "Patos de Minas",
-    "pocos-de-caldas": "Poços de Caldas",
-    "juiz-de-fora": "Juiz de Fora",
-    "governador-valadares": "Governador Valadares",
-    "teofilo-otoni": "Teófilo Otoni",
-    "sao-joao-del-rei": "São João del-Rei",
-    "sao-lourenco": "São Lourenço",
-    "sao-sebastiao": "São Sebastião",
-    "ilhabela": "Ilhabela",
-    "ubatuba": "Ubatuba",
-    "guaruja": "Guarujá",
-    "aracaju": "Aracaju",
-    "joao-pessoa": "João Pessoa",
-};
-
-import { ShoppingBagIcon, XIcon, SearchIcon, WhatsappIcon, MapPinIcon, CheckIcon, ChevronDownIcon, GlobeIcon, CalendarIcon, TruckIcon } from "@/lib/icons"
+import { XIcon, SearchIcon, WhatsappIcon, MapPinIcon, CheckIcon, ChevronDownIcon, GlobeIcon, CalendarIcon, TruckIcon } from "@/lib/icons"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import type { LocationContext } from "@/lib/utils/location-label"
-
 import { QuickAnnounceModal } from "@/components/marketplace/QuickAnnounceModal"
 import { InfoCard } from "../reusable"
 
@@ -634,9 +569,11 @@ export default function MarketplaceHome({
                                 renderItem={(item: any) => <ItemCard product={item} userCoords={userCoords} locationContext={locationContext} className="w-full" />}
                                 itemWidthClass="w-[150px] md:w-[230px]"
                             />
-                            {productSection.title === "Produtos pertinho de você!" && <IndiqueEGanheBanner />}
                         </>
                     )}
+
+                    {/* Banner Indique e Ganhe acima da seção de serviços */}
+                    {isCountryScope && <IndiqueEGanheBanner />}
 
                     {/* 3. Seção de Serviços */}
                     {serviceSection && serviceSection.items.length > 0 && (

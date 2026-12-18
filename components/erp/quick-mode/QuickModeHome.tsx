@@ -69,9 +69,6 @@ interface DashboardChecklistItem {
 // SUB-COMPONENTS
 // ============================================
 
-// Same-origin proxy is required because this image is drawn into a canvas.
-const DINO_CAVALERE_URL = "/api/assets/qr-dino";
-
 function QRCodePoster({ profileUrl, storeName }: { profileUrl: string; storeName: string }) {
     const [showModal, setShowModal] = useState(false);
 
@@ -83,7 +80,7 @@ function QRCodePoster({ profileUrl, storeName }: { profileUrl: string; storeName
                 onClick={() => setShowModal(true)}
                 leftIcon={<SparklesIcon size={16} />}
             >
-                Gerar Placa com QR Code
+                Materiais com QR Code
             </Button>
 
             {showModal && (

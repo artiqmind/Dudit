@@ -237,7 +237,7 @@ export function getAlerts(ctx: DashboardContext): DashboardAlert[] {
   if (ctx.planSlug !== "free" && !ctx.isMercadoPagoConnected) {
     alerts.push({
       id: "alert-mp-missing",
-      title: "Pagamento online pendente",
+      title: "Pagamento online desativado",
       description: "Seu plano permite receber pagamentos online! Conecte sua conta do Mercado Pago para ativar.",
       type: "warning",
       actionLabel: "Conectar Mercado Pago",

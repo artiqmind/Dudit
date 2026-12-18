@@ -11,6 +11,9 @@ import path from "path"
 const MASCOTS: Record<string, string> = {
   qrdino: "mascots/QRDino.png",
   cavalete: "dino-cavalete.png",
+  "placa-porta": "qr-materials/placa-porta.jpg",
+  "display-acrilico": "qr-materials/display-acrilico.jpg",
+  "cartao-pedido": "qr-materials/cartao-pedido.jpg",
   happydino: "mascots/HappyDino.png",
   vender: "mascots/PlanoVender.png",
   logo: "Logo.png",
