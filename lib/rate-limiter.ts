@@ -58,6 +58,7 @@ export enum RateLimitCategory {
   SUBSCRIPTION_CREATE = "SUBSCRIPTION_CREATE",
   SUBSCRIPTION_CANCEL = "SUBSCRIPTION_CANCEL",
   SUBSCRIPTION_WEBHOOK = "SUBSCRIPTION_WEBHOOK",
+  SELLER_REFUND_OTP_REQUEST = "SELLER_REFUND_OTP_REQUEST",
   REFUND_EXECUTE = "REFUND_EXECUTE",
   COLLECTION_CREATE = "COLLECTION_CREATE",
   COMMUNITY_VIDEO_UPLOAD = "COMMUNITY_VIDEO_UPLOAD",
@@ -364,6 +365,12 @@ export const RATE_LIMIT_CONFIGS: Record<RateLimitCategory, RateLimitConfig> = {
     window: "1 m",
     identifierType: IdentifierType.ENDPOINT,
     failClosed: false,
+  },
+  [RateLimitCategory.SELLER_REFUND_OTP_REQUEST]: {
+    maxRequests: 5,
+    window: "15 m",
+    identifierType: IdentifierType.USER_PLUS_IP,
+    failClosed: true,
   },
   [RateLimitCategory.REFUND_EXECUTE]: {
     maxRequests: 3,

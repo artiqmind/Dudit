@@ -62,6 +62,7 @@ import { parseAddressString } from "./CreateOrder";
 import BottomSheet from "@/components/BottomSheet";
 import DefaultModal from "@/components/reusable/DefaultModal";
 import SaleReceiptPrintModal from "@/components/erp/orders/receipt/SaleReceiptPrintModal";
+import { SellerMpRefundPanel } from "./SellerMpRefundPanel";
 import { getOrderFinancialBreakdownAction } from "@/app/actions/erp/order-financial-breakdown";
 import type { FinancialBreakdownData } from "@/lib/payments/order-financial-breakdown";
 import {
@@ -1852,6 +1853,12 @@ export default function OrderDetailView({
                       )}
                       <TabsTrigger value="attachments">Anexos</TabsTrigger>
                       <TabsTrigger value="history">Histórico</TabsTrigger>
+                      {!adminContext &&
+                        canRbac("orders.can_refund") &&
+                        (Boolean(order?.mp_payment_id) ||
+                          Number(order?.paid_amount ?? order?.amount_paid ?? 0) > 0) && (
+                          <TabsTrigger value="mp_refund">Reembolso</TabsTrigger>
+                        )}
                       {extraTabs?.map((tab) => (
                         <TabsTrigger key={tab.value} value={tab.value}>
                           {tab.label}
@@ -3035,6 +3042,22 @@ export default function OrderDetailView({
                       })()}
                     </FadeIn>
                   </TabsContent>
+                  {!adminContext &&
+                    canRbac("orders.can_refund") &&
+                    (Boolean(order?.mp_payment_id) ||
+                      Number(order?.paid_amount ?? order?.amount_paid ?? 0) > 0) && (
+                      <TabsContent value="mp_refund" className="mt-0">
+                        <FadeIn key="mp_refund">
+                          <SellerMpRefundPanel
+                            partnerId={partnerId}
+                            orderId={order.id || orderId}
+                            onRefundCompleted={() => {
+                              void refreshOrder();
+                            }}
+                          />
+                        </FadeIn>
+                      </TabsContent>
+                    )}
                   {extraTabs?.map((tab) => (
                     <TabsContent key={tab.value} value={tab.value} className="mt-0">
                       <FadeIn key={tab.value}>

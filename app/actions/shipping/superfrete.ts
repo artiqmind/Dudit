@@ -40,12 +40,19 @@ const SUPERFRETE_WEBHOOK_URL = `${process.env.NEXT_PUBLIC_APP_URL || process.env
 import {
   SUPERFRETE_PROVIDER,
   findSuperFreteIntegration as getSuperFreteIntegration,
+  invalidateSuperFreteIntegrationCache,
   buildSuperFreteClient as createClientFromIntegration,
   resolveSuperFreteEnvironment,
   consolidateShippingVolumes,
   type ShippingItemLogistics,
   type PartnerIntegrationRow,
 } from "@/lib/services/shipping/superfrete-integration"
+import {
+  invalidateDeliveryContextCache,
+  invalidatePartnerDeliveryConfigCache,
+  invalidateStoreCapabilityCache,
+  invalidateCarrierFreeShippingRulesCache,
+} from "@/lib/delivery/order-cache"
 import {
   recordIntegrationConnected,
   recordIntegrationDisconnected,
@@ -55,6 +62,17 @@ import {
 // devolvido pela SuperFrete na criação; conexões antigas gravaram um UUID local
 // e precisam recriar o webhook para voltar a receber eventos.
 const SUPERFRETE_WEBHOOK_SETUP_VERSION = 2
+
+// Limpa todos os caches em memória que dependem do estado da integração
+// SuperFrete (conexão, configurações e capabilities de entrega).
+function invalidateSuperFreteCaches(partnerId: string): void {
+  invalidateSuperFreteIntegrationCache(partnerId)
+  invalidateDeliveryContextCache(partnerId)
+  invalidatePartnerDeliveryConfigCache(partnerId)
+  invalidateStoreCapabilityCache(partnerId)
+  invalidateCarrierFreeShippingRulesCache(partnerId)
+  clearCarrierQuoteCache(partnerId)
+}
 
 export interface SuperFreteStatus {
   connected: boolean
@@ -217,6 +235,10 @@ export async function connectSuperFreteAction(payload: {
       return { success: false, error: error.message }
     }
 
+    // Invalida antes do setup do webhook para que ele leia o registro recém-conectado
+    // (ambiente/canal corretos) e depois novamente para refletir webhook_id/secret.
+    invalidateSuperFreteCaches(ctx.partnerId)
+
     await recordIntegrationConnected(supabase, {
       partnerId: ctx.partnerId,
       providerSlug: SUPERFRETE_PROVIDER,
@@ -233,7 +255,7 @@ export async function connectSuperFreteAction(payload: {
       console.warn("[SuperFrete] Webhook registration failed (non-blocking):", webhookErr.message)
     }
 
-    clearCarrierQuoteCache(ctx.partnerId)
+    invalidateSuperFreteCaches(ctx.partnerId)
     await safeRevalidateTag(TAGS.partner(ctx.partnerId))
     revalidatePath("/erp/configuracoes/integracoes")
 
@@ -320,7 +342,7 @@ export async function disconnectSuperFreteAction(): Promise<{ success: boolean; 
       return { success: false, error: error.message }
     }
 
-    clearCarrierQuoteCache(ctx.partnerId)
+    invalidateSuperFreteCaches(ctx.partnerId)
     await safeRevalidateTag(TAGS.partner(ctx.partnerId))
     revalidatePath("/erp/configuracoes/integracoes")
 
@@ -382,7 +404,7 @@ export async function saveSuperFreteConfigAction(config: SuperFreteConfig): Prom
       return { success: false, error: error.message }
     }
 
-    clearCarrierQuoteCache(ctx.partnerId)
+    invalidateSuperFreteCaches(ctx.partnerId)
     await safeRevalidateTag(TAGS.partner(ctx.partnerId))
 
     return { success: true }
@@ -1182,6 +1204,7 @@ export async function setupSuperFreteWebhookAction(): Promise<{ success: boolean
   try {
     const token = decrypt(integration.access_token_encrypted, SUPERFRETE_PROVIDER)
     await setupSuperFreteWebhookInternal(ctx.partnerId, token)
+    invalidateSuperFreteIntegrationCache(ctx.partnerId)
 
     await revalidatePath("/erp/configuracoes/integracoes")
 

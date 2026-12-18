@@ -56,6 +56,7 @@ import { getShippingPayerLabel } from "@/lib/returns/policy";
 import { useStore } from "@/lib/store-context";
 import DefaultModal from "@/components/reusable/DefaultModal";
 import ReturnPrintModal from "./ReturnPrintModal";
+import { SellerMpRefundPanel } from "@/components/erp/orders/SellerMpRefundPanel";
 import { useEntityState } from "@/hooks/use-entity-state";
 
 interface ReturnDetailViewProps {
@@ -76,6 +77,7 @@ export function ReturnDetailView({
   adminContext,
 }: ReturnDetailViewProps) {
   const { toast } = useToast();
+  const { canRbac } = usePermissions();
   const { state: entityState, open: openEntity, close: closeEntity } = useEntityState();
   const [activeTab, setActiveTab] = useState("general");
   const [isScrolled, setIsScrolled] = useState(false);
@@ -231,11 +233,24 @@ export function ReturnDetailView({
       {/* Tabs & Content */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 overflow-hidden">
         <div className="border-b border-brand-border dark:border-dark-border px-4 md:px-8">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList
+            className={`grid w-full ${
+              !adminContext &&
+              Boolean(request?.orderId) &&
+              canRbac("orders.can_refund")
+                ? "grid-cols-5"
+                : "grid-cols-4"
+            }`}
+          >
             <TabsTrigger value="general">Dados Gerais</TabsTrigger>
             <TabsTrigger value="evidence">Evidências</TabsTrigger>
             <TabsTrigger value="observations">Observações</TabsTrigger>
             <TabsTrigger value="history">Histórico</TabsTrigger>
+            {!adminContext &&
+              Boolean(request?.orderId) &&
+              canRbac("orders.can_refund") && (
+                <TabsTrigger value="mp_refund">Reembolso</TabsTrigger>
+              )}
           </TabsList>
         </div>
 
@@ -532,6 +547,24 @@ export function ReturnDetailView({
                   />
                 </FadeIn>
               </TabsContent>
+
+              {!adminContext &&
+                Boolean(request?.orderId) &&
+                canRbac("orders.can_refund") && (
+                  <TabsContent value="mp_refund" className="mt-6">
+                    <FadeIn key="mp_refund">
+                      <SellerMpRefundPanel
+                        partnerId={request.partnerId}
+                        orderId={request.orderId}
+                        returnRequestId={request.id}
+                        onRefundCompleted={() => {
+                          setReturnEvents([]);
+                          void loadRequest();
+                        }}
+                      />
+                    </FadeIn>
+                  </TabsContent>
+                )}
             </div>
 
             {/* Sidebar Column */}

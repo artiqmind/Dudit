@@ -446,6 +446,19 @@ export const IntegrationsSubPage = ({
             return
         }
 
+        // Em aplicativos com assinatura paga ativa, desligar o switch abre o
+        // modal de cancelamento da assinatura em vez de apenas desativar.
+        if (
+            !enabled &&
+            item.isEnabled &&
+            item.hasAccess &&
+            !item.isIncludedInPlan &&
+            item.subscriptionStatus === "active"
+        ) {
+            setConfirmAddonCancelItem(item)
+            return
+        }
+
         const slug = item.slug
         setTogglingSlug(slug)
         setAddons((prev) =>
@@ -2445,14 +2458,6 @@ export const IntegrationsSubPage = ({
                                                                             onClick={() => setIntegrationsTab("integracoes")}
                                                                         >
                                                                             Conectar
-                                                                        </Button>
-                                                                    )}
-                                                                    {!item.isIncludedInPlan && item.subscriptionStatus === "active" && (
-                                                                        <Button
-                                                                            variant="link"
-                                                                            onClick={() => setConfirmAddonCancelItem(item)}
-                                                                        >
-                                                                            Cancelar
                                                                         </Button>
                                                                     )}
                                                                 </div>

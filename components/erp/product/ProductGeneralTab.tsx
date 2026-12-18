@@ -96,6 +96,7 @@ interface ProductGeneralTabProps {
     mode?: "add" | "edit" | "details" | "duplicate"
     isQuickMode?: boolean
     isDesapego?: boolean
+    shippingPlanBlocked?: boolean
     onGenerateBarcode?: () => void
     isGeneratingDetails?: boolean
     onGenerateDetails?: () => void
@@ -104,8 +105,9 @@ interface ProductGeneralTabProps {
 }
 
 export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
-    productData, handleInputChange, generateRandomCode, categories, subCategories, brands, locations, unidadesMedida, openAddItemModal, metadataPlanBlocked = false, isEditing, images, onImageUpload, onRemoveImage, onSetPrimaryImage, fieldErrors, onFieldChange, uploadingImages, blockedImages, isSaving, mode = "edit", isQuickMode = false, isDesapego = false, onGenerateBarcode, isGeneratingDetails = false, onGenerateDetails, isExternalErpLocked = false, externalErpLabel = null
+    productData, handleInputChange, generateRandomCode, categories, subCategories, brands, locations, unidadesMedida, openAddItemModal, metadataPlanBlocked = false, isEditing, images, onImageUpload, onRemoveImage, onSetPrimaryImage, fieldErrors, onFieldChange, uploadingImages, blockedImages, isSaving, mode = "edit", isQuickMode = false, isDesapego = false, shippingPlanBlocked = false, onGenerateBarcode, isGeneratingDetails = false, onGenerateDetails, isExternalErpLocked = false, externalErpLabel = null
 }) => {
+    const showShippingSection = !isQuickMode || !shippingPlanBlocked
     const { openPlanUpgrade } = usePlanUpgrade()
     const router = useRouter()
     const { businessInfo } = usePermissions()
@@ -425,7 +427,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                     )}
 
                     {/* Envio e Dimensões */}
-                    {!isQuickMode && (
+                    {showShippingSection && (
                         <FormSection hasSeparator title="Envio e Dimensões">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                                 <div className="flex flex-col">
@@ -920,7 +922,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                 )}
 
                 {/* ENVIO */}
-                {!isQuickMode && (
+                {showShippingSection && (
                     <div className="mt-8">
                         <div className="border-t border-brand-border dark:border-dark-border mb-8 w-full"></div>
 

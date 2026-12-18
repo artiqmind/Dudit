@@ -40,6 +40,7 @@ import {
   verifyRefundOtpCode,
 } from "@/lib/admin/dudit-return-refund"
 import { roundMoney, getOrderAmountPaid } from "@/lib/returns/calculations"
+import { shouldCancelOrderAfterRefund } from "@/lib/payments/seller-order-refund"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { createNotification, createNotificationsForUsers, getPartnerTeamUserIds } from "@/lib/services/notification.service"
 import { MANAGEMENT_ROLES } from "@/lib/notifications/audience"
@@ -1098,11 +1099,25 @@ export async function executeSuperAdminReturnMpRefundAction(
       })
       .eq("id", returnRequestId)
 
-    // 10. If full order amount has now been refunded in MP, mark order as cancelled
-    const totalRefundedOnOrderAfter = roundMoney(preflight.mpAlreadyRefundedAmount + lockedAmount)
-    const isFullOrderRefunded =
-      preflight.mpTransactionAmount > 0 &&
-      totalRefundedOnOrderAfter >= preflight.mpTransactionAmount - 0.01
+    // 10. Only mark order as cancelled when total refunded across ALL methods covers 100% of total paid on the order
+    const { data: orderManualRefundRows } = await adminDb
+      .from("return_refunds")
+      .select("amount")
+      .eq("order_id", preflight.orderId)
+      .is("mp_payment_id", null)
+      .in("status", ["APPROVED", "MANUAL"])
+
+    const priorManualRefunded = roundMoney(
+      (orderManualRefundRows || []).reduce((sum: number, r: any) => sum + Number(r?.amount || 0), 0),
+    )
+    const totalOrderPaid = roundMoney(Math.max(getOrderAmountPaid(rawOrder), preflight.mpTransactionAmount))
+    const totalRefundedOnOrderAfter = roundMoney(
+      preflight.mpAlreadyRefundedAmount + lockedAmount + priorManualRefunded,
+    )
+    const isFullOrderRefunded = shouldCancelOrderAfterRefund({
+      totalOrderPaid,
+      totalRefundedAcrossOrderAfter: totalRefundedOnOrderAfter,
+    })
 
     let orderCancelled = false
     if (isFullOrderRefunded && rawOrder.situation !== "cancelled") {

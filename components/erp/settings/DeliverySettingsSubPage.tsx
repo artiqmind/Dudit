@@ -357,288 +357,318 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 />
                                             </div>
                                         ) : (
-                                        <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
-                                            {/* Main Content - Left Column */}
-                                            <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
-                                                {/* Configurações Gerais */}
-                                                <FormSection title="Configurações Gerais">
-                                                    <div className="space-y-6">
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="flex flex-col gap-1">
-                                                                <span className="font-bold text-md text-brand-dark dark:text-dark-heading">Entrega ativa</span>
-                                                                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Permitir que clientes selecionem entrega no checkout</span>
-                                                            </div>
-                                                            <Switch
-                                                                checked={settings.isDeliveryEnabled}
-                                                                onCheckedChange={(checked) => {
-                                                                    if (!checked && !settings.isPickupEnabled) {
-                                                                        notifyError("Ação não permitida", "Pelo menos um método de entrega (Entrega ou Retirada) deve estar ativo.")
-                                                                        return
-                                                                    }
-                                                                    setSettings(s => ({ ...s, isDeliveryEnabled: checked }))
-                                                                }}
-                                                                className=""
-                                                            />
-                                                        </div>
-
-                                                        <div className="flex items-center justify-between">
-                                                            <div className="flex flex-col gap-1">
-                                                                <span className="font-bold text-md text-brand-dark dark:text-dark-heading">Retirada ativa</span>
-                                                                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Permitir que clientes retirem o pedido no local</span>
-                                                            </div>
-                                                            <Switch
-                                                                checked={settings.isPickupEnabled}
-                                                                onCheckedChange={(checked) => {
-                                                                    if (!checked && !settings.isDeliveryEnabled) {
-                                                                        notifyError("Ação não permitida", "Pelo menos um método de entrega (Entrega ou Retirada) deve estar ativo.")
-                                                                        return
-                                                                    }
-                                                                    setSettings(s => ({ ...s, isPickupEnabled: checked }))
-                                                                }}
-                                                                className=""
-                                                            />
-                                                        </div>
-
-                                                    </div>
-                                                </FormSection>
-
-                                                {/* Distância */}
-                                                {settings.isDeliveryEnabled && (
-                                                    <div className="mt-8">
-                                                        <div className="border-t border-brand-border dark:border-dark-border w-full"></div>
-                                                        <Accordion
-                                                            title={
-                                                                <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading inline-flex items-center gap-2">
-                                                                    Distância e Entrega
-                                                                </span>
-                                                            }
-                                                            defaultOpen={true}
-                                                            triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5 mt-6 text-left"
-                                                        >
-                                                            <div className="space-y-6 pb-4">
-                                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                                                    <MoneyInput
-                                                                        label="Taxa base"
-                                                                        value={settings.baseFee}
-                                                                        onChange={(val) => setSettings((s) => ({ ...s, baseFee: String(val) }))}
-                                                                    />
-                                                                    <MoneyInput
-                                                                        label="Entrega grátis a partir de"
-                                                                        value={settings.freeDeliveryThreshold}
-                                                                        onChange={(val) => setSettings((s) => ({ ...s, freeDeliveryThreshold: val ? String(val) : "" }))}
-                                                                        placeholder="R$ 0,00"
-                                                                    />
-                                                                    <Input
-                                                                        label="KM incluído"
-                                                                        value={settings.includedKm}
-                                                                        onChange={(e) => setSettings((s) => ({ ...s, includedKm: e.target.value }))}
-                                                                        suffix="km"
-                                                                    />
+                                            <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
+                                                {/* Main Content - Left Column */}
+                                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
+                                                    {/* Configurações Gerais */}
+                                                    <FormSection title="Configurações Gerais">
+                                                        <div className="space-y-6">
+                                                            <div className="flex items-center justify-between">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <span className="font-bold text-md text-brand-dark dark:text-dark-heading">Entrega ativa</span>
+                                                                    <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Permitir que clientes selecionem entrega no checkout</span>
                                                                 </div>
-
-                                                                <div className="pt-2">
-                                                                    <Checkbox
-                                                                        label="Cobrar por quilometragem adicional"
-                                                                        checked={chargeByDistance}
-                                                                        onChange={(checked) => {
-                                                                            if (!advancedEnabled) {
-                                                                                openPlanUpgrade("escalar")
-                                                                                return
-                                                                            }
-                                                                            setChargeByDistance(Boolean(checked))
-                                                                        }}
-                                                                    />
-                                                                    {!advancedEnabled && (
-                                                                        <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
-                                                                    )}
-                                                                </div>
-
-                                                                {chargeByDistance && (
-                                                                    <FadeIn>
-                                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                                                                            <Input
-                                                                                disabled={!advancedEnabled}
-                                                                                label="Distância máxima"
-                                                                                value={settings.maxDeliveryKm}
-                                                                                onChange={(e) => setSettings((s) => ({ ...s, maxDeliveryKm: e.target.value }))}
-                                                                                suffix="km"
-                                                                            />
-                                                                            <MoneyInput
-                                                                                disabled={!advancedEnabled}
-                                                                                label="Preço por KM extra"
-                                                                                value={settings.extraKmPrice}
-                                                                                onChange={(val) => setSettings((s) => ({ ...s, extraKmPrice: String(val) }))}
-                                                                            />
-                                                                        </div>
-                                                                    </FadeIn>
-                                                                )}
+                                                                <Switch
+                                                                    checked={settings.isDeliveryEnabled}
+                                                                    onCheckedChange={(checked) => {
+                                                                        if (!checked && !settings.isPickupEnabled) {
+                                                                            notifyError("Ação não permitida", "Pelo menos um método de entrega (Entrega ou Retirada) deve estar ativo.")
+                                                                            return
+                                                                        }
+                                                                        setSettings(s => ({ ...s, isDeliveryEnabled: checked }))
+                                                                    }}
+                                                                    className=""
+                                                                />
                                                             </div>
-                                                        </Accordion>
-                                                    </div>
-                                                )}
 
-                                                {/* Regras por horário */}
-                                                {settings.isDeliveryEnabled && (
-                                                    <div className="mt-8">
-                                                        <div className="border-t border-brand-border dark:border-dark-border w-full"></div>
-                                                        <Accordion
-                                                            title={
-                                                                <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading inline-flex items-center gap-2">
-                                                                    Regras por Horário
-                                                                    {!advancedEnabled && (
-                                                                        <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
-                                                                    )}
-                                                                </span>
-                                                            }
-                                                            defaultOpen={false}
-                                                            triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5 mt-6 text-left"
-                                                            onToggle={(isOpen) => {
-                                                                if (isOpen && !advancedEnabled) {
-                                                                    openPlanUpgrade("escalar")
-                                                                    return false
+                                                            <div className="flex items-center justify-between">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <span className="font-bold text-md text-brand-dark dark:text-dark-heading">Retirada ativa</span>
+                                                                    <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Permitir que clientes retirem o pedido no local</span>
+                                                                </div>
+                                                                <Switch
+                                                                    checked={settings.isPickupEnabled}
+                                                                    onCheckedChange={(checked) => {
+                                                                        if (!checked && !settings.isDeliveryEnabled) {
+                                                                            notifyError("Ação não permitida", "Pelo menos um método de entrega (Entrega ou Retirada) deve estar ativo.")
+                                                                            return
+                                                                        }
+                                                                        setSettings(s => ({ ...s, isPickupEnabled: checked }))
+                                                                    }}
+                                                                    className=""
+                                                                />
+                                                            </div>
+
+                                                        </div>
+                                                    </FormSection>
+
+                                                    {/* Distância */}
+                                                    {settings.isDeliveryEnabled && (
+                                                        <div className="mt-8">
+                                                            <div className="border-t border-brand-border dark:border-dark-border w-full"></div>
+                                                            <Accordion
+                                                                title={
+                                                                    <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading inline-flex items-center gap-2">
+                                                                        Distância e Entrega
+                                                                    </span>
                                                                 }
-                                                            }}
-                                                        >
-                                                            <div className="space-y-6 pb-4">
-                                                                <div className="flex items-center justify-between">
-                                                                    <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Altere o valor da entrega em horários específicos.</p>
-                                                                    <Button
-                                                                        variant="link"
-                                                                        disabled={!advancedEnabled}
-                                                                        onClick={() => setIsRuleModalOpen(true)}
-                                                                        leftIcon={<PlusIcon className="w-4 h-4" />}
-                                                                    >
-                                                                        Adicionar regra
-                                                                    </Button>
-                                                                </div>
+                                                                defaultOpen={true}
+                                                                triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5 mt-6 text-left"
+                                                            >
+                                                                <div className="space-y-6 pb-4">
+                                                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                                                        <MoneyInput
+                                                                            label="Taxa base"
+                                                                            value={settings.baseFee}
+                                                                            onChange={(val) => setSettings((s) => ({ ...s, baseFee: String(val) }))}
+                                                                        />
+                                                                        <MoneyInput
+                                                                            label="Entrega grátis a partir de"
+                                                                            value={settings.freeDeliveryThreshold}
+                                                                            onChange={(val) => setSettings((s) => ({ ...s, freeDeliveryThreshold: val ? String(val) : "" }))}
+                                                                            placeholder="R$ 0,00"
+                                                                        />
+                                                                        <Input
+                                                                            label="KM incluído"
+                                                                            value={settings.includedKm}
+                                                                            onChange={(e) => setSettings((s) => ({ ...s, includedKm: e.target.value }))}
+                                                                            suffix="km"
+                                                                        />
+                                                                    </div>
 
-                                                                {rules.length === 0 ? (
-                                                                    <IconPlaceholder
-                                                                        icon={ClockIcon}
-                                                                        title="Nenhuma regra cadastrada"
-                                                                        subtitle="Adicione regras para alterar o valor da entrega em horários específicos."
-                                                                    />
-                                                                ) : (
-                                                                    <>
-                                                                        {/* Desktop Table */}
-                                                                        <div className="hidden md:block w-full overflow-hidden bg-white dark:bg-dark-background">
-                                                                            <div className="overflow-x-auto">
-                                                                                <table className="w-full border-separate border-spacing-0">
-                                                                                    <thead>
-                                                                                        <tr className="bg-brand-gray dark:bg-dark-border/50">
-                                                                                            <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left rounded-l-lg">Início</th>
-                                                                                            <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Fim</th>
-                                                                                            <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Tipo</th>
-                                                                                            <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Valor</th>
-                                                                                            <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center rounded-r-lg">Ações</th>
-                                                                                        </tr>
-                                                                                    </thead>
-                                                                                    <tbody>
-                                                                                        {paginatedRules.map((rule) => {
-                                                                                            const baseFeeNum = Number(settings.baseFee || 0);
-                                                                                            const finalFee = rule.type === "fixed" ? (baseFeeNum + Number(rule.value || 0)) : (baseFeeNum * Number(rule.value || 0));
-                                                                                            return (
-                                                                                                <tr key={rule.id} className="group hover:bg-brand-gray/50 dark:hover:bg-dark-border/10 transition-colors bg-white dark:bg-dark-background">
-                                                                                                    <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">{rule.startTime}</td>
-                                                                                                    <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">{rule.endTime}</td>
-                                                                                                    <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">
-                                                                                                        {rule.type === "fixed" ? "Acréscimo" : "Multiplicador"}
-                                                                                                    </td>
-                                                                                                    <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-bold text-brand-dark dark:text-dark-heading text-left">
-                                                                                                        <div>{rule.type === "fixed" ? formatCurrency(rule.value) : `${rule.value}x`}</div>
-                                                                                                        <div className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 font-normal">
-                                                                                                            Taxa final = {formatCurrency(finalFee)}
-                                                                                                        </div>
-                                                                                                    </td>
-                                                                                                    <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-center">
-                                                                                                        <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                                                                                            <ActionsDropdown
-                                                                                                                onEdit={() => {
-                                                                                                                    setEditingRule(rule)
-                                                                                                                    setNewRule({
-                                                                                                                        startTime: rule.startTime,
-                                                                                                                        endTime: rule.endTime,
-                                                                                                                        type: rule.type,
-                                                                                                                        value: String(rule.value),
-                                                                                                                    })
-                                                                                                                    setIsRuleModalOpen(true)
-                                                                                                                }}
-                                                                                                                onDelete={() => setRuleToDelete(rule)}
-                                                                                                            />
-                                                                                                        </div>
-                                                                                                    </td>
-                                                                                                </tr>
-                                                                                            )
-                                                                                        })}
-                                                                                    </tbody>
-                                                                                </table>
-                                                                            </div>
-                                                                        </div>
+                                                                    <div className="pt-2">
+                                                                        <Checkbox
+                                                                            label="Cobrar por quilometragem adicional"
+                                                                            checked={chargeByDistance}
+                                                                            onChange={(checked) => {
+                                                                                if (!advancedEnabled) {
+                                                                                    openPlanUpgrade("escalar")
+                                                                                    return
+                                                                                }
+                                                                                setChargeByDistance(Boolean(checked))
+                                                                            }}
+                                                                        />
+                                                                        {!advancedEnabled && (
+                                                                            <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
+                                                                        )}
+                                                                    </div>
 
-                                                                        {/* Mobile Grid Cards */}
-                                                                        <div className="md:hidden grid grid-cols-1 gap-4">
-                                                                            {paginatedRules.map((rule) => {
-                                                                                const baseFeeNum = Number(settings.baseFee || 0);
-                                                                                const finalFee = rule.type === "fixed" ? (baseFeeNum + Number(rule.value || 0)) : (baseFeeNum * Number(rule.value || 0));
-                                                                                return (
-                                                                                    <div key={rule.id} className="bg-white dark:bg-dark-surface rounded-xl border border-brand-border dark:border-dark-border p-4">
-                                                                                        <div className="flex items-center justify-between mb-3">
-                                                                                            <div className="flex items-center gap-2">
-                                                                                                <ClockIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
-                                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.startTime} - {rule.endTime}</span>
-                                                                                            </div>
-                                                                                            <ActionsDropdown
-                                                                                                onEdit={() => {
-                                                                                                    setEditingRule(rule)
-                                                                                                    setNewRule({
-                                                                                                        startTime: rule.startTime,
-                                                                                                        endTime: rule.endTime,
-                                                                                                        type: rule.type,
-                                                                                                        value: String(rule.value),
-                                                                                                    })
-                                                                                                    setIsRuleModalOpen(true)
-                                                                                                }}
-                                                                                                onDelete={() => setRuleToDelete(rule)}
-                                                                                            />
-                                                                                        </div>
-                                                                                        <div className="flex items-center justify-between">
-                                                                                            <div className="flex flex-col">
-                                                                                                <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Tipo</span>
-                                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.type === "fixed" ? "Acréscimo" : "Multiplicador"}</span>
-                                                                                            </div>
-                                                                                            <div className="flex flex-col text-right">
-                                                                                                <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Valor</span>
-                                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.type === "fixed" ? formatCurrency(rule.value) : `${rule.value}x`}</span>
-                                                                                            </div>
-                                                                                        </div>
-                                                                                        <div className="mt-2 pt-2 border-t border-brand-border dark:border-dark-border">
-                                                                                            <span className="text-xs text-brand-inactive-text dark:text-dark-body">Taxa final: <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(finalFee)}</span></span>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                )
-                                                                            })}
-                                                                        </div>
-
-                                                                        {totalRulePages > 1 && (
-                                                                            <div className="mt-4">
-                                                                                <Pagination
-                                                                                    currentPage={rulePage}
-                                                                                    totalPages={totalRulePages}
-                                                                                    onPageChange={setRulePage}
+                                                                    {chargeByDistance && (
+                                                                        <FadeIn>
+                                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                                                                                <Input
+                                                                                    disabled={!advancedEnabled}
+                                                                                    label="Distância máxima"
+                                                                                    value={settings.maxDeliveryKm}
+                                                                                    onChange={(e) => setSettings((s) => ({ ...s, maxDeliveryKm: e.target.value }))}
+                                                                                    suffix="km"
+                                                                                />
+                                                                                <MoneyInput
+                                                                                    disabled={!advancedEnabled}
+                                                                                    label="Preço por KM extra"
+                                                                                    value={settings.extraKmPrice}
+                                                                                    onChange={(val) => setSettings((s) => ({ ...s, extraKmPrice: String(val) }))}
                                                                                 />
                                                                             </div>
-                                                                        )}
-                                                                    </>
-                                                                )}
-                                                            </div>
-                                                        </Accordion>
-                                                    </div>
-                                                )}
+                                                                        </FadeIn>
+                                                                    )}
+                                                                </div>
+                                                            </Accordion>
+                                                        </div>
+                                                    )}
 
-                                                {/* Mobile/Tablet - Quem paga a entrega como FormSection */}
-                                                <div className="lg:hidden">
-                                                    <FormSection title="Quem paga a entrega">
-                                                        <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body -mt-4 mb-3">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
+                                                    {/* Regras por horário */}
+                                                    {settings.isDeliveryEnabled && (
+                                                        <div className="mt-8">
+                                                            <div className="border-t border-brand-border dark:border-dark-border w-full"></div>
+                                                            <Accordion
+                                                                title={
+                                                                    <span className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading inline-flex items-center gap-2">
+                                                                        Regras por Horário
+                                                                        {!advancedEnabled && (
+                                                                            <img src={planStarIconForTarget("escalar")!} alt="" className="w-4 h-4 object-contain" />
+                                                                        )}
+                                                                    </span>
+                                                                }
+                                                                defaultOpen={false}
+                                                                triggerClass="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5 mt-6 text-left"
+                                                                onToggle={(isOpen) => {
+                                                                    if (isOpen && !advancedEnabled) {
+                                                                        openPlanUpgrade("escalar")
+                                                                        return false
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <div className="space-y-6 pb-4">
+                                                                    <div className="flex items-center justify-between">
+                                                                        <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Altere o valor da entrega em horários específicos.</p>
+                                                                        <Button
+                                                                            variant="link"
+                                                                            disabled={!advancedEnabled}
+                                                                            onClick={() => setIsRuleModalOpen(true)}
+                                                                            leftIcon={<PlusIcon className="w-4 h-4" />}
+                                                                        >
+                                                                            Adicionar regra
+                                                                        </Button>
+                                                                    </div>
+
+                                                                    {rules.length === 0 ? (
+                                                                        <IconPlaceholder
+                                                                            icon={ClockIcon}
+                                                                            title="Nenhuma regra cadastrada"
+                                                                            subtitle="Adicione regras para alterar o valor da entrega em horários específicos."
+                                                                        />
+                                                                    ) : (
+                                                                        <>
+                                                                            {/* Desktop Table */}
+                                                                            <div className="hidden md:block w-full overflow-hidden bg-white dark:bg-dark-background">
+                                                                                <div className="overflow-x-auto">
+                                                                                    <table className="w-full border-separate border-spacing-0">
+                                                                                        <thead>
+                                                                                            <tr className="bg-brand-gray dark:bg-dark-border/50">
+                                                                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left rounded-l-lg">Início</th>
+                                                                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Fim</th>
+                                                                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Tipo</th>
+                                                                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Valor</th>
+                                                                                                <th className="py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center rounded-r-lg">Ações</th>
+                                                                                            </tr>
+                                                                                        </thead>
+                                                                                        <tbody>
+                                                                                            {paginatedRules.map((rule) => {
+                                                                                                const baseFeeNum = Number(settings.baseFee || 0);
+                                                                                                const finalFee = rule.type === "fixed" ? (baseFeeNum + Number(rule.value || 0)) : (baseFeeNum * Number(rule.value || 0));
+                                                                                                return (
+                                                                                                    <tr key={rule.id} className="group hover:bg-brand-gray/50 dark:hover:bg-dark-border/10 transition-colors bg-white dark:bg-dark-background">
+                                                                                                        <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">{rule.startTime}</td>
+                                                                                                        <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">{rule.endTime}</td>
+                                                                                                        <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">
+                                                                                                            {rule.type === "fixed" ? "Acréscimo" : "Multiplicador"}
+                                                                                                        </td>
+                                                                                                        <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-[13px] font-bold text-brand-dark dark:text-dark-heading text-left">
+                                                                                                            <div>{rule.type === "fixed" ? formatCurrency(rule.value) : `${rule.value}x`}</div>
+                                                                                                            <div className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5 font-normal">
+                                                                                                                Taxa final = {formatCurrency(finalFee)}
+                                                                                                            </div>
+                                                                                                        </td>
+                                                                                                        <td className="py-4 px-5 border-b border-brand-border dark:border-dark-border text-center">
+                                                                                                            <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                                                                                                                <ActionsDropdown
+                                                                                                                    onEdit={() => {
+                                                                                                                        setEditingRule(rule)
+                                                                                                                        setNewRule({
+                                                                                                                            startTime: rule.startTime,
+                                                                                                                            endTime: rule.endTime,
+                                                                                                                            type: rule.type,
+                                                                                                                            value: String(rule.value),
+                                                                                                                        })
+                                                                                                                        setIsRuleModalOpen(true)
+                                                                                                                    }}
+                                                                                                                    onDelete={() => setRuleToDelete(rule)}
+                                                                                                                />
+                                                                                                            </div>
+                                                                                                        </td>
+                                                                                                    </tr>
+                                                                                                )
+                                                                                            })}
+                                                                                        </tbody>
+                                                                                    </table>
+                                                                                </div>
+                                                                            </div>
+
+                                                                            {/* Mobile Grid Cards */}
+                                                                            <div className="md:hidden grid grid-cols-1 gap-4">
+                                                                                {paginatedRules.map((rule) => {
+                                                                                    const baseFeeNum = Number(settings.baseFee || 0);
+                                                                                    const finalFee = rule.type === "fixed" ? (baseFeeNum + Number(rule.value || 0)) : (baseFeeNum * Number(rule.value || 0));
+                                                                                    return (
+                                                                                        <div key={rule.id} className="bg-white dark:bg-dark-surface rounded-xl border border-brand-border dark:border-dark-border p-4">
+                                                                                            <div className="flex items-center justify-between mb-3">
+                                                                                                <div className="flex items-center gap-2">
+                                                                                                    <ClockIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" />
+                                                                                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.startTime} - {rule.endTime}</span>
+                                                                                                </div>
+                                                                                                <ActionsDropdown
+                                                                                                    onEdit={() => {
+                                                                                                        setEditingRule(rule)
+                                                                                                        setNewRule({
+                                                                                                            startTime: rule.startTime,
+                                                                                                            endTime: rule.endTime,
+                                                                                                            type: rule.type,
+                                                                                                            value: String(rule.value),
+                                                                                                        })
+                                                                                                        setIsRuleModalOpen(true)
+                                                                                                    }}
+                                                                                                    onDelete={() => setRuleToDelete(rule)}
+                                                                                                />
+                                                                                            </div>
+                                                                                            <div className="flex items-center justify-between">
+                                                                                                <div className="flex flex-col">
+                                                                                                    <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Tipo</span>
+                                                                                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.type === "fixed" ? "Acréscimo" : "Multiplicador"}</span>
+                                                                                                </div>
+                                                                                                <div className="flex flex-col text-right">
+                                                                                                    <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">Valor</span>
+                                                                                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{rule.type === "fixed" ? formatCurrency(rule.value) : `${rule.value}x`}</span>
+                                                                                                </div>
+                                                                                            </div>
+                                                                                            <div className="mt-2 pt-2 border-t border-brand-border dark:border-dark-border">
+                                                                                                <span className="text-xs text-brand-inactive-text dark:text-dark-body">Taxa final: <span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(finalFee)}</span></span>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    )
+                                                                                })}
+                                                                            </div>
+
+                                                                            {totalRulePages > 1 && (
+                                                                                <div className="mt-4">
+                                                                                    <Pagination
+                                                                                        currentPage={rulePage}
+                                                                                        totalPages={totalRulePages}
+                                                                                        onPageChange={setRulePage}
+                                                                                    />
+                                                                                </div>
+                                                                            )}
+                                                                        </>
+                                                                    )}
+                                                                </div>
+                                                            </Accordion>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Mobile/Tablet - Quem paga a entrega como FormSection */}
+                                                    <div className="lg:hidden">
+                                                        <FormSection title="Quem paga a entrega">
+                                                            <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body -mt-4 mb-3">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
+                                                            <div className="flex rounded-lg border border-brand-border dark:border-dark-border overflow-hidden">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handlePayerSelect("customer")}
+                                                                    className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${settings.deliveryPayer === "customer"
+                                                                        ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
+                                                                        : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
+                                                                        }`}
+                                                                >
+                                                                    Cliente
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handlePayerSelect("seller")}
+                                                                    className={`flex-1 px-3 py-2 text-xs font-medium transition-colors border-l border-brand-border dark:border-dark-border ${settings.deliveryPayer === "seller"
+                                                                        ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
+                                                                        : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
+                                                                        }`}
+                                                                >
+                                                                    Vendedor
+                                                                </button>
+                                                            </div>
+                                                        </FormSection>
+                                                    </div>
+                                                </div>
+
+                                                {/* Right Column / Sidebar - Entrega tab */}
+                                                <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
+                                                    <SidebarCard hasTopStrip hasSeparator title="Quem paga a entrega">
+                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
                                                         <div className="flex rounded-lg border border-brand-border dark:border-dark-border overflow-hidden">
                                                             <button
                                                                 type="button"
@@ -661,39 +691,9 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                                 Vendedor
                                                             </button>
                                                         </div>
-                                                    </FormSection>
+                                                    </SidebarCard>
                                                 </div>
                                             </div>
-
-                                            {/* Right Column / Sidebar - Entrega tab */}
-                                            <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                                <SidebarCard hasTopStrip hasSeparator title="Quem paga a entrega">
-                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Define se a taxa de entrega é repassada ao cliente ou absorvida pela loja</p>
-                                                    <div className="flex rounded-lg border border-brand-border dark:border-dark-border overflow-hidden">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handlePayerSelect("customer")}
-                                                            className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${settings.deliveryPayer === "customer"
-                                                                ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
-                                                                : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                }`}
-                                                        >
-                                                            Cliente
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handlePayerSelect("seller")}
-                                                            className={`flex-1 px-3 py-2 text-xs font-medium transition-colors border-l border-brand-border dark:border-dark-border ${settings.deliveryPayer === "seller"
-                                                                ? "bg-brand-dark text-white dark:bg-dark-heading dark:text-dark-background"
-                                                                : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading hover:bg-brand-gray/50 dark:hover:bg-dark-border/50"
-                                                                }`}
-                                                        >
-                                                            Vendedor
-                                                        </button>
-                                                    </div>
-                                                </SidebarCard>
-                                            </div>
-                                        </div>
                                         )}
                                     </motion.div>
                                 </TabsContent>
@@ -715,236 +715,236 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                     />
                                                 </div>
                                             ) : (
-                                            <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
-                                                {/* Main Content - Left Column */}
-                                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
-                                                    <FormSection title="Frete grátis por estado">
-                                                        <div className="space-y-6">
-                                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                                <Button
-                                                                    variant="link"
-                                                                    className="shrink-0 self-start sm:self-auto"
-                                                                    onClick={() => {
-                                                                        setEditingCarrierRule(null)
-                                                                        setCarrierRuleForm({
-                                                                            minOrderValue: "",
-                                                                            allStates: false,
-                                                                            states: [],
-                                                                            appliesTo: "cheapest",
-                                                                            isActive: true,
-                                                                        })
-                                                                        setIsCarrierRuleModalOpen(true)
-                                                                    }}
-                                                                    leftIcon={<PlusIcon className="w-4 h-4" />}
-                                                                >
-                                                                    Adicionar regra
-                                                                </Button>
-                                                            </div>
+                                                <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
+                                                    {/* Main Content - Left Column */}
+                                                    <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
+                                                        <FormSection title="Frete grátis por estado">
+                                                            <div className="space-y-6">
+                                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                                    <Button
+                                                                        variant="link"
+                                                                        className="shrink-0 self-start sm:self-auto"
+                                                                        onClick={() => {
+                                                                            setEditingCarrierRule(null)
+                                                                            setCarrierRuleForm({
+                                                                                minOrderValue: "",
+                                                                                allStates: false,
+                                                                                states: [],
+                                                                                appliesTo: "cheapest",
+                                                                                isActive: true,
+                                                                            })
+                                                                            setIsCarrierRuleModalOpen(true)
+                                                                        }}
+                                                                        leftIcon={<PlusIcon className="w-4 h-4" />}
+                                                                    >
+                                                                        Adicionar regra
+                                                                    </Button>
+                                                                </div>
 
-                                                            {carrierRules.length === 0 ? (
-                                                                <IconPlaceholder
-                                                                    icon={TruckIcon}
-                                                                    title="Nenhuma regra de frete grátis cadastrada"
-                                                                    subtitle="Ex.: frete grátis a partir de R$ 50,00 para SP e PR, ou a partir de R$ 100,00 para SP, PR e SC ou todo o Brasil."
-                                                                />
-                                                            ) : (
-                                                                <>
-                                                                    {/* Desktop Table */}
-                                                                    <div className="hidden md:block w-full overflow-hidden bg-white dark:bg-dark-background">
-                                                                        <div className="overflow-x-auto">
-                                                                            <table className="w-full border-separate border-spacing-0">
-                                                                                <thead>
-                                                                                    <tr className="bg-brand-gray dark:bg-dark-border/50">
-                                                                                        <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left rounded-l-lg">A partir de</th>
-                                                                                        <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Estados</th>
-                                                                                        <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Aplicar em</th>
-                                                                                        <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center">Ativa</th>
-                                                                                        <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center rounded-r-lg">Ações</th>
-                                                                                    </tr>
-                                                                                </thead>
-                                                                                <tbody>
-                                                                                    {paginatedCarrierRules.map((rule) => (
-                                                                                        <tr key={rule.id} className="group hover:bg-brand-gray/50 dark:hover:bg-dark-border/10 transition-colors bg-white dark:bg-dark-background">
-                                                                                            <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-bold text-brand-dark dark:text-dark-heading text-left whitespace-nowrap">
-                                                                                                {rule.minOrderValue > 0 ? formatCurrency(rule.minOrderValue) : "Qualquer valor"}
-                                                                                            </td>
-                                                                                            <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">
-                                                                                                {rule.allStates ? (
-                                                                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-green/10 text-brand-green">
-                                                                                                        Todo o Brasil
-                                                                                                    </span>
-                                                                                                ) : (
-                                                                                                    <div className="flex flex-wrap gap-1">
-                                                                                                        {rule.states.map((uf) => (
-                                                                                                            <span
-                                                                                                                key={uf}
-                                                                                                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-brand-gray dark:bg-dark-border/60 text-brand-dark dark:text-dark-heading"
-                                                                                                            >
-                                                                                                                {uf}
-                                                                                                            </span>
-                                                                                                        ))}
+                                                                {carrierRules.length === 0 ? (
+                                                                    <IconPlaceholder
+                                                                        icon={TruckIcon}
+                                                                        title="Nenhuma regra de frete grátis cadastrada"
+                                                                        subtitle="Ex.: frete grátis a partir de R$ 50,00 para SP e PR, ou a partir de R$ 100,00 para SP, PR e SC ou todo o Brasil."
+                                                                    />
+                                                                ) : (
+                                                                    <>
+                                                                        {/* Desktop Table */}
+                                                                        <div className="hidden md:block w-full overflow-hidden bg-white dark:bg-dark-background">
+                                                                            <div className="overflow-x-auto">
+                                                                                <table className="w-full border-separate border-spacing-0">
+                                                                                    <thead>
+                                                                                        <tr className="bg-brand-gray dark:bg-dark-border/50">
+                                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left rounded-l-lg">A partir de</th>
+                                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Estados</th>
+                                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-left">Aplicar em</th>
+                                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center">Ativa</th>
+                                                                                            <th className="py-3 px-4 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 text-center rounded-r-lg">Ações</th>
+                                                                                        </tr>
+                                                                                    </thead>
+                                                                                    <tbody>
+                                                                                        {paginatedCarrierRules.map((rule) => (
+                                                                                            <tr key={rule.id} className="group hover:bg-brand-gray/50 dark:hover:bg-dark-border/10 transition-colors bg-white dark:bg-dark-background">
+                                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-bold text-brand-dark dark:text-dark-heading text-left whitespace-nowrap">
+                                                                                                    {rule.minOrderValue > 0 ? formatCurrency(rule.minOrderValue) : "Qualquer valor"}
+                                                                                                </td>
+                                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-dark dark:text-dark-heading text-left">
+                                                                                                    {rule.allStates ? (
+                                                                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-green/10 text-brand-green">
+                                                                                                            Todo o Brasil
+                                                                                                        </span>
+                                                                                                    ) : (
+                                                                                                        <div className="flex flex-wrap gap-1">
+                                                                                                            {rule.states.map((uf) => (
+                                                                                                                <span
+                                                                                                                    key={uf}
+                                                                                                                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-brand-gray dark:bg-dark-border/60 text-brand-dark dark:text-dark-heading"
+                                                                                                                >
+                                                                                                                    {uf}
+                                                                                                                </span>
+                                                                                                            ))}
+                                                                                                        </div>
+                                                                                                    )}
+                                                                                                </td>
+                                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-inactive-text dark:text-dark-body text-left whitespace-nowrap">
+                                                                                                    {rule.appliesTo === "all" ? "Todas as opções" : "Opção mais barata"}
+                                                                                                </td>
+                                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-center">
+                                                                                                    <div className="flex justify-center">
+                                                                                                        <Switch
+                                                                                                            checked={rule.isActive}
+                                                                                                            onCheckedChange={async (checked) => {
+                                                                                                                const res = await upsertCarrierFreeShippingRuleAction({
+                                                                                                                    partnerId,
+                                                                                                                    storeId,
+                                                                                                                    rule: {
+                                                                                                                        id: rule.id,
+                                                                                                                        minOrderValue: rule.minOrderValue,
+                                                                                                                        allStates: rule.allStates,
+                                                                                                                        states: rule.states,
+                                                                                                                        appliesTo: rule.appliesTo,
+                                                                                                                        isActive: checked,
+                                                                                                                    },
+                                                                                                                })
+                                                                                                                if (res.success) {
+                                                                                                                    setCarrierRules((prev) => prev.map((r) => r.id === rule.id ? { ...r, isActive: checked } : r))
+                                                                                                                } else {
+                                                                                                                    notifyError("Erro ao atualizar regra", res.error || "Não foi possível atualizar o status da regra.")
+                                                                                                                }
+                                                                                                            }}
+                                                                                                        />
                                                                                                     </div>
-                                                                                                )}
-                                                                                            </td>
-                                                                                            <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-[13px] font-medium text-brand-inactive-text dark:text-dark-body text-left whitespace-nowrap">
-                                                                                                {rule.appliesTo === "all" ? "Todas as opções" : "Opção mais barata"}
-                                                                                            </td>
-                                                                                            <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-center">
-                                                                                                <div className="flex justify-center">
-                                                                                                    <Switch
-                                                                                                        checked={rule.isActive}
-                                                                                                        onCheckedChange={async (checked) => {
-                                                                                                            const res = await upsertCarrierFreeShippingRuleAction({
-                                                                                                                partnerId,
-                                                                                                                storeId,
-                                                                                                                rule: {
-                                                                                                                    id: rule.id,
-                                                                                                                    minOrderValue: rule.minOrderValue,
+                                                                                                </td>
+                                                                                                <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-center">
+                                                                                                    <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                                                                                                        <ActionsDropdown
+                                                                                                            onEdit={() => {
+                                                                                                                setEditingCarrierRule(rule)
+                                                                                                                setCarrierRuleForm({
+                                                                                                                    minOrderValue: String(rule.minOrderValue),
                                                                                                                     allStates: rule.allStates,
                                                                                                                     states: rule.states,
                                                                                                                     appliesTo: rule.appliesTo,
-                                                                                                                    isActive: checked,
-                                                                                                                },
-                                                                                                            })
-                                                                                                            if (res.success) {
-                                                                                                                setCarrierRules((prev) => prev.map((r) => r.id === rule.id ? { ...r, isActive: checked } : r))
-                                                                                                            } else {
-                                                                                                                notifyError("Erro ao atualizar regra", res.error || "Não foi possível atualizar o status da regra.")
-                                                                                                            }
-                                                                                                        }}
-                                                                                                    />
-                                                                                                </div>
-                                                                                            </td>
-                                                                                            <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border text-center">
-                                                                                                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                                                                                    <ActionsDropdown
-                                                                                                        onEdit={() => {
-                                                                                                            setEditingCarrierRule(rule)
-                                                                                                            setCarrierRuleForm({
-                                                                                                                minOrderValue: String(rule.minOrderValue),
-                                                                                                                allStates: rule.allStates,
-                                                                                                                states: rule.states,
-                                                                                                                appliesTo: rule.appliesTo,
-                                                                                                                isActive: rule.isActive,
-                                                                                                            })
-                                                                                                            setIsCarrierRuleModalOpen(true)
-                                                                                                        }}
-                                                                                                        onDelete={() => setCarrierRuleToDelete(rule)}
-                                                                                                    />
-                                                                                                </div>
-                                                                                            </td>
-                                                                                        </tr>
-                                                                                    ))}
-                                                                                </tbody>
-                                                                            </table>
+                                                                                                                    isActive: rule.isActive,
+                                                                                                                })
+                                                                                                                setIsCarrierRuleModalOpen(true)
+                                                                                                            }}
+                                                                                                            onDelete={() => setCarrierRuleToDelete(rule)}
+                                                                                                        />
+                                                                                                    </div>
+                                                                                                </td>
+                                                                                            </tr>
+                                                                                        ))}
+                                                                                    </tbody>
+                                                                                </table>
+                                                                            </div>
                                                                         </div>
-                                                                    </div>
 
-                                                                    {/* Mobile Grid Cards */}
-                                                                    <div className="md:hidden grid grid-cols-1 gap-4">
-                                                                        {paginatedCarrierRules.map((rule) => (
-                                                                            <div key={rule.id} className="bg-white dark:bg-dark-surface rounded-xl border border-brand-border dark:border-dark-border p-4 space-y-3">
-                                                                                <div className="flex items-center justify-between">
-                                                                                    <div>
-                                                                                        <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body block">A partir de</span>
-                                                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                                                            {rule.minOrderValue > 0 ? formatCurrency(rule.minOrderValue) : "Qualquer valor"}
-                                                                                        </span>
-                                                                                    </div>
-                                                                                    <div className="flex items-center gap-2">
-                                                                                        <Switch
-                                                                                            checked={rule.isActive}
-                                                                                            onCheckedChange={async (checked) => {
-                                                                                                const res = await upsertCarrierFreeShippingRuleAction({
-                                                                                                    partnerId,
-                                                                                                    storeId,
-                                                                                                    rule: {
-                                                                                                        id: rule.id,
-                                                                                                        minOrderValue: rule.minOrderValue,
+                                                                        {/* Mobile Grid Cards */}
+                                                                        <div className="md:hidden grid grid-cols-1 gap-4">
+                                                                            {paginatedCarrierRules.map((rule) => (
+                                                                                <div key={rule.id} className="bg-white dark:bg-dark-surface rounded-xl border border-brand-border dark:border-dark-border p-4 space-y-3">
+                                                                                    <div className="flex items-center justify-between">
+                                                                                        <div>
+                                                                                            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body block">A partir de</span>
+                                                                                            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                                                {rule.minOrderValue > 0 ? formatCurrency(rule.minOrderValue) : "Qualquer valor"}
+                                                                                            </span>
+                                                                                        </div>
+                                                                                        <div className="flex items-center gap-2">
+                                                                                            <Switch
+                                                                                                checked={rule.isActive}
+                                                                                                onCheckedChange={async (checked) => {
+                                                                                                    const res = await upsertCarrierFreeShippingRuleAction({
+                                                                                                        partnerId,
+                                                                                                        storeId,
+                                                                                                        rule: {
+                                                                                                            id: rule.id,
+                                                                                                            minOrderValue: rule.minOrderValue,
+                                                                                                            allStates: rule.allStates,
+                                                                                                            states: rule.states,
+                                                                                                            appliesTo: rule.appliesTo,
+                                                                                                            isActive: checked,
+                                                                                                        },
+                                                                                                    })
+                                                                                                    if (res.success) {
+                                                                                                        setCarrierRules((prev) => prev.map((r) => r.id === rule.id ? { ...r, isActive: checked } : r))
+                                                                                                    } else {
+                                                                                                        notifyError("Erro ao atualizar regra", res.error || "Não foi possível atualizar o status da regra.")
+                                                                                                    }
+                                                                                                }}
+                                                                                            />
+                                                                                            <ActionsDropdown
+                                                                                                onEdit={() => {
+                                                                                                    setEditingCarrierRule(rule)
+                                                                                                    setCarrierRuleForm({
+                                                                                                        minOrderValue: String(rule.minOrderValue),
                                                                                                         allStates: rule.allStates,
                                                                                                         states: rule.states,
                                                                                                         appliesTo: rule.appliesTo,
-                                                                                                        isActive: checked,
-                                                                                                    },
-                                                                                                })
-                                                                                                if (res.success) {
-                                                                                                    setCarrierRules((prev) => prev.map((r) => r.id === rule.id ? { ...r, isActive: checked } : r))
-                                                                                                } else {
-                                                                                                    notifyError("Erro ao atualizar regra", res.error || "Não foi possível atualizar o status da regra.")
-                                                                                                }
-                                                                                            }}
-                                                                                        />
-                                                                                        <ActionsDropdown
-                                                                                            onEdit={() => {
-                                                                                                setEditingCarrierRule(rule)
-                                                                                                setCarrierRuleForm({
-                                                                                                    minOrderValue: String(rule.minOrderValue),
-                                                                                                    allStates: rule.allStates,
-                                                                                                    states: rule.states,
-                                                                                                    appliesTo: rule.appliesTo,
-                                                                                                    isActive: rule.isActive,
-                                                                                                })
-                                                                                                setIsCarrierRuleModalOpen(true)
-                                                                                            }}
-                                                                                            onDelete={() => setCarrierRuleToDelete(rule)}
-                                                                                        />
+                                                                                                        isActive: rule.isActive,
+                                                                                                    })
+                                                                                                    setIsCarrierRuleModalOpen(true)
+                                                                                                }}
+                                                                                                onDelete={() => setCarrierRuleToDelete(rule)}
+                                                                                            />
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div className="flex flex-wrap gap-1.5">
+                                                                                        {rule.allStates ? (
+                                                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-green/10 text-brand-green">
+                                                                                                Todo o Brasil
+                                                                                            </span>
+                                                                                        ) : (
+                                                                                            rule.states.map((uf) => (
+                                                                                                <span
+                                                                                                    key={uf}
+                                                                                                    className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-brand-gray dark:bg-dark-border/60 text-brand-dark dark:text-dark-heading"
+                                                                                                >
+                                                                                                    {uf}
+                                                                                                </span>
+                                                                                            ))
+                                                                                        )}
+                                                                                    </div>
+                                                                                    <div className="pt-2 border-t border-brand-border dark:border-dark-border text-xs text-brand-inactive-text dark:text-dark-body">
+                                                                                        Aplicar em: <span className="font-semibold text-brand-dark dark:text-dark-heading">{rule.appliesTo === "all" ? "Todas as opções" : "Opção mais barata"}</span>
                                                                                     </div>
                                                                                 </div>
-                                                                                <div className="flex flex-wrap gap-1.5">
-                                                                                    {rule.allStates ? (
-                                                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-green/10 text-brand-green">
-                                                                                            Todo o Brasil
-                                                                                        </span>
-                                                                                    ) : (
-                                                                                        rule.states.map((uf) => (
-                                                                                            <span
-                                                                                                key={uf}
-                                                                                                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-brand-gray dark:bg-dark-border/60 text-brand-dark dark:text-dark-heading"
-                                                                                            >
-                                                                                                {uf}
-                                                                                            </span>
-                                                                                        ))
-                                                                                    )}
-                                                                                </div>
-                                                                                <div className="pt-2 border-t border-brand-border dark:border-dark-border text-xs text-brand-inactive-text dark:text-dark-body">
-                                                                                    Aplicar em: <span className="font-semibold text-brand-dark dark:text-dark-heading">{rule.appliesTo === "all" ? "Todas as opções" : "Opção mais barata"}</span>
-                                                                                </div>
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-
-                                                                    {totalCarrierRulePages > 1 && (
-                                                                        <div className="mt-4">
-                                                                            <Pagination
-                                                                                currentPage={carrierRulePage}
-                                                                                totalPages={totalCarrierRulePages}
-                                                                                onPageChange={setCarrierRulePage}
-                                                                            />
+                                                                            ))}
                                                                         </div>
-                                                                    )}
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    </FormSection>
-                                                </div>
 
-                                                {/* Right Column / Sidebar - Transportadora tab */}
-                                                <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                                    <SidebarCard hasTopStrip hasSeparator title="Como funciona">
-                                                        <div className="space-y-3 text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed">
-                                                            <p>
-                                                                Estas regras valem exclusivamente para envios via transportadora (SuperFrete), de forma independente do delivery próprio.
-                                                            </p>
-                                                            <p>
-                                                                O estado do comprador é identificado automaticamente pelo CEP informado na página do produto, carrinho, checkout e PDV.
-                                                            </p>
-                                                            <p>
-                                                                Você pode combinar várias faixas (ex.: R$ 50 para SP e PR, R$ 100 para SP, PR e SC ou todo o Brasil).
-                                                            </p>
-                                                        </div>
-                                                    </SidebarCard>
+                                                                        {totalCarrierRulePages > 1 && (
+                                                                            <div className="mt-4">
+                                                                                <Pagination
+                                                                                    currentPage={carrierRulePage}
+                                                                                    totalPages={totalCarrierRulePages}
+                                                                                    onPageChange={setCarrierRulePage}
+                                                                                />
+                                                                            </div>
+                                                                        )}
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </FormSection>
+                                                    </div>
+
+                                                    {/* Right Column / Sidebar - Transportadora tab */}
+                                                    <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
+                                                        <SidebarCard hasTopStrip hasSeparator title="Como funciona">
+                                                            <div className="space-y-3 text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed">
+                                                                <p>
+                                                                    Estas regras valem exclusivamente para envios via transportadora (SuperFrete), de forma independente do delivery próprio.
+                                                                </p>
+                                                                <p>
+                                                                    O estado do comprador é identificado automaticamente pelo CEP informado na página do produto, carrinho, checkout e PDV.
+                                                                </p>
+                                                                <p>
+                                                                    Você pode combinar várias faixas (ex.: R$ 50 para SP e PR, R$ 100 para SP, PR e SC ou todo o Brasil).
+                                                                </p>
+                                                            </div>
+                                                        </SidebarCard>
+                                                    </div>
                                                 </div>
-                                            </div>
                                             )}
                                         </motion.div>
                                     </TabsContent>
@@ -968,68 +968,68 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 />
                                             </div>
                                         ) : (
-                                        <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
-                                            {/* Main Content - Left Column */}
-                                            <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
-                                                <FormSection title="Atendimento a domicílio de serviços">
-                                                    <div className="space-y-6 pb-4">
-                                                        <Input
-                                                            label="Distância máxima de atendimento"
-                                                            value={serviceSettings.maxServiceKm}
-                                                            onChange={(e) => setServiceSettings((s) => ({ ...s, maxServiceKm: e.target.value }))}
-                                                            suffix="km"
-                                                            placeholder="Ilimitado"
-                                                        />
-                                                        <FormDropdown
-                                                            label="Taxa de deslocamento"
-                                                            value={serviceSettings.travelFeeMode}
-                                                            setValue={(value) => setServiceSettings((s) => ({ ...s, travelFeeMode: (value as any) || "free" }))}
-                                                            options={[
-                                                                { value: "free", label: "Gratuito" },
-                                                                { value: "flat", label: "Valor fixo" },
-                                                                { value: "per_km", label: "Por km cobrado" },
-                                                                { value: "tiered", label: "Por faixa de km" },
-                                                            ]}
-                                                        />
-                                                        <Input
-                                                            label="KM gratuito de deslocamento"
-                                                            value={serviceSettings.freeTravelKm}
-                                                            onChange={(e) => setServiceSettings((s) => ({ ...s, freeTravelKm: e.target.value }))}
-                                                            suffix="km"
-                                                            type="number"
-                                                            min={0}
-                                                        />
-                                                        {serviceSettings.travelFeeMode === "flat" && (
-                                                            <MoneyInput
-                                                                label="Taxa fixa de deslocamento"
-                                                                value={serviceSettings.travelFlatFee}
-                                                                onChange={(val) => setServiceSettings((s) => ({ ...s, travelFlatFee: String(val) }))}
+                                            <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
+                                                {/* Main Content - Left Column */}
+                                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
+                                                    <FormSection title="Atendimento a domicílio de serviços">
+                                                        <div className="space-y-6 pb-4">
+                                                            <Input
+                                                                label="Distância máxima de atendimento"
+                                                                value={serviceSettings.maxServiceKm}
+                                                                onChange={(e) => setServiceSettings((s) => ({ ...s, maxServiceKm: e.target.value }))}
+                                                                suffix="km"
+                                                                placeholder="Ilimitado"
                                                             />
-                                                        )}
-                                                        {serviceSettings.travelFeeMode === "per_km" && (
-                                                            <MoneyInput
-                                                                label="Preço por km cobrado"
-                                                                value={serviceSettings.travelPerKm}
-                                                                onChange={(val) => setServiceSettings((s) => ({ ...s, travelPerKm: String(val) }))}
+                                                            <FormDropdown
+                                                                label="Taxa de deslocamento"
+                                                                value={serviceSettings.travelFeeMode}
+                                                                setValue={(value) => setServiceSettings((s) => ({ ...s, travelFeeMode: (value as any) || "free" }))}
+                                                                options={[
+                                                                    { value: "free", label: "Gratuito" },
+                                                                    { value: "flat", label: "Valor fixo" },
+                                                                    { value: "per_km", label: "Por km cobrado" },
+                                                                    { value: "tiered", label: "Por faixa de km" },
+                                                                ]}
                                                             />
-                                                        )}
-                                                    </div>
-                                                </FormSection>
-                                            </div>
+                                                            <Input
+                                                                label="KM gratuito de deslocamento"
+                                                                value={serviceSettings.freeTravelKm}
+                                                                onChange={(e) => setServiceSettings((s) => ({ ...s, freeTravelKm: e.target.value }))}
+                                                                suffix="km"
+                                                                type="number"
+                                                                min={0}
+                                                            />
+                                                            {serviceSettings.travelFeeMode === "flat" && (
+                                                                <MoneyInput
+                                                                    label="Taxa fixa de deslocamento"
+                                                                    value={serviceSettings.travelFlatFee}
+                                                                    onChange={(val) => setServiceSettings((s) => ({ ...s, travelFlatFee: String(val) }))}
+                                                                />
+                                                            )}
+                                                            {serviceSettings.travelFeeMode === "per_km" && (
+                                                                <MoneyInput
+                                                                    label="Preço por km cobrado"
+                                                                    value={serviceSettings.travelPerKm}
+                                                                    onChange={(val) => setServiceSettings((s) => ({ ...s, travelPerKm: String(val) }))}
+                                                                />
+                                                            )}
+                                                        </div>
+                                                    </FormSection>
+                                                </div>
 
-                                            {/* Right Column / Sidebar - Service tab */}
-                                            <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                                <SidebarCard hasTopStrip hasSeparator title="Bloquear agendamento fora do raio">
-                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Impedir que clientes agendem quando o endereço estiver fora do raio de atendimento configurado.</p>
-                                                    <div className="flex items-center justify-between">
-                                                        <Switch
-                                                            checked={serviceSettings.enforceServiceArea}
-                                                            onCheckedChange={(checked) => setServiceSettings((s) => ({ ...s, enforceServiceArea: checked }))}
-                                                        />
-                                                    </div>
-                                                </SidebarCard>
+                                                {/* Right Column / Sidebar - Service tab */}
+                                                <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
+                                                    <SidebarCard hasTopStrip hasSeparator title="Bloquear agendamento fora do raio">
+                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Impedir que clientes agendem quando o endereço estiver fora do raio de atendimento configurado.</p>
+                                                        <div className="flex items-center justify-between">
+                                                            <Switch
+                                                                checked={serviceSettings.enforceServiceArea}
+                                                                onCheckedChange={(checked) => setServiceSettings((s) => ({ ...s, enforceServiceArea: checked }))}
+                                                            />
+                                                        </div>
+                                                    </SidebarCard>
+                                                </div>
                                             </div>
-                                        </div>
                                         )}
                                     </motion.div>
                                 </TabsContent>

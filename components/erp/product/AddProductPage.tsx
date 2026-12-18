@@ -19,6 +19,8 @@ import { useProductMetadata } from "@/lib/product-metadata-context"
 import { detectMonophasicByNcm } from "@/lib/fiscal-utils"
 import { mapProductToFormData } from "@/lib/utils/product-mappers"
 import { usePermissions } from "@/lib/permission-context"
+import { useQuery } from "@tanstack/react-query"
+import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { getNextPlanTarget, isPlanLimitReachedError } from "@/lib/subscription/limit-upgrade"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
@@ -185,6 +187,25 @@ const AddProductPage: FC<AddProductPageProps> = ({
 
     const partnerId = propPartnerId || selectedStore?.partner_id || ""
     const storeId = propStoreId || selectedStore?.id || ""
+
+    const hasPlanShippingAccess = hasMinimumPlan(planSlug, "crescer")
+    const { data: partnerAddons = [] } = useQuery({
+        queryKey: ["erp", "partner-addons", partnerId],
+        queryFn: async () => {
+            const res = await getPartnerAddonsAction()
+            return res.success && res.data ? res.data : []
+        },
+        enabled: Boolean(partnerId) && !hasPlanShippingAccess,
+        staleTime: 2 * 60_000,
+        gcTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
+    })
+    const hasShippingAddon = (partnerAddons as any[]).some(
+        (a) =>
+            (a.slug === "national_selling_pack" || a.slug === "national_shipping") &&
+            a.hasAccess,
+    )
+    const shippingPlanBlocked = !hasPlanShippingAccess && !hasShippingAddon
 
     const [storeFulfillmentCaps, setStoreFulfillmentCaps] = useState<StoreFulfillmentCapabilities>(
         DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
@@ -1302,6 +1323,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                             blockedImages={blockedImages} isSaving={isSavingProduct}
                                             isQuickMode={isQuick}
                                             isDesapego={isDesapego}
+                                            shippingPlanBlocked={shippingPlanBlocked}
                                             generateRandomCode={handleGenerateRandomCode}
                                             onGenerateBarcode={handleGenerateBarcode}
                                             openAddItemModal={handleOpenMetadataModal}
