@@ -304,6 +304,57 @@ export interface SubscriptionBannerInfo {
   plan_name: string | null
 }
 
+const ENDED_SUBSCRIPTION_STATUSES = new Set(["cancelled", "refunded"])
+
+/**
+ * Remove stopped rows that never represented a real contract (unpaid checkout
+ * attempts that were cancelled/expired). A pending plan-change attempt has no
+ * paid cycle; when it is abandoned and closed it must not be shown as "your
+ * subscription was cancelled" in the ERP header.
+ *
+ * A subscription that was actually in use is proven by a completed/refunded
+ * purchase or by a trial period. If the evidence query fails, keep the rows so
+ * a genuine cancellation is never hidden.
+ */
+async function dropUnpaidCancelledSubscriptions(rows: any[]): Promise<any[]> {
+  if (!rows.some((row) => ENDED_SUBSCRIPTION_STATUSES.has(String(row.status)))) {
+    return rows
+  }
+
+  const endedRows = rows.filter((row) => ENDED_SUBSCRIPTION_STATUSES.has(String(row.status)))
+  const provenIds = new Set<string>()
+  for (const row of endedRows) {
+    if (row?.id && row.trial_end) provenIds.add(String(row.id))
+  }
+
+  const unprovenIds = endedRows
+    .map((row) => row?.id)
+    .filter((id): id is string => Boolean(id) && !provenIds.has(String(id)))
+  if (unprovenIds.length > 0) {
+    const admin = getAdminClient()
+    const { data, error } = await admin
+      .from("billing_purchases")
+      .select("subscription_id")
+      .in("subscription_id", unprovenIds)
+      .in("status", ["completed", "refunded"])
+
+    if (error) {
+      console.error("[SUBSCRIPTION] Error checking cancelled subscription history:", error.message)
+      return rows
+    }
+
+    for (const purchase of (data || []) as any[]) {
+      if (purchase?.subscription_id) provenIds.add(String(purchase.subscription_id))
+    }
+  }
+
+  return rows.filter(
+    (row) =>
+      !ENDED_SUBSCRIPTION_STATUSES.has(String(row.status)) ||
+      provenIds.has(String(row.id)),
+  )
+}
+
 export const getPartnerSubscriptionBannerInfo = cache(
   async (partnerId: string): Promise<SubscriptionBannerInfo | null> => {
     const cachedEntry = partnerBannerCache.get(partnerId)
@@ -314,14 +365,14 @@ export const getPartnerSubscriptionBannerInfo = cache(
     const admin = getAdminClient()
     const { data, error } = await admin
       .from("subscriptions")
-      .select("status, past_due_at, trial_end, plan_snapshot, created_at, plan:plans!plan_id(name)")
+      .select("id, status, past_due_at, trial_end, plan_snapshot, created_at, plan:plans!plan_id(name)")
       .eq("partner_id", partnerId)
       .order("created_at", { ascending: false })
       .limit(20)
 
     if (error) return null
 
-    const rows = (data || []) as any[]
+    const rows = await dropUnpaidCancelledSubscriptions((data || []) as any[])
     if (rows.length === 0) {
       partnerBannerCache.set(partnerId, {
         data: null,
@@ -649,13 +700,14 @@ export const getPartnerPlanAndBanner = cache(
     }
 
     const rows = (data || []) as any[]
+    const bannerRows = await dropUnpaidCancelledSubscriptions(rows)
     const now = Date.now()
 
     // 1. Resolve banner info (same priority as getPartnerSubscriptionBannerInfo)
     let banner: SubscriptionBannerInfo | null = null
-    if (rows.length > 0) {
+    if (bannerRows.length > 0) {
       const selected =
-        [...rows].sort(
+        [...bannerRows].sort(
           (a, b) =>
             subscriptionStatusPriority(a.status) - subscriptionStatusPriority(b.status) ||
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),

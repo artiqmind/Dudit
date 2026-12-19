@@ -3,6 +3,8 @@ import {
   SYSTEM_RESOURCES,
   SYSTEM_RESOURCE_MODULE_LABELS,
   SYSTEM_RESOURCES_VERSION,
+  QUICK_AVAILABLE_RESOURCES,
+  getDefaultResourcesForModeAndCategory,
   isSystemResourceActive,
   resolveActiveResources,
 } from "./system-resources"
@@ -48,5 +50,27 @@ describe("system resources: assinaturas", () => {
 
     expect(activeResources).not.toContain("recurringPlans")
     expect(activeResources).not.toContain("recurringSubscriptions")
+  })
+
+  it("includes trocas e devoluções in the default and available resources for Vitrine Online", () => {
+    const activeResources = resolveActiveResources({
+      mode: "quick",
+      activeResources: ["orders", "products"],
+    })
+
+    expect(QUICK_AVAILABLE_RESOURCES).toContain("returns")
+    expect(activeResources).toContain("returns")
+    expect(getDefaultResourcesForModeAndCategory("quick")).toContain("returns")
+    expect(getDefaultResourcesForModeAndCategory("showcase")).toContain("returns")
+  })
+
+  it("respects explicit returns choice after saving the current version in Vitrine Online", () => {
+    const businessInfo = {
+      mode: "quick",
+      activeResources: ["orders", "products"],
+      resourcesVersion: SYSTEM_RESOURCES_VERSION,
+    }
+
+    expect(isSystemResourceActive(businessInfo, "returns")).toBe(false)
   })
 })

@@ -269,6 +269,7 @@ describe("Dashboard Engine - Rules Evaluation Tests", () => {
       expect(resources).toContain("products");
       expect(resources).toContain("orders");
       expect(resources).toContain("quotes");
+      expect(resources).toContain("returns");
       expect(resources).toContain("customers");
       expect(resources).not.toContain("pos");
       expect(resources).not.toContain("financial");

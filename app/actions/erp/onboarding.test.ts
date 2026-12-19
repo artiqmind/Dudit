@@ -150,6 +150,7 @@ const FULL_ERP_RESOURCES = [
 const FULL_QUICK_RESOURCES = [
   "orders",
   "quotes",
+  "returns",
   "products",
   "productCadastros",
   "services",
@@ -220,7 +221,7 @@ describe("completeERPOnboardingWizardAction - objetivos do guia têm efeito real
     // Recursos fora do guia são preservados
     expect(activeResources).toContain("products")
     expect(activeResources).toContain("orders")
-    expect(update.payload.business_info.resourcesVersion).toBe(9)
+    expect(update.payload.business_info.resourcesVersion).toBe(10)
     expect(update.payload.business_info.onboardingCompleted).toBe(true)
     expect(update.payload.order_flow).toBe("dudit")
     // Espelha os recursos na loja
@@ -276,7 +277,7 @@ describe("completeERPOnboardingWizardAction - objetivos do guia têm efeito real
       state.partnerBusinessInfo = {
         mode: "quick",
         activeResources: [...FULL_QUICK_RESOURCES],
-        resourcesVersion: 9,
+        resourcesVersion: 10,
       }
     })
 

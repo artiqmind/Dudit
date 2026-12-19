@@ -48,7 +48,7 @@ export const SYSTEM_RESOURCE_MODULE_LABELS: Record<SystemResourceModule, string>
 }
 
 /** Current shape version of `partners.business_info.activeResources`. */
-export const SYSTEM_RESOURCES_VERSION = 9
+export const SYSTEM_RESOURCES_VERSION = 10
 
 export const SYSTEM_RESOURCES: SystemResourceDefinition[] = [
   {
@@ -221,6 +221,7 @@ export const DESAPEGO_AVAILABLE_RESOURCES: SystemResourceId[] = [
 export const QUICK_AVAILABLE_RESOURCES: SystemResourceId[] = [
   "orders",
   "quotes",
+  "returns",
   "products",
   "productCadastros",
   "services",
@@ -297,6 +298,7 @@ export function getDefaultResourcesForModeAndCategory(mode?: string, categorySlu
     const quickDefaults: SystemResourceId[] = [
       "orders",
       "quotes",
+      "returns",
       "products",
       "productCadastros",
       "services",
@@ -368,6 +370,7 @@ export function defaultActiveResourcesForBusinessInfo(businessInfo?: { mode?: un
 }
 
 const RECURRING_RESOURCES_INTRODUCED_IN = 9
+const QUICK_RETURNS_RESOURCE_INTRODUCED_IN = 10
 
 export function resolveActiveResources(businessInfo: { mode?: unknown; activeResources?: unknown; resourcesVersion?: number }): SystemResourceId[] {
   if (Array.isArray(businessInfo?.activeResources)) {
@@ -386,6 +389,18 @@ export function resolveActiveResources(businessInfo: { mode?: unknown; activeRes
         if (available.includes(resourceId) && !current.includes(resourceId)) {
           current.push(resourceId)
         }
+      }
+    }
+
+    // Trocas e devoluções passaram a existir também no modo Vitrine Online
+    // (quick/showcase). Parceiros antigos que nunca salvaram a nova versão
+    // recebem o recurso uma única vez; depois de salvar em "Gerenciar
+    // recursos", a escolha dele passa a ser respeitada (inclusive desativado).
+    const isQuickMode = mode === "quick" || mode === "showcase"
+    if (isQuickMode && version < QUICK_RETURNS_RESOURCE_INTRODUCED_IN) {
+      const available = getAvailableResourcesForMode(mode)
+      if (available.includes("returns") && !current.includes("returns")) {
+        current.push("returns")
       }
     }
 

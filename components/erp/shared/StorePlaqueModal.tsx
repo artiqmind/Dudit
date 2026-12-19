@@ -105,8 +105,6 @@ const PLAQUE_TEMPLATES: PlaqueTemplateConfig[] = [
     },
 ]
 
-const RENDER_SCALE = 3
-
 function roundRect(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -183,9 +181,6 @@ export function StorePlaqueModal({
 
         try {
             const template = selectedTemplate
-            const scale = RENDER_SCALE
-            const W = template.width * scale
-            const H = template.height * scale
 
             let baseImg: HTMLImageElement
             try {
@@ -194,9 +189,22 @@ export function StorePlaqueModal({
                 baseImg = await loadImage(template.fallbackSrc)
             }
 
-            const innerBoxW = template.qrBox.w - template.qrInset * 2
-            const innerBoxH = template.qrBox.h - template.qrInset * 2
-            const qrSize = Math.floor(Math.min(innerBoxW, innerBoxH) * scale)
+            // Preserve full native resolution of high-res assets; only upscale if smaller than 1600px
+            const nativeW = baseImg.naturalWidth || template.width
+            const nativeH = baseImg.naturalHeight || template.height
+            const minTarget = 1600
+            const maxDim = Math.max(nativeW, nativeH)
+            const upscale = maxDim < minTarget ? minTarget / maxDim : 1
+
+            const W = Math.round(nativeW * upscale)
+            const H = Math.round(nativeH * upscale)
+            const scaleX = W / template.width
+            const scaleY = H / template.height
+            const scaleAvg = (scaleX + scaleY) / 2
+
+            const innerBoxW = (template.qrBox.w - template.qrInset * 2) * scaleX
+            const innerBoxH = (template.qrBox.h - template.qrInset * 2) * scaleY
+            const qrSize = Math.floor(Math.min(innerBoxW, innerBoxH))
 
             const qrDataUrl = await QRCode.toDataURL(profileUrl, {
                 width: Math.max(qrSize, 512),
@@ -216,15 +224,15 @@ export function StorePlaqueModal({
             ctx.imageSmoothingQuality = "high"
             ctx.clearRect(0, 0, W, H)
 
-            // Draw base artwork scaled cleanly
+            // Draw base artwork at full native resolution
             ctx.drawImage(baseImg, 0, 0, W, H)
 
             // Cover the inner dashed border cleanly with white while preserving the dark outer frame
-            const maskX = (template.qrBox.x + template.maskInset) * scale
-            const maskY = (template.qrBox.y + template.maskInset) * scale
-            const maskW = (template.qrBox.w - template.maskInset * 2) * scale
-            const maskH = (template.qrBox.h - template.maskInset * 2) * scale
-            const maskRadius = template.maskRadius * scale
+            const maskX = (template.qrBox.x + template.maskInset) * scaleX
+            const maskY = (template.qrBox.y + template.maskInset) * scaleY
+            const maskW = (template.qrBox.w - template.maskInset * 2) * scaleX
+            const maskH = (template.qrBox.h - template.maskInset * 2) * scaleY
+            const maskRadius = template.maskRadius * scaleAvg
 
             ctx.save()
             ctx.fillStyle = "#FFFFFF"
@@ -233,8 +241,8 @@ export function StorePlaqueModal({
             ctx.restore()
 
             // Center QR code inside the placeholder box
-            const centerX = (template.qrBox.x + template.qrBox.w / 2) * scale
-            const centerY = (template.qrBox.y + template.qrBox.h / 2) * scale
+            const centerX = (template.qrBox.x + template.qrBox.w / 2) * scaleX
+            const centerY = (template.qrBox.y + template.qrBox.h / 2) * scaleY
             const qrX = Math.round(centerX - qrSize / 2)
             const qrY = Math.round(centerY - qrSize / 2)
 
