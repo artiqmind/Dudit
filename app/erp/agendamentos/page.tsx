@@ -5,8 +5,8 @@ import AppointmentsPage from "@/components/erp/appointments/AppointmentsPage"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { getAdminClient } from "@/lib/supabase/admin"
 import { scopeActiveOnly } from "@/lib/supabase/query-helpers"
+import { loadSchedulingTeam } from "@/lib/services/scheduling-team"
 import { normalizeOpeningHours } from "@/lib/utils/opening-hours"
 import { requireAuthorizedCustomerContext } from "@/lib/services/authorized-customer-access"
 import { APPOINTMENT_LIST_COLUMNS } from "@/lib/erp/appointment-insights"
@@ -29,7 +29,7 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
     .eq("is_active", true))
 
   if (storeId) {
-    servicesQuery = servicesQuery.eq("store_id", storeId)
+    servicesQuery = servicesQuery.or(`store_id.eq.${storeId},store_id.is.null`)
   }
 
   // Use America/Sao_Paulo date so SSR never drifts into tomorrow after 21:00 BRT (00:00 UTC),
@@ -62,13 +62,8 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
     appointmentsQuery = appointmentsQuery.or(`store_id.eq.${storeId},store_id.is.null`)
   }
 
-  const [partnerUsersRes, partnerRes, customersRes, servicesRes, unavailableRes, appointmentsRes] = await Promise.all([
-    supabase
-      .from("partner_users")
-      .select("id, user_id, role_id, role")
-      .eq("partner_id", partnerId)
-      .order("created_at", { ascending: true })
-      .limit(100),
+  const [team, partnerRes, customersRes, servicesRes, unavailableRes, appointmentsRes] = await Promise.all([
+    loadSchedulingTeam(partnerId),
     supabase
       .from("partners")
       .select("user_id, stores(id, opening_hours)")
@@ -94,50 +89,10 @@ async function loadCatalogs(partnerId: string, storeId?: string | null) {
       .limit(1000),
   ])
 
-  // Resolve team member display names from user_profiles
-  let partnerUsers = partnerUsersRes.data || []
   const partner = partnerRes.data
-  const ownerUserId = partner?.user_id
-
-  // Fix: Ensure owner is in partner_users so they appear in the scheduler.
-  // This satisfies the database foreign key constraint for appointments.
-  if (ownerUserId && !partnerUsers.some((pu: any) => pu.user_id === ownerUserId)) {
-    const admin = getAdminClient()
-    const { data: newPu, error: insertErr } = await admin
-      .from("partner_users")
-      .insert({
-        partner_id: partnerId,
-        user_id: ownerUserId,
-        role_id: "owner",
-        role: "OWNER" // Legacy field support
-      })
-      .select("id, user_id, role_id, role")
-      .single()
-
-    if (!insertErr && newPu) {
-      partnerUsers = [newPu, ...partnerUsers]
-    }
-  }
-
-  const userIds = partnerUsers.map((pu: any) => pu.user_id)
-
-  let profileMap: Record<string, string> = {}
-  if (userIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("user_profiles")
-      .select("user_id, full_name")
-      .in("user_id", userIds)
-    for (const p of profiles || []) {
-      if (p.full_name) profileMap[p.user_id] = p.full_name
-    }
-  }
 
   return {
-    team: partnerUsers.map((pu: any) => ({
-      id: String(pu.id),
-      name: profileMap[pu.user_id] || "Sem nome",
-      role: String(pu.role_id || pu.role || "staff").toUpperCase(),
-    })),
+    team,
     customers: (customersRes.data || []).map((c: any) => ({
       id: c.id,
       name: c.name,

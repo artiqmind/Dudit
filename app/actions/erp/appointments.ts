@@ -42,6 +42,7 @@ import { resolveAppointmentCustomerIds } from "@/lib/erp/appointment-customer-re
 import { formatCurrency, formatDateToBR } from "@/lib/utils/formatters"
 import { getPromotionDisplayName } from "@/lib/utils/promotion-name"
 import { resolveAppointmentServicePriceFromOrderItems } from "@/lib/orders/appointment-order-price"
+import { loadSchedulingTeam } from "@/lib/services/scheduling-team"
 
 export type AppointmentStatus =
   | "Reservado"
@@ -529,6 +530,20 @@ async function syncAppointmentReceivable(params: {
       .eq("partner_id", params.partnerId)
   }
   return existingId
+}
+
+/**
+ * Lightweight team loader for the scheduling screen (owner + employees).
+ * Used as a client-side fallback when SSR catalogs arrive without staff.
+ */
+export async function getAppointmentStaffAction() {
+  try {
+    const { partnerId } = await getPartnerContextWithPermission("view")
+    const team = await loadSchedulingTeam(partnerId)
+    return { success: true, team }
+  } catch (error: any) {
+    return { success: false, error: error?.message || "Erro ao buscar profissionais", team: [] as Array<{ id: string; name: string; role: string }> }
+  }
 }
 
 /** @deprecated Use getAppointmentsByDateRangeAction instead - this fetches ALL appointments with select(*) */

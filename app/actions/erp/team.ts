@@ -11,6 +11,7 @@ import type { RoleId } from "@/lib/permissions/rbac-types"
 import { ALL_ROLES, canModifyUser, canUserInviteRole } from "@/lib/permissions/partner-roles"
 import { unstable_cache } from "next/cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
+import { ensureOwnerPartnerUser } from "@/lib/services/partner-owner"
 
 // ─── Stats Types ────────────────────────────────────────────────────────────
 
@@ -60,11 +61,7 @@ const fetchPartnerTeamMembersCached = (partnerId: string) => unstable_cache(
         if (error) return { members: [], error: error.message }
 
         if (ownerUserId && !partnerUsers?.some((pu: any) => pu.user_id === ownerUserId)) {
-            const { data: newPu } = await admin
-                .from("partner_users")
-                .insert({ partner_id: partnerId, user_id: ownerUserId, role_id: "owner" })
-                .select("id, user_id, role_id, created_at")
-                .single()
+            const newPu = await ensureOwnerPartnerUser(partnerId, ownerUserId)
             if (newPu) partnerUsers = partnerUsers ? [newPu, ...partnerUsers] : [newPu]
         }
 
@@ -210,11 +207,7 @@ export async function getOrderResponsiblesAction(): Promise<{
         let list = partnerUsers || []
 
         if (ownerUserId && !list.some((pu: any) => pu.user_id === ownerUserId)) {
-            const { data: newPu } = await admin
-                .from("partner_users")
-                .insert({ partner_id: context.partnerId, user_id: ownerUserId, role_id: "owner" })
-                .select("id, user_id, role_id, created_at")
-                .single()
+            const newPu = await ensureOwnerPartnerUser(context.partnerId, ownerUserId)
             if (newPu) list = [newPu, ...list]
         }
 

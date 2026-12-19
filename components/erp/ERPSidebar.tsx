@@ -375,7 +375,6 @@ export function ERPSidebar() {
                     newItem.submenu = newItem.submenu.filter((sub) => {
                         if (isQuick) {
                             if (sub.href === "/erp/pdv") return false
-                            if (sub.href === "/erp/devolucoes" && !hasSellingPackAddon && !hasMinimumPlan(planSlug, "crescer")) return false
                             if (sub.href === "/erp/movimentacao-estoque" || sub.href === "/erp/importacao-xml" || sub.href === "/erp/fornecedores" || sub.label === "Notas de Entrada") return false
                             if (sub.href === "/erp/ordens-de-servico") return false
                         }

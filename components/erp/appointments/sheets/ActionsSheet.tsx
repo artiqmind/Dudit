@@ -575,14 +575,16 @@ export const AddUnavailableSheet = ({
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             className="fixed inset-0 z-[60] bg-black/50"
+                            style={{ zIndex: newTypeZIndex }}
                             onClick={() => setIsNewTypeSheetOpen(false)}
                         >
                             <motion.div
-                                initial={{ x: '100%' }}
-                                animate={{ x: 0 }}
-                                exit={{ x: '100%' }}
+                                initial={{ x: '100%', opacity: 1 }}
+                                animate={{ x: 0, opacity: 1 }}
+                                exit={{ x: '100%', opacity: 1 }}
                                 transition={{ type: "spring", stiffness: 400, damping: 40 }}
-                                className="fixed right-4 top-4 bottom-4 w-[450px] overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-dark-surface"
+                                className="fixed right-4 top-4 bottom-4 z-[60] w-[450px] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-dark-surface"
+                                style={{ zIndex: newTypeZIndex }}
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 {NewTypeSheetBody}

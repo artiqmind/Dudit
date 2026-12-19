@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toast } from '@/hooks/use-notification';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { ChevronLeftIcon, XIcon, SearchIcon, ChevronRightIcon, PlusIcon, CalendarIcon, CheckIcon, ClockIcon, RepeatIcon, ArrowRightIcon, ChevronDownIcon, UserIcon, ThreeDotsIcon, Package, AlertCircleIcon } from '@/lib/icons';
+import { ChevronLeftIcon, XIcon, SearchIcon, ChevronRightIcon, PlusIcon, CalendarIcon, CheckIcon, ClockIcon, RepeatIcon, ArrowRightIcon, ChevronDownIcon, UserIcon, ThreeDotsIcon, Package, AlertCircleIcon, ServiceIcon } from '@/lib/icons';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
 import { Button, Input, Dropdown, DropdownItem, AlertModal, DatePicker, TimePicker, FormTextarea, ThreeDotsLoader, IconPlaceholder, Spinner, EmailInput, PhoneInput, Checkbox, MoneyInput, InfoCard, Badge, Tabs, TabsList, TabsTrigger, TabsContent, QuantitySelector, DefaultModal, Tooltip, RadioButton, SkeletonLoader } from '@/components/reusable';
 import { getAvailableTimeSlotsAction, getAppointmentDetailsDataAction, getAppointmentHistoryAction } from '@/app/actions/erp/appointments';
@@ -2137,7 +2137,27 @@ export const AppointmentSheet = ({
                                 </Button>
                             </div>
                             <div className="p-6 space-y-6">
-                                {filteredServices.map((group, idx) => (
+                                {filteredServices.length === 0 ? (
+                                    <IconPlaceholder
+                                        icon={ServiceIcon}
+                                        title={localServices.length === 0 ? "Nenhum serviço cadastrado" : "Nenhum serviço encontrado"}
+                                        subtitle={localServices.length === 0 ? "Cadastre um serviço para começar a agendar." : "Tente outro termo de busca."}
+                                        itemButton={{
+                                            text: "Cadastrar serviço",
+                                            action: () => {
+                                                setNewServiceName("");
+                                                setNewServicePrice(0);
+                                                setNewServiceDuration("");
+                                                setServiceNameError(null);
+                                                setServicePriceError(null);
+                                                setServiceDurationError(null);
+                                                setIsNewServiceSheetOpen(true);
+                                            },
+                                            variant: "filled",
+                                        }}
+                                    />
+                                ) : (
+                                    filteredServices.map((group, idx) => (
                                     <div key={idx}>
                                         {group.category_display && <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-3">{group.category}</h3>}
                                         <div className="space-y-3">
@@ -2174,7 +2194,7 @@ export const AppointmentSheet = ({
                                             })}
                                         </div>
                                     </div>
-                                ))}
+                                )))}
                             </div>
                         </motion.div>
                     )}

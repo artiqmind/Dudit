@@ -61,10 +61,15 @@ const NUMERIC_FIELDS = new Set([
 ])
 
 // Apenas dimensões e pesos aceitam decimal (vírgula/ponto).
-// Os demais campos numéricos (preços, estoque, etc.) permanecem como inteiros.
+// Os demais campos numéricos (estoque, etc.) permanecem como inteiros.
 const DECIMAL_FIELDS = new Set([
     "weight_gross", "weight_net", "width", "height", "length",
 ])
+
+// Campos de preço são controlados pelo MoneyInput, que emite o valor em reais
+// já dividido por 100 (ex.: 0.05). O separador decimal precisa ser preservado;
+// caso contrário "0.05" vira "005" e o campo passa a digitar da esquerda pra direita.
+const MONEY_FIELDS = new Set(["price", "costPrice", "promotional_price"])
 
 const BOOLEAN_FIELDS = new Set(["is_active", "allow_sell_without_stock", "show_in_marketplace", "show_price_in_store"])
 
@@ -438,7 +443,12 @@ const AddProductPage: FC<AddProductPageProps> = ({
                 if (value === null || value === undefined) return { ...prev, [name]: "" }
                 let raw = String(value)
                 if (raw === "") return { ...prev, [name]: "" }
-                
+
+                // Preços vindos do MoneyInput já são números em reais (ex.: 0.05)
+                if (MONEY_FIELDS.has(name)) {
+                    return { ...prev, [name]: typeof value === "number" ? value : raw.replace(/[^\d,.-]/g, "") }
+                }
+
                 // Apenas campos de dimensões e pesos aceitam decimal
                 if (DECIMAL_FIELDS.has(name)) {
                     // Allow digits, comma, dot, minus. Normalize dot to comma (pt-BR).
@@ -450,7 +460,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                         raw = parts[0] + "," + parts.slice(1).join("")
                     }
                 } else {
-                    // Demais numéricos (preços, estoque, etc.): apenas dígitos (inteiros)
+                    // Demais numéricos (estoque, etc.): apenas dígitos (inteiros)
                     raw = raw.replace(/[^\d-]/g, "")
                 }
                 return { ...prev, [name]: raw }

@@ -54,54 +54,60 @@ interface PlaqueTemplateConfig {
     qrInset: number
 }
 
+/**
+ * Bump this whenever the artwork files in /public/images/qr-materials change,
+ * so browsers / the PWA service worker don't serve a stale low-res copy.
+ */
+const ASSET_VERSION = "2"
+
 const PLAQUE_TEMPLATES: PlaqueTemplateConfig[] = [
     {
         id: "placa-porta",
         title: "Placa para porta ou vitrine",
         description: "Formato quadrado, ideal para colar na porta, fachada ou vitrine da sua loja.",
         icon: StoreIcon,
-        imageSrc: "/images/qr-materials/placa-porta.jpg",
-        fallbackSrc: "/api/assets/qr-dino?mascot=placa-porta",
+        imageSrc: `/images/qr-materials/placa-porta.jpg?v=${ASSET_VERSION}`,
+        fallbackSrc: `/api/assets/qr-dino?mascot=placa-porta&v=${ASSET_VERSION}`,
         fileSlug: "placa-porta",
         printOrientation: "portrait",
-        width: 492,
-        height: 492,
-        qrBox: { x: 38, y: 268, w: 186, h: 186 },
-        maskInset: 4,
-        maskRadius: 12,
-        qrInset: 14,
+        width: 2048,
+        height: 2048,
+        qrBox: { x: 158, y: 1116, w: 774, h: 774 },
+        maskInset: 16,
+        maskRadius: 48,
+        qrInset: 58,
     },
     {
         id: "display-acrilico",
         title: "Display de acrílico (balcão)",
         description: "Formato vertical, ideal para plaquinhas de acrílico no balcão ou nas mesas.",
         icon: QRCodeIcon,
-        imageSrc: "/images/qr-materials/display-acrilico.jpg",
-        fallbackSrc: "/api/assets/qr-dino?mascot=display-acrilico",
+        imageSrc: `/images/qr-materials/display-acrilico.jpg?v=${ASSET_VERSION}`,
+        fallbackSrc: `/api/assets/qr-dino?mascot=display-acrilico&v=${ASSET_VERSION}`,
         fileSlug: "display-acrilico",
         printOrientation: "portrait",
-        width: 420,
-        height: 561,
-        qrBox: { x: 114, y: 270, w: 192, h: 191 },
-        maskInset: 4,
-        maskRadius: 12,
-        qrInset: 14,
+        width: 1752,
+        height: 2336,
+        qrBox: { x: 478, y: 1125, w: 796, h: 797 },
+        maskInset: 16,
+        maskRadius: 48,
+        qrInset: 58,
     },
     {
         id: "cartao-pedido",
         title: "Cartão para enviar com o pedido",
         description: "Formato horizontal de agradecimento, ideal para enviar junto com os pedidos e entregas.",
         icon: PackageIcon,
-        imageSrc: "/images/qr-materials/cartao-pedido.jpg",
-        fallbackSrc: "/api/assets/qr-dino?mascot=cartao-pedido",
+        imageSrc: `/images/qr-materials/cartao-pedido.jpg?v=${ASSET_VERSION}`,
+        fallbackSrc: `/api/assets/qr-dino?mascot=cartao-pedido&v=${ASSET_VERSION}`,
         fileSlug: "cartao-pedido",
         printOrientation: "landscape",
-        width: 599,
-        height: 399,
-        qrBox: { x: 377, y: 70, w: 170, h: 172 },
-        maskInset: 4,
-        maskRadius: 12,
-        qrInset: 13,
+        width: 2496,
+        height: 1664,
+        qrBox: { x: 1565, y: 290, w: 717, h: 718 },
+        maskInset: 16,
+        maskRadius: 48,
+        qrInset: 54,
     },
 ]
 
@@ -124,6 +130,39 @@ function roundRect(
     ctx.lineTo(x, y + radius)
     ctx.quadraticCurveTo(x, y, x + radius, y)
     ctx.closePath()
+}
+
+/**
+ * Draws the QR code module-by-module as vector rectangles at the exact target size,
+ * so it's always perfectly sharp (no bitmap resampling / blurry edges).
+ */
+function drawCrispQRCode(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string
+) {
+    const qr = QRCode.create(text, { errorCorrectionLevel: "M" })
+    const count: number = qr.modules.size
+    const data: ArrayLike<number | boolean> = qr.modules.data
+    // Snap module size to whole pixels so every module edge lands on a pixel boundary
+    const moduleSize = Math.max(1, Math.floor(size / count))
+    const drawn = moduleSize * count
+    const offsetX = Math.round(x + (size - drawn) / 2)
+    const offsetY = Math.round(y + (size - drawn) / 2)
+
+    ctx.save()
+    ctx.fillStyle = color
+    for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count; col++) {
+            if (data[row * count + col]) {
+                ctx.fillRect(offsetX + col * moduleSize, offsetY + row * moduleSize, moduleSize, moduleSize)
+            }
+        }
+    }
+    ctx.restore()
 }
 
 const loadImage = (src: string): Promise<HTMLImageElement> => {
@@ -189,34 +228,15 @@ export function StorePlaqueModal({
                 baseImg = await loadImage(template.fallbackSrc)
             }
 
-            // Preserve full native resolution of high-res assets; only upscale if smaller than 1600px
-            const nativeW = baseImg.naturalWidth || template.width
-            const nativeH = baseImg.naturalHeight || template.height
-            const minTarget = 1600
-            const maxDim = Math.max(nativeW, nativeH)
-            const upscale = maxDim < minTarget ? minTarget / maxDim : 1
+            // Always render at the template's native (high-res) size - never downscale the artwork
+            // (template coordinates are measured on the high-res originals)
+            const W = template.width
+            const H = template.height
+            const scaleAvg = 1
 
-            const W = Math.round(nativeW * upscale)
-            const H = Math.round(nativeH * upscale)
-            const scaleX = W / template.width
-            const scaleY = H / template.height
-            const scaleAvg = (scaleX + scaleY) / 2
-
-            const innerBoxW = (template.qrBox.w - template.qrInset * 2) * scaleX
-            const innerBoxH = (template.qrBox.h - template.qrInset * 2) * scaleY
+            const innerBoxW = template.qrBox.w - template.qrInset * 2
+            const innerBoxH = template.qrBox.h - template.qrInset * 2
             const qrSize = Math.floor(Math.min(innerBoxW, innerBoxH))
-
-            const qrDataUrl = await QRCode.toDataURL(profileUrl, {
-                width: Math.max(qrSize, 512),
-                margin: 0,
-                color: {
-                    dark: "#0B241E",
-                    light: "#FFFFFF",
-                },
-                errorCorrectionLevel: "M",
-            })
-
-            const qrImg = await loadImage(qrDataUrl)
 
             canvas.width = W
             canvas.height = H
@@ -228,10 +248,10 @@ export function StorePlaqueModal({
             ctx.drawImage(baseImg, 0, 0, W, H)
 
             // Cover the inner dashed border cleanly with white while preserving the dark outer frame
-            const maskX = (template.qrBox.x + template.maskInset) * scaleX
-            const maskY = (template.qrBox.y + template.maskInset) * scaleY
-            const maskW = (template.qrBox.w - template.maskInset * 2) * scaleX
-            const maskH = (template.qrBox.h - template.maskInset * 2) * scaleY
+            const maskX = template.qrBox.x + template.maskInset
+            const maskY = template.qrBox.y + template.maskInset
+            const maskW = template.qrBox.w - template.maskInset * 2
+            const maskH = template.qrBox.h - template.maskInset * 2
             const maskRadius = template.maskRadius * scaleAvg
 
             ctx.save()
@@ -241,12 +261,12 @@ export function StorePlaqueModal({
             ctx.restore()
 
             // Center QR code inside the placeholder box
-            const centerX = (template.qrBox.x + template.qrBox.w / 2) * scaleX
-            const centerY = (template.qrBox.y + template.qrBox.h / 2) * scaleY
+            const centerX = template.qrBox.x + template.qrBox.w / 2
+            const centerY = template.qrBox.y + template.qrBox.h / 2
             const qrX = Math.round(centerX - qrSize / 2)
             const qrY = Math.round(centerY - qrSize / 2)
 
-            ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize)
+            drawCrispQRCode(ctx, profileUrl, qrX, qrY, qrSize, "#0B241E")
         } catch (err) {
             console.error("Erro na renderização do canvas:", err)
         } finally {
