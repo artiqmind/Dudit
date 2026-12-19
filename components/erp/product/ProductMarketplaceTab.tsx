@@ -3,10 +3,10 @@
 import React, { useState, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { extractSpecifications } from "@/lib/utils/specifications"
-import { Input, FormDropdown, RichTextEditor, Button, Accordion, IconPlaceholder, FormSection, Badge, Checkbox, SidebarCard } from "@/components/reusable"
+import { Input, FormDropdown, RichTextEditor, Button, Accordion, IconPlaceholder, FormSection, Badge, Checkbox, SidebarCard, Combobox } from "@/components/reusable"
 import { TagsManagerModal } from "@/components/erp/shared/TagsManagerModal"
 import { TagsListItem } from "@/components/erp/shared/TagsListItem"
-import { TrashIcon, ArrowUpDownIcon, ChevronDownIcon, LockIcon } from "@/lib/icons"
+import { TrashIcon, ArrowUpDownIcon, ChevronDownIcon, LockIcon, PlusIcon } from "@/lib/icons"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import ProductVideoSection from "./ProductVideoSection"
 import { ProductAddonsSection } from "./ProductAddonsSection"
@@ -47,6 +47,9 @@ interface ProductMarketplaceTabProps {
     addonsPlanBlocked?: boolean
     storeFulfillmentCapabilities?: StoreFulfillmentCapabilities
     isDesapego?: boolean
+    brands?: { label: string, value: string }[]
+    openAddItemModal?: (type: any) => void
+    metadataPlanBlocked?: boolean
 }
 
 export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
@@ -60,6 +63,9 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
     addonsPlanBlocked = false,
     storeFulfillmentCapabilities = DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
     isDesapego = false,
+    brands = [],
+    openAddItemModal,
+    metadataPlanBlocked = false,
 }) => {
     const { openPlanUpgrade } = usePlanUpgrade()
     const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
@@ -70,6 +76,59 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
             target: { name, value }
         })
     }
+
+    const handleBrandChange = (v: string) => {
+        if (!v || !v.trim()) {
+            manualChange("brand_id", "")
+            manualChange("brand", "")
+            return
+        }
+        const trimmed = v.trim()
+        const matched = brands.find(b => b && (b.value === trimmed || (b.label || "").toLowerCase() === trimmed.toLowerCase()))
+        if (matched) {
+            manualChange("brand_id", matched.value)
+            manualChange("brand", matched.label)
+        } else {
+            manualChange("brand_id", "")
+            manualChange("brand", trimmed)
+        }
+    }
+
+    const brandName = useMemo(() => {
+        return brands.find(b => b.value === productData?.brand_id)?.label || productData?.brand || "-"
+    }, [brands, productData?.brand_id, productData?.brand])
+
+    const brandField = (
+        <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-brand-dark dark:text-dark-heading">
+                Marca
+            </label>
+            <Combobox
+                options={brands}
+                value={productData?.brand_id || productData?.brand || ""}
+                onChange={handleBrandChange}
+                disabled={!isEditing}
+                width="w-full"
+                creatable={true}
+                searchPlaceholder="Buscar ou digitar marca..."
+                placeholder="Selecione ou digite..."
+                createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
+                actionItem={{
+                    label: metadataPlanBlocked ? (
+                        <span className="inline-flex items-center gap-1.5">
+                            Nova marca
+                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                        </span>
+                    ) : "Criar nova marca",
+                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                    onClick: () => {
+                        if (metadataPlanBlocked) openPlanUpgrade("crescer")
+                        else openAddItemModal?.("brand")
+                    }
+                }}
+            />
+        </div>
+    )
 
     const attributes = Array.isArray(productData?.attributes) ? productData.attributes : []
     const tags = Array.isArray(productData?.tags) ? productData.tags : []
@@ -227,6 +286,14 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                                     {productData?.productType || "Físico"}
                                 </span>
                             </div>
+                            {isDesapego && (
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                        {brandName}
+                                    </span>
+                                </div>
+                            )}
                             {isDigital ? (
                                 <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body">Formato de Entrega</span>
@@ -522,6 +589,8 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                                 />
                             )}
 
+                            {isDesapego && brandField}
+
                             <div className="grid grid-cols-2 gap-4">
                                 <Input
                                     label="Disponibilidade"
@@ -659,6 +728,8 @@ export const ProductMarketplaceTab: React.FC<ProductMarketplaceTabProps> = ({
                                     width="w-full"
                                 />
                             )}
+
+                            {isDesapego && brandField}
 
                             <div className="grid grid-cols-2 gap-4">
                                 <Input

@@ -242,7 +242,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const canAccessDelivery = canRbac("settings.settings_delivery")
   const canAccessSalesSettings = canRbac("settings.settings_negocio") && !isDesapego
   const canAccessReceipts = canRbac("settings.settings_messages") && !isDesapego
-  const canAccessBusinessData = canRbac("settings.settings_negocio") && !isDesapego
+  const canAccessBusinessData = canRbac("settings.settings_negocio")
   const canAccessResources = canRbac("settings.settings_resources")
   const hasSalesSettings =
     canAccessSalesSettings ||
@@ -329,7 +329,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
                         <ListItem
                           icon={Store}
                           title="Minha Vitrine"
-                          description={isDesapego ? "Personalize banner, logo, status da vitrine e endereço." : "Personalize o banner, logo e o status de exibição da sua vitrine online."}
+                          description={isDesapego ? "Personalize banner, logo e status da vitrine." : "Personalize o banner, logo e o status de exibição da sua vitrine online."}
                           onClick={() => navigateToSubpage("vitrine")}
                           showChevron
                           className="px-4 py-3"
@@ -551,7 +551,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
               onBack={() => navigateToSubpage("home")}
             />
           )}
-          {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} onBack={() => navigateToSubpage("home")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
+          {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} serviceAttendanceResourceActive={isSystemResourceActive(businessInfo, "services")} onBack={() => navigateToSubpage("home")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
           {activePage === "resources" && <SystemResourcesSubPage key="resources" businessInfo={businessInfo} planSlug={planSlug} hasLogisticsAddon={hasSfAddon} hasSellingPackAddon={hasMpAddon} onBack={() => navigateToSubpage("home")} />}
       </div>
     </FadeIn>

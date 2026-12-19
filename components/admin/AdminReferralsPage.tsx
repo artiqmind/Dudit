@@ -1,11 +1,13 @@
 "use client"
 
-import React, { useMemo, useState, useTransition, useCallback } from "react"
+import { useMemo, useState, useTransition, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
     Button,
     Badge,
     Input,
+    FormTextarea,
+    Checkbox,
     IconPlaceholder,
     Pagination,
     DefaultModal,
@@ -64,18 +66,18 @@ const getReferrerStatusBadge = (ref: AdminReferrerSummary) => {
             <Badge variant="gray">Abaixo do mín.</Badge>
         )
     }
-    if (st === "maturing") return <Badge variant="blue">Em carência</Badge>
+    if (st === "maturing") return <Badge variant="blue" icon={null}>Em carência</Badge>
     if (st === "paid") return <Badge variant="green">Quitado</Badge>
     return <Badge variant="gray">Sem saldo</Badge>
 }
 
 const getCommissionStatusBadge = (comm: AdminReferralCommissionDetail) => {
-    if (comm.clawbackAt) return <Badge variant="red">Estorno pós-pago</Badge>
+    if (comm.clawbackAt) return <Badge variant="red" icon={null}>Estorno pós-pago</Badge>
     if (comm.status === "paid") return <Badge variant="green">Pago</Badge>
     if (comm.status === "cancelled") return <Badge variant="red">Cancelado</Badge>
     if (comm.fraudFlag) return <Badge variant="red">Suspeita</Badge>
-    if (!comm.isMature) return <Badge variant="blue">Carência · {formatDate(comm.availableAt)}</Badge>
-    return <Badge variant="orange">Disponível</Badge>
+    if (!comm.isMature) return <Badge variant="blue" icon={null}>Carência · {formatDate(comm.availableAt)}</Badge>
+    return <Badge variant="orange" icon={null}>Disponível</Badge>
 }
 
 const getSubscriptionStatusBadge = (planName: string, status: string) => {
@@ -116,6 +118,16 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
     }>({ open: false, referrer: null, amount: 0 })
     const [payoutNote, setPayoutNote] = useState("")
     const [isSubmittingPayout, setIsSubmittingPayout] = useState(false)
+
+    const [statusModal, setStatusModal] = useState<{
+        open: boolean
+        referrer: AdminReferrerSummary | null
+        nextActive: boolean
+    }>({ open: false, referrer: null, nextActive: false })
+    const [statusReason, setStatusReason] = useState("")
+    const [sendAppNotification, setSendAppNotification] = useState(true)
+    const [sendEmailNotification, setSendEmailNotification] = useState(true)
+    const [isSubmittingStatus, setIsSubmittingStatus] = useState(false)
 
     const refreshData = useCallback(() => {
         startTransition(async () => {
@@ -255,19 +267,64 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
         }
     }
 
-    const handleToggleReferrerActive = async (ref: AdminReferrerSummary) => {
-        const nextActive = !ref.isActive
-        const res = await adminToggleReferrerActiveAction(ref.userId, nextActive)
-        if (res.success) {
-            notifySuccess(
-                nextActive ? "Indicador reativado" : "Indicador suspenso",
-                nextActive
-                    ? "Este usuário voltou a gerar novas comissões."
-                    : "Este usuário não receberá novas comissões até ser reativado."
+    const openStatusModal = (ref: AdminReferrerSummary) => {
+        setStatusReason("")
+        setSendAppNotification(true)
+        setSendEmailNotification(Boolean(ref.email))
+        setStatusModal({
+            open: true,
+            referrer: ref,
+            nextActive: !ref.isActive,
+        })
+    }
+
+    const closeStatusModal = () => {
+        if (isSubmittingStatus) return
+        setStatusModal({ open: false, referrer: null, nextActive: false })
+        setStatusReason("")
+    }
+
+    const handleConfirmToggleReferrerActive = async () => {
+        if (!statusModal.referrer) return
+        const { referrer, nextActive } = statusModal
+        const trimmedReason = statusReason.trim()
+
+        if (!nextActive && !trimmedReason) {
+            notifyError("Motivo obrigatório", "Informe o motivo da suspensão do indicador.")
+            return
+        }
+
+        setIsSubmittingStatus(true)
+        try {
+            const res = await adminToggleReferrerActiveAction(
+                referrer.userId,
+                nextActive,
+                trimmedReason || undefined,
+                {
+                    sendInAppNotification: sendAppNotification,
+                    sendEmail: sendEmailNotification && Boolean(referrer.email),
+                }
             )
-            refreshData()
-        } else {
-            notifyError("Erro", res.error || "Não foi possível atualizar status do indicador.")
+            if (res.success) {
+                const channels: string[] = []
+                if (res.notificationSent) channels.push("Dudit/PWA")
+                if (res.emailSent) channels.push("e-mail")
+                const notifSuffix = channels.length > 0 ? ` Notificação enviada via ${channels.join(" e ")}.` : ""
+
+                notifySuccess(
+                    nextActive ? "Indicador reativado" : "Indicador suspenso",
+                    (nextActive
+                        ? "Este usuário voltou a gerar novas comissões."
+                        : "Este usuário não receberá novas comissões até ser reativado.") + notifSuffix
+                )
+                setStatusModal({ open: false, referrer: null, nextActive: false })
+                setStatusReason("")
+                refreshData()
+            } else {
+                notifyError("Erro", res.error || "Não foi possível atualizar status do indicador.")
+            }
+        } finally {
+            setIsSubmittingStatus(false)
         }
     }
 
@@ -677,7 +734,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                         <>
                             <Button
                                 variant="outline"
-                                onClick={() => handleToggleReferrerActive(detailReferrer)} className="h-11 flex-1 sm:flex-none"
+                                onClick={() => openStatusModal(detailReferrer)} className="h-11 flex-1 sm:flex-none"
                             >
                                 {detailReferrer.isActive ? "Suspender indicador" : "Reativar indicador"}
                             </Button>
@@ -794,7 +851,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                                     <Button
                                                                         size="sm"
                                                                         variant="outline"
-                                                                        className="h-7 px-2 text-[11px]"
+                                                                        className="h-7"
                                                                         onClick={() => handleRevokeReferralLink(item.referralId)}
                                                                     >
                                                                         Revogar
@@ -867,8 +924,7 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                         {comm.status === "pending" ? (
                                                             <div className="inline-flex items-center gap-1.5">
                                                                 <Button
-                                                                    size="sm"
-                                                                    className="h-7 px-2.5 text-xs"
+                                                                    className="h-7"
                                                                     onClick={() =>
                                                                         setPayoutModal({
                                                                             open: true,
@@ -881,9 +937,8 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                                                     Pagar
                                                                 </Button>
                                                                 <Button
-                                                                    size="sm"
                                                                     variant="outline"
-                                                                    className="h-7 px-2.5 text-xs"
+                                                                    className="h-7"
                                                                     onClick={() => handleCancelCommission(comm.id)}
                                                                 >
                                                                     Cancelar
@@ -902,6 +957,88 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                                 </div>
                             )}
                         </FormSection>
+                    </div>
+                )}
+            </DefaultModal>
+
+            {/* Modal de Suspensão / Reativação do Indicador */}
+            <DefaultModal
+                isOpen={statusModal.open}
+                onClose={closeStatusModal}
+                title={statusModal.nextActive ? "Reativar indicador" : "Suspender indicador"}
+                maxWidth="md"
+                footer={
+                    <>
+                        <Button
+                            variant="outline"
+                            onClick={closeStatusModal}
+                            disabled={isSubmittingStatus}
+                            className="h-11 flex-1 sm:flex-none"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            variant={statusModal.nextActive ? "default" : "destructive"}
+                            onClick={handleConfirmToggleReferrerActive}
+                            isLoading={isSubmittingStatus}
+                            disabled={!statusModal.nextActive && !statusReason.trim()}
+                            className="h-11 flex-1 sm:flex-none"
+                        >
+                            {statusModal.nextActive ? "Confirmar reativação" : "Confirmar suspensão"}
+                        </Button>
+                    </>
+                }
+            >
+                {statusModal.referrer && (
+                    <div className="space-y-4">
+                        <InfoCard
+                            color={statusModal.nextActive ? "green" : "orange"}
+                            title={statusModal.referrer.fullName}
+                            message={
+                                statusModal.nextActive
+                                    ? "Ao reativar, o indicador volta a acumular novas comissões pelo link de indicação."
+                                    : "Ao suspender, o indicador não receberá novas comissões até ser reativado."
+                            }
+                        />
+
+                        <FormTextarea
+                            label={
+                                statusModal.nextActive
+                                    ? "Motivo / observação da reativação (opcional)"
+                                    : "Motivo da suspensão *"
+                            }
+                            value={statusReason}
+                            onChange={(e) => setStatusReason(e.target.value)}
+                            placeholder={
+                                statusModal.nextActive
+                                    ? "Ex.: Análise concluída e participação regularizada."
+                                    : "Ex.: Indício de auto-indicação / violação dos termos do programa."
+                            }
+                            rows={3}
+                            maxLength={500}
+                            showCharacterCount
+                            className="w-full"
+                        />
+
+                        <div className="space-y-3 pt-1">
+                            <Checkbox
+                                id="referral-status-notify-app"
+                                label="Enviar notificação no Dudit / PWA"
+                                checked={sendAppNotification}
+                                onCheckedChange={(checked) => setSendAppNotification(!!checked)}
+                            />
+                            <Checkbox
+                                id="referral-status-notify-email"
+                                label={
+                                    statusModal.referrer.email
+                                        ? `Enviar também por e-mail (${statusModal.referrer.email})`
+                                        : "Enviar também por e-mail (sem e-mail cadastrado)"
+                                }
+                                checked={sendEmailNotification && Boolean(statusModal.referrer.email)}
+                                onCheckedChange={(checked) => setSendEmailNotification(!!checked)}
+                                disabled={!statusModal.referrer.email}
+                            />
+                        </div>
                     </div>
                 )}
             </DefaultModal>

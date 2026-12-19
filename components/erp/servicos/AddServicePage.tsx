@@ -503,7 +503,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                 duration_minutes: Number(serviceData.duration_minutes) || 60,
                 buffer_minutes: Number(serviceData.buffer_minutes) || 0,
                 service_type: serviceData.service_type,
-                show_in_marketplace: !!serviceData.show_in_marketplace,
+                show_in_marketplace: isDesapego ? true : !!serviceData.show_in_marketplace,
                 show_price_in_store: serviceData.show_price_in_store !== false,
                 fulfillment_modes: serviceData.fulfillment_modes || ["on_site"],
                 recurrence_interval_value: serviceData.recurrence_interval_value ? Number(serviceData.recurrence_interval_value) : null,
@@ -520,7 +520,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                 technical_details: serviceData.technical_details,
                 resources: serviceData.resources || [],
                 assigned_staff: serviceData.assigned_staff || { all: true, staff_ids: [] },
-                is_active: serviceData.is_active,
+                is_active: isDesapego ? true : serviceData.is_active,
                 images: cleanedFinalImages,
                 isDuplicate: internalMode === "duplicate",
             }
@@ -544,7 +544,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
             setIsSavingService(false)
             isSubmittingRef.current = false
         }
-    }, [validateServiceData, serviceData, partnerId, storeId, internalMode, initialService, serviceId, notifySuccess, notifyError, onClose, onBack, blockedImages, onSave])
+    }, [validateServiceData, serviceData, partnerId, storeId, internalMode, initialService, serviceId, notifySuccess, notifyError, onClose, onBack, blockedImages, onSave, isDesapego])
 
     const handleGenerateRandomCode = useCallback(() => {
         const randomCode = generateSKUBase(serviceData.name)
@@ -789,6 +789,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                                             }}
                                             onVideoChange={(video) => setServiceData((prev: any) => ({ ...prev, ...video }))}
                                             videoPlanBlocked={videoPlanBlocked}
+                                            isDesapego={isDesapego}
                                         />
                                     </FadeIn>
                                 )}

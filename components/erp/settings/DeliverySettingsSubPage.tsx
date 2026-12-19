@@ -80,7 +80,7 @@ function checkOverlap(start1: string, end1: string, start2: string, end2: string
     return false;
 }
 
-export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }: { partnerId: string; storeId?: string | null; onBack: () => void; planGate?: { requiredPlanSlug: "crescer" | "escalar" } }) {
+export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, serviceAttendanceResourceActive = true }: { partnerId: string; storeId?: string | null; onBack: () => void; planGate?: { requiredPlanSlug: "crescer" | "escalar" }; serviceAttendanceResourceActive?: boolean }) {
   const router = useRouter()
     const { openPlanUpgrade } = usePlanUpgrade()
     const { success: notifySuccess, error: notifyError } = useNotification()
@@ -96,6 +96,10 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
     const [editingRule, setEditingRule] = useState<any | null>(null)
     const [ruleToDelete, setRuleToDelete] = useState<any | null>(null)
     const [activeTab, setActiveTab] = useState<string>("delivery")
+    const showServiceAttendanceTab = serviceAttendanceResourceActive
+    useEffect(() => {
+        if (!showServiceAttendanceTab && activeTab === "service") setActiveTab("delivery")
+    }, [showServiceAttendanceTab, activeTab])
     const [settings, setSettings] = useState({
         baseFee: "0",
         includedKm: "0",
@@ -260,7 +264,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                         </h1>
 
                                         <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                            Gerencie taxas de delivery{hasSuperFrete ? ", frete por transportadora" : ""} e atendimento a domicílio
+                                            Gerencie taxas de delivery{hasSuperFrete ? ", frete por transportadora" : ""}{showServiceAttendanceTab ? " e atendimento a domicílio" : ""}
                                         </div>
                                     </div>
 
@@ -297,7 +301,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                                 } else {
                                                     notifyError("Erro ao salvar", res.error || "Ocorreu um erro ao salvar as configurações.")
                                                 }
-                                                if (serviceAttendanceEnabled) {
+                                                if (serviceAttendanceEnabled && showServiceAttendanceTab) {
                                                     const svcRes = await upsertServiceAttendanceSettingsAction({
                                                         partnerId,
                                                         storeId,
@@ -331,7 +335,9 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                         {carrierEnabled && (
                                             <TabsTrigger value="carrier">Transportadora</TabsTrigger>
                                         )}
-                                        <TabsTrigger value="service">Atendimento a domicílio</TabsTrigger>
+                                        {showServiceAttendanceTab && (
+                                            <TabsTrigger value="service">Atendimento a domicílio</TabsTrigger>
+                                        )}
                                     </TabsList>
                                 </div>
                             </div>
@@ -952,6 +958,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                 )}
 
                                 {/* Tab: Atendimento a domicílio */}
+                                {showServiceAttendanceTab && (
                                 <TabsContent value="service" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                                         {!serviceAttendanceEnabled ? (
@@ -1034,6 +1041,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                                         )}
                                     </motion.div>
                                 </TabsContent>
+                                )}
                             </AnimatePresence>
                         </div>
                     </div>
@@ -1071,7 +1079,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate }
                             } else {
                                 notifyError("Erro ao salvar", res.error || "Ocorreu um erro ao salvar as configurações.")
                             }
-                            if (serviceAttendanceEnabled) {
+                            if (serviceAttendanceEnabled && showServiceAttendanceTab) {
                                 const svcRes = await upsertServiceAttendanceSettingsAction({
                                     partnerId,
                                     storeId,

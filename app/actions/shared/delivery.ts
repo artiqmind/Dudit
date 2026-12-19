@@ -748,6 +748,15 @@ export async function upsertServiceAttendanceSettingsAction(input: {
     await requireStoreAccess(input.storeId, input.partnerId)
   }
 
+  // Atendimento a domicílio também depende do recurso de Serviços estar ativo.
+  const capabilities = await getPartnerCapabilities(input.partnerId, { storeId: input.storeId || null })
+  if (!capabilities.isResourceActive("services")) {
+    return {
+      success: false as const,
+      error: "O recurso de Serviços está desativado nas configurações do seu negócio.",
+    }
+  }
+
   const plan = await getPartnerPlan(input.partnerId)
   // Atendimento a domicílio acompanha o delivery: plano Crescer+ ou add-on
   // logístico (Pacote Venda Online no Começar / Frete Nacional no Crescer).

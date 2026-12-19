@@ -164,35 +164,46 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                <div className="flex flex-col">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Status</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                        {serviceData.is_active ? "Ativo" : "Inativo"}
-                                    </span>
-                                </div>
-
-                                <div className="flex flex-col">
-                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Exibir na Vitrine</span>
-                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                        {serviceData.show_in_marketplace !== false ? "Sim" : "Não"}
-                                    </span>
-                                </div>
-
-                                <div>
-                                    <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium block mb-2">Formas de Atendimento</span>
-                                    <div className="flex flex-wrap gap-2">
-                                        {modes.includes("on_site") && (
-                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
-                                                No estabelecimento
-                                            </span>
-                                        )}
-                                        {modes.includes("customer_location") && (
-                                            <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
-                                                No endereço do cliente
-                                            </span>
-                                        )}
+                                {isDesapego ? (
+                                    <div className="flex flex-col">
+                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Duração do Serviço</span>
+                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                            {serviceData.duration_minutes ? `${serviceData.duration_minutes} minutos` : "Não informada"}
+                                        </span>
                                     </div>
-                                </div>
+                                ) : (
+                                    <>
+                                        <div className="flex flex-col">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Status</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                                {serviceData.is_active ? "Ativo" : "Inativo"}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex flex-col">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Exibir na Vitrine</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                                {serviceData.show_in_marketplace !== false ? "Sim" : "Não"}
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium block mb-2">Formas de Atendimento</span>
+                                            <div className="flex flex-wrap gap-2">
+                                                {modes.includes("on_site") && (
+                                                    <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                                        No estabelecimento
+                                                    </span>
+                                                )}
+                                                {modes.includes("customer_location") && (
+                                                    <span className="px-3 py-1.5 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/50 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                                                        No endereço do cliente
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </FormSection>
@@ -224,7 +235,7 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                 </div>
                             )}
 
-                            {!isFree && !isDesapego && (
+                            {!isFree && (
                                 <div className="flex flex-col">
                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body">Preço Promocional</span>
                                     <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
@@ -360,42 +371,70 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                                 />
                             </div>
 
-                            <div className="col-span-12 lg:col-span-6">
-                                <FormDropdown
-                                    label="Status"
-                                    options={[{ value: "true", label: "Ativo" }, { value: "false", label: "Inativo" }]}
-                                    value={String(serviceData.is_active)}
-                                    setValue={(v) => handleFieldChange({ target: { name: "is_active", value: v === "true" } })}
-                                    disabled={!isEditing}
-                                    width="w-full"
-                                />
-                            </div>
+                            {isDesapego ? (
+                                <div className="col-span-12 lg:col-span-6">
+                                    <Input
+                                        label="Duração do Serviço (minutos)"
+                                        name="duration_minutes"
+                                        type="number"
+                                        min={1}
+                                        max={525600}
+                                        value={serviceData.duration_minutes || ""}
+                                        onChange={handleFieldChange}
+                                        disabled={!isEditing}
+                                        required
+                                        error={fieldErrors?.has("duration_minutes") || Number(serviceData.duration_minutes || 0) > 525600}
+                                        errorMessage={
+                                            Number(serviceData.duration_minutes || 0) > 525600
+                                                ? "Duração máxima permitida é de 1 ano"
+                                                : fieldErrors?.has("duration_minutes")
+                                                    ? "Duração é obrigatória"
+                                                    : undefined
+                                        }
+                                        dataField="duration_minutes"
+                                    />
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="col-span-12 lg:col-span-6">
+                                        <FormDropdown
+                                            label="Status"
+                                            options={[{ value: "true", label: "Ativo" }, { value: "false", label: "Inativo" }]}
+                                            value={String(serviceData.is_active)}
+                                            setValue={(v) => handleFieldChange({ target: { name: "is_active", value: v === "true" } })}
+                                            disabled={!isEditing}
+                                            width="w-full"
+                                        />
+                                    </div>
 
-                            <div className="col-span-12 lg:col-span-6">
-                                <FormDropdown
-                                    label="Exibir na Vitrine"
-                                    options={[{ value: "true", label: "Sim" }, { value: "false", label: "Não" }]}
-                                    value={String(serviceData.show_in_marketplace)}
-                                    setValue={(v) => handleFieldChange({ target: { name: "show_in_marketplace", value: v === "true" } })}
-                                    disabled={!isEditing}
-                                    width="w-full"
-                                />
-                            </div>
+                                    <div className="col-span-12 lg:col-span-6">
+                                        <FormDropdown
+                                            label="Exibir na Vitrine"
+                                            options={[{ value: "true", label: "Sim" }, { value: "false", label: "Não" }]}
+                                            value={String(serviceData.show_in_marketplace)}
+                                            setValue={(v) => handleFieldChange({ target: { name: "show_in_marketplace", value: v === "true" } })}
+                                            disabled={!isEditing}
+                                            width="w-full"
+                                        />
+                                    </div>
 
-                            <div className="col-span-12">
-                                <FulfillmentModesEditor
-                                    label="Formas de atendimento (vitrine)"
-                                    allowedModes={["on_site", "customer_location"]}
-                                    value={(serviceData.fulfillment_modes || ["on_site"]) as FulfillmentMode[]}
-                                    onChange={(modes) => manualChange("fulfillment_modes", modes)}
-                                    disabled={!isEditing}
-                                />
-                            </div>
+                                    <div className="col-span-12">
+                                        <FulfillmentModesEditor
+                                            label="Formas de atendimento (vitrine)"
+                                            allowedModes={["on_site", "customer_location"]}
+                                            value={(serviceData.fulfillment_modes || ["on_site"]) as FulfillmentMode[]}
+                                            onChange={(modes) => manualChange("fulfillment_modes", modes)}
+                                            disabled={!isEditing}
+                                        />
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
                 </FormSection>
 
                 {/* PREÇO */}
+                {!isDesapego && (
                 <FormSection title="Preço e Cobrança" hasSeparator>
                     <div className={`grid ${isQuickMode ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'} gap-4 sm:gap-6 mb-6`}>
                         <FormDropdown
@@ -546,6 +585,7 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                         </div>
                     )}
                 </FormSection>
+                )}
             </div>
 
             {/* DIREITA (Widgets) */}
@@ -614,45 +654,111 @@ export const ServiceGeneralTab: React.FC<ServiceGeneralTabProps> = ({
                     </SidebarCard>
                 )}
 
-                {
-                    (!serviceData.billing_unit || serviceData.billing_unit === 'per_service') && (
-                        <SidebarCard hasSeparator hasTopStrip title="Duração e agendamento">
-                            <div className="space-y-4">
+                {!isDesapego && (!serviceData.billing_unit || serviceData.billing_unit === 'per_service') && (
+                    <SidebarCard hasSeparator hasTopStrip title="Duração e agendamento">
+                        <div className="space-y-4">
+                            <Input
+                                label="Duração do Serviço (minutos)"
+                                name="duration_minutes"
+                                type="number"
+                                min={1}
+                                max={525600}
+                                value={serviceData.duration_minutes || ""}
+                                onChange={handleFieldChange}
+                                disabled={!isEditing}
+                                required
+                                error={fieldErrors?.has("duration_minutes") || Number(serviceData.duration_minutes || 0) > 525600}
+                                errorMessage={
+                                    Number(serviceData.duration_minutes || 0) > 525600
+                                        ? "Duração máxima permitida é de 1 ano"
+                                        : fieldErrors?.has("duration_minutes")
+                                            ? "Duração é obrigatória"
+                                            : undefined
+                                }
+                                dataField="duration_minutes"
+                            />
+                            {!isQuickMode && (
                                 <Input
-                                    label="Duração do Serviço (minutos)"
-                                    name="duration_minutes"
+                                    label="Tempo de Buffer (minutos)"
+                                    name="buffer_minutes"
                                     type="number"
-                                    min={1}
-                                    max={525600}
-                                    value={serviceData.duration_minutes || ""}
+                                    value={serviceData.buffer_minutes || ""}
                                     onChange={handleFieldChange}
                                     disabled={!isEditing}
-                                    required
-                                    error={fieldErrors?.has("duration_minutes") || Number(serviceData.duration_minutes || 0) > 525600}
-                                    errorMessage={
-                                        Number(serviceData.duration_minutes || 0) > 525600
-                                            ? "Duração máxima permitida é de 1 ano"
-                                            : fieldErrors?.has("duration_minutes")
-                                                ? "Duração é obrigatória"
-                                                : undefined
-                                    }
-                                    dataField="duration_minutes"
+                                    placeholder="Tempo de intervalo ou limpeza"
                                 />
-                                {!isQuickMode && (
-                                    <Input
-                                        label="Tempo de Buffer (minutos)"
-                                        name="buffer_minutes"
-                                        type="number"
-                                        value={serviceData.buffer_minutes || ""}
-                                        onChange={handleFieldChange}
-                                        disabled={!isEditing}
-                                        placeholder="Tempo de intervalo ou limpeza"
+                            )}
+                        </div>
+                    </SidebarCard>
+                )}
+
+                {isDesapego && (
+                    <SidebarCard hasSeparator hasTopStrip title="Preços">
+                        <div className="space-y-5">
+                            <FormDropdown
+                                label="Modelo de Preço"
+                                options={[
+                                    { value: "fixed", label: "Preço Fixo" },
+                                    { value: "starting_at", label: "A partir de" },
+                                    { value: "free", label: "Gratuito" }
+                                ]}
+                                value={serviceData.price_type || 'fixed'}
+                                setValue={(v) => handleFieldChange({ target: { name: "price_type", value: v } })}
+                                disabled={!isEditing}
+                                width="w-full"
+                            />
+
+                            {!isFree && (
+                                <>
+                                    <MoneyInput
+                                        label={serviceData.price_type === 'starting_at' ? "Preço Base" : "Preço de Venda"}
+                                        name="price"
+                                        value={serviceData.price || ""}
+                                        onChange={(val) => handleFieldChange({ target: { name: "price", value: val } })}
+                                        disabled={!isEditing || !showPrice}
+                                        required={showPrice}
+                                        error={fieldErrors?.has("price")}
+                                        errorMessage={fieldErrors?.has("price") ? "Preço é obrigatório" : undefined}
+                                        dataField="price"
                                     />
-                                )}
-                            </div>
-                        </SidebarCard>
-                    )
-                }
+                                    <MoneyInput
+                                        label="Preço Promocional"
+                                        name="promotional_price"
+                                        value={serviceData.promotional_price || ""}
+                                        onChange={(val) => handleFieldChange({ target: { name: "promotional_price", value: val } })}
+                                        disabled={!isEditing || !showPrice}
+                                    />
+                                </>
+                            )}
+
+                            {!showPrice && !isFree && (
+                                <InfoCard
+                                    color="orange"
+                                    message="Ao não mostrar o preço, o serviço será salvo com um valor de 0,00 e, na sua vitrine, será exibido o texto 'Valor sob consulta'"
+                                />
+                            )}
+
+                            {!isFree && (
+                                <div className="flex items-center gap-2 cursor-pointer w-fit">
+                                    <Checkbox
+                                        checked={showPrice}
+                                        label="Exibir o preço na vitrine online"
+                                        onChange={(checked) => {
+                                            handleFieldChange({ target: { name: "show_price_in_store", value: checked } })
+                                            if (!checked) {
+                                                handleFieldChange({ target: { name: "price", value: 0 } })
+                                                handleFieldChange({ target: { name: "cost_price", value: 0 } })
+                                                handleFieldChange({ target: { name: "promotional_price", value: 0 } })
+                                            }
+                                        }}
+                                        name="show_price_in_store"
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </SidebarCard>
+                )}
             </div>
         </div>
     )

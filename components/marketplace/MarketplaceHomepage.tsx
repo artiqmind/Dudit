@@ -573,7 +573,7 @@ export default function MarketplaceHome({
                     )}
 
                     {/* Banner Indique e Ganhe acima da seção de serviços */}
-                    {isCountryScope && <IndiqueEGanheBanner />}
+                    <IndiqueEGanheBanner />
 
                     {/* 3. Seção de Serviços */}
                     {serviceSection && serviceSection.items.length > 0 && (

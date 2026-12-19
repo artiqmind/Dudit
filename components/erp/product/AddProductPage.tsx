@@ -921,12 +921,12 @@ const AddProductPage: FC<AddProductPageProps> = ({
                 deliveryFormat: d.digital_format,
                 costPrice: (hasVariants || isDesapego) ? 0 : parseDecimalInput(d.costPrice),
                 price: hasVariants ? 0 : parseDecimalInput(d.price),
-                promotionalPrice: (hasVariants || isDesapego) ? null : (hasPromotionalPrice ? promotionalPriceValue : null),
+                promotionalPrice: hasVariants ? null : (hasPromotionalPrice ? promotionalPriceValue : null),
                 minStock: isDesapego ? 0 : parseDecimalInput(d.minStock),
                 maxStock: isDesapego ? 0 : parseDecimalInput(d.maxStock),
                 stockQuantity: isDesapego ? (parseDecimalInput(d.stock) > 0 ? parseDecimalInput(d.stock) : 1) : parseDecimalInput(d.stock),
                 isActive: isDesapego ? true : d.is_active,
-                isOnPromotion: (hasVariants || isDesapego) ? false : hasPromotionalPrice,
+                isOnPromotion: hasVariants ? false : hasPromotionalPrice,
                 showPriceInStore: !!d.show_price_in_store,
                 showInMarketplace: d.show_in_marketplace !== false,
                 images: cleanedFinalImages,
@@ -1401,6 +1401,9 @@ const AddProductPage: FC<AddProductPageProps> = ({
                                                 addonsPlanBlocked={addonsPlanBlocked}
                                                 storeFulfillmentCapabilities={storeFulfillmentCaps}
                                                 isDesapego={isDesapego}
+                                                brands={brandOptions}
+                                                openAddItemModal={handleOpenMetadataModal}
+                                                metadataPlanBlocked={metadataPlanBlocked}
                                             />
                                         )}
                                     </FadeIn>

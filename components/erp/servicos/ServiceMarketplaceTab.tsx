@@ -10,6 +10,8 @@ import { TagsListItem } from "@/components/erp/shared/TagsListItem"
 import { XIcon, StoreIcon, ArrowUpDownIcon, TrashIcon, ChevronDownIcon } from "@/lib/icons"
 import ProductVideoSection from "@/components/erp/product/ProductVideoSection"
 import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
+import { FulfillmentModesEditor } from "@/components/erp/shared/FulfillmentModesEditor"
+import type { FulfillmentMode } from "@/lib/commerce/capabilities"
 import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
 import { planStarIconForTarget } from "@/components/erp/subscription/PlanUpgradeModal"
 
@@ -21,10 +23,11 @@ interface ServiceMarketplaceTabProps {
     video: any
     onVideoChange: (video: any) => void
     videoPlanBlocked?: boolean
+    isDesapego?: boolean
 }
 
 export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
-    serviceData, handleInputChange, isEditing, itemId, video, onVideoChange, videoPlanBlocked = false
+    serviceData, handleInputChange, isEditing, itemId, video, onVideoChange, videoPlanBlocked = false, isDesapego = false
 }) => {
     const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
     const [isTagsModalOpen, setIsTagsModalOpen] = useState(false)
@@ -157,21 +160,27 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                                     {serviceData?.warranty_value ? `${serviceData.warranty_value} ${serviceData.warranty_period || "Meses"}` : serviceData?.warranty || "Sem garantia"}
                                 </span>
                             </div>
-                            <div className="flex justify-between items-center py-2">
-                                <span className="text-sm text-brand-inactive-text dark:text-dark-body">Intervalo para retorno</span>
-                                <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                    {serviceData?.recurrence_interval_value ? `${serviceData.recurrence_interval_value} ${serviceData.recurrence_interval_unit || "Meses"}` : "Não definido"}
-                                </span>
-                            </div>
+                            {isDesapego ? (
+                                <div className="py-2">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Formas de atendimento</span>
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        {((serviceData?.fulfillment_modes || ["on_site"]) as FulfillmentMode[]).map((mode) => (
+                                            <Badge key={mode} variant="gray" icon={null}>
+                                                {mode === "customer_location" ? "No endereço do cliente" : "No estabelecimento"}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Intervalo para retorno</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                        {serviceData?.recurrence_interval_value ? `${serviceData.recurrence_interval_value} ${serviceData.recurrence_interval_unit || "Meses"}` : "Não definido"}
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     </SidebarCard>
-
-                    <OfficialCategoryCard
-                        categoryId={serviceData?.marketplace_category_id}
-                        onChange={(id) => manualChange("marketplace_category_id", id)}
-                        type="service"
-                        isEditing={false}
-                    />
 
                     <SidebarCard hasSeparator hasTopStrip title="Palavras-chave de busca">
                         {tags && tags.length > 0 ? (
@@ -186,6 +195,13 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                             <p className="text-sm text-brand-inactive-text dark:text-dark-body">Nenhuma tag cadastrada.</p>
                         )}
                     </SidebarCard>
+
+                    <OfficialCategoryCard
+                        categoryId={serviceData?.marketplace_category_id}
+                        onChange={(id) => manualChange("marketplace_category_id", id)}
+                        type="service"
+                        isEditing={false}
+                    />
                 </div>
             </div>
         )
@@ -196,7 +212,7 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
         <div className="grid grid-cols-12 gap-y-8 md:gap-y-0 animate-fade-in">
             {/* --- COLUNA ESQUERDA (Principal) --- */}
             <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12">
-                <FormSection title="Dados Básicos">
+                <FormSection title="Dados básicos">
                     <div className="space-y-6">
                         <RichTextEditor
                             label="Descrição Detalhada"
@@ -368,43 +384,48 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                             </div>
 
                             <div className="border-t border-brand-border dark:border-dark-border pt-5">
-                                <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-4">Intervalo para retorno</h4>
-                                <p className="text-xs text-brand-inactive-text mb-3">Defina o tempo recomendado para o cliente repetir este serviço (ex: troca de óleo a cada 1 ano).</p>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Input
-                                        label="Valor"
-                                        name="recurrence_interval_value"
-                                        value={serviceData?.recurrence_interval_value || ""}
-                                        onChange={handleInputChange}
+                                {isDesapego ? (
+                                    <FulfillmentModesEditor
+                                        label="Formas de atendimento"
+                                        allowedModes={["on_site", "customer_location"]}
+                                        value={(serviceData?.fulfillment_modes || ["on_site"]) as FulfillmentMode[]}
+                                        onChange={(modes) => manualChange("fulfillment_modes", modes)}
                                         disabled={!isEditing}
-                                        type="number"
-                                        placeholder="0"
-                                        className="w-full"
                                     />
-                                    <FormDropdown
-                                        label="Unidade"
-                                        options={[
-                                            { value: "Dias", label: "Dias" },
-                                            { value: "Semanas", label: "Semanas" },
-                                            { value: "Meses", label: "Meses" },
-                                            { value: "Anos", label: "Anos" },
-                                        ]}
-                                        value={serviceData?.recurrence_interval_unit || "Meses"}
-                                        setValue={(v) => manualChange("recurrence_interval_unit", v)}
-                                        disabled={!isEditing}
-                                        width="w-full"
-                                    />
-                                </div>
+                                ) : (
+                                    <>
+                                        <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-4">Intervalo para retorno</h4>
+                                        <p className="text-xs text-brand-inactive-text mb-3">Defina o tempo recomendado para o cliente repetir este serviço (ex: troca de óleo a cada 1 ano).</p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <Input
+                                                label="Valor"
+                                                name="recurrence_interval_value"
+                                                value={serviceData?.recurrence_interval_value || ""}
+                                                onChange={handleInputChange}
+                                                disabled={!isEditing}
+                                                type="number"
+                                                placeholder="0"
+                                                className="w-full"
+                                            />
+                                            <FormDropdown
+                                                label="Unidade"
+                                                options={[
+                                                    { value: "Dias", label: "Dias" },
+                                                    { value: "Semanas", label: "Semanas" },
+                                                    { value: "Meses", label: "Meses" },
+                                                    { value: "Anos", label: "Anos" },
+                                                ]}
+                                                value={serviceData?.recurrence_interval_unit || "Meses"}
+                                                setValue={(v) => manualChange("recurrence_interval_unit", v)}
+                                                disabled={!isEditing}
+                                                width="w-full"
+                                            />
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </FormSection>
-
-                    <OfficialCategoryCard
-                        categoryId={serviceData?.marketplace_category_id}
-                        onChange={(id) => manualChange("marketplace_category_id", id)}
-                        type="service"
-                        isEditing={isEditing}
-                    />
 
                     <FormSection
                         title="Palavras-chave de busca"
@@ -417,6 +438,13 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                             disabled={!isEditing}
                         />
                     </FormSection>
+
+                    <OfficialCategoryCard
+                        categoryId={serviceData?.marketplace_category_id}
+                        onChange={(id) => manualChange("marketplace_category_id", id)}
+                        type="service"
+                        isEditing={isEditing}
+                    />
                 </div>
 
                 {/* --- DESKTOP (>= lg): CARDS NA SIDEBAR --- */}
@@ -463,33 +491,45 @@ export const ServiceMarketplaceTab: React.FC<ServiceMarketplaceTabProps> = ({
                             </div>
 
                             <div className="border-t border-brand-border dark:border-dark-border pt-5">
-                                <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-4">Intervalo para retorno</h4>
-                                <p className="text-xs text-brand-inactive-text mb-3">Defina o tempo recomendado para o cliente repetir este serviço (ex: troca de óleo a cada 1 ano).</p>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Input
-                                        label="Valor"
-                                        name="recurrence_interval_value"
-                                        value={serviceData?.recurrence_interval_value || ""}
-                                        onChange={handleInputChange}
+                                {isDesapego ? (
+                                    <FulfillmentModesEditor
+                                        label="Formas de atendimento"
+                                        allowedModes={["on_site", "customer_location"]}
+                                        value={(serviceData?.fulfillment_modes || ["on_site"]) as FulfillmentMode[]}
+                                        onChange={(modes) => manualChange("fulfillment_modes", modes)}
                                         disabled={!isEditing}
-                                        type="number"
-                                        placeholder="0"
-                                        className="w-full"
                                     />
-                                    <FormDropdown
-                                        label="Unidade"
-                                        options={[
-                                            { value: "Dias", label: "Dias" },
-                                            { value: "Semanas", label: "Semanas" },
-                                            { value: "Meses", label: "Meses" },
-                                            { value: "Anos", label: "Anos" },
-                                        ]}
-                                        value={serviceData?.recurrence_interval_unit || "Meses"}
-                                        setValue={(v) => manualChange("recurrence_interval_unit", v)}
-                                        disabled={!isEditing}
-                                        width="w-full"
-                                    />
-                                </div>
+                                ) : (
+                                    <>
+                                        <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-4">Intervalo para retorno</h4>
+                                        <p className="text-xs text-brand-inactive-text mb-3">Defina o tempo recomendado para o cliente repetir este serviço (ex: troca de óleo a cada 1 ano).</p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <Input
+                                                label="Valor"
+                                                name="recurrence_interval_value"
+                                                value={serviceData?.recurrence_interval_value || ""}
+                                                onChange={handleInputChange}
+                                                disabled={!isEditing}
+                                                type="number"
+                                                placeholder="0"
+                                                className="w-full"
+                                            />
+                                            <FormDropdown
+                                                label="Unidade"
+                                                options={[
+                                                    { value: "Dias", label: "Dias" },
+                                                    { value: "Semanas", label: "Semanas" },
+                                                    { value: "Meses", label: "Meses" },
+                                                    { value: "Anos", label: "Anos" },
+                                                ]}
+                                                value={serviceData?.recurrence_interval_unit || "Meses"}
+                                                setValue={(v) => manualChange("recurrence_interval_unit", v)}
+                                                disabled={!isEditing}
+                                                width="w-full"
+                                            />
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </SidebarCard>

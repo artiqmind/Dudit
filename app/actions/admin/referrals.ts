@@ -490,14 +490,38 @@ export async function adminCancelReferralCommissionAction(
   }
 }
 
+function escapeHtml(value: string | null | undefined): string {
+  if (!value) return ""
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+}
+
 export async function adminToggleReferrerActiveAction(
   referrerUserId: string,
   isActive: boolean,
-  reason?: string
-): Promise<{ success: boolean; error?: string }> {
+  reason?: string,
+  options?: {
+    sendInAppNotification?: boolean
+    sendEmail?: boolean
+  }
+): Promise<{
+  success: boolean
+  error?: string
+  notificationSent?: boolean
+  emailSent?: boolean
+}> {
   try {
     const adminUser = await requireAdmin("admin")
     const admin = getAdminClient()
+
+    const cleanReason = reason?.trim().slice(0, 500) || ""
+    if (!isActive && !cleanReason) {
+      return { success: false, error: "Informe o motivo da suspensão." }
+    }
 
     const { error } = await admin
       .from("referral_profiles")
@@ -511,18 +535,140 @@ export async function adminToggleReferrerActiveAction(
       return { success: false, error: error.message }
     }
 
+    const shouldSendInApp = options?.sendInAppNotification !== false
+    const shouldSendEmail = Boolean(options?.sendEmail)
+    let notificationSent = false
+    let emailSent = false
+
+    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br").replace(/\/+$/, "")
+    const referralSettingsUrl = `${baseUrl}/erp/configuracoes?tab=assinatura`
+
+    const notifTitle = isActive
+      ? "Sua participação no Indique e Ganhe foi reativada"
+      : "Sua participação no Indique e Ganhe foi suspensa"
+
+    const notifMessage = isActive
+      ? cleanReason
+        ? `Seu perfil no programa Indique e Ganhe foi reativado e voltou a gerar comissões. Observação: ${cleanReason}`
+        : "Seu perfil no programa Indique e Ganhe foi reativado e você já voltou a gerar comissões normalmente."
+      : `Seu perfil no programa Indique e Ganhe foi suspenso temporariamente para novas comissões. Motivo: ${cleanReason}`
+
+    if (shouldSendInApp) {
+      try {
+        const { createNotification } = await import("@/lib/services/notification.service")
+        const notifRes = await createNotification({
+          userId: referrerUserId,
+          type: "admin_announcement",
+          title: notifTitle,
+          message: notifMessage,
+          entityType: "announcement",
+          entityId: null,
+          data: {
+            url: "/erp/configuracoes?tab=assinatura",
+            reason: cleanReason || null,
+            referral_status: isActive ? "active" : "suspended",
+          },
+          idempotencyKey: `referral_status:${referrerUserId}:${isActive ? "active" : "suspended"}:${Date.now()}`,
+          origin: "system",
+        })
+        notificationSent = Boolean(notifRes.notification)
+      } catch (notifErr) {
+        console.error("[adminToggleReferrerActiveAction] Failed to send in-app/PWA notification:", notifErr)
+      }
+    }
+
+    if (shouldSendEmail) {
+      try {
+        const [{ data: authData }, { data: profileData }] = await Promise.all([
+          admin.auth.admin.getUserById(referrerUserId),
+          admin.from("user_profiles").select("full_name").eq("user_id", referrerUserId).maybeSingle(),
+        ])
+
+        const recipientEmail = authData?.user?.email?.trim()
+        const recipientName =
+          profileData?.full_name ||
+          (authData?.user?.user_metadata?.full_name as string | undefined) ||
+          (authData?.user?.user_metadata?.name as string | undefined) ||
+          "Parceiro"
+
+        if (recipientEmail) {
+          const { SMTP2GOService } = await import("@/lib/services/smtp2go.service")
+          const accentColor = isActive ? "#16A34A" : "#EA580C"
+          const statusLabel = isActive ? "Reativado" : "Suspenso"
+          const html = `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #111827; line-height: 1.6;">
+              <div style="padding: 24px; border: 1px solid #E5E7EB; border-radius: 16px; background: #FFFFFF;">
+                <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #FFFFFF; background: ${accentColor};">
+                  Indique e Ganhe · ${statusLabel}
+                </span>
+                <h2 style="margin: 16px 0 8px; font-size: 20px; color: #111827;">${escapeHtml(notifTitle)}</h2>
+                <p style="margin: 0 0 16px; font-size: 14px; color: #374151;">Olá, ${escapeHtml(recipientName)}.</p>
+                <p style="margin: 0 0 16px; font-size: 14px; color: #374151;">
+                  ${
+                    isActive
+                      ? "Sua participação no programa Indique e Ganhe da Dudit foi reativada e seu link já voltou a acumular comissões normalmente."
+                      : "Sua participação no programa Indique e Ganhe da Dudit foi suspensa temporariamente para novas comissões."
+                  }
+                </p>
+                ${
+                  cleanReason
+                    ? `<div style="margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: #F9FAFB; border: 1px solid #E5E7EB;">
+                        <p style="margin: 0 0 4px; font-size: 12px; font-weight: 700; color: #6B7280; text-transform: uppercase;">
+                          ${isActive ? "Observação" : "Motivo informado"}
+                        </p>
+                        <p style="margin: 0; font-size: 14px; color: #111827; white-space: pre-line;">${escapeHtml(cleanReason)}</p>
+                      </div>`
+                    : ""
+                }
+                <p style="margin: 20px 0 0;">
+                  <a href="${escapeHtml(referralSettingsUrl)}" style="display: inline-block; padding: 10px 18px; border-radius: 999px; background: #111827; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600;">
+                    Acessar Indique e Ganhe
+                  </a>
+                </p>
+              </div>
+              <p style="margin: 14px 0 0; font-size: 12px; color: #9CA3AF; text-align: center;">
+                Em caso de dúvida, entre em contato com o suporte da Dudit.
+              </p>
+            </div>
+          `
+          const text = [
+            `Olá, ${recipientName}.`,
+            "",
+            notifMessage,
+            "",
+            `Acesse seu painel: ${referralSettingsUrl}`,
+          ].join("\n")
+
+          const emailRes = await SMTP2GOService.sendEmail({
+            to: [{ email: recipientEmail, name: recipientName }],
+            subject: notifTitle,
+            html,
+            text,
+            userId: adminUser.userId,
+          })
+          emailSent = emailRes.success
+        }
+      } catch (emailErr) {
+        console.error("[adminToggleReferrerActiveAction] Failed to send SMTP2GO email:", emailErr)
+      }
+    }
+
     await auditLog({
       action: "referral.referrer_status_changed",
       actorUserId: adminUser.userId,
       targetUserId: referrerUserId,
       metadata: {
         isActive,
-        reason: reason?.trim().slice(0, 300) || null,
+        reason: cleanReason || null,
+        sendInAppNotification: shouldSendInApp,
+        notificationSent,
+        sendEmail: shouldSendEmail,
+        emailSent,
       },
     })
 
     revalidatePath("/ddt-admin/indicacoes")
-    return { success: true }
+    return { success: true, notificationSent, emailSent }
   } catch (err: any) {
     return { success: false, error: err?.message || "Erro ao alterar status do indicador." }
   }

@@ -226,7 +226,6 @@ export function ReferralProgramCard() {
                                     label={`Link exclusivo (${data.referralCode})`}
                                     value={data.referralLink}
                                     readOnly
-                                    className="mb-0 font-mono text-xs sm:text-sm"
                                 />
                             </div>
                             <Button
@@ -234,7 +233,7 @@ export function ReferralProgramCard() {
                                 onClick={handleCopyLink}
                                 title={copied ? "Link copiado" : "Copiar link"}
                                 aria-label="Copiar link de indicação"
-                                className="w-[46px] h-[46px] p-0 rounded-full shrink-0 flex items-center justify-center"
+                                className="w-[46px] h-[46px]"
                             >
                                 {copied ? (
                                     <CheckIcon size={18} className="text-brand-green" />
@@ -247,7 +246,7 @@ export function ReferralProgramCard() {
                                 onClick={handleShareWhatsApp}
                                 title="Compartilhar no WhatsApp"
                                 aria-label="Compartilhar no WhatsApp"
-                                className="w-[46px] h-[46px] p-0 rounded-full shrink-0 flex items-center justify-center"
+                                className="w-[46px] h-[46px]"
                             >
                                 <WhatsappIcon size={18} />
                             </Button>

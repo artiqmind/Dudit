@@ -138,6 +138,16 @@ export const BusinessDataSubPage = ({
         subcategoryId: store?.subcategory_id || partner?.subcategory_id || null,
     })
 
+    const isDesapegoMode = generalInfo.mode === "desapego"
+
+    // No modo Desapego as abas fiscal e de horários não existem; garante que
+    // deep links (ex.: ?fiscal=1) caiam na aba "Dados gerais".
+    useEffect(() => {
+        if (isDesapegoMode && (activeTab === "fiscal" || activeTab === "hours")) {
+            setActiveTab("general")
+        }
+    }, [isDesapegoMode, activeTab])
+
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
     const [categoryPath, setCategoryPath] = useState("")
     const [categoryIconUrl, setCategoryIconUrl] = useState<string | null>(null)
@@ -770,7 +780,9 @@ export const BusinessDataSubPage = ({
                                         </h1>
 
                                         <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                            Gerencie informações da empresa, endereço, fiscal e horários
+                                            {isDesapegoMode
+                                                ? "Gerencie informações da empresa e endereço"
+                                                : "Gerencie informações da empresa, endereço, fiscal e horários"}
                                         </div>
                                     </div>
 
@@ -796,8 +808,12 @@ export const BusinessDataSubPage = ({
                                             Endereço
                                             {getTabErrorCount("address") > 0 && <span className="ml-2 w-2 h-2 bg-brand-red rounded-full inline-block" />}
                                         </TabsTrigger>
-                                        <TabsTrigger value="fiscal">Dados fiscais</TabsTrigger>
-                                        <TabsTrigger value="hours">Horários</TabsTrigger>
+                                        {!isDesapegoMode && (
+                                            <>
+                                                <TabsTrigger value="fiscal">Dados fiscais</TabsTrigger>
+                                                <TabsTrigger value="hours">Horários</TabsTrigger>
+                                            </>
+                                        )}
                                     </TabsList>
                                 </div>
                             </div>
@@ -1038,6 +1054,7 @@ export const BusinessDataSubPage = ({
                                     </motion.div>
                                 </TabsContent>
 
+                                {!isDesapegoMode && (
                                 <TabsContent value="fiscal" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-12 gap-y-8 md:gap-y-0">
                                         <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12">
@@ -1086,6 +1103,7 @@ export const BusinessDataSubPage = ({
                                         </div>
                                     </motion.div>
                                 </TabsContent>
+                                )}
 
                                 <TabsContent value="address" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-12 gap-y-8 md:gap-y-0">
@@ -1222,6 +1240,7 @@ export const BusinessDataSubPage = ({
                                     </motion.div>
                                 </TabsContent>
 
+                                {!isDesapegoMode && (
                                 <TabsContent value="hours" className="mt-0 focus-visible:outline-none">
                                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-12 gap-y-8 md:gap-y-0">
                                         <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12">
@@ -1247,6 +1266,7 @@ export const BusinessDataSubPage = ({
                                         </div>
                                     </motion.div>
                                 </TabsContent>
+                                )}
                             </AnimatePresence>
                         </div>
                     </div>

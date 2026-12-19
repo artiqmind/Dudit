@@ -16,15 +16,6 @@ import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import { usePermissions } from "@/lib/permission-context"
 import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
 
-const CONDITION_OPTIONS = [
-    { value: "Novo", label: "Novo" },
-    { value: "Usado - Como novo", label: "Usado - Como novo" },
-    { value: "Usado - Bom", label: "Usado - Bom" },
-    { value: "Usado - Marcas de uso", label: "Usado - Marcas de uso" },
-    { value: "Recondicionado", label: "Recondicionado" },
-    { value: "Para conserto / peças", label: "Para conserto / peças" },
-]
-
 const FormCombobox = ({
     label,
     value,
@@ -181,10 +172,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
         return subCategories.find(c => c.value === productData.subcategory_id)?.label || productData.subcategory || "-"
     }, [subCategories, productData.subcategory_id, productData.subcategory])
 
-    const brandName = useMemo(() => {
-        return brands.find(b => b.value === productData.brand_id)?.label || productData.brand || "-"
-    }, [brands, productData.brand_id, productData.brand])
-
     const locationName = useMemo(() => {
         return locations.find(l => l.value === productData.location_id)?.label || productData.localizacao || productData.location || "-"
     }, [locations, productData.location_id, productData.localizacao, productData.location])
@@ -262,41 +249,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                         </span>
                                     </div>
                                 </div>
-                            ) : (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                    <div className="flex flex-col">
-                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
-                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                            {brandName}
-                                        </span>
-                                    </div>
-
-                                    <div className="flex flex-col">
-                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Condição do Item</span>
-                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                            {productData.condicao || productData.condition || "Novo"}
-                                        </span>
-                                    </div>
-
-                                    {(productData.accepts_offers || productData.accepts_trades) && (
-                                        <>
-                                            <div className="flex flex-col">
-                                                <span className="text-sm text-brand-inactive-text dark:text-dark-body">🤝 Aceita Propostas</span>
-                                                <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                                    {productData.accepts_offers && "Sim" || "Não"}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex flex-col">
-                                                <span className="text-sm text-brand-inactive-text dark:text-dark-body">🔄 Aceita Trocas</span>
-                                                <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                                    {productData.accepts_trades && "Sim" || "Não"}
-                                                </span>
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            )}
+                            ) : null}
                         </div>
                     </FormSection>
 
@@ -335,14 +288,12 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                         </div>
                                     )}
 
-                                    {!isDesapego && (
-                                        <div className="flex flex-col">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Preço Promocional</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                                                {productData.promotional_price ? formatCurrency(productData.promotional_price) : "-"}
-                                            </span>
-                                        </div>
-                                    )}
+                                    <div className="flex flex-col">
+                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body">Preço Promocional</span>
+                                        <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                            {productData.promotional_price ? formatCurrency(productData.promotional_price) : "-"}
+                                        </span>
+                                    </div>
                                 </div>
                             </>
                         )}
@@ -556,7 +507,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                 />
                             </div>
 
-                            {!isDesapego ? (
+                            {!isDesapego && (
                                 <>
                                     <div className="col-span-12 sm:col-span-6">
                                         <FormDropdown
@@ -580,64 +531,14 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                         />
                                     </div>
                                 </>
-                            ) : (
-                                <div className="col-span-12 space-y-4">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                                        <FormDropdown
-                                            label="Condição do Item"
-                                            options={CONDITION_OPTIONS}
-                                            value={productData.condicao || productData.condition || "Novo"}
-                                            setValue={(v) => handleFieldChange({ target: { name: "condicao", value: v } })}
-                                            disabled={!isEditing}
-                                            width="w-full"
-                                        />
-                                        <FormCombobox
-                                            label="Marca"
-                                            options={brands}
-                                            value={productData.brand_id || productData.brand || ""}
-                                            onChange={handleBrandChange}
-                                            disabled={!isEditing}
-                                            width="w-full"
-                                            creatable={true}
-                                            searchPlaceholder="Buscar ou digitar marca..."
-                                            placeholder="Selecione ou digite..."
-                                            createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
-                                            actionItem={{
-                                                label: metadataPlanBlocked ? (
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        Nova marca
-                                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                    </span>
-                                                ) : "Criar nova marca",
-                                                icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-6 pt-1">
-                                        <Checkbox
-                                            checked={!!productData.accepts_offers}
-                                            label="Aceita proposta de preço (negociação)"
-                                            onChange={(checked) => handleFieldChange({ target: { name: "accepts_offers", value: checked } })}
-                                            name="accepts_offers"
-                                            disabled={!isEditing}
-                                        />
-                                        <Checkbox
-                                            checked={!!productData.accepts_trades}
-                                            label="Aceita troca por outro item"
-                                            onChange={(checked) => handleFieldChange({ target: { name: "accepts_trades", value: checked } })}
-                                            name="accepts_trades"
-                                            disabled={!isEditing}
-                                        />
-                                    </div>
-                                </div>
                             )}
                         </div>
                     </div>
                 </FormSection>
 
                 {/* PREÇO */}
-                <FormSection hasSeparator title={isDesapego ? "Preço" : isQuickMode ? "Preço e Estoque" : "Preço"}>
+                {!isDesapego && (
+                <FormSection hasSeparator title={isQuickMode ? "Preço e Estoque" : "Preço"}>
                     {hasVariants && (
                         <div className="mb-5">
                             <InfoCard
@@ -785,6 +686,7 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                     </div>
 
                 </FormSection>
+                )}
 
                 {/* ESTOQUE */}
                 {!isQuickMode && (
@@ -1246,13 +1148,71 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                     </>
                 )}
 
-                {isQuickMode && (
+                {isQuickMode && !isDesapego && (
                     <OfficialCategoryCard
                         categoryId={productData?.marketplace_category_id}
                         onChange={(id) => handleFieldChange({ target: { name: "marketplace_category_id", value: id } })}
                         type="product"
                         isEditing={isEditing}
                     />
+                )}
+
+                {isDesapego && (
+                    <SidebarCard hasSeparator hasTopStrip title="Preço">
+                        <div className="space-y-5">
+                            {hasVariants ? (
+                                <InfoCard
+                                    color="blue"
+                                    message="Este produto possui variações. Os preços individuais de cada variação podem ser configurados na aba Variações."
+                                />
+                            ) : (
+                                <>
+                                    <MoneyInput
+                                        label="Preço de Venda"
+                                        name="price"
+                                        value={productData.price || ""}
+                                        onChange={(val) => handleFieldChange({ target: { name: "price", value: val } })}
+                                        disabled={!isEditing || !showPrice}
+                                        required={showPrice}
+                                        error={fieldErrors?.has("price")}
+                                        errorMessage={fieldErrors?.has("price") ? "Preço de venda é obrigatório" : undefined}
+                                        dataField="price"
+                                    />
+                                    <MoneyInput
+                                        label="Preço Promocional"
+                                        name="promotional_price"
+                                        value={productData.promotional_price || ""}
+                                        onChange={(val) => handleFieldChange({ target: { name: "promotional_price", value: val } })}
+                                        disabled={!isEditing || !showPrice}
+                                    />
+                                </>
+                            )}
+
+                            {!showPrice && !hasVariants && (
+                                <InfoCard
+                                    color="orange"
+                                    message="Ao não mostrar o preço, o produto será salvo com um valor de 0,00 e, na sua vitrine, será exibido o texto 'Valor sob consulta'"
+                                />
+                            )}
+
+                            <div className="flex items-center gap-2 cursor-pointer w-fit">
+                                <Checkbox
+                                    checked={showPrice}
+                                    label="Exibir o preço na vitrine online"
+                                    onChange={(checked) => {
+                                        handleFieldChange({ target: { name: "show_price_in_store", value: checked } })
+                                        if (!checked) {
+                                            handleFieldChange({ target: { name: "price", value: 0 } })
+                                            handleFieldChange({ target: { name: "costPrice", value: 0 } })
+                                            handleFieldChange({ target: { name: "promotional_price", value: 0 } })
+                                        }
+                                    }}
+                                    name="show_price_in_store"
+                                    disabled={!isEditing}
+                                />
+                            </div>
+                        </div>
+                    </SidebarCard>
                 )}
             </div>
             <QuickStockMovementSheet

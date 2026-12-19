@@ -15,14 +15,9 @@ import {
     TabsList,
     TabsTrigger,
     TabsContent,
-    CepInput,
-    StateComboBox,
-    Input,
     SidebarCard,
-    NumberInputWithCheckbox,
     InfoCard,
 } from "@/components/reusable"
-import { motion } from "framer-motion"
 import { updateStoreAction } from "@/app/actions/erp/stores"
 import { updatePartnerAction } from "@/app/actions/marketplace/partners"
 import { ChevronLeftIcon, SaveIcon, Store, WhatsappIcon, TrashIcon, ClockIcon, MonitorIcon } from "@/lib/icons"
@@ -75,7 +70,7 @@ export const ShowcaseSubPage = ({
     const businessInfo = normalizeBusinessInfo(contextBusinessInfo || store?.business_info)
     const isDesapego = businessInfo.mode === "desapego"
     const isQuickMode = businessInfo.mode === "quick" || businessInfo.mode === "showcase"
-    const [activeTab, setActiveTab] = useState<"general" | "address" | "gallery">("general")
+    const [activeTab, setActiveTab] = useState<"general" | "gallery">("general")
 
     const duditFlowEligibility = useMemo(
         () =>
@@ -479,28 +474,6 @@ export const ShowcaseSubPage = ({
         setGeneralInfo((p: any) => ({ ...p, bannerUrl: randomBanner }))
     }
 
-    // Map preview utilities (matching BusinessDataSubPage)
-    const formattedAddress = React.useMemo(() => {
-        const streetLine = address.street
-            ? `${address.street}${address.number ? `, ${address.number}` : ""} - ${address.neighborhood || "Bairro não informado"}`
-            : null;
-
-        const cityLine = (address.city || address.state)
-            ? `${address.city || ""}${address.state ? ` - ${address.state}` : ""}`
-            : null;
-
-        const zipLine = address.zipCode;
-
-        return [streetLine, cityLine, zipLine]
-            .filter(Boolean)
-            .join("\n");
-    }, [address]);
-
-    const mapsUrl = React.useMemo(() => {
-        const fullAddress = `${address.street || ""}, ${address.number || ""}, ${address.neighborhood || ""}, ${address.city || ""} - ${address.state || ""}, ${address.zipCode || ""}`;
-        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`;
-    }, [address]);
-
     const orderFlowSection = (
         <FormSection hasSeparator title="Fluxo operacional dos pedidos">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -550,7 +523,7 @@ export const ShowcaseSubPage = ({
                         message="Para manter a segurança das compras e evitar golpes, o fluxo de pedidos pela Dudit exige um plano pago (Crescer ou Escalar) ou o add-on Pacote Venda Online e uma conta do Mercado Pago conectada. Enquanto isso, sua vitrine finaliza pedidos pelo WhatsApp."
                         bottomElement={
                             <div className="space-y-3 pt-1">
-                                <ul className="space-y-1 text-xs font-medium text-brand-dark dark:text-dark-heading">
+                                <ul className="space-y-1 text-xs font-medium">
                                     <li className={duditFlowEligibility.hasPaidPlanOrAddon ? "text-brand-green" : ""}>
                                         {duditFlowEligibility.hasPaidPlanOrAddon ? "✓" : "•"} Plano pago (Crescer ou Escalar) ou add-on Pacote Venda Online
                                     </li>
@@ -562,15 +535,13 @@ export const ShowcaseSubPage = ({
                                     {!duditFlowEligibility.hasPaidPlanOrAddon && (
                                         <>
                                             <Button
-                                                variant="outline"
-                                                size="sm"
+                                                variant="link"
                                                 onClick={() => onNavigateToSubscription?.()}
                                             >
                                                 Ver planos
                                             </Button>
                                             <Button
-                                                variant="outline"
-                                                size="sm"
+                                                variant="link"
                                                 onClick={() => onNavigateToIntegrations?.()}
                                             >
                                                 Pacote Venda Online
@@ -579,8 +550,7 @@ export const ShowcaseSubPage = ({
                                     )}
                                     {!duditFlowEligibility.hasMercadoPagoConnected && (
                                         <Button
-                                            variant="filled"
-                                            size="sm"
+                                            variant="link"
                                             onClick={() => onNavigateToIntegrations?.()}
                                         >
                                             Conectar Mercado Pago
@@ -599,8 +569,7 @@ export const ShowcaseSubPage = ({
         <FadeIn className="h-full">
             <div className="flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
                 {isDesapego ? (
-                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex flex-col h-full w-full">
-                        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
+                    <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
 
                             {/* Sticky Header */}
                             <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out">
@@ -621,7 +590,7 @@ export const ShowcaseSubPage = ({
                                             </h1>
 
                                             <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
-                                                Personalize o status, banner, logo e endereço da sua vitrine
+                                                Personalize o status, banner e logo da sua vitrine
                                             </div>
                                         </div>
 
@@ -632,20 +601,11 @@ export const ShowcaseSubPage = ({
                                             </Button>
                                         </div>
                                     </div>
-
-                                    {/* Tabs Navigation - Only for desapego mode */}
-                                    <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
-                                        <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
-                                            <TabsTrigger value="general">Dados Gerais</TabsTrigger>
-                                            <TabsTrigger value="address">Endereço</TabsTrigger>
-                                        </TabsList>
-                                    </div>
                                 </div>
                             </div>
 
                             {/* Content Body */}
                             <div className="px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px]">
-                                <TabsContent value="general" className="mt-0 focus-visible:outline-none">
                                     <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                         <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-8">
                                             {/* Status da Vitrine */}
@@ -789,118 +749,11 @@ export const ShowcaseSubPage = ({
                                             </SidebarCard>
                                         </div>
                                     </div>
-                                </TabsContent>
-
-                                <TabsContent value="address" className="mt-0 focus-visible:outline-none">
-                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-12 gap-y-8 md:gap-y-0">
-                                        <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12">
-                                            <FormSection title="Endereço">
-                                                <div className="space-y-4">
-                                                    <CepInput
-                                                        value={address.zipCode}
-                                                        onChange={(val) => setAddress((p) => ({ ...p, zipCode: val }))}
-                                                        name="cep"
-                                                        onAddressFetched={(data) => {
-                                                            setAddress(prev => ({
-                                                                ...prev,
-                                                                street: data.street || prev.street,
-                                                                number: data.number || prev.number,
-                                                                neighborhood: data.neighborhood || prev.neighborhood,
-                                                                city: data.city || prev.city,
-                                                                state: data.state || prev.state,
-                                                                noNumber: data.number === "S/N",
-                                                                ibge: data.ibge || prev.ibge,
-                                                                latitude: typeof data.latitude === "number" ? data.latitude : prev.latitude,
-                                                                longitude: typeof data.longitude === "number" ? data.longitude : prev.longitude,
-                                                            }))
-                                                        }}
-                                                    />
-                                                    <Input
-                                                        label="Rua/Avenida"
-                                                        placeholder="Rua, Avenida, etc."
-                                                        value={address.street}
-                                                        onChange={e => setAddress({ ...address, street: e.target.value })}
-                                                    />
-
-                                                    <div className="grid grid-cols-2 gap-3 flex-row items-start pt-1.5 pb-1.5">
-                                                        <div>
-                                                            <NumberInputWithCheckbox
-                                                                label="Número"
-                                                                number={address.number}
-                                                                noNumber={address.noNumber}
-                                                                onNumberChange={val => setAddress({ ...address, number: val })}
-                                                                onNoNumberChange={checked => setAddress({ ...address, noNumber: checked, number: checked ? "S/N" : "" })}
-                                                                placeholder="123"
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <Input
-                                                                label="Complemento"
-                                                                placeholder="Apto, Bloco, etc."
-                                                                value={address.complement}
-                                                                onChange={e => setAddress({ ...address, complement: e.target.value })}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                    <Input
-                                                        label="Bairro"
-                                                        placeholder="Nome do bairro"
-                                                        value={address.neighborhood}
-                                                        onChange={e => setAddress({ ...address, neighborhood: e.target.value })}
-                                                    />
-
-                                                    <div className="grid grid-cols-2 gap-3 items-start">
-                                                        <div>
-                                                            <Input
-                                                                label="Cidade"
-                                                                placeholder="Nome da cidade"
-                                                                value={address.city}
-                                                                onChange={e => setAddress({ ...address, city: e.target.value })}
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <StateComboBox
-                                                                value={address.state}
-                                                                onChange={v => setAddress({ ...address, state: v })}
-                                                                className="w-full"
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </FormSection>
-                                        </div>
-
-                                        <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0">
-                                            <SidebarCard hasTopStrip hasSeparator title="Localização">
-                                                <div className="flex flex-col">
-                                                    <div className="w-full h-[120px] bg-brand-gray dark:bg-dark-border rounded-lg relative overflow-hidden mb-4 flex items-center justify-center cursor-pointer group" onClick={() => window.open(mapsUrl, '_blank')}>
-                                                        <img src="/images/MapLarge.png" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" alt="Mapa" />
-                                                        <div className="absolute inset-0 flex items-center justify-center">
-                                                            <div className="w-6 h-6 bg-brand-green rounded-full border-2 border-white flex items-center justify-center text-white z-10 transition-transform group-hover:scale-110">
-                                                                <div className="w-2 h-2 bg-white rounded-full"></div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="mb-0">
-                                                        <div className="flex justify-between items-start mb-1">
-                                                            <h4 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate pr-2">{store?.name || "Nome do Negócio"}</h4>
-                                                            <a href={mapsUrl} target="_blank" className="text-xs font-bold text-brand-dark dark:text-dark-heading underline decoration-brand-dark dark:decoration-dark-heading shrink-0">Ver Mapa</a>
-                                                        </div>
-                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed whitespace-pre-line">
-                                                            {formattedAddress}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </SidebarCard>
-                                        </div>
-                                    </motion.div>
-                                </TabsContent>
                             </div>
                         </div>
-                    </Tabs>
                 ) : (
-                    <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
+                    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "general" | "gallery")} className="flex flex-col h-full w-full">
+                        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto custom-scrollbar w-full relative pb-20 md:pb-0">
 
                         {/* Sticky Header */}
                         <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface border-b transition-all duration-500 ease-in-out">
@@ -932,11 +785,20 @@ export const ShowcaseSubPage = ({
                                         </Button>
                                     </div>
                                 </div>
+
+                                {/* Tabs Navigation */}
+                                <div className={`w-full transition-all duration-500 ${isScrolled ? "md:mt-2" : "md:mt-4"}`}>
+                                    <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
+                                        <TabsTrigger value="general">Dados Gerais</TabsTrigger>
+                                        <TabsTrigger value="gallery">Galeria de Fotos</TabsTrigger>
+                                    </TabsList>
+                                </div>
                             </div>
                         </div>
 
-                        {/* Content Body - No Tabs */}
+                        {/* Content Body */}
                         <div className="px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px]">
+                            <TabsContent value="general" className="mt-0 focus-visible:outline-none">
                             <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                 {/* Main Content (Left Column) */}
                                 <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-12">
@@ -1119,23 +981,26 @@ export const ShowcaseSubPage = ({
                                     </SidebarCard>
                                 </div>
                             </div>
+                            </TabsContent>
 
-                            {/* Galeria de Fotos - shown directly without tabs in non-desapego mode */}
-                            <FormSection hasSeparator title="Galeria de Fotos">
-                                <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body mb-4">
-                                    Adicione fotos do seu estabelecimento, equipe ou produtos (Limite do plano: {limit} foto(s)).
-                                </p>
-                                <ProductImagesSection
-                                    images={generalInfo.gallery as string[]}
-                                    onImageUpload={handleGalleryImageUpload}
-                                    onRemoveImage={handleRemoveGalleryImage}
-                                    onSetPrimaryImage={handleSetPrimaryGalleryImage}
-                                    isEditing={true}
-                                    moderationStatus="approved"
-                                />
-                            </FormSection>
+                            <TabsContent value="gallery" className="mt-0 focus-visible:outline-none">
+                                <FormSection title="Galeria de Fotos">
+                                    <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body mb-4">
+                                        Adicione fotos do seu estabelecimento, equipe ou produtos (Limite do plano: {limit} foto(s)).
+                                    </p>
+                                    <ProductImagesSection
+                                        images={generalInfo.gallery as string[]}
+                                        onImageUpload={handleGalleryImageUpload}
+                                        onRemoveImage={handleRemoveGalleryImage}
+                                        onSetPrimaryImage={handleSetPrimaryGalleryImage}
+                                        isEditing={true}
+                                        moderationStatus="approved"
+                                    />
+                                </FormSection>
+                            </TabsContent>
                         </div>
                     </div>
+                    </Tabs>
                 )}
 
                 {/* Mobile Bottom Action Bar */}
