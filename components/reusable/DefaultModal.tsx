@@ -84,13 +84,10 @@ const DefaultModal: React.FC<DefaultModalProps> = ({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.4 }}
+                        transition={{ duration: 0.16, ease: "easeOut" }}
                     >
-                        <motion.div
-                            className="fixed inset-0 bg-black/60"
-                            animate={{ opacity: 0.6 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.3 }}
+                        <div
+                            className="fixed inset-0 bg-black/50"
                             onClick={handleClose}
                         />
 
@@ -138,10 +135,10 @@ const DefaultModal: React.FC<DefaultModalProps> = ({
                                     maxWidthClasses[maxWidth],
                                     className
                                 )}
-                                initial={{ opacity: 0, scale: 0.95 }}
+                                initial={{ opacity: 0, scale: 0.96 }}
                                 animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                transition={{ duration: 0.2, ease: "easeOut" }}
+                                exit={{ opacity: 0, scale: 0.96 }}
+                                transition={{ duration: 0.16, ease: "easeOut" }}
                             >
                                 {!hideHeader && (
                                     <div className="flex items-center justify-between p-6 pb-2">

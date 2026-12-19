@@ -28,7 +28,8 @@ import {
     formatDateStr,
     getWeekDays,
     getGridHoursRange,
-    getDayOpeningTime
+    getDayOpeningTime,
+    formatBillingUnitLabel
 } from './utils';
 
 import { TopSelectionBar } from './Shared';
@@ -203,7 +204,19 @@ const AppointmentsPage = ({
         initialCustomers.map(c => ({ id: c.id, name: c.name, email: c.email, phone: c.phone, avatar_url: c.avatar_url }))
     );
     const [realServices, setRealServices] = useState<any[]>(() =>
-        initialServices.map(s => ({ id: s.id, name: s.name, price: s.price, promotional_price: s.promotional_price, category_id: s.category_id, duration: s.duration, category: s.category, bufferMinutes: s.bufferMinutes, billingUnit: s.billingUnit, resources: Array.isArray((s as any).resources) ? (s as any).resources : [] }))
+        initialServices.map(s => ({
+            id: s.id,
+            name: s.name,
+            price: s.price,
+            promotional_price: s.promotional_price,
+            category_id: s.category_id,
+            duration: s.duration,
+            category: s.category,
+            bufferMinutes: s.bufferMinutes,
+            billingUnit: s.billingUnit,
+            pricingUnit: formatBillingUnitLabel(s.billingUnit),
+            resources: Array.isArray((s as any).resources) ? (s as any).resources : []
+        }))
     );
     const [realUnavailableTypes, setRealUnavailableTypes] = useState<any[]>(initialUnavailableTypes);
     const [partnerId, setPartnerId] = useState<string>(initialPartnerId || '');
@@ -1309,6 +1322,24 @@ const AppointmentsPage = ({
                                     const mapped = mapDbAppointment(dbItem);
                                     setAppointments(prev => prev.map(a => a.id === mapped.id ? mapped : a));
                                     setSelectedAppointment(mapped);
+                                }}
+                                onServiceCreated={(newService) => {
+                                    setRealServices(prev => {
+                                        if (prev.some(s => String(s.id) === String(newService.id))) return prev;
+                                        return [{
+                                            id: String(newService.id),
+                                            name: String(newService.name || ''),
+                                            price: Number(newService.price || 0),
+                                            promotional_price: newService.promotional_price ?? null,
+                                            category_id: newService.category_id || null,
+                                            duration: String(newService.duration ?? newService.duration_minutes ?? 60),
+                                            category: newService.category || 'Serviços',
+                                            bufferMinutes: Number(newService.bufferMinutes ?? newService.buffer_minutes ?? 0),
+                                            billingUnit: newService.billingUnit || newService.billing_unit || 'per_service',
+                                            pricingUnit: formatBillingUnitLabel(newService.pricingUnit || newService.billingUnit || newService.billing_unit),
+                                            resources: Array.isArray(newService.resources) ? newService.resources : [],
+                                        }, ...prev];
+                                    });
                                 }}
                             />
                         )}

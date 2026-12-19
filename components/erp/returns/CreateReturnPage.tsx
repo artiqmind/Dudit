@@ -53,6 +53,7 @@ import {
     normalizeReturnCondition,
     PRODUCT_RETURN_REASON_OPTIONS,
     SERVICE_RETURN_REASON_OPTIONS,
+    CANCELLATION_RETURN_REASON_OPTIONS,
     PRODUCT_RETURN_CONDITION_OPTIONS,
     SERVICE_RETURN_CONDITION_OPTIONS,
     type ReturnCondition,
@@ -304,6 +305,11 @@ export default function CreateReturnPage({
     const isMarketplaceRequest = useMemo(() => {
         return !!(returnRequest?.source === "marketplace")
     }, [returnRequest])
+
+    const isCancellationRequest = useMemo(() => {
+        const type = rawReturnRequestData?.requestType ?? rawReturnRequestData?.request_type ?? returnRequest?.requestType ?? (returnRequest as any)?.request_type
+        return type === "cancellation"
+    }, [rawReturnRequestData, returnRequest])
 
     const isMercadoPagoOrder = useMemo(() => {
         if (!selectedOrder) return false
@@ -722,13 +728,17 @@ export default function CreateReturnPage({
             // Setup details
             setReturnDate(new Date(sourceRequest.returnDate || sourceRequest.createdAt))
             setReturnStatus(sourceRequest.status)
-            setResolutionType((sourceRequest.approvedResolution || sourceRequest.desiredResolution || "refund") as any)
-
             const isCancellation = sourceRequest.requestType === "cancellation" || (sourceRequest as any).request_type === "cancellation"
-            const loadedRefundValue = sourceRequest.refundValue || (rawReturnRequestData?.return_refunds && rawReturnRequestData.return_refunds[0]?.amount ? Number(rawReturnRequestData.return_refunds[0].amount) : 0) || (sourceRequest.desiredResolution === "refund" || sourceRequest.approvedResolution === "refund" ? itemsTotal : 0)
+            const effectiveResolution =
+                isCancellation && !sourceRequest.approvedResolution && (!sourceRequest.desiredResolution || sourceRequest.desiredResolution === "none")
+                    ? "refund"
+                    : (sourceRequest.approvedResolution || sourceRequest.desiredResolution || "refund")
+            setResolutionType(effectiveResolution as any)
+
+            const loadedRefundValue = sourceRequest.refundValue || (rawReturnRequestData?.return_refunds && rawReturnRequestData.return_refunds[0]?.amount ? Number(rawReturnRequestData.return_refunds[0].amount) : 0) || (effectiveResolution === "refund" ? itemsTotal : 0)
             const isFullRefund = isCancellation || sourceRequest.refundType === "full" || (loadedRefundValue > 0 && sourceRequest.orderPaidAmount && Math.abs(loadedRefundValue - sourceRequest.orderPaidAmount) < 0.01)
 
-            setRefundType(isCancellation ? "full" : (sourceRequest.refundType || (isFullRefund ? "full" : (sourceRequest.desiredResolution === "store_credit" ? "store_credit" : sourceRequest.desiredResolution === "refund" ? "partial" : "none"))))
+            setRefundType(isCancellation ? "full" : (sourceRequest.refundType || (isFullRefund ? "full" : (effectiveResolution === "store_credit" ? "store_credit" : effectiveResolution === "refund" ? "partial" : "none"))))
             setRefundValue(isCancellation ? (sourceRequest.orderPaidAmount || loadedRefundValue) : loadedRefundValue)
             setRefundPaymentMethod(normalizeRefundMethod(sourceRequest.refundPaymentMethod))
             setCreditValue(sourceRequest.storeCreditValue || (sourceRequest.desiredResolution === "store_credit" ? itemsTotal : 0))
@@ -1023,7 +1033,12 @@ export default function CreateReturnPage({
     useEffect(() => {
         if (resolutionType === "refund") {
             if (refundType === "full") {
-                setRefundValue(calculatedRefundValue)
+                if (isCancellationRequest) {
+                    const orderPaid = Number(rawReturnRequestData?.orderPaidAmount || returnRequest?.orderPaidAmount || selectedOrder?.totalAmount || 0)
+                    setRefundValue(orderPaid > 0 ? orderPaid : calculatedRefundValue)
+                } else {
+                    setRefundValue(calculatedRefundValue)
+                }
             }
         } else if (resolutionType === "exchange" && exchangeBalanceResolution === "refund") {
             setRefundValue(exchangeSurplus)
@@ -1040,7 +1055,7 @@ export default function CreateReturnPage({
         } else {
             setCreditValue(0)
         }
-    }, [calculatedRefundValue, creditType, refundType, resolutionType, exchangeBalanceResolution, exchangeSurplus])
+    }, [calculatedRefundValue, creditType, refundType, resolutionType, exchangeBalanceResolution, exchangeSurplus, isCancellationRequest, rawReturnRequestData?.orderPaidAmount, returnRequest?.orderPaidAmount, selectedOrder?.totalAmount])
 
     const getReplacementStock = useCallback((product: ProductBucketItem) => {
         if (product.has_variants) {
@@ -2104,7 +2119,7 @@ export default function CreateReturnPage({
                                                                                                 return next
                                                                                             })
                                                                                         }}
-                                                                                        options={(item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
+                                                                                        options={(isCancellationRequest ? CANCELLATION_RETURN_REASON_OPTIONS : item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
                                                                                     />
                                                                                 </td>
                                                                                 <td className="py-4 px-4 border-b border-brand-border dark:border-dark-border align-middle">
@@ -2213,7 +2228,7 @@ export default function CreateReturnPage({
                                                                                             return next
                                                                                         })
                                                                                     }}
-                                                                                    options={(item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
+                                                                                    options={(isCancellationRequest ? CANCELLATION_RETURN_REASON_OPTIONS : item.lineType === "service_booking" ? SERVICE_RETURN_REASON_OPTIONS : PRODUCT_RETURN_REASON_OPTIONS) as unknown as { value: string; label: string }[]}
                                                                                 />
                                                                                 <FormDropdown
                                                                                     label="Condição"
@@ -2510,7 +2525,11 @@ export default function CreateReturnPage({
                                                                         label="Valor do reembolso"
                                                                         disabled={refundType === "full" || refundType === "none" || isViewOnly}
                                                                         value={refundValue}
-                                                                        onChange={(val) => setRefundValue(Math.min(Number(val || 0), calculatedRefundValue))}
+                                                                        onChange={(val) => {
+                                                                            const orderPaid = Number(rawReturnRequestData?.orderPaidAmount || returnRequest?.orderPaidAmount || selectedOrder?.totalAmount || 0)
+                                                                            const maxAllowed = isCancellationRequest && orderPaid > 0 ? orderPaid : calculatedRefundValue
+                                                                            setRefundValue(Math.min(Number(val || 0), maxAllowed))
+                                                                        }}
                                                                     />
                                                                     <Combobox
                                                                         label="Método de reembolso"
@@ -3677,16 +3696,16 @@ export default function CreateReturnPage({
                                 setIsMpWarningModalOpen(false)
                                 setPendingSaveData(null)
                             }}
-                           
+
                             disabled={isSaving} className="h-11 flex-1 sm:flex-none"
                         >
                             Cancelar
                         </Button>
                         <Button
                             onClick={handleConfirmMpWarning}
-                            className={`flex-1 sm:flex-none h-11 text-white border-none transition-colors ${mpWarningChecked
-                                ? "bg-emerald-600 hover:bg-emerald-700"
-                                : "bg-emerald-600/50 cursor-not-allowed opacity-50"
+                            className={`${mpWarningChecked
+                                ? "opacity-100"
+                                : "cursor-not-allowed opacity-50"
                                 }`}
                             disabled={!mpWarningChecked || isSaving}
                         >
@@ -3740,16 +3759,16 @@ export default function CreateReturnPage({
                         </div>
                     </div>
 
-                    <div className="mb-6 flex items-start gap-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 rounded-xl p-4">
-                        <Checkbox
-                            checked={mpWarningChecked}
-                            onChange={(checked: boolean) => setMpWarningChecked(!!checked)}
-                        />
-                        <InfoCard
-                            message={`Por segurança da sua loja, o estorno de dinheiro não é disparado automaticamente pela plataforma. Estou ciente de que devo realizar o estorno de ${formatCurrency(refundValue)} diretamente no aplicativo ou painel do Mercado Pago / banco.`}
-                            color="orange"
-                        />
-                    </div>
+                    <InfoCard
+                        message={`Por segurança da sua loja, o estorno de dinheiro não é disparado automaticamente pela plataforma. Estou ciente de que devo realizar o estorno de ${formatCurrency(refundValue)} diretamente no aplicativo ou painel do Mercado Pago / banco.`}
+                        color="orange"
+                    />
+
+                    <Checkbox
+                        checked={mpWarningChecked}
+                        onChange={(checked: boolean) => setMpWarningChecked(!!checked)}
+                        className="mt-2"
+                    />
                 </div>
             </DefaultModal>
 

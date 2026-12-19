@@ -943,21 +943,12 @@ async function processWebhookWithRetry(
     const mpPaymentMethodId = String(paymentInfo.payment_method_id || "").toLowerCase()
     const mpPaymentTypeId = String(paymentInfo.payment_type_id || paymentInfo.payment_method?.type || "").toLowerCase()
 
-    if (mpPaymentMethodId === "pix") {
-      paymentMethodName = "Pix"
-    } else if (mpPaymentTypeId === "credit_card") {
-      paymentMethodName = "Cartão de Crédito"
-    } else if (mpPaymentTypeId === "debit_card") {
-      paymentMethodName = "Cartão de Débito"
-    } else if (mpPaymentTypeId === "ticket") {
-      paymentMethodName = "Boleto"
-    } else if (mpPaymentTypeId === "account_money") {
-      paymentMethodName = "Saldo Mercado Pago"
-    } else if (mpPaymentTypeId === "digital_currency" || mpPaymentMethodId === "mercado_credito") {
-      paymentMethodName = "Mercado Crédito"
-    } else {
-      paymentMethodName = formatPaymentMethodLabel(paymentInfo.payment_method?.type || paymentInfo.payment_method_id)
-    }
+    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
+    paymentMethodName = resolveMpPaymentMethodLabel({
+      paymentMethodId: mpPaymentMethodId,
+      paymentTypeId: mpPaymentTypeId,
+      fallback: formatPaymentMethodLabel(paymentInfo.payment_method?.type || paymentInfo.payment_method_id) || "Desconhecido",
+    })
 
     let updateData: Record<string, unknown> = {
       updated_at: new Date().toISOString(),

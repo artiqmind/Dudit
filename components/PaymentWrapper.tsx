@@ -608,7 +608,7 @@ export function PaymentWrapper({
 
             const payloadFormData = {
                 ...resolvedFormData,
-                payment_method_id: resolvedFormData?.payment_method_id || (isWalletPurchase ? "wallet_purchase" : undefined),
+                payment_method_id: resolvedFormData?.payment_method_id || (isWalletPurchase ? (selectedPaymentMethod || "wallet_purchase") : undefined),
                 ...((hasSubscriptionItem || payDepositOnly) && (resolvedFormData?.token || resolvedFormData?.installments != null)
                     ? { installments: 1 }
                     : {}),
@@ -693,7 +693,7 @@ export function PaymentWrapper({
                     setBrickError("Dados do Boleto não retornados pelo provedor.")
                 }
             } else if (status === "in_process" || status === "pending") {
-                const isRedirectPayment = ["account_money", "consumer_credits", "mercadopago"].includes(paymentMethod)
+                const isRedirectPayment = ["account_money", "consumer_credits", "onboarding_credits", "wallet_purchase", "mercadopago"].includes(paymentMethod)
                 if (isRedirectPayment) {
                     setStep("mp_redirect")
                 } else {

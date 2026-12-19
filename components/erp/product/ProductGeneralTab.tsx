@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation"
 import QuickStockMovementSheet from "./QuickStockMovementSheet"
 import { formatCurrency, formatDecimalInput } from "@/lib/utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
-import { OfficialCategoryCard } from "@/components/erp/OfficialCategoryCard"
 import { usePermissions } from "@/lib/permission-context"
 import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
 
@@ -171,6 +170,10 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
     const subcategoryName = useMemo(() => {
         return subCategories.find(c => c.value === productData.subcategory_id)?.label || productData.subcategory || "-"
     }, [subCategories, productData.subcategory_id, productData.subcategory])
+
+    const brandName = useMemo(() => {
+        return brands.find(b => b.value === productData.brand_id)?.label || productData.brand || "-"
+    }, [brands, productData.brand_id, productData.brand])
 
     const locationName = useMemo(() => {
         return locations.find(l => l.value === productData.location_id)?.label || productData.localizacao || productData.location || "-"
@@ -412,24 +415,44 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
 
                 {/* DIREITA (SidebarCard) */}
                 <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0">
-                    {isQuickMode && !isDesapego && (
-                        <ListItem
-                            icon={<Package className="w-5 h-5" />}
-                            title={categoryName || "Nenhuma categoria"}
-                            description={categoryName || "Selecione uma categoria"}
-                            onClick={() => {
-                                // Open category modal
-                            }}
-                        />
-                    )}
+                    {!isDesapego && (
+                        <SidebarCard hasSeparator hasTopStrip title="Organização">
+                            <div className="space-y-4">
+                                <div className={`flex justify-between items-center ${!isQuickMode ? "pb-2 border-b border-brand-border/50 dark:border-dark-border/50" : "py-2"}`}>
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código (SKU)</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{hasVariants ? "Múltiplos SKUs" : (productData.sku || "-")}</span>
+                                </div>
 
-                    {isQuickMode && !isDesapego && (
-                        <OfficialCategoryCard
-                            categoryId={productData?.marketplace_category_id}
-                            onChange={(id) => handleFieldChange({ target: { name: "marketplace_category_id", value: id } })}
-                            type="product"
-                            isEditing={false}
-                        />
+                                {!isQuickMode && (
+                                    <>
+                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código de Barras</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.gtin || "-"}</span>
+                                        </div>
+
+                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Categoria</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{categoryName}</span>
+                                        </div>
+
+                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Subcategoria</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{subcategoryName}</span>
+                                        </div>
+
+                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{brandName}</span>
+                                        </div>
+
+                                        <div className="flex justify-between items-center py-2">
+                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Unidade</span>
+                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.unidade || "UN"}</span>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </SidebarCard>
                     )}
                 </div>
 
@@ -1146,15 +1169,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                 </div>
                             </SidebarCard>
                     </>
-                )}
-
-                {isQuickMode && !isDesapego && (
-                    <OfficialCategoryCard
-                        categoryId={productData?.marketplace_category_id}
-                        onChange={(id) => handleFieldChange({ target: { name: "marketplace_category_id", value: id } })}
-                        type="product"
-                        isEditing={isEditing}
-                    />
                 )}
 
                 {isDesapego && (

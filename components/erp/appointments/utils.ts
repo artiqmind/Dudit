@@ -419,6 +419,22 @@ export const getGridHoursRange = (currentDate: Date, openingHours: any) => {
     return { startHour, endHour };
 };
 
+export const BILLING_UNIT_LABELS: Record<string, 'Por Serviço' | 'Por Hora' | 'Por Dia' | 'Por Semana'> = {
+    per_service: 'Por Serviço',
+    per_hour: 'Por Hora',
+    per_day: 'Por Dia',
+    per_week: 'Por Semana',
+    'Por Serviço': 'Por Serviço',
+    'Por Hora': 'Por Hora',
+    'Por Dia': 'Por Dia',
+    'Por Semana': 'Por Semana',
+};
+
+export const formatBillingUnitLabel = (unit?: string | null): 'Por Serviço' | 'Por Hora' | 'Por Dia' | 'Por Semana' => {
+    if (!unit) return 'Por Serviço';
+    return BILLING_UNIT_LABELS[unit] || 'Por Serviço';
+};
+
 export const getDayOpeningTime = (date: Date, openingHours: any): string => {
     const DAYS_OF_WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
     const dName = DAYS_OF_WEEK[date.getDay()];

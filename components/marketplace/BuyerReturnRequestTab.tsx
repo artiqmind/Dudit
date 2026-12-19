@@ -53,7 +53,12 @@ export function BuyerReturnRequestTab({
     returnRequest,
     onReportToDudit,
 }: BuyerReturnRequestTabProps) {
-    const resolutionType = returnRequest.approved_resolution || returnRequest.desired_resolution || "refund"
+    const isCancellation = returnRequest.request_type === "cancellation"
+    const rawResolutionType = returnRequest.approved_resolution || returnRequest.desired_resolution
+    const resolutionType =
+        isCancellation && (!rawResolutionType || rawResolutionType === "none")
+            ? "refund"
+            : (rawResolutionType || "refund")
     const resolutionLabel =
         resolutionType === "refund" ? "Reembolso" :
             resolutionType === "exchange" ? "Troca" :
@@ -123,6 +128,10 @@ export function BuyerReturnRequestTab({
         })
     }, [returnRequest.exchange_items_snapshot])
 
+    const hasServices = useMemo(
+        () => returnedItems.some((i: any) => i.isService),
+        [returnedItems]
+    )
     const hasOnlyServices = useMemo(
         () => returnedItems.length > 0 && returnedItems.every((i: any) => i.isService),
         [returnedItems]
@@ -141,8 +150,10 @@ export function BuyerReturnRequestTab({
 
     const refundAmount = Number(returnRequest.refund_amount || 0)
     const storeCreditAmount = Number(returnRequest.store_credit_amount || 0)
+    const orderPaidAmount = Number(order?.amount_paid || order?.paid_amount || order?.total_amount || 0)
     const totalResolution =
-        resolutionType === "refund" ? (refundAmount > 0 ? refundAmount : creditAvailable) :
+        resolutionType === "refund"
+            ? (refundAmount > 0 ? refundAmount : (creditAvailable > 0 ? creditAvailable : (isCancellation ? orderPaidAmount : 0))) :
             resolutionType === "store_credit" ? (storeCreditAmount > 0 ? storeCreditAmount : creditAvailable) :
                 creditAvailable
 
@@ -406,8 +417,8 @@ export function BuyerReturnRequestTab({
                     </div>
                 )}
 
-                {/* Produtos para Devolução */}
-                <FormSection title="Produtos para Devolução">
+                {/* Produtos/Itens para Devolução */}
+                <FormSection title={hasServices ? "Itens para Devolução" : "Produtos para Devolução"}>
                     {returnedItems.length === 0 ? (
                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">
                             Nenhum item listado nesta solicitação.

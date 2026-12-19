@@ -25,7 +25,7 @@ import { isDuditTeamActorName } from "@/lib/utils/formatters"
 import { getTrustedClientIP } from "@/lib/security/client-ip"
 import { syncCancelledOrderAppointmentsAndTransactions } from "@/lib/services/sync-cancellation"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
-import type { ReturnRequestListItem } from "@/lib/returns/types"
+import { RETURN_REASON_CATEGORY_MAP, type ReturnRequestListItem } from "@/lib/returns/types"
 import { getReturnableQuantities } from "@/lib/returns/returnable-quantities"
 import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services/variant-pricing"
 import { userOwnsBuyerOrder, resolveBuyerCustomerId } from "@/lib/orders/buyer-access"
@@ -1601,7 +1601,7 @@ export async function createMarketplaceCancellationRequestAction(input: unknown)
 
         const { data: order, error: orderError } = await supabase
             .from("orders")
-            .select("id, partner_id, buyer_id, customer_id, store_id, situation, delivery_status, order_number")
+            .select("id, partner_id, buyer_id, customer_id, store_id, situation, delivery_status, order_number, amount_paid, paid_amount, total_amount")
             .eq("id", data.orderId)
             .single()
 
@@ -1610,17 +1610,44 @@ export async function createMarketplaceCancellationRequestAction(input: unknown)
         if (!canRequestOrderCancellation(order)) {
             throw new Error("Este pedido ja esta em entrega. Para continuar, solicite devolução, troca ou reembolso.")
         }
-        const buyerCustomerId = await resolveBuyerCustomerId(order, user.id)
+
+        const [buyerCustomerId, { data: orderItems, error: itemsError }, remainingQuantities] = await Promise.all([
+            resolveBuyerCustomerId(order, user.id),
+            supabase
+                .from("order_items")
+                .select("id, product_id, service_id, line_type, quantity, services(sku)")
+                .eq("order_id", data.orderId),
+            getReturnableQuantities(data.orderId),
+        ])
+
+        if (itemsError) throw new Error("Erro ao carregar itens do pedido para cancelamento.")
+
+        const cancellationItems = (orderItems || [])
+            .map((item: any) => {
+                const orderedQty = Math.max(0, Math.floor(Number(item.quantity || 0)))
+                const availableQty = remainingQuantities[item.id] ?? orderedQty
+                const qty = Math.min(orderedQty, availableQty)
+                if (qty <= 0) return null
+                const isService = Boolean(item.service_id || item.line_type === "service_booking")
+                return {
+                    order_item_id: item.id,
+                    quantity: qty,
+                    reason: data.reason,
+                    condition: isService ? "not_performed" : "sealed",
+                    sku: item.services?.sku || null,
+                }
+            })
+            .filter(Boolean)
 
         const { data: created, error } = await supabase.rpc("create_return_request", {
             p_partner_id: order.partner_id,
             p_order_id: data.orderId,
             p_created_by: user.id,
             p_source: "marketplace",
-            p_resolution: "none",
+            p_resolution: "refund",
             p_reason: data.reason,
             p_message: data.details || null,
-            p_items: [],
+            p_items: cancellationItems,
             p_evidence: [],
             p_idempotency_key: data.idempotencyKey || `cancel:${data.orderId}:${user.id}`,
             p_expires_at: null,
@@ -1637,10 +1664,21 @@ export async function createMarketplaceCancellationRequestAction(input: unknown)
         // Linked ERP orders keep the customers.id in buyer_id, so the RPC stores
         // that id as customer_user_id. Normalize it to the marketplace user id so
         // the buyer keeps access to their own cancellation request.
-        if (requestId && order.buyer_id !== user.id) {
+        // Also persist reason_category and exact paid amount as refund_amount.
+        const cancellationPatch: Record<string, any> = {
+            reason_category: RETURN_REASON_CATEGORY_MAP[data.reason] || "other",
+        }
+        const orderPaidAmount = getOrderAmountPaid(order)
+        if (orderPaidAmount > 0) {
+            cancellationPatch.refund_amount = orderPaidAmount
+        }
+        if (order.buyer_id !== user.id) {
+            cancellationPatch.customer_user_id = user.id
+        }
+        if (requestId && Object.keys(cancellationPatch).length > 0) {
             await supabase
                 .from("return_requests")
-                .update({ customer_user_id: user.id })
+                .update(cancellationPatch)
                 .eq("id", requestId)
         }
 
@@ -2361,7 +2399,10 @@ export async function processReturnRequestAction(
         // o recebimento é confirmado (confirm_return_stock_receipt).
         const pReturnToInventoryForRpc = false
 
-        const approvedResolution = request.desired_resolution || request.approved_resolution
+        const rawResolution = request.desired_resolution || request.approved_resolution
+        const isLegacyCancellationWithoutResolution =
+            request.request_type === "cancellation" && (!rawResolution || rawResolution === "none")
+        const approvedResolution = isLegacyCancellationWithoutResolution ? "refund" : rawResolution
         const isExchange = approvedResolution === "exchange"
         const pRefundAmountForRpc = isRejectedStatus ? 0 : (isExchange ? 0 : data.refundAmount)
 
@@ -2407,6 +2448,13 @@ export async function processReturnRequestAction(
         }
         if (isExchange && !isApprovedStatus && draftExchangeItems) {
             processExtraPatch.exchange_items_snapshot = draftExchangeItems
+        }
+        if (isLegacyCancellationWithoutResolution) {
+            processExtraPatch.desired_resolution = "refund"
+            if (isApprovedStatus) {
+                processExtraPatch.approved_resolution = "refund"
+                processExtraPatch.resolution_type = "refund"
+            }
         }
 
         if (Object.keys(processExtraPatch).length > 0) {

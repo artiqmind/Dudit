@@ -1183,7 +1183,11 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 if (isExchange) return "Crédito de Troca";
                 if (isStoreCredit) return "Crédito do cliente";
                 if (isSubscription) return "Assinatura (Créditos)";
-                const formatted = formatPaymentMethodLabel(rawMethod, null);
+                const effectiveRaw =
+                    lowerMethod === "mercado pago" && entry?.mpPaymentMethodId
+                        ? String(entry.mpPaymentMethodId)
+                        : rawMethod;
+                const formatted = formatPaymentMethodLabel(effectiveRaw, null);
                 return formatted || rawMethod;
             })();
             // Mantém o gateway visível quando o provedor vem separado do método
@@ -1281,25 +1285,52 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         }
         let baseLabel = "Pix";
         const singleLeg = activePaymentEntries[0] || null;
+        const resolveKnownMethod = (raw: string, mpMethodId?: string | null): string => {
+            const m = String(raw || "").toLowerCase().trim();
+            const mpId = String(mpMethodId || "").toLowerCase().trim();
+            if (isStoreCreditMethodString(m)) return "Crédito em loja";
+            if (
+                m.includes("mercado parcelado") ||
+                m === "mercado_parcelado" ||
+                m === "consumer_credits" ||
+                m === "onboarding_credits" ||
+                mpId === "consumer_credits" ||
+                mpId === "onboarding_credits" ||
+                mpId === "mercado_parcelado"
+            ) return "Mercado Parcelado";
+            if (
+                m.includes("mercado crédito") ||
+                m.includes("mercado credito") ||
+                m === "mercado_credito" ||
+                m === "digital_currency" ||
+                mpId === "mercado_credito" ||
+                mpId === "digital_currency"
+            ) return "Mercado Crédito";
+            if (
+                m.includes("saldo mercado pago") ||
+                m === "account_money" ||
+                m === "mercado_pago_wallet" ||
+                mpId === "account_money" ||
+                mpId === "mercado_pago_wallet"
+            ) return "Saldo Mercado Pago";
+            if (
+                m.includes("carteira mercado pago") ||
+                m === "wallet_purchase" ||
+                mpId === "wallet_purchase"
+            ) return "Carteira Mercado Pago";
+            if (m === "pix" || m === "bank_transfer") return "Pix";
+            if (m.includes("crédito") || m.includes("credito") || m.includes("credit")) return "Cartão de Crédito";
+            if (m.includes("débito") || m.includes("debito") || m.includes("debit")) return "Cartão de Débito";
+            if (m.includes("dinheiro") || m.includes("cash") || m.includes("money")) return "Dinheiro";
+            if (m.includes("boleto") || m.includes("bolbradesco") || m === "ticket") return "Boleto";
+            return raw;
+        };
         if (singleLeg) {
             const rawMethod = singleLeg.method;
-            const m = String(rawMethod || "").toLowerCase();
-            if (isStoreCreditMethodString(m)) baseLabel = "Crédito em loja";
-            else if (m === "pix" || m === "bank_transfer") baseLabel = "Pix";
-            else if (m.includes("crédito") || m.includes("credito") || m.includes("credit")) baseLabel = "Cartão de Crédito";
-            else if (m.includes("débito") || m.includes("debito") || m.includes("debit")) baseLabel = "Cartão de Débito";
-            else if (m.includes("dinheiro") || m.includes("cash") || m.includes("money")) baseLabel = "Dinheiro";
-            else if (m.includes("boleto") || m.includes("bolbradesco") || m === "ticket") baseLabel = "Boleto";
-            else baseLabel = rawMethod;
+            baseLabel = resolveKnownMethod(rawMethod, singleLeg.mpPaymentMethodId);
         } else {
-            const pm = String(order.payment_method || "").toLowerCase();
-            if (isStoreCreditMethodString(pm)) baseLabel = "Crédito em loja";
-            else if (pm === "pix" || pm === "bank_transfer") baseLabel = "Pix";
-            else if (pm.includes("crédito") || pm.includes("credito") || pm.includes("credit")) baseLabel = "Cartão de Crédito";
-            else if (pm.includes("débito") || pm.includes("debito") || pm.includes("debit")) baseLabel = "Cartão de Débito";
-            else if (pm.includes("dinheiro") || pm.includes("cash") || pm.includes("money")) baseLabel = "Dinheiro";
-            else if (pm.includes("boleto") || pm.includes("bolbradesco") || pm === "ticket") baseLabel = "Boleto";
-            else baseLabel = order.payment_method || order.payment_provider || "Pix";
+            const pm = String(order.payment_method || "");
+            baseLabel = resolveKnownMethod(pm || order.payment_provider || "Pix");
         }
         const installmentCount = singleLeg?.installmentNumber || order.installments || 1;
         if (installmentCount > 1) {
@@ -1341,7 +1372,13 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         (isExchangeOrder && exchangeShortfall <= 0.009 && !hasReceivedMpPayment(order));
     const isPixPayment = !isExchangeCreditPayment && (paymentMethodKey.includes("pix") || paymentMethodKey.includes("bank_transfer"));
     const isBoletoPayment = paymentMethodKey.includes("boleto") || paymentMethodKey.includes("bolbradesco") || paymentMethodKey.includes("ticket");
-    const hasUnspecifiedMpCharge = paymentMethodKey.includes("mercado pago");
+    const hasUnspecifiedMpCharge =
+        paymentMethodKey.includes("mercado pago") ||
+        paymentMethodKey.includes("mercado parcelado") ||
+        paymentMethodKey.includes("mercado crédito") ||
+        paymentMethodKey.includes("mercado credito") ||
+        paymentMethodKey.includes("saldo mercado pago") ||
+        paymentMethodKey.includes("carteira mercado pago");
     const isPaymentExpired = Boolean(
         order.situation !== "partially_paid" &&
         order.payment_expires_at &&
@@ -1404,6 +1441,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             );
         }
 
+        const isMpWalletOrCredit =
+            nameLower.includes("mercado parcelado") ||
+            nameLower.includes("mercado crédito") ||
+            nameLower.includes("mercado credito") ||
+            nameLower.includes("saldo mercado pago") ||
+            nameLower.includes("carteira mercado pago");
         if (isVoucherType) {
             icons.push(
                 <img key="vc" src="/images/icons/payments/Voucher.png" alt={methodLabel} className="w-5 h-5 object-contain shrink-0" />
@@ -1414,7 +1457,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
             icons.push(<img key="boleto" src="/images/icons/payments/Boleto.png" alt="Boleto" className="w-5 h-5 object-contain shrink-0" />);
         } else if (nameLower.includes("dinheiro") || nameLower.includes("cash") || nameLower.includes("money") || nameLower.includes("espécie")) {
             icons.push(<img key="money" src="/images/icons/payments/Dinheiro.png" alt="Dinheiro" className="w-5 h-5 object-contain shrink-0" />);
-        } else if (nameLower.includes("cartão") || nameLower.includes("cartao") || nameLower.includes("crédito") || nameLower.includes("credito") || nameLower.includes("credit") || nameLower.includes("débito") || nameLower.includes("debito") || nameLower.includes("debit")) {
+        } else if (!isMpWalletOrCredit && (nameLower.includes("cartão") || nameLower.includes("cartao") || nameLower.includes("crédito") || nameLower.includes("credito") || nameLower.includes("credit") || nameLower.includes("débito") || nameLower.includes("debito") || nameLower.includes("debit"))) {
             icons.push(<img key="card" src="/images/icons/payments/CreditCard.png" alt="Cartão" className="w-5 h-5 object-contain shrink-0" />);
         } else if (!showMpIcon) {
             icons.push(<CreditCardIcon key="default" size={20} className="text-brand-dark dark:text-dark-heading shrink-0" />);
@@ -2686,7 +2729,11 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                                 : isStoreCreditPaymentOrder
                                                                     ? "Saldo em loja utilizado"
                                                                     : order.payment_provider === "Mercado Pago"
-                                                                        ? "Mercado Pago"
+                                                                        ? (paymentMethodName.toLowerCase() === "mercado pago"
+                                                                            ? (order.situation === "pending" || order.situation === "in_process"
+                                                                                ? "Pagamento online pendente"
+                                                                                : "Pagamento online")
+                                                                            : "Mercado Pago")
                                                                         : "Pagamento direto"}
                                                         </span>
                                                     }

@@ -1636,7 +1636,7 @@ const PaymentModal = ({
                     setMpBrickError("Dados do Boleto não retornados pelo provedor.");
                 }
             } else if (status === "in_process" || status === "pending") {
-                const isRedirectPayment = ["account_money", "consumer_credits", "mercadopago"].includes(paymentMethod);
+                const isRedirectPayment = ["account_money", "consumer_credits", "onboarding_credits", "wallet_purchase", "mercadopago"].includes(paymentMethod);
                 if (isRedirectPayment) {
                     setMpStep("mp_redirect");
                 } else {

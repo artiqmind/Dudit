@@ -24,42 +24,54 @@ const TypeCard = ({ icon, label, subLabel, selected, onClick, simple = false, on
 
     return (
         <div
+            role="button"
+            tabIndex={0}
             onClick={onClick}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onClick();
+                }
+            }}
             className={`
-                border rounded-xl p-3 cursor-pointer transition-all flex flex-col items-center justify-center text-center h-[110px] min-w-[130px] relative flex-shrink-0
-                ${selected
-                    ? 'border-brand-green ring-1 ring-brand-green bg-white dark:bg-dark-surface shadow-sm'
-                    : 'border-brand-border dark:border-dark-border hover:border-brand-green/30 dark:hover:border-brand-green/30 bg-white dark:bg-dark-surface'
+                border rounded-xl px-2.5 py-3 cursor-pointer transition-colors flex flex-col items-center justify-center text-center h-[100px] w-[116px] relative shrink-0 select-none
+                ${simple
+                    ? 'border-dashed border-brand-green/50 hover:border-brand-green hover:bg-brand-green/5 bg-white dark:bg-dark-surface'
+                    : selected
+                        ? 'border-brand-green bg-brand-green/5 dark:bg-brand-green/10'
+                        : 'border-brand-border dark:border-dark-border hover:border-brand-dark/30 dark:hover:border-dark-body/40 bg-white dark:bg-dark-surface'
                 }
             `}
         >
             {onDelete && (
                 <button
+                    type="button"
+                    aria-label={`Excluir ${label}`}
                     onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                    className={`absolute -top-2 -right-2 w-6 h-6 flex items-center justify-center rounded-md border border-brand-red/20 text-brand-red hover:bg-brand-red/5 hover:border-brand-red/50 dark:text-brand-red dark:border-brand-red/20 dark:hover:bg-brand-red/10 transition-all z-10 bg-white dark:bg-dark-surface shadow-sm ${selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                    className="absolute top-1.5 right-1.5 w-6 h-6 flex items-center justify-center rounded-full text-brand-inactive-text hover:text-brand-red hover:bg-brand-red/10 transition-colors z-10"
                 >
-                    <XIcon size={12} />
+                    <XIcon size={13} />
                 </button>
             )}
             {simple ? (
-                <div className="flex flex-col items-center justify-center gap-2 h-full text-brand-green">
-                    <div className="w-10 h-10 rounded-full border border-brand-green flex items-center justify-center bg-brand-green/5">
-                        <PlusIcon size={20} />
+                <div className="flex flex-col items-center justify-center gap-1.5 h-full text-brand-green">
+                    <div className="w-9 h-9 rounded-full border border-brand-green/60 flex items-center justify-center bg-brand-green/5">
+                        <PlusIcon size={18} />
                     </div>
-                    <span className="text-xs font-bold">Novo tipo</span>
+                    <span className="text-xs font-semibold">Novo tipo</span>
                 </div>
             ) : (
                 <>
                     {icon && (
                         isEmoji ? (
-                            <span className="text-2xl mb-2">{icon}</span>
+                            <span className="text-2xl leading-none mb-1.5">{icon}</span>
                         ) : (
-                            <IconComponent size={24} className={`mb-2 ${selected ? 'text-brand-green' : 'text-brand-dark dark:text-dark-heading'}`} />
+                            <IconComponent size={22} className={`mb-1.5 shrink-0 ${selected ? 'text-brand-green' : 'text-brand-dark dark:text-dark-heading'}`} />
                         )
                     )}
-                    {!icon && <ClockIcon size={24} className={`mb-2 ${selected ? 'text-brand-green' : 'text-brand-dark dark:text-dark-heading'}`} />}
-                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-1 truncate w-full px-1">{label}</span>
-                    {subLabel && <span className="text-[10px] text-brand-inactive-text leading-tight">{subLabel}</span>}
+                    {!icon && <ClockIcon size={22} className={`mb-1.5 shrink-0 ${selected ? 'text-brand-green' : 'text-brand-dark dark:text-dark-heading'}`} />}
+                    <span className={`text-xs font-bold mb-0.5 truncate w-full px-1 ${selected ? 'text-brand-green' : 'text-brand-dark dark:text-dark-heading'}`}>{label}</span>
+                    {subLabel && <span className="text-[11px] text-brand-inactive-text leading-tight truncate w-full">{subLabel}</span>}
                 </>
             )}
         </div>
@@ -153,7 +165,7 @@ export const AddUnavailableSheet = ({
     const scroll = (direction: 'left' | 'right') => {
         if (scrollRef.current) {
             const { current } = scrollRef;
-            const scrollAmount = 300;
+            const scrollAmount = 240;
             current.scrollBy({ left: direction === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
         }
     };
@@ -254,30 +266,32 @@ export const AddUnavailableSheet = ({
 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6 pb-32">
                 {/* Type Selector */}
-                <div className="relative group/types">
-                    <label className="block text-sm font-bold text-brand-dark dark:text-dark-heading mb-3 px-1">Tipo</label>
-
-                    {/* Shadow indicators */}
-                    <div className="absolute left-0 top-[44px] bottom-[8px] w-12 bg-gradient-to-r from-white dark:from-dark-surface to-transparent z-10 pointer-events-none opacity-0 group-hover/types:opacity-100 transition-opacity"></div>
-                    <div className="absolute right-0 top-[44px] bottom-[8px] w-12 bg-gradient-to-l from-white dark:from-dark-surface to-transparent z-10 pointer-events-none opacity-0 group-hover/types:opacity-100 transition-opacity"></div>
-
-                    {/* Navigation Buttons */}
-                    <button
-                        onClick={() => scroll('left')}
-                        className="absolute left-1 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 shadow-lg border border-brand-border dark:border-dark-border opacity-0 group-hover/types:opacity-100 transition-opacity hover:scale-110 active:scale-95"
-                    >
-                        <ChevronLeftIcon size={20} className="text-brand-dark dark:text-dark-heading" />
-                    </button>
-                    <button
-                        onClick={() => scroll('right')}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 shadow-lg border border-brand-border dark:border-dark-border opacity-0 group-hover/types:opacity-100 transition-opacity hover:scale-110 active:scale-95"
-                    >
-                        <ChevronRightIcon size={20} className="text-brand-dark dark:text-dark-heading" />
-                    </button>
+                <div>
+                    <div className="flex items-center justify-between mb-3">
+                        <label className="text-sm font-bold text-brand-dark dark:text-dark-heading">Tipo</label>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Anterior"
+                                onClick={() => scroll('left')}
+                                className="w-7 h-7 flex items-center justify-center rounded-lg border border-brand-border dark:border-dark-border text-brand-inactive-text hover:text-brand-dark dark:hover:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors"
+                            >
+                                <ChevronLeftIcon size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Próximo"
+                                onClick={() => scroll('right')}
+                                className="w-7 h-7 flex items-center justify-center rounded-lg border border-brand-border dark:border-dark-border text-brand-inactive-text hover:text-brand-dark dark:hover:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors"
+                            >
+                                <ChevronRightIcon size={15} />
+                            </button>
+                        </div>
+                    </div>
 
                     <div
                         ref={scrollRef}
-                        className="flex gap-3 overflow-x-auto hide-scrollbar pb-2 px-1 relative scroll-smooth"
+                        className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 scroll-smooth"
                     >
                         {defaultTypes.map(t => (
                             <TypeCard
@@ -499,33 +513,25 @@ export const AddUnavailableSheet = ({
             </header>
             <div className="flex-1 space-y-6 overflow-y-auto p-6 custom-scrollbar">
                 <div>
-                    <div className="flex items-end gap-2">
+                    <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5">
+                        Nome
+                    </label>
+                    <div className="flex items-start gap-2">
                         <button
+                            type="button"
+                            aria-label="Selecionar ícone"
                             onClick={() => setIsEmojiModalOpen(true)}
-                            className="w-[42px] h-[42px] flex items-center justify-center bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-lg text-2xl hover:bg-white dark:hover:bg-dark-surface transition-colors shrink-0"
+                            className="w-[42px] h-[42px] flex items-center justify-center bg-brand-gray dark:bg-dark-border/30 border border-brand-border dark:border-dark-border rounded-lg text-xl leading-none hover:border-brand-dark/30 dark:hover:border-dark-body/40 transition-colors shrink-0"
                         >
                             {newTypeEmoji}
                         </button>
-                        <div className="flex-1">
-                            <FormInput label="Nome" placeholder="Ex: Almoço" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} maxLength={150} />
+                        <div className="flex-1 min-w-0">
+                            <FormInput placeholder="Ex: Almoço" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} maxLength={150} />
                         </div>
                     </div>
                 </div>
                 <FormInput label="Duração padrão (min)" type="number" value={newTypeDuration} onChange={(e) => setNewTypeDuration(e.target.value)} />
             </div>
-            <DefaultModal isOpen={isEmojiModalOpen} onClose={() => setIsEmojiModalOpen(false)} title="Selecione um ícone" maxWidth="sm">
-                <div className="grid grid-cols-5 gap-1.5">
-                    {emojis.map(e => (
-                        <button
-                            key={e}
-                            onClick={() => { setNewTypeEmoji(e); setIsEmojiModalOpen(false); }}
-                            className="text-xl p-2 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-all hover:scale-110 active:scale-95"
-                        >
-                            {e}
-                        </button>
-                    ))}
-                </div>
-            </DefaultModal>
             <footer className="shrink-0 border-t border-brand-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface">
                 <div className="flex items-center gap-4">
                     <Button className="h-12 flex-1" isLoading={isSavingNewType} onClick={handleSaveNewType}>Salvar Tipo</Button>
@@ -534,11 +540,32 @@ export const AddUnavailableSheet = ({
         </div>
     );
 
+    const EmojiPickerModal = (
+        <DefaultModal isOpen={isEmojiModalOpen} onClose={() => setIsEmojiModalOpen(false)} title="Selecione um ícone" maxWidth="sm">
+            <div className="grid grid-cols-5 gap-2">
+                {emojis.map(e => (
+                    <button
+                        key={e}
+                        type="button"
+                        onClick={() => { setNewTypeEmoji(e); setIsEmojiModalOpen(false); }}
+                        className={`h-11 flex items-center justify-center text-xl leading-none rounded-xl border transition-colors ${newTypeEmoji === e
+                            ? 'border-brand-green bg-brand-green/10'
+                            : 'border-transparent hover:bg-brand-gray dark:hover:bg-dark-border/40'
+                        }`}
+                    >
+                        {e}
+                    </button>
+                ))}
+            </div>
+        </DefaultModal>
+    );
+
     if (isMobile) {
         return (
             <>
                 <BottomSheet isOpen={true} onClose={onClose} ownScroll>{SheetBody}</BottomSheet>
                 <BottomSheet isOpen={isNewTypeSheetOpen} onClose={() => setIsNewTypeSheetOpen(false)} ownScroll>{NewTypeSheetBody}</BottomSheet>
+                {EmojiPickerModal}
             </>
         );
     }
@@ -593,6 +620,7 @@ export const AddUnavailableSheet = ({
                     )}
                 </AnimatePresence>
             </Portal>
+            {EmojiPickerModal}
         </>
     );
 };

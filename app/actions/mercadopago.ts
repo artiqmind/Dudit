@@ -201,6 +201,42 @@ export async function getMercadoPagoStatusAction() {
   }
 }
 
+/**
+ * Returns non-sensitive Mercado Pago checkout configuration (connected flag,
+ * public key, accepted payment methods) for ERP operators who can view/edit
+ * orders or sell in PDV — not only users with settings_integrations access.
+ */
+export async function getMercadoPagoCheckoutStatusAction() {
+  await requireUser()
+
+  const ctx = await getCurrentPartnerContext()
+  if (!ctx) return { error: "Contexto de ERP não encontrado" }
+
+  const { checkPartnerPermission } = await import("@/lib/auth/authorization")
+  const [ordersEdit, ordersView, pdvPerm, settingsPerm] = await Promise.all([
+    checkPartnerPermission(ctx.partnerId, "orders", "edit"),
+    checkPartnerPermission(ctx.partnerId, "orders", "view"),
+    checkPartnerPermission(ctx.partnerId, "pdv", "sell"),
+    checkPartnerPermission(ctx.partnerId, "settings", "settings_integrations"),
+  ])
+
+  if (!ordersEdit.allowed && !ordersView.allowed && !pdvPerm.allowed && !settingsPerm.allowed) {
+    return { error: "Acesso negado" }
+  }
+
+  try {
+    const status = await getCachedMercadoPagoStatus(ctx.partnerId)()
+    return status
+  } catch (err: any) {
+    captureError(err, {
+      module: "payments",
+      action: "get_mercadopago_checkout_status",
+      partnerId: ctx.partnerId,
+    })
+    return { error: err?.message || "Erro ao carregar status do Mercado Pago" }
+  }
+}
+
 export async function refreshMercadoPagoTokenAction() {
   await requireRateLimit(RateLimitCategory.PAYMENT)
 

@@ -521,14 +521,15 @@ async function handler(request: NextRequest) {
     }
 
     // Determinar nome do método
-    let paymentMethodDisplayName = "Mercado Pago"
-    if (paymentFormData.payment_method_id === "pix") {
-      paymentMethodDisplayName = "Pix (Mercado Pago)"
-    } else if (paymentFormData.payment_method_id === "bolbradesco") {
-      paymentMethodDisplayName = "Boleto (Mercado Pago)"
-    } else {
-      paymentMethodDisplayName = "Cartão (Mercado Pago)"
-    }
+    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
+    const baseMpLabel = resolveMpPaymentMethodLabel({
+      paymentMethodId: mpPaymentResponse?.payment_method_id || paymentFormData.payment_method_id,
+      paymentTypeId: mpPaymentResponse?.payment_type_id || paymentFormData.payment_type_id,
+      fallback: "Cartão",
+    })
+    const paymentMethodDisplayName = baseMpLabel.toLowerCase().includes("mercado pago")
+      ? baseMpLabel
+      : `${baseMpLabel} (Mercado Pago)`
 
     const paymentStatus = mpPaymentResponse.status || "pending"
 

@@ -60,6 +60,15 @@ export const SERVICE_RETURN_REASON_OPTIONS = [
   { value: "other", label: "Outro" },
 ] as const
 
+export const CANCELLATION_RETURN_REASON_OPTIONS = [
+  { value: "purchased_by_mistake", label: "Comprei por engano" },
+  { value: "better_price", label: "Encontrei preço melhor" },
+  { value: "delivery_delay", label: "Atraso na entrega" },
+  { value: "changed_mind", label: "Mudou de ideia" },
+  { value: "payment_issue", label: "Problema no pagamento" },
+  { value: "other", label: "Outro" },
+] as const
+
 export const PRODUCT_RETURN_CONDITION_OPTIONS = [
   { value: "opened", label: "Aberto" },
   { value: "sealed", label: "Lacrado" },
@@ -99,6 +108,10 @@ export const RETURN_REASONS = [
   "service_poor_quality",
   "service_delayed",
   "subscription_not_delivered",
+  "purchased_by_mistake",
+  "better_price",
+  "delivery_delay",
+  "payment_issue",
   "changed_mind",
   "other",
 ] as const
@@ -134,6 +147,10 @@ export const RETURN_REASON_CATEGORY_MAP: Record<string, ReturnReasonCategory> = 
   different_from_description: "not_as_described",
   missing_parts: "missing_parts",
   arrived_late: "arrived_late",
+  purchased_by_mistake: "buyer_remorse",
+  better_price: "buyer_remorse",
+  delivery_delay: "arrived_late",
+  payment_issue: "other",
   changed_mind: "buyer_remorse",
   other: "other",
 }
@@ -154,6 +171,10 @@ export function normalizeReturnReason(reason?: string | null): string {
   if (raw === "different_from_description" || raw === "not_as_described" || raw === "diferente da descrição" || raw === "diferente da descricao" || raw === "diferente do combinado") return "different_from_description"
   if (raw === "missing_parts" || raw === "faltam partes") return "missing_parts"
   if (raw === "arrived_late" || raw === "chegou atrasado") return "arrived_late"
+  if (raw === "purchased_by_mistake" || raw === "comprei por engano") return "purchased_by_mistake"
+  if (raw === "better_price" || raw === "encontrei preço melhor" || raw === "encontrei preco melhor") return "better_price"
+  if (raw === "delivery_delay" || raw === "atraso na entrega") return "delivery_delay"
+  if (raw === "payment_issue" || raw === "problema no pagamento" || raw === "problema com pagamento") return "payment_issue"
   if (raw === "changed_mind" || raw === "buyer_remorse" || raw === "mudou de ideia" || raw === "mudei de ideia" || raw === "arrependimento") return "changed_mind"
   if (raw === "other" || raw === "outro") return "other"
   return "other"
@@ -175,6 +196,10 @@ export function getReturnReasonLabel(reason?: string | null): string {
     case "different_from_description": return "Diferente da descrição"
     case "missing_parts": return "Faltam partes"
     case "arrived_late": return "Chegou atrasado"
+    case "purchased_by_mistake": return "Comprei por engano"
+    case "better_price": return "Encontrei preço melhor"
+    case "delivery_delay": return "Atraso na entrega"
+    case "payment_issue": return "Problema no pagamento"
     case "changed_mind": return "Mudou de ideia"
     default: return "Outro"
   }

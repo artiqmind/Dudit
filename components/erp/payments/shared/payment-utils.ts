@@ -16,6 +16,10 @@ export function normalizePaymentMethodLabel(value?: string | null) {
     normalized.includes("crédito cliente")
   ) return "Crédito do cliente"
   if (normalized.includes("vale-compra") || normalized.includes("vale_compra") || normalized.includes("vale compra")) return "Vale-compra"
+  if (normalized.includes("mercado parcelado") || normalized === "consumer_credits" || normalized === "onboarding_credits" || normalized === "mercado_parcelado") return "Mercado Parcelado"
+  if (normalized.includes("mercado crédito") || normalized.includes("mercado credito") || normalized === "mercado_credito" || normalized === "digital_currency") return "Mercado Crédito"
+  if (normalized.includes("saldo mercado pago") || normalized === "account_money" || normalized === "mercado_pago_wallet") return "Saldo Mercado Pago"
+  if (normalized.includes("carteira mercado pago") || normalized === "wallet_purchase") return "Carteira Mercado Pago"
   if (normalized.includes("dinheiro") || normalized.includes("cash") || normalized.includes("money")) return "Dinheiro"
   if (normalized.includes("pix")) return "Pix"
   if (normalized.includes("cartão de crédito") || normalized.includes("cartao de credito") || normalized.includes("credito") || normalized.includes("crédito") || normalized.includes("credit")) return "Cartão de Crédito"

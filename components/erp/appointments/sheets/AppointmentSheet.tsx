@@ -16,7 +16,7 @@ import { usePermissions } from '@/lib/permission-context';
 import { RecurrenceView, ActivityLog } from '../Shared';
 import { Appointment } from '../types';
 import { ServiceItemCard } from '../ServiceItemCard';
-import { formatDateStr, formatDuration, parseLocalDate, checkAppointmentCollision, getDayOpeningTime } from '../utils';
+import { formatDateStr, formatDuration, parseLocalDate, checkAppointmentCollision, getDayOpeningTime, formatBillingUnitLabel } from '../utils';
 import { formatCurrency, formatDate } from '@/lib/utils/formatters';
 import { useMediaQuery } from '@/components/erp/hooks';
 import BottomSheet from '@/components/BottomSheet';
@@ -130,6 +130,7 @@ export const AppointmentSheet = ({
     storeId,
     openingHours,
     onAppointmentUpdated,
+    onServiceCreated,
     appointmentsList,
     linkedOrderId: propLinkedOrderId,
     linkedOrderItemId,
@@ -158,6 +159,7 @@ export const AppointmentSheet = ({
     storeId?: string | null,
     openingHours?: any,
     onAppointmentUpdated?: (item: any) => void,
+    onServiceCreated?: (service: any) => void,
     appointmentsList?: Appointment[],
     linkedOrderId?: string,
     linkedOrderItemId?: string,
@@ -684,7 +686,7 @@ export const AppointmentSheet = ({
         if (selectedServices.length === 0) return false;
         // If ANY service is not 'Por Serviço' or duration >= 1440 min (1 day)
         return selectedServices.some(s =>
-            (s.pricingUnit && s.pricingUnit !== 'Por Serviço') ||
+            formatBillingUnitLabel(s.pricingUnit || s.billingUnit) !== 'Por Serviço' ||
             (Number(s.duration || 0) >= 1440)
         );
     }, [selectedServices]);
@@ -2153,48 +2155,47 @@ export const AppointmentSheet = ({
                                                 setServiceDurationError(null);
                                                 setIsNewServiceSheetOpen(true);
                                             },
-                                            variant: "filled",
                                         }}
                                     />
                                 ) : (
                                     filteredServices.map((group, idx) => (
-                                    <div key={idx}>
-                                        {group.category_display && <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-3">{group.category}</h3>}
-                                        <div className="space-y-3">
-                                            {group.items?.map((item: any) => {
-                                                const isSelected = selectedServices.some(s => s.id === item.id);
-                                                const isEditingMode = editingServiceIndex !== null;
+                                        <div key={idx}>
+                                            {group.category_display && <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-3">{group.category}</h3>}
+                                            <div className="space-y-3">
+                                                {group.items?.map((item: any) => {
+                                                    const isSelected = selectedServices.some(s => s.id === item.id);
+                                                    const isEditingMode = editingServiceIndex !== null;
 
-                                                return (
-                                                    <div
-                                                        key={item.id}
-                                                        onClick={() => handleServiceSwap({ ...item, colorClass: group.colorClass })}
-                                                        className={`relative flex justify-between items-center p-4 rounded-xl cursor-pointer border bg-transparent transition-all ${isSelected && !isEditingMode ? 'border-brand-green' : 'border-brand-border dark:border-dark-border hover:border-gray-300 dark:hover:border-gray-600'}`}
-                                                    >
-                                                        <div className="absolute left-1.5 top-1.5 bottom-1.5 w-1 rounded-full bg-brand-green dark:bg-brand-green"></div>
-                                                        <div className="pl-4">
-                                                            <div className="font-bold text-brand-dark dark:text-dark-heading text-[15px] mb-1">{item.name}</div>
-                                                            <div className="text-xs text-brand-inactive-text">
-                                                                {item.pricingUnit === 'Por Serviço' || !item.pricingUnit ? `${item.duration} min` : item.pricingUnit}
+                                                    return (
+                                                        <div
+                                                            key={item.id}
+                                                            onClick={() => handleServiceSwap({ ...item, colorClass: group.colorClass })}
+                                                            className={`relative flex justify-between items-center p-4 rounded-xl cursor-pointer border bg-transparent transition-all ${isSelected && !isEditingMode ? 'border-brand-green' : 'border-brand-border dark:border-dark-border hover:border-gray-300 dark:hover:border-gray-600'}`}
+                                                        >
+                                                            <div className="absolute left-1.5 top-1.5 bottom-1.5 w-1 rounded-full bg-brand-green dark:bg-brand-green"></div>
+                                                            <div className="pl-4">
+                                                                <div className="font-bold text-brand-dark dark:text-dark-heading text-[15px] mb-1">{item.name}</div>
+                                                                <div className="text-xs text-brand-inactive-text">
+                                                                    {formatBillingUnitLabel(item.pricingUnit || item.billingUnit) === 'Por Serviço' ? `${item.duration} min` : formatBillingUnitLabel(item.pricingUnit || item.billingUnit)}
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex flex-col items-end gap-2">
+                                                                {!isEditingMode && (
+                                                                    <div onClick={(e) => e.stopPropagation()}>
+                                                                        <Checkbox
+                                                                            checked={isSelected}
+                                                                            onChange={() => handleServiceSwap({ ...item, colorClass: group.colorClass })}
+                                                                        />
+                                                                    </div>
+                                                                )}
+                                                                {(() => { const pr = computeItemDisplayPrice(Number(item.price || 0), item.promotional_price && Number(item.promotional_price) < Number(item.price || 0) ? Number(item.promotional_price) : null, effectivePromotions, { serviceId: item.id }); return (<div className="flex items-center gap-1.5 mt-2">{pr.referencePrice && <span className="text-xs text-brand-inactive-text line-through">{formatCurrency(pr.referencePrice)}</span>}<span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(pr.bestPrice)}</span>{pr.badgeVariant === "blue" && <Badge variant="blue" icon={null} className="whitespace-nowrap">-{pr.discountPercent}%</Badge>}{pr.badgeVariant === "orange" && <Badge variant="orange" icon={null} className="whitespace-nowrap">-{pr.discountPercent}%</Badge>}</div>) })()}
                                                             </div>
                                                         </div>
-                                                        <div className="flex flex-col items-end gap-2">
-                                                            {!isEditingMode && (
-                                                                <div onClick={(e) => e.stopPropagation()}>
-                                                                    <Checkbox
-                                                                        checked={isSelected}
-                                                                        onChange={() => handleServiceSwap({ ...item, colorClass: group.colorClass })}
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                            {(() => { const pr = computeItemDisplayPrice(Number(item.price || 0), item.promotional_price && Number(item.promotional_price) < Number(item.price || 0) ? Number(item.promotional_price) : null, effectivePromotions, { serviceId: item.id }); return (<div className="flex items-center gap-1.5 mt-2">{pr.referencePrice && <span className="text-xs text-brand-inactive-text line-through">{formatCurrency(pr.referencePrice)}</span>}<span className="font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(pr.bestPrice)}</span>{pr.badgeVariant === "blue" && <Badge variant="blue" icon={null} className="whitespace-nowrap">-{pr.discountPercent}%</Badge>}{pr.badgeVariant === "orange" && <Badge variant="orange" icon={null} className="whitespace-nowrap">-{pr.discountPercent}%</Badge>}</div>) })()}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
-                                    </div>
-                                )))}
+                                    )))}
                             </div>
                         </motion.div>
                     )}
@@ -2237,13 +2238,11 @@ export const AppointmentSheet = ({
                             {needsRangePicker ? (
                                 /* RANGE PICKER FOR MULTI-DAY / HOURLY RENTALS */
                                 <div className="space-y-6">
-                                    <div className="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-xl flex items-start gap-3">
-                                        <div className="mt-0.5"><ClockIcon size={16} className="text-blue-600 dark:text-blue-400" /></div>
-                                        <div>
-                                            <h4 className="text-sm font-bold text-blue-800 dark:text-blue-300 mb-1">Duração Variável</h4>
-                                            <p className="text-xs text-blue-700/80 dark:text-blue-300/80">Este serviço é cobrado por {selectedServices[0].pricingUnit.toLowerCase()}. Selecione o início e fim.</p>
-                                        </div>
-                                    </div>
+                                    <InfoCard
+                                        color="blue"
+                                        title="Duração Variável"
+                                        message={`Este serviço é cobrado ${formatBillingUnitLabel(selectedServices[0].pricingUnit || selectedServices[0].billingUnit).toLowerCase()}. Selecione o início e fim`}
+                                    />
 
                                     <div className="grid grid-cols-1 gap-4">
                                         <div className="grid grid-cols-5 gap-2 items-end">
@@ -2267,7 +2266,7 @@ export const AppointmentSheet = ({
                                         </div>
 
                                         <div className="flex justify-center -my-1 text-brand-inactive-text">
-                                            <ArrowRightIcon size={16} className="rotate-90 opacity-50" />
+                                            <ArrowRightIcon size={16} className="rotate-90" />
                                         </div>
 
                                         <div className="grid grid-cols-5 gap-2 items-end">
@@ -2287,10 +2286,14 @@ export const AppointmentSheet = ({
                                         </div>
                                     </div>
 
-                                    <div className="p-4 rounded-xl border border-brand-border dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-zinc-900/50">
-                                        <span className="text-sm text-brand-inactive-text font-medium">Preço Estimado</span>
-                                        <span className="text-lg font-bold text-brand-dark dark:text-dark-heading">R$ {calculatedPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                    </div>
+                                    <InfoCard
+                                        color="gray"
+                                        title="Preço Estimado"
+                                        message={"R$ " + calculatedPrice.toLocaleString("pt-BR", {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        })}
+                                    />
                                 </div>
                             ) : (
                                 <>
@@ -3194,11 +3197,14 @@ export const AppointmentSheet = ({
                                 });
                                 if (!created) return;
 
+                                const billingUnit = created.billing_unit || 'per_service';
                                 const mappedService = {
                                     ...created,
                                     duration: created.duration_minutes,
                                     bufferMinutes: created.buffer_minutes,
-                                    pricingUnit: created.billing_unit,
+                                    billingUnit,
+                                    pricingUnit: formatBillingUnitLabel(billingUnit),
+                                    category: 'Serviços',
                                     category_id: created.category_id,
                                     promotional_price: created.promotional_price,
                                     staff: getSelectedStaffName(),
@@ -3206,16 +3212,21 @@ export const AppointmentSheet = ({
                                 };
 
                                 setLocalServices(prev => {
-                                    const next = [...prev];
-                                    let group = next.find(g => g.category === 'Serviços');
-                                    if (!group) {
-                                        group = { category: 'Serviços', category_display: true, items: [], colorClass: 'bg-brand-primary' };
-                                        next.push(group);
+                                    const existingIndex = prev.findIndex(g => g.category === 'Serviços');
+                                    if (existingIndex === -1) {
+                                        return [
+                                            ...prev,
+                                            { category: 'Serviços', category_display: true, items: [mappedService], colorClass: 'bg-brand-primary' },
+                                        ];
                                     }
-                                    group.items = [mappedService, ...group.items];
-                                    return next;
+                                    return prev.map((g, idx) =>
+                                        idx === existingIndex
+                                            ? { ...g, items: [mappedService, ...(g.items || []).filter((i: any) => i.id !== mappedService.id)] }
+                                            : g
+                                    );
                                 });
 
+                                onServiceCreated?.(mappedService);
                                 setSelectedServices(prev => [...prev, mappedService]);
 
                                 setNewServiceName("");

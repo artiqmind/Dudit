@@ -360,6 +360,7 @@ export async function createServiceAction(data: any): Promise<ActionResponse<any
         if (inserted?.id) await invalidateServiceCache(inserted.id, finalPartnerId, 'create')
         await revalidateServices(finalPartnerId, inserted?.id)
         revalidatePath("/erp/servicos")
+        revalidatePath("/erp/agendamentos")
         return successResponse(inserted)
     } catch (error: any) {
         return errorResponse(error.message)

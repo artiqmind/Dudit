@@ -33,6 +33,7 @@ const STANDARD_TYPES = [
   "transferência", "transferencia", "transferência bancária", "transferencia bancaria", "bank transfer",
   "cartão", "cartao", "card",
   "boleto", "boleto bancário", "boleto bancario",
+  "mercado parcelado", "mercado crédito", "mercado credito", "saldo mercado pago", "carteira mercado pago",
   "outros", "outro", "other"
 ]
 
@@ -40,6 +41,18 @@ function isKnownType(str: string): boolean {
   const lower = str.toLowerCase()
   const norm = stripAccents(lower)
   if (norm.includes("assinatura") || norm.includes("subscription")) return true
+  if (
+    norm.includes("mercado parcelado") ||
+    norm.includes("mercado credito") ||
+    norm.includes("mercado_credito") ||
+    norm.includes("consumer_credits") ||
+    norm.includes("onboarding_credits") ||
+    norm.includes("digital_currency") ||
+    norm.includes("saldo mercado pago") ||
+    norm.includes("account_money") ||
+    norm.includes("carteira mercado pago") ||
+    norm.includes("wallet_purchase")
+  ) return true
   return STANDARD_TYPES.some(t => t === lower || t === norm) ||
     norm.includes("credito") || norm.includes("debito") || norm.includes("dinheiro") ||
     norm.includes("pix") || norm.includes("boleto") || norm.includes("transfer") ||
@@ -65,6 +78,10 @@ function isSamePaymentConcept(a: string, b: string): boolean {
     [["cartão de débito", "cartao de debito", "debito", "débito", "debit", "debit_card", "debitcard", "cartão", "cartao", "card"], ["cartão de débito"]],
     [["transferência", "transferencia", "ted", "doc", "bank_transfer"], ["transferência"]],
     [["boleto", "boleto bancário", "boleto bancario"], ["boleto"]],
+    [["mercado parcelado", "consumer_credits", "onboarding_credits", "mercado_parcelado"], ["mercado parcelado"]],
+    [["mercado crédito", "mercado credito", "mercado_credito", "digital_currency"], ["mercado crédito"]],
+    [["saldo mercado pago", "account_money", "mercado_pago_wallet"], ["saldo mercado pago"]],
+    [["carteira mercado pago", "wallet_purchase"], ["carteira mercado pago"]],
     [["outros", "outro", "other"], ["outros"]],
   ]
   for (const [variants, canonicals] of concepts) {
@@ -122,10 +139,31 @@ export function formatPaymentMethodLabel(
 
   const getFriendlyTypeLabel = (typeOrName: string): string => {
     const norm = typeOrName.toLowerCase().trim()
+    const normNoAccent = stripAccents(norm)
     if (isExchange(norm)) return "Crédito de troca"
     if (isCustCredit(norm)) return "Crédito do cliente"
     if (isVoucher(norm)) return "Vale-compra"
     if (norm.includes("assinatura") || norm.includes("subscription")) return "Assinatura (Créditos)"
+    if (
+      normNoAccent.includes("mercado parcelado") ||
+      norm === "mercado_parcelado" ||
+      norm === "consumer_credits" ||
+      norm === "onboarding_credits"
+    ) return "Mercado Parcelado"
+    if (
+      normNoAccent.includes("mercado credito") ||
+      norm === "mercado_credito" ||
+      norm === "digital_currency"
+    ) return "Mercado Crédito"
+    if (
+      normNoAccent.includes("saldo mercado pago") ||
+      norm === "account_money" ||
+      norm === "mercado_pago_wallet"
+    ) return "Saldo Mercado Pago"
+    if (
+      normNoAccent.includes("carteira mercado pago") ||
+      norm === "wallet_purchase"
+    ) return "Carteira Mercado Pago"
     if (norm.includes("pix")) return "Pix"
     if (norm.includes("credito") || norm.includes("crédito") || norm.includes("credit")) return "Cartão de Crédito"
     if (norm.includes("debito") || norm.includes("débito") || norm.includes("debit")) return "Cartão de Débito"
@@ -214,4 +252,88 @@ export function formatPaymentMethodLabel(
   const typeLabel = getFriendlyTypeLabel(displayName)
   const base = titleWords(typeLabel)
   return installmentSuffix ? `${base}${installmentSuffix}` : base
+}
+
+/**
+ * Resolve o rótulo legível do meio de pagamento selecionado ou retornado pelo Mercado Pago.
+ * Garante consistência entre Checkout (process-payment), ERP (process-erp-payment),
+ * webhook e sincronização manual.
+ */
+export function resolveMpPaymentMethodLabel(input: {
+  selectedPaymentMethod?: string | null
+  paymentMethodId?: string | null
+  paymentTypeId?: string | null
+  isWalletPurchase?: boolean
+  fallback?: string
+}): string {
+  const selected = String(input.selectedPaymentMethod || "").toLowerCase().trim()
+  const methodId = String(input.paymentMethodId || "").toLowerCase().trim()
+  const typeId = String(input.paymentTypeId || "").toLowerCase().trim()
+
+  if (methodId === "pix" || selected === "pix" || typeId === "bank_transfer") {
+    if (methodId === "pix" || selected === "pix" || !methodId) return "Pix"
+  }
+  if (
+    methodId === "bolbradesco" ||
+    methodId === "boleto" ||
+    selected === "ticket" ||
+    typeId === "ticket"
+  ) {
+    return "Boleto"
+  }
+  if (
+    selected === "onboarding_credits" ||
+    selected === "consumer_credits" ||
+    selected === "mercado_parcelado" ||
+    methodId === "onboarding_credits" ||
+    methodId === "consumer_credits" ||
+    methodId === "mercado_credito" ||
+    methodId === "mercado_parcelado" ||
+    typeId === "digital_currency"
+  ) {
+    return "Mercado Parcelado"
+  }
+  if (
+    selected === "account_money" ||
+    selected === "mercado_pago_wallet" ||
+    methodId === "account_money" ||
+    methodId === "mercado_pago_wallet" ||
+    typeId === "account_money"
+  ) {
+    return "Saldo Mercado Pago"
+  }
+  if (typeId === "debit_card" || selected === "debit_card") {
+    return "Cartão de Débito"
+  }
+  if (typeId === "credit_card" || selected === "credit_card") {
+    return "Cartão de Crédito"
+  }
+  if (
+    input.isWalletPurchase ||
+    selected === "wallet_purchase" ||
+    methodId === "wallet_purchase" ||
+    typeId === "wallet_purchase"
+  ) {
+    return "Carteira Mercado Pago"
+  }
+  return input.fallback ?? ""
+}
+
+export function isMercadoPagoWalletOrCreditMethod(value?: string | null): boolean {
+  const raw = stripAccents(String(value || "").toLowerCase().trim())
+  if (!raw) return false
+  return (
+    raw.includes("mercado parcelado") ||
+    raw.includes("mercado credito") ||
+    raw.includes("mercado_credito") ||
+    raw.includes("mercado_parcelado") ||
+    raw.includes("consumer_credits") ||
+    raw.includes("onboarding_credits") ||
+    raw.includes("digital_currency") ||
+    raw.includes("saldo mercado pago") ||
+    raw.includes("account_money") ||
+    raw.includes("mercado_pago_wallet") ||
+    raw.includes("carteira mercado pago") ||
+    raw.includes("wallet_purchase")
+  )
 }

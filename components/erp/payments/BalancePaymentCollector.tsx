@@ -52,6 +52,9 @@ type BalancePaymentCollectorProps = {
   storePixKey?: string | null
   storePixKeyType?: string | null
   hideMethodSelection?: boolean
+  showMercadoPago?: boolean
+  mpConnected?: boolean
+  onSelectMercadoPago?: () => void
 }
 
 function buildFlatLeg(method: PartnerPaymentMethod, amount: number, installmentNumber = 1): PaymentBreakdownLeg {
@@ -89,6 +92,9 @@ export function BalancePaymentCollector({
   storePixKey,
   storePixKeyType,
   hideMethodSelection = false,
+  showMercadoPago = false,
+  mpConnected = false,
+  onSelectMercadoPago,
 }: BalancePaymentCollectorProps) {
   const storeContext = useStoreOrNull()
   const selectedStore = storeContext?.selectedStore ?? null
@@ -513,6 +519,8 @@ export function BalancePaymentCollector({
             availableMethodTypes={availableMethodTypes}
             isLoading={isLoading}
             disabled={disabled}
+            showMercadoPago={showMercadoPago}
+            mpConnected={mpConnected}
             onSelectCash={() => openMethodType("cash")}
             onSelectPix={() => openMethodType("pix")}
             onSelectCreditCard={() => openMethodType("credit_card")}
@@ -520,6 +528,7 @@ export function BalancePaymentCollector({
             onSelectBankTransfer={() => openMethodType("bank_transfer")}
             onSelectOther={() => openMethodType("other")}
             onSelectSplit={driverMode ? undefined : () => setView("split")}
+            onSelectMercadoPago={onSelectMercadoPago}
           />
         </div>
       )}

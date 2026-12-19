@@ -29,6 +29,7 @@ import {
     getReturnResolutionLabel,
     PRODUCT_RETURN_REASON_OPTIONS,
     SERVICE_RETURN_REASON_OPTIONS,
+    CANCELLATION_RETURN_REASON_OPTIONS,
     PRODUCT_RETURN_CONDITION_OPTIONS,
     SERVICE_RETURN_CONDITION_OPTIONS,
 } from "@/lib/returns/types"
@@ -517,6 +518,7 @@ export default function ReturnsPage({
         const reasonOptionLabels: Record<string, string> = Object.fromEntries([
             ...PRODUCT_RETURN_REASON_OPTIONS.map((o) => [o.value, o.label]),
             ...SERVICE_RETURN_REASON_OPTIONS.map((o) => [o.value, o.label]),
+            ...CANCELLATION_RETURN_REASON_OPTIONS.map((o) => [o.value, o.label]),
             ["subscription_not_delivered", "Assinatura não entregue"],
             ["buyer_remorse", "Arrependimento"],
             ["size_fit", "Tamanho / caimento"],

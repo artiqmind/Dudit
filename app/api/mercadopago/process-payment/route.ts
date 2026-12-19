@@ -215,11 +215,14 @@ async function handler(request: NextRequest) {
     const isWalletPurchase = Boolean(
       body.isWalletPurchase ||
       body.selectedPaymentMethod === "wallet_purchase" ||
+      body.selectedPaymentMethod === "account_money" ||
+      body.selectedPaymentMethod === "consumer_credits" ||
       body.selectedPaymentMethod === "onboarding_credits" ||
       paymentFormData?.is_wallet_purchase ||
       paymentFormData?.payment_method_id === "wallet_purchase" ||
       paymentFormData?.payment_method_id === "account_money" ||
       paymentFormData?.payment_method_id === "consumer_credits" ||
+      paymentFormData?.payment_method_id === "onboarding_credits" ||
       paymentFormData?.payment_method_id === "mercadopago" ||
       paymentFormData?.payment_type_id === "wallet_purchase"
     )
@@ -1384,23 +1387,19 @@ async function handler(request: NextRequest) {
     }
 
     // Determinar tipo de pagamento e status
-    let paymentMethodDisplayName = "Desconhecido"
-
-    if (isWalletPurchase) {
-      paymentMethodDisplayName = "Mercado Pago"
-    } else if (paymentFormData?.payment_method_id === "pix") {
-      paymentMethodDisplayName = "Pix"
-    } else if (paymentFormData?.payment_method_id === "bolbradesco") {
-      paymentMethodDisplayName = "Boleto"
-    } else if (mpPaymentResponse?.payment_type_id === "debit_card") {
-      paymentMethodDisplayName = "Cartão de Débito"
-    } else if (mpPaymentResponse?.payment_type_id === "account_money" || paymentFormData?.payment_method_id === "account_money") {
-      paymentMethodDisplayName = "Saldo Mercado Pago"
-    } else if (mpPaymentResponse?.payment_type_id === "digital_currency" || paymentFormData?.payment_method_id === "mercado_credito") {
-      paymentMethodDisplayName = "Mercado Crédito"
-    } else {
-      paymentMethodDisplayName = "Crédito"
-    }
+    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
+    const effectiveMpMethodId = String(
+      (isWalletPurchase
+        ? (body.selectedPaymentMethod || paymentFormData?.payment_method_id || "wallet_purchase")
+        : (mpPaymentResponse?.payment_method_id || paymentFormData?.payment_method_id || ""))
+    ).trim()
+    const paymentMethodDisplayName = resolveMpPaymentMethodLabel({
+      selectedPaymentMethod: body.selectedPaymentMethod,
+      paymentMethodId: mpPaymentResponse?.payment_method_id || paymentFormData?.payment_method_id,
+      paymentTypeId: mpPaymentResponse?.payment_type_id || paymentFormData?.payment_type_id,
+      isWalletPurchase,
+      fallback: "Crédito",
+    })
 
     // Ensure customer exists/is updated for this partner
     let payerCpf: string | null = null
@@ -1537,6 +1536,7 @@ async function handler(request: NextRequest) {
           effectiveAmount: chargeAmount,
           amountReceived: paymentStatus === "approved" ? chargeAmount : 0,
           provider: "Mercado Pago",
+          mpPaymentMethodId: effectiveMpMethodId || null,
           adjustmentType: "none",
           interestAmount: 0,
           feeAmount: 0,
@@ -1574,10 +1574,16 @@ async function handler(request: NextRequest) {
           ? resolveSituationFromPaid(totalPaidAmount, fullOrderTotal)
           : (paymentStatus === "in_process" ? "in_process" : (paymentStatus === "rejected" ? "payment_failed" : existingOrder.situation))
 
+      const existingStoreCredit = Number(existingOrder.store_credit_amount || 0)
+      const updatedOrderPaymentMethodLabel = existingStoreCredit > 0
+        ? `Vale-compra (R$ ${existingStoreCredit.toFixed(2).replace(".", ",")}) + ${paymentMethodDisplayName}`
+        : paymentMethodDisplayName
+
       // Atualizar pedido existente com dados do pagamento
       const { data: updatedOrder, error: updateError } = await adminClient
         .from("orders")
         .update({
+          payment_method: updatedOrderPaymentMethodLabel,
           payment_provider: "Mercado Pago",
           mp_payment_id: mpPaymentId ? mpPaymentId.toString() : (existingOrder.mp_payment_id || null),
           situation: updatedSituation,
@@ -1616,6 +1622,7 @@ async function handler(request: NextRequest) {
         effectiveAmount: chargeAmount,
         amountReceived: isWalletPurchase ? 0 : (paymentStatus === "approved" ? chargeAmount : 0),
         provider: "Mercado Pago",
+        mpPaymentMethodId: effectiveMpMethodId || null,
         adjustmentType: "none",
         interestAmount: 0,
         feeAmount: 0,
@@ -1871,7 +1878,7 @@ async function handler(request: NextRequest) {
       orderNumber: newOrder.order_number,
       paymentStatus: isWalletPurchase ? "pending" : (paymentStatus === "approved" ? "approved" : paymentStatus),
       status: isWalletPurchase ? "pending" : (paymentStatus === "approved" ? "approved" : paymentStatus),
-      paymentMethod: isWalletPurchase ? "account_money" : (paymentFormData?.payment_method_id || "mercadopago"),
+      paymentMethod: isWalletPurchase ? (effectiveMpMethodId || "wallet_purchase") : (paymentFormData?.payment_method_id || "mercadopago"),
       isWalletPurchase: isWalletPurchase,
       initPoint: body.initPoint || null,
       statusDetail: isWalletPurchase ? "pending_wallet_purchase" : (mpPaymentResponse?.status_detail ?? null),

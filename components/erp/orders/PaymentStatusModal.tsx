@@ -55,6 +55,8 @@ import {
 } from "@/lib/payments/order-financial-state";
 import { DepositReceiptsSection } from "@/components/erp/payments/shared/DepositReceiptsSection";
 import { BalancePaymentCollector } from "@/components/erp/payments/BalancePaymentCollector";
+import { ErpMercadoPagoBrickPanel } from "@/components/erp/payments/shared/ErpMercadoPagoBrickPanel";
+import { getMercadoPagoCheckoutStatusAction, type MpAcceptedPaymentMethods } from "@/app/actions/mercadopago";
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils";
 import { formatPaymentMethodToFullLabel, normalizePaymentMethodKey } from "@/components/erp/payments/shared/payment-utils";
 import {
@@ -383,6 +385,10 @@ export default function PaymentStatusModal({
   const [changeMethodReason, setChangeMethodReason] = useState("");
   const [changeReasonError, setChangeReasonError] = useState("");
   const [savingMethodChange, setSavingMethodChange] = useState(false);
+  const [mpConnected, setMpConnected] = useState(false);
+  const [mpPublicKey, setMpPublicKey] = useState<string | null>(null);
+  const [mpAcceptedPaymentMethods, setMpAcceptedPaymentMethods] = useState<MpAcceptedPaymentMethods | undefined>(undefined);
+  const [mpBrickActive, setMpBrickActive] = useState(false);
   const [driverMethods, setDriverMethods] = useState<any[] | undefined>(undefined);
   const [driverMethodsLoading, setDriverMethodsLoading] = useState(false);
   const [driverStoreName, setDriverStoreName] = useState<string | undefined>(undefined);
@@ -419,6 +425,7 @@ export default function PaymentStatusModal({
       setChangeMethodReason("");
       setChangeReasonError("");
       setSavingMethodChange(false);
+      setMpBrickActive(false);
       const id = setTimeout(() => setIsAnimating(true), 50);
       return () => clearTimeout(id);
     } else {
@@ -535,6 +542,33 @@ export default function PaymentStatusModal({
       cancelled = true;
     };
   }, [isOpen, targetOrderId, partnerId, isDriver, assignmentId]);
+
+  useEffect(() => {
+    if (!isOpen || isDriver) return;
+    let cancelled = false;
+    getMercadoPagoCheckoutStatusAction()
+      .then((res) => {
+        if (cancelled) return;
+        if (res && "connected" in res && res.connected) {
+          setMpConnected(true);
+          setMpPublicKey(res.publicKey || null);
+          setMpAcceptedPaymentMethods("acceptedPaymentMethods" in res ? res.acceptedPaymentMethods : undefined);
+        } else {
+          setMpConnected(false);
+          setMpPublicKey(null);
+          setMpAcceptedPaymentMethods(undefined);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMpConnected(false);
+        setMpPublicKey(null);
+        setMpAcceptedPaymentMethods(undefined);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isDriver, partnerId]);
 
   const fetchOrderInstallments = useCallback(async () => {
     if (isDriver || !targetOrderId || !partnerId) {
@@ -757,7 +791,13 @@ export default function PaymentStatusModal({
     if (unpaidRealLegs.length > 0) {
       return unpaidRealLegs
         .map((leg) => {
-          const baseLabel = formatPaymentMethodToFullLabel(leg.method);
+          const rawLegMethod = String(leg.method || "").trim();
+          const rawMpId = String((leg as any).mpPaymentMethodId || "").trim();
+          const effectiveRaw =
+            rawLegMethod.toLowerCase() === "mercado pago" && rawMpId
+              ? rawMpId
+              : rawLegMethod;
+          const baseLabel = formatPaymentMethodToFullLabel(effectiveRaw);
           const instCount = Number(leg.installmentNumber || 1);
           return instCount > 1 ? `${baseLabel} (${instCount}x)` : baseLabel;
         })
@@ -813,9 +853,101 @@ export default function PaymentStatusModal({
   const isCardMethod = useMemo(() => {
     if (!lockedMethod) return false;
     const norm = String(lockedMethod).toLowerCase().trim();
+    if (
+      norm.includes("mercado parcelado") ||
+      norm.includes("mercado crédito") ||
+      norm.includes("mercado credito") ||
+      norm.includes("consumer_credits") ||
+      norm.includes("onboarding_credits") ||
+      norm.includes("digital_currency")
+    ) {
+      return false;
+    }
     return norm.includes("crédito") || norm.includes("credito") || norm.includes("credit") ||
            norm.includes("débito") || norm.includes("debito") || norm.includes("debit");
   }, [lockedMethod]);
+
+  const mpHeaderInfo = useMemo(() => {
+    if (mpPaymentData?.boletoData) {
+      return {
+        title: "Boleto Mercado Pago",
+        description: "Linha digitável e código de barras para pagamento",
+      };
+    }
+    if (mpPaymentData?.pixData) {
+      return {
+        title: "Pix Mercado Pago",
+        description: "Escaneie o QR Code ou copie a chave Pix",
+      };
+    }
+    const unpaidMpLeg = unpaidRealLegs.find(
+      (leg) =>
+        String(leg.provider || "").toLowerCase().includes("mercado pago") ||
+        String(leg.method || "").toLowerCase().includes("mercado pago"),
+    );
+    const rawLegMethod = String(
+      unpaidMpLeg?.method || customerChosenRemainingMethod || strippedOrderPaymentMethod || "",
+    ).trim();
+    const rawMpMethodId = String(
+      (unpaidMpLeg as any)?.mpPaymentMethodId || mpPaymentData?.paymentMethod || "",
+    ).trim();
+    const effectiveRaw =
+      rawLegMethod.toLowerCase() === "mercado pago" && rawMpMethodId
+        ? rawMpMethodId
+        : rawLegMethod || rawMpMethodId;
+    const formatted = formatPaymentMethodToFullLabel(effectiveRaw);
+    const lower = formatted.toLowerCase();
+
+    if (lower.includes("pix")) {
+      return {
+        title: "Pix Mercado Pago",
+        description: mpLoading
+          ? "Carregando dados da cobrança..."
+          : "Escaneie o QR Code ou copie a chave Pix",
+      };
+    }
+    if (lower.includes("boleto")) {
+      return {
+        title: "Boleto Mercado Pago",
+        description: mpLoading
+          ? "Carregando dados da cobrança..."
+          : "Linha digitável e código de barras para pagamento",
+      };
+    }
+    if (
+      lower.includes("mercado parcelado") ||
+      lower.includes("mercado crédito") ||
+      lower.includes("mercado credito") ||
+      lower.includes("saldo mercado pago") ||
+      lower.includes("carteira mercado pago")
+    ) {
+      return {
+        title: lower.includes("mercado pago") ? formatted : `${formatted} (Mercado Pago)`,
+        description: "Pagamento iniciado no Mercado Pago. Clique em “Verificar” para atualizar o status.",
+      };
+    }
+    if (
+      formatted &&
+      lower !== "mercado pago" &&
+      lower !== "não informado" &&
+      lower !== "método não definido"
+    ) {
+      return {
+        title: lower.includes("mercado pago") ? formatted : `${formatted} (Mercado Pago)`,
+        description: "Aguardando confirmação no Mercado Pago. Clique em “Verificar” para atualizar o status.",
+      };
+    }
+    return {
+      title: "Mercado Pago",
+      description: "Pagamento pendente no Mercado Pago. Clique em “Verificar” para atualizar o status.",
+    };
+  }, [
+    mpPaymentData,
+    mpLoading,
+    unpaidRealLegs,
+    customerChosenRemainingMethod,
+    strippedOrderPaymentMethod,
+  ]);
 
   const pendingNewAmount = useMemo(
     () =>
@@ -1150,7 +1282,11 @@ export default function PaymentStatusModal({
         ) || unpaidRealLegs[0];
       const mpMethodName =
         unpaidMpLeg?.method ||
-        (mpPaymentData?.boletoData ? "Boleto" : "Pix");
+        (mpPaymentData?.boletoData
+          ? "Boleto"
+          : mpPaymentData?.pixData
+            ? "Pix"
+            : customerChosenRemainingMethod || strippedOrderPaymentMethod || "Mercado Pago");
       const manualMpAmount = Number(totalRemaining.toFixed(2));
       effectivePendingLegs = [
         {
@@ -1470,16 +1606,23 @@ export default function PaymentStatusModal({
           {paymentStatus === "input" && (
             <div className="px-6 py-6 md:px-10 md:pt-10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3 overflow-hidden">
-                {collectorHeader.canGoBack && (
+                {mpBrickActive ? (
+                  <button
+                    onClick={() => setMpBrickActive(false)}
+                    className="w-10 h-10 rounded-full bg-gray-100 dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-gray-200 dark:hover:bg-dark-border transition-colors shrink-0"
+                  >
+                    <ChevronLeftIcon size={20} />
+                  </button>
+                ) : collectorHeader.canGoBack ? (
                   <button
                     onClick={collectorHeader.onGoBack}
                     className="w-10 h-10 rounded-full bg-gray-100 dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-gray-200 dark:hover:bg-dark-border transition-colors shrink-0"
                   >
                     <ChevronLeftIcon size={20} />
                   </button>
-                )}
+                ) : null}
                 <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading truncate">
-                  {collectorHeader.title}
+                  {mpBrickActive ? "Mercado Pago" : collectorHeader.title}
                 </h2>
               </div>
               <button
@@ -1522,6 +1665,7 @@ export default function PaymentStatusModal({
                                   setSelectedLegIndexToChange(0);
                                   setPendingLegs([]);
                                   setCanSubmitBalance(false);
+                                  setMpBrickActive(false);
                                 }}
                                 className="shrink-0 h-9"
                               >
@@ -1781,9 +1925,7 @@ export default function PaymentStatusModal({
                             </div>
                             <div className="min-w-0">
                               <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading flex items-center gap-1.5 flex-wrap">
-                                {mpPaymentData?.boletoData
-                                  ? "Boleto Mercado Pago"
-                                  : "Pix Mercado Pago"}
+                                {mpHeaderInfo.title}
                                 <Tooltip text="Pendente">
                                   <Badge
                                     variant="orange"
@@ -1793,9 +1935,7 @@ export default function PaymentStatusModal({
                                 </Tooltip>
                               </h4>
                               <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
-                                {mpPaymentData?.boletoData
-                                  ? "Linha digitável e código de barras para pagamento"
-                                  : "Escaneie o QR Code ou copie a chave Pix"}
+                                {mpHeaderInfo.description}
                               </p>
                             </div>
                           </div>
@@ -1988,7 +2128,7 @@ export default function PaymentStatusModal({
                       </div>
                     )}
 
-                  {!collectorHeader.canGoBack && (
+                  {!collectorHeader.canGoBack && !mpBrickActive && (
                     <DepositReceiptsSection
                       legs={breakdown}
                       orderNumber={targetOrder?.order_number}
@@ -2020,6 +2160,96 @@ export default function PaymentStatusModal({
                   {!isFullyPaid &&
                     totalRemaining > 0.009 &&
                     manualBalanceAllowed &&
+                    mpBrickActive &&
+                    mpPublicKey ? (
+                    <ErpMercadoPagoBrickPanel
+                      partnerId={partnerId}
+                      orderId={String(targetOrderId)}
+                      amount={totalRemaining}
+                      mpPublicKey={mpPublicKey}
+                      mpAcceptedPaymentMethods={mpAcceptedPaymentMethods}
+                      items={(targetOrder?.order_items || targetOrder?.items || []).map((item: any) => ({
+                        productId: item.product_id || item.products?.id || undefined,
+                        variantId: item.variant_id || undefined,
+                        serviceId: item.service_id || undefined,
+                        name: item.products?.name || item.product_name || item.name || "Item",
+                        unitPrice: Number(item.product_price ?? item.unit_price ?? item.unitPrice ?? item.price ?? 0),
+                        quantity: Number(item.quantity || 1),
+                      }))}
+                      customerName={targetOrder?.customer_name}
+                      customerEmail={targetOrder?.customer_email || targetOrder?.customers?.email}
+                      onBack={() => setMpBrickActive(false)}
+                      onApproved={async ({ mpPaymentId, paymentMethodDisplayName, amount }) => {
+                        const existingReceived = breakdown.filter(
+                          (leg) => Number(leg.amountReceived || 0) > 0.009 || isStoreCreditMethod(leg.method),
+                        );
+                        const mpLeg: PaymentBreakdownLeg = {
+                          method: paymentMethodDisplayName,
+                          amount,
+                          effectiveAmount: amount,
+                          amountReceived: amount,
+                          paymentMethodId: null,
+                          installmentNumber: 1,
+                          provider: "Mercado Pago",
+                          mpPaymentId,
+                          adjustmentType: "none",
+                          adjustmentPercent: 0,
+                          adjustmentAmount: 0,
+                        };
+                        const finalBreakdown = [...existingReceived, mpLeg];
+                        const nextPaid = Math.min(totalOrder, totalPaid + amount);
+                        const nextSituation = resolveSituationFromPaid(nextPaid, totalOrder);
+                        const res = await updateOrdersStatusInBatchAction({
+                          orderIds: [targetOrderId],
+                          partnerId,
+                          actionType: "payment_status",
+                          statusValue: nextSituation,
+                          paidAmount: nextPaid,
+                          paymentBreakdown: finalBreakdown,
+                        });
+                        if (res.success) {
+                          setCurrentOrder((prev: any) => ({
+                            ...(prev || {}),
+                            payment_method: paymentMethodDisplayName,
+                            payment_provider: "Mercado Pago",
+                            mp_payment_id: mpPaymentId,
+                            paid_amount: nextPaid,
+                            paidAmount: nextPaid,
+                            situation: nextSituation,
+                            payment_breakdown: finalBreakdown,
+                          }));
+                          setSuccessSnapshot({
+                            displayOrderTotal: totalOrder,
+                            totalPaid: nextPaid,
+                            isUnderpaid: nextSituation !== "paid",
+                            remainingPartial: Math.max(0, totalOrder - nextPaid),
+                            paymentBreakdown: finalBreakdown,
+                            change: 0,
+                          });
+                          setMpBrickActive(false);
+                          setPaymentStatus("success");
+                          onSuccess?.();
+                        } else {
+                          toast({
+                            title: "Erro ao atualizar pedido",
+                            description: res.error || "O pagamento foi aprovado no Mercado Pago, mas houve erro ao atualizar o pedido.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      onPendingCreated={({ mpPaymentId: newPaymentId, paymentMethodDisplayName }) => {
+                        setCurrentOrder((prev: any) => ({
+                          ...(prev || {}),
+                          payment_provider: "Mercado Pago",
+                          payment_method: paymentMethodDisplayName || prev?.payment_method,
+                          ...(newPaymentId ? { mp_payment_id: newPaymentId } : {}),
+                        }));
+                        onSuccess?.();
+                      }}
+                    />
+                  ) : !isFullyPaid &&
+                    totalRemaining > 0.009 &&
+                    manualBalanceAllowed &&
                     (!(isMpOrder && !depositSummary?.usesDeposit) || isChangingMethod) &&
                     !(isDriver && isCardMethod) ? (
                     <BalancePaymentCollector
@@ -2042,6 +2272,9 @@ export default function PaymentStatusModal({
                       storePixKey={driverStorePixKey}
                       storePixKeyType={driverStorePixKeyType}
                       hideMethodSelection={hideMethodSelection}
+                      showMercadoPago={!isDriver}
+                      mpConnected={mpConnected && Boolean(mpPublicKey)}
+                      onSelectMercadoPago={() => setMpBrickActive(true)}
                     />
                   ) : isDriver && isCardMethod && !isFullyPaid && totalRemaining > 0.009 && manualBalanceAllowed ? (
                     // Credit/Debit card confirmation for driver (no amount input needed)
@@ -2265,6 +2498,7 @@ export default function PaymentStatusModal({
             !isFullyPaid &&
             totalRemaining > 0.009 &&
             !mustPaySinalOnline &&
+            !mpBrickActive &&
             !(isDriver && isMpPaymentPendingInline) && (
               <div className="w-full bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border p-4 md:p-6 mt-auto shrink-0 relative z-30 flex gap-3">
                 <Button

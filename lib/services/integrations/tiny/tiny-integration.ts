@@ -835,7 +835,7 @@ export function mapPaymentMethodToTiny(methodStr?: string | null): { forma: stri
   if (m.includes("saldo mercado pago") || m === "account_money") {
     return { forma: "outros", meio: "Saldo Mercado Pago" }
   }
-  if (m.includes("mercado credito") || m.includes("mercado crédito") || m === "mercado_credito" || m === "digital_currency") {
+  if (m.includes("mercado parcelado") || m.includes("mercado credito") || m.includes("mercado crédito") || m === "mercado_credito" || m === "consumer_credits" || m === "onboarding_credits" || m === "digital_currency") {
     return { forma: "crediario", meio: "Mercado Crédito" }
   }
   if (

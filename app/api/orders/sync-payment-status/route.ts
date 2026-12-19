@@ -206,10 +206,12 @@ export async function POST(request: NextRequest) {
       ? Number(paymentData.transaction_details.installment_amount)
       : null
 
-    const paymentMethodName =
-      String(paymentData.payment_method_id || "").toLowerCase() === "pix"
-        ? "Pix"
-        : paymentData.payment_method?.type || order.payment_method || "Mercado Pago"
+    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
+    const paymentMethodName = resolveMpPaymentMethodLabel({
+      paymentMethodId: paymentData.payment_method_id,
+      paymentTypeId: paymentData.payment_type_id || paymentData.payment_method?.type,
+      fallback: order.payment_method || "Mercado Pago",
+    })
 
     // Split fee_details into feeAmount (mercadopago_fee) and interestAmount (installment_fee)
     let mpLegFeeAmount = 0
