@@ -191,6 +191,11 @@ export async function sendMarketplaceReport(payload: {
     return_sla_violation: { emoji: "⏰", color: 0xef4444 },
     return_denied_unfairly: { emoji: "⚖️", color: 0xf97316 },
     seller_abuse: { emoji: "⚠️", color: 0xf97316 },
+    order_payment_issue: { emoji: "💳", color: 0xef4444 },
+    order_return_issue: { emoji: "↩️", color: 0xf97316 },
+    order_item_issue: { emoji: "📦", color: 0xf59e0b },
+    order_delivery_issue: { emoji: "🚚", color: 0xf59e0b },
+    order_service_issue: { emoji: "🛠️", color: 0xf59e0b },
   }
   const severity = severityMap[payload.reasonCode] || { emoji: "📌", color: 0x6b7280 }
 
@@ -309,6 +314,7 @@ export async function sendContentReported(payload: {
     service: "Serviço",
     partner: "Vendedor",
     review: "Avaliação",
+    order: "Pedido",
     recurring_plan: "Assinatura",
     community_video: "Vídeo da comunidade",
   }

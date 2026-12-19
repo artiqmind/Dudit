@@ -217,6 +217,7 @@ const createReturnSchema = z.object({
     returnFreightPayer: z.enum(["seller", "customer", "case_by_case"]).nullable().optional(),
     reverseLogisticsTrackingCode: z.string().trim().max(120).nullable().optional(),
     reverseLogisticsNotes: z.string().trim().max(500).nullable().optional(),
+    reverseLogisticsStatusChangeReason: z.string().trim().max(300).nullable().optional(),
     returnToInventory: z.boolean().optional().nullable(),
     customerId: z.string().uuid().optional().nullable(),
     skipRevalidate: z.boolean().optional(),
@@ -261,6 +262,7 @@ const processReturnSchema = z.object({
     returnFreightPayer: z.enum(["seller", "customer", "case_by_case"]).nullable().optional(),
     reverseLogisticsTrackingCode: z.string().trim().max(120).nullable().optional(),
     reverseLogisticsNotes: z.string().trim().max(500).nullable().optional(),
+    reverseLogisticsStatusChangeReason: z.string().trim().max(300).nullable().optional(),
     notes: z.string().max(500).optional().nullable(),
     idempotencyKey: z.string().trim().max(160).optional().nullable(),
     skipMpPaymentCheck: z.boolean().optional().default(false),
@@ -1818,8 +1820,25 @@ const updateReverseLogisticsSchema = z.object({
     returnFreightPayer: z.enum(["seller", "customer", "case_by_case"]).nullable().optional(),
     reverseLogisticsTrackingCode: z.string().trim().max(120).nullable().optional(),
     reverseLogisticsNotes: z.string().trim().max(500).nullable().optional(),
+    reverseLogisticsStatusChangeReason: z.string().trim().max(300).nullable().optional(),
     sellerNotes: z.string().max(500).nullable().optional(),
 })
+
+const REVERSE_LOGISTICS_STATUS_ORDER: Record<string, number> = {
+    pending: 0,
+    scheduled: 1,
+    in_transit: 2,
+    received: 3,
+}
+
+function isReverseLogisticsStatusRegression(currentStatus: unknown, nextStatus: unknown): boolean {
+    const current = String(currentStatus || "")
+    const next = String(nextStatus || "")
+    if (!(current in REVERSE_LOGISTICS_STATUS_ORDER) || !(next in REVERSE_LOGISTICS_STATUS_ORDER)) {
+        return false
+    }
+    return REVERSE_LOGISTICS_STATUS_ORDER[next] < REVERSE_LOGISTICS_STATUS_ORDER[current]
+}
 
 export async function updateReturnReverseLogisticsAction(input: unknown) {
     await requireRateLimit(RateLimitCategory.ERP_GENERAL)
@@ -1861,6 +1880,11 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
         const nextStatus = nextMethod === "not_required"
             ? "not_required"
             : (data.reverseLogisticsStatus !== undefined ? data.reverseLogisticsStatus : request.reverse_logistics_status)
+        const statusChangeReason = data.reverseLogisticsStatusChangeReason?.trim() || null
+        const statusChanged = nextStatus !== request.reverse_logistics_status
+        if (statusChanged && isReverseLogisticsStatusRegression(request.reverse_logistics_status, nextStatus) && !statusChangeReason) {
+            throw new Error("Informe o motivo para retroceder o status da devolução física.")
+        }
 
         const patch: Record<string, any> = {
             reverse_logistics_method: nextMethod || null,
@@ -1888,8 +1912,11 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
         if (nextMethod !== request.reverse_logistics_method) {
             changeLines.push(`Modalidade de devolução alterada para: ${getReverseLogisticsMethodLabel(nextMethod)}.`)
         }
-        if (nextStatus !== request.reverse_logistics_status) {
+        if (statusChanged) {
             changeLines.push(`Status da devolução física: ${getReverseLogisticsStatusLabel(request.reverse_logistics_status)} → ${getReverseLogisticsStatusLabel(nextStatus)}.`)
+            if (statusChangeReason) {
+                changeLines.push(`Motivo da alteração de status: ${statusChangeReason}.`)
+            }
         }
         if (patch.reverse_logistics_tracking_code !== request.reverse_logistics_tracking_code && patch.reverse_logistics_tracking_code) {
             changeLines.push(`Rastreio / referência atualizado: ${patch.reverse_logistics_tracking_code}.`)
@@ -1911,6 +1938,8 @@ export async function updateReturnReverseLogisticsAction(input: unknown) {
                 source: "erp",
                 reverse_logistics_method: nextMethod,
                 reverse_logistics_status: nextStatus,
+                reverse_logistics_previous_status: request.reverse_logistics_status || null,
+                reverse_logistics_status_change_reason: statusChangeReason,
             },
         })
 
@@ -2390,7 +2419,9 @@ export async function processReturnRequestAction(
 
         const refundStatus = isRejectedStatus
             ? "FAILED"
-            : (isApprovedStatus && data.refundAmount > 0 ? "APPROVED" : (data.refundStatus || "PENDING"))
+            : isMpRefund
+                ? "PENDING"
+                : (isApprovedStatus && data.refundAmount > 0 ? "APPROVED" : (data.refundStatus || "PENDING"))
 
         const orderInfo = (request as any).orders
         const useSelectiveReturn = data.returnToInventoryItems !== undefined && data.returnToInventoryItems !== null
@@ -2910,6 +2941,9 @@ export async function processReturnRequestAction(
             }
             if (actionCtx?.reason?.trim()) {
                 changeLines.push(`Motivo: "${actionCtx.reason.trim()}"`)
+            }
+            if (data.reverseLogisticsStatusChangeReason?.trim()) {
+                changeLines.push(`Motivo da alteração de status da devolução física: ${data.reverseLogisticsStatusChangeReason.trim()}.`)
             }
             if (changeLines.length === 0) {
                 changeLines.push("Equipe Dudit atualizou a solicitação.")

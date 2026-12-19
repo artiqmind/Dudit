@@ -27,6 +27,7 @@ interface ProcessErpPaymentRequest {
   deviceId?: string | null
   isDepositCharge?: boolean
   depositMeta?: Record<string, unknown>
+  methodChangeReason?: string
 }
 
 /**
@@ -96,11 +97,23 @@ async function handler(request: NextRequest) {
 
     // Usado para validar o pedido informado e resolver os dados do parceiro.
     const adminClient = createAdminClient()
+    let targetOrderRow: {
+      id: string
+      order_number: string | null
+      situation: string
+      total_amount: number
+      paid_amount: number | null
+      amount_paid: number | null
+      store_id: string | null
+      payment_method: string | null
+      payment_breakdown: any[] | null
+      store_credit_amount: number | null
+    } | null = null
 
     if (orderId) {
       const { data: targetOrder, error: targetOrderError } = await adminClient
         .from("orders")
-        .select("id, situation, total_amount, paid_amount, amount_paid, store_id")
+        .select("id, order_number, situation, total_amount, paid_amount, amount_paid, store_id, payment_method, payment_breakdown, store_credit_amount")
         .eq("id", orderId)
         .eq("partner_id", partnerId)
         .maybeSingle()
@@ -108,6 +121,7 @@ async function handler(request: NextRequest) {
       if (targetOrderError || !targetOrder) {
         return NextResponse.json({ error: "Pedido não encontrado para este parceiro." }, { status: 404 })
       }
+      targetOrderRow = targetOrder as any
 
       if (targetOrder.store_id) {
         await requireStorePermission(targetOrder.store_id, partnerId, "orders", "edit")
@@ -383,6 +397,21 @@ async function handler(request: NextRequest) {
       return NextResponse.json({ error: "Erro ao processar pagamento - ID não retornado." }, { status: 500 })
     }
 
+    // Determinar nome do método ANTES de atualizar o pedido
+    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
+    const effectiveMpMethodId = String(
+      mpPaymentResponse?.payment_method_id || paymentFormData.payment_method_id || "",
+    ).trim()
+    const baseMpLabel = resolveMpPaymentMethodLabel({
+      paymentMethodId: effectiveMpMethodId,
+      paymentTypeId: mpPaymentResponse?.payment_type_id || paymentFormData.payment_type_id,
+      fallback: "Cartão",
+    })
+    const paymentMethodDisplayName = baseMpLabel.toLowerCase().includes("mercado pago")
+      ? baseMpLabel
+      : `${baseMpLabel} (Mercado Pago)`
+    const paymentStatus = mpPaymentResponse.status || "pending"
+
     // If this is a deposit charge against an existing order, persist deposit metadata
     if (body.isDepositCharge && orderId && body.depositMeta) {
       const depositCheckout = body.depositMeta as Record<string, any>
@@ -485,17 +514,118 @@ async function handler(request: NextRequest) {
         console.error("[process-erp-payment] Error revalidating history:", revalErr)
       }
     } else if (orderId) {
-      // Pedido regular no ERP: vincula imediatamente o mp_payment_id ao pedido existente
+      // Pedido regular no ERP: vincula imediatamente o mp_payment_id, payment_method
+      // e payment_breakdown (substituindo pernas não pagas, ex.: Mercado Parcelado -> Pix MP).
+      const oldPaymentMethod = String(targetOrderRow?.payment_method || "Não informado").trim() || "Não informado"
+      const existingBreakdown = Array.isArray(targetOrderRow?.payment_breakdown)
+        ? targetOrderRow!.payment_breakdown!
+        : []
+      const isStoreCreditLegCheck = (leg: any) => {
+        const m = String(leg?.method || "").trim().toLowerCase()
+        return (
+          m === "store_credit" ||
+          m === "store-credit" ||
+          m.includes("crédito do cliente") ||
+          m.includes("credito do cliente") ||
+          m.includes("crédito em loja") ||
+          m.includes("credito em loja") ||
+          m.includes("vale-compra") ||
+          m.includes("vale_compra")
+        )
+      }
+      const keptLegs = existingBreakdown.filter((leg: any) => {
+        if (!leg?.method) return false
+        if (isStoreCreditLegCheck(leg)) return true
+        return Number(leg?.amountReceived || 0) > 0.009
+      })
+      const newMpLeg = {
+        method: paymentMethodDisplayName,
+        amount,
+        effectiveAmount: amount,
+        amountReceived: paymentStatus === "approved" ? amount : 0,
+        provider: "Mercado Pago",
+        mpPaymentId: mpPaymentId.toString(),
+        mpPaymentMethodId: effectiveMpMethodId || null,
+        paymentTypeId: mpPaymentResponse?.payment_type_id || paymentFormData.payment_type_id || null,
+        paymentStatus,
+        adjustmentType: "none",
+        interestAmount: 0,
+        feeAmount: 0,
+        fixedFeeAmount: 0,
+        feeBearer: "merchant",
+        installmentNumber: Math.max(1, Number(paymentFormData?.installments || 1)),
+      }
+      const updatedBreakdown = [...keptLegs, newMpLeg]
+      const storeCreditLeg = keptLegs.find(
+        (leg: any) => isStoreCreditLegCheck(leg) && Number(leg?.effectiveAmount ?? leg?.amount ?? 0) > 0.009,
+      )
+      const nonCreditLabels = Array.from(
+        new Set(
+          updatedBreakdown
+            .filter((leg: any) => !isStoreCreditLegCheck(leg) && leg?.method)
+            .map((leg: any) => String(leg.method).trim())
+            .filter(Boolean),
+        ),
+      )
+      const combinedNonCredit = nonCreditLabels.length > 0 ? nonCreditLabels.join(", ") : paymentMethodDisplayName
+      const nextPaymentMethod = storeCreditLeg
+        ? `Vale-compra (R$ ${Number(storeCreditLeg.effectiveAmount ?? storeCreditLeg.amount ?? 0).toFixed(2).replace(".", ",")}) + ${combinedNonCredit}`
+        : combinedNonCredit
+
+      const nowIso = new Date().toISOString()
       await adminClient
         .from("orders")
         .update({
           mp_payment_id: mpPaymentId.toString(),
           payment_provider: "Mercado Pago",
+          payment_method: nextPaymentMethod,
+          payment_breakdown: updatedBreakdown,
           payment_expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
         .eq("id", orderId)
         .eq("partner_id", partnerId)
+
+      if (oldPaymentMethod.toLowerCase() !== nextPaymentMethod.toLowerCase()) {
+        try {
+          const { data: profile } = await adminClient
+            .from("user_profiles")
+            .select("full_name")
+            .eq("user_id", user.id)
+            .maybeSingle()
+          const rawActorName = profile?.full_name?.trim() || user.email?.split("@")[0] || "Usuário"
+          const trimmedReason = String(body.methodChangeReason || "").trim()
+          const changeLines = [
+            `Método de pagamento alterado de "${oldPaymentMethod}" para "${nextPaymentMethod}".`,
+            ...(trimmedReason ? [`Motivo: ${trimmedReason}`] : []),
+          ]
+          await adminClient.from("audit_logs").insert({
+            table_name: "orders",
+            action: "PAYMENT_METHOD_CHANGED",
+            user_id: user.id,
+            actor_user_id: user.id,
+            actor_name: rawActorName,
+            partner_id: partnerId,
+            entity_type: "order",
+            entity_id: orderId,
+            action_type: "payment_method_changed",
+            change_lines: changeLines,
+            metadata: {
+              old_payment_method: oldPaymentMethod,
+              new_payment_method: nextPaymentMethod,
+              ...(trimmedReason ? { reason: trimmedReason } : {}),
+              mp_payment_id: mpPaymentId.toString(),
+              source: "erp",
+            },
+            source: "erp",
+          })
+          const { revalidateOrderHistory, revalidateOrders } = await import("@/lib/utils/revalidation")
+          await revalidateOrderHistory(orderId)
+          await revalidateOrders(partnerId)
+        } catch (auditErr: any) {
+          console.error("[process-erp-payment] Error logging payment_method_changed audit event:", auditErr)
+        }
+      }
     }
 
     // Extrair dados de Pix
@@ -519,19 +649,6 @@ async function handler(request: NextRequest) {
         boletoData = { ticketUrl: externalUrl, barcode: barcode }
       }
     }
-
-    // Determinar nome do método
-    const { resolveMpPaymentMethodLabel } = await import("@/lib/utils/payment-method-label")
-    const baseMpLabel = resolveMpPaymentMethodLabel({
-      paymentMethodId: mpPaymentResponse?.payment_method_id || paymentFormData.payment_method_id,
-      paymentTypeId: mpPaymentResponse?.payment_type_id || paymentFormData.payment_type_id,
-      fallback: "Cartão",
-    })
-    const paymentMethodDisplayName = baseMpLabel.toLowerCase().includes("mercado pago")
-      ? baseMpLabel
-      : `${baseMpLabel} (Mercado Pago)`
-
-    const paymentStatus = mpPaymentResponse.status || "pending"
 
     return NextResponse.json({
       success: true,

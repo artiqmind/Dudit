@@ -225,6 +225,67 @@ export default function ReturnsPage({
         return (returnsData ?? []).find((r) => r.id === entityState.entityId) || null
     }, [returnsData, entityState.entityId])
 
+    const handleCreateDraftForRefund = async (data: Record<string, any>): Promise<string | null> => {
+        setIsSaving(true)
+        try {
+            if (!data.orderId) throw new Error("Selecione um pedido")
+            const selectedItems = data.items || []
+            const response = await createReturnRequestAction({
+                partnerId,
+                orderId: data.orderId,
+                customerId: data.customerId || null,
+                resolution: mapLegacyResolution(data.resolutionType || data.desiredResolution || data.refundType),
+                reason: mapLegacyReason(selectedItems[0]?.reason || data.reason),
+                message: "",
+                items: selectedItems.map((item: any) => ({
+                    order_item_id: item.orderItemId || item.id,
+                    quantity: Number(item.quantity || 1),
+                    reason: mapLegacyReason(item.reason),
+                    condition: mapLegacyCondition(item.condition, item.lineType === "service_booking"),
+                    sku: item.sku || null,
+                })),
+                evidence: data.evidence || [],
+                idempotencyKey: `erp:${partnerId}:${data.orderId}:${typeof window !== "undefined" ? window.crypto.randomUUID() : crypto.randomUUID()}`,
+                refundValue: Number(data.refundValue || 0),
+                storeCreditValue: Number(data.storeCreditValue || 0),
+                exchangeItems: data.exchangeItems || [],
+                exchangeBalanceResolution: data.exchangeBalanceResolution || null,
+                reverseLogisticsMethod: data.reverseLogisticsMethod || null,
+                reverseLogisticsStatus: data.reverseLogisticsStatus || null,
+                returnFreightPayer: data.returnFreightPayer || null,
+                reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode || null,
+                reverseLogisticsNotes: data.reverseLogisticsNotes || null,
+                returnToInventory: false,
+                skipRevalidate: true,
+            })
+            if (!response.success) throw new Error(response.error)
+            const requestId = response.data?.id || null
+            if (!requestId) throw new Error("Não foi possível criar a solicitação de devolução.")
+            return String(requestId)
+        } catch (err: any) {
+            toast({
+                title: "Erro",
+                description: err?.message || "Erro ao preparar solicitação para reembolso.",
+                variant: "destructive",
+            })
+            return null
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const handleMpRefundFlowDone = (completed: boolean, createdDraft: boolean) => {
+        void queryClient.invalidateQueries({ queryKey: ['erp', 'returns', partnerId] })
+        if (completed) {
+            if (selectedStore?.showcase_suspended_reason === "auto_sla_overdue") {
+                void refreshStores()
+            }
+            closeEntity()
+        } else if (createdDraft) {
+            closeEntity()
+        }
+    }
+
     const handleSaveReturn = async (data: Partial<ReturnRequest> & Record<string, any>) => {
         setIsSaving(true)
         try {
@@ -312,6 +373,7 @@ export default function ReturnsPage({
                         returnFreightPayer: data.returnFreightPayer ?? null,
                         reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode ?? null,
                         reverseLogisticsNotes: data.reverseLogisticsNotes ?? null,
+                        reverseLogisticsStatusChangeReason: data.reverseLogisticsStatusChangeReason ?? undefined,
                         sellerNotes: data.observations ?? undefined,
                     })
                     if (!logisticsRes.success) throw new Error(logisticsRes.error)
@@ -364,6 +426,7 @@ export default function ReturnsPage({
                     returnFreightPayer: data.returnFreightPayer ?? null,
                     reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode ?? null,
                     reverseLogisticsNotes: data.reverseLogisticsNotes ?? null,
+                    reverseLogisticsStatusChangeReason: data.reverseLogisticsStatusChangeReason ?? undefined,
                     notes: data.observations || "",
                     idempotencyKey: `erp-update:${entityState.entityId}:${Date.now()}`,
                     accountId: isApprovedStatus ? (data.accountId || null) : null,
@@ -657,6 +720,7 @@ export default function ReturnsPage({
                             partnerId={partnerId}
                             mode={entityState.action as any}
                             returnRequest={activeReturnRequest}
+                            allowEvidenceAccess={!planGate}
                             onBack={closeEntity}
                             onEdit={
                                 canManage &&
@@ -666,6 +730,8 @@ export default function ReturnsPage({
                                     : undefined
                             }
                             onSave={handleSaveReturn}
+                            onCreateDraftForRefund={handleCreateDraftForRefund}
+                            onMpRefundFlowDone={handleMpRefundFlowDone}
                             isSaving={isSaving}
                         />
                     </FadeIn>

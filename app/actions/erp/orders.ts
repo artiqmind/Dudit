@@ -5949,6 +5949,9 @@ export async function updateOrdersStatusInBatchAction(payload: {
   paidAmount?: number;
   paymentBreakdown?: any[];
   manualBalanceOverride?: boolean;
+  methodChangeReason?: string;
+  paymentProvider?: string | null;
+  mpPaymentId?: string | null;
   expectedUpdatedAt?: string;
   expectedPaidAmount?: number;
   expectedTotalAmount?: number;
@@ -6712,6 +6715,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
   };
 
   const overrideOrderIds = new Set<string>();
+  const changedMethodByOrderId = new Map<string, { oldMethod: string; newMethod: string }>();
   const successfullyUpdatedOrderIds = new Set<string>();
   const paymentConcurrencyConflicts: string[] = [];
   // Carrier orders updated through the bulk delivery status flow. Keyed by
@@ -6890,6 +6894,31 @@ export async function updateOrdersStatusInBatchAction(payload: {
         )
         : undefined;
 
+      const oldOrderMethod = String(order.payment_method || "Não informado").trim() || "Não informado";
+      const hasMpLegInNextBreakdown = Boolean(
+        sanitizedBreakdown &&
+        sanitizedBreakdown.some((leg: any) => {
+          const prov = String(leg?.provider || "").toLowerCase();
+          const meth = String(leg?.method || "").toLowerCase();
+          return (
+            prov.includes("mercado pago") ||
+            meth.includes("mercado pago") ||
+            meth.includes("mercado parcelado") ||
+            meth.includes("mercado crédito") ||
+            meth.includes("mercado credito")
+          );
+        }),
+      );
+      if (
+        nextPaymentMethod &&
+        oldOrderMethod.toLowerCase() !== String(nextPaymentMethod).trim().toLowerCase()
+      ) {
+        changedMethodByOrderId.set(String(order.id), {
+          oldMethod: oldOrderMethod,
+          newMethod: String(nextPaymentMethod).trim(),
+        });
+      }
+
       const updateFields: Record<string, unknown> = {
         situation: paymentState.situation,
         paid_amount: paymentState.paidAmount,
@@ -6900,6 +6929,14 @@ export async function updateOrdersStatusInBatchAction(payload: {
           ? { payment_breakdown: sanitizedBreakdown }
           : {}),
         ...(nextPaymentMethod ? { payment_method: nextPaymentMethod } : {}),
+        ...(payload.paymentProvider !== undefined
+          ? { payment_provider: payload.paymentProvider }
+          : payload.methodChangeReason && !hasMpLegInNextBreakdown && order.payment_provider === "Mercado Pago"
+            ? { payment_provider: null, mp_payment_id: null }
+            : {}),
+        ...(payload.mpPaymentId !== undefined
+          ? { mp_payment_id: payload.mpPaymentId }
+          : {}),
         ...(nextCheckoutFulfillment
           ? { checkout_fulfillment: nextCheckoutFulfillment }
           : {}),
@@ -7588,6 +7625,16 @@ export async function updateOrdersStatusInBatchAction(payload: {
                 "autorizou o recebimento presencial do saldo com override (configuração desativada)",
               );
             }
+
+            const methodChange = changedMethodByOrderId.get(String(order.id));
+            if (methodChange) {
+              lines.push(
+                `Método de pagamento alterado de "${methodChange.oldMethod}" para "${methodChange.newMethod}".`,
+              );
+              if (payload.methodChangeReason?.trim()) {
+                lines.push(`Motivo: ${payload.methodChangeReason.trim()}`);
+              }
+            }
           }
         }
 
@@ -7636,10 +7683,20 @@ export async function updateOrdersStatusInBatchAction(payload: {
                       ? Number(order.paid_amount || 0)
                       : 0,
               });
+              const methodChange = changedMethodByOrderId.get(String(order.id));
               return {
                 oldStatus: getPaymentStatusLabel(order.situation),
                 newStatus: getPaymentStatusLabel(nextPaymentState.situation),
                 statusScope: "payment",
+                ...(methodChange
+                  ? {
+                    old_payment_method: methodChange.oldMethod,
+                    new_payment_method: methodChange.newMethod,
+                    ...(payload.methodChangeReason?.trim()
+                      ? { reason: payload.methodChangeReason.trim() }
+                      : {}),
+                  }
+                  : {}),
                 ...(overrideOrderIds.has(String(order.id))
                   ? {
                     manualBalanceOverride: true,
@@ -7673,13 +7730,20 @@ export async function updateOrdersStatusInBatchAction(payload: {
           ...metadata,
         };
 
+        const auditActionType =
+          payload.actionType === "payment_status" &&
+          changedMethodByOrderId.has(String(order.id)) &&
+          lines.every((l) => l.startsWith("Método de pagamento alterado") || l.startsWith("Motivo:"))
+            ? "payment_method_changed"
+            : payload.actionType;
+
         return logAuditEvent({
           partnerId: payload.partnerId,
           actorUserId: user.id,
           actorName: effectiveUserName,
           entityType: "order",
           entityId: order.id,
-          actionType: payload.actionType,
+          actionType: auditActionType,
           changeLines: lines,
           metadata: auditMetadata,
           source: "erp",

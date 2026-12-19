@@ -196,6 +196,7 @@ export default function ReportsList({
                     "Loja": ["partner", "store"],
                     "Avaliação": ["review"],
                     "Devolução": ["return_request"],
+                    "Pedido": ["order"],
                 }
                 const match = filters.targetType.some((t) => {
                     const mappedList = typeMap[t] || [t.toLowerCase()]
@@ -287,7 +288,7 @@ export default function ReportsList({
             id: "targetType",
             title: "Tipo de Alvo",
             type: "checkbox-list",
-            options: ["Produto", "Serviço", "Assinatura", "Vídeo da comunidade", "Loja / Parceiro", "Avaliação", "Devolução"],
+            options: ["Produto", "Serviço", "Assinatura", "Vídeo da comunidade", "Loja / Parceiro", "Avaliação", "Devolução", "Pedido"],
         },
     ]
 
@@ -313,7 +314,7 @@ export default function ReportsList({
                             Denúncias
                         </h1>
                         <p className="text-brand-inactive-text dark:text-dark-body text-[15px] font-medium">
-                            Gerencie, investigue e valide denúncias contra produtos, serviços, assinaturas, vídeos, lojas e avaliações.
+                            Gerencie, investigue e valide denúncias contra produtos, serviços, assinaturas, vídeos, lojas, avaliações e pedidos.
                         </p>
                     </div>
                 </div>

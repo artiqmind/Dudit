@@ -91,6 +91,12 @@ describe("seller-order-refund multi-leg helpers", () => {
         mp_payment_id: null,
         payment_method: "Pix Direto",
       },
+      {
+        status: "APPROVED",
+        amount: 200,
+        mp_payment_id: null,
+        payment_method: "Mercado Pago",
+      },
     ])
 
     expect(map.get("manual:0")).toBe(100)

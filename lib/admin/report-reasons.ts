@@ -19,6 +19,11 @@ export type ReportReasonCode =
     | "return_denied_unfairly"
     | "seller_abuse"
     | "return_abuse"
+    | "order_item_issue"
+    | "order_delivery_issue"
+    | "order_payment_issue"
+    | "order_service_issue"
+    | "order_return_issue"
     | "other"
 
 export const REPORT_REASON_LABELS: Record<ReportReasonCode, string> = {
@@ -34,6 +39,11 @@ export const REPORT_REASON_LABELS: Record<ReportReasonCode, string> = {
     return_denied_unfairly: "Recusa indevida de troca/devolução",
     seller_abuse: "Abuso do vendedor",
     return_abuse: "Abuso na solicitação de devolução",
+    order_item_issue: "Produto diferente, com defeito ou faltando",
+    order_delivery_issue: "Problema na entrega ou retirada",
+    order_payment_issue: "Problema na cobrança ou reembolso",
+    order_service_issue: "Serviço não prestado ou insatisfatório",
+    order_return_issue: "Problema com troca ou devolução",
     other: "Outro motivo",
 }
 
@@ -67,6 +77,11 @@ export const REPORT_REASON_SEVERITY: Record<ReportReasonCode, "low" | "normal" |
     return_denied_unfairly: "high",
     seller_abuse: "high",
     return_abuse: "normal",
+    order_item_issue: "normal",
+    order_delivery_issue: "normal",
+    order_payment_issue: "high",
+    order_service_issue: "normal",
+    order_return_issue: "high",
     spam_or_misleading: "low",
     other: "low",
 }

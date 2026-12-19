@@ -55,7 +55,7 @@ import { getPlanUrl, getProductUrl, getServiceUrl, getStoreUrl } from "@/lib/uti
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export type ReportTargetType = "product" | "partner" | "review" | "service" | "return_request" | "recurring_plan" | "community_video"
+export type ReportTargetType = "product" | "partner" | "review" | "service" | "return_request" | "recurring_plan" | "community_video" | "order"
 export type ReportStatus = "pending" | "validated" | "dismissed" | "spam"
 
 export interface Report {
@@ -198,7 +198,7 @@ export async function createReport(data: {
     if (!targetId) {
         return { success: false, error: "Identificador inválido" }
     }
-    if (!["product", "partner", "review", "service", "return_request", "recurring_plan", "community_video"].includes(data.targetType)) {
+    if (!["product", "partner", "review", "service", "return_request", "recurring_plan", "community_video", "order"].includes(data.targetType)) {
         return { success: false, error: "Tipo de alvo inválido" }
     }
 
@@ -218,6 +218,7 @@ export async function createReport(data: {
         return_request: "return_requests",
         recurring_plan: "recurring_plans",
         community_video: "community_videos",
+        order: "orders",
     }
     const tableName = targetTable[data.targetType]
 
@@ -259,6 +260,31 @@ export async function createReport(data: {
                 finalTargetId = storeRow.id
                 targetFound = true
             }
+        }
+    } else if (data.targetType === "order") {
+        const { data: orderRow, error: orderError } = await adminClient
+            .from("orders")
+            .select("id, buyer_id, customer_id, partner_id, order_number, situation, delivery_status")
+            .eq("id", targetId)
+            .maybeSingle()
+
+        if (orderRow?.id && !orderError) {
+            const { userOwnsBuyerOrder } = await import("@/lib/orders/buyer-access")
+            const isBuyer = await userOwnsBuyerOrder(orderRow, user.id)
+            if (!isBuyer) {
+                return { success: false, error: "Apenas o comprador pode reportar este pedido" }
+            }
+            if (orderRow.partner_id) {
+                const { data: ownerPartner } = await adminClient
+                    .from("partners")
+                    .select("user_id")
+                    .eq("id", orderRow.partner_id)
+                    .maybeSingle()
+                if (ownerPartner?.user_id === user.id) {
+                    return { success: false, error: "Você não pode denunciar o próprio negócio ou pedido" }
+                }
+            }
+            targetFound = true
         }
     } else {
         const { data: target, error: targetError } = await adminClient
@@ -564,6 +590,7 @@ export async function getReports(
     const returnRequestIds = items.filter((r: any) => r.target_type === "return_request").map((r: any) => r.target_id)
     const recurringPlanIds = items.filter((r: any) => r.target_type === "recurring_plan").map((r: any) => r.target_id)
     const communityVideoIds = items.filter((r: any) => r.target_type === "community_video").map((r: any) => r.target_id)
+    const orderIds = items.filter((r: any) => r.target_type === "order").map((r: any) => r.target_id)
 
     const targetNames = new Map<string, string>()
 
@@ -681,6 +708,20 @@ export async function getReports(
                 })
         )
     }
+    if (orderIds.length > 0) {
+        fetches.push(
+            adminClient
+                .from("orders")
+                .select("id, order_number")
+                .in("id", orderIds)
+                .then(({ data }: any) => {
+                    ; (data || []).forEach((ord: any) => {
+                        const label = ord.order_number ? `Pedido #${ord.order_number}` : `Pedido #${ord.id.slice(0, 8)}`
+                        targetNames.set(`order:${ord.id}`, label)
+                    })
+                })
+        )
+    }
     await Promise.all(fetches)
 
     // Batch-fetch reporter names from user_profiles (no FK between reports ↔ user_profiles).
@@ -714,7 +755,8 @@ export async function getReports(
                                 r.target_type === "return_request" ? `Devolução #${r.target_id.slice(0, 8)}` :
                                     r.target_type === "recurring_plan" ? `Assinatura #${r.target_id.slice(0, 8)}` :
                                         r.target_type === "community_video" ? `Vídeo #${r.target_id.slice(0, 8)}` :
-                                            r.target_id
+                                            r.target_type === "order" ? `Pedido #${r.target_id.slice(0, 8)}` :
+                                                r.target_id
             ),
             reason: r.reason,
             reason_code: r.reason_code,
@@ -855,7 +897,7 @@ export async function resolveReport(
         const targetTypeLabel: Record<string, string> = {
             product: "produto", service: "serviço", partner: "loja",
             store: "loja", review: "avaliação", return_request: "devolução",
-            recurring_plan: "assinatura", community_video: "vídeo da comunidade",
+            recurring_plan: "assinatura", community_video: "vídeo da comunidade", order: "pedido",
         }
         const itemLabel = targetTypeLabel[reportData?.target_type || (r.target_type as string)] || "item"
         const reportSnippet = reportData?.reason ? `"${reportData.reason.slice(0, 80)}"` : ""
@@ -967,7 +1009,7 @@ export async function dismissReport(
         const targetTypeLabel: Record<string, string> = {
             product: "produto", service: "serviço", partner: "loja",
             store: "loja", review: "avaliação", return_request: "devolução",
-            recurring_plan: "assinatura", community_video: "vídeo da comunidade",
+            recurring_plan: "assinatura", community_video: "vídeo da comunidade", order: "pedido",
         }
         const itemLabel = targetTypeLabel[reportData?.target_type || (r.target_type as string)] || "item"
         const reportSnippet = reportData?.reason ? `"${reportData.reason.slice(0, 80)}"` : ""
@@ -1412,6 +1454,42 @@ export async function getAdminTargetDetails(targetType: string, targetId: string
         return {
             ...video,
             name: video.title || `Vídeo #${video.id.slice(0, 8)}`,
+            store,
+        }
+    }
+
+    if (targetType === "order") {
+        const { data: orderRow } = await adminClient
+            .from("orders")
+            .select("id, order_number, situation, delivery_status, total_amount, partner_id, store_id, created_at")
+            .eq("id", targetId)
+            .maybeSingle()
+
+        if (!orderRow) return null
+
+        let store = null
+        if (orderRow.store_id) {
+            const { data: storeData } = await adminClient
+                .from("stores")
+                .select("id, name, logo_url, risk_score, slug, short_id, addresses(city, state)")
+                .eq("id", orderRow.store_id)
+                .maybeSingle()
+            store = storeData
+        } else if (orderRow.partner_id) {
+            const { data: storeData } = await adminClient
+                .from("stores")
+                .select("id, name, logo_url, risk_score, slug, short_id, addresses(city, state)")
+                .eq("partner_id", orderRow.partner_id)
+                .order("is_headquarters", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            store = storeData
+        }
+
+        return {
+            ...orderRow,
+            name: orderRow.order_number ? `Pedido #${orderRow.order_number}` : `Pedido #${orderRow.id.slice(0, 8)}`,
+            risk_score: store?.risk_score,
             store,
         }
     }

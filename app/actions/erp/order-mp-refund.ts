@@ -1581,6 +1581,24 @@ export async function executeSellerOrderMpRefundAction(
       const nextTotalRefundOnReturn = roundMoney(previousRefundAmount + totalSucceededAmount)
       const methodsUsed = Array.from(new Set(succeededLegs.map((l) => l.label))).join(" + ")
 
+      // If there were legacy PENDING/FAILED Mercado Pago placeholder rows created before
+      // the real OTP+password refund flow, mark them superseded so the UI stays clean.
+      if (totalSucceededMpAmount > 0) {
+        await adminDb
+          .from("return_refunds")
+          .update({
+            status: "FAILED",
+            error_message: "Substituído por reembolso real confirmado via Mercado Pago.",
+            updated_at: executedAt,
+          })
+          .eq("return_request_id", lockedReturnRequestId)
+          .eq("partner_id", partnerId)
+          .is("mp_payment_id", null)
+          .is("mp_refund_id", null)
+          .in("status", ["PENDING", "FAILED"])
+          .ilike("payment_method", "%mercado%")
+      }
+
       await adminDb
         .from("return_requests")
         .update({

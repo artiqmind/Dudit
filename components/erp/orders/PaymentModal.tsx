@@ -29,7 +29,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { cn, formatCurrency, formatDate, formatNumber, formatTime } from '@/lib/utils';
 import SaleReceiptPrintModal from '@/components/erp/orders/receipt/SaleReceiptPrintModal';
 import BottomSheet from '@/components/BottomSheet';
-import { getMercadoPagoStatusAction, checkMercadoPagoPaymentStatusAction, type MpAcceptedPaymentMethods } from '@/app/actions/mercadopago';
+import { getMercadoPagoCheckoutStatusAction, checkMercadoPagoPaymentStatusAction, type MpAcceptedPaymentMethods } from '@/app/actions/mercadopago';
 import { getServiceCheckoutSettingsAction } from '@/app/actions/marketplace/service-checkout-settings';
 import { buildDepositCheckoutMeta } from '@/lib/services/marketplace-deposit-meta';
 import { fetchJSONWithCSRF } from '@/lib/utils/fetch-with-csrf';
@@ -388,6 +388,14 @@ export type PaymentModalProps = {
     onDepositConfirmed?: (data: any) => void
     deliveryBreakdown?: Record<string, unknown> | null
     orderId?: string
+    /** Abre diretamente em uma view específica (ex.: fluxo do Mercado Pago vindo do PaymentStatusModal). */
+    initialView?: 'methods' | 'mercadopago'
+    /** Ignora o bloqueio de método do marketplace (ex.: quando um gerente já clicou em "Alterar método"). */
+    skipMarketplaceLock?: boolean
+    /** Motivo informado pelo operador ao alterar o método escolhido no checkout (enviado para auditoria). */
+    methodChangeReason?: string
+    /** Notificado imediatamente quando uma cobrança pendente do MP (Pix/Boleto/redirect) é criada no servidor. */
+    onMpChargeCreated?: (data: any) => void | Promise<void>
 }
 
 /** Mesmo texto em PDV e venda manual - importe nos pais para garantir paridade. */
@@ -422,6 +430,10 @@ const PaymentModal = ({
     onDepositConfirmed,
     deliveryBreakdown,
     orderId,
+    initialView = 'methods',
+    skipMarketplaceLock = false,
+    methodChangeReason,
+    onMpChargeCreated,
 }: PaymentModalProps) => {
     const hasPendingExistingDeposit = Boolean(existingDepositPending && existingDepositAmount > 0.009)
     // Para pedidos existentes, usa o valor real do sinal gravado no pedido.
@@ -515,7 +527,7 @@ const PaymentModal = ({
         return true;
     }, [isDepositOrder, originalPaymentProvider, originalPaymentMethod]);
 
-    const isLockedMarketplace = !isDepositOrder && (isMarketplaceOrder || isMpOrder);
+    const isLockedMarketplace = !skipMarketplaceLock && !isDepositOrder && (isMarketplaceOrder || isMpOrder);
 
     const [effectiveDepositPercent, setEffectiveDepositPercent] = useState<number | undefined>(propsDepositPercentage)
     const [fetchedCustomerCredit, setFetchedCustomerCredit] = useState<number | null>(null);
@@ -1196,7 +1208,7 @@ const PaymentModal = ({
         if (isOpen) {
             paymentCalculationCacheRef.current.clear();
             userManuallyChangedRef.current = false;
-            setView('methods');
+            setView(initialView);
             setPaymentBaseAmount(0);
             setCalcBaseAmount(0);
             setInstallments('1');
@@ -1325,7 +1337,7 @@ const PaymentModal = ({
     // Fetch MP connection status
     useEffect(() => {
         if (!isOpen) return;
-        getMercadoPagoStatusAction().then((res) => {
+        getMercadoPagoCheckoutStatusAction().then((res) => {
             if ('connected' in res && res.connected) {
                 setMpConnected(true);
                 setMpPublicKey(res.publicKey || null);
@@ -1372,7 +1384,7 @@ const PaymentModal = ({
     // Initialize MP Payment Brick
     useEffect(() => {
         if (mpBrickInitializedRef.current) return;
-        if (!isOpen || !mpSdkLoaded || view !== 'mercadopago' || mpStep !== 'brick') return;
+        if (!isOpen || !mpSdkLoaded || !mpPublicKey || view !== 'mercadopago' || mpStep !== 'brick') return;
         mpBrickInitializedRef.current = true;
         initializeMpBrick();
 
@@ -1384,7 +1396,7 @@ const PaymentModal = ({
                 mpBrickInitializedRef.current = false;
             }
         };
-    }, [isOpen, mpSdkLoaded, view, mpStep]);
+    }, [isOpen, mpSdkLoaded, mpPublicKey, view, mpStep]);
 
     const initializeMpBrick = async () => {
         if (typeof window === "undefined" || !(window as any).MercadoPago) {
@@ -1576,6 +1588,7 @@ const PaymentModal = ({
                     amount: chargeTarget,
                     paymentQuote: mpPaymentQuoteRef.current,
                     description: `Venda ERP - ${customer?.name || "Cliente"}`,
+                    ...(methodChangeReason ? { methodChangeReason } : {}),
                 },
             });
 
@@ -1623,6 +1636,7 @@ const PaymentModal = ({
                     setMpPixGeneratedAt(Date.now());
                     setMpStep("pix");
                     setShowMpPixModal(true);
+                    void onMpChargeCreated?.(responseData);
                 } else {
                     setMpBrickError("Dados do Pix não retornados pelo provedor.");
                 }
@@ -1632,6 +1646,7 @@ const PaymentModal = ({
                     setMpBoletoData(boleto);
                     setBoletoGeneratedAt(Date.now());
                     setMpStep("boleto");
+                    void onMpChargeCreated?.(responseData);
                 } else {
                     setMpBrickError("Dados do Boleto não retornados pelo provedor.");
                 }
@@ -1639,6 +1654,7 @@ const PaymentModal = ({
                 const isRedirectPayment = ["account_money", "consumer_credits", "onboarding_credits", "wallet_purchase", "mercadopago"].includes(paymentMethod);
                 if (isRedirectPayment) {
                     setMpStep("mp_redirect");
+                    void onMpChargeCreated?.(responseData);
                 } else {
                     handleStartProcessing({
                         paymentMethod: responseData.paymentMethodDisplayName || "Mercado Pago",
@@ -1865,6 +1881,7 @@ const PaymentModal = ({
                     amount: chargeTarget,
                     paymentQuote: mpPaymentQuoteRef.current,
                     description: `Venda ERP - ${customer?.name || "Cliente"}`,
+                    ...(methodChangeReason ? { methodChangeReason } : {}),
                 },
             });
             if (responseData.mpPaymentId) setMpPaymentId(responseData.mpPaymentId);
@@ -2657,7 +2674,11 @@ const PaymentModal = ({
             setMpBoletoData(null);
             setBoletoGeneratedAt(null);
             setMpPaymentId(null);
-            setView('methods');
+            if (initialView === 'mercadopago') {
+                onClose();
+            } else {
+                setView('methods');
+            }
         } else if (view === 'money' || view === 'card' || view === 'pix' || view === 'store_credit') {
             resetSelectedMethodPricing();
             if (editingPaymentIndex !== null) {

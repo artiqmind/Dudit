@@ -94,7 +94,9 @@ const ReportListRow = React.memo(({
                                                     ? `Assinatura #${report.target_id.slice(0, 8)}`
                                                     : report.target_type === "community_video"
                                                         ? `Vídeo #${report.target_id.slice(0, 8)}`
-                                                        : report.target_id
+                                                        : report.target_type === "order"
+                                                            ? `Pedido #${report.target_id.slice(0, 8)}`
+                                                            : report.target_id
                         )}
                     </span>
                     <span className="text-[11px] font-medium text-brand-inactive-text opacity-70">

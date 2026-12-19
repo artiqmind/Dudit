@@ -30,7 +30,9 @@ import {
     Tooltip,
     ThreeDotsLoader,
     ListItem,
+    Pagination,
 } from "@/components/reusable"
+import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { GenericAttachmentsTab, type StagedVideoFile } from "../shared/GenericAttachmentsTab"
 import { ALLOWED_VIDEO_MIME_TYPES } from "@/lib/r2/config"
@@ -38,6 +40,7 @@ import { bytesToBase64, compressVideoIfNeeded, readFirstBytes, resolveVideoMimeT
 import { ChevronLeftIcon, SaveIcon, SearchIcon, TrashIcon, AlertCircleIcon, XIcon, PrinterIcon, TruckIcon, StoreIcon, ReturnIcon, ThreeDotsIcon, ShoppingCartIcon, PackageReceiveIcon, PackagePlusIcon, CheckCircleIcon, ClockIcon } from "@/lib/icons"
 import { formatCurrency, formatDate, formatDateTime, formatUnit } from "@/lib/utils"
 import { confirmReturnStockReceiptAction, fetchReturnOrderBucketAction, getReturnRequestDetailsAction, retryMercadoPagoRefundAction, saveReturnEvidenceAction, updateReturnReverseLogisticsAction, updateReturnStockPlanAction } from "@/app/actions/erp/returns"
+import { SellerMpRefundPanel, SellerMpRefundModal } from "@/components/erp/orders/SellerMpRefundPanel"
 import { getPartnerReturnPolicyAction } from "@/app/actions/erp/return-policies"
 import { getShippingPayerLabel, type ReturnShippingPayer } from "@/lib/returns/policy"
 import { getReturnShippingStateAction, createReturnShippingLabelAction, checkoutSuperFreteLabelAction, getReturnShippingQuotesAction, printSuperFreteLabelAction } from "@/app/actions/shipping/superfrete"
@@ -63,6 +66,7 @@ import {
 import { parseAddressString } from "@/components/erp/orders/CreateOrder"
 import { ReturnHistoryTab } from "./ReturnHistoryTab"
 import { getReturnStatusMeta } from "./ReturnListRow"
+import ReturnStockItemListRow, { RETURN_STOCK_ITEM_COLUMNS } from "./ReturnStockItemListRow"
 import { usePickerBucket, useProductBucket, type ProductBucketItem } from "@/components/erp/hooks"
 import { ProductSearchResultItem } from "@/components/erp/shared/ProductSearchResultItem"
 import { getDeliveryStatusIcon, getPaymentStatusMeta, getDeliveryStatusMeta, getDeliveryStatusLabelForType, getFulfillmentModeLabel } from "@/lib/orders/status"
@@ -137,12 +141,18 @@ interface CreateReturnPageProps {
     isSaving: boolean
     /** Painel admin: destrava edição de devoluções já finalizadas. */
     adminContext?: boolean
+    /** Libera evidências/anexos mesmo no plano Grátis quando o add-on Pacote Venda Online está ativo. */
+    allowEvidenceAccess?: boolean
     /** Abas extras no topo do form (ex.: Comprador e Loja). */
     extraTabs?: { value: string; label: string; content: React.ReactNode }[]
     /** Modal de ação administrativa antes de salvar (motivo/risk/notificação). */
     adminActionGate?: (
         changedFields: string[],
     ) => Promise<{ cancelled?: boolean; ctx?: ReturnAdminActionContext }>
+    /** Cria um rascunho PENDING_REVIEW antes de abrir o modal real de reembolso (modo create). */
+    onCreateDraftForRefund?: (data: Record<string, any>) => Promise<string | null>
+    /** Chamado após o reembolso real (OTP + senha + MP) concluir ou ser adiado. */
+    onMpRefundFlowDone?: (completed: boolean, createdDraft: boolean) => void
 }
 
 interface ReturnItemState extends Omit<ReturnItem, "reason" | "condition"> {
@@ -183,6 +193,30 @@ const PaymentRow = ({ label, value }: { label: string; value: React.ReactNode })
     </div>
 )
 
+const REVERSE_LOGISTICS_STATUS_ORDER: Record<string, number> = {
+    pending: 0,
+    scheduled: 1,
+    in_transit: 2,
+    received: 3,
+}
+
+const REVERSE_LOGISTICS_STATUS_CHANGE_REASONS = [
+    { value: "operational_error", label: "Erro operacional / Clique acidental" },
+    { value: "status_correction", label: "Correção de status" },
+    { value: "item_not_received", label: "Item ainda não foi recebido" },
+    { value: "logistics_issue", label: "Problema logístico / Transporte" },
+    { value: "other", label: "Outro" },
+]
+
+function isReverseLogisticsStatusRegression(currentStatus: string, nextStatus: string): boolean {
+    if (!(currentStatus in REVERSE_LOGISTICS_STATUS_ORDER) || !(nextStatus in REVERSE_LOGISTICS_STATUS_ORDER)) {
+        return false
+    }
+    return REVERSE_LOGISTICS_STATUS_ORDER[nextStatus] < REVERSE_LOGISTICS_STATUS_ORDER[currentStatus]
+}
+
+const STOCK_ITEMS_PER_PAGE = 8
+
 export default function CreateReturnPage({
     partnerId,
     mode,
@@ -192,8 +226,11 @@ export default function CreateReturnPage({
     onSave,
     isSaving,
     adminContext = false,
+    allowEvidenceAccess = false,
     extraTabs,
     adminActionGate,
+    onCreateDraftForRefund,
+    onMpRefundFlowDone,
 }: CreateReturnPageProps) {
     const [activeTab, setActiveTab] = useState("general")
     const [selectedOrder, setSelectedOrder] = useState<any>(null)
@@ -276,6 +313,12 @@ export default function CreateReturnPage({
     const [reverseLogisticsStatus, setReverseLogisticsStatus] = useState<ReverseLogisticsStatus>("pending")
     const [reverseLogisticsTrackingCode, setReverseLogisticsTrackingCode] = useState<string>("")
     const [reverseLogisticsNotes, setReverseLogisticsNotes] = useState<string>("")
+    const [reverseLogisticsStatusChangeReason, setReverseLogisticsStatusChangeReason] = useState<string | null>(null)
+    const [statusRegressionModal, setStatusRegressionModal] = useState<{
+        nextStatus: ReverseLogisticsStatus
+        reasonValue: string
+        customReason: string
+    } | null>(null)
     const [isGeneratingReturnLabel, setIsGeneratingReturnLabel] = useState(false)
     const [resolutionType, setResolutionType] = useState<"exchange" | "store_credit" | "refund" | "none" | "rejected">("refund")
     const [refundType, setRefundType] = useState<ReturnRequest["refundType"]>("full")
@@ -357,11 +400,18 @@ export default function CreateReturnPage({
     const [stockPlanQuantities, setStockPlanQuantities] = useState<Record<string, number>>({})
     const [stockTabPlan, setStockTabPlan] = useState<Record<string, number>>({})
     const [stockTabReceipt, setStockTabReceipt] = useState<Record<string, number>>({})
+    const [stockItemsPage, setStockItemsPage] = useState(1)
     const [stockReceiptNotes, setStockReceiptNotes] = useState("")
     const [isSavingStockPlan, setIsSavingStockPlan] = useState(false)
     const [isConfirmingStockReceipt, setIsConfirmingStockReceipt] = useState(false)
-    const [isMpWarningModalOpen, setIsMpWarningModalOpen] = useState(false)
-    const [mpWarningChecked, setMpWarningChecked] = useState(false)
+    const [isSellerRefundModalOpen, setIsSellerRefundModalOpen] = useState(false)
+    const [sellerRefundTargetRequestId, setSellerRefundTargetRequestId] = useState<string | null>(null)
+    const [sellerRefundTargetAmount, setSellerRefundTargetAmount] = useState<number | null>(null)
+    const [sellerRefundTargetReason, setSellerRefundTargetReason] = useState<string>("")
+    const [sellerRefundCreatedDraft, setSellerRefundCreatedDraft] = useState(false)
+    const [pendingLogisticsAfterRefund, setPendingLogisticsAfterRefund] = useState<Record<string, any> | null>(null)
+    const [pendingStockPlanAfterRefund, setPendingStockPlanAfterRefund] = useState<{ id: string; quantity: number }[] | null>(null)
+    const [isPreparingSellerRefund, setIsPreparingSellerRefund] = useState(false)
     const [evidenceImages, setEvidenceImages] = useState<(string | File)[]>([])
     const [evidenceVideos, setEvidenceVideos] = useState<StagedVideoFile[]>([])
     const [evidenceUploads, setEvidenceUploads] = useState<any[]>([])
@@ -473,6 +523,21 @@ export default function CreateReturnPage({
         ),
         [allStockEligibleItems, stockTabPlan]
     )
+    const stockItemsTotalPages = Math.max(1, Math.ceil(allStockEligibleItems.length / STOCK_ITEMS_PER_PAGE))
+    const paginatedStockItems = useMemo(() => {
+        const start = (stockItemsPage - 1) * STOCK_ITEMS_PER_PAGE
+        return allStockEligibleItems.slice(start, start + STOCK_ITEMS_PER_PAGE)
+    }, [allStockEligibleItems, stockItemsPage])
+
+    useEffect(() => {
+        if (stockItemsPage > stockItemsTotalPages) {
+            setStockItemsPage(stockItemsTotalPages)
+        }
+    }, [stockItemsPage, stockItemsTotalPages])
+
+    useEffect(() => {
+        setStockItemsPage(1)
+    }, [activeTab, returnRequest?.id])
 
     const isPickupOrder = useMemo(() => {
         const dt = String(
@@ -485,11 +550,12 @@ export default function CreateReturnPage({
     }, [selectedOrder?.delivery_type, rawReturnRequestData?.deliveryType, returnRequest?.deliveryType])
 
     const showReturnShippingButton = useMemo(() => {
-        if (mode === "create" || !returnRequest) return false
+        if (mode !== "view" || !returnRequest) return false
+        if (reverseLogisticsMethod !== "carrier_label") return false
         const hasActiveReturnShipping = Boolean(returnShipping && returnShipping.status !== "cancelled")
         if (hasOnlyServices && !hasActiveReturnShipping) return false
         return ["APPROVED", "WAITING_ITEM_RETURN", "PROCESSING"].includes(returnStatus) || hasActiveReturnShipping
-    }, [mode, returnRequest, hasOnlyServices, returnStatus, returnShipping])
+    }, [mode, returnRequest, hasOnlyServices, returnStatus, returnShipping, reverseLogisticsMethod])
 
     const hasStagedEvidence = useMemo(
         () => evidenceImages.some((img) => img instanceof File) || evidenceVideos.length > 0 || evidenceUploads.some((u: any) => u?.file instanceof File),
@@ -940,6 +1006,17 @@ export default function CreateReturnPage({
 
     const handleRetryRefund = async () => {
         if (!failedOrPendingRefund || !returnRequest?.id) return
+        // Seller flow must always go through the real OTP + password + checkbox + REEMBOLSAR modal
+        if (!adminContext && canRbac("orders.can_refund") && selectedOrder?.id) {
+            setSellerRefundTargetRequestId(returnRequest.id)
+            setSellerRefundTargetAmount(Number(failedOrPendingRefund.amount || refundValue || 0) || null)
+            setSellerRefundTargetReason(observations.trim())
+            setSellerRefundCreatedDraft(false)
+            setPendingLogisticsAfterRefund(null)
+            setPendingStockPlanAfterRefund(null)
+            setIsSellerRefundModalOpen(true)
+            return
+        }
         setIsRetryingRefund(true)
         try {
             const res = await retryMercadoPagoRefundAction(partnerId, failedOrPendingRefund.id, returnRequest.id)
@@ -1254,6 +1331,32 @@ export default function CreateReturnPage({
         onSave({ ...data, adminActionCtx: gate?.ctx ?? null })
     }, [adminContext, adminActionGate, computeChangedFields, onSave])
 
+    const handleReverseLogisticsStatusSelect = useCallback((val: string) => {
+        const nextStatus = val as ReverseLogisticsStatus
+        if (isReverseLogisticsStatusRegression(reverseLogisticsStatus, nextStatus)) {
+            setStatusRegressionModal({
+                nextStatus,
+                reasonValue: "",
+                customReason: "",
+            })
+            return
+        }
+        setReverseLogisticsStatusChangeReason(null)
+        setReverseLogisticsStatus(nextStatus)
+    }, [reverseLogisticsStatus])
+
+    const confirmReverseLogisticsStatusRegression = useCallback(() => {
+        if (!statusRegressionModal) return
+        const { nextStatus, reasonValue, customReason } = statusRegressionModal
+        const foundLabel = REVERSE_LOGISTICS_STATUS_CHANGE_REASONS.find((r) => r.value === reasonValue)?.label
+        const finalReason = reasonValue === "other"
+            ? `Outro: ${customReason.trim()}`
+            : (foundLabel || reasonValue)
+        setReverseLogisticsStatusChangeReason(finalReason)
+        setReverseLogisticsStatus(nextStatus)
+        setStatusRegressionModal(null)
+    }, [statusRegressionModal])
+
     const reloadReturnDetails = useCallback(async () => {
         if (!returnRequest?.id) return
         const detailRes: any = await getReturnRequestDetailsAction(partnerId, returnRequest.id, { adminBypass: adminContext })
@@ -1277,9 +1380,11 @@ export default function CreateReturnPage({
                 returnFreightPayer: hasOnlyServices || reverseLogisticsMethod === "not_required" || reverseLogisticsMethod === "in_person" ? null : returnFreightPayer,
                 reverseLogisticsTrackingCode: hasOnlyServices || reverseLogisticsMethod === "not_required" ? null : (reverseLogisticsTrackingCode.trim() || null),
                 reverseLogisticsNotes: hasOnlyServices ? null : (reverseLogisticsNotes.trim() || null),
+                reverseLogisticsStatusChangeReason: reverseLogisticsStatusChangeReason || undefined,
                 sellerNotes: observations,
             })
             if (!res.success) throw new Error(res.error)
+            setReverseLogisticsStatusChangeReason(null)
             notifySuccess("Logística reversa atualizada com sucesso!")
             await reloadReturnDetails()
         } catch (err: any) {
@@ -1296,6 +1401,7 @@ export default function CreateReturnPage({
         returnFreightPayer,
         reverseLogisticsTrackingCode,
         reverseLogisticsNotes,
+        reverseLogisticsStatusChangeReason,
         observations,
         reloadReturnDetails,
         notifySuccess,
@@ -1307,8 +1413,75 @@ export default function CreateReturnPage({
         await persistPostApprovalLogistics()
     }, [returnRequest?.id, isSavingLogistics, persistPostApprovalLogistics])
 
+    const launchSellerRefundFlow = useCallback(async (
+        payload: Partial<ReturnRequest> & Record<string, any>,
+        stockPlanItems: { id: string; quantity: number }[] | null,
+    ) => {
+        setIsPreparingSellerRefund(true)
+        try {
+            let targetRequestId = returnRequest?.id || null
+            let createdDraft = false
+
+            if (!targetRequestId) {
+                if (!onCreateDraftForRefund) {
+                    notifyError("Não foi possível iniciar o fluxo de reembolso agora. Salve a solicitação primeiro.")
+                    return
+                }
+                const draftId = await onCreateDraftForRefund(payload)
+                if (!draftId) return
+                targetRequestId = draftId
+                createdDraft = true
+            }
+
+            const targetAmount =
+                resolutionType === "exchange" && exchangeSurplus > 0 && exchangeBalanceResolution === "refund"
+                    ? Number(exchangeSurplus)
+                    : Number(payload.refundValue || refundValue || 0)
+
+            setSellerRefundTargetRequestId(targetRequestId)
+            setSellerRefundTargetAmount(targetAmount > 0 ? targetAmount : null)
+            setSellerRefundTargetReason(String(payload.observations || observations || "").trim())
+            setSellerRefundCreatedDraft(createdDraft)
+            setPendingStockPlanAfterRefund(stockPlanItems)
+            setPendingLogisticsAfterRefund({
+                reverseLogisticsMethod: payload.reverseLogisticsMethod ?? null,
+                reverseLogisticsStatus: payload.reverseLogisticsStatus ?? null,
+                returnFreightPayer: payload.returnFreightPayer ?? null,
+                reverseLogisticsTrackingCode: payload.reverseLogisticsTrackingCode ?? null,
+                reverseLogisticsNotes: payload.reverseLogisticsNotes ?? null,
+                sellerNotes: payload.observations ?? undefined,
+            })
+            setIsSellerRefundModalOpen(true)
+        } finally {
+            setIsPreparingSellerRefund(false)
+        }
+    }, [
+        returnRequest?.id,
+        onCreateDraftForRefund,
+        notifyError,
+        resolutionType,
+        exchangeSurplus,
+        exchangeBalanceResolution,
+        refundValue,
+        observations,
+    ])
+
     const completeSave = useCallback(async (returnToInventoryItems: { id: string; quantity: number }[]) => {
         if (!pendingSaveData) return
+        const shouldLaunchRealMpRefund =
+            !adminContext &&
+            canRbac("orders.can_refund") &&
+            Boolean(pendingSaveData.__launchSellerMpRefund)
+
+        if (shouldLaunchRealMpRefund) {
+            const cleanPayload = { ...pendingSaveData }
+            delete cleanPayload.__launchSellerMpRefund
+            setIsStockPlanModalOpen(false)
+            setPendingSaveData(null)
+            await launchSellerRefundFlow(cleanPayload, returnToInventoryItems)
+            return
+        }
+
         await saveWithAdminGate({
             ...pendingSaveData,
             returnToInventory: returnToInventoryItems.length > 0,
@@ -1316,7 +1489,7 @@ export default function CreateReturnPage({
         })
         setPendingSaveData(null)
         setIsStockPlanModalOpen(false)
-    }, [pendingSaveData, saveWithAdminGate])
+    }, [pendingSaveData, saveWithAdminGate, adminContext, canRbac, launchSellerRefundFlow])
 
     const handleSaveStockPlan = useCallback(async () => {
         if (!returnRequest?.id || !canManageReturnStock) return
@@ -1448,21 +1621,6 @@ export default function CreateReturnPage({
         setStockPlanQuantities(initialQty)
         setIsStockPlanModalOpen(true)
     }, [stockEligibleItems])
-
-    const handleConfirmMpWarning = useCallback(async () => {
-        setIsMpWarningModalOpen(false)
-        if (!pendingSaveData) return
-
-        if (shouldAskStockPlanOnSave) {
-            openStockPlanModal()
-            return
-        }
-
-        const isApprovedStockStatus = ["APPROVED", "PROCESSING", "RESOLVED"].includes(returnStatus)
-        const emptyPlanForApproval = isApprovedStockStatus && !hasOnlyServices && stockEligibleItems.length === 0 ? [] : null
-        await saveWithAdminGate({ ...pendingSaveData, returnToInventory: false, returnToInventoryItems: emptyPlanForApproval })
-        setPendingSaveData(null)
-    }, [pendingSaveData, saveWithAdminGate, shouldAskStockPlanOnSave, openStockPlanModal, returnStatus, hasOnlyServices, stockEligibleItems.length])
 
     const handleFormSubmit = async () => {
         if (checkedItems.length === 0) return
@@ -1630,6 +1788,7 @@ export default function CreateReturnPage({
                 returnFreightPayer: hasOnlyServices || reverseLogisticsMethod === "not_required" || reverseLogisticsMethod === "in_person" ? null : returnFreightPayer,
                 reverseLogisticsTrackingCode: hasOnlyServices || reverseLogisticsMethod === "not_required" ? null : (reverseLogisticsTrackingCode.trim() || null),
                 reverseLogisticsNotes: hasOnlyServices ? null : (reverseLogisticsNotes.trim() || null),
+                reverseLogisticsStatusChangeReason: reverseLogisticsStatusChangeReason || undefined,
                 returnDate: returnDate.toISOString(),
                 observations,
                 evidenceImages: cleanEvidenceImages,
@@ -1650,15 +1809,24 @@ export default function CreateReturnPage({
             }
 
             const isMpAutomaticRefund =
-                returnStatus === "APPROVED" &&
+                ["APPROVED", "RESOLVED"].includes(returnStatus) &&
                 (resolutionType === "refund" || (resolutionType === "exchange" && exchangeSurplus > 0 && exchangeBalanceResolution === "refund")) &&
                 refundPaymentMethod === "Mercado Pago" &&
                 isMercadoPagoOrder
 
-            if (isMpAutomaticRefund) {
-                setPendingSaveData(payload)
-                setIsMpWarningModalOpen(true)
-                setMpWarningChecked(false)
+            if (isMpAutomaticRefund && !adminContext) {
+                if (!canRbac("orders.can_refund")) {
+                    notifyError("Você não possui permissão para executar reembolsos nesta loja.")
+                    return
+                }
+                if (shouldAskStockPlanOnSave) {
+                    setPendingSaveData({ ...payload, __launchSellerMpRefund: true })
+                    openStockPlanModal()
+                    return
+                }
+                const isApprovedStockStatus = ["APPROVED", "PROCESSING", "RESOLVED"].includes(returnStatus)
+                const emptyPlanForApproval = isApprovedStockStatus && !hasOnlyServices && stockEligibleItems.length === 0 ? [] : null
+                await launchSellerRefundFlow(payload, emptyPlanForApproval)
                 return
             }
 
@@ -1681,6 +1849,7 @@ export default function CreateReturnPage({
     const isSaveDisabled =
         isSaving ||
         isUploading ||
+        isPreparingSellerRefund ||
         !selectedOrder ||
         returnItems.filter(item => item.checked).length === 0 ||
         isViewOnly ||
@@ -1691,6 +1860,17 @@ export default function CreateReturnPage({
         : mode === "edit"
             ? `Editar devolução DVL-${returnRequest?.id.slice(0, 6).toUpperCase()}`
             : `Detalhes da devolução DVL-${returnRequest?.id.slice(0, 6).toUpperCase()}`
+
+    const showGeneralSidebar = activeTab === "general"
+    const showDeliverySidebar = activeTab === "delivery" && !hasOnlyServices && Boolean(returnRequest || selectedOrder)
+    const showStockSidebar =
+        activeTab === "stock" &&
+        mode !== "create" &&
+        Boolean(returnRequest) &&
+        !["REJECTED", "EXPIRED"].includes(returnStatus) &&
+        isReturnStockStatus &&
+        allStockEligibleItems.length > 0
+    const showSidebar = showGeneralSidebar || showDeliverySidebar || showStockSidebar
 
     return (
         <FadeIn className="h-full">
@@ -1776,11 +1956,18 @@ export default function CreateReturnPage({
                                     <TabsList className="bg-transparent p-0 gap-6 w-full justify-start border-b-0">
                                         <TabsTrigger value="general">Dados gerais</TabsTrigger>
                                         {!hasOnlyServices && (
-                                            <TabsTrigger value="delivery">Entrega</TabsTrigger>
+                                            <TabsTrigger value="delivery">Logística reversa</TabsTrigger>
                                         )}
                                         {mode !== "create" && Boolean(returnRequest) && (
                                             <TabsTrigger value="stock">Estoque</TabsTrigger>
                                         )}
+                                        {!adminContext &&
+                                            mode !== "create" &&
+                                            Boolean(returnRequest?.id) &&
+                                            Boolean(selectedOrder?.id) &&
+                                            canRbac("orders.can_refund") && (
+                                                <TabsTrigger value="mp_refund">Reembolso</TabsTrigger>
+                                            )}
                                         {extraTabs?.map((tab) => (
                                             <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
                                         ))}
@@ -1796,8 +1983,8 @@ export default function CreateReturnPage({
 
                         {/* Content Area */}
                         <div className="px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px]">
-                            <div className="grid grid-cols-12 gap-y-8 md:gap-y-0">
-                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12">
+                            <div className={showSidebar ? "grid grid-cols-12 gap-y-8 md:gap-y-0" : "grid grid-cols-1"}>
+                                <div className={showSidebar ? "col-span-12 lg:col-span-8 pr-0 lg:pr-12" : "col-span-12"}>
                                     <TabsContent value="general" className="mt-0">
                                         <FadeIn key="general" className="space-y-8">
                                             {/* Cliente - Mobile/Tablet only */}
@@ -2369,7 +2556,7 @@ export default function CreateReturnPage({
                                                                                 <AlertCircleIcon className="w-5 h-5 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
                                                                                 <div className="text-xs text-left text-orange-900 dark:text-orange-200">
                                                                                     <p className="font-bold mb-1">Reembolso via Mercado Pago Pendente/Com Falha</p>
-                                                                                    <p>Houve um erro no reembolso automático ou ele ainda está pendente de processamento no Mercado Pago.</p>
+                                                                                    <p>Este reembolso ainda não foi efetivado no Mercado Pago. Clique abaixo para executar o estorno real com verificação por e-mail e senha.</p>
                                                                                     {failedOrPendingRefund.error_message && (
                                                                                         <p className="mt-1 font-mono text-[10px] bg-white/50 dark:bg-black/20 p-1.5 rounded">
                                                                                             Erro: {failedOrPendingRefund.error_message}
@@ -2385,7 +2572,7 @@ export default function CreateReturnPage({
                                                                                 isLoading={isRetryingRefund}
                                                                                 type="button"
                                                                             >
-                                                                                Tentar reprocessar reembolso
+                                                                                Executar reembolso via Mercado Pago
                                                                             </Button>
                                                                         </div>
                                                                     )}
@@ -2930,12 +3117,6 @@ export default function CreateReturnPage({
                                                                                 }
                                                                             />
                                                                         )}
-                                                                        {reverseLogisticsNotes && (
-                                                                            <PaymentRow
-                                                                                label="Instruções"
-                                                                                value={<span className="font-normal whitespace-pre-wrap">{reverseLogisticsNotes}</span>}
-                                                                            />
-                                                                        )}
                                                                     </>
                                                                 )}
                                                             </div>
@@ -2967,7 +3148,6 @@ export default function CreateReturnPage({
                                                                             { value: "in_person", label: "Devolução presencial na loja" },
                                                                             { value: "own_pickup", label: "Coleta própria / motoboy" },
                                                                             { value: "carrier_label", label: "Transportadora / Correios (Etiqueta)" },
-                                                                            { value: "customer_shipping", label: "Envio por conta do cliente" },
                                                                         ]}
                                                                     />
 
@@ -2976,7 +3156,7 @@ export default function CreateReturnPage({
                                                                             label="Status da devolução física"
                                                                             disabled={!canEditReverseLogistics}
                                                                             value={reverseLogisticsStatus === "not_required" ? "pending" : reverseLogisticsStatus}
-                                                                            setValue={(val) => setReverseLogisticsStatus(val as ReverseLogisticsStatus)}
+                                                                            setValue={handleReverseLogisticsStatusSelect}
                                                                             options={[
                                                                                 { value: "pending", label: "Aguardando devolução" },
                                                                                 { value: "scheduled", label: "Coleta / entrega agendada" },
@@ -3010,7 +3190,6 @@ export default function CreateReturnPage({
                                                                         />
                                                                     )}
 
-
                                                                     {reverseLogisticsMethod === "carrier_label" && (
                                                                         <ListItem
                                                                             icon={<TruckIcon />}
@@ -3032,8 +3211,7 @@ export default function CreateReturnPage({
                                                                             right={
                                                                                 mode !== "create" && (
                                                                                     <Button
-                                                                                        variant="outline"
-                                                                                        leftIcon={<TruckIcon size={16} />}
+                                                                                        variant="link"
                                                                                         onClick={handleOpenReturnShipping}
                                                                                     >
                                                                                         {returnShipping && returnShipping.status !== "cancelled"
@@ -3043,22 +3221,6 @@ export default function CreateReturnPage({
                                                                                 )
                                                                             }
                                                                         />
-                                                                    )}
-
-                                                                    {reverseLogisticsMethod !== "not_required" && (
-                                                                        <div className="md:col-span-2">
-                                                                            <FormTextarea
-                                                                                name="reverseLogisticsNotes"
-                                                                                label="Instruções de devolução / coleta (visível ao cliente)"
-                                                                                placeholder="Ex.: Motoboy passará entre 14h e 17h, ou entregar na loja em horário comercial com o número do pedido."
-                                                                                disabled={!canEditReverseLogistics}
-                                                                                value={reverseLogisticsNotes}
-                                                                                onChange={(e) => setReverseLogisticsNotes(e.target.value)}
-                                                                                maxLength={500}
-                                                                                rows={2}
-                                                                                showCharacterCount={true}
-                                                                            />
-                                                                        </div>
                                                                     )}
                                                                 </div>
                                                                 {isViewOnly && canEditReverseLogistics && (
@@ -3110,110 +3272,81 @@ export default function CreateReturnPage({
                                                                 <InfoCard
                                                                     color="blue"
                                                                     title="Retorno em duas etapas"
-                                                                    message="Planeje abaixo o que deve voltar ao estoque. A entrada física (RETURN_IN) ou liberação de reserva e a sincronização com Tiny/Bling só acontecem após você confirmar a chegada dos itens."
+                                                                    message="Planeje abaixo o que deve voltar ao estoque. A entrada física ou liberação de reserva e a sincronização com ERPs só acontecem após você confirmar a chegada dos itens."
                                                                 />
 
-                                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
-                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                            <PackagePlusIcon size={16} /> Planejado
-                                                                        </div>
-                                                                        <p className="mt-1 text-2xl font-bold text-brand-dark dark:text-dark-heading">{stockTotals.planned}</p>
-                                                                    </div>
-                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
-                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                            <CheckCircleIcon size={16} /> Recebido
-                                                                        </div>
-                                                                        <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stockTotals.received}</p>
-                                                                    </div>
-                                                                    <div className="rounded-xl border border-brand-border dark:border-dark-border p-4">
-                                                                        <div className="flex items-center gap-2 text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase">
-                                                                            <ClockIcon size={16} /> Pendente
-                                                                        </div>
-                                                                        <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">{stockTotals.pending}</p>
+                                                                <HorizontalKPICard
+                                                                    items={[
+                                                                        {
+                                                                            title: "Planejado",
+                                                                            value: stockTotals.planned,
+                                                                            icon: PackagePlusIcon,
+                                                                            iconBg: "bg-brand-gray dark:bg-dark-border/50",
+                                                                            iconColor: "text-brand-dark dark:text-dark-heading",
+                                                                        },
+                                                                        {
+                                                                            title: "Recebido",
+                                                                            value: stockTotals.received,
+                                                                            icon: CheckCircleIcon,
+                                                                            iconBg: "bg-emerald-50 dark:bg-emerald-950/40",
+                                                                            iconColor: "text-emerald-600 dark:text-emerald-400",
+                                                                        },
+                                                                        {
+                                                                            title: "Pendente",
+                                                                            value: stockTotals.pending,
+                                                                            icon: ClockIcon,
+                                                                            iconBg: "bg-amber-50 dark:bg-amber-950/40",
+                                                                            iconColor: "text-amber-600 dark:text-amber-400",
+                                                                        },
+                                                                    ]}
+                                                                />
+
+                                                                <div className="w-full overflow-hidden rounded-xl relative">
+                                                                    <div className="overflow-x-auto pb-4 custom-scrollbar">
+                                                                        <table className="w-full text-left border-separate border-spacing-0 min-w-[900px]">
+                                                                            <thead>
+                                                                                <tr className="bg-brand-gray dark:bg-dark-border/50">
+                                                                                    {RETURN_STOCK_ITEM_COLUMNS.map((col, idx) => (
+                                                                                        <th
+                                                                                            key={col.id}
+                                                                                            style={{ width: col.width }}
+                                                                                            className={`py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 ${col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left"} ${idx === 0 ? "rounded-l-lg pl-4" : ""} ${idx === RETURN_STOCK_ITEM_COLUMNS.length - 1 ? "rounded-r-lg pr-4" : ""}`}
+                                                                                        >
+                                                                                            <span>{col.label}</span>
+                                                                                        </th>
+                                                                                    ))}
+                                                                                </tr>
+                                                                            </thead>
+                                                                            <tbody>
+                                                                                {paginatedStockItems.map((item) => {
+                                                                                    const plannedSaved = Math.max(0, Number(item.stockReturnPlannedQty ?? 0))
+                                                                                    const planValue = Math.max(0, Number(stockTabPlan[item.id] ?? plannedSaved))
+                                                                                    const receiptValue = Math.max(0, Number(stockTabReceipt[item.id] ?? 0))
+                                                                                    return (
+                                                                                        <ReturnStockItemListRow
+                                                                                            key={item.id}
+                                                                                            item={item as any}
+                                                                                            columns={RETURN_STOCK_ITEM_COLUMNS}
+                                                                                            planValue={planValue}
+                                                                                            receiptValue={receiptValue}
+                                                                                            onPlanChange={(val) => setStockTabPlan(prev => ({ ...prev, [item.id]: val }))}
+                                                                                            onReceiptChange={(val) => setStockTabReceipt(prev => ({ ...prev, [item.id]: val }))}
+                                                                                            disabledPlan={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt}
+                                                                                            disabledReceipt={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt}
+                                                                                        />
+                                                                                    )
+                                                                                })}
+                                                                            </tbody>
+                                                                        </table>
                                                                     </div>
                                                                 </div>
 
-                                                                <div className="rounded-xl overflow-hidden border border-brand-border/50 dark:border-dark-border/50">
-                                                                    <div className="bg-brand-gray dark:bg-dark-border/20 px-4 py-3 grid grid-cols-12 gap-3 items-center border-b border-brand-border/40 dark:border-dark-border/40 text-xs font-bold text-brand-inactive-text dark:text-dark-body">
-                                                                        <span className="col-span-12 md:col-span-4">Item</span>
-                                                                        <span className="hidden md:block md:col-span-1 text-center">Devolvido</span>
-                                                                        <span className="col-span-6 md:col-span-2 text-center">Planejado</span>
-                                                                        <span className="col-span-6 md:col-span-2 text-center">Recebido</span>
-                                                                        <span className="col-span-6 md:col-span-1 text-center">Pendente</span>
-                                                                        <span className="col-span-6 md:col-span-2 text-right pr-1">Confirmar chegada</span>
-                                                                    </div>
-                                                                    <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
-                                                                        {allStockEligibleItems.map((item) => {
-                                                                            const plannedSaved = Math.max(0, Number(item.stockReturnPlannedQty ?? 0))
-                                                                            const receivedSaved = Math.max(0, Number(item.stockReturnReceivedQty ?? 0))
-                                                                            const pending = Math.max(0, plannedSaved - receivedSaved)
-                                                                            const planValue = Math.max(0, Number(stockTabPlan[item.id] ?? plannedSaved))
-                                                                            const receiptValue = Math.max(0, Number(stockTabReceipt[item.id] ?? 0))
-                                                                            const isPartial = receivedSaved > 0 && pending > 0
-                                                                            const isComplete = plannedSaved > 0 && pending === 0
-                                                                            return (
-                                                                                <div key={item.id} className="px-4 py-3 grid grid-cols-12 gap-3 items-center">
-                                                                                    <div className="col-span-12 md:col-span-4 flex items-center gap-3 min-w-0">
-                                                                                        <div className="w-10 h-10 rounded-full overflow-hidden border border-brand-border dark:border-dark-border shrink-0 bg-brand-gray dark:bg-dark-border/30 flex items-center justify-center">
-                                                                                            <img
-                                                                                                src={item.image || "/images/Placeholder.png"}
-                                                                                                alt={item.productName}
-                                                                                                className="w-full h-full object-cover"
-                                                                                            />
-                                                                                        </div>
-                                                                                        <div className="min-w-0">
-                                                                                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">{item.productName}</p>
-                                                                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
-                                                                                                SKU: {item.sku || "Sem SKU"}
-                                                                                            </p>
-                                                                                            <div className="mt-1">
-                                                                                                {isComplete ? (
-                                                                                                    <Badge variant="green" icon={<CheckCircleIcon />}>Recebido</Badge>
-                                                                                                ) : isPartial ? (
-                                                                                                    <Badge variant="orange">Recebimento parcial</Badge>
-                                                                                                ) : plannedSaved > 0 ? (
-                                                                                                    <Badge variant="blue">Aguardando chegada</Badge>
-                                                                                                ) : (
-                                                                                                    <Badge variant="gray">Não planejado</Badge>
-                                                                                                )}
-                                                                                            </div>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                    <div className="hidden md:flex md:col-span-1 justify-center text-sm font-medium text-brand-dark dark:text-dark-heading">
-                                                                                        {item.quantity}
-                                                                                    </div>
-                                                                                    <div className="col-span-6 md:col-span-2 flex justify-center">
-                                                                                        <QuantitySelector
-                                                                                            value={planValue}
-                                                                                            onChange={(val) => setStockTabPlan(prev => ({ ...prev, [item.id]: val }))}
-                                                                                            min={receivedSaved}
-                                                                                            max={item.quantity}
-                                                                                            size="sm"
-                                                                                            disabled={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt}
-                                                                                        />
-                                                                                    </div>
-                                                                                    <div className="col-span-6 md:col-span-2 text-center text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                                                        {receivedSaved}
-                                                                                    </div>
-                                                                                    <div className="col-span-6 md:col-span-1 text-center text-sm font-bold text-amber-600 dark:text-amber-400">
-                                                                                        {pending}
-                                                                                    </div>
-                                                                                    <div className="col-span-6 md:col-span-2 flex justify-end">
-                                                                                        <QuantitySelector
-                                                                                            value={receiptValue}
-                                                                                            onChange={(val) => setStockTabReceipt(prev => ({ ...prev, [item.id]: val }))}
-                                                                                            min={0}
-                                                                                            max={pending}
-                                                                                            size="sm"
-                                                                                            disabled={!canManageReturnStock || isSavingStockPlan || isConfirmingStockReceipt || pending <= 0}
-                                                                                        />
-                                                                                    </div>
-                                                                                </div>
-                                                                            )
-                                                                        })}
-                                                                    </div>
-                                                                </div>
+                                                                <Pagination
+                                                                    currentPage={stockItemsPage}
+                                                                    totalPages={stockItemsTotalPages}
+                                                                    onPageChange={setStockItemsPage}
+                                                                    inline
+                                                                />
 
                                                                 {!canManageReturnStock && (
                                                                     <p className="text-xs text-brand-inactive-text dark:text-dark-body">
@@ -3254,18 +3387,6 @@ export default function CreateReturnPage({
                                                                         </Button>
                                                                     </div>
                                                                 </div>
-
-                                                                <FormTextarea
-                                                                    name="stockReceiptNotes"
-                                                                    label="Observação do recebimento (opcional)"
-                                                                    placeholder="Ex.: Chegou apenas 1 unidade; item com avaria; conferido por fulano."
-                                                                    value={stockReceiptNotes}
-                                                                    onChange={(e) => setStockReceiptNotes(e.target.value)}
-                                                                    maxLength={500}
-                                                                    showCharacterCount={true}
-                                                                    rows={2}
-                                                                    disabled={!canManageReturnStock}
-                                                                />
                                                             </div>
                                                         </FormSection>
 
@@ -3322,6 +3443,26 @@ export default function CreateReturnPage({
                                         </TabsContent>
                                     )}
 
+                                    {!adminContext &&
+                                        mode !== "create" &&
+                                        Boolean(returnRequest?.id) &&
+                                        Boolean(selectedOrder?.id) &&
+                                        canRbac("orders.can_refund") && (
+                                            <TabsContent value="mp_refund" className="mt-0">
+                                                <FadeIn key="mp_refund">
+                                                    <SellerMpRefundPanel
+                                                        partnerId={partnerId}
+                                                        orderId={selectedOrder.id}
+                                                        returnRequestId={returnRequest?.id ?? null}
+                                                        onRefundCompleted={() => {
+                                                            void reloadReturnDetails()
+                                                            onMpRefundFlowDone?.(true, false)
+                                                        }}
+                                                    />
+                                                </FadeIn>
+                                            </TabsContent>
+                                        )}
+
                                     {extraTabs?.map((tab) => (
                                         <TabsContent key={tab.value} value={tab.value} className="mt-0">
                                             {tab.content}
@@ -3338,6 +3479,7 @@ export default function CreateReturnPage({
                                                 subtitle="Gerencie imagens, vídeos (10s a 60s) e documentos anexados como evidência desta devolução."
                                                 isNew={mode === "create"}
                                                 isEditing={!isViewOnly && (!isMarketplaceRequest || adminContext)}
+                                                allowViaAddon={allowEvidenceAccess || adminContext}
                                                 allowVideos={true}
                                                 stagedFiles={evidenceUploads.filter(u => u.file instanceof File).map(u => u.file as File)}
                                                 onStagedFilesChange={(files) => {
@@ -3385,27 +3527,73 @@ export default function CreateReturnPage({
                                     )}
                                 </div>
 
-                                {/* Customer details right column (Sticky Customer Card) */}
-                                <div className="col-span-12 lg:col-span-4 border-l-0 lg:border-l border-brand-border dark:border-dark-border pl-0 lg:pl-12">
-                                    <div className="sticky top-6">
-                                        <div className="hidden lg:block">
-                                            {selectedOrder ? (
-                                                <CustomerCard
-                                                    customer={selectedOrder.customer || {
-                                                        name: selectedOrder.customer_name || selectedOrder.customer?.name || "Cliente",
-                                                        email: selectedOrder.customer?.email || "",
-                                                        phone: selectedOrder.customer?.phone || "",
-                                                    }}
-                                                    address={customerAddress}
-                                                    showMap={true}
-                                                    onRemove={!isViewOnly && !isMarketplaceRequest ? handleRemoveCustomer : undefined}
-                                                />
-                                            ) : (
-                                                <InfoCard color="gray" title="Sem Pedido Selecionado" message="Selecione um pedido para visualizar os dados do cliente e o mapa de entrega aqui." />
+                                {/* Right column: only the active tab's contextual card */}
+                                {showSidebar && (
+                                    <div className="col-span-12 lg:col-span-4 border-l-0 lg:border-l border-brand-border dark:border-dark-border pl-0 lg:pl-12">
+                                        <div className="sticky top-6">
+                                            {showGeneralSidebar && (
+                                                <div className="hidden lg:block">
+                                                    {selectedOrder ? (
+                                                        <CustomerCard
+                                                            customer={selectedOrder.customer || {
+                                                                name: selectedOrder.customer_name || selectedOrder.customer?.name || "Cliente",
+                                                                email: selectedOrder.customer?.email || "",
+                                                                phone: selectedOrder.customer?.phone || "",
+                                                            }}
+                                                            address={customerAddress}
+                                                            showMap={true}
+                                                            onRemove={!isViewOnly && !isMarketplaceRequest ? handleRemoveCustomer : undefined}
+                                                        />
+                                                    ) : (
+                                                        <InfoCard color="gray" title="Sem Pedido Selecionado" message="Selecione um pedido para visualizar os dados do cliente e o mapa de entrega aqui." />
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            {showDeliverySidebar && (
+                                                <FormSection title="Instruções de devolução / coleta">
+                                                    {reverseLogisticsMethod === "not_required" ? (
+                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                                                            Esta devolução não precisa de retorno físico do item.
+                                                        </p>
+                                                    ) : canEditReverseLogistics ? (
+                                                        <FormTextarea
+                                                            name="reverseLogisticsNotes"
+                                                            label="Visível ao cliente"
+                                                            placeholder="Ex.: Motoboy passará entre 14h e 17h, ou entregar na loja em horário comercial com o número do pedido."
+                                                            disabled={!canEditReverseLogistics}
+                                                            value={reverseLogisticsNotes}
+                                                            onChange={(e) => setReverseLogisticsNotes(e.target.value)}
+                                                            maxLength={500}
+                                                            rows={3}
+                                                            showCharacterCount={true}
+                                                        />
+                                                    ) : (
+                                                        <div className="p-3.5 bg-brand-gray/50 dark:bg-dark-border/30 rounded-xl text-sm text-brand-dark dark:text-dark-heading whitespace-pre-wrap border border-brand-border/40 dark:border-dark-border/40">
+                                                            {reverseLogisticsNotes || "Nenhuma instrução informada."}
+                                                        </div>
+                                                    )}
+                                                </FormSection>
+                                            )}
+
+                                            {showStockSidebar && (
+                                                <FormSection title="Observação do recebimento">
+                                                    <FormTextarea
+                                                        name="stockReceiptNotes"
+                                                        label="Observação do recebimento (opcional)"
+                                                        placeholder="Ex.: Chegou apenas 1 unidade; item com avaria; conferido por fulano."
+                                                        value={stockReceiptNotes}
+                                                        onChange={(e) => setStockReceiptNotes(e.target.value)}
+                                                        maxLength={500}
+                                                        showCharacterCount={true}
+                                                        rows={3}
+                                                        disabled={!canManageReturnStock}
+                                                    />
+                                                </FormSection>
                                             )}
                                         </div>
                                     </div>
-                                </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -3525,13 +3713,19 @@ export default function CreateReturnPage({
                                     : "Nenhuma etiqueta gerada para esta devolução."}
                             </p>
                             {returnShippingGate.reason && (
-                                <p className="text-xs text-red-500">{returnShippingGate.reason}</p>
+                                <InfoCard
+                                    color="red"
+                                    message={returnShippingGate.reason}
+                                />
                             )}
                             {isLoadingQuotes && (
-                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">Cotando fretes...</p>
+                                <ThreeDotsLoader />
                             )}
                             {!isLoadingQuotes && returnQuoteError && (
-                                <p className="text-xs text-red-500">{returnQuoteError}</p>
+                                <InfoCard
+                                    color="red"
+                                    message={returnQuoteError}
+                                />
                             )}
                             {!isLoadingQuotes && !returnQuoteError && returnQuotes.length > 0 && (
                                 <FormDropdown
@@ -3681,96 +3875,57 @@ export default function CreateReturnPage({
                 </div>
             </DefaultModal>
 
-            <DefaultModal
-                isOpen={isMpWarningModalOpen}
-                onClose={() => {
-                    setIsMpWarningModalOpen(false)
-                    setPendingSaveData(null)
-                }}
-                maxWidth="md"
-                footer={
-                    <div className="flex w-full items-center gap-3 sm:justify-end">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setIsMpWarningModalOpen(false)
-                                setPendingSaveData(null)
-                            }}
-
-                            disabled={isSaving} className="h-11 flex-1 sm:flex-none"
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={handleConfirmMpWarning}
-                            className={`${mpWarningChecked
-                                ? "opacity-100"
-                                : "cursor-not-allowed opacity-50"
-                                }`}
-                            disabled={!mpWarningChecked || isSaving}
-                        >
-                            Confirmar Estorno
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="flex flex-col relative">
-                    {/* Close X Button - Desktop Only */}
-                    <button
-                        onClick={() => {
-                            setIsMpWarningModalOpen(false)
-                            setPendingSaveData(null)
-                        }}
-                        className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20 flex items-center justify-center text-brand-dark dark:text-dark-heading transition-colors hidden md:flex"
-                        title="Fechar"
-                    >
-                        <XIcon size={18} />
-                    </button>
-                    {/* Header with Dual Squares */}
-                    <div className="h-[200px] rounded-2xl flex items-end justify-center mb-8 relative overflow-hidden bg-[#eaf7f0]">
-                        <img
-                            src="/images/illustrations/Pagamento.png"
-                            alt="Pagamento"
-                            className="w-64 h-auto object-contain transform translate-y-7"
-                        />
-                    </div>
-
-                    <h4 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-4 text-center">
-                        Confirmar Registro de Devolução
-                    </h4>
-                    <div className="space-y-4 text-brand-inactive-text dark:text-dark-body text-[15px] text-center leading-relaxed">
-                        Você está registrando a devolução com método <strong>Mercado Pago</strong>. O Dudit atualizará o financeiro e o estoque no sistema.
-                    </div>
-
-                    <div className="bg-brand-gray dark:bg-dark-border/30 rounded-xl p-4 mb-6 space-y-2.5">
-                        <div className="flex justify-between text-sm">
-                            <span className="text-brand-inactive-text dark:text-dark-body">Pedido</span>
-                            <span className="font-bold text-brand-dark dark:text-dark-heading">{selectedOrder?.displayId || selectedOrder?.order_number}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                            <span className="text-brand-inactive-text dark:text-dark-body">Cliente</span>
-                            <span className="font-bold text-brand-dark dark:text-dark-heading">{selectedOrder?.customer_name || selectedOrder?.customer?.name}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                            <span className="text-brand-inactive-text dark:text-dark-body">Valor do Reembolso</span>
-                            <span className="font-extrabold text-brand-green">
-                                {formatCurrency(refundValue)}
-                            </span>
-                        </div>
-                    </div>
-
-                    <InfoCard
-                        message={`Por segurança da sua loja, o estorno de dinheiro não é disparado automaticamente pela plataforma. Estou ciente de que devo realizar o estorno de ${formatCurrency(refundValue)} diretamente no aplicativo ou painel do Mercado Pago / banco.`}
-                        color="orange"
-                    />
-
-                    <Checkbox
-                        checked={mpWarningChecked}
-                        onChange={(checked: boolean) => setMpWarningChecked(!!checked)}
-                        className="mt-2"
-                    />
-                </div>
-            </DefaultModal>
+            {selectedOrder?.id && (
+                <SellerMpRefundModal
+                    isOpen={isSellerRefundModalOpen}
+                    onClose={(completed) => {
+                        setIsSellerRefundModalOpen(false)
+                        const wasDraft = sellerRefundCreatedDraft
+                        setPendingLogisticsAfterRefund(null)
+                        setPendingStockPlanAfterRefund(null)
+                        setSellerRefundCreatedDraft(false)
+                        if (completed) {
+                            void reloadReturnDetails()
+                            onMpRefundFlowDone?.(true, wasDraft)
+                        } else if (wasDraft) {
+                            notifySuccess("Solicitação salva como Pendente. Você pode concluir o reembolso pela aba Reembolso.")
+                            onMpRefundFlowDone?.(false, true)
+                        }
+                    }}
+                    partnerId={partnerId}
+                    orderId={selectedOrder.id}
+                    returnRequestId={sellerRefundTargetRequestId}
+                    initialTotalAmount={sellerRefundTargetAmount}
+                    initialReason={sellerRefundTargetReason}
+                    preferMpOnly={true}
+                    onRefundCompleted={() => {
+                        const targetReqId = sellerRefundTargetRequestId
+                        if (targetReqId && pendingLogisticsAfterRefund) {
+                            void updateReturnReverseLogisticsAction({
+                                partnerId,
+                                requestId: targetReqId,
+                                reverseLogisticsMethod: pendingLogisticsAfterRefund.reverseLogisticsMethod,
+                                reverseLogisticsStatus: pendingLogisticsAfterRefund.reverseLogisticsStatus,
+                                returnFreightPayer: pendingLogisticsAfterRefund.returnFreightPayer,
+                                reverseLogisticsTrackingCode: pendingLogisticsAfterRefund.reverseLogisticsTrackingCode,
+                                reverseLogisticsNotes: pendingLogisticsAfterRefund.reverseLogisticsNotes,
+                                sellerNotes: pendingLogisticsAfterRefund.sellerNotes,
+                            }).catch(() => { })
+                        }
+                        if (targetReqId && Array.isArray(pendingStockPlanAfterRefund) && pendingStockPlanAfterRefund.length > 0) {
+                            void updateReturnStockPlanAction({
+                                partnerId,
+                                requestId: targetReqId,
+                                items: pendingStockPlanAfterRefund.map((item) => ({
+                                    returnItemId: item.id,
+                                    quantity: Number(item.quantity || 0),
+                                })),
+                            }).catch(() => { })
+                        }
+                        void reloadReturnDetails()
+                    }}
+                />
+            )}
 
             <AlertModal
                 isOpen={showZeroStockAlert}
@@ -3785,6 +3940,54 @@ export default function CreateReturnPage({
                 confirmText="Continuar mesmo assim"
                 cancelText="Cancelar"
                 variant="warning"
+            />
+
+            <AlertModal
+                isOpen={statusRegressionModal !== null}
+                onClose={() => setStatusRegressionModal(null)}
+                onConfirm={confirmReverseLogisticsStatusRegression}
+                title="Atenção: Alteração de Status"
+                message={
+                    <div className="flex flex-col gap-4 text-left">
+                        <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                            A devolução física já estava como{" "}
+                            <strong className="text-brand-dark dark:text-dark-heading">
+                                {getReverseLogisticsStatusLabel(
+                                    reverseLogisticsStatus === "not_required" ? "pending" : reverseLogisticsStatus
+                                )}
+                            </strong>{" "}
+                            e você está alterando para{" "}
+                            <strong className="text-brand-dark dark:text-dark-heading">
+                                {getReverseLogisticsStatusLabel(statusRegressionModal?.nextStatus || "")}
+                            </strong>.
+                            Esta ação requer uma justificativa.
+                        </p>
+                        <div className="flex flex-col gap-4 mt-2">
+                            <FormDropdown
+                                label="Motivo da alteração"
+                                options={REVERSE_LOGISTICS_STATUS_CHANGE_REASONS}
+                                value={statusRegressionModal?.reasonValue || ""}
+                                setValue={(val) => setStatusRegressionModal(prev => prev ? { ...prev, reasonValue: val } : null)}
+                                placeholder="Selecione o motivo"
+                            />
+                            {statusRegressionModal?.reasonValue === "other" && (
+                                <Input
+                                    label="Descreva o motivo"
+                                    placeholder="Digite o motivo aqui..."
+                                    value={statusRegressionModal?.customReason || ""}
+                                    onChange={(e) => setStatusRegressionModal(prev => prev ? { ...prev, customReason: e.target.value } : null)}
+                                />
+                            )}
+                        </div>
+                    </div>
+                }
+                confirmText="Confirmar Alteração"
+                cancelText="Cancelar"
+                variant="warning"
+                disabled={
+                    !statusRegressionModal?.reasonValue ||
+                    (statusRegressionModal.reasonValue === "other" && !statusRegressionModal.customReason.trim())
+                }
             />
 
             <UnsavedChangesDialog

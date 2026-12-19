@@ -81,6 +81,8 @@ interface GenericAttachmentsTabProps {
     isEditing?: boolean
     readOnly?: boolean
     isNew?: boolean
+    /** Libera a aba quando o recurso pai é concedido por um add-on (ex.: Pacote Venda Online nas devoluções). */
+    allowViaAddon?: boolean
     allowVideos?: boolean
     stagedFiles?: File[]
     onStagedFilesChange?: (files: File[]) => void
@@ -173,6 +175,7 @@ export function GenericAttachmentsTab({
     isEditing = true,
     readOnly = false,
     isNew: isNewProp,
+    allowViaAddon = false,
     allowVideos: allowVideosProp,
     stagedFiles: externalStagedFiles,
     onStagedFilesChange,
@@ -244,9 +247,10 @@ export function GenericAttachmentsTab({
     const [lightboxIndex, setLightboxIndex] = useState(0)
 
     const actions = ACTIONS_MAP[entityType]
-    const advancedEnabled = hasMinimumPlan(planSlug, "crescer")
-    const planLimit = planSlug === "crescer" ? 5 : planSlug === "escalar" ? 15 : 0
-    const imagePlanLimit = getPlanImageAttachmentLimit(planSlug)
+    const hasPlanAccess = hasMinimumPlan(planSlug, "crescer")
+    const advancedEnabled = hasPlanAccess || Boolean(allowViaAddon)
+    const planLimit = planSlug === "escalar" ? 15 : advancedEnabled ? 5 : 0
+    const imagePlanLimit = hasPlanAccess ? getPlanImageAttachmentLimit(planSlug) : allowViaAddon ? 5 : 0
 
     const loadAttachments = async () => {
         if (!entityId || isNewMode) {

@@ -44,6 +44,7 @@ const TARGET_PARTNER_TABLES: Record<string, string> = {
   service: "services",
   review: "reviews",
   return_request: "return_requests",
+  order: "orders",
   recurring_plan: "recurring_plans",
   community_video: "community_videos",
 }

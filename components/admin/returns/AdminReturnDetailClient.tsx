@@ -119,6 +119,7 @@ export default function AdminReturnDetailClient({ detail, onBack, mode = "edit",
                 returnFreightPayer: data.returnFreightPayer ?? undefined,
                 reverseLogisticsTrackingCode: data.reverseLogisticsTrackingCode ?? undefined,
                 reverseLogisticsNotes: data.reverseLogisticsNotes ?? undefined,
+                reverseLogisticsStatusChangeReason: data.reverseLogisticsStatusChangeReason ?? undefined,
                 exchangeDeliveryType: data.exchangeDeliveryType ?? undefined,
                 exchangeDeliveryStatus: data.exchangeDeliveryStatus ?? undefined,
             }, {

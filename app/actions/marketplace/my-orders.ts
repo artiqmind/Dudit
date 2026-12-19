@@ -470,7 +470,7 @@ export async function fetchMyOrderDetailForUser(
     }
   }
 
-  const [, assignmentsRes, deliveryLinksRes, otpRes] = await Promise.all([
+  const [, assignmentsRes, deliveryLinksRes, otpRes, orderReportRes] = await Promise.all([
     reconcileServiceOrderStatuses(adminClient, [hydrated]),
     adminClient
       .from("delivery_assignments")
@@ -491,6 +491,13 @@ export async function fetchMyOrderDetailForUser(
           )
           .catch(() => null)
       : Promise.resolve(null),
+    adminClient
+      .from("reports")
+      .select("id, status, reason_code, reason, created_at")
+      .eq("reporter_user_id", userId)
+      .eq("target_type", "order")
+      .eq("target_id", orderId)
+      .maybeSingle(),
     evidenceToSign.length > 0
       ? import("@/lib/r2/server")
           .then(({ generateSignedDownloadUrl }) =>
@@ -508,6 +515,12 @@ export async function fetchMyOrderDetailForUser(
 
   if (otpRes?.success && otpRes.data?.requiresOtp) {
     hydrated.delivery_otp = otpRes.data
+  }
+
+  if (orderReportRes?.data) {
+    hydrated.buyer_order_report = orderReportRes.data
+  } else {
+    hydrated.buyer_order_report = null
   }
 
   const assignment = assignmentsRes?.data?.[0]

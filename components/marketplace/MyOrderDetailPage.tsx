@@ -16,7 +16,7 @@ import { createMarketplaceCancellationRequestAction, createMarketplaceReturnRequ
 import { cancelBuyerOrderAction, confirmOrderFulfillmentAction, getOrderHistoryForBuyerAction } from '@/app/actions/marketplace/orders';
 import { getPartnerReturnPolicyPublicAction } from '@/app/actions/marketplace/store-policies';
 import { getOrderAttachmentsAction, getOrderAttachmentUrlAction } from '@/app/actions/erp/orders';
-import { FileIcon, ShieldIcon, VideoIcon, TrashIcon } from '@/lib/icons';
+import { FileIcon, ShieldIcon, VideoIcon, TrashIcon, FlagIcon } from '@/lib/icons';
 import { ALLOWED_VIDEO_MIME_TYPES, MIN_VIDEO_DURATION_SECONDS, MAX_VIDEO_DURATION_SECONDS } from '@/lib/r2/config';
 import {
     bytesToBase64,
@@ -38,6 +38,7 @@ import { formatPaymentMethodLabel } from '@/lib/utils/payment-method-label';
 import { getPromotionDisplayName } from '@/lib/utils/promotion-name';
 import { getActivePaymentBreakdownEntries } from '@/lib/orders/order-utils';
 import { ReportReturnModal } from '@/components/marketplace/ReportReturnModal';
+import { ReportOrderModal, type BuyerOrderReportSummary } from '@/components/marketplace/ReportOrderModal';
 import { MarketplaceExchangeProductPicker, type MarketplaceSelectedExchangeItem } from '@/components/marketplace/MarketplaceExchangeProductPicker';
 import { BuyerReturnRequestTab } from '@/components/marketplace/BuyerReturnRequestTab';
 import { canReportReturnToDudit } from '@/lib/returns/policy';
@@ -522,6 +523,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
     const [cancelDetails, setCancelDetails] = useState("");
     const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
     const [reportReturnOpen, setReportReturnOpen] = useState(false);
+    const [reportOrderOpen, setReportOrderOpen] = useState(false);
+    const [buyerOrderReport, setBuyerOrderReport] = useState<BuyerOrderReportSummary | null>(order?.buyer_order_report || null);
+
+    useEffect(() => {
+        setBuyerOrderReport(order?.buyer_order_report || null);
+    }, [order?.id, order?.buyer_order_report]);
     const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
     const [returnReason, setReturnReason] = useState("changed_mind");
     const [returnReasons, setReturnReasons] = useState<Record<string, string>>({});
@@ -2218,6 +2225,62 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         </>
     );
 
+    const renderOrderReportSection = () => {
+        if (!order?.id) return null;
+
+        if (buyerOrderReport) {
+            const statusMeta: Record<string, { label: string; color: "purple" | "green" | "gray" }> = {
+                pending: { label: "Em análise pela equipe Dudit", color: "purple" },
+                validated: { label: "Analisado e validado pela Dudit", color: "green" },
+                dismissed: { label: "Analisado e encerrado", color: "gray" },
+                spam: { label: "Encerrado", color: "gray" },
+            };
+            const meta = statusMeta[buyerOrderReport.status] || statusMeta.pending;
+            const datePart = buyerOrderReport.created_at
+                ? ` em ${formatDate(buyerOrderReport.created_at)}`
+                : "";
+            const reasonPart = buyerOrderReport.reason ? ` Motivo: ${buyerOrderReport.reason}.` : "";
+
+            return (
+                <div className="pt-4 border-t border-brand-border dark:border-dark-border">
+                    <InfoCard
+                        color={meta.color}
+                        title="Pedido reportado à Dudit"
+                        message={`${meta.label}${datePart}.${reasonPart}`}
+                        bottomElement={
+                            <Button
+                                variant="link"
+                                onClick={() =>
+                                    window.open(
+                                        `/print/resumo-pedido/${encodeURIComponent(order.id)}?mode=buyer`,
+                                        "_blank",
+                                        "noopener,noreferrer"
+                                    )
+                                }
+                            >
+                                Abrir Resumo Oficial (PDF)
+                            </Button>
+                        }
+                    />
+                </div>
+            );
+        }
+
+        return (
+            <div className="pt-4 border-t border-brand-border dark:border-dark-border">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full h-10 text-xs font-semibold text-brand-inactive-text hover:text-brand-red hover:bg-brand-red/5 flex items-center justify-center gap-2"
+                    onClick={() => setReportOrderOpen(true)}
+                >
+                    <FlagIcon size={14} />
+                    Reportar problema neste pedido à Dudit
+                </Button>
+            </div>
+        );
+    };
+
     const renderReturnRequestCard = () => {
         if (!activeReturnRequest || !returnStatusCfg) return null;
         const canReport = canReportReturnToDudit({
@@ -2960,6 +3023,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                         </Button>
                                                     </>
                                                 )}
+
+                                                {renderOrderReportSection()}
                                             </div>
                                         </FormSection>
                                         {activeReturnRequest && (
@@ -3058,6 +3123,8 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                                                 </Button>
                                             </>
                                         )}
+
+                                        {renderOrderReportSection()}
                                     </div>
                                 </div>
                             </div>
@@ -3840,6 +3907,20 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                         orderId={order.id}
                         mpPaymentId={order.mp_payment_id || null}
                         onReported={() => router.refresh()}
+                    />
+                )}
+
+                {order?.id && (
+                    <ReportOrderModal
+                        open={reportOrderOpen}
+                        onClose={() => setReportOrderOpen(false)}
+                        orderId={order.id}
+                        orderNumber={order.order_number || orderNumber}
+                        mpPaymentId={order.mp_payment_id || null}
+                        onReported={(report) => {
+                            setBuyerOrderReport(report);
+                            router.refresh();
+                        }}
                     />
                 )}
             </div>

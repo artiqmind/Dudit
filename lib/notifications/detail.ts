@@ -139,6 +139,7 @@ const ENTITY_TYPE_LABELS: Record<string, string> = {
   store: "Loja",
   review: "Avaliação",
   return_request: "Devolução",
+  order: "Pedido",
   recurring_plan: "Assinatura",
   community_video: "Vídeo da comunidade",
   user: "Conta",

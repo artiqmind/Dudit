@@ -148,6 +148,7 @@ export type AuditTargetType =
     | "system"
     | "review"
     | "return_request"
+    | "order"
     | "advertisement"
     | "marketplace_synonym_group"
     | "marketplace_synonym_term"

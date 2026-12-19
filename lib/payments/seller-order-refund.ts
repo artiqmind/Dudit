@@ -245,7 +245,9 @@ export function allocateExistingManualRefundsToLegs(
 
   const settledManualRows = existingRefunds.filter((r) => {
     const st = String(r.status || "").toUpperCase()
-    return !r.mp_payment_id && (st === "MANUAL" || st === "APPROVED")
+    const methodLower = String(r.payment_method || "").toLowerCase()
+    const isMpLabeled = methodLower.includes("mercado")
+    return !r.mp_payment_id && !isMpLabeled && (st === "MANUAL" || st === "APPROVED")
   })
 
   for (const row of settledManualRows) {

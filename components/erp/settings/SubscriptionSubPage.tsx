@@ -1192,7 +1192,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                                 </h2>
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-2xl md:text-3xl font-bold text-brand-dark dark:text-dark-heading">
-                                                        {subData ? (displayPlanPrice > 0 ? formatCurrency(displayPlanPrice) : "Começar") : "..."}
+                                                        {subData ? (displayPlanPrice > 0 ? formatCurrency(displayPlanPrice) : "") : "..."}
                                                     </span>
                                                     {displayPlanPrice > 0 && (
                                                         <span className="text-xs text-brand-inactive-text font-normal">/mês</span>

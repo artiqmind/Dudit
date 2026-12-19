@@ -88,43 +88,61 @@ const BillingGridCard = React.memo(
                             </div>
                             <Badge variant={statusVariant} className="shrink-0 scale-90">{statusLabel}</Badge>
                         </div>
-
-                        <div className="mt-2">
-                            <span className="text-[16px] font-bold text-brand-dark dark:text-dark-heading">
-                                {formatCurrency(totalAmount)}
-                            </span>
-                        </div>
                     </div>
                 </div>
 
-                <div className="mt-auto pt-3 border-t border-brand-border dark:border-dark-border flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                        <div className="flex flex-col gap-0.5 items-end">
+                <div className="mt-auto pt-4 border-t border-brand-border dark:border-dark-border flex flex-col gap-2">
+                    <div className="flex justify-between items-end gap-2">
+                        <div className="flex flex-col gap-0.5 min-w-0">
                             <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Data</span>
-                            <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">{dateStr}</span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">
+                                    {dateStr}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 items-end shrink-0">
+                            <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body text-right">Valor</span>
+                            <div className="flex flex-col items-end text-right">
+                                <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading">
+                                    {formatCurrency(totalAmount)}
+                                </span>
+                            </div>
                         </div>
                     </div>
 
-                    {(paymentMethodLabel || paymentMethodIcon) && (
-                        <div className="flex items-center gap-2 pt-1">
-                            {paymentMethodIcon && (
-                                <Image
-                                    src={paymentMethodIcon}
-                                    alt=""
-                                    width={20}
-                                    height={20}
-                                    className="w-5 h-5 object-contain"
-                                />
-                            )}
-                            <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
-                                {paymentMethodLabel || "Não informado"}
-                            </span>
+                    {/* Row 2: Canal & Actions */}
+                    <div className="flex justify-between items-end gap-2">
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Meio Pag.</span>
+                            <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate max-w-[120px]">
+                                    {(paymentMethodLabel || paymentMethodIcon) && (
+                                        <div className="flex items-center gap-2 pt-1">
+                                            {paymentMethodIcon && (
+                                                <Image
+                                                    src={paymentMethodIcon}
+                                                    alt=""
+                                                    width={20}
+                                                    height={20}
+                                                    className="w-5 h-5 object-contain"
+                                                />
+                                            )}
+                                            <span className="text-[13px] font-medium text-brand-dark dark:text-dark-heading truncate">
+                                                {paymentMethodLabel || "Não informado"}
+                                            </span>
+                                        </div>
+                                    )}
+                                </span>
+                            </div>
                         </div>
-                    )}
 
-                    <div className="flex items-end justify-between mt-1">
-                        <div />
-                        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        {/* Actions button at same height as Channel info */}
+                        <div
+                            className="shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                        >
                             <ActionsDropdown
                                 onView={onDetails}
                                 onCancel={onCancel}
