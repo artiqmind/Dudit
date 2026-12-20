@@ -12,6 +12,11 @@ import { RateLimitCategory } from "@/lib/rate-limiter"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { getTrustedClientIP } from "@/lib/security/client-ip"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
+import {
+  computeEffectiveMpRefundedAmount,
+  fetchMercadoPagoPaymentRefunds,
+  syncExternalMercadoPagoRefunds,
+} from "@/lib/mercadopago/sync-external-refunds"
 import { SMTP2GOService } from "@/lib/services/smtp2go.service"
 import {
   getSellerRefundOtpEmailHtml,
@@ -409,7 +414,17 @@ async function buildSellerOrderPreflight(params: {
     }
   }
 
-  // Query live Mercado Pago status in parallel for every MP leg
+  const store = (order as any).stores || null
+  const storeId = order.store_id || store?.id || null
+  const storeName = store?.name || "Loja Parceira"
+  const orderNumber = String(order.order_number || order.id.slice(0, 8).toUpperCase())
+  const customerName = String(order.customer_name || "Cliente")
+  const buyerUserId = rawReturnRequest?.customer_user_id || order.buyer_id || null
+
+  // Query live Mercado Pago status + /refunds list in parallel for every MP leg
+  let anyExternalRefundSynced = false
+  let shouldAutoCancelFromExternalSync = false
+
   const evaluatedMpLegs: AvailableOrderRefundLeg[] = await Promise.all(
     mpExtracted.map(async (leg): Promise<AvailableOrderRefundLeg> => {
       const baseLeg: AvailableOrderRefundLeg = {
@@ -443,17 +458,20 @@ async function buildSellerOrderPreflight(params: {
       }
 
       try {
-        const mpResponse = await fetch(
-          `https://api.mercadopago.com/v1/payments/${encodeURIComponent(leg.mpPaymentId)}`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              Accept: "application/json",
+        const [mpResponse, mpRefundsList] = await Promise.all([
+          fetch(
+            `https://api.mercadopago.com/v1/payments/${encodeURIComponent(leg.mpPaymentId)}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                Accept: "application/json",
+              },
+              signal: AbortSignal.timeout(12_000),
             },
-            signal: AbortSignal.timeout(12_000),
-          },
-        )
+          ),
+          fetchMercadoPagoPaymentRefunds(leg.mpPaymentId, accessToken),
+        ])
 
         const mpPayment = await mpResponse.json().catch(() => null)
         if (!mpResponse.ok || !mpPayment) {
@@ -466,10 +484,41 @@ async function buildSellerOrderPreflight(params: {
         const mpStatus = String(mpPayment.status || "").toLowerCase()
         const mpStatusDetail = mpPayment.status_detail ? String(mpPayment.status_detail) : null
         const mpTxAmount = roundMoney(mpPayment.transaction_amount ?? leg.paidAmount)
-        const mpAlreadyRefunded = roundMoney(mpPayment.transaction_amount_refunded ?? 0)
+        const mpAlreadyRefunded = computeEffectiveMpRefundedAmount({
+          transactionAmountRefunded: mpPayment.transaction_amount_refunded,
+          mpRefunds: mpRefundsList,
+          transactionAmount: mpTxAmount,
+        })
         const remaining = roundMoney(Math.max(0, mpTxAmount - mpAlreadyRefunded))
         const approvedAtRef = mpPayment.date_approved || order.mp_date_approved || order.created_at || null
         const windowInfo = evaluateMercadoPagoRefundWindow(approvedAtRef)
+
+        // Sync any external refunds made directly in the Mercado Pago app/panel
+        if (mpRefundsList.length > 0) {
+          const syncRes = await syncExternalMercadoPagoRefunds({
+            supabase: admin,
+            partnerId: params.partnerId,
+            storeId,
+            storeName,
+            orderId: order.id,
+            orderNumber,
+            customerId: rawReturnRequest?.customer_id || order.customer_id || null,
+            buyerUserId,
+            customerName,
+            mpPaymentId: leg.mpPaymentId,
+            mpTransactionAmount: mpTxAmount,
+            mpRefunds: mpRefundsList,
+            totalOrderPaid: getOrderAmountPaid(order),
+            logOrderHistory: true,
+            notifyCustomer: false,
+          })
+          if (syncRes.syncedCount > 0 || syncRes.updatedCount > 0) {
+            anyExternalRefundSynced = true
+          }
+          if (syncRes.shouldCancelOrder) {
+            shouldAutoCancelFromExternalSync = true
+          }
+        }
 
         const mpMethodId = mpPayment.payment_method_id ? String(mpPayment.payment_method_id) : null
         const mpTypeId = mpPayment.payment_type_id ? String(mpPayment.payment_type_id) : null
@@ -517,6 +566,50 @@ async function buildSellerOrderPreflight(params: {
       }
     }),
   )
+
+  // If external MP refunds were just synced, refresh the existing refunds list and cancel order if 100% refunded
+  if (anyExternalRefundSynced) {
+    const { data: refreshedRefunds } = await admin
+      .from("return_refunds")
+      .select(`
+        id, return_request_id, amount, refund_type, status, payment_provider, payment_method,
+        mp_payment_id, mp_refund_id, mp_refund_status, idempotency_key,
+        initiated_by_role, admin_reason, error_message, created_at
+      `)
+      .eq("order_id", order.id)
+      .eq("partner_id", params.partnerId)
+      .order("created_at", { ascending: false })
+
+    if (Array.isArray(refreshedRefunds)) {
+      dbRefunds.length = 0
+      dbRefunds.push(
+        ...refreshedRefunds.map((r: any) => ({
+          id: r.id,
+          return_request_id: r.return_request_id || null,
+          amount: roundMoney(r.amount),
+          refund_type: String(r.refund_type || "partial"),
+          status: String(r.status || "PENDING"),
+          payment_provider: r.payment_provider || null,
+          payment_method: r.payment_method || null,
+          mp_payment_id: r.mp_payment_id || null,
+          mp_refund_id: r.mp_refund_id || null,
+          mp_refund_status: r.mp_refund_status || null,
+          initiated_by_role: String(r.initiated_by_role || "seller"),
+          admin_reason: r.admin_reason || null,
+          error_message: r.error_message || null,
+          created_at: r.created_at,
+        })),
+      )
+    }
+
+    if (shouldAutoCancelFromExternalSync && order.situation !== "cancelled") {
+      await admin
+        .from("orders")
+        .update({ situation: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", order.id)
+        .eq("partner_id", params.partnerId)
+    }
+  }
 
   // Evaluate manual/direct payment legs using existing DB manual refunds
   const manualRefundedMap = allocateExistingManualRefundsToLegs(
@@ -597,13 +690,6 @@ async function buildSellerOrderPreflight(params: {
     itemsNetSum > 0
       ? roundMoney(Math.min(itemsNetSum, orderRemainingRefundable))
       : orderRemainingRefundable
-
-  const store = (order as any).stores || null
-  const storeId = order.store_id || store?.id || null
-  const storeName = store?.name || "Loja Parceira"
-  const orderNumber = String(order.order_number || order.id.slice(0, 8).toUpperCase())
-  const customerName = String(order.customer_name || "Cliente")
-  const buyerUserId = rawReturnRequest?.customer_user_id || order.buyer_id || null
 
   return {
     preflight: {
@@ -766,7 +852,54 @@ export async function requestSellerOrderRefundOtpAction(
       mpPaymentId: l.mpPaymentId,
     }))
 
-    // Send 6-digit OTP to the authenticated seller's email via SMTP2GO
+    const adminDb = getAdminClient()
+
+    // 1. Persist challenge BEFORE sending the OTP email so we never send a dead/unusable code
+    //    if the database insert fails.
+    await adminDb
+      .from("seller_refund_verifications")
+      .update({ invalidated_at: new Date().toISOString() })
+      .eq("seller_user_id", user.id)
+      .eq("order_id", orderId)
+      .is("consumed_at", null)
+      .is("invalidated_at", null)
+
+    const { error: insertErr } = await adminDb.from("seller_refund_verifications").insert({
+      id: challengeId,
+      seller_user_id: user.id,
+      partner_id: partnerId,
+      store_id: preflight.storeId,
+      order_id: orderId,
+      return_request_id: preflight.returnRequestId,
+      refund_type: planValidation.overallRefundType,
+      amount: planValidation.totalAmount,
+      refund_plan: planValidation.lockedLegs,
+      reason,
+      code_hash: codeHash,
+      sent_to_email: sellerContact.email,
+      attempts: 0,
+      max_attempts: SUPER_ADMIN_REFUND_OTP_MAX_ATTEMPTS,
+      expires_at: expiresAt,
+      ip_address: ip,
+      user_agent: userAgent,
+    })
+
+    if (insertErr) {
+      SecureLogger.error("[SELLER_MP_REFUND] Failed to persist OTP challenge", {
+        orderId,
+        partnerId,
+        code: insertErr.code,
+        details: insertErr.details,
+        error: insertErr.message,
+      })
+      const detail = insertErr.code ? ` (${insertErr.code}: ${insertErr.message})` : ` (${insertErr.message})`
+      return {
+        success: false,
+        error: `Erro ao registrar o desafio de segurança no banco de dados${detail}.`,
+      }
+    }
+
+    // 2. Now that the challenge is safely persisted, send the 6-digit OTP via SMTP2GO
     const emailRes = await SMTP2GOService.sendEmail({
       to: [
         {
@@ -809,6 +942,12 @@ export async function requestSellerOrderRefundOtpAction(
     })
 
     if (!emailRes.success) {
+      // Roll back the persisted challenge so it cannot be reused if email delivery failed
+      await adminDb
+        .from("seller_refund_verifications")
+        .update({ invalidated_at: new Date().toISOString() })
+        .eq("id", challengeId)
+
       SecureLogger.error("[SELLER_MP_REFUND] SMTP2GO OTP email failed", {
         orderId,
         partnerId,
@@ -819,46 +958,6 @@ export async function requestSellerOrderRefundOtpAction(
         success: false,
         error: `Não foi possível enviar o código de segurança para o seu e-mail (${emailRes.error?.message || "falha no envio"}). Tente novamente em instantes.`,
       }
-    }
-
-    const adminDb = getAdminClient()
-
-    // Invalidate previous open challenges for this seller + order
-    await adminDb
-      .from("seller_refund_verifications")
-      .update({ invalidated_at: new Date().toISOString() })
-      .eq("seller_user_id", user.id)
-      .eq("order_id", orderId)
-      .is("consumed_at", null)
-      .is("invalidated_at", null)
-
-    const { error: insertErr } = await adminDb.from("seller_refund_verifications").insert({
-      id: challengeId,
-      seller_user_id: user.id,
-      partner_id: partnerId,
-      store_id: preflight.storeId,
-      order_id: orderId,
-      return_request_id: preflight.returnRequestId,
-      refund_type: planValidation.overallRefundType,
-      amount: planValidation.totalAmount,
-      refund_plan: planValidation.lockedLegs,
-      reason,
-      code_hash: codeHash,
-      sent_to_email: sellerContact.email,
-      attempts: 0,
-      max_attempts: SUPER_ADMIN_REFUND_OTP_MAX_ATTEMPTS,
-      expires_at: expiresAt,
-      ip_address: ip,
-      user_agent: userAgent,
-    })
-
-    if (insertErr) {
-      SecureLogger.error("[SELLER_MP_REFUND] Failed to persist OTP challenge", {
-        orderId,
-        partnerId,
-        error: insertErr.message,
-      })
-      return { success: false, error: "Erro interno ao registrar o desafio de segurança." }
     }
 
     return {

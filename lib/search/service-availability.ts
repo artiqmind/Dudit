@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { parseTimeToMinutes, type OpeningHoursData } from "@/lib/utils/opening-hours"
+import { normalizeOpeningHours, parseTimeToMinutes, type OpeningHoursData } from "@/lib/utils/opening-hours"
 import type { ParsedTimeWindow } from "./intent-parser"
 import { extractDistanceKm } from "./proximity-rings"
 
@@ -92,8 +92,10 @@ async function loadAvailabilitySnapshot(
 
     const openingHoursByStore = new Map<string, OpeningHoursData>()
     for (const s of storesRes.data || []) {
-      if (s?.id && s?.opening_hours) {
-        openingHoursByStore.set(String(s.id), s.opening_hours as OpeningHoursData)
+      if (s?.id) {
+        // Lojas sem horário configurado (ex.: onboarding não salvou) usam o
+        // horário comercial padrão, além de reparar formatos legados em array.
+        openingHoursByStore.set(String(s.id), normalizeOpeningHours(s.opening_hours))
       }
     }
 
@@ -290,15 +292,10 @@ export function computeWindowAvailability(params: {
   const duration = Math.max(30, Math.min(180, Number(params.durationMinutes) || 60))
   const now = params.now ?? new Date()
 
-  if (!openingHours || typeof openingHours !== "object") {
-    return {
-      status: "consult",
-      label: `Consultar para ${timeWindow.label}`,
-      availableSlots: [],
-    }
-  }
+  // Sem horário salvo (ou em formato legado), aplica o expediente padrão.
+  const normalizedHours = normalizeOpeningHours(openingHours)
 
-  const hasAnySchedule = Object.values(openingHours).some((d) => d?.enabled && d.from && d.to)
+  const hasAnySchedule = Object.values(normalizedHours).some((d) => d?.enabled && d.from && d.to)
   if (!hasAnySchedule) {
     return {
       status: "consult",
@@ -307,7 +304,7 @@ export function computeWindowAvailability(params: {
     }
   }
 
-  const daySchedule = openingHours[timeWindow.dayOfWeekKey]
+  const daySchedule = normalizedHours[timeWindow.dayOfWeekKey]
   if (!daySchedule?.enabled || !daySchedule.from || !daySchedule.to) {
     return {
       status: "closed",
@@ -573,12 +570,13 @@ export function attachSingleStoreServicesAvailability<T extends Record<string, a
   bookedIntervals: BookedInterval[],
   now: Date = new Date(),
 ): T[] {
-  if (!Array.isArray(services) || services.length === 0 || !openingHours) return services
+  if (!Array.isArray(services) || services.length === 0) return services
   const todayWindow = buildDefaultTodayWindow(now)
+  const normalizedHours = normalizeOpeningHours(openingHours)
 
   return services.map((service) => {
     const availability = computeWindowAvailability({
-      openingHours,
+      openingHours: normalizedHours,
       bookedIntervals,
       timeWindow: todayWindow,
       durationMinutes: service?.duration_minutes,

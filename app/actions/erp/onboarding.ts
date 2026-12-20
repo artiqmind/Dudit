@@ -13,6 +13,7 @@ import { sanitizeRichText } from "@/lib/security/rich-text-sanitizer"
 import { moderateProductContent } from "@/lib/moderation/product-moderation"
 import { normalizeActiveResources, resolveActiveResources, SYSTEM_RESOURCES_VERSION } from "@/lib/system-resources"
 import { applyOnboardingGoalResources } from "@/lib/erp/onboarding-goals"
+import { normalizeOpeningHours } from "@/lib/utils/opening-hours"
 
 type AdminClient = ReturnType<typeof getAdminClient>
 
@@ -192,7 +193,7 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
         // 1. Busca dados do parceiro e loja
         const [partnerRes, storeRes] = await Promise.all([
             admin.from("partners").select("id, business_info").eq("id", partnerId).single(),
-            admin.from("stores").select("id, name, business_info").eq("partner_id", partnerId).order("is_headquarters", { ascending: false }).limit(1).maybeSingle(),
+            admin.from("stores").select("id, name, business_info, opening_hours").eq("partner_id", partnerId).order("is_headquarters", { ascending: false }).limit(1).maybeSingle(),
         ])
 
         if (partnerRes.error || !partnerRes.data) {
@@ -389,6 +390,11 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
 
         if (storeRes.data?.id) {
             const rawStoreBusinessInfo = toBusinessInfoRecord(storeRes.data.business_info)
+            const rawOpeningHours = (storeRes.data as any).opening_hours
+            const storeHoursMissingOrLegacy =
+                rawOpeningHours == null ||
+                Array.isArray(rawOpeningHours) ||
+                (typeof rawOpeningHours === "object" && Object.keys(rawOpeningHours).length === 0)
             updatePromises.push(
                 admin.from("stores").update({
                     business_info: {
@@ -403,6 +409,11 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
                         onboardingGoals: goalList,
                         onboardingCompletedAt: completedAt,
                     },
+                    // Garante expediente padrão na loja criada no cadastro, para
+                    // o agendamento público funcionar sem passar por Dados do Negócio.
+                    ...(storeHoursMissingOrLegacy
+                        ? { opening_hours: normalizeOpeningHours(rawOpeningHours) }
+                        : {}),
                 }).eq("id", storeRes.data.id)
             )
         }
@@ -412,6 +423,14 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
         if (partnerUpdateRes?.error) {
             console.error("[ONBOARDING] Erro ao atualizar business_info do parceiro:", partnerUpdateRes.error)
             return { success: false, error: "Erro ao salvar configurações do negócio" }
+        }
+
+        // Garante que o dono do negócio exista como profissional agendável.
+        try {
+            const { ensureOwnerPartnerUser } = await import("@/lib/services/partner-owner")
+            await ensureOwnerPartnerUser(partnerId)
+        } catch (ownerErr) {
+            console.warn("[ONBOARDING] Owner partner user setup skipped:", ownerErr)
         }
 
         // 5. Invalidação de cache (expiração imediata para read-your-own-writes)

@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS public.seller_refund_verifications (
 COMMENT ON TABLE public.seller_refund_verifications IS
   'Single-use, payload-bound SMTP2GO email OTP challenges for seller-initiated Mercado Pago order/return refunds (service-role only).';
 
+-- Ensure refund_plan exists even if the table was created by an earlier revision of this migration
+ALTER TABLE public.seller_refund_verifications
+  ADD COLUMN IF NOT EXISTS refund_plan JSONB NOT NULL DEFAULT '[]'::jsonb;
+
 ALTER TABLE public.seller_refund_verifications ENABLE ROW LEVEL SECURITY;
 
 -- Explicitly revoke direct access from client roles; only service_role interacts with this table.

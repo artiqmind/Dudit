@@ -1,16 +1,18 @@
 import { getDateComponents, getDefaultTimezone } from "@/lib/date"
 
+export type OpeningHoursDay = {
+  enabled: boolean
+  from: string
+  to: string
+}
+
 export type OpeningHoursData = {
-  [day in string]?: {
-    enabled: boolean
-    from: string
-    to: string
-  }
+  [day in string]?: OpeningHoursDay
 }
 
 const DAYS_OF_WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
-const DEFAULT_DAY_SCHEDULE = { enabled: false, from: "09:00", to: "18:00" }
-const DEFAULT_OPENING_HOURS: OpeningHoursData = {
+const DEFAULT_DAY_SCHEDULE: OpeningHoursDay = { enabled: false, from: "09:00", to: "18:00" }
+export const DEFAULT_OPENING_HOURS: OpeningHoursData = {
   monday: { enabled: true, from: "09:00", to: "18:00" },
   tuesday: { enabled: true, from: "09:00", to: "18:00" },
   wednesday: { enabled: true, from: "09:00", to: "18:00" },
@@ -29,23 +31,171 @@ const DAY_NAMES: Record<string, string> = {
   saturday: "sábado",
 }
 
+const DAY_ALIASES: Record<string, string> = {
+  sunday: "sunday",
+  sun: "sunday",
+  domingo: "sunday",
+  dom: "sunday",
+  monday: "monday",
+  mon: "monday",
+  segunda: "monday",
+  "segunda-feira": "monday",
+  seg: "monday",
+  tuesday: "tuesday",
+  tue: "tuesday",
+  tues: "tuesday",
+  terca: "tuesday",
+  "terca-feira": "tuesday",
+  ter: "tuesday",
+  wednesday: "wednesday",
+  wed: "wednesday",
+  quarta: "wednesday",
+  "quarta-feira": "wednesday",
+  qua: "wednesday",
+  thursday: "thursday",
+  thu: "thursday",
+  thur: "thursday",
+  thurs: "thursday",
+  quinta: "thursday",
+  "quinta-feira": "thursday",
+  qui: "thursday",
+  friday: "friday",
+  fri: "friday",
+  sexta: "friday",
+  "sexta-feira": "friday",
+  sex: "friday",
+  saturday: "saturday",
+  sat: "saturday",
+  sabado: "saturday",
+  sab: "saturday",
+}
+
 function isValidTimeString(value: unknown): value is string {
   if (typeof value !== "string") return false
   return /^\d{2}:\d{2}$/.test(value)
 }
 
+function normalizeDayKey(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_\s]+/g, "-")
+  return DAY_ALIASES[normalized] || null
+}
+
+function pickBoolean(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined
+}
+
+function pickTime(...candidates: unknown[]): string | null {
+  for (const candidate of candidates) {
+    if (isValidTimeString(candidate)) return candidate
+  }
+  return null
+}
+
+function buildDaySchedule(
+  incoming: any,
+  fallback: OpeningHoursDay,
+): OpeningHoursDay {
+  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
+    return { ...fallback }
+  }
+
+  const enabled =
+    pickBoolean(incoming.enabled) ??
+    pickBoolean(incoming.isOpen) ??
+    pickBoolean(incoming.is_open) ??
+    fallback.enabled
+
+  const from =
+    pickTime(
+      incoming.from,
+      incoming.open,
+      incoming.start,
+      incoming.startTime,
+      incoming.start_time,
+    ) ?? fallback.from
+
+  const to =
+    pickTime(
+      incoming.to,
+      incoming.close,
+      incoming.end,
+      incoming.endTime,
+      incoming.end_time,
+    ) ?? fallback.to
+
+  return { enabled, from, to }
+}
+
+/**
+ * Extrai apenas os dias efetivamente informados, aceitando tanto o formato
+ * atual (`{ monday: { enabled, from, to } }`) quanto o formato legado
+ * (`[{ day: "Monday", isOpen, from, to }]`) e variações de capitalização.
+ */
+function extractDaySchedules(input: unknown): Record<string, OpeningHoursDay> {
+  const result: Record<string, OpeningHoursDay> = {}
+  if (!input || typeof input !== "object") return result
+
+  const addEntry = (rawDay: unknown, value: any) => {
+    const dayKey = normalizeDayKey(rawDay)
+    if (!dayKey) return
+    if (!value || typeof value !== "object" || Array.isArray(value)) return
+    const fallback = DEFAULT_OPENING_HOURS[dayKey] || DEFAULT_DAY_SCHEDULE
+    result[dayKey] = buildDaySchedule(value, fallback)
+  }
+
+  if (Array.isArray(input)) {
+    for (const entry of input) {
+      if (!entry || typeof entry !== "object") continue
+      addEntry(
+        entry.day ?? entry.dayOfWeek ?? entry.day_of_week ?? entry.weekday ?? entry.key,
+        entry,
+      )
+    }
+    return result
+  }
+
+  const source = input as Record<string, any>
+
+  if (Array.isArray(source.days)) {
+    for (const entry of source.days) {
+      if (!entry || typeof entry !== "object") continue
+      addEntry(
+        entry.day ?? entry.dayOfWeek ?? entry.day_of_week ?? entry.weekday ?? entry.key,
+        entry,
+      )
+    }
+  }
+
+  for (const [rawKey, value] of Object.entries(source)) {
+    if (rawKey === "days") continue
+    addEntry(rawKey, value)
+  }
+
+  return result
+}
+
+export function getDefaultOpeningHours(): OpeningHoursData {
+  const defaults: OpeningHoursData = {}
+  for (const day of DAYS_OF_WEEK) {
+    const fallback = DEFAULT_OPENING_HOURS[day] || DEFAULT_DAY_SCHEDULE
+    defaults[day] = { ...fallback }
+  }
+  return defaults
+}
+
 export function normalizeOpeningHours(input: unknown): OpeningHoursData {
-  const source = (input && typeof input === "object") ? (input as Record<string, any>) : {}
+  const extracted = extractDaySchedules(input)
   const normalized: OpeningHoursData = {}
 
   for (const day of DAYS_OF_WEEK) {
-    const incoming = source[day]
     const fallback = DEFAULT_OPENING_HOURS[day] || DEFAULT_DAY_SCHEDULE
-    normalized[day] = {
-      enabled: Boolean(incoming?.enabled ?? fallback.enabled),
-      from: isValidTimeString(incoming?.from) ? incoming.from : fallback.from,
-      to: isValidTimeString(incoming?.to) ? incoming.to : fallback.to,
-    }
+    normalized[day] = extracted[day] ? { ...extracted[day] } : { ...fallback }
   }
 
   return normalized
@@ -72,7 +222,8 @@ export function isStoreOpen(
     return true
   }
 
-  const hasAnySchedule = Object.values(openingHours).some(
+  const schedules = extractDaySchedules(openingHours)
+  const hasAnySchedule = Object.values(schedules).some(
     (daySchedule) => daySchedule?.enabled && daySchedule.from && daySchedule.to
   )
   if (!hasAnySchedule) {
@@ -85,7 +236,7 @@ export function isStoreOpen(
 
   // 1. Verifica horário de hoje
   const todayKey = DAYS_OF_WEEK[currentDayIndex]
-  const todaySchedule = openingHours[todayKey]
+  const todaySchedule = schedules[todayKey]
 
   if (todaySchedule?.enabled && todaySchedule.from && todaySchedule.to) {
     const fromMins = parseTimeToMinutes(todaySchedule.from)
@@ -109,7 +260,7 @@ export function isStoreOpen(
   // 2. Verifica se ontem tinha horário que cruzava a meia-noite até hoje
   const yesterdayDayIndex = (currentDayIndex + 6) % 7
   const yesterdayKey = DAYS_OF_WEEK[yesterdayDayIndex]
-  const yesterdaySchedule = openingHours[yesterdayKey]
+  const yesterdaySchedule = schedules[yesterdayKey]
 
   if (yesterdaySchedule?.enabled && yesterdaySchedule.from && yesterdaySchedule.to) {
     const yFrom = parseTimeToMinutes(yesterdaySchedule.from)
@@ -137,7 +288,8 @@ export function getOpeningStatus(
     return "Informações de horário não disponíveis";
   }
 
-  const hasAnySchedule = Object.values(openingHours).some(
+  const schedules = extractDaySchedules(openingHours)
+  const hasAnySchedule = Object.values(schedules).some(
     (daySchedule) => daySchedule?.enabled && daySchedule.from && daySchedule.to
   )
   if (!hasAnySchedule) {
@@ -151,7 +303,7 @@ export function getOpeningStatus(
   // 1. Verifica se está aberto pela virada de ontem
   const yesterdayDayIndex = (currentDayIndex + 6) % 7
   const yesterdayKey = DAYS_OF_WEEK[yesterdayDayIndex]
-  const yesterdaySchedule = openingHours[yesterdayKey]
+  const yesterdaySchedule = schedules[yesterdayKey]
   if (yesterdaySchedule?.enabled && yesterdaySchedule.from && yesterdaySchedule.to) {
     const yFrom = parseTimeToMinutes(yesterdaySchedule.from)
     const yTo = parseTimeToMinutes(yesterdaySchedule.to)
@@ -162,7 +314,7 @@ export function getOpeningStatus(
 
   // 2. Verifica horários válidos hoje
   const todayKey = DAYS_OF_WEEK[currentDayIndex];
-  const todaySchedule = openingHours[todayKey];
+  const todaySchedule = schedules[todayKey];
 
   if (todaySchedule?.enabled && todaySchedule.from && todaySchedule.to) {
     const fromMins = parseTimeToMinutes(todaySchedule.from);
@@ -187,7 +339,7 @@ export function getOpeningStatus(
   for (let i = 1; i <= 7; i++) {
     const nextDayIndex = (currentDayIndex + i) % 7;
     const nextDayKey = DAYS_OF_WEEK[nextDayIndex];
-    const nextSchedule = openingHours[nextDayKey];
+    const nextSchedule = schedules[nextDayKey];
 
     if (nextSchedule?.enabled && nextSchedule.from && nextSchedule.to) {
       if (i === 1) {
@@ -216,7 +368,8 @@ export function getOpenNowStatus(
     return null
   }
 
-  const hasAnySchedule = Object.values(openingHours).some(
+  const schedules = extractDaySchedules(openingHours)
+  const hasAnySchedule = Object.values(schedules).some(
     (daySchedule) => daySchedule?.enabled && daySchedule.from && daySchedule.to
   )
   if (!hasAnySchedule) {
@@ -230,7 +383,7 @@ export function getOpenNowStatus(
   // Ainda aberto pela virada de ontem (ex: 18:00 - 02:00)
   const yesterdayDayIndex = (currentDayIndex + 6) % 7
   const yesterdayKey = DAYS_OF_WEEK[yesterdayDayIndex]
-  const yesterdaySchedule = openingHours[yesterdayKey]
+  const yesterdaySchedule = schedules[yesterdayKey]
   if (yesterdaySchedule?.enabled && yesterdaySchedule.from && yesterdaySchedule.to) {
     const yFrom = parseTimeToMinutes(yesterdaySchedule.from)
     const yTo = parseTimeToMinutes(yesterdaySchedule.to)
@@ -242,7 +395,7 @@ export function getOpenNowStatus(
   }
 
   const todayKey = DAYS_OF_WEEK[currentDayIndex]
-  const todaySchedule = openingHours[todayKey]
+  const todaySchedule = schedules[todayKey]
   if (todaySchedule?.enabled && todaySchedule.from && todaySchedule.to) {
     const fromMins = parseTimeToMinutes(todaySchedule.from)
     let toMins = parseTimeToMinutes(todaySchedule.to)
@@ -266,7 +419,7 @@ export function getOpenNowStatus(
   for (let i = 1; i <= 7; i++) {
     const nextDayIndex = (currentDayIndex + i) % 7
     const nextDayKey = DAYS_OF_WEEK[nextDayIndex]
-    const nextSchedule = openingHours[nextDayKey]
+    const nextSchedule = schedules[nextDayKey]
 
     if (nextSchedule?.enabled && nextSchedule.from && nextSchedule.to) {
       return i === 1

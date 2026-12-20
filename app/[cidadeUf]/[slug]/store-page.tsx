@@ -15,6 +15,7 @@ import {
     attachSingleStoreServicesAvailability,
     getCachedTodayBookedIntervals,
 } from "@/lib/search/service-availability"
+import { normalizeOpeningHours } from "@/lib/utils/opening-hours"
 
 export async function StorePage({ storeData }: { storeData: any }) {
     const partner = storeData.partners
@@ -36,9 +37,7 @@ export async function StorePage({ storeData }: { storeData: any }) {
         getCachedStoreReviews(storeId),
         getCachedStoreStats(storeId),
         listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
-        storeData.opening_hours
-            ? getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient())
-            : Promise.resolve([]),
+        getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient()),
     ])
 
     const user = userSession.user
@@ -93,7 +92,7 @@ export async function StorePage({ storeData }: { storeData: any }) {
         is_manually_verified: Boolean(storeData.is_manually_verified),
         mp_holder_verified: Boolean(partner?.mp_holder_verified),
         offeringType: (() => { const sells = (storeData.business_info as any)?.sells || ['products']; return sells.includes('products') && sells.includes('services') ? 'both' : sells.includes('services') ? 'services' : 'products' })(),
-        openingHours: storeData.opening_hours || null,
+        openingHours: normalizeOpeningHours(storeData.opening_hours),
         phone: storeData.phone || storeData.whatsapp_phone || "",
         lat: address?.latitude || null,
         lng: address?.longitude || null,

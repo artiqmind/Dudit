@@ -1414,20 +1414,17 @@ export async function fulfillMarketplaceOrder(
       if (bookingResult.appointmentId && !isMixedOrder) {
         const combinedServiceName = group.services.map((s) => s.serviceName).join(", ")
         const firstStoreId = group.services[0]?.storeId
-        import("@/lib/services/notification-automation.service")
-          .then(({ notifyAppointmentCreatedFromMarketplace }) =>
-            notifyAppointmentCreatedFromMarketplace({
-              partnerId: order.partner_id,
-              customerName: buyerName,
-              serviceName: combinedServiceName,
-              startDate: group.date,
-              startTime: group.time,
-              staffPartnerUserId: group.staffId,
-              storeId: firstStoreId || null,
-              appointmentId: bookingResult.appointmentId!,
-            })
-          )
-          .catch((err) => console.error("[fulfillment] notifyAppointmentCreatedFromMarketplace error:", err))
+        const { notifyAppointmentCreatedFromMarketplace } = await import("@/lib/services/notification-automation.service")
+        await notifyAppointmentCreatedFromMarketplace({
+          partnerId: order.partner_id,
+          customerName: buyerName,
+          serviceName: combinedServiceName,
+          startDate: group.date,
+          startTime: group.time,
+          staffPartnerUserId: group.staffId,
+          storeId: firstStoreId || null,
+          appointmentId: bookingResult.appointmentId!,
+        })
       }
     }
 

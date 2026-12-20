@@ -202,6 +202,25 @@ describe("completeERPOnboardingWizardAction - objetivos do guia têm efeito real
     ]
   })
 
+  it("persiste o horário comercial padrão na loja quando não configurado", async () => {
+    const result = await completeERPOnboardingWizardAction({
+      partnerId: "partner-1",
+      goals: ["pos", "stock_control", "financial_control", "appointments_team", "performance_reports"],
+      availableGoals: ERP_AVAILABLE_GOALS,
+    })
+
+    expect(result.success).toBe(true)
+    expect(lastStoreUpdate().payload.opening_hours).toEqual({
+      monday: { enabled: true, from: "09:00", to: "18:00" },
+      tuesday: { enabled: true, from: "09:00", to: "18:00" },
+      wednesday: { enabled: true, from: "09:00", to: "18:00" },
+      thursday: { enabled: true, from: "09:00", to: "18:00" },
+      friday: { enabled: true, from: "09:00", to: "18:00" },
+      saturday: { enabled: false, from: "09:00", to: "13:00" },
+      sunday: { enabled: false, from: "09:00", to: "13:00" },
+    })
+  })
+
   it("desativar 'Fluxo de caixa e gestão financeira' remove o recurso financial", async () => {
     const result = await completeERPOnboardingWizardAction({
       partnerId: "partner-1",
