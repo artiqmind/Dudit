@@ -14,6 +14,7 @@ import { isUuid } from "@/lib/utils/short-id"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 import { isShowcaseAdminSuspended } from "@/lib/commerce/store-showcase"
 import { isExploreServicePublic } from "@/lib/redis-explore-serializer"
+import { normalizeOpeningHours, parseTimeToMinutes } from "@/lib/utils/opening-hours"
 
 // ─── Constants (mirrored from ERP appointments.ts) ─────────────────────────
 const DEFAULT_BUSINESS_HOURS = { startHour: 8, startMinute: 0, endHour: 19, endMinute: 0 }
@@ -130,7 +131,7 @@ async function _getMarketplaceServiceBase(serviceId: string, storeId?: string | 
     const addr = Array.isArray(rawStore.addresses) ? rawStore.addresses[0] : null
     rawPartner.city = addr?.city || rawStore.city || rawPartner.addresses?.[0]?.city || null
     rawPartner.state = addr?.state || rawStore.state || rawPartner.addresses?.[0]?.state || null
-    rawPartner.opening_hours = rawStore.opening_hours || rawPartner.opening_hours
+    rawPartner.opening_hours = normalizeOpeningHours(rawStore.opening_hours ?? rawPartner.opening_hours)
     rawPartner.timezone = rawStore.timezone || rawPartner.timezone || "America/Sao_Paulo"
     rawPartner.latitude = addr?.latitude || rawPartner.latitude
     rawPartner.longitude = addr?.longitude || rawPartner.longitude
@@ -142,6 +143,7 @@ async function _getMarketplaceServiceBase(serviceId: string, storeId?: string | 
     rawPartner.vendas_totais = rawStore.vendas_totais ?? rawPartner.vendas_totais ?? 0
   } else if (rawPartner) {
     rawPartner.is_showcase_active = rawPartner.is_showcase_active !== false
+    rawPartner.opening_hours = normalizeOpeningHours(rawPartner.opening_hours)
   }
 
   // user_id must never be serialized to a marketplace client.
@@ -330,10 +332,27 @@ export async function getServiceStaffMembers(partnerId: string, storeId?: string
           .order("created_at", { ascending: true }),
       ])
 
-      if (!partnerUsers || partnerUsers.length === 0) return []
-
       const ownerUserId = partner?.user_id
-      const userIds = partnerUsers.map((pu: any) => pu.user_id).filter(Boolean)
+      let resolvedPartnerUsers = Array.isArray(partnerUsers) ? partnerUsers : []
+
+      // Parceiros que concluíram o onboarding de serviços podem ainda não ter
+      // linha em partner_users. Sem um profissional não é possível selecionar
+      // horários, então garantimos o dono como profissional padrão.
+      if (ownerUserId && !resolvedPartnerUsers.some((pu: any) => pu.user_id === ownerUserId)) {
+        try {
+          const { ensureOwnerPartnerUser } = await import("@/lib/services/partner-owner")
+          const ensuredOwner = await ensureOwnerPartnerUser(partnerId, ownerUserId)
+          if (ensuredOwner) {
+            resolvedPartnerUsers = [ensuredOwner, ...resolvedPartnerUsers]
+          }
+        } catch (ownerErr) {
+          console.warn("[getServiceStaffMembers] Failed to ensure owner partner user:", ownerErr)
+        }
+      }
+
+      if (resolvedPartnerUsers.length === 0) return []
+
+      const userIds = resolvedPartnerUsers.map((pu: any) => pu.user_id).filter(Boolean)
       const profileMap: Record<string, string> = {}
 
       if (userIds.length > 0) {
@@ -349,7 +368,7 @@ export async function getServiceStaffMembers(partnerId: string, storeId?: string
         }
       }
 
-      return partnerUsers.map((pu: any) => ({
+      return resolvedPartnerUsers.map((pu: any) => ({
         id: String(pu.id),
         name: profileMap[pu.user_id] || "Profissional",
         isOwner: pu.user_id === ownerUserId,
@@ -449,7 +468,6 @@ export async function getPublicAvailableTimeSlots(
     const dateObj = new Date(year, month - 1, day)
     const dayOfWeek = DAYS_OF_WEEK[dateObj.getDay()]
 
-    const { normalizeOpeningHours, parseTimeToMinutes } = await import("@/lib/utils/opening-hours")
     const normalized = normalizeOpeningHours(rawOpeningHours)
     const daySchedule = normalized[dayOfWeek]
 
@@ -686,8 +704,9 @@ export async function validateServiceBookingAvailabilityAction(
   const hoursMap: Record<string, any> = {}
   if (stores) {
     for (const s of stores) {
-      hoursMap[`${s.partner_id}:${s.id}`] = s.opening_hours
-      if (!hoursMap[s.partner_id]) hoursMap[s.partner_id] = s.opening_hours
+      const normalizedHours = normalizeOpeningHours(s.opening_hours)
+      hoursMap[`${s.partner_id}:${s.id}`] = normalizedHours
+      if (!hoursMap[s.partner_id]) hoursMap[s.partner_id] = normalizedHours
     }
   }
 
@@ -699,7 +718,7 @@ export async function validateServiceBookingAvailabilityAction(
       date: item.date,
       startTime: item.time,
       durationMinutes: item.durationMinutes,
-      openingHours: hoursMap[`${item.partnerId}:${item.storeId || ''}`] || hoursMap[item.partnerId] || null,
+      openingHours: hoursMap[`${item.partnerId}:${item.storeId || ''}`] || hoursMap[item.partnerId] || normalizeOpeningHours(null),
       storeId: item.storeId || null,
     })
     results.push({ available: ok, staffId: item.staffId, date: item.date, time: item.time })

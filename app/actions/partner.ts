@@ -37,17 +37,6 @@ interface CreatePartnerData {
   offeringType: "products" | "services" | "both"
 }
 
-// Horários padrão para quando não forem enviados
-const defaultOpeningHours = [
-  { day: "Monday", isOpen: true, from: "09:00", to: "18:00" },
-  { day: "Tuesday", isOpen: true, from: "09:00", to: "18:00" },
-  { day: "Wednesday", isOpen: true, from: "09:00", to: "18:00" },
-  { day: "Thursday", isOpen: true, from: "09:00", to: "18:00" },
-  { day: "Friday", isOpen: true, from: "09:00", to: "18:00" },
-  { day: "Saturday", isOpen: false, from: "09:00", to: "13:00" },
-  { day: "Sunday", isOpen: false, from: "00:00", to: "00:00" },
-]
-
 export async function createPartnerAction(data: CreatePartnerData) {
   await requireRateLimit(RateLimitCategory.PARTNER_REGISTER)
   // SECURITY: Verify the authenticated user matches the claimed userId
@@ -133,7 +122,7 @@ export async function createPartnerAction(data: CreatePartnerData) {
         description: data.storeDescription || "",
         logo_url: data.storeImageUrl || null,
         banner_url: getRandomDefaultBanner(),
-        opening_hours: data.openingHours || defaultOpeningHours,
+        opening_hours: normalizeOpeningHours(data.openingHours),
         person_type: data.personType,
         cnpj: cnpjClean,
         cpf: cpfEncrypted,
@@ -146,6 +135,15 @@ export async function createPartnerAction(data: CreatePartnerData) {
 
     if (storeError) {
       console.error("[createPartnerAction] Failed to create default store:", storeError.message)
+    } else if (store?.id) {
+      // O agendamento exige um profissional em partner_users; garante o dono
+      // como profissional padrão sem depender de visitar a tela de equipe.
+      try {
+        const { ensureOwnerPartnerUser } = await import("@/lib/services/partner-owner")
+        await ensureOwnerPartnerUser(partner.id, data.userId)
+      } catch (ownerErr) {
+        console.warn("[createPartnerAction] Owner partner user setup skipped:", ownerErr)
+      }
     }
 
     // Vincula indicação após criar a loja (para que CPF/CNPJ já existam no anti-fraude)
@@ -618,7 +616,7 @@ export async function registerPartner(data: {
       cnpj: data.cnpj,
       cpf: data.cpf,
       // Usa os horários passados ou o padrão se undefined
-      openingHours: data.businessHours || defaultOpeningHours,
+      openingHours: normalizeOpeningHours(data.businessHours),
       storeImageUrl: data.storeImageUrl,
       offeringType: offeringType,
     })

@@ -2084,14 +2084,14 @@ export async function checkoutCartAction(
 
   import("@/lib/services/notification-automation.service")
     .then(({ onOrderStatusChanged }) =>
-      onOrderStatusChanged(
+      await onOrderStatusChanged(
         {
           ...order,
           partner_id: partnerId,
           buyer_id: user.id,
           customer_name: order.customer_name || user.email,
         },
-        "pending",
+        String(order.situation || finalSituation),
       ),
     )
     .catch(console.error)

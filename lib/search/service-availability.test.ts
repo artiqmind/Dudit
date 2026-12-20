@@ -59,13 +59,29 @@ describe("computeWindowAvailability", () => {
     expect(res.status).toBe("closed")
   })
 
-  it("retorna consult quando a loja não cadastrou opening_hours", () => {
+  it("usa o horário comercial padrão quando a loja não cadastrou opening_hours", () => {
     const res = computeWindowAvailability({
       openingHours: null,
       bookedIntervals: [],
       timeWindow: TOMORROW_MORNING,
+      durationMinutes: 60,
     })
-    expect(res.status).toBe("consult")
+    expect(res.status).toBe("available")
+    expect(res.availableSlots).toEqual(["09:00", "10:00", "11:00"])
+  })
+
+  it("interpreta opening_hours no formato legado em array", () => {
+    const res = computeWindowAvailability({
+      openingHours: [
+        { day: "Thursday", isOpen: true, from: "10:00", to: "12:00" },
+        { day: "Friday", isOpen: false, from: "09:00", to: "18:00" },
+      ] as any,
+      bookedIntervals: [],
+      timeWindow: TOMORROW_MORNING,
+      durationMinutes: 60,
+    })
+    expect(res.status).toBe("available")
+    expect(res.availableSlots).toEqual(["10:00", "11:00"])
   })
 
   it("nunca retorna horários passados quando a data alvo é hoje", () => {

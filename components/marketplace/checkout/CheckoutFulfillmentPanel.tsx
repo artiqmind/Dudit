@@ -305,6 +305,15 @@ export function CheckoutFulfillmentPanel({
     [serviceLines]
   )
 
+  const getServiceMode = useCallback((line: MarketplaceCheckoutDisplayLine): "on_site" | "customer_location" => {
+    if (line.fulfillmentMode === "on_site" || line.fulfillmentMode === "customer_location") {
+      return line.fulfillmentMode
+    }
+    const allowed = line.allowedFulfillmentModes || ["on_site"]
+    if (allowed.includes("on_site")) return "on_site"
+    return allowed.includes("customer_location") ? "customer_location" : "on_site"
+  }, [])
+
   const hasPendingChanges = useMemo(() => {
     return servicesWithChoice.some((line) => {
       const current = (line.fulfillmentMode as "on_site" | "customer_location") || "on_site"
@@ -348,10 +357,10 @@ export function CheckoutFulfillmentPanel({
   }, [onFulfillmentModesSave, modalDrafts, servicesWithChoice, serviceLines, validateServiceAddress])
 
   const anyServiceRequiresCustomerAddress = serviceLines.some(
-    (l) => l.fulfillmentMode === "customer_location"
+    (l) => getServiceMode(l) === "customer_location"
   )
   const anyServiceRequiresOnSite = serviceLines.some(
-    (l) => l.fulfillmentMode === "on_site" || !l.fulfillmentMode
+    (l) => getServiceMode(l) === "on_site"
   )
 
   const getModeLabel = (mode: string) => {
@@ -525,28 +534,6 @@ export function CheckoutFulfillmentPanel({
         <div className="space-y-3">
           {servicesWithChoice.length > 0 && (
             <>
-              {anyServiceRequiresOnSite && (
-                <div className="flex items-stretch gap-4 py-2">
-                  <img
-                    src="/images/Map.png"
-                    alt="Local"
-                    className="w-12 h-12 object-cover rounded-full shrink-0"
-                  />
-                  <div>
-                    <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
-                      Local do atendimento no estabelecimento
-                    </p>
-                    <p className="text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body leading-tight whitespace-normal break-words">{partnerAddressLabel}</p>
-                  </div>
-                </div>
-              )}
-
-              {anyServiceRequiresCustomerAddress && (
-                <div className="pt-2">
-                  <AddressBlock {...addressProps} title="Seu endereço para o atendimento" />
-                </div>
-              )}
-
               <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
                 Forma de atendimento
               </p>
@@ -560,6 +547,52 @@ export function CheckoutFulfillmentPanel({
                 showChevron
               />
             </>
+          )}
+
+          {servicesOnSiteOnly.map((line) => {
+            const mode = getServiceMode(line)
+            return (
+              <div
+                key={line.lineId}
+                className="flex items-center justify-between gap-4 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading truncate">
+                    {line.displayName}
+                  </p>
+                  {line.bookingSummary && (
+                    <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                      {line.bookingSummary}
+                    </p>
+                  )}
+                </div>
+                <span className="shrink-0 rounded-full bg-brand-gray dark:bg-dark-border/50 px-3 py-1 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                  {getModeLabel(mode)}
+                </span>
+              </div>
+            )
+          })}
+
+          {anyServiceRequiresOnSite && (
+            <div className="flex items-stretch gap-4 py-2">
+              <img
+                src="/images/Map.png"
+                alt="Local"
+                className="w-12 h-12 object-cover rounded-full shrink-0"
+              />
+              <div>
+                <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
+                  Local do atendimento no estabelecimento
+                </p>
+                <p className="text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body leading-tight whitespace-normal break-words">{partnerAddressLabel}</p>
+              </div>
+            </div>
+          )}
+
+          {anyServiceRequiresCustomerAddress && (
+            <div className="pt-2">
+              <AddressBlock {...addressProps} title="Seu endereço para o atendimento" />
+            </div>
           )}
         </div>
       </FormSection>
@@ -670,35 +703,38 @@ export function CheckoutFulfillmentPanel({
             )
           })}
 
-          {servicesOnSiteOnly.map((line) => (
-            <div
-              key={line.lineId}
-              className="flex items-center gap-4 py-3 border-b border-brand-border/50 dark:border-dark-border/50 last:border-b-0 opacity-60"
-            >
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-brand-dark dark:text-dark-heading text-sm">{line.displayName}</p>
-                {line.bookingSummary && (
-                  <p className="text-xs text-brand-inactive-text mt-0.5">{line.bookingSummary}</p>
-                )}
+          {servicesOnSiteOnly.map((line) => {
+            const mode = getServiceMode(line)
+            return (
+              <div
+                key={line.lineId}
+                className="flex items-center gap-4 py-3 border-b border-brand-border/50 dark:border-dark-border/50 last:border-b-0 opacity-60"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-brand-dark dark:text-dark-heading text-sm">{line.displayName}</p>
+                  {line.bookingSummary && (
+                    <p className="text-xs text-brand-inactive-text mt-0.5">{line.bookingSummary}</p>
+                  )}
+                </div>
+                <div className="w-28 flex justify-center">
+                  <RadioButton
+                    name={`modal-${line.lineId}`}
+                    value="on_site"
+                    checked={mode === "on_site"}
+                    onChange={() => { }}
+                  />
+                </div>
+                <div className="w-28 flex justify-center">
+                  <RadioButton
+                    name={`modal-${line.lineId}`}
+                    value="customer_location"
+                    checked={mode === "customer_location"}
+                    onChange={() => { }}
+                  />
+                </div>
               </div>
-              <div className="w-28 flex justify-center">
-                <RadioButton
-                  name={`modal-${line.lineId}`}
-                  value="on_site"
-                  checked
-                  onChange={() => { }}
-                />
-              </div>
-              <div className="w-28 flex justify-center">
-                <RadioButton
-                  name={`modal-${line.lineId}`}
-                  value="customer_location"
-                  checked={false}
-                  onChange={() => { }}
-                />
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </DefaultModal>
     </div>

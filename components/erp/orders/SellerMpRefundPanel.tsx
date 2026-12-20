@@ -10,12 +10,15 @@ import {
   FormTextarea,
   InfoCard,
   Input,
+  ListItem,
   ThreeDotsLoader,
 } from "@/components/reusable"
+import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import {
-  AlertCircleIcon,
-  CheckCircleIcon,
+  CreditCardIcon,
   EyeIcon,
+  HistoryIcon,
+  MoneyIcon,
   ReloadIcon,
   ShieldIcon,
 } from "@/lib/icons"
@@ -401,45 +404,56 @@ export function SellerMpRefundModal({
       onClose={closeModal}
       title={
         loadingPreflight
-          ? "Consultando pagamentos no Mercado Pago..."
+          ? "Consultando pagamentos..."
           : step === "configure"
-            ? "Configurar Reembolso — Etapa 1 de 2"
+            ? "Configurar reembolso"
             : step === "verify"
-              ? "Confirmação de Segurança — Etapa 2 de 2"
-              : "Reembolso Concluído"
+              ? "Confirmar reembolso"
+              : "Reembolso concluído"
       }
-      maxWidth="md"
+      maxWidth="xl"
       footer={
         loadingPreflight ? (
-          <Button variant="outline" onClick={closeModal}>
+          <Button variant="outline" onClick={closeModal} className="h-11 flex-1 sm:flex-none">
             Cancelar
           </Button>
         ) : preflightError || !preflight || !preflight.eligible || !preflight.smtp2goConfigured ? (
-          <div className="flex w-full items-center gap-2 sm:justify-end">
-            <Button variant="outline" onClick={closeModal}>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button variant="outline" onClick={closeModal} className="h-11 flex-1 sm:flex-none">
               Fechar
             </Button>
             {preflightError && (
-              <Button onClick={() => void fetchLivePreflight()} leftIcon={<ReloadIcon size={16} />}>
+              <Button
+                onClick={() => void fetchLivePreflight()}
+                leftIcon={<ReloadIcon size={16} />}
+                className="h-11 flex-1 sm:flex-none"
+              >
                 Tentar novamente
               </Button>
             )}
           </div>
         ) : step === "configure" ? (
-          <>
-            <Button variant="outline" onClick={closeModal} disabled={submitting}>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
+            <Button
+              variant="outline"
+              onClick={closeModal}
+              disabled={submitting}
+              className="h-11 flex-1 sm:flex-none"
+            >
               Cancelar
             </Button>
             <Button
               variant="destructive"
               onClick={() => void handleRequestOtp()}
               disabled={submitting || reason.trim().length < 10 || parsedSelection.total <= 0}
+              isLoading={submitting}
+              className="h-11 flex-1 sm:flex-none"
             >
               {submitting ? "Enviando código..." : "Enviar código para meu e-mail"}
             </Button>
-          </>
+          </div>
         ) : step === "verify" ? (
-          <>
+          <div className="flex w-full items-center gap-3 sm:justify-end">
             <Button
               variant="outline"
               onClick={() => {
@@ -449,6 +463,7 @@ export function SellerMpRefundModal({
                 }
               }}
               disabled={submitting}
+              className="h-11 flex-1 sm:flex-none"
             >
               Voltar
             </Button>
@@ -463,36 +478,50 @@ export function SellerMpRefundModal({
                 !acknowledgeIrreversible ||
                 confirmationPhrase.trim().toUpperCase() !== "REEMBOLSAR"
               }
+              isLoading={submitting}
+              className="h-11 flex-1 sm:flex-none"
             >
-              {submitting ? "Processando reembolso..." : "Confirmar e Executar Reembolso"}
+              {submitting ? "Processando reembolso..." : "Confirmar e executar reembolso"}
             </Button>
-          </>
+          </div>
         ) : (
-          <Button onClick={closeModal}>Fechar</Button>
+          <Button onClick={closeModal} className="h-11 flex-1 sm:flex-none">
+            Fechar
+          </Button>
         )
       }
     >
       {loadingPreflight ? (
-        <div className="flex flex-col items-center justify-center min-h-[180px] gap-3">
+        <div className="flex min-h-[200px] flex-col items-center justify-center gap-3">
           <ThreeDotsLoader />
-          <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-            Consultando saldos e meios de pagamento ao vivo no Mercado Pago...
-          </p>
+          <div className="text-center">
+            <p className="text-sm font-medium text-brand-dark dark:text-dark-heading">
+              Consultando saldos no Mercado Pago
+            </p>
+            <p className="mt-1 text-xs text-brand-inactive-text dark:text-dark-body">
+              Buscando meios de pagamento e valores disponíveis ao vivo.
+            </p>
+          </div>
         </div>
       ) : preflightError || !preflight ? (
-        <InfoCard
-          color="red"
-          message={preflightError || "Não foi possível carregar os dados de pagamento do pedido."}
-        />
+        <div className="space-y-4">
+          <InfoCard
+            color="red"
+            title="Não foi possível carregar o reembolso"
+            message={preflightError || "Não foi possível carregar os dados de pagamento do pedido."}
+          />
+        </div>
       ) : !preflight.smtp2goConfigured ? (
         <InfoCard
           color="red"
+          title="Verificação por e-mail indisponível"
           message="O serviço de envio de e-mails de verificação (SMTP2GO) não está disponível neste ambiente no momento."
         />
       ) : !preflight.eligible ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <InfoCard
             color="orange"
+            title="Reembolso indisponível"
             message={
               preflight.ineligibleReason ||
               "Este pedido não possui saldo elegível para reembolso no momento."
@@ -500,207 +529,277 @@ export function SellerMpRefundModal({
           />
         </div>
       ) : step === "configure" ? (
-        <div className="space-y-4">
-          <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 p-3.5 text-xs text-red-900 dark:text-red-200 flex items-start gap-2.5">
-            <AlertCircleIcon className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Digite o valor exato em cada meio que deseja reembolsar</p>
-              <p className="mt-0.5">
-                Deixe em branco ou zerado os meios que não devem ser reembolsados. Valores em{" "}
-                <strong>Mercado Pago</strong> disparam estorno real e irreversível na API do MP;
-                valores em meios <strong>Direto / Manual</strong> são registrados no financeiro e
-                histórico (você realiza o repasse direto ao cliente).
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-brand-dark dark:text-dark-heading">
-              Valores por Meio de Pagamento <span className="text-brand-red">*</span>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Badge variant="blue" icon={null}>
+              Etapa 1 de 2
+            </Badge>
+            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+              Pedido #{preflight.orderNumber} • {preflight.customerName}
             </span>
-            <div className="flex items-center gap-3 text-xs">
-              <button
-                type="button"
-                onClick={fillAllMax}
-                className="font-semibold text-brand-green hover:underline"
-              >
-                Reembolsar tudo
-              </button>
-              <button
-                type="button"
-                onClick={clearAllAmounts}
-                className="font-semibold text-brand-inactive-text hover:underline"
-              >
-                Zerar
-              </button>
+          </div>
+
+          <InfoCard
+            color="orange"
+            title="Revise os valores antes de continuar"
+            message={
+              <>
+                Deixe zerado o meio que não deve ser reembolsado. Valores em{" "}
+                <strong className="font-semibold">Mercado Pago</strong> disparam estorno real e
+                irreversível na API do MP; valores em{" "}
+                <strong className="font-semibold">meios diretos/manuais</strong> são registrados no
+                financeiro e no histórico do pedido.
+              </>
+            }
+          />
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                  Valores por meio de pagamento <span className="text-brand-red">*</span>
+                </h4>
+                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                  Informe o valor exato que deseja reembolsar em cada meio.
+                </p>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  onClick={fillAllMax}
+                >
+                  Reembolsar tudo
+                </Button>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-8 px-2 text-xs text-brand-inactive-text dark:text-dark-body"
+                  onClick={clearAllAmounts}
+                >
+                  Zerar
+                </Button>
+              </div>
+            </div>
+
+            <div className="max-h-[280px] space-y-3 overflow-y-auto pr-1">
+              {eligibleLegs.map((leg) => {
+                const isMp = leg.kind === "mercadopago"
+                return (
+                  <div
+                    key={leg.legKey}
+                    className="space-y-3 rounded-2xl border border-brand-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                            isMp
+                              ? "bg-brand-blue-secondary text-brand-blue dark:bg-blue-950/30"
+                              : "bg-brand-orange-secondary text-brand-orange dark:bg-orange-950/30"
+                          }`}
+                        >
+                          {isMp ? <CreditCardIcon size={16} /> : <MoneyIcon size={16} />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-bold text-brand-dark dark:text-dark-heading">
+                              {leg.label}
+                            </p>
+                            <Badge variant={isMp ? "blue" : "gray"} icon={null}>
+                              {isMp ? "Mercado Pago" : "Manual"}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-xs text-brand-inactive-text dark:text-dark-body">
+                            {isMp
+                              ? `Estorno automático MP${leg.mpPaymentId ? ` • ID ${leg.mpPaymentId}` : ""}`
+                              : "Registro manual/direto no ERP"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="block text-[11px] text-brand-inactive-text dark:text-dark-body">
+                          Disponível
+                        </span>
+                        <span className="block text-sm font-bold text-brand-dark dark:text-dark-heading">
+                          {formatCurrency(leg.remainingRefundableAmount)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          type="text"
+                          inputMode="decimal"
+                          value={legAmounts[leg.legKey] ?? ""}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                            setLegAmounts((prev) => ({ ...prev, [leg.legKey]: e.target.value }))
+                          }
+                          placeholder="0,00"
+                          prefix={
+                            <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
+                              R$
+                            </span>
+                          }
+                          aria-label={`Valor para ${leg.label}`}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-[42px] shrink-0"
+                        onClick={() =>
+                          setLegAmounts((prev) => ({
+                            ...prev,
+                            [leg.legKey]: formatInputAmount(leg.remainingRefundableAmount),
+                          }))
+                        }
+                      >
+                        Integral
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-            {eligibleLegs.map((leg) => (
-              <div
-                key={leg.legKey}
-                className="rounded-xl border border-brand-border dark:border-dark-border p-3 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">
-                      {leg.label}
-                    </p>
-                    <p className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                      {leg.kind === "mercadopago"
-                        ? `Estorno automático MP • ID ${leg.mpPaymentId}`
-                        : "Registro manual/direto no ERP"}
-                    </p>
-                  </div>
-                  <Badge variant={leg.kind === "mercadopago" ? "blue" : "gray"}>
-                    Até {formatCurrency(leg.remainingRefundableAmount)}
-                  </Badge>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <Input
-                      type="text"
-                      inputMode="decimal"
-                      value={legAmounts[leg.legKey] ?? ""}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-                        setLegAmounts((prev) => ({ ...prev, [leg.legKey]: e.target.value }))
-                      }
-                      placeholder="0,00"
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setLegAmounts((prev) => ({
-                        ...prev,
-                        [leg.legKey]: formatInputAmount(leg.remainingRefundableAmount),
-                      }))
-                    }
-                  >
-                    Integral
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Live total summary */}
-          <div className="rounded-xl bg-brand-gray/40 dark:bg-dark-border/30 p-3.5 space-y-1 text-xs">
+          <div className="space-y-2.5 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
             {parsedSelection.totalMp > 0 && (
-              <div className="flex justify-between">
-                <span className="text-brand-inactive-text dark:text-dark-body">
-                  Estorno automático (Mercado Pago):
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-brand-inactive-text dark:text-dark-body">
+                  Estorno automático (Mercado Pago)
                 </span>
-                <strong className="text-brand-dark dark:text-dark-heading">
+                <strong className="font-semibold text-brand-dark dark:text-dark-heading">
                   {formatCurrency(parsedSelection.totalMp)}
                 </strong>
               </div>
             )}
             {parsedSelection.totalManual > 0 && (
-              <div className="flex justify-between">
-                <span className="text-brand-inactive-text dark:text-dark-body">
-                  Registro manual / direto:
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-brand-inactive-text dark:text-dark-body">
+                  Registro manual/direto
                 </span>
-                <strong className="text-brand-dark dark:text-dark-heading">
+                <strong className="font-semibold text-brand-dark dark:text-dark-heading">
                   {formatCurrency(parsedSelection.totalManual)}
                 </strong>
               </div>
             )}
-            <div className="flex justify-between pt-1 border-t border-brand-border/50 dark:border-dark-border/50 text-sm">
-              <span className="font-bold text-brand-dark dark:text-dark-heading">
-                Total a reembolsar:
+            <div className="flex items-center justify-between gap-3 border-t border-dashed border-brand-border pt-2.5 dark:border-dark-border">
+              <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                Total a reembolsar
               </span>
-              <strong className="text-red-600 dark:text-red-400">
+              <span className="text-lg font-bold tracking-tight text-brand-dark dark:text-dark-heading">
                 {formatCurrency(parsedSelection.total)}
-              </strong>
+              </span>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading">
-              Motivo do Reembolso <span className="text-brand-red">*</span>
-            </label>
             <FormTextarea
+              name="seller-refund-reason"
+              label="Motivo do reembolso"
+              required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={3}
+              maxLength={1000}
+              showCharacterCount
               placeholder="Informe o motivo do reembolso (será salvo no histórico do pedido e enviado no e-mail do cliente)."
             />
             <p className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-              Mínimo de 10 caracteres ({reason.trim().length}/1000).
+              Mínimo de 10 caracteres.
             </p>
           </div>
 
           {modalError && <InfoCard color="red" message={modalError} />}
         </div>
       ) : step === "verify" && otpChallenge ? (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/30 p-3.5 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-brand-inactive-text dark:text-dark-body">
-                Total travado neste código:
-              </span>
-              <strong className="text-red-600 dark:text-red-400 text-sm">
-                {formatCurrency(otpChallenge.amount)}
-              </strong>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Badge variant="orange" icon={null}>
+              Etapa 2 de 2
+            </Badge>
+            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+              Pedido #{preflight.orderNumber} • {preflight.customerName}
+            </span>
+          </div>
+
+          <div className="space-y-3 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                Resumo do reembolso
+              </h4>
+              <Badge variant="red" icon={null}>
+                Irreversível
+              </Badge>
             </div>
 
-            <div className="space-y-1 pt-1 border-t border-brand-border/40 dark:border-dark-border/40">
+            <div className="space-y-1.5">
               {otpChallenge.legs.map((l) => (
-                <div key={l.legKey} className="flex justify-between gap-2">
-                  <span className="text-brand-dark dark:text-dark-heading truncate">
-                    • {l.label} ({l.kind === "mercadopago" ? "MP" : "Manual"})
+                <div key={l.legKey} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="truncate text-brand-dark dark:text-dark-heading">
+                    {l.label}{" "}
+                    <span className="text-brand-inactive-text dark:text-dark-body">
+                      ({l.kind === "mercadopago" ? "Mercado Pago" : "Manual"})
+                    </span>
                   </span>
-                  <strong className="text-brand-dark dark:text-dark-heading shrink-0">
+                  <strong className="shrink-0 font-semibold text-brand-dark dark:text-dark-heading">
                     {formatCurrency(l.amount)}
                   </strong>
                 </div>
               ))}
             </div>
 
-            <div className="flex justify-between pt-1 border-t border-brand-border/40 dark:border-dark-border/40">
-              <span className="text-brand-inactive-text dark:text-dark-body">
-                Código enviado por e-mail para:
+            <div className="flex items-center justify-between gap-3 border-t border-dashed border-brand-border pt-3 dark:border-dark-border">
+              <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                Total a reembolsar
               </span>
-              <strong className="text-brand-dark dark:text-dark-heading">
-                {otpChallenge.maskedEmail}
-              </strong>
+              <span className="text-lg font-bold tracking-tight text-brand-dark dark:text-dark-heading">
+                {formatCurrency(otpChallenge.amount)}
+              </span>
             </div>
-            <div className="flex justify-between items-center">
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-brand-border pt-3 text-xs dark:border-dark-border">
               <span className="text-brand-inactive-text dark:text-dark-body">
-                Tempo restante do código:
+                Código enviado para{" "}
+                <strong className="font-semibold text-brand-dark dark:text-dark-heading">
+                  {otpChallenge.maskedEmail}
+                </strong>
               </span>
               <div className="flex items-center gap-2">
-                <strong
-                  className={
+                <span
+                  className={`font-semibold tabular-nums ${
                     remainingSeconds <= 60
-                      ? "text-red-600"
+                      ? "text-brand-red"
                       : "text-brand-dark dark:text-dark-heading"
-                  }
+                  }`}
                 >
                   {remainingSeconds > 0 ? formattedCountdown : "Expirado"}
-                </strong>
-                <button
+                </span>
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0 text-xs"
                   onClick={() => void handleRequestOtp()}
                   disabled={submitting}
-                  className="text-brand-green font-semibold hover:underline"
                 >
                   Reenviar
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5">
-              Código de 6 dígitos enviado no seu e-mail <span className="text-brand-red">*</span>
-            </label>
+          <div className="space-y-4">
             <Input
+              label="Código de verificação (6 dígitos)"
+              required
               type="text"
               inputMode="numeric"
               maxLength={6}
@@ -712,38 +811,32 @@ export function SellerMpRefundModal({
               autoComplete="one-time-code"
               autoFocus
             />
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5">
-              Senha da sua conta Dudit <span className="text-brand-red">*</span>
-            </label>
-            <div className="relative">
-              <Input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-                  setPassword(e.target.value)
-                }
-                placeholder="Digite sua senha de acesso..."
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-inactive-text hover:text-brand-dark dark:hover:text-dark-heading"
-              >
-                <EyeIcon className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-brand-dark dark:text-dark-heading mb-1.5">
-              Digite <strong className="font-mono">REEMBOLSAR</strong> para confirmar{" "}
-              <span className="text-brand-red">*</span>
-            </label>
             <Input
+              label="Senha da sua conta Dudit"
+              required
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                setPassword(e.target.value)
+              }
+              placeholder="Digite sua senha de acesso..."
+              autoComplete="current-password"
+              suffix={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  className="text-brand-inactive-text transition-colors hover:text-brand-dark dark:hover:text-dark-heading"
+                >
+                  <EyeIcon className="h-4 w-4" />
+                </button>
+              }
+            />
+
+            <Input
+              label="Digite REEMBOLSAR para confirmar"
+              required
               type="text"
               value={confirmationPhrase}
               onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -754,80 +847,95 @@ export function SellerMpRefundModal({
             />
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 p-3.5">
-            <Checkbox
-              checked={acknowledgeIrreversible}
-              onChange={(checked: boolean) => setAcknowledgeIrreversible(Boolean(checked))}
-            />
-            <button
-              type="button"
-              onClick={() => setAcknowledgeIrreversible(!acknowledgeIrreversible)}
-              className="text-left text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed select-none"
-            >
-              Estou ciente de que este reembolso de{" "}
-              <strong>{formatCurrency(otpChallenge.amount)}</strong>{" "}
-              {otpChallenge.hasMpLegs && otpChallenge.hasManualLegs
-                ? "estornará dinheiro real de forma irreversível na minha conta Mercado Pago (meios MP) e registrará o reembolso manual para devolução direta ao cliente (meios manuais),"
-                : otpChallenge.hasMpLegs
-                  ? "movimenta dinheiro real na minha conta Mercado Pago e é irreversível,"
-                  : "será registrado no financeiro e histórico do pedido e que o repasse do valor em meio manual/direto é de minha responsabilidade,"}{" "}
-              ficará salvo no histórico do pedido e notificará o cliente por e-mail e Dudit/PWA.
-            </button>
-          </div>
+          <InfoCard
+            color="orange"
+            title="Ciência da operação"
+            message={
+              <>
+                Estou ciente de que este reembolso de{" "}
+                <strong className="font-semibold">
+                  {formatCurrency(otpChallenge.amount)}
+                </strong>{" "}
+                {otpChallenge.hasMpLegs && otpChallenge.hasManualLegs
+                  ? "estornará dinheiro real de forma irreversível na minha conta Mercado Pago (meios MP) e registrará o reembolso manual para devolução direta ao cliente (meios manuais),"
+                  : otpChallenge.hasMpLegs
+                    ? "movimenta dinheiro real na minha conta Mercado Pago e é irreversível,"
+                    : "será registrado no financeiro e histórico do pedido e que o repasse do valor em meio manual/direto é de minha responsabilidade,"}{" "}
+                ficará salvo no histórico do pedido e notificará o cliente por e-mail e Dudit/PWA.
+              </>
+            }
+            bottomElement={
+              <Checkbox
+                checked={acknowledgeIrreversible}
+                onChange={(checked) => setAcknowledgeIrreversible(Boolean(checked))}
+                label="Confirmo que estou ciente e autorizo o reembolso"
+              />
+            }
+          />
 
           {modalError && <InfoCard color="red" message={modalError} />}
         </div>
       ) : step === "done" && executionResult ? (
-        <div className="space-y-4">
-          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 p-4 flex items-start gap-3">
-            <CheckCircleIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-sm text-emerald-900 dark:text-emerald-100 space-y-1">
-              <p className="font-bold">
-                Reembolso total de {formatCurrency(executionResult.totalAmount)} concluído!
-              </p>
-              {executionResult.hasPartialFailure && (
-                <p className="text-xs text-amber-700 dark:text-amber-300">
-                  Um ou mais meios não puderam ser processados — confira o detalhamento abaixo.
-                </p>
-              )}
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Badge variant={executionResult.hasPartialFailure ? "orange" : "green"} icon={null}>
+              {executionResult.hasPartialFailure ? "Concluído com pendências" : "Concluído"}
+            </Badge>
+            <span className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
+              Pedido #{preflight.orderNumber} • {preflight.customerName}
+            </span>
+          </div>
+
+          <InfoCard
+            color={executionResult.hasPartialFailure ? "orange" : "green"}
+            title={
+              executionResult.hasPartialFailure
+                ? "Reembolso parcialmente concluído"
+                : "Reembolso concluído"
+            }
+            message={
+              executionResult.hasPartialFailure
+                ? `Total de ${formatCurrency(executionResult.totalAmount)} processado. Um ou mais meios não puderam ser concluídos — confira o detalhamento abaixo.`
+                : `Total de ${formatCurrency(executionResult.totalAmount)} reembolsado com sucesso.`
+            }
+          />
+
+          <div className="space-y-3 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
+            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+              Resultado por meio de pagamento
+            </p>
+            <div className="divide-y divide-brand-border dark:divide-dark-border">
+              {executionResult.legResults.map((leg) => {
+                const badge = getRefundStatusBadge(leg.status)
+                return (
+                  <div key={leg.legKey} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                        {leg.label} — {formatCurrency(leg.amount)}
+                      </span>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </div>
+                    {leg.mpRefundId && (
+                      <span className="block font-mono text-[11px] text-brand-inactive-text dark:text-dark-body">
+                        ID Reembolso MP: {leg.mpRefundId}
+                      </span>
+                    )}
+                    {leg.error && (
+                      <span className="block text-[11px] text-brand-red">
+                        Erro: {leg.error}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          <div className="rounded-xl border border-brand-border dark:border-dark-border p-3.5 space-y-2 text-xs">
-            <p className="font-bold text-brand-dark dark:text-dark-heading">
-              Resultado por meio de pagamento:
+          <div className="space-y-2 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
+            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+              Ações concluídas automaticamente
             </p>
-            {executionResult.legResults.map((leg) => {
-              const badge = getRefundStatusBadge(leg.status)
-              return (
-                <div
-                  key={leg.legKey}
-                  className="flex flex-col gap-1 py-1.5 border-b last:border-b-0 border-brand-border/40 dark:border-dark-border/40"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-brand-dark dark:text-dark-heading">
-                      {leg.label} — {formatCurrency(leg.amount)}
-                    </span>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                  </div>
-                  {leg.mpRefundId && (
-                    <span className="text-[11px] font-mono text-brand-inactive-text dark:text-dark-body">
-                      ID Reembolso MP: {leg.mpRefundId}
-                    </span>
-                  )}
-                  {leg.error && (
-                    <span className="text-[11px] text-red-600 dark:text-red-400">
-                      Erro: {leg.error}
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="rounded-xl border border-brand-border dark:border-dark-border p-4 space-y-2 text-xs text-brand-dark dark:text-dark-heading">
-            <p className="font-bold">Ações concluídas automaticamente:</p>
-            <ul className="space-y-1.5 list-disc pl-4 text-brand-inactive-text dark:text-dark-body">
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-brand-inactive-text dark:text-dark-body">
               <li>Histórico do pedido atualizado (visível para você e para o cliente).</li>
               <li>
                 E-mail de comprovante ao cliente:{" "}
@@ -932,273 +1040,268 @@ export function SellerMpRefundPanel({
 
   return (
     <div className="space-y-6">
+      <HorizontalKPICard
+        items={[
+          {
+            title: "Total pago no pedido",
+            value: formatCurrency(preflight.orderTotalPaid),
+            icon: MoneyIcon,
+            iconBg: "bg-brand-green-light dark:bg-dark-border/50",
+            iconColor: "text-brand-dark dark:text-dark-heading",
+          },
+          {
+            title: "Já reembolsado",
+            value: formatCurrency(preflight.orderTotalAlreadyRefunded),
+            icon: HistoryIcon,
+            iconBg: "bg-brand-blue-secondary dark:bg-blue-950/30",
+            iconColor: "text-brand-blue",
+          },
+          {
+            title: "Estornável via Mercado Pago",
+            value: formatCurrency(preflight.totalMpRemaining),
+            icon: CreditCardIcon,
+            iconBg: "bg-brand-green-secondary dark:bg-emerald-950/30",
+            iconColor: "text-brand-green",
+          },
+          {
+            title: "Reembolsável manual",
+            value: formatCurrency(preflight.totalManualRemaining),
+            icon: MoneyIcon,
+            iconBg: "bg-brand-orange-secondary dark:bg-orange-950/30",
+            iconColor: "text-brand-orange",
+          },
+        ]}
+      />
+
       <FormSection
-        title="Reembolso do Pedido (Mercado Pago & Meios Diretos)"
-        description="Defina valores integrais ou parciais por meio de pagamento utilizado no pedido. Pagamentos via Mercado Pago (Pix, cartão, boleto, saldo MP ou parcelado, em até 180 dias) são estornados automaticamente pela API; meios diretos/manuais (dinheiro, Pix direto, maquininha) ficam registrados no financeiro e histórico. Exige código por e-mail, senha e confirmação."
-      >
-        <div className="space-y-5">
-          {/* Summary Header Card */}
-          <div className="rounded-xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <ShieldIcon className="w-5 h-5 text-brand-green shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                    Resumo Financeiro para Reembolso
-                  </h3>
-                  <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                    Pedido #{preflight.orderNumber}
-                    {preflight.returnCode ? ` • ${preflight.returnCode}` : ""} • Cliente:{" "}
-                    {preflight.customerName}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Badge variant={preflight.eligible ? "green" : "red"}>
-                  {preflight.eligible ? "Elegível para reembolso" : "Indisponível"}
-                </Badge>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void loadPreflight()}
-                  leftIcon={<ReloadIcon size={14} />}
-                >
-                  Atualizar
-                </Button>
-              </div>
-            </div>
-
-            {/* Order-level metrics */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-brand-border/50 dark:border-dark-border/50">
-              <div className="rounded-lg bg-brand-gray/40 dark:bg-dark-border/30 p-3">
-                <span className="block text-[11px] font-semibold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body">
-                  Total Pago no Pedido
-                </span>
-                <span className="mt-1 block text-sm font-bold text-brand-dark dark:text-dark-heading">
-                  {formatCurrency(preflight.orderTotalPaid)}
-                </span>
-              </div>
-
-              <div className="rounded-lg bg-brand-gray/40 dark:bg-dark-border/30 p-3">
-                <span className="block text-[11px] font-semibold uppercase tracking-wide text-brand-inactive-text dark:text-dark-body">
-                  Já Reembolsado
-                </span>
-                <span className="mt-1 block text-sm font-bold text-brand-dark dark:text-dark-heading">
-                  {formatCurrency(preflight.orderTotalAlreadyRefunded)}
-                </span>
-              </div>
-
-              <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 p-3">
-                <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                  Estornável (Mercado Pago)
-                </span>
-                <span className="mt-1 block text-base font-extrabold text-emerald-700 dark:text-emerald-300">
-                  {formatCurrency(preflight.totalMpRemaining)}
-                </span>
-              </div>
-
-              <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 p-3">
-                <span className="block text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">
-                  Reembolsável (Manual)
-                </span>
-                <span className="mt-1 block text-base font-extrabold text-blue-700 dark:text-blue-300">
-                  {formatCurrency(preflight.totalManualRemaining)}
-                </span>
-              </div>
-            </div>
-
-            {/* Per-leg breakdown list */}
-            {preflight.legs.length > 0 && (
-              <div className="space-y-2.5 pt-2 border-t border-brand-border/50 dark:border-dark-border/50">
-                <p className="text-xs font-bold text-brand-dark dark:text-dark-heading">
-                  Meios de Pagamento Identificados ({preflight.legs.length})
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {preflight.legs.map((leg) => (
-                    <div
-                      key={leg.legKey}
-                      className="rounded-xl border border-brand-border dark:border-dark-border p-3.5 space-y-2 bg-brand-gray/20 dark:bg-dark-border/20"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">
-                            {leg.label}
-                          </p>
-                          {leg.mpPaymentId && (
-                            <p className="text-[11px] font-mono text-brand-inactive-text dark:text-dark-body">
-                              ID MP: {leg.mpPaymentId}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Badge variant={leg.kind === "mercadopago" ? "blue" : "gray"}>
-                            {leg.kind === "mercadopago" ? "Automático MP" : "Direto / Manual"}
-                          </Badge>
-                          <Badge variant={leg.eligible ? "green" : "red"}>
-                            {leg.eligible ? "Disponível" : "Indisponível"}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 text-xs pt-1">
-                        <div>
-                          <span className="block text-[10px] uppercase text-brand-inactive-text dark:text-dark-body">
-                            Pago
-                          </span>
-                          <strong className="text-brand-dark dark:text-dark-heading">
-                            {formatCurrency(leg.paidAmount)}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase text-brand-inactive-text dark:text-dark-body">
-                            Reembolsado
-                          </span>
-                          <strong className="text-brand-dark dark:text-dark-heading">
-                            {formatCurrency(leg.alreadyRefundedAmount)}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase text-brand-inactive-text dark:text-dark-body">
-                            Disponível
-                          </span>
-                          <strong className="text-emerald-700 dark:text-emerald-400">
-                            {formatCurrency(leg.remainingRefundableAmount)}
-                          </strong>
-                        </div>
-                      </div>
-
-                      {leg.kind === "mercadopago" && leg.daysRemaining !== null && (
-                        <p className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                          Janela MP 180 dias:{" "}
-                          <strong
-                            className={
-                              leg.within180Days
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-red-600 dark:text-red-400"
-                            }
-                          >
-                            {leg.within180Days
-                              ? `${leg.daysRemaining} dia(s) restante(s)`
-                              : "Prazo expirado"}
-                          </strong>
-                        </p>
-                      )}
-
-                      {!leg.eligible && leg.ineligibleReason && (
-                        <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                          {leg.ineligibleReason}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {!preflight.smtp2goConfigured && (
-              <InfoCard
-                color="red"
-                message="O serviço de envio de e-mails de verificação (SMTP2GO) não está disponível neste ambiente no momento."
-              />
-            )}
-
-            {!preflight.eligible && preflight.ineligibleReason && (
-              <InfoCard color="orange" message={preflight.ineligibleReason} />
-            )}
-
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-brand-inactive-text dark:text-dark-body max-w-xl">
-                O pedido só é marcado como cancelado automaticamente se a soma de todos os reembolsos atingir 100% do valor pago. O cliente recebe e-mail e notificação Dudit/PWA.
-              </p>
-
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => setModalOpen(true)}
-                disabled={!preflight.eligible || !preflight.smtp2goConfigured}
-                leftIcon={<ShieldIcon size={16} />}
-              >
-                Iniciar Reembolso
-              </Button>
-            </div>
+        title="Meios de pagamento"
+        titleRight={
+          <Badge variant={preflight.eligible ? "green" : "red"}>
+            {preflight.eligible ? "Elegível" : "Indisponível"}
+          </Badge>
+        }
+        description={`Pedido #${preflight.orderNumber}${preflight.returnCode ? ` • ${preflight.returnCode}` : ""} • Cliente: ${preflight.customerName}`}
+        headerRight={
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadPreflight()}
+              leftIcon={<ReloadIcon size={14} />}
+              aria-label="Atualizar dados de reembolso"
+            >
+              <span className="hidden sm:inline">Atualizar</span>
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setModalOpen(true)}
+              disabled={!preflight.eligible || !preflight.smtp2goConfigured}
+              leftIcon={<ShieldIcon size={14} />}
+            >
+              Iniciar Reembolso
+            </Button>
           </div>
+        }
+      >
+        {!preflight.smtp2goConfigured && (
+          <InfoCard
+            color="red"
+            message="O serviço de envio de e-mails de verificação (SMTP2GO) não está disponível neste ambiente no momento."
+          />
+        )}
 
-          {/* Existing refunds history */}
-          {preflight.existingRefunds.length > 0 && (
-            <div className="rounded-xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface p-5 space-y-3">
-              <h4 className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                Reembolsos Registrados neste Pedido ({preflight.existingRefunds.length})
-              </h4>
-              <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
-                {preflight.existingRefunds.map((ref) => {
-                  const statusBadge = getRefundStatusBadge(ref.status)
-                  const isDudit = ref.initiated_by_role === "dudit_super_admin"
-                  return (
-                    <div key={ref.id} className="py-3 first:pt-0 last:pb-0 flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                            {formatCurrency(ref.amount)}
-                          </span>
-                          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-                          <Badge variant={isDudit ? "green" : "gray"}>
-                            {isDudit ? "Executado pela Dudit" : "Vendedor / ERP"}
-                          </Badge>
-                          <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-                            ({ref.payment_method || ref.payment_provider || "Mercado Pago"} •{" "}
-                            {ref.refund_type === "full" ? "Integral" : "Parcial"})
-                          </span>
-                        </div>
-                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-                          {formatDateTime(ref.created_at)}
+        {!preflight.eligible && preflight.ineligibleReason && (
+          <InfoCard color="orange" message={preflight.ineligibleReason} />
+        )}
+
+        {preflight.legs.length > 0 ? (
+          <div className="space-y-3">
+            {preflight.legs.map((leg) => {
+              const isMp = leg.kind === "mercadopago"
+              return (
+                <ListItem
+                  key={leg.legKey}
+                  className="px-4 py-3.5 cursor-default hover:border-brand-border dark:hover:border-dark-border"
+                  icon={
+                    isMp ? (
+                      <CreditCardIcon size={18} className="text-brand-blue dark:text-blue-400" />
+                    ) : (
+                      <MoneyIcon size={18} className="text-brand-orange dark:text-orange-400" />
+                    )
+                  }
+                  iconContainerClassName={
+                    isMp
+                      ? "bg-brand-blue-secondary dark:bg-blue-950/30 border-transparent"
+                      : "bg-brand-orange-secondary dark:bg-orange-950/30 border-transparent"
+                  }
+                  title={leg.label}
+                  description={
+                    <span className="block space-y-0.5">
+                      <span className="block">
+                        {isMp ? "Estorno automático via Mercado Pago" : "Registro manual / direto no ERP"}
+                        {leg.mpPaymentId ? ` • ID MP ${leg.mpPaymentId}` : ""}
+                      </span>
+                      <span className="block">
+                        Pago {formatCurrency(leg.paidAmount)} • Reembolsado{" "}
+                        {formatCurrency(leg.alreadyRefundedAmount)}
+                      </span>
+                      {isMp && leg.daysRemaining !== null && (
+                        <span
+                          className={`block font-medium ${
+                            leg.within180Days
+                              ? "text-brand-green"
+                              : "text-brand-red"
+                          }`}
+                        >
+                          Janela MP de 180 dias:{" "}
+                          {leg.within180Days
+                            ? `${leg.daysRemaining} dia(s) restante(s)`
+                            : "prazo expirado"}
+                        </span>
+                      )}
+                      {!leg.eligible && leg.ineligibleReason && (
+                        <span className="block font-medium text-brand-orange">
+                          {leg.ineligibleReason}
+                        </span>
+                      )}
+                    </span>
+                  }
+                  right={
+                    <div className="flex flex-col items-end gap-1.5 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <Badge variant={isMp ? "blue" : "gray"} icon={null}>
+                          {isMp ? "Mercado Pago" : "Manual"}
+                        </Badge>
+                        <Badge variant={leg.eligible ? "green" : "red"}>
+                          {leg.eligible ? "Disponível" : "Indisponível"}
+                        </Badge>
+                      </div>
+                      <div>
+                        <span className="block text-sm font-bold text-brand-dark dark:text-dark-heading">
+                          {formatCurrency(leg.remainingRefundableAmount)}
+                        </span>
+                        <span className="block text-[11px] text-brand-inactive-text dark:text-dark-body">
+                          disponível para reembolso
                         </span>
                       </div>
+                    </div>
+                  }
+                />
+              )
+            })}
+          </div>
+        ) : (
+          <InfoCard
+            color="gray"
+            message="Nenhum meio de pagamento elegível foi identificado para este pedido."
+          />
+        )}
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-inactive-text dark:text-dark-body">
-                        {ref.mp_payment_id && (
-                          <span>
-                            ID Pagamento MP:{" "}
-                            <strong className="font-mono text-brand-dark dark:text-dark-heading">
-                              {ref.mp_payment_id}
-                            </strong>
-                          </span>
-                        )}
-                        {ref.mp_refund_id && (
-                          <span>
-                            ID Reembolso MP:{" "}
-                            <strong className="font-mono text-brand-dark dark:text-dark-heading">
-                              {ref.mp_refund_id}
-                            </strong>
-                          </span>
-                        )}
-                        {ref.mp_refund_status && (
-                          <span>
-                            Status MP: <strong className="uppercase">{ref.mp_refund_status}</strong>
-                          </span>
-                        )}
-                      </div>
+        <InfoCard
+          color="gray"
+          message={
+            <>
+              Pagamentos via <strong className="font-semibold">Mercado Pago</strong> são
+              estornados automaticamente pela API em até 180 dias. Meios{" "}
+              <strong className="font-semibold">diretos/manuais</strong> ficam registrados no
+              financeiro e no histórico para repasse ao cliente. O pedido só é marcado como
+              cancelado quando a soma dos reembolsos atinge 100% do valor pago — o cliente recebe
+              e-mail e notificação Dudit/PWA.
+            </>
+          }
+        />
+      </FormSection>
+
+      {preflight.existingRefunds.length > 0 && (
+        <FormSection
+          title="Reembolsos registrados"
+          titleRight={
+            <Badge variant="gray" icon={null}>
+              {preflight.existingRefunds.length}
+            </Badge>
+          }
+        >
+          <div className="space-y-3">
+            {preflight.existingRefunds.map((ref) => {
+              const statusBadge = getRefundStatusBadge(ref.status)
+              const isDudit = ref.initiated_by_role === "dudit_super_admin"
+              return (
+                <ListItem
+                  key={ref.id}
+                  className="px-4 py-3.5 cursor-default hover:border-brand-border dark:hover:border-dark-border"
+                  icon={<HistoryIcon size={18} className="text-brand-dark dark:text-dark-heading" />}
+                  iconContainerClassName="bg-brand-slate dark:bg-dark-border/50 border-transparent"
+                  title={formatCurrency(ref.amount)}
+                  titleClassName="text-base"
+                  description={
+                    <span className="block space-y-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                        <Badge variant={isDudit ? "green" : "gray"} icon={null}>
+                          {isDudit ? "Executado pela Dudit" : "Vendedor / ERP"}
+                        </Badge>
+                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                          {ref.payment_method || ref.payment_provider || "Mercado Pago"} •{" "}
+                          {ref.refund_type === "full" ? "Integral" : "Parcial"}
+                        </span>
+                      </span>
+
+                      {(ref.mp_payment_id || ref.mp_refund_id || ref.mp_refund_status) && (
+                        <span className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-brand-inactive-text dark:text-dark-body">
+                          {ref.mp_payment_id && (
+                            <span>
+                              ID Pagamento MP:{" "}
+                              <strong className="font-mono text-brand-dark dark:text-dark-heading">
+                                {ref.mp_payment_id}
+                              </strong>
+                            </span>
+                          )}
+                          {ref.mp_refund_id && (
+                            <span>
+                              ID Reembolso MP:{" "}
+                              <strong className="font-mono text-brand-dark dark:text-dark-heading">
+                                {ref.mp_refund_id}
+                              </strong>
+                            </span>
+                          )}
+                          {ref.mp_refund_status && (
+                            <span>
+                              Status MP:{" "}
+                              <strong className="uppercase text-brand-dark dark:text-dark-heading">
+                                {ref.mp_refund_status}
+                              </strong>
+                            </span>
+                          )}
+                        </span>
+                      )}
 
                       {ref.admin_reason && (
-                        <p className="text-xs text-brand-dark dark:text-dark-heading bg-brand-gray/40 dark:bg-dark-border/30 rounded-lg px-3 py-2">
+                        <span className="block text-xs text-brand-dark dark:text-dark-heading">
                           <strong>Motivo:</strong> {ref.admin_reason}
-                        </p>
+                        </span>
                       )}
 
                       {ref.error_message && (
-                        <p className="text-xs text-red-600 dark:text-red-400">
+                        <span className="block text-xs text-brand-red">
                           Observação/Erro: {ref.error_message}
-                        </p>
+                        </span>
                       )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </FormSection>
+                    </span>
+                  }
+                  right={
+                    <span className="whitespace-nowrap text-xs text-brand-inactive-text dark:text-dark-body">
+                      {formatDateTime(ref.created_at)}
+                    </span>
+                  }
+                />
+              )
+            })}
+          </div>
+        </FormSection>
+      )}
 
       <SellerMpRefundModal
         isOpen={modalOpen}

@@ -940,7 +940,7 @@ export async function registerPartner(data: any) {
         logo_url: data.storeImageUrl || null,
         banner_url: data.bannerUrl || defaultBannerUrl,
         phone: normalizePhoneToE164(sanitizedPhone),
-        opening_hours: data.businessHours || null,
+        opening_hours: normalizeOpeningHours(data.businessHours),
         person_type: data.personType,
         cnpj: data.cnpj?.replace(/\D/g, "") || null,
         cpf: cpfEncrypted,
@@ -955,6 +955,15 @@ export async function registerPartner(data: any) {
       .single()
     if (storeError) {
       console.error("[registerPartner] Failed to create default store:", storeError.message)
+    } else if (newStore?.id) {
+      // O agendamento exige um profissional em partner_users; garante o dono
+      // como profissional padrão sem depender de visitar a tela de equipe.
+      try {
+        const { ensureOwnerPartnerUser } = await import("@/lib/services/partner-owner")
+        await ensureOwnerPartnerUser(newPartner.id, userId)
+      } catch (ownerErr) {
+        console.warn("[registerPartner] Owner partner user setup skipped:", ownerErr)
+      }
     }
 
     // Vincula indicação após criar a loja (para que CPF/CNPJ já existam no anti-fraude).

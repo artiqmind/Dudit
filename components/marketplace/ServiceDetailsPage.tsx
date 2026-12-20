@@ -957,13 +957,13 @@ export function ServiceDetailsPageClient({
 
     const isClosedOnSelectedDate = useMemo(() => {
         if (!selectedDate) return false
-        if (!partner.opening_hours) return false
 
         const DAYS_OF_WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
         const [year, month, day] = selectedDate.split("-").map(Number)
         const dateObj = new Date(year, month - 1, day)
         const dayOfWeek = DAYS_OF_WEEK[dateObj.getDay()]
 
+        // Sem horário cadastrado, aplica o expediente padrão (seg–sex 09–18).
         const normalized = normalizeOpeningHours(partner.opening_hours)
         const daySchedule = normalized[dayOfWeek]
         return daySchedule ? !daySchedule.enabled : false

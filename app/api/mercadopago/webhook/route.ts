@@ -1051,6 +1051,63 @@ async function processWebhookWithRetry(
         ? oldBreakdown.map((entry: any, i: number) => (i === mpLegIndex ? { ...entry, ...mpLeg } : entry))
         : [...oldBreakdown, mpLeg]
 
+    // ── External Mercado Pago refund detection (full OR partial refunds done in MP app/panel) ──
+    const mpRefundedAmountField = Number(paymentInfo.transaction_amount_refunded || 0)
+    const hasMpRefundSignal =
+      paymentInfo.status === "refunded" || mpRefundedAmountField > 0
+    let externalRefundSyncShouldCancel: boolean | null = null
+
+    if (hasMpRefundSignal && partnerId) {
+      try {
+        const {
+          fetchMercadoPagoPaymentRefunds,
+          syncExternalMercadoPagoRefunds,
+        } = await import("@/lib/mercadopago/sync-external-refunds")
+        const partnerTokenForRefunds = await getValidMercadoPagoAccessToken(partnerId)
+        const mpRefundsList = await fetchMercadoPagoPaymentRefunds(
+          paymentId.toString(),
+          partnerTokenForRefunds,
+        )
+
+        if (mpRefundsList.length > 0) {
+          const { data: orderMeta } = await supabase
+            .from("orders")
+            .select("order_number, customer_id, buyer_id, customer_name, paid_amount, total_amount, store_id, stores(name)")
+            .eq("id", orderId)
+            .maybeSingle()
+
+          const totalOrderPaid = Math.max(
+            Number(orderMeta?.paid_amount || orderData.paid_amount || 0),
+            Number(paymentInfo.transaction_amount || 0),
+          )
+          const syncRes = await syncExternalMercadoPagoRefunds({
+            supabase,
+            partnerId,
+            storeId: orderMeta?.store_id || orderData.store_id || null,
+            storeName: (orderMeta?.stores as any)?.name || null,
+            orderId,
+            orderNumber: String(orderMeta?.order_number || orderId.slice(0, 8).toUpperCase()),
+            customerId: orderMeta?.customer_id || null,
+            buyerUserId: orderMeta?.buyer_id || null,
+            customerName: orderMeta?.customer_name || null,
+            mpPaymentId: paymentId.toString(),
+            mpTransactionAmount: Number(paymentInfo.transaction_amount || 0),
+            mpRefunds: mpRefundsList,
+            totalOrderPaid,
+            logOrderHistory: true,
+            notifyCustomer: true,
+          })
+          externalRefundSyncShouldCancel = syncRes.shouldCancelOrder
+        }
+      } catch (refundSyncErr: any) {
+        SecureLogger.warn("[WEBHOOK] External MP refund sync failed (non-blocking)", {
+          orderId,
+          paymentId: paymentId.toString(),
+          error: refundSyncErr?.message || String(refundSyncErr),
+        })
+      }
+    }
+
     if (paymentInfo.status === "approved") {
       const { buildMpApprovedPaymentUpdate } = await import("@/lib/payments/mp-order-payment-update")
       const approvedUpdate = buildMpApprovedPaymentUpdate({
@@ -1081,8 +1138,11 @@ async function processWebhookWithRetry(
       // If order is already in payment_failed (card rejection during checkout),
       // keep it in payment_failed to allow recovery - only move to cancelled
       // for refunded/charged_back or when the rejection comes from a different context.
+      // For mixed-payment orders refunded via MP, only cancel if 100% of total order paid was refunded.
       if (paymentInfo.status === "rejected" && orderData.situation === "payment_failed") {
         orderStatus = "payment_failed"
+      } else if (paymentInfo.status === "refunded" && externalRefundSyncShouldCancel === false) {
+        orderStatus = orderData.situation
       } else {
         orderStatus = "cancelled"
       }
@@ -1225,7 +1285,7 @@ async function processWebhookWithRetry(
       if (notifyOrder) {
         import("@/lib/services/notification-automation.service")
           .then(({ onOrderStatusChanged }) =>
-            onOrderStatusChanged(notifyOrder, orderStatus, undefined),
+            await onOrderStatusChanged(notifyOrder, orderStatus, undefined),
           )
           .catch(console.error)
       }

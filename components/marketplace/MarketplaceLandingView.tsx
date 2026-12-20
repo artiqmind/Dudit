@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useRef } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/reusable/Button"
@@ -10,7 +10,7 @@ import {
     ChevronRightIcon,
     ArrowRightIcon,
 } from "@/lib/icons"
-import { COMMON_CITY_ACCENTS } from "@/components/marketplace/explorar-constants"
+import { formatCitySlugWithAccents, getCachedCityNamesMap, getCityNamesMap } from "@/lib/data/cities-loader"
 import { HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
 import { IndiqueEGanheBanner } from "./IndiqueEGanheBanner"
 import type { HomeSection } from "@/app/actions/marketplace/discover"
@@ -37,6 +37,7 @@ interface MarketplaceLandingViewProps {
 export function MarketplaceLandingView({
     userProfile,
     selectedCityName,
+    selectedCitySlug,
     isCityEmpty = false,
     onRequestLocation,
     isLocationLoading = false,
@@ -51,37 +52,24 @@ export function MarketplaceLandingView({
     const [searchQuery, setSearchQuery] = useState("")
     const [isInputFocused, setIsInputFocused] = useState(false)
     const searchInputRef = useRef<HTMLInputElement>(null)
+    const [cityNamesMap, setCityNamesMap] = useState<Record<string, string> | null>(() => getCachedCityNamesMap())
+
+    useEffect(() => {
+        if (cityNamesMap) return
+        let cancelled = false
+        getCityNamesMap()
+            .then((map) => {
+                if (!cancelled) setCityNamesMap(map)
+            })
+            .catch(() => {})
+        return () => {
+            cancelled = true
+        }
+    }, [cityNamesMap])
 
     const formatCitySlug = (slug: string): string => {
         if (!slug) return ""
-        if (slug === "brasil") return "Brasil"
-        if (slug.startsWith("estado-")) {
-            return slug.replace("estado-", "").toUpperCase()
-        }
-        const parts = slug.split("-")
-        const state = parts.pop()?.toUpperCase() || ""
-        const cityKey = parts.join("-")
-
-        let city = COMMON_CITY_ACCENTS[cityKey]
-        if (!city) {
-            city = parts
-                .map((p) => {
-                    if (p === "sao") return "São"
-                    if (p === "joao") return "João"
-                    if (p === "jose") return "José"
-                    if (p === "conceicao") return "Conceição"
-                    if (p === "ribeirao") return "Ribeirão"
-                    if (p === "uniao") return "União"
-                    if (p === "cristovao") return "Cristóvão"
-                    if (p === "sebastiao") return "Sebastião"
-                    if (p === "cambe") return "Cambé"
-                    if (p === "e") return "e"
-                    if (p === "do" || p === "da" || p === "dos" || p === "das" || p === "de") return p
-                    return p.charAt(0).toUpperCase() + p.slice(1)
-                })
-                .join(" ")
-        }
-        return `${city} - ${state}`
+        return formatCitySlugWithAccents(slug, cityNamesMap)
     }
 
     const filteredCities = useMemo(() => {
@@ -113,7 +101,14 @@ export function MarketplaceLandingView({
         }
     }
 
-    const effectiveCityName = selectedCityName && selectedCityName !== "Brasil" ? selectedCityName : null
+    const effectiveCityName = useMemo(() => {
+        if (!selectedCityName || selectedCityName === "Brasil") return null
+        if (selectedCitySlug && selectedCitySlug !== "brasil" && !selectedCitySlug.startsWith("estado-")) {
+            const officialName = cityNamesMap?.[selectedCitySlug.toLowerCase()]
+            if (officialName) return officialName
+        }
+        return selectedCityName
+    }, [selectedCityName, selectedCitySlug, cityNamesMap])
     const hasBrasilVitrines = Boolean(brasilTodoVitrinesSection?.items && brasilTodoVitrinesSection.items.length > 0)
     const hasBrasilProducts = Boolean(brasilTodoSection?.items && brasilTodoSection.items.length > 0)
     const hasBrasilDestaques = hasBrasilVitrines || hasBrasilProducts

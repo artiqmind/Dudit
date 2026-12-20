@@ -1416,7 +1416,7 @@ export async function fulfillMarketplaceOrder(
         const firstStoreId = group.services[0]?.storeId
         import("@/lib/services/notification-automation.service")
           .then(({ notifyAppointmentCreatedFromMarketplace }) =>
-            notifyAppointmentCreatedFromMarketplace({
+            await notifyAppointmentCreatedFromMarketplace({
               partnerId: order.partner_id,
               customerName: buyerName,
               serviceName: combinedServiceName,
@@ -1427,7 +1427,9 @@ export async function fulfillMarketplaceOrder(
               appointmentId: bookingResult.appointmentId!,
             })
           )
-          .catch((err) => console.error("[fulfillment] notifyAppointmentCreatedFromMarketplace error:", err))
+          .catch((err) =>
+            console.error("[fulfillment] notifyAppointmentCreatedFromMarketplace error:", err),
+          )
       }
     }
 

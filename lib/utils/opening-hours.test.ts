@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { isStoreOpen, getOpeningStatus, type OpeningHoursData } from "./opening-hours"
+import { isStoreOpen, getOpeningStatus, normalizeOpeningHours, type OpeningHoursData } from "./opening-hours"
 
 describe("isStoreOpen", () => {
   const sampleSchedule: OpeningHoursData = {
@@ -59,5 +59,44 @@ describe("isStoreOpen", () => {
     // Sábado às 03:00 UTC-3 (fechou às 02:00)
     const saturdayLateMorning = new Date("2026-09-19T03:00:00-03:00")
     expect(isStoreOpen(sampleSchedule, saturdayLateMorning, "America/Sao_Paulo")).toBe(false)
+  })
+
+  it("understands legacy array schedules", () => {
+    const legacy = [
+      { day: "Monday", isOpen: true, from: "09:00", to: "18:00" },
+      { day: "Tuesday", isOpen: true, from: "09:00", to: "18:00" },
+      { day: "Wednesday", isOpen: true, from: "09:00", to: "18:00" },
+      { day: "Thursday", isOpen: true, from: "09:00", to: "18:00" },
+      { day: "Friday", isOpen: true, from: "09:00", to: "18:00" },
+      { day: "Saturday", isOpen: false, from: "09:00", to: "13:00" },
+      { day: "Sunday", isOpen: false, from: "09:00", to: "13:00" },
+    ] as any
+    const mondayAfternoon = new Date("2026-09-14T14:30:00-03:00")
+    const sundayNoon = new Date("2026-09-20T12:00:00-03:00")
+    expect(isStoreOpen(legacy, mondayAfternoon, "America/Sao_Paulo")).toBe(true)
+    expect(isStoreOpen(legacy, sundayNoon, "America/Sao_Paulo")).toBe(false)
+  })
+})
+
+describe("normalizeOpeningHours", () => {
+  it("fills defaults when input is missing", () => {
+    const normalized = normalizeOpeningHours(null)
+    expect(normalized.monday).toEqual({ enabled: true, from: "09:00", to: "18:00" })
+    expect(normalized.sunday).toEqual({ enabled: false, from: "09:00", to: "13:00" })
+  })
+
+  it("parses legacy array and capitalized keys", () => {
+    const fromArray = normalizeOpeningHours([
+      { day: "Monday", isOpen: true, from: "08:00", to: "17:00" },
+      { day: "Sunday", isOpen: false, from: "10:00", to: "12:00" },
+    ])
+    expect(fromArray.monday).toEqual({ enabled: true, from: "08:00", to: "17:00" })
+    expect(fromArray.sunday).toEqual({ enabled: false, from: "10:00", to: "12:00" })
+    expect(fromArray.tuesday).toEqual({ enabled: true, from: "09:00", to: "18:00" })
+
+    const fromCapitalized = normalizeOpeningHours({
+      Monday: { isOpen: true, from: "07:00", to: "16:00" },
+    })
+    expect(fromCapitalized.monday).toEqual({ enabled: true, from: "07:00", to: "16:00" })
   })
 })

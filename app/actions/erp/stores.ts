@@ -30,6 +30,7 @@ import {
 } from "@/lib/services/email-templates/store-deletion-code.template"
 import { SecureLogger } from "@/lib/secure-logger"
 import { auditLog } from "@/lib/security/audit-logger"
+import { normalizeOpeningHours } from "@/lib/utils/opening-hours"
 
 export async function listStoresAction(partnerId: string) {
     const [user] = await Promise.all([
@@ -256,7 +257,7 @@ export async function createStoreAction(input: CreateStoreInput): Promise<Action
                 slug,
                 description: input.description || null,
                 phone: normalizedPhone,
-                opening_hours: input.opening_hours || null,
+                opening_hours: normalizeOpeningHours(input.opening_hours),
                 logo_url: input.logo_url || null,
                 banner_url: getRandomDefaultBanner(),
                 is_active: true,
@@ -439,7 +440,7 @@ export async function updateStoreAction(input: UpdateStoreInput): Promise<Action
                 updateData.phone = null
             }
         }
-        if (input.opening_hours !== undefined) updateData.opening_hours = input.opening_hours
+        if (input.opening_hours !== undefined) updateData.opening_hours = normalizeOpeningHours(input.opening_hours)
         if (input.banner_url !== undefined) updateData.banner_url = input.banner_url
         if (input.logo_url !== undefined) updateData.logo_url = input.logo_url
         if (input.gallery !== undefined) updateData.gallery = input.gallery

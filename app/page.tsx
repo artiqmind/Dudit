@@ -12,6 +12,7 @@ import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
 import type { SponsoredAd } from "@/lib/ads/types"
 import { cookies } from "next/headers"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
+import { getCityNamesMap } from "@/lib/data/cities-loader"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
 import { isValidCitySlug } from "@/lib/validation/city"
@@ -304,6 +305,19 @@ async function HomePageContent({
     if (!citySlug || !cityName) {
         citySlug = "brasil"
         cityName = "Brasil"
+    }
+
+    // Garante o nome oficial da cidade com acentuação correta (ex.: Araçatuba),
+    // mesmo quando a resolução veio de fallback sem acentos do slug/cookie.
+    if (citySlug !== "brasil") {
+        const cityNamesMap = await getCityNamesMap()
+        const officialName = cityNamesMap[citySlug.toLowerCase()]
+        if (officialName) {
+            cityName = officialName
+        } else if (citySlug.startsWith("estado-")) {
+            const uf = citySlug.replace("estado-", "").toLowerCase()
+            cityName = ESTADO_MAP[uf] || cityName
+        }
     }
 
     const isCountry = citySlug === "brasil" || cityName === "Brasil"

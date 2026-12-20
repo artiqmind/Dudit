@@ -14,6 +14,11 @@ import { applyAdminActionContext } from "@/lib/admin/action-context"
 import { getTrustedClientIP } from "@/lib/security/client-ip"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
 import {
+  computeEffectiveMpRefundedAmount,
+  fetchMercadoPagoPaymentRefunds,
+  syncExternalMercadoPagoRefunds,
+} from "@/lib/mercadopago/sync-external-refunds"
+import {
   CloudflareEmailService,
   CLOUDFLARE_DEFAULT_TO_EMAIL,
   isCloudflareEmailConfigured,
@@ -365,20 +370,24 @@ async function buildSuperAdminPreflight(
     }
   }
 
-  // Live check against Mercado Pago Payments API
+  // Live check against Mercado Pago Payments API + /refunds list
   let mpPayment: any = null
+  let mpRefundsList: Awaited<ReturnType<typeof fetchMercadoPagoPaymentRefunds>> = []
   try {
-    const mpResponse = await fetch(
-      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(mpPaymentId)}`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          Accept: "application/json",
+    const [mpResponse, refundsRes] = await Promise.all([
+      fetch(
+        `https://api.mercadopago.com/v1/payments/${encodeURIComponent(mpPaymentId)}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(12_000),
         },
-        signal: AbortSignal.timeout(12_000),
-      },
-    )
+      ),
+      fetchMercadoPagoPaymentRefunds(mpPaymentId, accessToken),
+    ])
 
     const parsed = await mpResponse.json().catch(() => null)
     if (!mpResponse.ok || !parsed) {
@@ -393,6 +402,7 @@ async function buildSuperAdminPreflight(
       }
     }
     mpPayment = parsed
+    mpRefundsList = refundsRes
   } catch (err: any) {
     return {
       preflight: {
@@ -408,10 +418,34 @@ async function buildSuperAdminPreflight(
   const mpStatus = String(mpPayment.status || "").toLowerCase()
   const mpStatusDetail = mpPayment.status_detail ? String(mpPayment.status_detail) : null
   const mpTransactionAmount = roundMoney(mpPayment.transaction_amount ?? getOrderAmountPaid(order))
-  const mpAlreadyRefundedAmount = roundMoney(mpPayment.transaction_amount_refunded ?? 0)
+  const mpAlreadyRefundedAmount = computeEffectiveMpRefundedAmount({
+    transactionAmountRefunded: mpPayment.transaction_amount_refunded,
+    mpRefunds: mpRefundsList,
+    transactionAmount: mpTransactionAmount,
+  })
   const remainingRefundableAmount = roundMoney(Math.max(0, mpTransactionAmount - mpAlreadyRefundedAmount))
   const approvedAtRef = mpPayment.date_approved || order.mp_date_approved || order.created_at || null
   const windowInfo = evaluateMercadoPagoRefundWindow(approvedAtRef)
+
+  if (mpRefundsList.length > 0) {
+    await syncExternalMercadoPagoRefunds({
+      supabase: admin,
+      partnerId,
+      storeId,
+      storeName,
+      orderId: order.id,
+      orderNumber,
+      customerId: req.customer_id || order.customer_id || null,
+      buyerUserId,
+      customerName,
+      mpPaymentId,
+      mpTransactionAmount,
+      mpRefunds: mpRefundsList,
+      totalOrderPaid: getOrderAmountPaid(order),
+      logOrderHistory: true,
+      notifyCustomer: false,
+    })
+  }
 
   const suggestedReturnAmount =
     req.request_type === "cancellation" || itemsNetSum <= 0

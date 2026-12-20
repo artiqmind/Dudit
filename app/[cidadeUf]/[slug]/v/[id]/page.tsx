@@ -24,6 +24,7 @@ import {
   attachSingleStoreServicesAvailability,
   getCachedTodayBookedIntervals,
 } from "@/lib/search/service-availability"
+import { normalizeOpeningHours } from "@/lib/utils/opening-hours"
 
 export const dynamic = 'force-dynamic'
 
@@ -121,9 +122,7 @@ export default async function VendorPage({
     getPartnerPlan(partnerId),
     listMarketplaceRecurringPlansAction(partnerId),
     listActivePromotionsForMarketplaceAction(partnerId, null, storeId).catch(() => []),
-    store.opening_hours
-      ? getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient())
-      : Promise.resolve([]),
+    getCachedTodayBookedIntervals(partnerId, storeId, getAdminClient()),
   ])
   const user = userSession.user
   const sessionData = userSession.sessionData
@@ -288,7 +287,7 @@ export default async function VendorPage({
     is_manually_verified: Boolean(store.is_manually_verified),
     mp_holder_verified: Boolean(partner?.mp_holder_verified),
     offeringType: (() => { const sells = (store.business_info as any)?.sells || ['products']; return sells.includes('products') && sells.includes('services') ? 'both' : sells.includes('services') ? 'services' : 'products' })(),
-    openingHours: store.opening_hours || null,
+    openingHours: normalizeOpeningHours(store.opening_hours),
     phone: store.phone || store.whatsapp_phone || "",
     lat: address?.latitude || null,
     lng: address?.longitude || null,
