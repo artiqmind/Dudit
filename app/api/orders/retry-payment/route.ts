@@ -271,10 +271,13 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
-    // Se for comprador e o pedido original era Boleto, não gerar um Pix indevido
+    // Se for comprador e o pedido original era Boleto ainda "pending" que expirou,
+    // não trocar silenciosamente para Pix — exceto quando o pagamento foi recusado
+    // ("payment_failed"), caso em que o cliente está tentando pagar novamente.
     const orderMethodLower = String(order.payment_method || "").toLowerCase()
     const isOriginalBoleto = orderMethodLower.includes("boleto") || orderMethodLower.includes("bolbradesco") || orderMethodLower === "ticket"
-    if (!paymentData && isOriginalBoleto) {
+    const isPaymentFailed = order.situation === "payment_failed"
+    if (!paymentData && isOriginalBoleto && !isPaymentFailed) {
       return NextResponse.json({
         error: "O boleto deste pedido expirou ou não está mais disponível.",
       }, { status: 400 })
@@ -346,6 +349,7 @@ export async function POST(request: NextRequest) {
         .from("orders")
         .update({
           payment_provider: "Mercado Pago",
+          payment_method: "Pix",
           mp_payment_id: paymentData.id.toString(),
           situation: paymentData.status === "approved" ? "paid" : (paymentData.status === "in_process" ? "in_process" : (paymentData.status === "rejected" ? "payment_failed" : "pending")),
           payment_expires_at: paymentData.date_of_expiration,

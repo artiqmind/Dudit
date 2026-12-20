@@ -35,6 +35,17 @@ import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { clearCarrierQuoteCache } from "@/lib/services/shipping/carrier-checkout"
 import { cancelCarrierLabelForOrder } from "@/lib/services/shipping/superfrete-label-cancel"
+import {
+  buildMelhorEnvioTrackingUrl,
+  MELHOR_ENVIO_SERVICE_LABELS,
+  type MelhorEnvioCartAddress,
+} from "@/lib/services/shipping/melhorenvio"
+import {
+  MELHOR_ENVIO_PROVIDER,
+  findMelhorEnvioIntegration,
+  getValidMelhorEnvioClient,
+  isMelhorEnvioSandboxIntegration,
+} from "@/lib/services/shipping/melhorenvio-integration"
 
 const SUPERFRETE_WEBHOOK_URL = `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL}/api/shipping/superfrete/webhook`
 import {
@@ -729,6 +740,115 @@ export async function checkoutSuperFreteLabelAction(payload: {
 
   const supabase = getAdminClient()
 
+  const { data: shipmentMeta } = await supabase
+    .from("order_shipments")
+    .select("provider_slug, order_id, price, service_code, service_name")
+    .eq("partner_id", payload.partnerId)
+    .eq("external_label_id", payload.labelId)
+    .maybeSingle()
+
+  if (shipmentMeta?.provider_slug === MELHOR_ENVIO_PROVIDER) {
+    try {
+      const meIntegration = await findMelhorEnvioIntegration(supabase, payload.partnerId)
+      const meClient = await getValidMelhorEnvioClient(supabase, payload.partnerId, meIntegration)
+      if (!meClient) {
+        return { success: false, error: "Melhor Envio não conectado." }
+      }
+
+      if (!isMelhorEnvioSandboxIntegration(meIntegration)) {
+        try {
+          const { balance } = await meClient.getBalance()
+          const price = Number(shipmentMeta.price ?? 0)
+          if (price > 0 && balance < price) {
+            return {
+              success: false,
+              error: `Saldo insuficiente na carteira Melhor Envio: disponível R$ ${balance.toFixed(2)}, necessário R$ ${price.toFixed(2)}. Recarregue em https://melhorenvio.com.br/painel/carteira`,
+            }
+          }
+        } catch (balErr) {
+          console.warn("[MelhorEnvio] Balance pre-check failed (continuing):", balErr)
+        }
+      }
+
+      const checkout = await meClient.checkoutOrders([payload.labelId])
+      if (!checkout.success) {
+        return {
+          success: false,
+          error: "Falha ao finalizar pagamento da etiqueta. Verifique saldo no Melhor Envio.",
+        }
+      }
+
+      try {
+        await meClient.generateLabels([payload.labelId])
+      } catch (genErr) {
+        console.warn("[MelhorEnvio] generateLabels warning:", genErr)
+      }
+
+      let printUrl: string | undefined
+      try {
+        const printRes = await meClient.getLabelPrintUrl([payload.labelId], "public")
+        printUrl = printRes.url
+      } catch (printErr) {
+        console.warn("[MelhorEnvio] Failed to get print URL:", printErr)
+      }
+
+      let trackingCode: string | undefined
+      try {
+        const orderInfo = await meClient.getOrderInfo(payload.labelId)
+        trackingCode = orderInfo?.tracking || orderInfo?.self_tracking || undefined
+      } catch { }
+
+      const trackingUrl = trackingCode
+        ? buildMelhorEnvioTrackingUrl(shipmentMeta.service_name || shipmentMeta.service_code, trackingCode) || undefined
+        : undefined
+
+      await supabase
+        .from("order_shipments")
+        .update({
+          status: "released",
+          tracking_number: trackingCode || null,
+          tracking_url: trackingUrl || null,
+          label_url: printUrl || null,
+          paid_at: new Date().toISOString(),
+        })
+        .eq("partner_id", payload.partnerId)
+        .eq("external_label_id", payload.labelId)
+
+      const trackingOrderId = shipmentMeta.order_id ? String(shipmentMeta.order_id) : null
+      if (trackingCode && trackingOrderId) {
+        import("@/lib/services/integrations/tiny/tiny-integration")
+          .then(({ syncOrderTrackingToTiny }) => {
+            syncOrderTrackingToTiny({
+              orderId: trackingOrderId,
+              trackingCode: trackingCode!,
+              trackingUrl,
+            }).catch((err) => console.error("[MelhorEnvio] Error syncing tracking to Tiny:", err))
+          })
+          .catch(() => { })
+      }
+
+      await syncReturnRequestAfterPayment(supabase, payload.partnerId, payload.labelId)
+      revalidateOrders(payload.partnerId)
+
+      return {
+        success: true,
+        result: {
+          tracking: trackingCode,
+          trackingUrl,
+          printUrl,
+          status: "released",
+        },
+      }
+    } catch (err: any) {
+      captureError(err, {
+        module: "shipping",
+        action: "checkout_label_melhor_envio",
+        partnerId: payload.partnerId,
+      })
+      return { success: false, error: err?.message || "Erro ao pagar etiqueta no Melhor Envio." }
+    }
+  }
+
   const integration = await getSuperFreteIntegration(supabase, payload.partnerId)
   const client = createClientFromIntegration(integration)
 
@@ -1167,6 +1287,31 @@ export async function printSuperFreteLabelAction(payload: {
 
   const supabase = getAdminClient()
 
+  const { data: shipmentRow } = await supabase
+    .from("order_shipments")
+    .select("provider_slug")
+    .eq("partner_id", payload.partnerId)
+    .eq("external_label_id", payload.labelId)
+    .maybeSingle()
+
+  if (shipmentRow?.provider_slug === MELHOR_ENVIO_PROVIDER) {
+    const meClient = await getValidMelhorEnvioClient(supabase, payload.partnerId)
+    if (!meClient) {
+      return { success: false, error: "Melhor Envio não conectado." }
+    }
+    try {
+      const result = await meClient.getLabelPrintUrl([payload.labelId], "public")
+      return { success: true, url: result.url }
+    } catch (err: any) {
+      captureError(err, {
+        module: "shipping",
+        action: "print_label_melhor_envio",
+        partnerId: payload.partnerId,
+      })
+      return { success: false, error: err?.message || "Erro ao gerar URL de impressão no Melhor Envio." }
+    }
+  }
+
   const integration = await getSuperFreteIntegration(supabase, payload.partnerId)
   const client = createClientFromIntegration(integration)
 
@@ -1279,13 +1424,12 @@ function parseDeliveryAddressString(raw: string): Partial<ResolvedShippingAddres
 async function loadShippingOrderContext(orderId: string, partnerId: string) {
   const supabase = getAdminClient()
 
-  const [{ data: integration }, { data: partner }, { data: order }] = await Promise.all([
+  const [{ data: integrations }, { data: partner }, { data: order }] = await Promise.all([
     supabase
       .from("partner_integrations")
       .select("*")
       .eq("partner_id", partnerId)
-      .eq("provider_slug", SUPERFRETE_PROVIDER)
-      .maybeSingle(),
+      .in("provider_slug", [SUPERFRETE_PROVIDER, MELHOR_ENVIO_PROVIDER]),
     supabase
       .from("stores")
       .select("name, razao_social, nome_fantasia, cnpj, cpf")
@@ -1296,7 +1440,7 @@ async function loadShippingOrderContext(orderId: string, partnerId: string) {
     supabase
       .from("orders")
       .select(
-        "id, order_number, situation, store_id, buyer_id, customer_id, customer_name, partner_id, nfe_number, delivery_address, delivery_breakdown, stores(name, razao_social, nome_fantasia), order_items(id, product_id, product_name, quantity, product_price, products(name, product_logistics(weight_gross, weight_net, width, height, length, packaging_type, preparation_days)), services(name))",
+        "id, order_number, situation, store_id, buyer_id, customer_id, customer_name, partner_id, nfe_number, delivery_address, delivery_breakdown, delivery_fee, stores(name, razao_social, nome_fantasia), order_items(id, product_id, product_name, quantity, product_price, products(name, product_logistics(weight_gross, weight_net, width, height, length, packaging_type, preparation_days)), services(name))",
       )
       .eq("id", orderId)
       .eq("partner_id", partnerId)
@@ -1305,7 +1449,31 @@ async function loadShippingOrderContext(orderId: string, partnerId: string) {
 
   if (!order) return { error: "Pedido não encontrado." }
   if (order.situation === "cancelled") return { error: "Pedidos cancelados não podem ter etiqueta." }
-  if (!integration?.access_token_encrypted) return { error: "SuperFrete não conectado." }
+
+  const bySlug = new Map<string, PartnerIntegrationRow>()
+  for (const row of (integrations || []) as PartnerIntegrationRow[]) {
+    if (row?.status === "connected" && row.access_token_encrypted) {
+      bySlug.set(row.provider_slug, row)
+    }
+  }
+
+  const breakdown = (order as any)?.delivery_breakdown as Record<string, any> | null
+  const preferredProvider =
+    breakdown?.providerSlug === MELHOR_ENVIO_PROVIDER || breakdown?.source === MELHOR_ENVIO_PROVIDER
+      ? MELHOR_ENVIO_PROVIDER
+      : breakdown?.providerSlug === SUPERFRETE_PROVIDER || breakdown?.source === SUPERFRETE_PROVIDER
+        ? SUPERFRETE_PROVIDER
+        : null
+
+  const integration =
+    (preferredProvider ? bySlug.get(preferredProvider) : null) ||
+    bySlug.get(SUPERFRETE_PROVIDER) ||
+    bySlug.get(MELHOR_ENVIO_PROVIDER) ||
+    null
+
+  if (!integration?.access_token_encrypted) {
+    return { error: "Nenhuma transportadora (SuperFrete ou Melhor Envio) conectada." }
+  }
 
   if (order && Array.isArray(order.order_items) && order.order_items.length > 0) {
     const missingLogisticsProductIds = order.order_items
@@ -1679,6 +1847,27 @@ function buildToAddressPayload(
   }
 }
 
+function buildMelhorEnvioAddressPayload(
+  address: ResolvedShippingAddress,
+  name: string,
+): MelhorEnvioCartAddress {
+  const digits = String(address.document || "").replace(/\D/g, "")
+  const isCnpj = digits.length === 14
+  return {
+    name,
+    phone: normalizePhoneDigits(address.phone),
+    email: address.email || undefined,
+    ...(isCnpj ? { company_document: digits } : digits ? { document: digits } : {}),
+    address: truncateField(address.address, 50),
+    number: truncateField(collapseSpaces(address.number ?? ""), 10) || "S/N",
+    complement: truncateField(collapseSpaces(address.complement ?? ""), 20),
+    district: truncateField(address.district, 50),
+    city: truncateField(address.city, 50),
+    state_abbreviation: collapseSpaces(address.state_abbr).toUpperCase(),
+    postal_code: address.postal_code,
+  }
+}
+
 export async function getOrderShippingQuoteAction(payload: { orderId: string }): Promise<{
   success: true
   quotes: any[]
@@ -1796,9 +1985,19 @@ export async function createOrderShippingLabelAction(payload: {
     const context = await loadShippingOrderContext(payload.orderId, ctx.partnerId)
     if ("error" in context && context.error) return { success: false, error: context.error }
     const { integration, partner, order, config, supabase } = context as any
+    const isMelhorEnvio = integration?.provider_slug === MELHOR_ENVIO_PROVIDER
 
-    const client = createClientFromIntegration(integration)
-    if (!client) return { success: false, error: "SuperFrete não conectado." }
+    const sfClient = !isMelhorEnvio ? createClientFromIntegration(integration) : null
+    const meClient = isMelhorEnvio
+      ? await getValidMelhorEnvioClient(supabase, ctx.partnerId, integration)
+      : null
+
+    if (!sfClient && !meClient) {
+      return {
+        success: false,
+        error: isMelhorEnvio ? "Melhor Envio não conectado." : "SuperFrete não conectado.",
+      }
+    }
 
     // Gate fiscal: comprador PJ exige NF-e. O envio pode ser liberado com
     // registro (payload.allowMissingNfe), mas nunca silenciosamente.
@@ -1819,9 +2018,13 @@ export async function createOrderShippingLabelAction(payload: {
 
     // Tudo em paralelo: checagem de saldo + origem + destino. Em sandbox a
     // checagem de saldo é dispensável (nunca bloqueia) - pula 1 roundtrip.
-    const balancePromise = isSuperFreteSandboxIntegration(integration)
-      ? Promise.resolve(undefined)
-      : client.getUserInfo().catch(() => undefined)
+    const balancePromise: Promise<{ balance?: number } | undefined> = isMelhorEnvio
+      ? isMelhorEnvioSandboxIntegration(integration)
+        ? Promise.resolve(undefined)
+        : meClient!.getBalance().catch(() => undefined)
+      : isSuperFreteSandboxIntegration(integration)
+        ? Promise.resolve(undefined)
+        : sfClient!.getUserInfo().catch(() => undefined)
     const [origin, destination] = await Promise.all([
       resolveOriginAddress(supabase, order, partner, ctx.partnerId),
       resolveDestinationAddress(supabase, order),
@@ -1856,7 +2059,9 @@ export async function createOrderShippingLabelAction(payload: {
       if (Number.isFinite(balance) && estimated > 0 && balance < estimated) {
         return {
           success: false,
-          error: `Saldo insuficiente na carteira SuperFrete: disponível R$ ${balance.toFixed(2)}, necessário aproximadamente R$ ${estimated.toFixed(2)}. Recarregue em https://web.superfrete.com/#/account/credits`,
+          error: isMelhorEnvio
+            ? `Saldo insuficiente na carteira Melhor Envio: disponível R$ ${balance.toFixed(2)}, necessário aproximadamente R$ ${estimated.toFixed(2)}. Recarregue em https://melhorenvio.com.br/painel/carteira`
+            : `Saldo insuficiente na carteira SuperFrete: disponível R$ ${balance.toFixed(2)}, necessário aproximadamente R$ ${estimated.toFixed(2)}. Recarregue em https://web.superfrete.com/#/account/credits`,
         }
       }
     }
@@ -1880,20 +2085,47 @@ export async function createOrderShippingLabelAction(payload: {
     }
 
     const volumes = buildVolumes(config, order)
-    const label = await client.createOrder({
-      service: requestedService as SuperFreteServiceId,
-      from: buildFromAddressPayload(origin, senderName.name),
-      to: buildToAddressPayload(destination, recipientName.name),
-      products: buildShippingProducts(order),
-      volumes,
-      options: {
-        insurance_value: Number(config.insuranceValue || 0),
-        receipt: Boolean(config.receipt),
-        own_hand: Boolean(config.ownHand),
-        non_commercial: true,
-      },
-      tags: [{ tag: `Dudit ${order.order_number || order.id}` }],
-    })
+    let label: { id: string; price: number; status: string; service_id?: number; tracking?: string | null; print?: { url?: string } }
+
+    if (isMelhorEnvio && meClient) {
+      const meOrder = await meClient.addToCart({
+        service: requestedService,
+        from: buildMelhorEnvioAddressPayload(origin, senderName.name),
+        to: buildMelhorEnvioAddressPayload(destination, recipientName.name),
+        products: buildShippingProducts(order),
+        volumes: [volumes],
+        options: {
+          insurance_value: Number(config.insuranceValue || 0),
+          receipt: Boolean(config.receipt),
+          own_hand: Boolean(config.ownHand),
+          non_commercial: true,
+          platform: "Dudit",
+          tags: [{ tag: `Dudit ${order.order_number || order.id}` }],
+        },
+      })
+      label = {
+        id: meOrder.id,
+        price: meOrder.price,
+        status: meOrder.status,
+        service_id: meOrder.service || requestedService,
+        tracking: meOrder.tracking,
+      }
+    } else {
+      label = await sfClient!.createOrder({
+        service: requestedService as SuperFreteServiceId,
+        from: buildFromAddressPayload(origin, senderName.name),
+        to: buildToAddressPayload(destination, recipientName.name),
+        products: buildShippingProducts(order),
+        volumes,
+        options: {
+          insurance_value: Number(config.insuranceValue || 0),
+          receipt: Boolean(config.receipt),
+          own_hand: Boolean(config.ownHand),
+          non_commercial: true,
+        },
+        tags: [{ tag: `Dudit ${order.order_number || order.id}` }],
+      })
+    }
 
     const serviceId = label.service_id || requestedService
     // Garante que a etiqueta usa exatamente o serviço selecionado no checkout
@@ -1911,24 +2143,30 @@ export async function createOrderShippingLabelAction(payload: {
     // NUNCA deve usar outro serviço ou preço do que o escolhido pelo comprador.
     if (priceMismatch) {
       console.warn(
-        `[SuperFrete] Divergência de preço na etiqueta: checkout=R$ ${checkoutPrice.toFixed(2)} ` +
-        `vs SuperFrete=R$ ${labelPrice.toFixed(2)}. label=${label.id} service=${serviceId}`,
+        `[${isMelhorEnvio ? "MelhorEnvio" : "SuperFrete"}] Divergência de preço na etiqueta: checkout=R$ ${checkoutPrice.toFixed(2)} ` +
+        `vs etiqueta=R$ ${labelPrice.toFixed(2)}. label=${label.id} service=${serviceId}`,
       )
     }
+
+    const serviceNameResolved = isMelhorEnvio
+      ? MELHOR_ENVIO_SERVICE_LABELS[serviceId] || (order as any)?.delivery_breakdown?.serviceName || `Serviço ${serviceId}`
+      : SERVICE_LABELS[serviceId] || SERVICE_LABELS[requestedService] || (order as any)?.delivery_breakdown?.serviceName || null
 
     await supabase.from("order_shipments").insert({
       order_id: payload.orderId,
       partner_id: ctx.partnerId,
       integration_id: integration.id,
-      provider_slug: SUPERFRETE_PROVIDER,
+      provider_slug: isMelhorEnvio ? MELHOR_ENVIO_PROVIDER : SUPERFRETE_PROVIDER,
       status: label.status || "pending",
       service_code: String(serviceId),
-      service_name: SERVICE_LABELS[serviceId] || SERVICE_LABELS[requestedService] || (order as any)?.delivery_breakdown?.serviceName || null,
-      carrier: "SuperFrete",
+      service_name: serviceNameResolved,
+      carrier: isMelhorEnvio ? "Melhor Envio" : "SuperFrete",
       external_label_id: label.id,
       price: labelPrice,
       tracking_number: label.tracking || null,
-      tracking_url: buildCarrierTrackingUrl(serviceId, label.tracking),
+      tracking_url: isMelhorEnvio
+        ? buildMelhorEnvioTrackingUrl(serviceNameResolved || serviceId, label.tracking)
+        : buildCarrierTrackingUrl(serviceId, label.tracking),
       label_url: label.print?.url || null,
       requested_at: new Date().toISOString(),
       payload: {
@@ -2200,9 +2438,10 @@ export async function getOrderCarrierLabelStateAction(payload: { orderId: string
 
   try {
     const supabase = getAdminClient()
-    const [plan, integration, shipmentRes] = await Promise.all([
+    const [plan, sfIntegration, meIntegration, shipmentRes] = await Promise.all([
       getPartnerPlan(ctx.partnerId),
       getSuperFreteIntegration(supabase, ctx.partnerId),
+      findMelhorEnvioIntegration(supabase, ctx.partnerId),
       supabase
         .from("order_shipments")
         .select(
@@ -2217,10 +2456,12 @@ export async function getOrderCarrierLabelStateAction(payload: { orderId: string
     ])
 
     const planAllowed = await hasSuperFreteAccess(ctx.partnerId, plan?.slug || "free")
+    const sfConnected = sfIntegration?.status === "connected" && Boolean(sfIntegration?.access_token_encrypted)
+    const meConnected = meIntegration?.status === "connected" && Boolean(meIntegration?.access_token_encrypted)
 
     return {
       success: true,
-      connected: integration?.status === "connected" && Boolean(integration?.access_token_encrypted),
+      connected: sfConnected || meConnected,
       planAllowed,
       shipment: mapShipmentSummary(shipmentRes.data),
     }

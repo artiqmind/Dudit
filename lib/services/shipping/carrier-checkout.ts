@@ -16,6 +16,15 @@ import {
   type ShippingItemLogistics,
 } from "@/lib/services/shipping/superfrete-integration"
 import {
+  MELHOR_ENVIO_DEFAULT_SERVICES,
+  MELHOR_ENVIO_SERVICE_LABELS,
+} from "@/lib/services/shipping/melhorenvio"
+import {
+  MELHOR_ENVIO_PROVIDER,
+  findMelhorEnvioIntegration,
+  getValidMelhorEnvioClient,
+} from "@/lib/services/shipping/melhorenvio-integration"
+import {
   applyCarrierFreeShippingToOptions,
   evaluateCarrierFreeShipping,
   normalizeStateList,
@@ -38,6 +47,8 @@ export interface CarrierQuoteItemInput {
   preparation_days?: number | null
 }
 
+export type ShippingProviderSlug = "superfrete" | "melhor_envio"
+
 export interface CarrierFreightOption {
   serviceId: number
   serviceName: string
@@ -48,6 +59,79 @@ export interface CarrierFreightOption {
   deliveryMinDays: number | null
   deliveryMaxDays: number | null
   companyName: string | null
+  providerSlug?: ShippingProviderSlug
+}
+
+function normalizeCarrierToken(value: string | null | undefined): string {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+}
+
+/**
+ * Gera uma chave canônica para deduplicar o mesmo serviço de transportadora
+ * retornado por provedores diferentes (ex.: Correios PAC na SuperFrete vs
+ * Correios PAC no Melhor Envio), mantendo sempre a menor tarifa no checkout.
+ */
+export function buildCarrierOptionDedupeKey(option: CarrierFreightOption): string {
+  const company = normalizeCarrierToken(option.companyName)
+  const service = normalizeCarrierToken(option.serviceName)
+
+  if (company.includes("correios") || service === "pac" || service === "sedex" || service.includes("mini envios")) {
+    if (service.includes("mini")) return "correios:mini_envios"
+    if (service.includes("sedex")) return "correios:sedex"
+    if (service.includes("pac")) return "correios:pac"
+  }
+
+  if (company.includes("jadlog") || service.includes("jadlog")) {
+    if (service.includes("com")) return "jadlog:com"
+    if (service.includes("package") || service === "jadlog") return "jadlog:package"
+  }
+
+  if (company.includes("loggi") || service.includes("loggi")) {
+    if (service.includes("coleta")) return "loggi:coleta"
+    if (service.includes("express")) return "loggi:express"
+    if (service.includes("ponto") || service === "loggi") return "loggi:ponto"
+  }
+
+  if (company.includes("j t") || company.includes("jt") || service.includes("j t") || service.includes("jt")) {
+    return "jt:express"
+  }
+
+  return `${company || "carrier"}:${service || option.serviceId}`
+}
+
+export function deduplicateCarrierOptions(options: CarrierFreightOption[]): CarrierFreightOption[] {
+  const bestByKey = new Map<string, CarrierFreightOption>()
+
+  for (const option of options) {
+    if (!option || !Number.isFinite(option.price) || option.serviceId <= 0) continue
+    const key = buildCarrierOptionDedupeKey(option)
+    const existing = bestByKey.get(key)
+    if (!existing) {
+      bestByKey.set(key, option)
+      continue
+    }
+
+    const existingMax = existing.deliveryMaxDays ?? Number.MAX_SAFE_INTEGER
+    const nextMax = option.deliveryMaxDays ?? Number.MAX_SAFE_INTEGER
+    const existingMin = existing.deliveryMinDays ?? Number.MAX_SAFE_INTEGER
+    const nextMin = option.deliveryMinDays ?? Number.MAX_SAFE_INTEGER
+
+    const isCheaper = option.price < existing.price
+    const isSamePriceFaster =
+      option.price === existing.price &&
+      (nextMax < existingMax || (nextMax === existingMax && nextMin < existingMin))
+
+    if (isCheaper || isSamePriceFaster) {
+      bestByKey.set(key, option)
+    }
+  }
+
+  return Array.from(bestByKey.values()).sort((a, b) => a.price - b.price)
 }
 
 export type CarrierUnavailableReason =
@@ -71,9 +155,9 @@ export type CarrierQuoteResult =
 export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
   switch (reason) {
     case "plan":
-      return "Entrega nacional exige o plano Escalar, o Pacote Venda Online ou o aplicativo Frete Nacional (SuperFrete)."
+      return "Entrega nacional exige o plano Escalar, o Pacote Venda Online ou o aplicativo Frete Nacional."
     case "origin_missing":
-      return "Frete indisponível: cadastre o CEP de origem nas configurações do SuperFrete."
+      return "Frete indisponível: cadastre o CEP de origem nas configurações da transportadora."
     case "invalid_destination":
       return "Informe um endereço com CEP válido para calcular o frete."
     case "no_options":
@@ -103,7 +187,7 @@ function isRedisAvailable(): boolean {
 
 function buildRedisQuoteKey(cacheKey: string): string {
   const digest = createHash("sha256").update(cacheKey).digest("hex").slice(0, 24)
-  return `sf:quote:v1:${digest}`
+  return `carrier:quote:v2:${digest}`
 }
 
 async function readCarrierQuoteFromRedis(cacheKey: string): Promise<CarrierQuoteResult | null> {
@@ -181,6 +265,38 @@ function storeCarrierFastResult(key: string, result: CarrierQuoteResult): void {
   carrierFastCache.set(key, { at: Date.now(), result })
 }
 
+interface ActiveCarrierProviderContext {
+  providerSlug: ShippingProviderSlug
+  config: Record<string, any>
+  fromPostalCode: string
+  superfreteClient?: NonNullable<ReturnType<typeof buildSuperFreteClient>>
+  melhorEnvioClient?: NonNullable<Awaited<ReturnType<typeof getValidMelhorEnvioClient>>>
+}
+
+async function resolveStoreFallbackPostalCode(
+  supabase: SupabaseClient,
+  partnerId: string,
+): Promise<string> {
+  const { data: store } = await supabase
+    .from("stores")
+    .select("id")
+    .eq("partner_id", partnerId)
+    .order("is_headquarters", { ascending: false })
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (!store?.id) return ""
+
+  const { data: storeAddr } = await supabase
+    .from("addresses")
+    .select("zip_code")
+    .eq("store_id", store.id)
+    .maybeSingle()
+
+  return String(storeAddr?.zip_code || "").replace(/\D/g, "")
+}
+
 async function loadCarrierContext(
   supabase: SupabaseClient,
   partnerId: string,
@@ -188,8 +304,7 @@ async function loadCarrierContext(
 ): Promise<
   | {
       ok: true
-      client: NonNullable<ReturnType<typeof buildSuperFreteClient>>
-      config: Record<string, any>
+      providers: ActiveCarrierProviderContext[]
       fromPostalCode: string
     }
   | { ok: false; reason: CarrierUnavailableReason }
@@ -198,46 +313,80 @@ async function loadCarrierContext(
     return { ok: false, reason: "invalid_destination" }
   }
 
-  const [plan, integration] = await Promise.all([
+  const [plan, sfIntegration, meIntegration] = await Promise.all([
     getPartnerPlan(partnerId),
     findSuperFreteIntegration(supabase, partnerId),
+    findMelhorEnvioIntegration(supabase, partnerId),
   ])
-  const superFreteAllowed = await hasSuperFreteAccess(partnerId, plan?.slug || "free")
-  if (!superFreteAllowed) {
+
+  const carrierAllowed = await hasSuperFreteAccess(partnerId, plan?.slug || "free")
+  if (!carrierAllowed) {
     return { ok: false, reason: "plan" }
   }
-  if (!integration || integration.status !== "connected" || !integration.access_token_encrypted) {
+
+  const sfConnected = Boolean(
+    sfIntegration && sfIntegration.status === "connected" && sfIntegration.access_token_encrypted,
+  )
+  const meConnected = Boolean(
+    meIntegration && meIntegration.status === "connected" && meIntegration.access_token_encrypted,
+  )
+
+  if (!sfConnected && !meConnected) {
     return { ok: false, reason: "not_connected" }
   }
 
-  const config = (integration.config as Record<string, any>) || {}
-  const client = buildSuperFreteClient(integration)
-  if (!client) return { ok: false, reason: "not_connected" }
+  const sfConfig = (sfIntegration?.config as Record<string, any>) || {}
+  const meConfig = (meIntegration?.config as Record<string, any>) || {}
 
-  let fromPostalCode = String(config.originCep || "").replace(/\D/g, "")
-  if (!fromPostalCode) {
-    const { data: store } = await supabase
-      .from("stores")
-      .select("id")
-      .eq("partner_id", partnerId)
-      .order("is_headquarters", { ascending: false })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle()
-    if (store?.id) {
-      const { data: storeAddr } = await supabase
-        .from("addresses")
-        .select("zip_code")
-        .eq("store_id", store.id)
-        .maybeSingle()
-      fromPostalCode = String(storeAddr?.zip_code || "").replace(/\D/g, "")
+  const sfCep = sfConnected ? String(sfConfig.originCep || "").replace(/\D/g, "") : ""
+  const meCep = meConnected ? String(meConfig.originCep || "").replace(/\D/g, "") : ""
+  const needsFallbackCep = (sfConnected && sfCep.length !== 8) || (meConnected && meCep.length !== 8)
+
+  const [fallbackCep, meClient] = await Promise.all([
+    needsFallbackCep ? resolveStoreFallbackPostalCode(supabase, partnerId) : Promise.resolve(""),
+    meConnected
+      ? getValidMelhorEnvioClient(supabase, partnerId, meIntegration).catch((err) => {
+          console.warn("[carrier-quote] Melhor Envio client init failed:", err)
+          return null
+        })
+      : Promise.resolve(null),
+  ])
+
+  const providers: ActiveCarrierProviderContext[] = []
+
+  if (sfConnected && sfIntegration) {
+    const sfClient = buildSuperFreteClient(sfIntegration)
+    const fromCep = sfCep.length === 8 ? sfCep : fallbackCep
+    if (sfClient && fromCep.length === 8) {
+      providers.push({
+        providerSlug: "superfrete",
+        config: sfConfig,
+        fromPostalCode: fromCep,
+        superfreteClient: sfClient,
+      })
     }
   }
-  if (fromPostalCode.length !== 8) {
-    return { ok: false, reason: "origin_missing" }
+
+  if (meConnected && meClient) {
+    const fromCep = meCep.length === 8 ? meCep : fallbackCep
+    if (fromCep.length === 8) {
+      providers.push({
+        providerSlug: MELHOR_ENVIO_PROVIDER,
+        config: meConfig,
+        fromPostalCode: fromCep,
+        melhorEnvioClient: meClient,
+      })
+    }
   }
 
-  return { ok: true, client, config, fromPostalCode }
+  if (providers.length === 0) {
+    if ((sfConnected || meConnected) && fallbackCep.length !== 8 && sfCep.length !== 8 && meCep.length !== 8) {
+      return { ok: false, reason: "origin_missing" }
+    }
+    return { ok: false, reason: "not_connected" }
+  }
+
+  return { ok: true, providers, fromPostalCode: providers[0].fromPostalCode }
 }
 
 async function loadCarrierFreeShippingRules(
@@ -371,11 +520,7 @@ export async function quoteCarrierFreightOptions(
     ])
     if (!ctx.ok) return { available: false, reason: ctx.reason }
 
-    const { client, config, fromPostalCode } = ctx
-    const services: SuperFreteServiceId[] =
-      Array.isArray(config.services) && config.services.length > 0
-        ? config.services
-        : ([1, 2] as SuperFreteServiceId[])
+    const { providers, fromPostalCode } = ctx
 
     // Resolve dimensões e peso da tabela product_logistics se houver itens
     let resolvedItems: ShippingItemLogistics[] | undefined = undefined
@@ -402,27 +547,45 @@ export async function quoteCarrierFreightOptions(
       })
     }
 
-    const packageVolumes = buildSuperFreteVolumes(config, resolvedItems)
+    const providerRequests = providers.map((provider) => {
+      const volumes = buildSuperFreteVolumes(provider.config, resolvedItems)
+      const services =
+        provider.providerSlug === MELHOR_ENVIO_PROVIDER
+          ? Array.isArray(provider.config.services) && provider.config.services.length > 0
+            ? provider.config.services.map(Number).filter((n: number) => Number.isFinite(n) && n > 0)
+            : MELHOR_ENVIO_DEFAULT_SERVICES
+          : Array.isArray(provider.config.services) && provider.config.services.length > 0
+            ? (provider.config.services as SuperFreteServiceId[])
+            : ([1, 2] as SuperFreteServiceId[])
 
-    const requestParams = {
-      fromPostalCode,
-      toPostalCode,
-      services,
-      package: {
-        height: packageVolumes.height,
-        width: packageVolumes.width,
-        length: packageVolumes.length,
-        weight: packageVolumes.weight,
-      },
-      options: {
-        own_hand: Boolean(config.ownHand),
-        receipt: Boolean(config.receipt),
-        insurance_value: Number(config.insuranceValue || 0),
-        use_insurance_value: Number(config.insuranceValue || 0) > 0,
-      },
-    }
+      return {
+        provider,
+        volumes,
+        requestParams: {
+          fromPostalCode: provider.fromPostalCode,
+          toPostalCode,
+          services,
+          package: {
+            height: volumes.height,
+            width: volumes.width,
+            length: volumes.length,
+            weight: volumes.weight,
+          },
+          options: {
+            own_hand: Boolean(provider.config.ownHand),
+            receipt: Boolean(provider.config.receipt),
+            insurance_value: Number(provider.config.insuranceValue || 0),
+            use_insurance_value: Number(provider.config.insuranceValue || 0) > 0,
+          },
+        },
+      }
+    })
 
-    const cacheKey = `${input.partnerId}|${JSON.stringify(requestParams)}`
+    const cacheSignature = providerRequests.map((p) => ({
+      provider: p.provider.providerSlug,
+      ...p.requestParams,
+    }))
+    const cacheKey = `${input.partnerId}|${JSON.stringify(cacheSignature)}`
     const now = Date.now()
     const cached = carrierQuoteCache.get(cacheKey)
     if (cached && now - cached.at <= CARRIER_QUOTE_TTL_MS) {
@@ -443,37 +606,113 @@ export async function quoteCarrierFreightOptions(
           return redisCached
         }
 
-        const quotes = await withCircuitBreaker(
-          "superfrete:calculator",
-          () => client.calculateFreight(requestParams),
-          {
-            failureThreshold: 5,
-            openDurationMs: 30_000,
-            // Only trip on network/timeout/5xx/429 errors, not 4xx payload validation errors
-            shouldTrip: (err: any) => {
-              const status = Number(err?.status)
-              return !Number.isFinite(status) || status === 429 || status >= 500
-            },
-          },
-        )
-        const prepDays = packageVolumes.preparationDays || 0
+        const shouldTripBreaker = (err: any) => {
+          const status = Number(err?.status)
+          return !Number.isFinite(status) || status === 429 || status >= 500
+        }
 
-        const options: CarrierFreightOption[] = (Array.isArray(quotes) ? quotes : [])
-          .filter((q: any) => q && !q.has_error && Number.isFinite(Number(q.price)))
-          .map((q: any) => {
-            const minDays = q.delivery_range?.min ?? q.delivery_time ?? null
-            const maxDays = q.delivery_range?.max ?? q.delivery_time ?? null
-            return {
-              serviceId: Number(q.id),
-              serviceName: q.name || SERVICE_LABELS[Number(q.id)] || `Serviço ${q.id}`,
-              price: Math.round(Number(q.price) * 100) / 100,
-              deliveryMinDays: minDays != null ? minDays + prepDays : null,
-              deliveryMaxDays: maxDays != null ? maxDays + prepDays : null,
-              companyName: q.company?.name || null,
+        const settled = await Promise.allSettled(
+          providerRequests.map(async ({ provider, volumes, requestParams }) => {
+            const prepDays = volumes.preparationDays || 0
+
+            if (provider.providerSlug === MELHOR_ENVIO_PROVIDER && provider.melhorEnvioClient) {
+              const meClient = provider.melhorEnvioClient
+              const quotes = await withCircuitBreaker(
+                "melhorenvio:calculator",
+                () =>
+                  meClient.calculateFreight({
+                    fromPostalCode: requestParams.fromPostalCode,
+                    toPostalCode: requestParams.toPostalCode,
+                    services: requestParams.services as number[],
+                    package: requestParams.package,
+                    options: {
+                      own_hand: requestParams.options.own_hand,
+                      receipt: requestParams.options.receipt,
+                      insurance_value: requestParams.options.insurance_value,
+                    },
+                  }),
+                {
+                  failureThreshold: 5,
+                  openDurationMs: 30_000,
+                  shouldTrip: shouldTripBreaker,
+                },
+              )
+
+              return (Array.isArray(quotes) ? quotes : [])
+                .filter((q: any) => q && !q.error && Number.isFinite(Number(q.custom_price ?? q.price)))
+                .map((q: any): CarrierFreightOption => {
+                  const rawPrice = Number(q.custom_price ?? q.price)
+                  const range = q.custom_delivery_range ?? q.delivery_range
+                  const baseTime = q.custom_delivery_time ?? q.delivery_time ?? null
+                  const minDays = range?.min ?? baseTime ?? null
+                  const maxDays = range?.max ?? baseTime ?? null
+                  return {
+                    serviceId: Number(q.id),
+                    serviceName: q.name || MELHOR_ENVIO_SERVICE_LABELS[Number(q.id)] || `Serviço ${q.id}`,
+                    price: Math.round(rawPrice * 100) / 100,
+                    deliveryMinDays: minDays != null ? Number(minDays) + prepDays : null,
+                    deliveryMaxDays: maxDays != null ? Number(maxDays) + prepDays : null,
+                    companyName: q.company?.name || null,
+                    providerSlug: MELHOR_ENVIO_PROVIDER,
+                  }
+                })
+                .filter((o) => o.serviceId > 0)
             }
-          })
-          .filter((o: CarrierFreightOption) => o.serviceId > 0)
-          .sort((a: CarrierFreightOption, b: CarrierFreightOption) => a.price - b.price)
+
+            if (provider.superfreteClient) {
+              const sfClient = provider.superfreteClient
+              const quotes = await withCircuitBreaker(
+                "superfrete:calculator",
+                () =>
+                  sfClient.calculateFreight({
+                    ...requestParams,
+                    services: requestParams.services as SuperFreteServiceId[],
+                  }),
+                {
+                  failureThreshold: 5,
+                  openDurationMs: 30_000,
+                  shouldTrip: shouldTripBreaker,
+                },
+              )
+
+              return (Array.isArray(quotes) ? quotes : [])
+                .filter((q: any) => q && !q.has_error && Number.isFinite(Number(q.price)))
+                .map((q: any): CarrierFreightOption => {
+                  const minDays = q.delivery_range?.min ?? q.delivery_time ?? null
+                  const maxDays = q.delivery_range?.max ?? q.delivery_time ?? null
+                  return {
+                    serviceId: Number(q.id),
+                    serviceName: q.name || SERVICE_LABELS[Number(q.id)] || `Serviço ${q.id}`,
+                    price: Math.round(Number(q.price) * 100) / 100,
+                    deliveryMinDays: minDays != null ? Number(minDays) + prepDays : null,
+                    deliveryMaxDays: maxDays != null ? Number(maxDays) + prepDays : null,
+                    companyName: q.company?.name || null,
+                    providerSlug: "superfrete",
+                  }
+                })
+                .filter((o) => o.serviceId > 0)
+            }
+
+            return [] as CarrierFreightOption[]
+          }),
+        )
+
+        const allOptions: CarrierFreightOption[] = []
+        const errors: unknown[] = []
+
+        for (const item of settled) {
+          if (item.status === "fulfilled") {
+            allOptions.push(...item.value)
+          } else {
+            errors.push(item.reason)
+          }
+        }
+
+        if (allOptions.length === 0 && errors.length === settled.length && errors.length > 0) {
+          throw errors[0]
+        }
+
+        const options = deduplicateCarrierOptions(allOptions)
 
         const result: CarrierQuoteResult =
           options.length === 0
@@ -488,11 +727,11 @@ export async function quoteCarrierFreightOptions(
       } catch (err) {
         const stale = carrierQuoteCache.get(cacheKey)
         if (stale && Date.now() - stale.at <= CARRIER_QUOTE_STALE_MS) {
-          console.warn("[carrier-quote] SuperFrete falhou; servindo cotação stale:", cacheKey)
+          console.warn("[carrier-quote] Transportadoras falharam; servindo cotação stale:", cacheKey)
           return stale.result
         }
         if (err instanceof CircuitOpenError) {
-          console.warn("[carrier-quote] SuperFrete circuit open; failing fast:", err.message)
+          console.warn("[carrier-quote] Carrier circuit open; failing fast:", err.message)
           return { available: false, reason: "quote_failed" }
         }
         captureError(err, {
@@ -533,6 +772,7 @@ export async function quoteCarrierFreightFee(
     storeId?: string | null
     toPostalCode: string
     serviceId: number
+    providerSlug?: ShippingProviderSlug | null
     items?: CarrierQuoteItemInput[]
     orderSubtotal?: number | null
   },
@@ -551,7 +791,12 @@ export async function quoteCarrierFreightFee(
     return { success: false, error: carrierReasonMessage(quoted.reason), reason: quoted.reason }
   }
 
-  const selected = quoted.options.find((o) => o.serviceId === Number(input.serviceId))
+  const selected =
+    (input.providerSlug
+      ? quoted.options.find(
+          (o) => o.serviceId === Number(input.serviceId) && o.providerSlug === input.providerSlug,
+        )
+      : undefined) || quoted.options.find((o) => o.serviceId === Number(input.serviceId))
   if (!selected) {
     return {
       success: false,
@@ -560,12 +805,16 @@ export async function quoteCarrierFreightFee(
     }
   }
 
+  const resolvedProvider: ShippingProviderSlug = selected.providerSlug || "superfrete"
+  const carrierLabel = resolvedProvider === MELHOR_ENVIO_PROVIDER ? "Melhor Envio" : "SuperFrete"
+
   return {
     success: true,
     fee: selected.price,
     breakdown: {
-      source: "superfrete",
-      carrier: "SuperFrete",
+      source: resolvedProvider,
+      providerSlug: resolvedProvider,
+      carrier: carrierLabel,
       serviceId: selected.serviceId,
       serviceName: selected.serviceName,
       companyName: selected.companyName,

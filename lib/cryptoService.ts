@@ -41,6 +41,7 @@ const CONTEXT_INFO = {
   mercadopago: "mercadopago-token-encryption",
   whatsapp: "whatsapp-token-encryption",
   superfrete: "superfrete-token-encryption",
+  melhor_envio: "melhor-envio-token-encryption",
   nfe_xml: "nfe-xml-encryption",
   delivery_otp: "delivery-otp-encryption",
   tiny: "tiny-token-encryption",

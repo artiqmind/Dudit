@@ -3,6 +3,10 @@ import {
   findSuperFreteIntegration as getSuperFreteIntegration,
   buildSuperFreteClient as createClientFromIntegration,
 } from "@/lib/services/shipping/superfrete-integration"
+import {
+  MELHOR_ENVIO_PROVIDER,
+  getValidMelhorEnvioClient,
+} from "@/lib/services/shipping/melhorenvio-integration"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { revalidateOrderHistory } from "@/lib/utils/revalidation"
 import { getCarrierStatusLabel } from "@/lib/orders/carrier-status"
@@ -48,37 +52,61 @@ export async function cancelCarrierLabelForOrder(params: {
   }
 
   const supabase = getAdminClient()
-  const integration = await getSuperFreteIntegration(supabase, partnerId)
-  const client = createClientFromIntegration(integration)
-  if (!client) {
-    return { success: false, cancelled: false, error: "SuperFrete não conectado." }
-  }
 
-  try {
-    await client.cancelOrder(labelId, cleanReason, params.timeoutMs)
-  } catch (err: any) {
-    const msg = String(err?.message || "").toLowerCase()
-    const isNotFound =
-      err?.status === 404 ||
-      msg.includes("pedido não encontrado") ||
-      msg.includes("não encontrado") ||
-      msg.includes("orders.0")
-    if (!isNotFound) {
-      const message = err?.message || "Erro ao cancelar etiqueta."
-      return { success: false, cancelled: false, error: message }
-    }
-    // Se a etiqueta já não existia na SuperFrete (expirada, apagada ou sandbox),
-    // prossegue para marcar como cancelada localmente sem travar o pedido.
-  }
-
-  const cancelledAt = new Date().toISOString()
   const { data: shipmentRow } = await supabase
     .from("order_shipments")
-    .select("id, status, payload")
+    .select("id, status, payload, provider_slug")
     .eq("partner_id", partnerId)
     .eq("order_id", orderId)
     .eq("external_label_id", labelId)
     .maybeSingle()
+
+  const providerSlug = shipmentRow?.provider_slug || "superfrete"
+
+  if (providerSlug === MELHOR_ENVIO_PROVIDER) {
+    const meClient = await getValidMelhorEnvioClient(supabase, partnerId)
+    if (!meClient) {
+      return { success: false, cancelled: false, error: "Melhor Envio não conectado." }
+    }
+    try {
+      await meClient.cancelOrder(labelId, cleanReason, params.timeoutMs)
+    } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase()
+      const isNotFound =
+        err?.status === 404 ||
+        msg.includes("não encontrado") ||
+        msg.includes("not found") ||
+        msg.includes("cancelad")
+      if (!isNotFound) {
+        return { success: false, cancelled: false, error: err?.message || "Erro ao cancelar etiqueta no Melhor Envio." }
+      }
+    }
+  } else {
+    const integration = await getSuperFreteIntegration(supabase, partnerId)
+    const client = createClientFromIntegration(integration)
+    if (!client) {
+      return { success: false, cancelled: false, error: "SuperFrete não conectado." }
+    }
+
+    try {
+      await client.cancelOrder(labelId, cleanReason, params.timeoutMs)
+    } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase()
+      const isNotFound =
+        err?.status === 404 ||
+        msg.includes("pedido não encontrado") ||
+        msg.includes("não encontrado") ||
+        msg.includes("orders.0")
+      if (!isNotFound) {
+        const message = err?.message || "Erro ao cancelar etiqueta."
+        return { success: false, cancelled: false, error: message }
+      }
+      // Se a etiqueta já não existia na SuperFrete (expirada, apagada ou sandbox),
+      // prossegue para marcar como cancelada localmente sem travar o pedido.
+    }
+  }
+
+  const cancelledAt = new Date().toISOString()
 
   const previousStatus = shipmentRow?.status || status || null
   const previousPayload = (shipmentRow?.payload as Record<string, unknown> | null) || {}

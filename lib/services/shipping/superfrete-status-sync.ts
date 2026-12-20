@@ -10,6 +10,7 @@ export interface SuperFreteShipmentSnapshot {
   id: string
   order_id: string
   partner_id: string
+  provider_slug?: string | null
   kind?: string | null
   return_request_id?: string | null
   status?: string | null
@@ -91,7 +92,9 @@ export async function applySuperFreteShipmentStatus(params: {
   const nowIso = new Date().toISOString()
 
   const rawStatus = typeof data.status === "string" ? data.status : ""
-  const shipmentStatus = SUPERFRETE_WEBHOOK_STATUS_TO_SHIPMENT_STATUS[rawStatus] || null
+  const shipmentStatus =
+    SUPERFRETE_WEBHOOK_STATUS_TO_SHIPMENT_STATUS[rawStatus] ||
+    (rawStatus === "expired" ? "cancelled" : rawStatus === "undelivered" ? "failed" : null)
   const deliveryStatus = shipmentStatus
     ? SUPERFRETE_LABEL_STATUS_TO_DELIVERY_STATUS[shipmentStatus] || null
     : SUPERFRETE_LABEL_STATUS_TO_DELIVERY_STATUS[rawStatus] || null
@@ -113,8 +116,11 @@ export async function applySuperFreteShipmentStatus(params: {
   }
 
   if (data.tracking) {
-    const nextTrackingUrl =
-      data.trackingUrl || `https://rastreio.superfrete.com/#/tracking/${data.tracking}`
+    const defaultTrackingUrl =
+      shipment.provider_slug === "melhor_envio"
+        ? `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(data.tracking)}`
+        : `https://rastreio.superfrete.com/#/tracking/${encodeURIComponent(data.tracking)}`
+    const nextTrackingUrl = data.trackingUrl || defaultTrackingUrl
     if (shipment.tracking_number !== data.tracking) {
       trackingChanged = true
     }

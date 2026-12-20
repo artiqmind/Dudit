@@ -1520,12 +1520,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         if (order.situation === "payment_failed") {
             return (
                 <InfoCard
-                    message={`Pagamento recusado. Pague novamente com Pix ou Boleto antes de ${formatFullDate(order.payment_expires_at)}.`}
+                    message={`Pagamento recusado. Pague novamente com Pix antes de ${formatFullDate(order.payment_expires_at)}.`}
                     color="red"
                     bottomElement={
                         <Button variant="link" onClick={handlePixClick} disabled={loadingPayment}>
                             {loadingPayment ? <Spinner size={14} className="mr-1" /> : null}
-                            Pagar agora
+                            Pagar com Pix agora
                         </Button>
                     }
                 />

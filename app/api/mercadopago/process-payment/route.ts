@@ -1112,9 +1112,11 @@ async function handler(request: NextRequest) {
       .single()
 
     const customerName = userProfile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || (user.email ? user.email.split("@")[0] : null) || user.email || "Cliente"
-    const customerNameParts = customerName.split(" ")
-    const payerFirstName = customerNameParts[0] || "Cliente"
-    const payerLastName = customerNameParts.slice(1).join(" ") || "Comprador"
+    const formPayerFirstName = String(paymentFormData.payer?.first_name || paymentFormData.payer?.firstName || "").trim()
+    const formPayerLastName = String(paymentFormData.payer?.last_name || paymentFormData.payer?.lastName || "").trim()
+    const customerNameParts = customerName.trim().split(/\s+/).filter(Boolean)
+    const payerFirstName = formPayerFirstName || customerNameParts[0] || "Cliente"
+    const payerLastName = formPayerLastName || customerNameParts.slice(1).join(" ") || "Comprador"
 
     const targetOrderId = existingOrderId || randomUUID()
 
@@ -1214,7 +1216,9 @@ async function handler(request: NextRequest) {
         ...(payerPhone ? { phone: payerPhone } : {}),
         identification: {
           type: paymentFormData.payer?.identification?.type || "CPF",
-          number: paymentFormData.payer?.identification?.number,
+          number: paymentFormData.payer?.identification?.number
+            ? String(paymentFormData.payer.identification.number).replace(/\D/g, "")
+            : undefined,
         },
         ...(payerStreetName ? {
           address: {
@@ -1261,21 +1265,25 @@ async function handler(request: NextRequest) {
     // federal_unit deve ser a SIGLA do estado (ex: "SP"), não o nome completo
     if (paymentFormData.payment_method_id === "bolbradesco") {
       const stateNameToAbbr = new Map<string, string>([
-        ["acre", "AC"], ["alagoas", "AL"], ["amapá", "AP"], ["amazonas", "AM"],
-        ["bahia", "BA"], ["ceará", "CE"], ["distrito federal", "DF"], ["espírito santo", "ES"],
-        ["goiás", "GO"], ["maranhão", "MA"], ["mato grosso", "MT"], ["mato grosso do sul", "MS"],
-        ["minas gerais", "MG"], ["pará", "PA"], ["paraíba", "PB"], ["paraná", "PR"],
-        ["pernambuco", "PE"], ["piauí", "PI"], ["rio de janeiro", "RJ"],
-        ["rio grande do norte", "RN"], ["rio grande do sul", "RS"], ["rondônia", "RO"],
-        ["roraima", "RR"], ["santa catarina", "SC"], ["são paulo", "SP"],
+        ["acre", "AC"], ["alagoas", "AL"], ["amapa", "AP"], ["amazonas", "AM"],
+        ["bahia", "BA"], ["ceara", "CE"], ["distrito federal", "DF"], ["espirito santo", "ES"],
+        ["goias", "GO"], ["maranhao", "MA"], ["mato grosso", "MT"], ["mato grosso do sul", "MS"],
+        ["minas gerais", "MG"], ["para", "PA"], ["paraiba", "PB"], ["parana", "PR"],
+        ["pernambuco", "PE"], ["piaui", "PI"], ["rio de janeiro", "RJ"],
+        ["rio grande do norte", "RN"], ["rio grande do sul", "RS"], ["rondonia", "RO"],
+        ["roraima", "RR"], ["santa catarina", "SC"], ["sao paulo", "SP"],
         ["sergipe", "SE"], ["tocantins", "TO"],
       ])
 
-      const rawFederalUnit = mpPaymentRequest.payer?.address?.federal_unit || ""
+      const rawFederalUnit = String(mpPaymentRequest.payer?.address?.federal_unit || "").trim()
+      const normalizedFederalUnit = rawFederalUnit
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
       // Se já for sigla (2 letras), usar diretamente; caso contrário, converter
       const federalUnitAbbr = rawFederalUnit.length === 2
         ? rawFederalUnit.toUpperCase()
-        : (stateNameToAbbr.get(rawFederalUnit.toLowerCase()) || rawFederalUnit)
+        : (stateNameToAbbr.get(normalizedFederalUnit) || rawFederalUnit)
 
       // Corrigir a sigla no payer.address também
       if (mpPaymentRequest.payer?.address) {
@@ -1283,15 +1291,19 @@ async function handler(request: NextRequest) {
       }
 
       // additional_info.payer.address é OBRIGATÓRIO para boleto desde BACEN Set/2024
+      const boletoAddress = mpPaymentRequest.payer?.address
+        ? {
+          zip_code: mpPaymentRequest.payer.address.zip_code || "",
+          street_name: mpPaymentRequest.payer.address.street_name || "",
+          street_number: mpPaymentRequest.payer.address.street_number || "S/N",
+        }
+        : undefined
+
       mpPaymentRequest.additional_info.payer = {
         ...(mpPaymentRequest.additional_info.payer || {}),
         first_name: mpPaymentRequest.payer.first_name,
         last_name: mpPaymentRequest.payer.last_name,
-        address: {
-          zip_code: mpPaymentRequest.payer?.address?.zip_code || "",
-          street_name: mpPaymentRequest.payer?.address?.street_name || "",
-          street_number: mpPaymentRequest.payer?.address?.street_number || "",
-        },
+        ...(boletoAddress ? { address: boletoAddress } : {}),
       }
     }
 
@@ -1351,6 +1363,17 @@ async function handler(request: NextRequest) {
 
       // Extrair o ID do pagamento da resposta da API
       mpPaymentId = mpPaymentResponse.id
+
+      if (mpPaymentResponse.status === "rejected") {
+        SecureLogger.warn("MP payment rejected by provider", {
+          paymentId: mpPaymentId ? String(mpPaymentId) : null,
+          paymentMethodId: mpPaymentResponse.payment_method_id || paymentFormData?.payment_method_id,
+          status: mpPaymentResponse.status,
+          statusDetail: mpPaymentResponse.status_detail || null,
+          partnerId,
+          buyerId,
+        })
+      }
 
       // GUARD: Se MP não retornou ID, tratar como erro (não criar order órfã)
       if (!mpPaymentId) {

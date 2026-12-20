@@ -7,6 +7,12 @@ import {
   findSuperFreteIntegration,
   buildSuperFreteClient,
 } from "@/lib/services/shipping/superfrete-integration"
+import {
+  MELHOR_ENVIO_PROVIDER,
+  findMelhorEnvioIntegration,
+  getValidMelhorEnvioClient,
+} from "@/lib/services/shipping/melhorenvio-integration"
+import { buildMelhorEnvioTrackingUrl } from "@/lib/services/shipping/melhorenvio"
 import { applySuperFreteShipmentStatus } from "@/lib/services/shipping/superfrete-status-sync"
 
 // A SuperFrete tenta entregar cada evento 5x (15 min de intervalo) e depois
@@ -27,6 +33,7 @@ interface ShipmentRow {
   id: string
   order_id: string
   partner_id: string
+  provider_slug: string
   kind: string | null
   return_request_id: string | null
   status: string | null
@@ -92,9 +99,9 @@ export async function GET(req: Request) {
     const { data: rawShipments, error: shipmentsError } = await supabase
       .from("order_shipments")
       .select(
-        "id, order_id, partner_id, kind, return_request_id, status, tracking_number, tracking_url, payload, external_label_id, created_at",
+        "id, order_id, partner_id, provider_slug, kind, return_request_id, status, tracking_number, tracking_url, payload, external_label_id, created_at",
       )
-      .eq("provider_slug", SUPERFRETE_PROVIDER)
+      .in("provider_slug", [SUPERFRETE_PROVIDER, MELHOR_ENVIO_PROVIDER])
       .not("external_label_id", "is", null)
       .in("status", ["pending", "released", "posted", "in_transit"])
       .gte("created_at", since)
@@ -116,7 +123,7 @@ export async function GET(req: Request) {
     const { data: integrations, error: integrationsError } = await supabase
       .from("partner_integrations")
       .select("*")
-      .eq("provider_slug", SUPERFRETE_PROVIDER)
+      .in("provider_slug", [SUPERFRETE_PROVIDER, MELHOR_ENVIO_PROVIDER])
       .eq("status", "connected")
       .not("access_token_encrypted", "is", null)
       .in("partner_id", uniquePartnerIds)
@@ -125,26 +132,39 @@ export async function GET(req: Request) {
       throw new Error(integrationsError.message)
     }
 
-    const clients = new Map<string, ReturnType<typeof buildSuperFreteClient>>()
-    const connectedPartnerIds = new Set<string>()
+    const sfClients = new Map<string, ReturnType<typeof buildSuperFreteClient>>()
+    const meIntegrations = new Map<string, any>()
+    const connectedKeys = new Set<string>()
     for (const row of integrations || []) {
       const pid = (row as any).partner_id as string | undefined
-      if (!pid) continue
-      connectedPartnerIds.add(pid)
-      clients.set(pid, buildSuperFreteClient(row as any))
+      const slug = (row as any).provider_slug as string | undefined
+      if (!pid || !slug) continue
+      connectedKeys.add(`${slug}:${pid}`)
+      if (slug === SUPERFRETE_PROVIDER) {
+        sfClients.set(pid, buildSuperFreteClient(row as any))
+      } else if (slug === MELHOR_ENVIO_PROVIDER) {
+        meIntegrations.set(pid, row)
+      }
     }
 
-    const shipments = (rawShipments as ShipmentRow[]).filter((s) => connectedPartnerIds.has(s.partner_id))
+    const shipments = (rawShipments as ShipmentRow[]).filter((s) =>
+      connectedKeys.has(`${s.provider_slug}:${s.partner_id}`),
+    )
     if (shipments.length === 0) {
       return NextResponse.json({ success: true, checked: 0, processed: 0, failed: 0, total: 0 })
     }
 
-    const getClient = async (partnerId: string) => {
-      if (!clients.has(partnerId)) {
+    const getSfClient = async (partnerId: string) => {
+      if (!sfClients.has(partnerId)) {
         const integration = await findSuperFreteIntegration(supabase, partnerId)
-        clients.set(partnerId, buildSuperFreteClient(integration))
+        sfClients.set(partnerId, buildSuperFreteClient(integration))
       }
-      return clients.get(partnerId) || null
+      return sfClients.get(partnerId) || null
+    }
+
+    const getMeClient = async (partnerId: string) => {
+      const integration = meIntegrations.get(partnerId) ?? (await findMelhorEnvioIntegration(supabase, partnerId))
+      return getValidMelhorEnvioClient(supabase, partnerId, integration)
     }
 
     let checked = 0
@@ -154,8 +174,9 @@ export async function GET(req: Request) {
     let hitRateLimit = false
 
     const reconcile = async (shipment: ShipmentRow) => {
+      const partnerProviderKey = `${shipment.provider_slug}:${shipment.partner_id}`
       if (hitRateLimit) return
-      if (authFailedPartners.has(shipment.partner_id)) return
+      if (authFailedPartners.has(partnerProviderKey)) return
 
       checked++
       const cleanLabelId = String(shipment.external_label_id || "").trim()
@@ -228,14 +249,51 @@ export async function GET(req: Request) {
       }
 
       try {
-        const client = await getClient(shipment.partner_id)
+        const timeoutMs = Math.min(MAX_REQUEST_MS, Math.max(1_000, deadline - Date.now()))
+
+        if (shipment.provider_slug === MELHOR_ENVIO_PROVIDER) {
+          const meClient = await getMeClient(shipment.partner_id)
+          if (!meClient) {
+            throw new Error("Integração Melhor Envio indisponível para o parceiro")
+          }
+          const info = await meClient.getOrderInfo(cleanLabelId, timeoutMs)
+          const status = typeof info?.status === "string" ? info.status : null
+          if (!status) {
+            throw new Error("Melhor Envio não retornou status da etiqueta")
+          }
+          const tracking = info?.tracking || info?.self_tracking || null
+          const serviceNameOrId = info?.service?.name || info?.service?.id || info?.service_id || null
+          const trackingUrl = tracking ? buildMelhorEnvioTrackingUrl(serviceNameOrId, tracking) : null
+          const deliveredAt = status === "delivered" ? info?.delivered_at || null : null
+
+          await applySuperFreteShipmentStatus({
+            supabase,
+            shipment,
+            data: {
+              status,
+              event: "reconcile",
+              tracking,
+              trackingUrl,
+              paidAt: info?.paid_at || null,
+              createdAt: info?.created_at || null,
+              generatedAt: info?.generated_at || null,
+              postedAt: info?.posted_at || null,
+              deliveredAt,
+              canceledAt: info?.canceled_at || info?.expired_at || null,
+            },
+            source: "system",
+          })
+          processed++
+          return
+        }
+
+        const client = await getSfClient(shipment.partner_id)
         if (!client) {
           throw new Error("Integração SuperFrete indisponível para o parceiro")
         }
 
         // Recalcula o fôlego restante aqui: a busca da integração acima também
         // consome tempo, e o corte precisa acontecer antes do cron-job.org.
-        const timeoutMs = Math.min(MAX_REQUEST_MS, Math.max(1_000, deadline - Date.now()))
         const info = await client.getOrderInfo(cleanLabelId, timeoutMs)
         const status = typeof info?.status === "string" ? info.status : null
         if (!status) {
@@ -291,7 +349,7 @@ export async function GET(req: Request) {
 
         // Erro de autenticação do parceiro (token inválido/expirado):
         if (isAuthError(err)) {
-          authFailedPartners.add(shipment.partner_id)
+          authFailedPartners.add(partnerProviderKey)
           failed++
           console.warn(
             `[SuperFrete Reconcile] Parceiro ${shipment.partner_id} não autorizado na SuperFrete (token expirado ou inválido).`,

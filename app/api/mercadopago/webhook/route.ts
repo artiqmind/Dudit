@@ -32,6 +32,7 @@ function validateWebhookSignature(
   requestId: string,
   resourceId: string,
   allowExpired = false,
+  queryDataId?: string | null,
 ): boolean {
   try {
     const secrets = [
@@ -73,15 +74,25 @@ function validateWebhookSignature(
 
     const idStr = String(resourceId).trim()
     const idLower = idStr.toLowerCase()
+    const queryIdStr = queryDataId ? String(queryDataId).trim() : ""
+    const queryIdLower = queryIdStr.toLowerCase()
 
-    // Mercado Pago official SDK specification: id:[data.id];request-id:[x-request-id];ts:[ts];
-    // We check all standard variations (lowercase/original case, with/without trailing semicolon)
-    const candidateTemplates = [
-      `id:${idLower};request-id:${requestId};ts:${timestamp};`,
-      `id:${idStr};request-id:${requestId};ts:${timestamp};`,
-      `id:${idLower};request-id:${requestId};ts:${timestamp}`,
-      `id:${idStr};request-id:${requestId};ts:${timestamp}`,
-    ]
+    // Mercado Pago official specification:
+    //   id:[data.id_url];request-id:[x-request-id];ts:[ts];
+    // Per MP docs, if a field (such as data.id in query params) is absent from
+    // the notification URL, it is omitted from the signed manifest.
+    const candidateIds = Array.from(
+      new Set([queryIdLower, queryIdStr, idLower, idStr].filter(Boolean)),
+    )
+    const candidateTemplates: string[] = []
+    for (const cid of candidateIds) {
+      candidateTemplates.push(`id:${cid};request-id:${requestId};ts:${timestamp};`)
+      candidateTemplates.push(`id:${cid};request-id:${requestId};ts:${timestamp}`)
+    }
+    if (!queryIdStr) {
+      candidateTemplates.push(`request-id:${requestId};ts:${timestamp};`)
+      candidateTemplates.push(`request-id:${requestId};ts:${timestamp}`)
+    }
 
     for (const secret of secrets) {
       for (const tmpl of candidateTemplates) {
@@ -98,6 +109,8 @@ function validateWebhookSignature(
     SecureLogger.warn("[WEBHOOK] Signature mismatch for resource", {
       resourceId,
       requestId,
+      hasQueryDataId: Boolean(queryIdStr),
+      secretCount: secrets.length,
     })
     return false
   } catch (error: any) {
@@ -189,6 +202,7 @@ export async function POST(request: NextRequest) {
       requestId,
       paymentId.toString(),
       internalReplay,
+      queryDataId,
     )
 
     if (!isValid) {
@@ -569,7 +583,7 @@ async function processWebhookWithRetry(
           if (mpResponse.ok) {
             paymentInfo = await mpResponse.json()
             partnerId = connection.partner_id
-            console.log(`[WEBHOOK] Payment data fetched via partner ${partnerId}, MP status: ${paymentInfo.status}`)
+            console.log(`[WEBHOOK] Payment data fetched via partner ${partnerId}, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
             break
           }
         } catch (err: any) {
@@ -586,7 +600,7 @@ async function processWebhookWithRetry(
 
         if (mpResponse.ok) {
           paymentInfo = await mpResponse.json()
-          console.log(`[WEBHOOK] Payment data fetched, MP status: ${paymentInfo.status}`)
+          console.log(`[WEBHOOK] Payment data fetched, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
         } else {
           console.error(`[WEBHOOK] MP API returned ${mpResponse.status} for payment ${paymentId}`)
         }
@@ -607,7 +621,7 @@ async function processWebhookWithRetry(
 
         if (mpResponse.ok) {
           paymentInfo = await mpResponse.json()
-          console.log(`[WEBHOOK] Payment data fetched via platform token, MP status: ${paymentInfo.status}`)
+          console.log(`[WEBHOOK] Payment data fetched via platform token, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
         } else {
           console.warn(`[WEBHOOK] Platform token fetch returned ${mpResponse.status} for payment ${paymentId}`)
         }
