@@ -109,7 +109,7 @@ const ModerationListRow = React.memo(({
                     <div className="flex items-center gap-1">
                         <StoreIcon size={12} className="text-brand-inactive-text shrink-0" />
                         <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading truncate">
-                            {item.store_name || item.owner_store_name}
+                            {item.store_name || item.owner_store_name || "Loja desconhecida"}
                         </span>
                     </div>
                     <span className="text-[11px] font-medium text-brand-inactive-text opacity-70 ml-4">

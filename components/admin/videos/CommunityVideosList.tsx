@@ -51,6 +51,15 @@ const STATUS_MAP: Record<string, { label: string; variant: "green" | "orange" | 
 
 const ITEMS_PER_PAGE = 10
 
+function getVideoEmbedUrl(url: string): string | null {
+    if (!url) return null
+    const youtubeMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)
+    if (youtubeMatch) return `https://www.youtube.com/embed/${youtubeMatch[1]}`
+    const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+    if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`
+    return null
+}
+
 export default function CommunityVideosList({ initialData, initialStats }: CommunityVideosListProps) {
     const isTabletOrMobile = useMediaQuery("(max-width: 1024px)")
 
@@ -572,17 +581,36 @@ export default function CommunityVideosList({ initialData, initialStats }: Commu
                 >
                     <div className="space-y-4 pt-1">
                         <div className="aspect-[9/16] max-h-[460px] mx-auto rounded-2xl overflow-hidden bg-black flex items-center justify-center">
-                            {playingVideo.video_url ? (
-                                <video
-                                    src={playingVideo.video_url}
-                                    poster={playingVideo.video_thumbnail || playingVideo.thumbnail_url}
-                                    controls
-                                    autoPlay
-                                    className="w-full h-full object-contain"
-                                />
-                            ) : (
-                                <p className="text-white text-xs">URL do vídeo indisponível</p>
-                            )}
+                            {(() => {
+                                const videoSrc = playingVideo.video_url || playingVideo.video_signed_url || ""
+                                const embedUrl = getVideoEmbedUrl(videoSrc)
+                                if (embedUrl) {
+                                    return (
+                                        <iframe
+                                            src={embedUrl}
+                                            title={playingVideo.title || "Vídeo"}
+                                            className="w-full h-full"
+                                            frameBorder="0"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowFullScreen
+                                        />
+                                    )
+                                }
+                                if (videoSrc) {
+                                    return (
+                                        <video
+                                            key={playingVideo.id}
+                                            src={videoSrc}
+                                            poster={playingVideo.video_thumbnail || playingVideo.thumbnail_url}
+                                            controls
+                                            autoPlay
+                                            playsInline
+                                            className="w-full h-full object-contain"
+                                        />
+                                    )
+                                }
+                                return <p className="text-white text-xs">URL do vídeo indisponível</p>
+                            })()}
                         </div>
 
                         {playingVideo.description && (

@@ -74,6 +74,7 @@ export async function getAdminCommunityVideos(
             description,
             video_url,
             video_thumbnail,
+            video_signed_url,
             duration,
             moderation_status,
             views_count,

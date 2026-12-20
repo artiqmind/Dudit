@@ -1720,7 +1720,6 @@ export function ServiceDetailsPageClient({
                     const supportsCustomerLocation = Boolean(service.fulfillment_modes?.includes("customer_location"))
                     const supportsOnSite = Boolean(service.fulfillment_modes?.includes("on_site"))
                     const hasAnyMode = supportsCustomerLocation || supportsOnSite
-                    const estimatedTravelDuration = estimateAverageDeliveryTime(travelDistanceKm)
                     const sellerLocationLabel = [(partner as any).neighborhood, partner.city, partner.state]
                         .filter(Boolean)
                         .join(", ")
@@ -1797,7 +1796,10 @@ export function ServiceDetailsPageClient({
                                                     <p className="text-xs text-red-500">{deliveryError}</p>
                                                 ) : calculatedAddress ? (
                                                     <p className="text-xs text-brand-green font-medium">
-                                                        {estimatedTravelDuration ? `Tempo estimado: ${estimatedTravelDuration}` : `Para ${calculatedAddress}`}
+                                                        {(() => {
+                                                            const est = deliveryFee === null ? null : estimateAverageDeliveryTime(travelDistanceKm)
+                                                            return est ? `Tempo estimado: ${est}` : `Para ${calculatedAddress}`
+                                                        })()}
                                                     </p>
                                                 ) : (
                                                     <p className="text-xs text-brand-inactive-text dark:text-dark-body">Informe seu CEP para calcular</p>

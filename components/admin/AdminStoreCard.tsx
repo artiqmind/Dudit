@@ -93,7 +93,6 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
                             {manuallyVerified ? "Verificada manualmente" : "Verificação manual"}
                         </span>
                         <Button
-                            type="button"
                             variant={manuallyVerified ? "outline" : "default"}
                             size="sm"
                             onClick={handleToggleVerify}
@@ -106,7 +105,7 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
                 {storeId && linkToPartner && (
                     <div className="pt-2">
                         <Link
-                            href={`/ddt-admin/stores?view=${storeId}`}
+                            href={`/ddt-admin/partners?view=${storeId}`}
                             className="text-xs font-bold text-brand-green hover:underline"
                         >
                             Ver ficha completa da loja →

@@ -2121,6 +2121,12 @@ export function ProductDetailsPageClient({
                                         const isFreeByThreshold = (deliveryConfig?.settings?.freeDeliveryThreshold ?? deliveryConfig?.settings?.free_delivery_threshold ?? 0) > 0 && (pricing.total || Number(product.price || 0)) >= (deliveryConfig?.settings?.freeDeliveryThreshold ?? deliveryConfig?.settings?.free_delivery_threshold ?? 0)
                                         const isEstimate = Boolean(deliveryBreakdown?.isEstimate)
                                         const baseFee = Number(deliveryConfig?.settings?.baseFee ?? deliveryConfig?.settings?.base_fee ?? 0)
+                                        const hasConfiguredRates = deliveryBreakdown?.hasRatesConfigured ?? hasDeliveryRatesConfigured(deliveryConfig?.settings, deliveryConfig?.rules)
+                                        const isFreeDelivery = deliveryBreakdown?.deliveryPayer === "seller" || deliveryConfig?.settings?.deliveryPayer === "seller" || isFreeByThreshold || deliveryBreakdown?.isFreeByThreshold
+                                        const isToArrange = !isFreeDelivery
+                                            && !(deliveryFee !== null && deliveryFee > 0)
+                                            && !(deliveryFee === 0 && hasConfiguredRates)
+                                            && !(deliveryFee === null && baseFee > 0)
                                         const isTechnicalError = deliveryError && (
                                             deliveryError.includes("plano") ||
                                             deliveryError.includes("incompleto") ||
@@ -2207,7 +2213,7 @@ export function ProductDetailsPageClient({
                                                         <div>
                                                             <p className="text-xs text-brand-green font-medium">
                                                                 {(() => {
-                                                                    const est = estimateAverageDeliveryTime(deliveryBreakdown?.distanceKm ?? null)
+                                                                    const est = isToArrange ? null : estimateAverageDeliveryTime(deliveryBreakdown?.distanceKm ?? null)
                                                                     return est ? `Tempo estimado: ${est}` : `Para ${calculatedAddress}`
                                                                 })()}
                                                             </p>
@@ -2228,9 +2234,9 @@ export function ProductDetailsPageClient({
                                                         <Spinner />
                                                     ) : deliveryOutsideRadius ? (
                                                         <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">A combinar</p>
-                                                    ) : (deliveryBreakdown?.deliveryPayer === "seller" || deliveryConfig?.settings?.deliveryPayer === "seller" || isFreeByThreshold || deliveryBreakdown?.isFreeByThreshold) ? (
+                                                    ) : isFreeDelivery ? (
                                                         <FreePriceStack originalPrice={deliveryBreakdown?.originalFee} />
-                                                    ) : isFreeByThreshold || deliveryBreakdown?.isFreeByThreshold || (deliveryFee !== null && deliveryFee === 0 && (deliveryBreakdown?.hasRatesConfigured ?? hasDeliveryRatesConfigured(deliveryConfig?.settings, deliveryConfig?.rules))) ? (
+                                                    ) : (deliveryFee !== null && deliveryFee === 0 && hasConfiguredRates) ? (
                                                         <span className="text-sm font-bold text-brand-green">Grátis</span>
                                                     ) : deliveryFee !== null && deliveryFee > 0 ? (
                                                         <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">

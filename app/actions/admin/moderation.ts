@@ -322,7 +322,7 @@ export async function getModerationQueue(
     // Community videos query
     let videoQuery = supabase
         .from("community_videos")
-        .select("id, partner_id, title, description, video_thumbnail, moderation_status, views_count, created_at")
+        .select("id, partner_id, store_id, title, description, video_url, video_thumbnail, moderation_status, views_count, created_at")
         .not("moderation_status", "eq", "approved")
 
     if (statusFilter && statusFilter === "pending_moderation") {
@@ -330,6 +330,25 @@ export async function getModerationQueue(
     }
 
     const { data: videos } = await videoQuery.order("created_at", { ascending: false }).limit(10)
+
+    // Resolve stores for community videos (by store_id first, falling back to partner_id)
+    const videoStoreIds = [...new Set((videos || []).map((v: any) => v.store_id).filter(Boolean))]
+    const videoPartnerIds = [...new Set((videos || []).map((v: any) => v.partner_id).filter(Boolean))]
+    const videoStoreById = new Map<string, any>()
+    const videoStoreByPartner = new Map<string, any>()
+    if (videoStoreIds.length > 0 || videoPartnerIds.length > 0) {
+        const orParts: string[] = []
+        if (videoStoreIds.length > 0) orParts.push(`id.in.(${videoStoreIds.join(",")})`)
+        if (videoPartnerIds.length > 0) orParts.push(`partner_id.in.(${videoPartnerIds.join(",")})`)
+        const { data: videoStores } = await supabase
+            .from("stores")
+            .select("id, name, partner_id, phone, description, banner_url, gallery, logo_url, risk_score")
+            .or(orParts.join(","))
+        for (const st of (videoStores || []) as any[]) {
+            if (st.id) videoStoreById.set(st.id, st)
+            if (st.partner_id && !videoStoreByPartner.has(st.partner_id)) videoStoreByPartner.set(st.partner_id, st)
+        }
+    }
 
     // 2. Partners query - DISABLED due to pre-existing bug
     // const mappedPartners: ModerationItem[] = []
@@ -368,20 +387,32 @@ export async function getModerationQueue(
         returnOwnerMap = new Map((returnOwners || []).map((o: any) => [o.user_id, o.full_name]))
     }
 
-    const mappedVideos: ModerationItem[] = (videos || []).map((v: any) => ({
-        id: v.id,
-        type: "community_video" as const,
-        title: v.title || "Vídeo da comunidade",
-        description: v.description,
-        price: 0,
-        images: [v.video_thumbnail].filter(Boolean),
-        owner_store_name: "",
-        partner_id: v.partner_id || "",
-        owner_user_name: "",
-        moderation_status: v.moderation_status,
-        risk_score: 0,
-        created_at: v.created_at,
-    }))
+    const mappedVideos: ModerationItem[] = (videos || []).map((v: any) => {
+        const st = (v.store_id ? videoStoreById.get(v.store_id) : null) || videoStoreByPartner.get(v.partner_id)
+        return {
+            id: v.id,
+            type: "community_video" as const,
+            title: v.title || "Vídeo da comunidade",
+            description: v.description,
+            price: 0,
+            images: [v.video_thumbnail].filter(Boolean),
+            owner_store_name: st?.name || "Desconhecido",
+            store_name: st?.name || undefined,
+            store_id: v.store_id || undefined,
+            store_phone: st?.phone || undefined,
+            store_description: st?.description || undefined,
+            store_banner_url: st?.banner_url || undefined,
+            store_gallery: st?.gallery || undefined,
+            store_logo_url: st?.logo_url || undefined,
+            partner_id: v.partner_id || "",
+            owner_user_name: "",
+            moderation_status: v.moderation_status,
+            risk_score: st?.risk_score ?? 0,
+            created_at: v.created_at,
+            video_url: v.video_url || null,
+            video_thumbnail: v.video_thumbnail || null,
+        }
+    })
 
     const mappedReturns: ModerationItem[] = (returnDisputes || []).map((r: any) => ({
         id: r.id,
@@ -1504,6 +1535,7 @@ export async function getAdminCommunityVideos(
             .select(`
                 id,
                 partner_id,
+                store_id,
                 title,
                 description,
                 video_url,
@@ -1521,22 +1553,31 @@ export async function getAdminCommunityVideos(
 
         if (error) return { success: false, error: error.message }
 
-        // Fetch partner data separately to avoid PostgREST schema cache issues
+        // Fetch store data separately to avoid PostgREST schema cache issues
         let partnerMap = new Map()
+        let storeByIdMap = new Map()
         if (data && data.length > 0) {
             const partnerIds = [...new Set(data.map((v: any) => v.partner_id).filter(Boolean))]
-            if (partnerIds.length > 0) {
+            const storeIds = [...new Set(data.map((v: any) => v.store_id).filter(Boolean))]
+            const orParts: string[] = []
+            if (storeIds.length > 0) orParts.push(`id.in.(${storeIds.join(",")})`)
+            if (partnerIds.length > 0) orParts.push(`partner_id.in.(${partnerIds.join(",")})`)
+            if (orParts.length > 0) {
                 const { data: stores } = await supabase
                     .from("stores")
-                    .select("partner_id, name")
-                    .in("partner_id", partnerIds)
-                partnerMap = new Map((stores || []).map((s: any) => [s.partner_id, { id: s.partner_id, store_name: s.name }]))
+                    .select("id, partner_id, name")
+                    .or(orParts.join(","))
+                for (const s of (stores || []) as any[]) {
+                    if (s.id) storeByIdMap.set(s.id, { id: s.id, store_name: s.name })
+                    if (s.partner_id) partnerMap.set(s.partner_id, { id: s.partner_id, store_name: s.name })
+                }
             }
         }
 
         const mapped = (data || []).map((v: any) => ({
             id: v.id,
             partner_id: v.partner_id,
+            store_id: v.store_id,
             title: v.title || "Sem título",
             description: v.description,
             video_url: v.video_url,
@@ -1547,7 +1588,7 @@ export async function getAdminCommunityVideos(
             views_count: v.views_count || 0,
             clicks_count: v.clicks_count || 0,
             created_at: v.created_at,
-            partner_store_name: partnerMap.get(v.partner_id)?.store_name || "Desconhecido",
+            partner_store_name: (v.store_id ? storeByIdMap.get(v.store_id)?.store_name : null) || partnerMap.get(v.partner_id)?.store_name || "Desconhecido",
         }))
 
         return { success: true, data: mapped, total: total || 0 }

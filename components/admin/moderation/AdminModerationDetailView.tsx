@@ -462,7 +462,7 @@ export default function AdminModerationDetailView({ item, onBack }: AdminModerat
                                                             </div>
 
                                                             {/* Video Player */}
-                                                            {item.video_url && item.video_type && (
+                                                            {item.video_url && (item.video_type || item.type === "community_video") && (
                                                                 <div className="space-y-2">
                                                                     <h4 className="text-[13px] font-bold text-brand-inactive-text dark:text-dark-body">Vídeo</h4>
                                                                     <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black/10 dark:bg-black/30 border border-brand-border dark:border-dark-border">
@@ -486,7 +486,7 @@ export default function AdminModerationDetailView({ item, onBack }: AdminModerat
                                                                                 allowFullScreen
                                                                             />
                                                                         )}
-                                                                        {item.video_type === "upload" && item.video_url && (
+                                                                        {(item.video_type === "upload" || item.type === "community_video") && item.video_url && (
                                                                             <video
                                                                                 src={item.video_url.startsWith("http") ? item.video_url : getR2ImageUrl(item.video_url)}
                                                                                 controls

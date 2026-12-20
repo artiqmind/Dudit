@@ -86,6 +86,8 @@ export interface InternalEmailRequest {
   template_id?: string
   variables?: Record<string, any>
   from?: string
+  /** Friendly display name shown in the inbox (defaults to "Dudit"). */
+  fromName?: string
   userId?: string
   partnerId?: string
   attachments?: EmailAttachment[]

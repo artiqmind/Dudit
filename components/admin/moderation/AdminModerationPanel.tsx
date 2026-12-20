@@ -47,6 +47,15 @@ const RISK_LEVELS = [
 
 type ModerationMode = "automatic" | "manual" | "videos"
 
+function getVideoEmbedUrl(url: string): string | null {
+    if (!url) return null
+    const youtubeMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)
+    if (youtubeMatch) return `https://www.youtube.com/embed/${youtubeMatch[1]}`
+    const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+    if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`
+    return null
+}
+
 const MOD_STATUS_MAP: Record<string, { variant: "orange" | "red" | "green" | "gray" | "blue"; label: string }> = {
     pending_moderation: { variant: "orange", label: "Pendente" },
     pending: { variant: "orange", label: "Pendente" },
@@ -101,8 +110,10 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
     const [videoToReject, setVideoToReject] = useState<any>(null)
     const [rejectReason, setRejectReason] = useState("")
     const [videoSearch, setVideoSearch] = useState("")
+    const [playingVideo, setPlayingVideo] = useState<any | null>(null)
 
     // z-index dinâmico: o modal de rejeição abre acima de tudo que já estava aberto.
+    const videoPlayerZIndex = useModalLayer(!!playingVideo)
     const rejectVideoZIndex = useModalLayer(!!videoToReject)
 
     const VIDEO_ITEMS_PER_PAGE = 12
@@ -229,6 +240,9 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
     )
 
     const videosTotalPages = Math.max(1, Math.ceil(videosTotal / VIDEO_ITEMS_PER_PAGE))
+
+    const playingVideoUrl = playingVideo ? String(playingVideo.video_url || playingVideo.video_signed_url || "") : ""
+    const playingVideoEmbedUrl = getVideoEmbedUrl(playingVideoUrl)
 
     const data = result?.data
     const rtype = result?.type as SearchType | undefined
@@ -495,7 +509,16 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
                                                     >
                                                         <div
                                                             className="w-28 aspect-[9/16] rounded-lg overflow-hidden bg-brand-gray dark:bg-dark-border shrink-0 relative cursor-pointer group"
-                                                            onClick={() => video.video_url && window.open(video.video_url, "_blank")}
+                                                            onClick={() => setPlayingVideo(video)}
+                                                            role="button"
+                                                            tabIndex={0}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === "Enter" || e.key === " ") {
+                                                                    e.preventDefault()
+                                                                    setPlayingVideo(video)
+                                                                }
+                                                            }}
+                                                            title="Assistir vídeo"
                                                         >
                                                             {video.video_thumbnail ? (
                                                                 <img src={video.video_thumbnail} alt="" className="w-full h-full object-cover" loading="lazy" />
@@ -504,6 +527,11 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
                                                                     <PlayIcon className="w-5 h-5 text-brand-inactive-text" />
                                                                 </div>
                                                             )}
+                                                            <div className="absolute inset-0 bg-black/25 flex items-center justify-center transition-opacity group-hover:bg-black/40">
+                                                                <div className="w-8 h-8 rounded-full bg-white/90 text-brand-dark flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform">
+                                                                    <PlayIcon className="w-4 h-4 fill-current ml-0.5" />
+                                                                </div>
+                                                            </div>
                                                         </div>
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex items-center gap-2">
@@ -526,6 +554,14 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
                                                             </div>
                                                         </div>
                                                         <div className="flex gap-2 shrink-0">
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={() => setPlayingVideo(video)}
+                                                                className="h-[34px]"
+                                                            >
+                                                                <PlayIcon size={15} /> Ver vídeo
+                                                            </Button>
                                                             <Button
                                                                 variant="filled"
                                                                 size="sm"
@@ -596,6 +632,97 @@ export function AdminModerationPanel({ initialData, initialTarget }: AdminModera
                                 isLoading={!!videoActionPending}
                             >
                                 Rejeitar
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Video Player Modal */}
+            {playingVideo && (
+                <div
+                    className="fixed inset-0 flex items-center justify-center bg-black/70 p-4"
+                    style={{ zIndex: videoPlayerZIndex }}
+                    onClick={() => setPlayingVideo(null)}
+                >
+                    <div
+                        className="bg-white dark:bg-dark-surface rounded-2xl w-full max-w-[420px] max-h-[92vh] flex flex-col overflow-hidden shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-brand-border dark:border-dark-border">
+                            <div className="min-w-0">
+                                <h3 className="font-bold text-sm text-brand-dark dark:text-dark-heading truncate">
+                                    {playingVideo.title || "Sem título"}
+                                </h3>
+                                <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate mt-0.5">
+                                    {playingVideo.partner_store_name || "Loja Parceira"}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setPlayingVideo(null)}
+                                className="p-1.5 rounded-lg text-brand-inactive-text hover:text-brand-dark hover:bg-brand-gray dark:hover:bg-dark-border transition-colors shrink-0"
+                                aria-label="Fechar"
+                            >
+                                <XIcon size={18} />
+                            </button>
+                        </div>
+
+                        <div className="bg-black flex items-center justify-center min-h-[280px] max-h-[62vh] w-full">
+                            {playingVideoEmbedUrl ? (
+                                <iframe
+                                    src={playingVideoEmbedUrl}
+                                    title={playingVideo.title || "Vídeo"}
+                                    className="w-full aspect-[9/16] max-h-[62vh]"
+                                    frameBorder="0"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowFullScreen
+                                />
+                            ) : playingVideoUrl ? (
+                                <video
+                                    key={playingVideo.id}
+                                    src={playingVideoUrl}
+                                    poster={playingVideo.video_thumbnail || undefined}
+                                    controls
+                                    autoPlay
+                                    playsInline
+                                    className="w-full max-h-[62vh] aspect-[9/16] object-contain bg-black"
+                                />
+                            ) : (
+                                <div className="flex flex-col items-center gap-2 text-white/70 py-12">
+                                    <PlayIcon size={28} />
+                                    <span className="text-xs">URL do vídeo indisponível</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-2 px-5 py-4 border-t border-brand-border dark:border-dark-border">
+                            <Button
+                                variant="filled"
+                                size="sm"
+                                onClick={async () => {
+                                    const id = playingVideo.id
+                                    await handleApproveVideo(id)
+                                    setPlayingVideo(null)
+                                }}
+                                disabled={videoActionPending === playingVideo.id}
+                                isLoading={videoActionPending === playingVideo.id}
+                                className="h-[36px] flex-1 bg-green-600 hover:bg-green-700"
+                            >
+                                <CheckCircleIcon size={15} /> Aprovar
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    const v = playingVideo
+                                    setPlayingVideo(null)
+                                    setVideoToReject(v)
+                                    setRejectReason("")
+                                }}
+                                disabled={videoActionPending === playingVideo.id}
+                                className="h-[36px] flex-1 text-red-500 border-red-200 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            >
+                                <CancelCircleIcon size={15} /> Rejeitar
                             </Button>
                         </div>
                     </div>

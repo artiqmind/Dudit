@@ -7,10 +7,10 @@ const PUBLIC_DIR = path.resolve("public")
 const SOURCE = path.join(ICONS_DIR, "Favicon.png")
 const FAVICON_PATH = path.join(PUBLIC_DIR, "favicon.ico")
 // Fundo usado onde a arte é transparente (cantos arredondados do Favicon.png).
-// Precisa ser exatamente o mesmo verde do fundo da arte (#003229). Se for outro
-// tom, os cantos arredondados ficam visíveis como uma moldura mais clara em
-// volta do ícone no app instalado (home screen / taskbar).
-const BACKGROUND = "#003229"
+// Precisa ser exatamente o mesmo verde do fundo da arte (#09211b, brand-dark).
+// Se for outro tom, os cantos arredondados ficam visíveis como uma moldura mais
+// clara em volta do ícone no app instalado (home screen / taskbar).
+const BACKGROUND = "#09211b"
 
 const ANY_SIZES = [72, 96, 128, 144, 152, 192, 384, 512]
 const MASKABLE_SIZES = [192, 512]

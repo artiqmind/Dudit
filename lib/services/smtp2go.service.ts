@@ -31,12 +31,33 @@ class SMTP2GOError extends Error {
   }
 }
 
-function defaultSender() {
+function defaultSenderAddress() {
   return process.env.SMTP2GO_FROM_EMAIL
     || process.env.SMTP_FROM_EMAIL
     || process.env.EMAIL_FROM
     || process.env.UNOSEND_FROM_EMAIL
     || "contato@dudit.com.br"
+}
+
+function defaultSenderName() {
+  return process.env.SMTP2GO_FROM_NAME?.trim()
+    || process.env.SMTP_FROM_NAME?.trim()
+    || "Dudit"
+}
+
+/**
+ * SMTP2GO expects `Display Name <email@dominio.com>` to show a friendly name
+ * in the inbox. If the configured value is already formatted, keep it as-is.
+ */
+function formatSender(value: string, name = defaultSenderName()) {
+  const trimmed = value.trim()
+  if (!trimmed) return ""
+  if (trimmed.includes("<") && trimmed.includes(">")) return trimmed
+  return `${name} <${trimmed}>`
+}
+
+function defaultSender() {
+  return formatSender(defaultSenderAddress())
 }
 
 function formatRecipient(recipient: EmailRecipient | string) {
@@ -120,7 +141,9 @@ export class SMTP2GOService {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), SMTP2GO_TIMEOUT_MS)
     const body: Record<string, unknown> = {
-      sender: request.from || defaultSender(),
+      sender: request.from
+        ? formatSender(request.from, request.fromName)
+        : defaultSender(),
       to: request.to.map(formatRecipient),
       subject: request.subject,
       html_body: request.html || undefined,

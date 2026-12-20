@@ -42,6 +42,15 @@ const TYPE_LABELS: Record<string, string> = {
     return_dispute: "Disputa",
 }
 
+function getVideoEmbedUrl(url: string): string | null {
+    if (!url) return null
+    const youtubeMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)
+    if (youtubeMatch) return `https://www.youtube.com/embed/${youtubeMatch[1]}`
+    const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)
+    if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`
+    return null
+}
+
 export function AdminQuickModerationModal({
     item,
     isOpen,
@@ -359,7 +368,43 @@ export function AdminQuickModerationModal({
                         </div>
                     )}
 
+                    {/* Player de Vídeo */}
+                    {item.video_url && (() => {
+                        const videoSrc = item.video_url.startsWith("http") ? item.video_url : getR2ImageUrl(item.video_url)
+                        const embedUrl = getVideoEmbedUrl(videoSrc)
+                        return (
+                            <div className="space-y-2">
+                                <h3 className="font-bold text-sm text-brand-dark dark:text-dark-heading">
+                                    Vídeo
+                                </h3>
+                                <div className="relative w-full aspect-[9/16] max-h-[50vh] mx-auto rounded-xl overflow-hidden bg-black flex items-center justify-center">
+                                    {embedUrl ? (
+                                        <iframe
+                                            src={embedUrl}
+                                            title={item.title || "Vídeo"}
+                                            className="w-full h-full"
+                                            frameBorder="0"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowFullScreen
+                                        />
+                                    ) : (
+                                        <video
+                                            key={item.id}
+                                            src={videoSrc}
+                                            poster={item.video_thumbnail ? (item.video_thumbnail.startsWith("http") ? item.video_thumbnail : getR2ImageUrl(item.video_thumbnail)) : undefined}
+                                            controls
+                                            autoPlay
+                                            playsInline
+                                            className="w-full h-full object-contain bg-black"
+                                        />
+                                    )}
+                                </div>
+                            </div>
+                        )
+                    })()}
+
                     {/* Galeria de Fotos */}
+                    {item.type !== "community_video" && (
                     <div className="space-y-3">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                             <div>
@@ -480,6 +525,7 @@ export function AdminQuickModerationModal({
                             </div>
                         )}
                     </div>
+                    )}
                 </div>
             </DefaultModal>
 

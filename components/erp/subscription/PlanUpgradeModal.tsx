@@ -244,7 +244,7 @@ function PlanUpgradeModalInner({
       >
         <div className="flex flex-col gap-4 pt-2 pb-6">
           <div className="rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border">
-            <div className="max-h-[200px] overflow-hidden bg-brand-dark px-6 pt-8 pb-4 relative">
+            <div className="max-h-[200px] overflow-hidden bg-brand-dark px-6 pt-4 pb-4 relative">
               <button type="button" onClick={onClose} className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/10" aria-label="Fechar">
                 <XIcon className="w-4 h-4 text-white" />
               </button>

@@ -437,42 +437,57 @@ export function CheckoutFulfillmentPanel({
           {/* Entrega própria (frete do vendedor) */}
           {/* Não mostrar "Entrega pelo vendedor" quando há opções de transportadora,
              ou quando houve erro de cobertura (ex.: endereço fora do raio) */}
-          {!isPickup && canShowLocalDelivery && carrierOptions.length === 0 && !carrierQuoteLoading && !ownDeliveryError && (
-            <div className="space-y-4 mt-4">
-              <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
-                Entrega pelo vendedor
-              </p>
-              {ownDeliveryQuoteLoading && (
-                <div className="flex items-center gap-2 text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body">
-                  <Spinner size={16} />
-                  <span>Calculando entrega...</span>
-                </div>
-              )}
-              {!ownDeliveryQuoteLoading && (
-                <ListItem
-                  icon={<TruckIcon />}
-                  title="Entrega própria"
-                  description={
-                    ownDeliveryDistanceKm != null && ownDeliveryDistanceKm >= 0 && !ownDeliveryBreakdown?.isEstimate
-                      ? estimateAverageDeliveryTime(Math.max(0.5, ownDeliveryDistanceKm)) || "Tempo estimado indisponível"
-                      : "Tempo estimado indisponível"
-                  }
-                  className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
-                  right={
-                    <div className="flex items-center gap-3 shrink-0">
-                      {deliveryFree || (ownDeliveryBreakdown?.deliveryPayer === "seller") || (ownDeliveryFee === 0 && ownDeliveryBreakdown?.isFreeByThreshold) ? (
-                        <FreePriceStack originalPrice={ownDeliveryBreakdown?.originalFee} />
-                      ) : (
-                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                          {formatCurrency(ownDeliveryFee)}
-                        </span>
-                      )}
-                    </div>
-                  }
-                />
-              )}
-            </div>
-          )}
+          {!isPickup && canShowLocalDelivery && carrierOptions.length === 0 && !carrierQuoteLoading && !ownDeliveryError && (() => {
+            const hasOwnDeliveryRates = Boolean(ownDeliveryBreakdown?.hasRatesConfigured)
+            const ownDeliveryIsFree = Boolean(
+              deliveryFree ||
+              ownDeliveryBreakdown?.deliveryPayer === "seller" ||
+              ownDeliveryBreakdown?.isFreeByThreshold ||
+              (ownDeliveryFee === 0 && hasOwnDeliveryRates)
+            )
+            const ownDeliveryToArrange = !ownDeliveryIsFree && !(ownDeliveryFee > 0)
+            const ownDeliveryTimeLabel = ownDeliveryToArrange
+              ? "Entrega a combinar com o vendedor"
+              : ownDeliveryDistanceKm != null && ownDeliveryDistanceKm >= 0 && !ownDeliveryBreakdown?.isEstimate
+                ? estimateAverageDeliveryTime(Math.max(0.5, ownDeliveryDistanceKm)) || "Tempo estimado indisponível"
+                : "Tempo estimado indisponível"
+            return (
+              <div className="space-y-4 mt-4">
+                <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
+                  Entrega pelo vendedor
+                </p>
+                {ownDeliveryQuoteLoading && (
+                  <div className="flex items-center gap-2 text-xs lg:text-sm text-brand-inactive-text dark:text-dark-body">
+                    <Spinner size={16} />
+                    <span>Calculando entrega...</span>
+                  </div>
+                )}
+                {!ownDeliveryQuoteLoading && (
+                  <ListItem
+                    icon={<TruckIcon />}
+                    title="Entrega própria"
+                    description={ownDeliveryTimeLabel}
+                    className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
+                    right={
+                      <div className="flex items-center gap-3 shrink-0">
+                        {ownDeliveryIsFree ? (
+                          <FreePriceStack originalPrice={ownDeliveryBreakdown?.originalFee} />
+                        ) : ownDeliveryToArrange ? (
+                          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                            A combinar
+                          </span>
+                        ) : (
+                          <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                            {formatCurrency(ownDeliveryFee)}
+                          </span>
+                        )}
+                      </div>
+                    }
+                  />
+                )}
+              </div>
+            )
+          })()}
 
           {!isPickup && canShowShipping && (carrierQuoteLoading || carrierOptions.length > 0 || Boolean(carrierError)) && (
             <div className="space-y-4">
