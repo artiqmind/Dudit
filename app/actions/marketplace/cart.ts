@@ -2082,16 +2082,19 @@ export async function checkoutCartAction(
   await revalidateCart(user.id)
   await revalidateOrders(partnerId)
 
-  const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
-  await onOrderStatusChanged(
-    {
-      ...order,
-      partner_id: partnerId,
-      buyer_id: user.id,
-      customer_name: order.customer_name || user.email,
-    },
-    String(order.situation || finalSituation),
-  )
+  import("@/lib/services/notification-automation.service")
+    .then(({ onOrderStatusChanged }) =>
+      onOrderStatusChanged(
+        {
+          ...order,
+          partner_id: partnerId,
+          buyer_id: user.id,
+          customer_name: order.customer_name || user.email,
+        },
+        "pending",
+      ),
+    )
+    .catch(console.error)
 
   return {
     success: true,
@@ -2257,4 +2260,3 @@ export async function getMarketplaceCustomerStoreCreditAction(partnerId: string)
     customerId,
   }
 }
-

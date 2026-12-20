@@ -1283,8 +1283,11 @@ async function processWebhookWithRetry(
         .maybeSingle()
 
       if (notifyOrder) {
-        const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
-        await onOrderStatusChanged(notifyOrder, orderStatus, undefined)
+        import("@/lib/services/notification-automation.service")
+          .then(({ onOrderStatusChanged }) =>
+            onOrderStatusChanged(notifyOrder, orderStatus, undefined),
+          )
+          .catch(console.error)
       }
 
       // Log audit event for timeline/history when order is cancelled via webhook

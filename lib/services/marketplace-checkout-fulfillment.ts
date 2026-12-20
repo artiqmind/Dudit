@@ -135,8 +135,8 @@ function resolveGroupPayment(params: {
     ? params.group.totalPrice
     : hasDepositLine
       ? params.group.services.reduce((sum, s) => {
-          return sum + (s.payDepositOnly ? (s.depositAmount ?? s.unitPrice * s.quantity) : s.unitPrice * s.quantity)
-        }, 0)
+        return sum + (s.payDepositOnly ? (s.depositAmount ?? s.unitPrice * s.quantity) : s.unitPrice * s.quantity)
+      }, 0)
       : params.situation === "partially_paid" && typeof params.orderPaidAmount === "number"
         ? Math.min(params.group.totalPrice, Math.max(0, params.orderPaidAmount))
         : params.group.services.reduce((sum, s) => sum + s.unitPrice * s.quantity, 0)
@@ -1414,17 +1414,20 @@ export async function fulfillMarketplaceOrder(
       if (bookingResult.appointmentId && !isMixedOrder) {
         const combinedServiceName = group.services.map((s) => s.serviceName).join(", ")
         const firstStoreId = group.services[0]?.storeId
-        const { notifyAppointmentCreatedFromMarketplace } = await import("@/lib/services/notification-automation.service")
-        await notifyAppointmentCreatedFromMarketplace({
-          partnerId: order.partner_id,
-          customerName: buyerName,
-          serviceName: combinedServiceName,
-          startDate: group.date,
-          startTime: group.time,
-          staffPartnerUserId: group.staffId,
-          storeId: firstStoreId || null,
-          appointmentId: bookingResult.appointmentId!,
-        })
+        import("@/lib/services/notification-automation.service")
+          .then(({ notifyAppointmentCreatedFromMarketplace }) =>
+            notifyAppointmentCreatedFromMarketplace({
+              partnerId: order.partner_id,
+              customerName: buyerName,
+              serviceName: combinedServiceName,
+              startDate: group.date,
+              startTime: group.time,
+              staffPartnerUserId: group.staffId,
+              storeId: firstStoreId || null,
+              appointmentId: bookingResult.appointmentId!,
+            })
+          )
+          .catch((err) => console.error("[fulfillment] notifyAppointmentCreatedFromMarketplace error:", err))
       }
     }
 
@@ -1474,7 +1477,7 @@ export async function fulfillMarketplaceOrder(
             console.error("[fulfillMarketplaceOrder] ERP export failed:", erpErr)
           })
         })
-        .catch(() => {})
+        .catch(() => { })
     }
 
     return { success: true, result }
