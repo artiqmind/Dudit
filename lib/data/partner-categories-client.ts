@@ -1,20 +1,8 @@
 import { createClient } from "@/lib/supabase/client"
-import { FALLBACK_PARTNER_CATEGORIES } from "@/components/marketplace/explorar-constants"
+import { resolveCategoryIconUrl } from "@/lib/utils/category-icon"
 
-const PARTNER_CATEGORY_ICON_FALLBACKS: Record<string, string> = {
-  ...Object.fromEntries(FALLBACK_PARTNER_CATEGORIES.map((cat) => [cat.slug, cat.icon_url])),
-  "outros-negocios": "/images/categories/Outros.png",
-}
-
-export function resolvePartnerCategoryIconUrl(category: { slug?: string | null; icon_url?: string | null }): string | null {
-  const icon = category.icon_url?.trim()
-  if (icon && (icon.startsWith("http://") || icon.startsWith("https://") || icon.startsWith("/"))) {
-    return icon
-  }
-  if (category.slug && PARTNER_CATEGORY_ICON_FALLBACKS[category.slug]) {
-    return PARTNER_CATEGORY_ICON_FALLBACKS[category.slug]
-  }
-  return null
+export function resolvePartnerCategoryIconUrl(category: { slug?: string | null; name?: string | null; icon_url?: string | null }): string | null {
+  return resolveCategoryIconUrl(category)
 }
 
 export interface PartnerCategoryInfo {

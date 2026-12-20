@@ -10,6 +10,7 @@ import { isUuid } from "@/lib/utils/short-id"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 import { isShowcaseAdminSuspended } from "@/lib/commerce/store-showcase"
 import { isExploreProductPublic } from "@/lib/redis-explore-serializer"
+import { resolveCategoryIconUrl } from "@/lib/utils/category-icon"
 
 // --- 1. PRODUTOS DA HOME (LISTAGEM) ---
 // NO unstable_cache - Redis is the single source of truth.
@@ -608,17 +609,22 @@ export const getCachedExploreCategories = unstable_cache(
   }> => {
     const supabase = getAdminClient()
     const [prodRes, servRes, partRes] = await Promise.all([
-      supabase.from("marketplace_product_categories").select("id, name, icon_url").is("parent_id", null).order("name"),
-      supabase.from("marketplace_service_categories").select("id, name, icon_url").is("parent_id", null).order("name"),
-      supabase.from("marketplace_partner_categories").select("id, name, icon_url").is("parent_id", null).order("name"),
+      supabase.from("marketplace_product_categories").select("id, name, slug, icon_url").is("parent_id", null).order("name"),
+      supabase.from("marketplace_service_categories").select("id, name, slug, icon_url").is("parent_id", null).order("name"),
+      supabase.from("marketplace_partner_categories").select("id, name, slug, icon_url").is("parent_id", null).order("name"),
     ])
+    const withResolvedIcon = (rows: any[] | null) =>
+      (rows || []).map((row) => ({
+        ...row,
+        icon_url: resolveCategoryIconUrl(row),
+      }))
     return {
-      products: prodRes.data || [],
-      services: servRes.data || [],
-      partners: partRes.data || [],
+      products: withResolvedIcon(prodRes.data),
+      services: withResolvedIcon(servRes.data),
+      partners: withResolvedIcon(partRes.data),
     }
   },
-  ["explore-root-categories-v1"],
+  ["explore-root-categories-v2"],
   { revalidate: 3600, tags: ["marketplace-categories"] }
 )
 

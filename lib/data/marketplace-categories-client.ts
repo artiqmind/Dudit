@@ -1,8 +1,16 @@
 import { createClient } from "@/lib/supabase/client"
+import { resolveCategoryIconUrl } from "@/lib/utils/category-icon"
 
-let cachedRootProductCategories: { id?: string; name: string; icon_url: string | null; parent_id?: string | null }[] | null = null
-let cachedRootServiceCategories: { id?: string; name: string; icon_url: string | null; parent_id?: string | null }[] | null = null
-let cachedRootPartnerCategories: { id?: string; name: string; icon_url: string | null; parent_id?: string | null }[] | null = null
+type ClientCategory = { id?: string; name: string; slug?: string | null; icon_url: string | null; parent_id?: string | null }
+
+const withResolvedIcon = (category: any): ClientCategory => ({
+  ...category,
+  icon_url: resolveCategoryIconUrl(category),
+})
+
+let cachedRootProductCategories: ClientCategory[] | null = null
+let cachedRootServiceCategories: ClientCategory[] | null = null
+let cachedRootPartnerCategories: ClientCategory[] | null = null
 
 /**
  * Client-side fetcher for marketplace product categories with in-memory caching.
@@ -16,7 +24,7 @@ export async function getMarketplaceCategoriesClient(parentId: string | null = n
   
   let query = supabase
     .from("marketplace_product_categories")
-    .select("id, name, icon_url, parent_id")
+    .select("id, name, slug, icon_url, parent_id")
     .order("name")
 
   if (parentId) {
@@ -31,7 +39,7 @@ export async function getMarketplaceCategoriesClient(parentId: string | null = n
     return cachedRootProductCategories || []
   }
 
-  const result = data || []
+  const result = (data || []).map(withResolvedIcon)
   if (parentId === null) {
     cachedRootProductCategories = result
   }
@@ -61,14 +69,14 @@ export async function getCategoryInfoClient(
   while (currentId && !currentId.startsWith("auto-")) {
     const { data, error }: { data: any; error: any } = await supabase
       .from(tableName)
-      .select("id, name, icon_url, parent_id")
+      .select("id, name, slug, icon_url, parent_id")
       .eq("id", currentId)
       .single()
 
     if (error || !data) break
     if (!leafName) leafName = data.name
-    if (!iconUrl && typeof data.icon_url === "string" && data.icon_url.trim()) {
-      iconUrl = data.icon_url.trim()
+    if (!iconUrl) {
+      iconUrl = resolveCategoryIconUrl(data)
     }
     path.unshift(data.name)
     currentId = data.parent_id
@@ -101,7 +109,7 @@ export async function getMarketplaceServiceCategoriesClient(parentId: string | n
 
   let query = supabase
     .from("marketplace_service_categories")
-    .select("id, name, icon_url, parent_id")
+    .select("id, name, slug, icon_url, parent_id")
     .order("name")
 
   if (parentId) {
@@ -116,7 +124,7 @@ export async function getMarketplaceServiceCategoriesClient(parentId: string | n
     return cachedRootServiceCategories || []
   }
 
-  const result = data || []
+  const result = (data || []).map(withResolvedIcon)
   if (parentId === null) {
     cachedRootServiceCategories = result
   }
@@ -135,7 +143,7 @@ export async function getMarketplacePartnerCategoriesClient(parentId: string | n
 
   let query = supabase
     .from("marketplace_partner_categories")
-    .select("id, name, icon_url, parent_id")
+    .select("id, name, slug, icon_url, parent_id")
     .order("name")
 
   if (parentId) {
@@ -150,7 +158,7 @@ export async function getMarketplacePartnerCategoriesClient(parentId: string | n
     return cachedRootPartnerCategories || []
   }
 
-  const result = data || []
+  const result = (data || []).map(withResolvedIcon)
   if (parentId === null) {
     cachedRootPartnerCategories = result
   }
