@@ -2,20 +2,18 @@ import "server-only"
 
 import type { SupportCategory } from "@/lib/services/discord-support.service"
 import { CloudflareEmailService } from "@/lib/services/cloudflare-email.service"
+import {
+  escapeHtml,
+  infoCardHtml,
+  infoTableHtml,
+  renderDuditEmailLayout,
+  type DuditEmailInfoCardColor,
+  type InfoTableRow,
+} from "./dudit-email-layout"
 
 // ============================================================================
 // Helpers
 // ============================================================================
-
-function escapeHtml(value: string | null | undefined): string {
-  if (!value) return ""
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-}
 
 function formatBRL(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
@@ -31,6 +29,26 @@ interface InfoRow {
   value: string
 }
 
+function infoCardColorFromAccent(accentColor: string): DuditEmailInfoCardColor {
+  switch (accentColor.toUpperCase()) {
+    case "#DC2626":
+      return "red"
+    case "#D97706":
+    case "#EA580C":
+      return "orange"
+    case "#2563EB":
+    case "#0891B2":
+      return "blue"
+    case "#7C3AED":
+    case "#8B5CF6":
+      return "purple"
+    case "#4B5563":
+      return "gray"
+    default:
+      return "green"
+  }
+}
+
 function renderBaseEmailLayout(params: {
   accentColor: string
   badgeLabel: string
@@ -43,121 +61,81 @@ function renderBaseEmailLayout(params: {
   details: InfoRow[]
   technicalDetails?: InfoRow[]
   footerText: string
+  mascot?: string
 }): string {
-  const detailsRows = params.details
-    .map(
-      (row) => `
-      <tr>
-        <td style="padding: 8px 12px; font-size: 13px; color: #6B7280; font-weight: 600; width: 34%; border-bottom: 1px solid #F3F4F6; vertical-align: top;">
-          ${escapeHtml(row.label)}
-        </td>
-        <td style="padding: 8px 12px; font-size: 13px; color: #111827; border-bottom: 1px solid #F3F4F6; vertical-align: top; word-break: break-word;">
-          ${escapeHtml(row.value)}
-        </td>
-      </tr>`
-    )
-    .join("")
+  const accentKey = infoCardColorFromAccent(params.accentColor)
+
+  const detailRows: InfoTableRow[] = params.details.map((row) => ({
+    label: escapeHtml(row.label),
+    value: escapeHtml(row.value),
+  }))
 
   const technicalSection =
     params.technicalDetails && params.technicalDetails.length > 0
-      ? `
-      <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed #D1D5DB;">
-        <p style="margin: 0 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #9CA3AF;">
-          Metadados técnicos (interno)
-        </p>
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F9FAFB; border-radius: 8px; border: 1px solid #E5E7EB;">
-          ${params.technicalDetails
-            .map(
-              (row) => `
-            <tr>
-              <td style="padding: 6px 10px; font-size: 12px; color: #6B7280; width: 34%; border-bottom: 1px solid #F3F4F6;">
-                ${escapeHtml(row.label)}
-              </td>
-              <td style="padding: 6px 10px; font-size: 12px; color: #374151; border-bottom: 1px solid #F3F4F6; word-break: break-all;">
-                ${escapeHtml(row.value)}
-              </td>
-            </tr>`
-            )
-            .join("")}
-        </table>
-      </div>`
+      ? infoCardHtml({
+          color: "gray",
+          title: "Metadados técnicos (interno)",
+          message: `<table width="100%" cellpadding="0" cellspacing="0" border="0">
+            ${params.technicalDetails
+              .map(
+                (row, index, arr) => `<tr>
+                  <td style="padding: 5px 0; font-size: 12px; color: #6B7280; width: 38%; vertical-align: top; border-bottom: ${index === arr.length - 1 ? "none" : "1px solid #E5E7EB"};">${escapeHtml(row.label)}</td>
+                  <td style="padding: 5px 0; font-size: 12px; color: #393939; vertical-align: top; word-break: break-all; border-bottom: ${index === arr.length - 1 ? "none" : "1px solid #E5E7EB"};">${escapeHtml(row.value)}</td>
+                </tr>`,
+              )
+              .join("")}
+          </table>`,
+        })
       : ""
 
   const highlightHtml = params.highlightBox
-    ? `
-      <div style="background-color: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 14px 18px; margin: 18px 0; text-align: center;">
-        <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #166534;">
-          ${escapeHtml(params.highlightBox.label)}
-        </p>
-        <p style="margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 20px; font-weight: 800; color: #15803D;">
-          ${escapeHtml(params.highlightBox.value)}
-        </p>
-        ${
+    ? infoCardHtml({
+        color: accentKey,
+        title: escapeHtml(params.highlightBox.label),
+        align: "center",
+        message: `<p style="margin: 4px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 20px; font-weight: 700; line-height: 1.3;">${escapeHtml(params.highlightBox.value)}</p>${
           params.highlightBox.note
-            ? `<p style="margin: 6px 0 0; font-size: 12px; color: #166534;">${escapeHtml(params.highlightBox.note)}</p>`
+            ? `<p style="margin: 6px 0 0; font-size: 13px;">${escapeHtml(params.highlightBox.note)}</p>`
             : ""
-        }
-      </div>`
+        }`,
+      })
     : ""
 
   const mainMessageHtml = params.mainMessage
-    ? `
-      <div style="margin: 18px 0; padding: 16px 18px; background-color: #F9FAFB; border-left: 4px solid ${params.accentColor}; border-radius: 0 8px 8px 0;">
-        <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #4B5563;">
-          ${escapeHtml(params.mainMessage.title)}
-        </p>
-        <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #111827; white-space: pre-wrap;">${escapeHtml(params.mainMessage.body)}</p>
-      </div>`
+    ? infoCardHtml({
+        color: "gray",
+        title: escapeHtml(params.mainMessage.title),
+        message: `<span style="white-space: pre-wrap;">${escapeHtml(params.mainMessage.body)}</span>`,
+      })
     : ""
 
-  return `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(params.title)}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #F4F4F5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F4F4F5; padding: 24px 12px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 620px; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; border-top: 4px solid ${params.accentColor}; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-          <tr>
-            <td style="padding: 24px 28px 16px; border-bottom: 1px solid #E5E7EB;">
-              <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background-color: ${params.badgeBg}; color: ${params.badgeText};">
-                ${escapeHtml(params.badgeLabel)}
-              </span>
-              <h1 style="margin: 12px 0 4px; font-size: 20px; font-weight: 700; color: #111827; line-height: 1.3;">
-                ${escapeHtml(params.title)}
-              </h1>
-              ${
-                params.subtitle
-                  ? `<p style="margin: 0; font-size: 13px; color: #6B7280;">${escapeHtml(params.subtitle)}</p>`
-                  : ""
-              }
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 20px 28px 28px;">
-              ${highlightHtml}
-              ${mainMessageHtml}
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin-top: 12px;">
-                ${detailsRows}
-              </table>
-              ${technicalSection}
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 14px 28px; background-color: #F9FAFB; border-top: 1px solid #E5E7EB; font-size: 12px; color: #6B7280;">
-              ${escapeHtml(params.footerText)}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`
+  const badgeHtml = `<p style="margin: 0 0 18px; text-align: center;">
+    <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; background-color: ${params.badgeBg}; color: ${params.badgeText};">
+      ${escapeHtml(params.badgeLabel)}
+    </span>
+  </p>`
+
+  const subtitleHtml = params.subtitle
+    ? `<p style="text-align: left; margin: 0 0 18px; font-size: 14px; color: #6B7280;">${escapeHtml(params.subtitle)}</p>`
+    : ""
+
+  const contentHtml = `
+    ${badgeHtml}
+    ${subtitleHtml}
+    ${highlightHtml}
+    ${mainMessageHtml}
+    ${infoTableHtml(detailRows)}
+    ${technicalSection}`
+
+  return renderDuditEmailLayout({
+    title: params.title,
+    heading: escapeHtml(params.title),
+    mascot: params.mascot ?? "Notificacoes.png",
+    mascotAlt: "Dudit",
+    contentHtml,
+    showSocial: false,
+    footerHtml: `<p style="margin: 0;">${escapeHtml(params.footerText)}</p>`,
+  })
 }
 
 function buildPlainText(sections: Array<{ heading?: string; lines: string[] }>): string {
@@ -253,6 +231,7 @@ export async function sendSupportTicketEmail(payload: SupportTicketEmailPayload)
     details,
     technicalDetails,
     footerText: `Ticket ${payload.ticketId} • Dudit Suporte • ${formattedDate}`,
+    mascot: "FaleConosco.png",
   })
 
   const text = buildPlainText([
@@ -369,6 +348,7 @@ export async function sendSubscriptionRefundRequestedEmail(
     details,
     technicalDetails,
     footerText: `Solicitação ${payload.refundRequestId} • Dudit Assinaturas • ${formattedDate}`,
+    mascot: "Assinaturas.png",
   })
 
   const text = buildPlainText([
@@ -444,6 +424,7 @@ export async function sendSubscriptionRefundProcessedEmail(
     details,
     technicalDetails,
     footerText: `Solicitação ${payload.refundRequestId} • Dudit Assinaturas • ${formattedDate}`,
+    mascot: "Assinaturas.png",
   })
 
   const text = buildPlainText([
@@ -544,6 +525,7 @@ export async function sendPlanChangedEmail(payload: PlanChangedEmailPayload) {
     details,
     technicalDetails,
     footerText: `Dudit Assinaturas • ${formattedDate}`,
+    mascot: "Assinaturas.png",
   })
 
   const text = buildPlainText([
@@ -616,6 +598,7 @@ export async function sendAccountDeletedEmail(payload: AccountDeletedEmailPayloa
     details,
     technicalDetails,
     footerText: `Dudit Contas • ${formattedDate}`,
+    mascot: "Ops.png",
   })
 
   const text = buildPlainText([
@@ -697,6 +680,7 @@ export async function sendMarketplaceDemandEmail(payload: MarketplaceDemandEmail
     details,
     technicalDetails,
     footerText: `Dudit Marketplace • ${formattedDate}`,
+    mascot: "Anuncios.png",
   })
 
   const text = buildPlainText([

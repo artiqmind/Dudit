@@ -363,11 +363,6 @@ export function CheckoutFulfillmentPanel({
     (l) => getServiceMode(l) === "on_site"
   )
 
-  const getModeLabel = (mode: string) => {
-    if (mode === "customer_location") return "No meu endereço"
-    return "No estabelecimento"
-  }
-
   const renderProductsFulfillment = () => {
     if (!hasProducts) return null
     if (requirements.hasIncompatibleFulfillmentMix) {
@@ -549,30 +544,6 @@ export function CheckoutFulfillmentPanel({
             </>
           )}
 
-          {servicesOnSiteOnly.map((line) => {
-            const mode = getServiceMode(line)
-            return (
-              <div
-                key={line.lineId}
-                className="flex items-center justify-between gap-4 py-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading truncate">
-                    {line.displayName}
-                  </p>
-                  {line.bookingSummary && (
-                    <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                      {line.bookingSummary}
-                    </p>
-                  )}
-                </div>
-                <span className="shrink-0 rounded-full bg-brand-gray dark:bg-dark-border/50 px-3 py-1 text-xs font-semibold text-brand-dark dark:text-dark-heading">
-                  {getModeLabel(mode)}
-                </span>
-              </div>
-            )
-          })}
-
           {anyServiceRequiresOnSite && (
             <div className="flex items-stretch gap-4 py-2">
               <img
@@ -623,7 +594,7 @@ export function CheckoutFulfillmentPanel({
                 })
               }
               isLoading={saving} className="h-11 w-full sm:w-auto"
-             
+
             >
               Salvar
             </Button>

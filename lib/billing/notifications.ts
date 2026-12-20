@@ -3,6 +3,12 @@ import { createNotification, getPartnerTeamUserIds } from "@/lib/services/notifi
 import { OWNERSHIP_ROLES } from "@/lib/notifications/audience"
 import { SMTP2GOService } from "@/lib/services/smtp2go.service"
 import { getAdminClient } from "@/lib/supabase/admin"
+import {
+    escapeHtml,
+    infoCardHtml,
+    infoTableHtml,
+    renderDuditEmailLayout,
+} from "@/lib/services/email-templates/dudit-email-layout"
 
 type BillingNotificationType =
     | "billing.payment_received"
@@ -102,56 +108,70 @@ function buildRenewalEmailHtml(
     const formattedAmount = amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
     const formattedDate = new Date(nextBillingDate).toLocaleDateString("pt-BR")
 
-    return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background: #f8f9fa; border-radius: 8px; padding: 24px;">
-    <h2 style="color: #333; margin-top: 0;">Assinatura Renovada</h2>
-    <p style="color: #555; line-height: 1.6;">
-      Sua assinatura do plano <strong>${planName}</strong> foi renovada com sucesso.
-    </p>
-    <div style="background: #fff; border-radius: 6px; padding: 16px; margin: 16px 0; border: 1px solid #e9ecef;">
-      <p style="margin: 4px 0; color: #333;"><strong>Valor:</strong> ${formattedAmount}</p>
-      <p style="margin: 4px 0; color: #333;"><strong>Próximo vencimento:</strong> ${formattedDate}</p>
-    </div>
-    <p style="color: #888; font-size: 13px; margin-bottom: 0;">
-      Caso tenha alguma dúvida, entre em contato conosco.
-    </p>
-  </div>
-</body>
-</html>`
+    const contentHtml = `
+      <p style="text-align: left; margin-top: 0;">
+        Sua assinatura do plano <strong>${escapeHtml(planName)}</strong> foi renovada com sucesso.
+      </p>
+
+      ${infoCardHtml({
+          color: "green",
+          title: "Assinatura renovada",
+          message: "Tudo certo com a renovação do seu plano na Dudit!",
+      })}
+
+      ${infoTableHtml([
+          { label: "Valor", value: `<strong>${escapeHtml(formattedAmount)}</strong>` },
+          { label: "Próximo vencimento", value: `<strong>${escapeHtml(formattedDate)}</strong>` },
+      ], { title: "Detalhes da renovação" })}
+
+      <p style="text-align: left; font-size: 14px; color: #6B7280; margin-bottom: 0;">
+        Caso tenha alguma dúvida, entre em contato conosco.
+      </p>
+      <p style="margin-top: 35px;">Bora crescer juntos,<br /><strong>Equipe Dudit</strong></p>`
+
+    return renderDuditEmailLayout({
+        title: "Dudit - Assinatura Renovada",
+        heading: "Assinatura Renovada",
+        mascot: "Assinaturas.png",
+        mascotAlt: "Dudit",
+        contentHtml,
+        footerHtml: `<p style="margin: 0 0 8px;">Caso não tenha sido você, desconsidere este e-mail.</p>
+          <p style="margin: 0;">© ${new Date().getFullYear()} Dudit - Comprou, Vendeu, Resolveu!</p>`,
+    })
 }
 
 function buildPaymentFailedEmailHtml(
     planName: string,
     gracePeriodDays: number,
 ): string {
-    return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background: #f8f9fa; border-radius: 8px; padding: 24px;">
-    <h2 style="color: #c0392b; margin-top: 0;">Falha no Pagamento</h2>
-    <p style="color: #555; line-height: 1.6;">
-      O pagamento da sua assinatura do plano <strong>${planName}</strong> não foi processado.
-    </p>
-    <div style="background: #fff3cd; border-radius: 6px; padding: 16px; margin: 16px 0; border: 1px solid #ffc107;">
-      <p style="margin: 0; color: #856404;">
-        Você tem <strong>${gracePeriodDays} dias</strong> para regularizar o pagamento antes da suspensão dos recursos do plano.
+    const contentHtml = `
+      <p style="text-align: left; margin-top: 0;">
+        O pagamento da sua assinatura do plano <strong>${escapeHtml(planName)}</strong> não foi processado.
       </p>
-    </div>
-    <p style="color: #555; line-height: 1.6;">
-      Acesse a Dudit para atualizar seu método de pagamento ou entre em contato com o suporte.
-    </p>
-    <p style="color: #888; font-size: 13px; margin-bottom: 0;">
-      Caso tenha alguma dúvida, entre em contato conosco.
-    </p>
-  </div>
-</body>
-</html>`
+
+      ${infoCardHtml({
+          color: "yellow",
+          title: "Regularize seu pagamento",
+          message: `Você tem <strong>${Number(gracePeriodDays)} dias</strong> para regularizar o pagamento antes da suspensão dos recursos do plano.`,
+      })}
+
+      <p style="text-align: left;">
+        Acesse a Dudit para atualizar seu método de pagamento ou entre em contato com o suporte.
+      </p>
+      <p style="text-align: left; font-size: 14px; color: #6B7280; margin-bottom: 0;">
+        Caso tenha alguma dúvida, entre em contato conosco.
+      </p>
+      <p style="margin-top: 35px;">Conte com a gente,<br /><strong>Equipe Dudit</strong></p>`
+
+    return renderDuditEmailLayout({
+        title: "Dudit - Falha no Pagamento da Assinatura",
+        heading: "Falha no Pagamento",
+        mascot: "Ops.png",
+        mascotAlt: "Dudit",
+        contentHtml,
+        footerHtml: `<p style="margin: 0 0 8px;">Caso não tenha sido você, desconsidere este e-mail.</p>
+          <p style="margin: 0;">© ${new Date().getFullYear()} Dudit - Comprou, Vendeu, Resolveu!</p>`,
+    })
 }
 
 export async function sendBillingNotification(

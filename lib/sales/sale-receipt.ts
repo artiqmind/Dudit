@@ -3,7 +3,7 @@ import {
   formatPaymentMethodLabel,
   toCanonicalPaymentType,
 } from "@/lib/payments/payment-method";
-import { formatAddressParts, stripCep } from "@/lib/utils/format-address";
+import { formatAddressParts, formatReceiptAddress } from "@/lib/utils/format-address";
 import { cleanOrderNotes } from "@/lib/orders/order-utils";
 import { getLegReceivedAmount } from "@/lib/payments/payment-ledger";
 import {
@@ -531,7 +531,7 @@ export function formatCustomerContact(order: any): {
     address = formatAddressParts(primary);
   }
   if (!address && order.delivery_address) {
-    address = stripCep(String(order.delivery_address));
+    address = formatReceiptAddress(String(order.delivery_address));
   }
   return { phone, address };
 }

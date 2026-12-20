@@ -242,7 +242,7 @@ const Header: React.FC<HeaderProps> = ({
             .then((map) => {
                 if (!cancelled) setCityNamesMap(map)
             })
-            .catch(() => {})
+            .catch(() => { })
         return () => {
             cancelled = true
         }
@@ -767,7 +767,7 @@ const Header: React.FC<HeaderProps> = ({
                                         className="flex-1 flex items-center min-w-0 h-full cursor-text text-left"
                                     >
                                         <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
-                                        <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">Buscar na Dudit</span>
+                                        <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">Busque o que quiser...</span>
                                     </button>
                                     <SearchRegionSelector
                                         citySlug={citySlug}
@@ -867,13 +867,14 @@ const Header: React.FC<HeaderProps> = ({
                                     </span>
                                     <ChevronRightIcon size={14} className="opacity-60 shrink-0 text-white" />
                                 </button>
-                                <IntentPrefetchLink
-                                    href="/institucional/vender"
+                                <button
+                                    type="button"
+                                    onClick={handleOpenAnnounceModal}
                                     className="shrink-0 text-brand-orange font-bold text-[12px] flex items-center gap-0.5 whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
                                 >
                                     <PlusIcon size={14} />
                                     <span>Anunciar<span className="hidden min-[360px]:inline">&nbsp;grátis</span></span>
-                                </IntentPrefetchLink>
+                                </button>
                             </div>
                         </div>
                     )}
@@ -1117,14 +1118,14 @@ const Header: React.FC<HeaderProps> = ({
                             </IntentPrefetchLink>
                         ))}
                         <div className="border-t border-gray-100 mt-2 pt-2">
-                            <IntentPrefetchLink
-                                href="/institucional/vender"
-                                onClick={() => setIsMobileCategoryMenuOpen(false)}
+                            <button
+                                type="button"
+                                onClick={handleOpenAnnounceModal}
                                 className="w-full text-left px-6 py-3 font-bold text-brand-orange hover:bg-brand-gray cursor-pointer text-[15px] flex items-center justify-between transition-colors"
                             >
                                 <span>Anunciar grátis</span>
                                 <ChevronRightIcon size={16} />
-                            </IntentPrefetchLink>
+                            </button>
                         </div>
                     </div>
                 </BottomSheet>
@@ -1170,7 +1171,7 @@ const Header: React.FC<HeaderProps> = ({
                             <input
                                 type="search"
                                 className="marketplace-search-input flex-1 h-full bg-transparent border-none outline-none text-brand-dark placeholder-gray-400 text-[15px] px-5 w-full font-normal rounded-l-full min-w-0"
-                                placeholder="Buscar produtos, marcas e muito mais..."
+                                placeholder="Busque o que quiser..."
                                 onFocus={handleSearchFocus}
                                 value={searchValue}
                                 onChange={(e) => setSearchValue(e.target.value)}
@@ -1365,13 +1366,14 @@ const Header: React.FC<HeaderProps> = ({
                         ))}
                     </div>
 
-                    <IntentPrefetchLink
-                        href="/institucional/vender"
+                    <button
+                        type="button"
+                        onClick={handleOpenAnnounceModal}
                         className="ml-auto font-bold text-brand-orange hover:text-brand-orange/70 cursor-pointer text-[13px] flex items-center gap-1 py-1"
                     >
                         <span>Anunciar grátis</span>
                         <ChevronRightIcon size={14} />
-                    </IntentPrefetchLink>
+                    </button>
                 </div>
             </header>
 

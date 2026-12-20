@@ -78,6 +78,41 @@ export function formatAddressBlock(raw: string | null | undefined, maxLines = 2)
     return lines.slice(0, maxLines).join("\n")
 }
 
+/**
+ * Normaliza um endereço para o padrão dos comprovantes:
+ * linha 1: Rua, número
+ * linha 2: Bairro - Cidade/UF
+ * Mantém quebras de linha já existentes e remove CEP.
+ */
+export function formatReceiptAddress(raw: string | null | undefined): string | null {
+    if (!raw) return null
+    const text = String(raw).trim()
+    if (!text) return null
+
+    if (text.includes("\n")) {
+        const lines = text
+            .split(/\r?\n/)
+            .map((line) => stripCep(line).trim())
+            .filter(Boolean)
+        return lines.length > 0 ? lines.join("\n") : null
+    }
+
+    const parsed = parseDeliveryAddressString(text)
+    if (parsed) {
+        const formatted = formatAddressParts({
+            street: parsed.street,
+            number: parsed.number,
+            complement: parsed.complement || null,
+            neighborhood: parsed.neighborhood,
+            city: parsed.city,
+            state: parsed.state,
+        })
+        if (formatted) return formatted
+    }
+
+    return stripCep(text) || null
+}
+
 export type ParsedAddress = {
     street: string
     number: string

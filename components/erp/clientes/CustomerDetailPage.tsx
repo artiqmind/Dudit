@@ -669,7 +669,7 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
                                                         </div>
                                                     </div>
 
-                                                    <div className="space-y-4">
+                                                    <div className="space-y-2">
                                                         <div className="flex justify-between items-center">
                                                             <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">Cliente desde</span>
                                                             <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{customer.createdAt ? formatDate(customer.createdAt) : '-'}</span>
@@ -893,7 +893,7 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
                                                         </div>
                                                     </div>
 
-                                                    <div>
+                                                    <div className="space-y-2">
                                                         <div className="flex justify-between items-center">
                                                             <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">Cliente desde</span>
                                                             <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 import { formatCurrency } from "@/lib/utils"
+import { formatAddressParts } from "@/lib/utils/format-address"
 import {
     QUOTE_PREVIEW_PRIMARY_COLOR,
     QUOTE_PREVIEW_SECONDARY_COLOR,
@@ -66,15 +67,15 @@ export default function TransactionReceiptA4Preview({
     const items = detail.items || []
 
     const contactAddress = detail.contactCard?.address
-        ? [
-              detail.contactCard.address.street,
-              detail.contactCard.address.number,
-              detail.contactCard.address.complement,
-              detail.contactCard.address.neighborhood,
-              detail.contactCard.address.city,
-              detail.contactCard.address.state,
-              detail.contactCard.address.zipCode,
-          ].filter(Boolean).join(", ")
+        ? formatAddressParts({
+              street: detail.contactCard.address.street,
+              number: detail.contactCard.address.number,
+              complement: detail.contactCard.address.complement,
+              neighborhood: detail.contactCard.address.neighborhood,
+              city: detail.contactCard.address.city,
+              state: detail.contactCard.address.state,
+              zipCode: detail.contactCard.address.zipCode,
+          })
         : null
 
     const transactionId = detail.id ? detail.id.slice(0, 8).toUpperCase() : ""

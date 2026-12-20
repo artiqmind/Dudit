@@ -372,9 +372,31 @@ function normalizeReturnRow(row: any): ReturnRequestListItem & { returnEvents?: 
     const refundRecord = (row.return_refunds && Array.isArray(row.return_refunds) && row.return_refunds.length > 0) ? row.return_refunds[0] : null
     const storeCreditRecord = (row.store_credits && Array.isArray(row.store_credits) && row.store_credits.length > 0) ? row.store_credits[0] : null
 
-    const resolvedRefundVal = toNumber(row.refund_amount) > 0
-        ? toNumber(row.refund_amount)
-        : (refundRecord && toNumber(refundRecord.amount) > 0 ? toNumber(refundRecord.amount) : 0)
+    // Sum only actual/valid refund rows so legacy placeholder rows (FAILED/PENDING)
+    // and any stale `refund_amount` never inflate or double the displayed refund.
+    const validRefundStatuses = new Set([
+        "APPROVED",
+        "PROCESSING",
+        "MANUAL",
+        "COMPLETED",
+        "SUCCEEDED",
+        "PAID",
+    ])
+    const validRefundsSum = Array.isArray(row.return_refunds)
+        ? Math.round(
+            row.return_refunds.reduce((sum: number, r: any) => {
+                const status = String(r?.status || "").toUpperCase()
+                if (!validRefundStatuses.has(status)) return sum
+                return sum + toNumber(r?.amount)
+            }, 0) * 100,
+        ) / 100
+        : 0
+
+    const resolvedRefundVal = validRefundsSum > 0
+        ? validRefundsSum
+        : (toNumber(row.refund_amount) > 0
+            ? toNumber(row.refund_amount)
+            : (refundRecord && toNumber(refundRecord.amount) > 0 ? toNumber(refundRecord.amount) : 0))
 
     const resolvedCreditVal = toNumber(row.store_credit_amount) > 0
         ? toNumber(row.store_credit_amount)

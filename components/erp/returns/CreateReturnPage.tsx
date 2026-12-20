@@ -31,6 +31,7 @@ import {
     ThreeDotsLoader,
     ListItem,
     Pagination,
+    SidebarCard,
 } from "@/components/reusable"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import { FadeIn } from "@/components/animations/FadeIn"
@@ -3551,7 +3552,7 @@ export default function CreateReturnPage({
                                             )}
 
                                             {showDeliverySidebar && (
-                                                <FormSection title="Instruções de devolução / coleta">
+                                                <SidebarCard title="Instruções de devolução / coleta">
                                                     {reverseLogisticsMethod === "not_required" ? (
                                                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">
                                                             Esta devolução não precisa de retorno físico do item.
@@ -3569,15 +3570,16 @@ export default function CreateReturnPage({
                                                             showCharacterCount={true}
                                                         />
                                                     ) : (
-                                                        <div className="p-3.5 bg-brand-gray/50 dark:bg-dark-border/30 rounded-xl text-sm text-brand-dark dark:text-dark-heading whitespace-pre-wrap border border-brand-border/40 dark:border-dark-border/40">
-                                                            {reverseLogisticsNotes || "Nenhuma instrução informada."}
-                                                        </div>
+                                                        <InfoCard
+                                                            color="orange"
+                                                            message={reverseLogisticsNotes || "Nenhuma instrução informada."}
+                                                        />
                                                     )}
-                                                </FormSection>
+                                                </SidebarCard>
                                             )}
 
                                             {showStockSidebar && (
-                                                <FormSection title="Observação do recebimento">
+                                                <SidebarCard title="Observação do recebimento">
                                                     <FormTextarea
                                                         name="stockReceiptNotes"
                                                         label="Observação do recebimento (opcional)"
@@ -3589,7 +3591,7 @@ export default function CreateReturnPage({
                                                         rows={3}
                                                         disabled={!canManageReturnStock}
                                                     />
-                                                </FormSection>
+                                                </SidebarCard>
                                             )}
                                         </div>
                                     </div>
@@ -3614,6 +3616,7 @@ export default function CreateReturnPage({
                                         Opções
                                     </Button>
                                 }
+
                             >
                                 {showReturnShippingButton && (
                                     <DropdownItem onClick={handleOpenReturnShipping}>

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import { formatDate, formatCurrency } from "@/lib/utils"
-import { stripCep } from "@/lib/utils/format-address"
+import { formatReceiptAddress } from "@/lib/utils/format-address"
 import {
     QUOTE_PREVIEW_PRIMARY_COLOR,
     QUOTE_PREVIEW_SECONDARY_COLOR,
@@ -90,9 +90,7 @@ export default function ReturnReceiptA4Preview({
     const title = isExchange ? "COMPROVANTE DE TROCA" : "COMPROVANTE DE DEVOLUÇÃO"
     const primary = primaryColor || QUOTE_PREVIEW_PRIMARY_COLOR
     const secondary = secondaryColor || QUOTE_PREVIEW_SECONDARY_COLOR
-    const customerAddress = returnRequest.customerAddress
-        ? stripCep(String(returnRequest.customerAddress))
-        : undefined
+    const customerAddress = formatReceiptAddress(returnRequest.customerAddress) || undefined
     const solicitationId = returnRequest.id ? returnRequest.id.slice(0, 8).toUpperCase() : ""
     const refundFormLabel = (() => {
         const resolution = returnRequest.approvedResolution || returnRequest.desiredResolution || returnRequest.requestType

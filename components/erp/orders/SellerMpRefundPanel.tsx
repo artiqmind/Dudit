@@ -11,6 +11,7 @@ import {
   InfoCard,
   Input,
   ListItem,
+  MoneyInput,
   ThreeDotsLoader,
 } from "@/components/reusable"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
@@ -59,34 +60,18 @@ export interface SellerMpRefundModalProps {
 
 type ModalStep = "configure" | "verify" | "done"
 
-function parseBRLInput(raw: string): number {
-  const cleaned = String(raw || "")
-    .replace(/\./g, "")
-    .replace(",", ".")
-    .replace(/[^\d.]/g, "")
-    .trim()
-  const num = Number(cleaned)
-  if (!Number.isFinite(num) || num < 0) return 0
-  return Math.round((num + Number.EPSILON) * 100) / 100
-}
-
-function formatInputAmount(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return ""
-  return value.toFixed(2).replace(".", ",")
-}
-
 function distributeInitialLegAmounts(
   legs: SellerOrderMpRefundPreflight["legs"],
   targetAmount?: number | null,
   preferMpOnly = false,
-): Record<string, string> {
-  const result: Record<string, string> = {}
+): Record<string, number> {
+  const result: Record<string, number> = {}
   const eligible = legs.filter((l) => l.eligible && l.remainingRefundableAmount > 0.009)
   if (eligible.length === 0) return result
 
   if (typeof targetAmount !== "number" || !Number.isFinite(targetAmount) || targetAmount <= 0) {
     for (const leg of eligible) {
-      result[leg.legKey] = formatInputAmount(leg.remainingRefundableAmount)
+      result[leg.legKey] = leg.remainingRefundableAmount
     }
     return result
   }
@@ -101,7 +86,7 @@ function distributeInitialLegAmounts(
     if (remaining <= 0.009) break
     const alloc = Math.min(remaining, leg.remainingRefundableAmount)
     if (alloc > 0.009) {
-      result[leg.legKey] = formatInputAmount(alloc)
+      result[leg.legKey] = alloc
       remaining = Math.round((remaining - alloc + Number.EPSILON) * 100) / 100
     }
   }
@@ -109,18 +94,46 @@ function distributeInitialLegAmounts(
   return result
 }
 
+function getPaymentMethodLabel(method?: string | null): string {
+  const raw = String(method || "").trim()
+  if (!raw) return "Mercado Pago"
+
+  const labels: Record<string, string> = {
+    pix: "Pix",
+    credit_card: "Cartão de crédito",
+    credit: "Cartão de crédito",
+    debit_card: "Cartão de débito",
+    debit: "Cartão de débito",
+    boleto: "Boleto",
+    bolbradesco: "Boleto",
+    bank_transfer: "Transferência bancária",
+    account_money: "Saldo Mercado Pago",
+    mercadopago: "Mercado Pago",
+    cash: "Dinheiro",
+    manual: "Manual",
+    store_credit: "Crédito do cliente",
+    exchange: "Crédito de troca",
+  }
+
+  return labels[raw.toLowerCase()] || raw
+}
+
 function getRefundStatusBadge(status: string): {
   label: string
   variant: "green" | "orange" | "red" | "gray"
 } {
   const s = String(status || "").toUpperCase()
-  if (s === "APPROVED") return { label: "Aprovado MP", variant: "green" }
-  if (s === "MANUAL") return { label: "Manual", variant: "gray" }
-  if (s === "PROCESSING" || s === "PENDING" || s === "IN_PROCESS") {
+  if (s === "APPROVED" || s === "SUCCEEDED" || s === "COMPLETED") {
+    return { label: "Aprovado", variant: "green" }
+  }
+  if (s === "MANUAL" || s === "REGISTERED") return { label: "Manual", variant: "gray" }
+  if (s === "PROCESSING" || s === "PENDING" || s === "IN_PROCESS" || s === "IN_PROGRESS") {
     return { label: "Em processamento", variant: "orange" }
   }
-  if (s === "FAILED") return { label: "Falhou", variant: "red" }
-  return { label: status || "Registrado", variant: "gray" }
+  if (s === "FAILED" || s === "REJECTED" || s === "CANCELLED" || s === "CANCELED") {
+    return { label: "Falhou", variant: "red" }
+  }
+  return { label: "Registrado", variant: "gray" }
 }
 
 /**
@@ -145,7 +158,7 @@ export function SellerMpRefundModal({
   const [preflightError, setPreflightError] = useState<string | null>(null)
 
   const [step, setStep] = useState<ModalStep>("configure")
-  const [legAmounts, setLegAmounts] = useState<Record<string, string>>({})
+  const [legAmounts, setLegAmounts] = useState<Record<string, number>>({})
   const [reason, setReason] = useState("")
   const [otpChallenge, setOtpChallenge] = useState<RequestSellerOrderRefundOtpResult | null>(null)
   const [otpCode, setOtpCode] = useState("")
@@ -240,7 +253,7 @@ export function SellerMpRefundModal({
     const legsPayload: Array<{ legKey: string; amount: number }> = []
 
     for (const leg of eligibleLegs) {
-      const val = parseBRLInput(legAmounts[leg.legKey] || "")
+      const val = Math.round((Number(legAmounts[leg.legKey] || 0) + Number.EPSILON) * 100) / 100
       if (val > 0) {
         legsPayload.push({ legKey: leg.legKey, amount: val })
         if (leg.kind === "mercadopago") totalMp += val
@@ -258,9 +271,9 @@ export function SellerMpRefundModal({
   }, [eligibleLegs, legAmounts])
 
   const fillAllMax = useCallback(() => {
-    const next: Record<string, string> = {}
+    const next: Record<string, number> = {}
     for (const leg of eligibleLegs) {
-      next[leg.legKey] = formatInputAmount(leg.remainingRefundableAmount)
+      next[leg.legKey] = leg.remainingRefundableAmount
     }
     setLegAmounts(next)
   }, [eligibleLegs])
@@ -596,11 +609,10 @@ export function SellerMpRefundModal({
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3">
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                            isMp
-                              ? "bg-brand-blue-secondary text-brand-blue dark:bg-blue-950/30"
-                              : "bg-brand-orange-secondary text-brand-orange dark:bg-orange-950/30"
-                          }`}
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${isMp
+                            ? "bg-brand-blue-secondary text-brand-blue dark:bg-blue-950/30"
+                            : "bg-brand-orange-secondary text-brand-orange dark:bg-orange-950/30"
+                            }`}
                         >
                           {isMp ? <CreditCardIcon size={16} /> : <MoneyIcon size={16} />}
                         </div>
@@ -632,31 +644,24 @@ export function SellerMpRefundModal({
 
                     <div className="flex items-center gap-2">
                       <div className="min-w-0 flex-1">
-                        <Input
+                        <MoneyInput
                           type="text"
                           inputMode="decimal"
-                          value={legAmounts[leg.legKey] ?? ""}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-                            setLegAmounts((prev) => ({ ...prev, [leg.legKey]: e.target.value }))
-                          }
-                          placeholder="0,00"
-                          prefix={
-                            <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
-                              R$
-                            </span>
+                          value={legAmounts[leg.legKey] ?? 0}
+                          onChange={(value) =>
+                            setLegAmounts((prev) => ({ ...prev, [leg.legKey]: value }))
                           }
                           aria-label={`Valor para ${leg.label}`}
                         />
                       </div>
                       <Button
-                        type="button"
                         variant="outline"
                         size="sm"
                         className="h-[42px] shrink-0"
                         onClick={() =>
                           setLegAmounts((prev) => ({
                             ...prev,
-                            [leg.legKey]: formatInputAmount(leg.remainingRefundableAmount),
+                            [leg.legKey]: leg.remainingRefundableAmount,
                           }))
                         }
                       >
@@ -774,16 +779,14 @@ export function SellerMpRefundModal({
               </span>
               <div className="flex items-center gap-2">
                 <span
-                  className={`font-semibold tabular-nums ${
-                    remainingSeconds <= 60
-                      ? "text-brand-red"
-                      : "text-brand-dark dark:text-dark-heading"
-                  }`}
+                  className={`font-semibold tabular-nums ${remainingSeconds <= 60
+                    ? "text-brand-red"
+                    : "text-brand-dark dark:text-dark-heading"
+                    }`}
                 >
                   {remainingSeconds > 0 ? formattedCountdown : "Expirado"}
                 </span>
                 <Button
-                  type="button"
                   variant="link"
                   size="sm"
                   className="h-auto px-0 text-xs"
@@ -861,16 +864,16 @@ export function SellerMpRefundModal({
                   : otpChallenge.hasMpLegs
                     ? "movimenta dinheiro real na minha conta Mercado Pago e é irreversível,"
                     : "será registrado no financeiro e histórico do pedido e que o repasse do valor em meio manual/direto é de minha responsabilidade,"}{" "}
-                ficará salvo no histórico do pedido e notificará o cliente por e-mail e Dudit/PWA.
+                ficará salvo no histórico do pedido e notificará o cliente por e-mail e notificação.
               </>
             }
-            bottomElement={
-              <Checkbox
-                checked={acknowledgeIrreversible}
-                onChange={(checked) => setAcknowledgeIrreversible(Boolean(checked))}
-                label="Confirmo que estou ciente e autorizo o reembolso"
-              />
-            }
+          />
+
+          <Checkbox
+            checked={acknowledgeIrreversible}
+            onChange={(checked) => setAcknowledgeIrreversible(Boolean(checked))}
+            label="Confirmo que estou ciente e autorizo o reembolso"
+            className="mt-2"
           />
 
           {modalError && <InfoCard color="red" message={modalError} />}
@@ -895,46 +898,34 @@ export function SellerMpRefundModal({
             }
             message={
               executionResult.hasPartialFailure
-                ? `Total de ${formatCurrency(executionResult.totalAmount)} processado. Um ou mais meios não puderam ser concluídos — confira o detalhamento abaixo.`
+                ? `Total de ${formatCurrency(executionResult.totalAmount)} processado. Um ou mais meios não puderam ser concluídos - confira o detalhamento abaixo.`
                 : `Total de ${formatCurrency(executionResult.totalAmount)} reembolsado com sucesso.`
             }
           />
 
-          <div className="space-y-3 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
-            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-              Resultado por meio de pagamento
-            </p>
-            <div className="divide-y divide-brand-border dark:divide-dark-border">
-              {executionResult.legResults.map((leg) => {
-                const badge = getRefundStatusBadge(leg.status)
-                return (
-                  <div key={leg.legKey} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
-                        {leg.label} — {formatCurrency(leg.amount)}
-                      </span>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                    </div>
-                    {leg.mpRefundId && (
-                      <span className="block font-mono text-[11px] text-brand-inactive-text dark:text-dark-body">
-                        ID Reembolso MP: {leg.mpRefundId}
-                      </span>
-                    )}
-                    {leg.error && (
-                      <span className="block text-[11px] text-brand-red">
-                        Erro: {leg.error}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <FormSection title="Resultado por meio de pagamento">
+            {executionResult.legResults.map((leg) => {
+              const badge = getRefundStatusBadge(leg.status)
+              return (
+                <div key={leg.legKey} className="space-y-2">
+                  <ListItem
+                    title={`${leg.label} - ${formatCurrency(leg.amount)}`}
+                    description={
+                      leg.mpRefundId ? (
+                        <span className="block">
+                          ID Reembolso MP: {leg.mpRefundId}
+                        </span>
+                      ) : undefined
+                    }
+                    right={<Badge variant={badge.variant}>{badge.label}</Badge>}
+                  />
+                  {leg.error && <InfoCard title="Erro" color="red" message={leg.error} className="mt-2" />}
+                </div>
+              )
+            })}
+          </FormSection>
 
-          <div className="space-y-2 rounded-2xl border border-brand-border bg-brand-gray p-4 dark:border-dark-border dark:bg-dark-border/30">
-            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-              Ações concluídas automaticamente
-            </p>
+          <FormSection title="Ações concluídas automaticamente" hasSeparator>
             <ul className="list-disc space-y-1.5 pl-4 text-xs text-brand-inactive-text dark:text-dark-body">
               <li>Histórico do pedido atualizado (visível para você e para o cliente).</li>
               <li>
@@ -946,7 +937,7 @@ export function SellerMpRefundModal({
                 </strong>
               </li>
               <li>
-                Notificação Dudit/PWA ao cliente:{" "}
+                Notificação ao cliente:{" "}
                 <strong className="text-brand-dark dark:text-dark-heading">
                   {executionResult.customerNotified
                     ? "Enviada"
@@ -967,7 +958,7 @@ export function SellerMpRefundModal({
                 </li>
               )}
             </ul>
-          </div>
+          </FormSection>
         </div>
       ) : null}
     </DefaultModal>
@@ -1073,235 +1064,167 @@ export function SellerMpRefundPanel({
         ]}
       />
 
-      <FormSection
-        title="Meios de pagamento"
-        titleRight={
-          <Badge variant={preflight.eligible ? "green" : "red"}>
-            {preflight.eligible ? "Elegível" : "Indisponível"}
-          </Badge>
-        }
-        description={`Pedido #${preflight.orderNumber}${preflight.returnCode ? ` • ${preflight.returnCode}` : ""} • Cliente: ${preflight.customerName}`}
-        headerRight={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadPreflight()}
-              leftIcon={<ReloadIcon size={14} />}
-              aria-label="Atualizar dados de reembolso"
-            >
-              <span className="hidden sm:inline">Atualizar</span>
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => setModalOpen(true)}
-              disabled={!preflight.eligible || !preflight.smtp2goConfigured}
-              leftIcon={<ShieldIcon size={14} />}
-            >
-              Iniciar Reembolso
-            </Button>
-          </div>
-        }
-      >
-        {!preflight.smtp2goConfigured && (
-          <InfoCard
-            color="red"
-            message="O serviço de envio de e-mails de verificação (SMTP2GO) não está disponível neste ambiente no momento."
-          />
-        )}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <FormSection
+            title="Meios de pagamento"
+            titleRight={
+              <Badge variant={preflight.eligible ? "green" : "red"}>
+                {preflight.eligible ? "Elegível" : "Indisponível"}
+              </Badge>
+            }
+            description={`Pedido #${preflight.orderNumber}${preflight.returnCode ? ` • ${preflight.returnCode}` : ""} • Cliente: ${preflight.customerName}`}
+            headerRight={
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setModalOpen(true)}
+                disabled={!preflight.eligible || !preflight.smtp2goConfigured}
+                leftIcon={<ShieldIcon size={14} />}
+              >
+                Iniciar Reembolso
+              </Button>
+            }
+          >
+            {!preflight.smtp2goConfigured && (
+              <InfoCard
+                color="red"
+                message="O serviço de envio de e-mails de verificação (SMTP2GO) não está disponível neste ambiente no momento."
+              />
+            )}
 
-        {!preflight.eligible && preflight.ineligibleReason && (
-          <InfoCard color="orange" message={preflight.ineligibleReason} />
-        )}
+            {!preflight.eligible && preflight.ineligibleReason && (
+              <InfoCard color="orange" message={preflight.ineligibleReason} />
+            )}
 
-        {preflight.legs.length > 0 ? (
-          <div className="space-y-3">
-            {preflight.legs.map((leg) => {
-              const isMp = leg.kind === "mercadopago"
-              return (
-                <ListItem
-                  key={leg.legKey}
-                  className="px-4 py-3.5 cursor-default hover:border-brand-border dark:hover:border-dark-border"
-                  icon={
-                    isMp ? (
-                      <CreditCardIcon size={18} className="text-brand-blue dark:text-blue-400" />
-                    ) : (
-                      <MoneyIcon size={18} className="text-brand-orange dark:text-orange-400" />
-                    )
-                  }
-                  iconContainerClassName={
-                    isMp
-                      ? "bg-brand-blue-secondary dark:bg-blue-950/30 border-transparent"
-                      : "bg-brand-orange-secondary dark:bg-orange-950/30 border-transparent"
-                  }
-                  title={leg.label}
-                  description={
-                    <span className="block space-y-0.5">
-                      <span className="block">
-                        {isMp ? "Estorno automático via Mercado Pago" : "Registro manual / direto no ERP"}
-                        {leg.mpPaymentId ? ` • ID MP ${leg.mpPaymentId}` : ""}
-                      </span>
-                      <span className="block">
-                        Pago {formatCurrency(leg.paidAmount)} • Reembolsado{" "}
-                        {formatCurrency(leg.alreadyRefundedAmount)}
-                      </span>
-                      {isMp && leg.daysRemaining !== null && (
-                        <span
-                          className={`block font-medium ${
-                            leg.within180Days
-                              ? "text-brand-green"
-                              : "text-brand-red"
-                          }`}
-                        >
-                          Janela MP de 180 dias:{" "}
-                          {leg.within180Days
-                            ? `${leg.daysRemaining} dia(s) restante(s)`
-                            : "prazo expirado"}
-                        </span>
-                      )}
-                      {!leg.eligible && leg.ineligibleReason && (
-                        <span className="block font-medium text-brand-orange">
-                          {leg.ineligibleReason}
-                        </span>
-                      )}
-                    </span>
-                  }
-                  right={
-                    <div className="flex flex-col items-end gap-1.5 text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        <Badge variant={isMp ? "blue" : "gray"} icon={null}>
-                          {isMp ? "Mercado Pago" : "Manual"}
-                        </Badge>
-                        <Badge variant={leg.eligible ? "green" : "red"}>
-                          {leg.eligible ? "Disponível" : "Indisponível"}
-                        </Badge>
-                      </div>
-                      <div>
-                        <span className="block text-sm font-bold text-brand-dark dark:text-dark-heading">
-                          {formatCurrency(leg.remainingRefundableAmount)}
-                        </span>
-                        <span className="block text-[11px] text-brand-inactive-text dark:text-dark-body">
-                          disponível para reembolso
-                        </span>
+            {preflight.legs.length > 0 ? (
+              <div className="space-y-3">
+                {preflight.legs.map((leg) => {
+                  const isMp = leg.kind === "mercadopago"
+                  return (
+                    <div
+                      key={leg.legKey}
+                      className="rounded-2xl border border-brand-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface"
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                              isMp
+                                ? "bg-brand-blue-secondary text-brand-blue dark:bg-blue-950/30"
+                                : "bg-brand-orange-secondary text-brand-orange dark:bg-orange-950/30"
+                            }`}
+                          >
+                            {isMp ? <CreditCardIcon size={18} /> : <MoneyIcon size={18} />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-brand-dark dark:text-dark-heading">
+                              {leg.label}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body">
+                              {isMp ? "Mercado Pago" : "Manual"} • Pago{" "}
+                              {formatCurrency(leg.paidAmount)}
+                              {leg.alreadyRefundedAmount > 0.009
+                                ? ` • Reembolsado ${formatCurrency(leg.alreadyRefundedAmount)}`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          {leg.eligible ? (
+                            <>
+                              <span className="block text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                {formatCurrency(leg.remainingRefundableAmount)}
+                              </span>
+                              <span className="block text-[11px] text-brand-inactive-text dark:text-dark-body">
+                                disponível
+                              </span>
+                            </>
+                          ) : (
+                            <Badge variant="red" icon={null}>
+                              Indisponível
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  }
-                />
-              )
-            })}
-          </div>
-        ) : (
-          <InfoCard
-            color="gray"
-            message="Nenhum meio de pagamento elegível foi identificado para este pedido."
-          />
-        )}
+                  )
+                })}
+              </div>
+            ) : (
+              <InfoCard
+                color="gray"
+                message="Nenhum meio de pagamento elegível foi identificado para este pedido."
+              />
+            )}
 
-        <InfoCard
-          color="gray"
-          message={
-            <>
-              Pagamentos via <strong className="font-semibold">Mercado Pago</strong> são
-              estornados automaticamente pela API em até 180 dias. Meios{" "}
-              <strong className="font-semibold">diretos/manuais</strong> ficam registrados no
-              financeiro e no histórico para repasse ao cliente. O pedido só é marcado como
-              cancelado quando a soma dos reembolsos atinge 100% do valor pago — o cliente recebe
-              e-mail e notificação Dudit/PWA.
-            </>
-          }
-        />
-      </FormSection>
+            <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+              O pedido é cancelado automaticamente quando o valor reembolsado atinge 100% do total
+              pago.
+            </p>
+          </FormSection>
+        </div>
 
-      {preflight.existingRefunds.length > 0 && (
-        <FormSection
-          title="Reembolsos registrados"
-          titleRight={
-            <Badge variant="gray" icon={null}>
-              {preflight.existingRefunds.length}
-            </Badge>
-          }
-        >
-          <div className="space-y-3">
-            {preflight.existingRefunds.map((ref) => {
-              const statusBadge = getRefundStatusBadge(ref.status)
-              const isDudit = ref.initiated_by_role === "dudit_super_admin"
-              return (
-                <ListItem
-                  key={ref.id}
-                  className="px-4 py-3.5 cursor-default hover:border-brand-border dark:hover:border-dark-border"
-                  icon={<HistoryIcon size={18} className="text-brand-dark dark:text-dark-heading" />}
-                  iconContainerClassName="bg-brand-slate dark:bg-dark-border/50 border-transparent"
-                  title={formatCurrency(ref.amount)}
-                  titleClassName="text-base"
-                  description={
-                    <span className="block space-y-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
+        <div className="lg:col-span-4">
+          <FormSection
+            title="Reembolsos registrados"
+            titleRight={
+              <Badge variant="gray" icon={null}>
+                {preflight.existingRefunds.length}
+              </Badge>
+            }
+          >
+            {preflight.existingRefunds.length > 0 ? (
+              <div className="space-y-3">
+                {preflight.existingRefunds.map((ref) => {
+                  const statusBadge = getRefundStatusBadge(ref.status)
+                  const isDudit = ref.initiated_by_role === "dudit_super_admin"
+                  return (
+                    <div
+                      key={ref.id}
+                      className="space-y-2 rounded-2xl border border-brand-border bg-white p-4 dark:border-dark-border dark:bg-dark-surface"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-base font-bold text-brand-dark dark:text-dark-heading">
+                            {formatCurrency(ref.amount)}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-brand-inactive-text dark:text-dark-body">
+                            {getPaymentMethodLabel(ref.payment_method)} •{" "}
+                            {ref.refund_type === "full" ? "Integral" : "Parcial"}
+                          </p>
+                        </div>
                         <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-                        <Badge variant={isDudit ? "green" : "gray"} icon={null}>
-                          {isDudit ? "Executado pela Dudit" : "Vendedor / ERP"}
-                        </Badge>
-                        <span className="text-xs text-brand-inactive-text dark:text-dark-body">
-                          {ref.payment_method || ref.payment_provider || "Mercado Pago"} •{" "}
-                          {ref.refund_type === "full" ? "Integral" : "Parcial"}
-                        </span>
-                      </span>
+                      </div>
 
-                      {(ref.mp_payment_id || ref.mp_refund_id || ref.mp_refund_status) && (
-                        <span className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-brand-inactive-text dark:text-dark-body">
-                          {ref.mp_payment_id && (
-                            <span>
-                              ID Pagamento MP:{" "}
-                              <strong className="font-mono text-brand-dark dark:text-dark-heading">
-                                {ref.mp_payment_id}
-                              </strong>
-                            </span>
-                          )}
-                          {ref.mp_refund_id && (
-                            <span>
-                              ID Reembolso MP:{" "}
-                              <strong className="font-mono text-brand-dark dark:text-dark-heading">
-                                {ref.mp_refund_id}
-                              </strong>
-                            </span>
-                          )}
-                          {ref.mp_refund_status && (
-                            <span>
-                              Status MP:{" "}
-                              <strong className="uppercase text-brand-dark dark:text-dark-heading">
-                                {ref.mp_refund_status}
-                              </strong>
-                            </span>
-                          )}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-brand-border/60 pt-2 text-[11px] text-brand-inactive-text dark:border-dark-border/60 dark:text-dark-body">
+                        <span>{isDudit ? "Executado pela Dudit" : "Vendedor / ERP"}</span>
+                        <span>{formatDateTime(ref.created_at)}</span>
+                      </div>
 
                       {ref.admin_reason && (
-                        <span className="block text-xs text-brand-dark dark:text-dark-heading">
+                        <p className="text-xs text-brand-dark dark:text-dark-heading">
                           <strong>Motivo:</strong> {ref.admin_reason}
-                        </span>
+                        </p>
                       )}
 
                       {ref.error_message && (
-                        <span className="block text-xs text-brand-red">
-                          Observação/Erro: {ref.error_message}
-                        </span>
+                        <p className="text-xs text-brand-red">{ref.error_message}</p>
                       )}
-                    </span>
-                  }
-                  right={
-                    <span className="whitespace-nowrap text-xs text-brand-inactive-text dark:text-dark-body">
-                      {formatDateTime(ref.created_at)}
-                    </span>
-                  }
-                />
-              )
-            })}
-          </div>
-        </FormSection>
-      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                Nenhum reembolso registrado até o momento.
+              </p>
+            )}
+          </FormSection>
+        </div>
+      </div>
 
       <SellerMpRefundModal
         isOpen={modalOpen}

@@ -81,7 +81,7 @@ function checkOverlap(start1: string, end1: string, start2: string, end2: string
 }
 
 export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, serviceAttendanceResourceActive = true }: { partnerId: string; storeId?: string | null; onBack: () => void; planGate?: { requiredPlanSlug: "crescer" | "escalar" }; serviceAttendanceResourceActive?: boolean }) {
-  const router = useRouter()
+    const router = useRouter()
     const { openPlanUpgrade } = usePlanUpgrade()
     const { success: notifySuccess, error: notifyError } = useNotification()
     const [loading, setLoading] = useState(true)
@@ -725,29 +725,29 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
                                                 <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
                                                     {/* Main Content - Left Column */}
                                                     <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
-                                                        <FormSection title="Frete grátis por estado">
+                                                        <FormSection
+                                                            title="Frete grátis por estado"
+                                                            titleRight={
+                                                                <Button
+                                                                    variant="link"
+                                                                    className="shrink-0 self-start sm:self-auto"
+                                                                    onClick={() => {
+                                                                        setEditingCarrierRule(null)
+                                                                        setCarrierRuleForm({
+                                                                            minOrderValue: "",
+                                                                            allStates: false,
+                                                                            states: [],
+                                                                            appliesTo: "cheapest",
+                                                                            isActive: true,
+                                                                        })
+                                                                        setIsCarrierRuleModalOpen(true)
+                                                                    }}
+                                                                    leftIcon={<PlusIcon />}
+                                                                >
+                                                                    Adicionar regra
+                                                                </Button>
+                                                            }>
                                                             <div className="space-y-6">
-                                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                                    <Button
-                                                                        variant="link"
-                                                                        className="shrink-0 self-start sm:self-auto"
-                                                                        onClick={() => {
-                                                                            setEditingCarrierRule(null)
-                                                                            setCarrierRuleForm({
-                                                                                minOrderValue: "",
-                                                                                allStates: false,
-                                                                                states: [],
-                                                                                appliesTo: "cheapest",
-                                                                                isActive: true,
-                                                                            })
-                                                                            setIsCarrierRuleModalOpen(true)
-                                                                        }}
-                                                                        leftIcon={<PlusIcon className="w-4 h-4" />}
-                                                                    >
-                                                                        Adicionar regra
-                                                                    </Button>
-                                                                </div>
-
                                                                 {carrierRules.length === 0 ? (
                                                                     <IconPlaceholder
                                                                         icon={TruckIcon}
@@ -959,88 +959,87 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
 
                                 {/* Tab: Atendimento a domicílio */}
                                 {showServiceAttendanceTab && (
-                                <TabsContent value="service" className="mt-0 focus-visible:outline-none">
-                                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                                        {!serviceAttendanceEnabled ? (
-                                            <div className="py-12">
-                                                <IconPlaceholder
-                                                    placeholderType="image"
-                                                    imageSrc="/images/mascots/Servicos.png"
-                                                    imageAlt="Recurso do Pacote Venda Online ou plano Crescer"
-                                                    title="Atendimento a domicílio no Pacote Venda Online ou plano Crescer"
-                                                    subtitle="Configure distância máxima e taxas de deslocamento para serviços a domicílio com o Pacote Venda Online ou a partir do plano Crescer."
-                                                    itemButton={{
-                                                        text: "Conhecer plano Crescer",
-                                                        action: () => openPlanUpgrade("crescer"),
-                                                    }}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
-                                                {/* Main Content - Left Column */}
-                                                <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
-                                                    <FormSection title="Atendimento a domicílio de serviços">
-                                                        <div className="space-y-6 pb-4">
-                                                            <Input
-                                                                label="Distância máxima de atendimento"
-                                                                value={serviceSettings.maxServiceKm}
-                                                                onChange={(e) => setServiceSettings((s) => ({ ...s, maxServiceKm: e.target.value }))}
-                                                                suffix="km"
-                                                                placeholder="Ilimitado"
-                                                            />
-                                                            <FormDropdown
-                                                                label="Taxa de deslocamento"
-                                                                value={serviceSettings.travelFeeMode}
-                                                                setValue={(value) => setServiceSettings((s) => ({ ...s, travelFeeMode: (value as any) || "free" }))}
-                                                                options={[
-                                                                    { value: "free", label: "Gratuito" },
-                                                                    { value: "flat", label: "Valor fixo" },
-                                                                    { value: "per_km", label: "Por km cobrado" },
-                                                                    { value: "tiered", label: "Por faixa de km" },
-                                                                ]}
-                                                            />
-                                                            <Input
-                                                                label="KM gratuito de deslocamento"
-                                                                value={serviceSettings.freeTravelKm}
-                                                                onChange={(e) => setServiceSettings((s) => ({ ...s, freeTravelKm: e.target.value }))}
-                                                                suffix="km"
-                                                                type="number"
-                                                                min={0}
-                                                            />
-                                                            {serviceSettings.travelFeeMode === "flat" && (
-                                                                <MoneyInput
-                                                                    label="Taxa fixa de deslocamento"
-                                                                    value={serviceSettings.travelFlatFee}
-                                                                    onChange={(val) => setServiceSettings((s) => ({ ...s, travelFlatFee: String(val) }))}
-                                                                />
-                                                            )}
-                                                            {serviceSettings.travelFeeMode === "per_km" && (
-                                                                <MoneyInput
-                                                                    label="Preço por km cobrado"
-                                                                    value={serviceSettings.travelPerKm}
-                                                                    onChange={(val) => setServiceSettings((s) => ({ ...s, travelPerKm: String(val) }))}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    </FormSection>
+                                    <TabsContent value="service" className="mt-0 focus-visible:outline-none">
+                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                            {!serviceAttendanceEnabled ? (
+                                                <div className="py-12">
+                                                    <IconPlaceholder
+                                                        placeholderType="image"
+                                                        imageSrc="/images/mascots/Servicos.png"
+                                                        imageAlt="Recurso do Pacote Venda Online ou plano Crescer"
+                                                        title="Atendimento a domicílio no Pacote Venda Online ou plano Crescer"
+                                                        subtitle="Configure distância máxima e taxas de deslocamento para serviços a domicílio com o Pacote Venda Online ou a partir do plano Crescer."
+                                                        itemButton={{
+                                                            text: "Conhecer plano Crescer",
+                                                            action: () => openPlanUpgrade("crescer"),
+                                                        }}
+                                                    />
                                                 </div>
+                                            ) : (
+                                                <div className="grid grid-cols-12 gap-y-8 lg:gap-y-0 relative">
+                                                    {/* Main Content - Left Column */}
+                                                    <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-4">
+                                                        <FormSection title="Atendimento a domicílio de serviços">
+                                                            <div className="space-y-6 pb-4">
+                                                                <Input
+                                                                    label="Distância máxima de atendimento"
+                                                                    value={serviceSettings.maxServiceKm}
+                                                                    onChange={(e) => setServiceSettings((s) => ({ ...s, maxServiceKm: e.target.value }))}
+                                                                    suffix="km"
+                                                                    placeholder="Ilimitado"
+                                                                />
+                                                                <FormDropdown
+                                                                    label="Taxa de deslocamento"
+                                                                    value={serviceSettings.travelFeeMode}
+                                                                    setValue={(value) => setServiceSettings((s) => ({ ...s, travelFeeMode: (value as any) || "free" }))}
+                                                                    options={[
+                                                                        { value: "free", label: "Gratuito" },
+                                                                        { value: "flat", label: "Valor fixo" },
+                                                                        { value: "per_km", label: "Por km cobrado" },
+                                                                    ]}
+                                                                />
+                                                                <Input
+                                                                    label="KM gratuito de deslocamento"
+                                                                    value={serviceSettings.freeTravelKm}
+                                                                    onChange={(e) => setServiceSettings((s) => ({ ...s, freeTravelKm: e.target.value }))}
+                                                                    suffix="km"
+                                                                    type="number"
+                                                                    min={0}
+                                                                />
+                                                                {serviceSettings.travelFeeMode === "flat" && (
+                                                                    <MoneyInput
+                                                                        label="Taxa fixa de deslocamento"
+                                                                        value={serviceSettings.travelFlatFee}
+                                                                        onChange={(val) => setServiceSettings((s) => ({ ...s, travelFlatFee: String(val) }))}
+                                                                    />
+                                                                )}
+                                                                {serviceSettings.travelFeeMode === "per_km" && (
+                                                                    <MoneyInput
+                                                                        label="Preço por km cobrado"
+                                                                        value={serviceSettings.travelPerKm}
+                                                                        onChange={(val) => setServiceSettings((s) => ({ ...s, travelPerKm: String(val) }))}
+                                                                    />
+                                                                )}
+                                                            </div>
+                                                        </FormSection>
+                                                    </div>
 
-                                                {/* Right Column / Sidebar - Service tab */}
-                                                <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
-                                                    <SidebarCard hasTopStrip hasSeparator title="Bloquear agendamento fora do raio">
-                                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Impedir que clientes agendem quando o endereço estiver fora do raio de atendimento configurado.</p>
-                                                        <div className="flex items-center justify-between">
-                                                            <Switch
-                                                                checked={serviceSettings.enforceServiceArea}
-                                                                onCheckedChange={(checked) => setServiceSettings((s) => ({ ...s, enforceServiceArea: checked }))}
-                                                            />
-                                                        </div>
-                                                    </SidebarCard>
+                                                    {/* Right Column / Sidebar - Service tab */}
+                                                    <div className="col-span-12 lg:col-span-4 pl-0 lg:pl-12 border-l-0 lg:border-l border-brand-border dark:border-dark-border mt-8 lg:mt-0 space-y-6">
+                                                        <SidebarCard hasTopStrip hasSeparator title="Bloquear agendamento fora do raio">
+                                                            <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">Impedir que clientes agendem quando o endereço estiver fora do raio de atendimento configurado.</p>
+                                                            <div className="flex items-center justify-between">
+                                                                <Switch
+                                                                    checked={serviceSettings.enforceServiceArea}
+                                                                    onCheckedChange={(checked) => setServiceSettings((s) => ({ ...s, enforceServiceArea: checked }))}
+                                                                />
+                                                            </div>
+                                                        </SidebarCard>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        )}
-                                    </motion.div>
-                                </TabsContent>
+                                            )}
+                                        </motion.div>
+                                    </TabsContent>
                                 )}
                             </AnimatePresence>
                         </div>

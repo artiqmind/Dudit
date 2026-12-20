@@ -3,6 +3,7 @@
 import { type ReactNode } from "react"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import { formatReceiptAddress } from "@/lib/utils/format-address"
 import { QUOTE_PREVIEW_PRIMARY_COLOR, QUOTE_PREVIEW_SECONDARY_COLOR } from "@/lib/quotes/quote-preview-theme"
 import {
     DEFAULT_RECEIPT_ACKNOWLEDGMENT,
@@ -69,9 +70,8 @@ type ReceiptA4PageProps = {
 export function ReceiptA4Page({ children, printMode = false, className = "" }: ReceiptA4PageProps) {
     return (
         <div
-            className={`w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] shrink-0 bg-white text-[#113833] overflow-hidden relative font-sans flex flex-col ${
-                printMode ? "pdf-print-page" : "shadow-md rounded-sm"
-            } ${className}`.trim()}
+            className={`w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] shrink-0 bg-white text-[#113833] overflow-hidden relative font-sans flex flex-col ${printMode ? "pdf-print-page" : "shadow-md rounded-sm"
+                } ${className}`.trim()}
             style={{ width: "210mm", minWidth: "210mm", maxWidth: "210mm", height: "297mm", minHeight: "297mm" }}
         >
             {children}
@@ -372,11 +372,12 @@ export function ReceiptA4StoreData({
     partnerEmail,
     customerEmail,
 }: ReceiptA4StoreDataProps) {
+    const formattedCustomerAddress = formatReceiptAddress(customerAddress)
     return (
         <div className="px-8 pb-6">
             <div className="grid grid-cols-2 gap-8">
                 <div>
-                    <h3 className="font-bold text-sm text-brand-dark mb-3">Dados da empresa</h3>
+                    <h3 className="font-bold text-sm text-brand-dark mb-3">Dados do vendedor</h3>
                     <div className="text-xs text-gray-600 space-y-1">
                         <p className="font-bold text-brand-dark">{partnerHeader.fantasyName || partnerName}</p>
                         {partnerEmail && <p className="break-all">{partnerEmail}</p>}
@@ -396,8 +397,8 @@ export function ReceiptA4StoreData({
                             <p className="font-bold text-brand-dark">{customerName}</p>
                             {customerEmail && <p className="break-all">{customerEmail}</p>}
                             {customerPhone && <p>{formatBrazilPhone(customerPhone)}</p>}
-                            {customerAddress && (
-                                <p className="whitespace-pre-line">{customerAddress}</p>
+                            {formattedCustomerAddress && (
+                                <p className="whitespace-pre-line">{formattedCustomerAddress}</p>
                             )}
                         </div>
                     </div>

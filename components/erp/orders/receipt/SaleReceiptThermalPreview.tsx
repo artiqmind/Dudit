@@ -5,6 +5,7 @@ import {
     type SaleReceiptData,
 } from "@/lib/sales/sale-receipt"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
+import { formatReceiptAddress } from "@/lib/utils/format-address"
 import {
     DashedLine,
     ReceiptRow,
@@ -71,7 +72,11 @@ export default function SaleReceiptThermalPreview({
                 />
 
                 {isDelivery && data.customerAddress ? (
-                    <ReceiptRow left="Endereço:" right={data.customerAddress} />
+                    <ReceiptRow
+                        left="Endereço:"
+                        right={formatReceiptAddress(data.customerAddress) || data.customerAddress}
+                        rightClassName="whitespace-pre-line"
+                    />
                 ) : null}
             </div>
 

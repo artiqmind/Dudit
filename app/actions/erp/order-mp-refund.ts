@@ -1677,8 +1677,6 @@ export async function executeSellerOrderMpRefundAction(
     // 8. Update return_requests if linked to a return request
     if (lockedReturnRequestId && rawReturnRequest) {
       const previousRefundAmount = roundMoney(rawReturnRequest.refund_amount || 0)
-      const nextTotalRefundOnReturn = roundMoney(previousRefundAmount + totalSucceededAmount)
-      const methodsUsed = Array.from(new Set(succeededLegs.map((l) => l.label))).join(" + ")
 
       // If there were legacy PENDING/FAILED Mercado Pago placeholder rows created before
       // the real OTP+password refund flow, mark them superseded so the UI stays clean.
@@ -1697,6 +1695,33 @@ export async function executeSellerOrderMpRefundAction(
           .in("status", ["PENDING", "FAILED"])
           .ilike("payment_method", "%mercado%")
       }
+
+      // Reconcile the return's refund_amount from the actual successful refund rows.
+      // `refund_amount` may already contain a pending target/previous value, so
+      // summing `previousRefundAmount + totalSucceededAmount` double-counted it.
+      const { data: validRefundRows } = await adminDb
+        .from("return_refunds")
+        .select("amount, status")
+        .eq("return_request_id", lockedReturnRequestId)
+        .eq("partner_id", partnerId)
+
+      const validRefundStatuses = new Set([
+        "APPROVED",
+        "PROCESSING",
+        "MANUAL",
+        "COMPLETED",
+        "SUCCEEDED",
+        "PAID",
+      ])
+      const reconciledRefundAmount = roundMoney(
+        (validRefundRows || [])
+          .filter((r: any) => validRefundStatuses.has(String(r.status || "").toUpperCase()))
+          .reduce((sum: number, r: any) => sum + Number(r.amount || 0), 0),
+      )
+      const nextTotalRefundOnReturn = reconciledRefundAmount > 0
+        ? reconciledRefundAmount
+        : roundMoney(previousRefundAmount + totalSucceededAmount)
+      const methodsUsed = Array.from(new Set(succeededLegs.map((l) => l.label))).join(" + ")
 
       await adminDb
         .from("return_requests")
