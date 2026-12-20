@@ -25,6 +25,11 @@ import {
     type SuperFreteStatus,
 } from "@/app/actions/shipping/superfrete"
 import {
+    getMelhorEnvioStatusAction,
+    type MelhorEnvioStatus,
+} from "@/app/actions/shipping/melhorenvio"
+import { MelhorEnvioConfigModal } from "@/components/erp/settings/MelhorEnvioConfigModal"
+import {
     getTinyStatusAction,
     connectTinyAction,
     disconnectTinyAction,
@@ -359,6 +364,8 @@ export const IntegrationsSubPage = ({
 
     // Bling ERP (API v3) integration state
     const [blingStatus, setBlingStatus] = useState<BlingStatus | null>(null)
+    const [meStatus, setMeStatus] = useState<MelhorEnvioStatus | null>(null)
+    const [meModalOpen, setMeModalOpen] = useState(false)
     const [blingIsLoading, setBlingIsLoading] = useState(false)
     const [blingClientIdInput, setBlingClientIdInput] = useState("")
     const [blingClientSecretInput, setBlingClientSecretInput] = useState("")
@@ -1388,6 +1395,10 @@ export const IntegrationsSubPage = ({
             }
         }
 
+        if (overviewData.melhorEnvio) {
+            setMeStatus(overviewData.melhorEnvio)
+        }
+
         if (overviewData.tiny) {
             setTinyStatus(overviewData.tiny)
             if (overviewData.tiny.config) {
@@ -1417,6 +1428,34 @@ export const IntegrationsSubPage = ({
             }
         }
     }, [overviewData, partner?.id, currentStoreId, loadEvolutionStatus])
+
+    const fetchMeStatus = useCallback(async () => {
+        try {
+            const res = await getMelhorEnvioStatusAction()
+            if (res.success && res.data) {
+                setMeStatus(res.data)
+            }
+        } catch { }
+    }, [])
+
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const url = new URL(window.location.href)
+        const meConnected = url.searchParams.get("melhor_envio_connected")
+        const meError = url.searchParams.get("melhor_envio_error")
+        if (!meConnected && !meError) return
+
+        url.searchParams.delete("melhor_envio_connected")
+        url.searchParams.delete("melhor_envio_error")
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
+
+        if (meConnected === "1") {
+            toast.success("Melhor Envio conectado com sucesso!")
+            fetchMeStatus()
+        } else if (meError) {
+            toast.error(`Erro ao conectar Melhor Envio: ${meError}`)
+        }
+    }, [fetchMeStatus])
 
     useEffect(() => {
         if (typeof window === "undefined") return
@@ -2175,6 +2214,82 @@ export const IntegrationsSubPage = ({
                                                         }
                                                     }}
                                                     className={sfIsLoading || isCheckingPlan ? "opacity-50 cursor-not-allowed" : ""}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="border border-brand-border dark:border-dark-border rounded-2xl p-5 bg-white dark:bg-dark-surface flex flex-col justify-between transition-all">
+                                        <div>
+                                            <div className="flex gap-4 items-start">
+                                                <div className="w-12 h-12 rounded-md bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0 text-sky-600 dark:text-sky-400 font-bold text-base">
+                                                    ME
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="font-bold text-brand-dark dark:text-dark-heading text-[17px] leading-tight block">
+                                                            Melhor Envio
+                                                        </span>
+                                                        {meStatus?.connected ? (
+                                                            <Badge variant="green"></Badge>
+                                                        ) : !canUseSuperFrete ? (
+                                                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 cursor-pointer" onClick={() => openPlanUpgrade("escalar")}>
+                                                                <img src={planStarIconForTarget("escalar")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Escalar ou Pacote</span>
+                                                            </div>
+                                                        ) : (
+                                                            <Badge variant="gray"></Badge>
+                                                        )}
+                                                    </div>
+                                                    <a
+                                                        href="https://melhorenvio.com.br"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs text-brand-green hover:underline w-max mt-1 font-medium block"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        melhorenvio.com.br
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-4 leading-relaxed font-normal">
+                                                Conecte via OAuth para cotar fretes com Correios, Jadlog, Loggi, Azul Cargo, Buslog e J&T — com comparação automática pelo menor preço.
+                                            </p>
+                                            {meStatus?.connected && meStatus.environment === "sandbox" && (
+                                                <p className="text-xs text-brand-orange mt-2 font-medium">
+                                                    Ambiente Sandbox ativo (etiquetas apenas para testes).
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="mt-4">
+                                            <hr className="my-4 border-brand-border dark:border-dark-border" />
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div className="flex justify-start gap-2">
+                                                    <Button
+                                                        variant="link"
+                                                        onClick={() => {
+                                                            if (!canUseSuperFrete) {
+                                                                openPlanUpgrade("escalar")
+                                                                return
+                                                            }
+                                                            setMeModalOpen(true)
+                                                        }}
+                                                    >
+                                                        {meStatus?.connected ? "Configurar" : "Conectar"}
+                                                    </Button>
+                                                </div>
+                                                <Switch
+                                                    checked={Boolean(meStatus?.connected)}
+                                                    onCheckedChange={() => {
+                                                        if (isCheckingPlan) return
+                                                        if (!canUseSuperFrete) {
+                                                            openPlanUpgrade("escalar")
+                                                            return
+                                                        }
+                                                        setMeModalOpen(true)
+                                                    }}
+                                                    className={isCheckingPlan ? "opacity-50 cursor-not-allowed" : ""}
                                                 />
                                             </div>
                                         </div>
@@ -4565,6 +4680,14 @@ export const IntegrationsSubPage = ({
                         isOpen={isMetricsSheetOpen}
                         onClose={() => setIsMetricsSheetOpen(false)}
                         addon={selectedAddonForSheet}
+                    />
+
+                    {/* Melhor Envio Config Modal */}
+                    <MelhorEnvioConfigModal
+                        isOpen={meModalOpen}
+                        onClose={() => setMeModalOpen(false)}
+                        status={meStatus}
+                        onUpdated={fetchMeStatus}
                     />
 
                     {/* Mobile Bottom Action Bar */}

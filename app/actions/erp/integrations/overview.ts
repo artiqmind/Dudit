@@ -28,6 +28,13 @@ import {
   type PartnerIntegrationRow,
 } from "@/lib/services/shipping/superfrete-integration"
 import {
+  MELHOR_ENVIO_PROVIDER,
+  getValidMelhorEnvioClient,
+  resolveMelhorEnvioEnvironment,
+  resolveMelhorEnvioOAuthAppCredentials,
+} from "@/lib/services/shipping/melhorenvio-integration"
+import { MELHOR_ENVIO_DEFAULT_SERVICES } from "@/lib/services/shipping/melhorenvio"
+import {
   MERCADOPAGO_PROVIDER,
   mapToMpPartnerFields,
 } from "@/lib/services/payments/mercadopago-integration"
@@ -38,6 +45,7 @@ import {
 import { getWhatsappIntegrationAction, type WhatsappConnectionView } from "@/app/actions/whatsapp"
 import type { MpAcceptedPaymentMethods } from "@/app/actions/mercadopago"
 import type { SuperFreteConfig, SuperFreteStatus } from "@/app/actions/shipping/superfrete"
+import type { MelhorEnvioConfig, MelhorEnvioStatus } from "@/app/actions/shipping/melhorenvio"
 import type { TinyStatus } from "@/app/actions/erp/integrations/tiny"
 import type { BlingStatus } from "@/app/actions/erp/integrations/bling"
 import { captureError } from "@/lib/monitoring/sentry"
@@ -59,6 +67,7 @@ export interface IntegrationsOverviewData {
   mpAcceptedPaymentMethods: MpAcceptedPaymentMethods | null
   mpDisconnectLock: MpDisconnectLockStatus
   superfrete: SuperFreteStatus | null
+  melhorEnvio: MelhorEnvioStatus | null
   tiny: TinyStatus
   bling: BlingStatus
   addons: PartnerAddonStatus[]
@@ -113,7 +122,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
       }
     }
 
-    const [addons, waRes, superfrete, mpDisconnectLock] = await Promise.all([
+    const [addons, waRes, superfrete, melhorEnvio, mpDisconnectLock] = await Promise.all([
       getAllPartnerAddons(partnerId, planSlug).catch(() => [] as PartnerAddonStatus[]),
       isEscalar
         ? getWhatsappIntegrationAction().catch(() => null)
@@ -152,6 +161,58 @@ export async function getIntegrationsOverviewAction(): Promise<{
           ),
           planAllowed: superFreteAllowed,
           config: (integration?.config as SuperFreteConfig) || null,
+        }
+      })(),
+      (async (): Promise<MelhorEnvioStatus | null> => {
+        if (!superFreteAllowed) return null
+        const integration = bySlug.get(MELHOR_ENVIO_PROVIDER) ?? null
+        const connected = integration?.status === "connected" && Boolean(integration?.access_token_encrypted)
+        const cfg = (integration?.config as MelhorEnvioConfig) || {}
+        const meta = (integration?.metadata as Record<string, any>) || {}
+        const creds = (integration?.credentials as Record<string, any>) || {}
+        const environment = resolveMelhorEnvioEnvironment(cfg.environment)
+        const { clientId, clientSecret, source } = resolveMelhorEnvioOAuthAppCredentials(integration, environment)
+        let balance: number | null = meta.balance != null ? Number(meta.balance) : null
+
+        if (connected && integration) {
+          try {
+            const meClient = await getValidMelhorEnvioClient(admin, partnerId, integration)
+            if (meClient) {
+              const bal = await meClient.getBalance(6_000)
+              balance = bal.balance
+            }
+          } catch {
+            // Keep cached balance
+          }
+        }
+
+        const baseUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br").replace(/\/$/, "")
+        return {
+          connected,
+          accountEmail: integration?.account_email || null,
+          accountName: typeof meta.account_name === "string" ? meta.account_name : null,
+          balance,
+          config: {
+            originCep: cfg.originCep || "",
+            height: cfg.height ?? 10,
+            width: cfg.width ?? 10,
+            length: cfg.length ?? 15,
+            weight: cfg.weight ?? 0.5,
+            insuranceValue: cfg.insuranceValue ?? 0,
+            ownHand: Boolean(cfg.ownHand),
+            receipt: Boolean(cfg.receipt),
+            services:
+              Array.isArray(cfg.services) && cfg.services.length > 0
+                ? cfg.services
+                : MELHOR_ENVIO_DEFAULT_SERVICES,
+            environment,
+          },
+          environment,
+          hasAppCredentials: Boolean(clientId && clientSecret),
+          credentialsSource: source,
+          tokenExpiresAt: creds.token_expires_at || meta.token_expires_at || null,
+          webhookUrl: `${baseUrl}/api/shipping/melhor-envio/webhook`,
+          redirectUri: `${baseUrl}/api/integrations/melhor-envio/oauth/callback`,
         }
       })(),
       getMercadoPagoDisconnectLockStatus(admin, partnerId),
@@ -242,6 +303,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
         mpAcceptedPaymentMethods,
         mpDisconnectLock,
         superfrete,
+        melhorEnvio,
         tiny,
         bling,
         addons,

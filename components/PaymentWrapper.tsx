@@ -201,6 +201,7 @@ export function PaymentWrapper({
     const [brickError, setBrickError] = useState<string | null>(null)
     const [isProcessingBrick, setIsProcessingBrick] = useState(false)
     const [paymentFailedStatusDetail, setPaymentFailedStatusDetail] = useState<string | null>(null)
+    const [paymentFailedMethod, setPaymentFailedMethod] = useState<string | null>(null)
     const mpInstanceRef = useRef<any>(null)
     const bricksBuilderRef = useRef<any>(null)
     const brickIdRef = useRef<any>(null)
@@ -702,6 +703,7 @@ export function PaymentWrapper({
                 notification.info("Pagamento em Análise", "Seu pagamento está sendo processado.")
             } else if (status === "rejected" || status === "payment_failed") {
                 setPaymentFailedStatusDetail(responseData.statusDetail ?? null)
+                setPaymentFailedMethod(paymentMethod || null)
                 setStep("payment_failed")
             } else {
                 handleFatalError(`Pagamento não aprovado. Status: ${status || "desconhecido"}`)
@@ -714,21 +716,43 @@ export function PaymentWrapper({
         }
     }
 
-    const getRejectionMessage = (statusDetail: string | null): string => {
-        const hasAlternativeMethod = canRecoverWithPix || canRecoverWithBoleto
-        const fallbackSuggestion = hasAlternativeMethod
-            ? "Escolha outro método de pagamento ou tente outro cartão."
-            : "Tente novamente com outro cartão de crédito."
+    const isBoletoFailure = Boolean(
+        paymentFailedMethod && ["bolbradesco", "boleto", "ticket"].includes(paymentFailedMethod.toLowerCase())
+    )
+    const isPixFailure = Boolean(
+        paymentFailedMethod && paymentFailedMethod.toLowerCase() === "pix"
+    )
+    const isNonCardFailure = isBoletoFailure || isPixFailure
 
-        if (!statusDetail) return `Seu pagamento foi recusado. ${fallbackSuggestion}`
+    const getRejectionMessage = (statusDetail: string | null, failedMethod: string | null): string => {
+        const normalizedMethod = (failedMethod || "").toLowerCase()
+        const failedBoleto = ["bolbradesco", "boleto", "ticket"].includes(normalizedMethod)
+        const failedPix = normalizedMethod === "pix"
+        const hasAlternativeMethod =
+            (canRecoverWithPix && !failedPix) ||
+            (canRecoverWithBoleto && !failedBoleto)
+
+        const fallbackSuggestion = failedBoleto
+            ? "Não foi possível gerar o boleto. Verifique seus dados (nome completo, CPF e endereço) ou escolha outra forma de pagamento."
+            : failedPix
+                ? "Não foi possível concluir o pagamento via Pix. Tente novamente ou escolha outra forma de pagamento."
+                : hasAlternativeMethod
+                    ? "Pagamento recusado. Escolha outro método de pagamento ou tente outro cartão."
+                    : "Pagamento recusado. Tente novamente com outro cartão de crédito."
+
+        if (!statusDetail) return fallbackSuggestion
         const detailMap: Record<string, string> = {
             cc_rejected_insufficient_funds: canRecoverWithPix
                 ? "Saldo insuficiente no cartão. Tente outro cartão ou pague com Pix."
                 : hasAlternativeMethod
                     ? "Saldo insuficiente no cartão. Tente outro cartão ou escolha outra forma de pagamento."
                     : "Saldo insuficiente no cartão. Tente outro cartão de crédito.",
-            cc_rejected_other_reason: "Cartão recusado pela emissora. Verifique os dados ou tente outro cartão.",
-            cc_rejected_high_risk: "Transação bloqueada por segurança. Tente outro cartão.",
+            cc_rejected_other_reason: failedBoleto
+                ? "Não foi possível emitir o boleto. Verifique seus dados ou escolha outra forma de pagamento."
+                : "Cartão recusado pela emissora. Verifique os dados ou tente outro cartão.",
+            cc_rejected_high_risk: failedBoleto || failedPix
+                ? "Pagamento recusado por segurança. Verifique os dados informados ou escolha outra forma de pagamento."
+                : "Transação bloqueada por segurança. Tente outro cartão.",
             cc_rejected_blacklist: hasAlternativeMethod
                 ? "Cartão bloqueado. Use outro método de pagamento."
                 : "Cartão bloqueado. Tente outro cartão de crédito.",
@@ -737,8 +761,27 @@ export function PaymentWrapper({
                 ? "Não foi possível processar o pagamento. Tente outro cartão ou Pix."
                 : "Não foi possível processar o pagamento. Tente outro cartão.",
             cc_rejected_invalid_installments: "Parcelamento não suportado para este cartão.",
+            cc_rejected_bad_filled_card_number: "Número do cartão inválido. Verifique os dados e tente novamente.",
+            cc_rejected_bad_filled_date: "Data de validade do cartão inválida. Verifique os dados e tente novamente.",
+            cc_rejected_bad_filled_security_code: "Código de segurança do cartão inválido. Verifique os dados e tente novamente.",
+            cc_rejected_bad_filled_other: "Algum dado do pagamento foi preenchido incorretamente. Verifique e tente novamente.",
+            cc_rejected_call_for_authorize: "Você precisa autorizar o pagamento junto ao emissor do cartão ou escolher outra forma de pagamento.",
+            cc_rejected_card_disabled: "Cartão inativo. Ative o cartão junto ao banco ou escolha outra forma de pagamento.",
+            cc_rejected_duplicated_payment: "Pagamento duplicado detectado. Aguarde alguns instantes ou verifique seus pedidos.",
+            cc_rejected_max_attempts: "Limite de tentativas atingido. Escolha outra forma de pagamento.",
+            rejected_by_regulations: failedBoleto
+                ? "Boleto não autorizado pelas regras do Mercado Pago. Verifique os dados informados (CPF/conta não pode ser a mesma do vendedor) ou escolha outra forma de pagamento."
+                : "Pagamento não autorizado pelas regras do Mercado Pago. Escolha outra forma de pagamento.",
+            rejected_insufficient_data: "Dados insuficientes para concluir o pagamento. Verifique nome completo, CPF e endereço e tente novamente.",
+            rejected_high_risk: failedBoleto || failedPix
+                ? "Pagamento recusado por segurança. Verifique seus dados ou escolha outra forma de pagamento."
+                : "Transação bloqueada por segurança. Tente outro cartão ou escolha outra forma de pagamento.",
+            rejected_by_bank: failedBoleto
+                ? "O banco emissor recusou o registro do boleto. Verifique seus dados ou escolha outra forma de pagamento."
+                : "Pagamento recusado pelo banco. Escolha outra forma de pagamento.",
+            rejected_other_reason: fallbackSuggestion,
         }
-        return detailMap[statusDetail] || `Pagamento recusado. ${fallbackSuggestion}`
+        return detailMap[statusDetail] || fallbackSuggestion
     }
 
     const handleRecoveryPayment = async (method: "pix" | "boleto") => {
@@ -785,8 +828,9 @@ export function PaymentWrapper({
     }
 
     const handleRetryCard = () => {
-        // Re-inicializa o Brick para tentar outro cartão
+        // Re-inicializa o Brick para tentar novamente / outra forma de pagamento
         setPaymentFailedStatusDetail(null)
+        setPaymentFailedMethod(null)
         setBrickError(null)
         setBrickReady(false)
         brickInitializedRef.current = false
@@ -1566,12 +1610,12 @@ export function PaymentWrapper({
                                 placeholderType="image"
                                 imageSrc="/images/mascots/Ops.png"
                                 imageAlt="Pagamento recusado"
-                                title="Pagamento recusado"
-                                subtitle={getRejectionMessage(paymentFailedStatusDetail)}
+                                title={isBoletoFailure ? "Não foi possível gerar o boleto" : "Pagamento recusado"}
+                                subtitle={getRejectionMessage(paymentFailedStatusDetail, paymentFailedMethod)}
                             />
 
                             <div className="w-full max-w-md flex flex-col gap-3 mt-4">
-                                {canRecoverWithPix && (
+                                {canRecoverWithPix && !isPixFailure && (
                                     <Button
                                         variant="outline"
                                         onClick={() => handleRecoveryPayment("pix")}
@@ -1590,7 +1634,7 @@ export function PaymentWrapper({
                                         Pagar com Pix
                                     </Button>
                                 )}
-                                {canRecoverWithBoleto && (
+                                {canRecoverWithBoleto && !isBoletoFailure && (
                                     <Button
                                         variant="outline"
                                         onClick={() => handleRecoveryPayment("boleto")}
@@ -1613,9 +1657,9 @@ export function PaymentWrapper({
                                     variant="outline"
                                     onClick={handleRetryCard}
                                     className="w-full h-12"
-                                    leftIcon={<CreditCardIcon />}
+                                    leftIcon={isNonCardFailure ? undefined : <CreditCardIcon />}
                                 >
-                                    Tentar outro cartão
+                                    {isNonCardFailure ? "Tentar outra forma de pagamento" : "Tentar outro cartão"}
                                 </Button>
                                 <Separator />
                                 <Button

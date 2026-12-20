@@ -569,7 +569,7 @@ async function processWebhookWithRetry(
           if (mpResponse.ok) {
             paymentInfo = await mpResponse.json()
             partnerId = connection.partner_id
-            console.log(`[WEBHOOK] Payment data fetched via partner ${partnerId}, MP status: ${paymentInfo.status}`)
+            console.log(`[WEBHOOK] Payment data fetched via partner ${partnerId}, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
             break
           }
         } catch (err: any) {
@@ -586,7 +586,7 @@ async function processWebhookWithRetry(
 
         if (mpResponse.ok) {
           paymentInfo = await mpResponse.json()
-          console.log(`[WEBHOOK] Payment data fetched, MP status: ${paymentInfo.status}`)
+          console.log(`[WEBHOOK] Payment data fetched, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
         } else {
           console.error(`[WEBHOOK] MP API returned ${mpResponse.status} for payment ${paymentId}`)
         }
@@ -607,7 +607,7 @@ async function processWebhookWithRetry(
 
         if (mpResponse.ok) {
           paymentInfo = await mpResponse.json()
-          console.log(`[WEBHOOK] Payment data fetched via platform token, MP status: ${paymentInfo.status}`)
+          console.log(`[WEBHOOK] Payment data fetched via platform token, MP status: ${paymentInfo.status}, status_detail: ${paymentInfo.status_detail ?? "n/a"}`)
         } else {
           console.warn(`[WEBHOOK] Platform token fetch returned ${mpResponse.status} for payment ${paymentId}`)
         }

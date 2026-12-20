@@ -26,6 +26,7 @@ type AuditEvent =
   | "fiscal.profile_updated"
   | "order.nfe_saved"
   | "order.nfe_override"
+  | "melhor_envio.disconnected"
 
 export function logAudit(event: AuditEvent, data: Record<string, unknown>): void {
   const payload = {
