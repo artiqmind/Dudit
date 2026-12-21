@@ -598,11 +598,17 @@ export async function updatePaymentMethodAction(
         await requireStoreAccess(method.store_id, method.partner_id)
     }
 
-    if (data.feePercent !== undefined && (Number(data.feePercent) < 0 || Number(data.feePercent) > 100)) {
+    if (data.feePercent !== undefined && (!Number.isFinite(Number(data.feePercent)) || Number(data.feePercent) < 0 || Number(data.feePercent) > 100)) {
         return { error: "Taxa percentual deve estar entre 0 e 100." }
     }
-    if (data.discountPercent !== undefined && (Number(data.discountPercent) < 0 || Number(data.discountPercent) > 100)) {
+    if (data.discountPercent !== undefined && (!Number.isFinite(Number(data.discountPercent)) || Number(data.discountPercent) < 0 || Number(data.discountPercent) > 100)) {
         return { error: "Desconto deve estar entre 0 e 100." }
+    }
+    if (data.feeFixed !== undefined && data.feeFixed !== null && (!Number.isFinite(Number(data.feeFixed)) || Number(data.feeFixed) < 0)) {
+        return { error: "Taxa fixa não pode ser negativa." }
+    }
+    if (data.receivingDays !== undefined && data.receivingDays !== null && (!Number.isFinite(Number(data.receivingDays)) || Number(data.receivingDays) < 0)) {
+        return { error: "Prazo de recebimento não pode ser negativo." }
     }
 
     const updateData: any = {}

@@ -73,14 +73,27 @@ async function checkFraudulentReview(
 ): Promise<{ isSuspicious: boolean; reason?: string }> {
   console.log(`[REVIEW CHECK] User: ${userId}, Partner: ${partnerId}, Product: ${productId}, Service: ${serviceId}`)
 
-  // 1. Verificar se o usuário é o próprio dono do parceiro
+  // 1. Verificar vínculo storeId -> partnerId (impede cross-tenant review attribution / self-review bypass)
+  if (storeId) {
+    const { data: storeRow } = await adminSupabase
+      .from("stores")
+      .select("id, partner_id")
+      .eq("id", storeId)
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!storeRow) {
+      return { isSuspicious: true, reason: "Loja não pertence ao parceiro informado" }
+    }
+  }
+
+  // 1b. Verificar se o usuário é o próprio dono do parceiro
   const { data: partner } = await adminSupabase.from("partners").select("user_id").eq("id", partnerId).single()
 
   if (partner && partner.user_id === userId) {
     return { isSuspicious: true, reason: "Você não pode avaliar seus próprios produtos" }
   }
 
-  // 2. Verificar se o usuário tem algum pedido pago DESTE produto/serviço
+  // 2. Verificar se o usuário tem algum pedido pago DESTE produto/serviço (sempre escopado por partner_id)
   let orders = null;
 
   if (productId) {
@@ -88,13 +101,12 @@ async function checkFraudulentReview(
       .from("orders")
       .select("id, order_items!inner(product_id)")
       .eq("buyer_id", userId)
+      .eq("partner_id", partnerId)
       .in("situation", ["paid", "shipped", "delivered"])
       .eq("order_items.product_id", productId)
 
     if (storeId) {
       query = query.eq("store_id", storeId)
-    } else {
-      query = query.eq("partner_id", partnerId)
     }
 
     const { data, error } = await query
@@ -108,13 +120,12 @@ async function checkFraudulentReview(
       .from("orders")
       .select("id, order_items!inner(service_id)")
       .eq("buyer_id", userId)
+      .eq("partner_id", partnerId)
       .in("situation", ["paid", "shipped", "delivered"])
       .eq("order_items.service_id", serviceId)
 
     if (storeId) {
       query = query.eq("store_id", storeId)
-    } else {
-      query = query.eq("partner_id", partnerId)
     }
 
     const { data, error } = await query

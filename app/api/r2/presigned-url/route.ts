@@ -51,11 +51,11 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // 4. UNIFIED FILE VALIDATION
+    // 4. UNIFIED FILE VALIDATION — public bucket presigned-url only permits images (blocks XML/HTML Stored XSS)
     const valResult = validateUploadRequest(filename, contentType, fileSize)
-    if (!valResult.success) {
+    if (!valResult.success || valResult.data.kind !== "image") {
       return NextResponse.json(
-        { error: valResult.error },
+        { error: !valResult.success ? valResult.error : "Apenas imagens são permitidas nesta rota." },
         { status: 400 }
       )
     }

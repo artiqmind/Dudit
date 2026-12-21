@@ -2782,7 +2782,13 @@ export async function getPublicQuoteAction(publicToken: string, ip?: string, use
                     lockout_until: quote.lockout_until,
                     partner_id: quote.partner_id,
                     can_direct_approve: canDirectApprove,
-                    customers: quote.customers || null,
+                    // SECURITY: Never return unmasked customer PII (email/phone/addresses) on public quote portal
+                    customers: quote.customers
+                        ? {
+                            id: (quote.customers as any).id,
+                            name: (quote.customers as any).name || null,
+                          }
+                        : null,
                     partners: {
                         id: quote.partner_id,
                         name: resolvedPartnerName,

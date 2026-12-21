@@ -36,6 +36,8 @@ vi.mock("@/lib/auth/admin-authorization", () => ({
 
 vi.mock("@/lib/security/require-rate-limit", () => ({
   checkRateLimitForAPI: (...args: any[]) => mockCheckRateLimitForAPI(...args),
+  requireRateLimit: vi.fn().mockResolvedValue({ success: true }),
+  tryLocalRateLimitShortCircuit: vi.fn().mockReturnValue(true),
 }))
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -234,6 +236,61 @@ describe("Security Audit 2026-12 Remediation Tests", () => {
       expect((await cancelDeposit(makeReq("http://localhost:3000/api/orders/cancel-deposit"))).status).toBe(403)
       expect((await retryPayment(makeReq("http://localhost:3000/api/orders/retry-payment"))).status).toBe(403)
       expect((await syncStatus(makeReq("http://localhost:3000/api/orders/sync-payment-status"))).status).toBe(403)
+    })
+  })
+
+  describe("Phase 3 Red Team Adversarial & Concurrency Verification", () => {
+    it("CRIT-P3-01: blocks ILIKE wildcard injection (%%%%%%) in getServiceOrderByTokenAction & rejectPublicServiceOrderAction", async () => {
+      const fromSpy = vi.fn()
+      mockGetAdminClient.mockReturnValue({ from: fromSpy })
+      const { getServiceOrderByTokenAction, rejectPublicServiceOrderAction } = await import(
+        "@/app/actions/erp/service-orders"
+      )
+
+      const res1 = await getServiceOrderByTokenAction("%%%%%%")
+      expect(res1.success).toBe(false)
+      expect(fromSpy).not.toHaveBeenCalled()
+
+      const res2 = await rejectPublicServiceOrderAction("%%%%%%", "spam")
+      expect(res2.success).toBe(false)
+      expect(fromSpy).not.toHaveBeenCalled()
+    })
+
+    it("HIGH-P3-02: /api/r2/presigned-url rejects text/xml and application/xml (prevents R2 Stored XSS)", async () => {
+      vi.stubEnv("CLOUDFLARE_R2_ACCESS_KEY_ID", "test-ak")
+      vi.stubEnv("CLOUDFLARE_R2_SECRET_ACCESS_KEY", "test-sk")
+      vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test-acct")
+      vi.stubEnv("CLOUDFLARE_R2_BUCKET_NAME", "test-bucket")
+      mockGetCurrentUser.mockResolvedValue({ id: "user-123" })
+      const { POST } = await import("@/app/api/r2/presigned-url/route")
+
+      const reqXml = new NextRequest("http://localhost:3000/api/r2/presigned-url", {
+        method: "POST",
+        body: JSON.stringify({ filename: "xss.xml", contentType: "text/xml", fileSize: 256 }),
+        headers: { "Content-Type": "application/json" },
+      })
+      const resXml = await POST(reqXml)
+      expect(resXml.status).toBe(400)
+
+      const reqAppXml = new NextRequest("http://localhost:3000/api/r2/presigned-url", {
+        method: "POST",
+        body: JSON.stringify({ filename: "xss.xml", contentType: "application/xml", fileSize: 256 }),
+        headers: { "Content-Type": "application/json" },
+      })
+      const resAppXml = await POST(reqAppXml)
+      expect(resAppXml.status).toBe(400)
+    })
+
+    it("MED-P3-01: proxy.ts attaches security headers on /institucional/* and /r/* fast-path routes", async () => {
+      const { proxy } = await import("@/proxy")
+      const resInst = await proxy(new NextRequest("https://dudit.com.br/institucional/sobre"))
+      expect(resInst.headers.get("X-Frame-Options")).toBe("DENY")
+      expect(resInst.headers.get("X-Content-Type-Options")).toBe("nosniff")
+      expect(resInst.headers.get("Strict-Transport-Security")).toContain("max-age=63072000")
+
+      const resRef = await proxy(new NextRequest("https://dudit.com.br/r/CODE123"))
+      expect(resRef.headers.get("X-Frame-Options")).toBe("DENY")
+      expect(resRef.headers.get("X-Content-Type-Options")).toBe("nosniff")
     })
   })
 })

@@ -148,12 +148,9 @@ async function resolvePortalActor(
     .eq("user_id", loggedUser.id)
     .maybeSingle()
 
-  const isErpMember = Boolean(
-    partnerOwner ||
-    partnerUser ||
-    (assignedUserId && assignedUserId === loggedUser.id) ||
-    (createdBy && createdBy === loggedUser.id)
-  )
+  // SECURITY: Only active partner owners or active partner_users members count as ERP members.
+  // Never grant erp_portal authority solely from historical assignedUserId/createdBy after revocation.
+  const isErpMember = Boolean(partnerOwner || partnerUser)
 
   if (isErpMember) {
     const { data: profile } = await admin
@@ -1923,7 +1920,7 @@ export async function getServiceOrderByTokenAction(
       return { success: false, error: rl.error || "Muitas tentativas. Tente novamente em breve." }
     }
     const cleanToken = String(token || "").trim()
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{6,128}$/.test(cleanToken)) {
       return { success: false, error: "Token inválido ou ordem de serviço não encontrada" }
     }
 
@@ -1944,23 +1941,26 @@ export async function getServiceOrderByTokenAction(
       .maybeSingle()
 
     if (!row) {
-      // 1. Tenta buscar por prefixo de versão mais recente (ex: token original sendo acessado após virar _v2)
+      // 1. Tenta buscar por prefixo de versão mais recente (somente se token for alfanumérico seguro, sem wildcards SQL %/_)
       const cleanBase = cleanToken.replace(/_v\d+$/i, "")
-      const { data: byPrefix } = await admin
-        .from("service_orders")
-        .select(`
-          id, store_id, customer_id, order_number, status, title, description, diagnosis, expected_completion_date, completed_at,
-          total_service_amount, total_product_amount, total_amount, signature_image_key, signed_at,
-          customer_snapshot, created_at, created_by, sale_id, specifications, metadata, lockout_until, partner_id, assigned_user_id,
-          public_token, payment_status, paid_amount, payment_method, priority, estimated_hours, expected_completion_time,
-          stores!left (
-            id, name, logo_url, phone
-          )
-        `)
-        .ilike("public_token", `${cleanBase}_v%`)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle()
+      const isSafeBaseToken = /^[A-Za-z0-9-]{6,120}$/.test(cleanBase)
+      const { data: byPrefix } = isSafeBaseToken
+        ? await admin
+            .from("service_orders")
+            .select(`
+              id, store_id, customer_id, order_number, status, title, description, diagnosis, expected_completion_date, completed_at,
+              total_service_amount, total_product_amount, total_amount, signature_image_key, signed_at,
+              customer_snapshot, created_at, created_by, sale_id, specifications, metadata, lockout_until, partner_id, assigned_user_id,
+              public_token, payment_status, paid_amount, payment_method, priority, estimated_hours, expected_completion_time,
+              stores!left (
+                id, name, logo_url, phone
+              )
+            `)
+            .ilike("public_token", `${cleanBase}_v%`)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : { data: null }
 
       if (byPrefix) {
         row = byPrefix
@@ -2978,7 +2978,7 @@ export async function getPublicPresignedUploadUrlAction(
       return { success: false, error: rl.error || "Muitas tentativas. Tente novamente em breve." }
     }
     const cleanToken = String(token || "").trim()
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{6,128}$/.test(cleanToken)) {
       return { success: false, error: "Token inválido ou ordem de serviço não encontrada" }
     }
 
@@ -3042,7 +3042,7 @@ export async function signPublicServiceOrderAction(
       return { success: false, error: rl.error || "Muitas tentativas. Tente novamente em breve." }
     }
     const cleanToken = String(token || "").trim()
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{6,128}$/.test(cleanToken)) {
       return { success: false, error: "Token inválido ou ordem de serviço não encontrada" }
     }
 
@@ -3201,7 +3201,7 @@ export async function approvePublicServiceOrderAction(
       return { success: false, error: rl.error || "Muitas tentativas. Tente novamente em breve." }
     }
     const cleanToken = String(token || "").trim()
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{6,128}$/.test(cleanToken)) {
       return { success: false, error: "Token inválido ou ordem de serviço não encontrada" }
     }
 
@@ -3340,7 +3340,7 @@ export async function rejectPublicServiceOrderAction(
       return { success: false, error: rl.error || "Muitas tentativas. Tente novamente em breve." }
     }
     const cleanToken = String(token || "").trim()
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{6,128}$/.test(cleanToken)) {
       return { success: false, error: "Token inválido ou ordem de serviço não encontrada" }
     }
 

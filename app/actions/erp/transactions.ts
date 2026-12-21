@@ -592,7 +592,7 @@ export async function getFinancialTransactionsAction(
         if (!context?.partnerId || context.partnerId !== partnerId) {
             throw new Error("Parceiro ativo inválido.")
         }
-        const storeId = options?.storeId ?? context.activeStoreId
+        const storeId = (typeof options?.storeId === "string" && options.storeId.trim()) ? options.storeId.trim() : context.activeStoreId
         if (storeId) await requireStorePermission(storeId, partnerId, "financial", "view")
 
         const cursor = options?.cursor ?? null

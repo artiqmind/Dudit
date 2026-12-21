@@ -1079,8 +1079,9 @@ export async function createReturnRequestAction(input: unknown) {
             getCurrentPartnerContext(),
             supabase
                 .from("orders")
-                .select("id, situation, delivery_status")
+                .select("id, partner_id, store_id, situation, delivery_status")
                 .eq("id", data.orderId)
+                .eq("partner_id", data.partnerId)
                 .single(),
             supabase
                 .from("order_items")
@@ -1097,6 +1098,9 @@ export async function createReturnRequestAction(input: unknown) {
 
         const { data: order, error: orderError } = orderRes
         if (orderError || !order) throw new Error("Pedido não encontrado")
+        if (order.store_id) {
+            await requireStorePermission(order.store_id, data.partnerId, "orders", "can_refund")
+        }
         if (order.situation !== "paid" && order.situation !== "partially_paid") {
             throw new Error("Não é permitido criar devolução para pedidos não pagos.")
         }
@@ -1137,7 +1141,7 @@ export async function createReturnRequestAction(input: unknown) {
             p_idempotency_key: data.idempotencyKey || crypto.randomUUID(),
             p_expires_at: data.expiresAt || null,
             p_request_type: data.resolution === "none" ? "return" : null,
-            p_store_id: ctx?.activeStoreId || null,
+            p_store_id: order.store_id || null,
             p_customer_id: data.customerId || null,
         })
 

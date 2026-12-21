@@ -69,11 +69,11 @@ export async function GET(request: NextRequest) {
       prefix = requestedPrefix
     }
 
-    // 4. UNIFIED FILE VALIDATION
+    // 4. UNIFIED FILE VALIDATION — public bucket get-signed-url only permits images (blocks XML/HTML Stored XSS)
     const valResult = validateUploadRequest(fileName, fileType, fileSize)
-    if (!valResult.success) {
+    if (!valResult.success || valResult.data.kind !== "image") {
       return NextResponse.json(
-        { error: valResult.error },
+        { error: !valResult.success ? valResult.error : "Apenas imagens são permitidas nesta rota." },
         { status: 400 }
       )
     }

@@ -78,6 +78,10 @@ export function DepositReceiptsSection({
     const result: PaymentBreakdownLeg[] = []
     for (const entry of legs) {
       if (isPlaceholderMethod(entry.method)) continue
+      const entryStatus = String(
+        (entry as any)?.paymentStatus || (entry as any)?.mpPaymentStatus || ""
+      ).toLowerCase()
+      if (entryStatus === "rejected" || entryStatus === "cancelled") continue
       const isStoreCredit = isStoreCreditMethod(entry.method)
       const received = isStoreCredit
         ? Math.max(0, Number(entry.amountReceived ?? entry.effectiveAmount ?? entry.amount ?? 0))
@@ -119,7 +123,7 @@ export function DepositReceiptsSection({
   return (
     <div className="space-y-3">
       <h4 className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">
-        Recebimentos confirmados{orderNumber ? ` - ${orderNumber}` : ""}
+        Recebimentos registrados{orderNumber ? ` - ${orderNumber}` : ""}
       </h4>
       <div className="space-y-2">
         {consolidatedLegs.map((entry, index) => {
@@ -247,10 +251,10 @@ export function DepositReceiptsSection({
                 onClick={
                   showInstallmentsAction
                     ? () =>
-                        setSelectedLegForInstallmentsModal({
-                          leg: entry,
-                          installments: matchingInstallments,
-                        })
+                      setSelectedLegForInstallmentsModal({
+                        leg: entry,
+                        installments: matchingInstallments,
+                      })
                     : canPayMoreWithThis
                       ? () => onSelectLeg?.(entry)
                       : undefined
@@ -322,8 +326,8 @@ export function DepositReceiptsSection({
                 {(() => {
                   const receivedAmount = Number(
                     selectedLegForInstallmentsModal.leg.amountReceived ||
-                      selectedLegForInstallmentsModal.leg.amount ||
-                      0
+                    selectedLegForInstallmentsModal.leg.amount ||
+                    0
                   )
                   const count =
                     selectedLegForInstallmentsModal.leg.installmentNumber || 1

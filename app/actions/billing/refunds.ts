@@ -424,11 +424,26 @@ export async function getPublicRefundDetailsAction(token: string) {
         // Sanitizar dados da loja matriz
         const stores = (refund.partner as any)?.stores || []
         const hqStore = stores.find((s: any) => s.is_headquarters) || stores[0] || {}
+        const rawDoc = hqStore.cnpj || await decryptCpfIfEncrypted(hqStore.cpf) || ""
+        const digitsOnly = String(rawDoc).replace(/\D/g, "")
+        const maskedDoc =
+            digitsOnly.length === 11
+                ? `***.${digitsOnly.slice(3, 6)}.${digitsOnly.slice(6, 9)}-**`
+                : digitsOnly.length === 14
+                    ? `${digitsOnly.slice(0, 2)}.***.***/${digitsOnly.slice(8, 12)}-${digitsOnly.slice(12)}`
+                    : ""
+
+        const safeRefund = { ...refund } as any
+        delete safeRefund.partner
+        if (safeRefund.payment && typeof safeRefund.payment === "object") {
+            const { gateway_response, payment_method_details, ...safePayment } = safeRefund.payment
+            safeRefund.payment = safePayment
+        }
 
         return {
             success: true,
             refund: {
-                ...refund,
+                ...safeRefund,
                 images: await signBillingRefundEvidence(refund.images),
                 documents: await signBillingRefundEvidence(refund.documents),
                 admin_evidence: await signBillingRefundEvidence(refund.admin_evidence),
@@ -438,7 +453,7 @@ export async function getPublicRefundDetailsAction(token: string) {
                 } : null,
                 partnerName: hqStore.name || "Minha Empresa",
                 partnerLogo: hqStore.logo_url || null,
-                partnerDocument: hqStore.cnpj || await decryptCpfIfEncrypted(hqStore.cpf) || "",
+                partnerDocument: maskedDoc,
                 partnerPhone: hqStore.phone || "",
             },
         }

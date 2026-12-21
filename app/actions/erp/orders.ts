@@ -3996,7 +3996,7 @@ export async function getFreshOrderPaymentDataAction(orderId: string, partnerId:
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
     let query = supabase
       .from("orders")
-      .select("id, order_number, updated_at, situation, paid_amount, total_amount, payment_breakdown, payment_method, payment_provider, mp_payment_id, checkout_fulfillment")
+      .select("id, store_id, order_number, updated_at, situation, paid_amount, total_amount, payment_breakdown, payment_method, payment_provider, mp_payment_id, checkout_fulfillment")
       .eq("partner_id", partnerId);
 
     if (isUuid) {
@@ -4009,6 +4009,9 @@ export async function getFreshOrderPaymentDataAction(orderId: string, partnerId:
 
     if (error || !data) {
       return { success: false, error: error?.message || "Pedido não encontrado" };
+    }
+    if ((data as any).store_id) {
+      await requireStorePermission((data as any).store_id, partnerId, "orders", "view");
     }
     return { success: true, order: data };
   } catch (err: any) {
@@ -6177,6 +6180,9 @@ export async function updateOrdersStatusInBatchAction(payload: {
         .map((leg: any) => String(leg?.mpPaymentId || ""))
         .filter(Boolean),
     );
+    if (order.mp_payment_id) {
+      existingMpIds.add(String(order.mp_payment_id));
+    }
     if (payload.paymentBreakdown.some((leg: any) =>
       leg?.mpPaymentId && !existingMpIds.has(String(leg.mpPaymentId))
     )) {

@@ -370,12 +370,56 @@ export async function POST(request: NextRequest) {
       paymentData = await createResponse.json()
 
       const nextUpdatedAt = new Date().toISOString()
+      const existingBreakdown = Array.isArray(order.payment_breakdown) ? order.payment_breakdown : []
+      const existingCheckoutPricing = existingBreakdown.find((b: any) => b?.checkoutPricing)?.checkoutPricing
+      // Preserve genuinely received legs (e.g. paid deposit or store credit),
+      // dropping unpaid / rejected / cancelled MP attempts so the order's
+      // breakdown reflects the newly generated Pix cleanly.
+      const preservedLegs = existingBreakdown.filter((leg: any) => {
+        const status = String(leg?.paymentStatus || leg?.mpPaymentStatus || "").toLowerCase()
+        if (status === "rejected" || status === "cancelled") return false
+        const isMp =
+          String(leg?.provider || "").toLowerCase().includes("mercado pago") ||
+          String(leg?.method || "").toLowerCase().includes("mercado pago") ||
+          Boolean(leg?.mpPaymentId) ||
+          Boolean(leg?.mpPaymentMethodId)
+        const received = Number(leg?.amountReceived || 0)
+        if (isMp && received <= 0.009) return false
+        return received > 0.009
+      })
+      const newPixLeg: Record<string, any> = {
+        method: "Pix",
+        amount: chargeAmount,
+        effectiveAmount: chargeAmount,
+        amountReceived: paymentData.status === "approved" ? chargeAmount : 0,
+        netReceivedAmount: paymentData.status === "approved" ? chargeAmount : 0,
+        paymentKind: paidAmount > 0.009 ? "balance" : "full",
+        provider: "Mercado Pago",
+        mpPaymentId: paymentData.id.toString(),
+        mpPaymentMethodId: "pix",
+        paymentTypeId: "bank_transfer",
+        paymentMethodId: null,
+        paymentStatus: paymentData.status || "pending",
+        mpPaymentStatus: paymentData.status || "pending",
+        adjustmentType: "none",
+        adjustmentPercent: 0,
+        adjustmentAmount: 0,
+        installmentNumber: 1,
+        feeAmount: 0,
+        fixedFeeAmount: 0,
+        interestAmount: 0,
+        feeBearer: "merchant",
+        ...(existingCheckoutPricing ? { checkoutPricing: existingCheckoutPricing } : {}),
+      }
+      const nextPaymentBreakdown = [...preservedLegs, newPixLeg]
+
       await adminClient
         .from("orders")
         .update({
           payment_provider: "Mercado Pago",
           payment_method: "Pix",
           mp_payment_id: paymentData.id.toString(),
+          payment_breakdown: nextPaymentBreakdown,
           situation: paymentData.status === "approved" ? "paid" : (paymentData.status === "in_process" ? "in_process" : (paymentData.status === "rejected" ? "payment_failed" : "pending")),
           payment_expires_at: paymentData.date_of_expiration,
           updated_at: nextUpdatedAt,

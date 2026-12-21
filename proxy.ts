@@ -27,9 +27,20 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
+  const applyBaselineSecurityHeaders = (res: NextResponse) => {
+    res.headers.set("X-Content-Type-Options", "nosniff")
+    res.headers.set("X-Frame-Options", "DENY")
+    res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+    res.headers.set("Permissions-Policy", "geolocation=(self), microphone=(), camera=(self), payment=()")
+    res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
+    res.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    res.headers.set("X-Permitted-Cross-Domain-Policies", "none")
+    return res
+  }
+
   // Rota dedicada de captura de indicação (/r/CODIGO): não precisa passar pelo middleware do Supabase
   if (path.startsWith("/r/")) {
-    return NextResponse.next()
+    return applyBaselineSecurityHeaders(NextResponse.next())
   }
 
   const isStaticLegalOrHelpPage =
@@ -41,7 +52,7 @@ export async function proxy(request: NextRequest) {
     path.startsWith("/lancamento/")
 
   if (isStaticLegalOrHelpPage) {
-    return attachRefCookie(NextResponse.next())
+    return applyBaselineSecurityHeaders(attachRefCookie(NextResponse.next()))
   }
 
   const response = await supabaseMiddleware(request)

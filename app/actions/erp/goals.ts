@@ -141,15 +141,41 @@ export async function upsertSalesGoalAction(input: GoalInput) {
   await requirePermission(input.partnerId, "goals", input.id ? "edit" : "create")
   const supabase = await getSupabaseServerClient()
 
+  const targetAmount = money(Number(input.targetAmount || 0))
+  const bonusValue = money(Number(input.bonusValue || 0))
+  if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+    return { success: false as const, error: "O valor da meta deve ser maior que zero." }
+  }
+  if (!Number.isFinite(bonusValue) || bonusValue < 0) {
+    return { success: false as const, error: "O valor da bonificação não pode ser negativo." }
+  }
+  if (input.bonusType === "percentage" && bonusValue > 100) {
+    return { success: false as const, error: "O percentual de bonificação não pode ultrapassar 100%." }
+  }
+
+  let validatedBonusAccountId: string | null = null
+  if (input.autoLaunchBonus && input.bonusAccountId) {
+    const { data: acc } = await supabase
+      .from("finance_accounts")
+      .select("id")
+      .eq("id", input.bonusAccountId)
+      .eq("partner_id", input.partnerId)
+      .maybeSingle()
+    if (!acc) {
+      return { success: false as const, error: "Conta financeira de bonificação não pertence a esta empresa." }
+    }
+    validatedBonusAccountId = acc.id
+  }
+
   const payload = {
     partner_id: input.partnerId,
     name: sanitizeInput(String(input.name || ""), 150).trim(),
     period_type: input.periodType,
     start_date: input.startDate,
     end_date: input.endDate,
-    target_amount: money(Number(input.targetAmount || 0)),
+    target_amount: targetAmount,
     bonus_type: input.bonusType,
-    bonus_value: money(Number(input.bonusValue || 0)),
+    bonus_value: bonusValue,
     applies_to: input.appliesTo,
     user_id: input.appliesTo === "user" ? (input.userId || null) : null,
     assigned_user_ids:
@@ -158,7 +184,7 @@ export async function upsertSalesGoalAction(input: GoalInput) {
         : [],
     goal_type: "sales",
     auto_launch_bonus: Boolean(input.autoLaunchBonus),
-    bonus_account_id: input.autoLaunchBonus ? input.bonusAccountId || null : null,
+    bonus_account_id: validatedBonusAccountId,
     bonus_distribution: input.bonusDistribution || "equal",
     updated_at: new Date().toISOString(),
   }

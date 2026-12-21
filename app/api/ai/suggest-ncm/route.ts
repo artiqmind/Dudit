@@ -83,7 +83,12 @@ async function handleSuggestNCM(req: NextRequest) {
         // -------------------------
 
         const { productName } = await req.json()
-        if (!productName?.trim()) return NextResponse.json({ error: "Nome obrigatório" }, { status: 400 })
+        if (typeof productName !== "string" || !productName.trim()) {
+            return NextResponse.json({ error: "Nome obrigatório" }, { status: 400 })
+        }
+        if (productName.trim().length > 160) {
+            return NextResponse.json({ error: "Nome do produto muito longo (máximo 160 caracteres)." }, { status: 400 })
+        }
 
         const cleanName = productName.trim().replace(/['"]/g, "").toLowerCase()
         const words = cleanName.split(" ").filter((w: string) => !STOP_WORDS.includes(w) && w.length > 1);

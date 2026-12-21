@@ -35,12 +35,33 @@ export async function exportERPAction(input: ExportERPInput): Promise<ExportERPR
 
     await requireErpExportPermission(partnerId, input.module)
 
+    // SECURITY: Enforce store-level scope and strict UUID validation on filters.storeId
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const safeFilters = { ...(input.filters || {}) }
+    if (safeFilters.storeId) {
+      const cleanStoreId = String(safeFilters.storeId).trim()
+      if (!UUID_RE.test(cleanStoreId)) {
+        return { success: false, error: "Identificador de loja inválido." }
+      }
+      const { requireStoreAccess } = await import("@/lib/auth/authorization")
+      await requireStoreAccess(cleanStoreId, partnerId)
+      safeFilters.storeId = cleanStoreId
+    } else {
+      const { getCurrentPartnerContext } = await import("@/lib/auth/partner-context")
+      const ctx = await getCurrentPartnerContext()
+      if (ctx?.partnerId === partnerId && ctx.activeStoreId && UUID_RE.test(ctx.activeStoreId)) {
+        const { requireStoreAccess } = await import("@/lib/auth/authorization")
+        await requireStoreAccess(ctx.activeStoreId, partnerId)
+        safeFilters.storeId = ctx.activeStoreId
+      }
+    }
+
     const format: ErpExportFormat = input.format === "csv" ? "csv" : "xlsx"
     const result = await generateErpExport({
       partnerId,
       module: input.module,
       format,
-      filters: input.filters,
+      filters: safeFilters,
     })
 
     if (result.rowCount === 0) {

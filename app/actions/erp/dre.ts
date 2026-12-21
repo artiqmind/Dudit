@@ -21,6 +21,10 @@ export async function getDreReportAction(filters: DreFilters): Promise<{
     }
 
     const user = await requireUser()
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+    if (!DATE_RE.test(String(filters.startDate || "")) || !DATE_RE.test(String(filters.endDate || ""))) {
+      return { success: false, error: "Período de datas inválido (use YYYY-MM-DD)." }
+    }
     const partnerId = filters.partnerId
     const admin = createAdminClient()
 

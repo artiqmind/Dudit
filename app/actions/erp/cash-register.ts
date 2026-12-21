@@ -548,6 +548,11 @@ export async function openCashSessionAction(input: {
     storeId = defaultStore?.id ?? null
   }
 
+  // SECURITY: Always verify store permission against the final resolved storeId (including HQ fallback)
+  if (storeId) {
+    await requireStorePermission(storeId, input.partnerId, "pdv", "open_pdv")
+  }
+
   const existing = await getActiveSessionForPartner(supabase, input.partnerId, storeId)
   if (existing?.id) {
     return { success: false as const, error: "Já existe um caixa aberto para esta loja. Utilize o caixa atual ou feche-o primeiro." }

@@ -1022,14 +1022,18 @@ async function processWebhookWithRetry(
       mpLegFeeAmount = totalFeeAmount ?? 0
     }
 
+    const isApprovedPayment = paymentInfo.status === "approved"
     const mpLeg: Record<string, unknown> = {
       method: paymentMethodName,
       amount: Number(paymentInfo.transaction_amount || 0),
       effectiveAmount: Number(paymentInfo.transaction_amount || 0),
-      amountReceived: Number(paymentInfo.transaction_amount || 0),
-      netReceivedAmount: paymentInfo.transaction_details?.net_received_amount ?? Number(paymentInfo.transaction_amount || 0),
+      amountReceived: isApprovedPayment ? Number(paymentInfo.transaction_amount || 0) : 0,
+      netReceivedAmount: isApprovedPayment
+        ? (paymentInfo.transaction_details?.net_received_amount ?? Number(paymentInfo.transaction_amount || 0))
+        : 0,
       paymentKind: Number(orderData.paid_amount || 0) > 0.009 ? "balance" : (Number(paymentInfo.transaction_amount || 0) >= Number(orderData.total_amount || 0) - 0.009 ? "full" : "deposit"),
       provider: "Mercado Pago",
+      mpPaymentId: String(paymentId),
       adjustmentType: "none",
       adjustmentPercent: 0,
       adjustmentAmount: 0,

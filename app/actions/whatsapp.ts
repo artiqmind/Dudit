@@ -264,6 +264,26 @@ export async function connectWhatsappAction(input: {
             return { success: false, error: "Token e Phone Number ID são obrigatórios" }
         }
 
+        // SECURITY: Prevent cross-tenant WhatsApp webhook DoS by verifying phoneNumberId is not already active on another partner
+        const existingActive = await findActiveConnectionByPhoneNumberId(input.phoneNumberId.trim())
+        if (existingActive && existingActive.partner_id !== context.partnerId) {
+            return { success: false, error: "Este Phone Number ID já está conectado a outra empresa." }
+        }
+
+        // SECURITY: Verify storeId belongs to context.partnerId if provided
+        if (input.storeId) {
+            const admin = getAdminClient()
+            const { data: ownedStore } = await admin
+                .from("stores")
+                .select("id")
+                .eq("id", input.storeId)
+                .eq("partner_id", context.partnerId)
+                .maybeSingle()
+            if (!ownedStore) {
+                return { success: false, error: "Loja não pertence a esta empresa." }
+            }
+        }
+
         const connection = await upsertWhatsappConnection({
             partnerId: context.partnerId,
             storeId: input.storeId || null,

@@ -28,7 +28,12 @@ async function handleSuggestCEST(req: NextRequest) {
     // -----------------------
 
     const { productName, ncmCode } = await req.json()
-    if (!productName || !ncmCode) return NextResponse.json({ error: "Dados incompletos" }, { status: 400 })
+    if (typeof productName !== "string" || !productName.trim() || typeof ncmCode !== "string" || !ncmCode.trim()) {
+      return NextResponse.json({ error: "Dados incompletos" }, { status: 400 })
+    }
+    if (productName.trim().length > 160 || ncmCode.trim().length > 20) {
+      return NextResponse.json({ error: "Parâmetros excedem o limite permitido." }, { status: 400 })
+    }
 
     const ncmClean = normalizeNcm(ncmCode)
     const ncmFormatted = ncmClean.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1.$2.$3")
