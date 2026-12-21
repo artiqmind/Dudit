@@ -334,44 +334,42 @@ export async function applyStoreCreditDeduction(
   params: {
     partnerId: string;
     customerId: string | null;
+    customerUserId?: string | null;
     amount: number;
   },
-) {
-  if (!params.customerId || params.amount <= 0.009) return;
+): Promise<{ success: boolean; deducted: number }> {
+  if ((!params.customerId && !params.customerUserId) || params.amount <= 0.009) {
+    return { success: true, deducted: 0 };
+  }
   const amountToDeduct = Math.max(0, Number(params.amount.toFixed(2)));
-  if (amountToDeduct <= 0) return;
+  if (amountToDeduct <= 0) return { success: true, deducted: 0 };
 
   try {
-    const { data: customer } = await supabase
-      .from("customers")
-      .select("store_credit")
-      .eq("id", params.customerId)
-      .eq("partner_id", params.partnerId)
-      .maybeSingle();
+    let remainingToDeduct = amountToDeduct;
+    let totalDeducted = 0;
 
-    if (customer) {
-      const currentBalance = Math.max(0, Number(customer.store_credit || 0));
-      const newBalance = Math.max(
-        0,
-        Number((currentBalance - amountToDeduct).toFixed(2)),
-      );
-      await supabase
-        .from("customers")
-        .update({ store_credit: newBalance })
-        .eq("id", params.customerId)
-        .eq("partner_id", params.partnerId);
-    }
-
-    const { data: credits } = await supabase
+    // 1. Deduct from store_credits rows (matching either customer_id or customer_user_id)
+    // using optimistic concurrency (compare-and-swap on remaining_amount) to prevent double-spend.
+    let creditsQuery = supabase
       .from("store_credits")
       .select("id, remaining_amount")
       .eq("partner_id", params.partnerId)
-      .eq("customer_id", params.customerId)
       .eq("status", "ACTIVE")
       .gt("remaining_amount", 0)
       .order("created_at", { ascending: true });
 
-    let remainingToDeduct = amountToDeduct;
+    if (params.customerId && params.customerUserId) {
+      creditsQuery = creditsQuery.or(
+        `customer_id.eq.${params.customerId},customer_user_id.eq.${params.customerUserId}`,
+      );
+    } else if (params.customerId) {
+      creditsQuery = creditsQuery.eq("customer_id", params.customerId);
+    } else if (params.customerUserId) {
+      creditsQuery = creditsQuery.eq("customer_user_id", params.customerUserId);
+    }
+
+    const { data: credits } = await creditsQuery;
+
     for (const credit of credits || []) {
       if (remainingToDeduct <= 0.009) break;
       const cur = Number(credit.remaining_amount || 0);
@@ -379,21 +377,70 @@ export async function applyStoreCreditDeduction(
 
       const deduction = Math.min(cur, remainingToDeduct);
       const newRem = Math.max(0, Number((cur - deduction).toFixed(2)));
-      remainingToDeduct = Number((remainingToDeduct - deduction).toFixed(2));
 
-      await supabase
+      const { data: updatedRows } = await supabase
         .from("store_credits")
         .update({
           remaining_amount: newRem,
           status: newRem <= 0.009 ? "USED" : "ACTIVE",
         })
-        .eq("id", credit.id);
+        .eq("id", credit.id)
+        .eq("remaining_amount", credit.remaining_amount)
+        .select("id");
+
+      if (!updatedRows || updatedRows.length === 0) {
+        // Concurrent update raced us — fail closed so caller can reject/rollback
+        return { success: false, deducted: totalDeducted };
+      }
+
+      remainingToDeduct = Number((remainingToDeduct - deduction).toFixed(2));
+      totalDeducted = Number((totalDeducted + deduction).toFixed(2));
     }
+
+    // 2. Sync legacy customers.store_credit column when customerId is present
+    if (params.customerId) {
+      const { data: customer } = await supabase
+        .from("customers")
+        .select("store_credit")
+        .eq("id", params.customerId)
+        .eq("partner_id", params.partnerId)
+        .maybeSingle();
+
+      if (customer) {
+        const currentBalance = Math.max(0, Number(customer.store_credit || 0));
+        const legacyDeduct = Math.min(currentBalance, amountToDeduct);
+        const newBalance = Math.max(
+          0,
+          Number((currentBalance - amountToDeduct).toFixed(2)),
+        );
+        const { data: updatedCustomer } = await supabase
+          .from("customers")
+          .update({ store_credit: newBalance })
+          .eq("id", params.customerId)
+          .eq("partner_id", params.partnerId)
+          .eq("store_credit", customer.store_credit)
+          .select("id");
+
+        if (remainingToDeduct > 0.009) {
+          if (updatedCustomer && updatedCustomer.length > 0 && legacyDeduct >= remainingToDeduct - 0.01) {
+            totalDeducted = Number((totalDeducted + remainingToDeduct).toFixed(2));
+            remainingToDeduct = 0;
+          }
+        }
+      }
+    }
+
+    if (remainingToDeduct > 0.01) {
+      return { success: false, deducted: totalDeducted };
+    }
+
+    return { success: true, deducted: totalDeducted };
   } catch (err) {
     console.error(
       "[applyStoreCreditDeduction] Error deducting store credit:",
       err,
     );
+    return { success: false, deducted: 0 };
   }
 }
 
@@ -8712,7 +8759,7 @@ export async function confirmAppointmentOrderPaymentAction(payload: {
 
       try {
         const { handleAppointmentItemsStockMovement } =
-          await import("@/app/actions/erp/appointment-items");
+          await import("@/lib/erp/appointment-items-stock");
         await handleAppointmentItemsStockMovement({
           appointmentId: linkedAppointment.id,
           partnerId: payload.partnerId,

@@ -31,6 +31,14 @@ export function sanitizeRichText(dirtyHtml?: string | null): string {
     ADD_ATTR: ["target"],
   })
 
-  // Remove residual outline/outline-offset (e.g. from editor selections previously saved in DB)
-  return clean.replace(/outline(?:-offset)?\s*:\s*[^;"]+;?/gi, "")
+  // Remove dangerous CSS properties (UI redressing / external URL fetches) and residual outline styles,
+  // and enforce rel="noopener noreferrer" on target="_blank" links.
+  return clean
+    .replace(/outline(?:-offset)?\s*:\s*[^;"]+;?/gi, "")
+    .replace(/(?:position|z-index|background(?:-image)?|content|behavior)\s*:\s*[^;"]+;?/gi, "")
+    .replace(/url\s*\([^)]*\)/gi, "")
+    .replace(/<a\b([^>]*\btarget=["']_blank["'][^>]*)>/gi, (match, attrs) => {
+      if (/\brel=/i.test(attrs)) return match
+      return `<a${attrs} rel="noopener noreferrer">`
+    })
 }

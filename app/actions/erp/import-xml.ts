@@ -87,8 +87,21 @@ export async function importProductsFromXMLAction(xmlContent: string, partnerId:
 
     const user = await requireUser()
 
-    // SECURITY: Verify caller has product-create access for this partner
+    // SECURITY: Verify caller has product-create access for this partner and store
     await requirePermission(partnerId, "products", "create")
+    if (storeId) {
+      const { requireStorePermission } = await import("@/lib/auth/authorization")
+      const { data: ownedStore } = await supabase
+        .from("stores")
+        .select("id")
+        .eq("id", storeId)
+        .eq("partner_id", partnerId)
+        .maybeSingle()
+      if (!ownedStore) {
+        return { success: false, error: "Loja não encontrada para este parceiro." }
+      }
+      await requireStorePermission(storeId, partnerId, "products", "create")
+    }
 
     // Mesmos gates do fluxo novo (xml-import.ts)
     const allowedFeature = await canUseFeature(partnerId, "xml_import")

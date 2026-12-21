@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { getAdminClient } from "@/lib/supabase/admin"
-import { ensureLegalConsents } from "@/app/actions/auth/legal-consent"
+import { ensureLegalConsents } from "@/lib/legal/ensure-legal-consents"
 import { getSafeRedirectPath } from "@/lib/security/safe-redirect"
 import type { EmailOtpType, User } from "@supabase/supabase-js"
 

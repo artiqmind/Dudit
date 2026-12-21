@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
+import { timingSafeStringEqual } from "@/lib/security/timing-safe"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { captureError } from "@/lib/monitoring/sentry"
 import { processBlingWebhook, BLING_PROVIDER } from "@/lib/services/integrations/bling/bling-integration"
@@ -45,8 +46,10 @@ export async function POST(req: Request) {
     }
   }
 
+  let pendingAccountIdLink: { integrationId?: string; partnerId: string; companyId: string } | null = null
+
   // Fallback 1: se o companyId ainda não estava salvo como hash (ex: salvo ID numérico ou null),
-  // tenta resolver pelo produto.id presente no payload e grava o companyId para os próximos webhooks
+  // tenta resolver pelo produto.id presente no payload (persiste account_id somente após autenticar o webhook)
   if (!partnerId && payload?.data?.produto?.id) {
     const blingProdId = String(payload.data.produto.id)
     const { data: matchedProd } = await supabase
@@ -58,18 +61,15 @@ export async function POST(req: Request) {
       .maybeSingle()
 
     if (matchedProd?.partner_id) {
-      partnerId = matchedProd.partner_id
+      const resolvedPartnerId = String(matchedProd.partner_id)
+      partnerId = resolvedPartnerId
       if (companyId) {
-        await supabase
-          .from("partner_integrations")
-          .update({ account_id: companyId, updated_at: new Date().toISOString() })
-          .eq("partner_id", partnerId)
-          .eq("provider_slug", BLING_PROVIDER)
+        pendingAccountIdLink = { partnerId: resolvedPartnerId, companyId }
       }
     }
   }
 
-  // Fallback 2: se houver apenas 1 conta Bling conectada sem hash salvo ainda, vincula e processa
+  // Fallback 2: se houver apenas 1 conta Bling conectada sem hash salvo ainda, resolve (persiste somente após autenticar)
   if (!partnerId && companyId) {
     const { data: connectedBlings } = await supabase
       .from("partner_integrations")
@@ -77,12 +77,14 @@ export async function POST(req: Request) {
       .eq("provider_slug", BLING_PROVIDER)
       .eq("status", "connected")
 
-    if (connectedBlings && connectedBlings.length === 1) {
-      partnerId = connectedBlings[0].partner_id
-      await supabase
-        .from("partner_integrations")
-        .update({ account_id: companyId, updated_at: new Date().toISOString() })
-        .eq("id", connectedBlings[0].id)
+    if (connectedBlings && connectedBlings.length === 1 && connectedBlings[0].partner_id) {
+      const resolvedPartnerId = String(connectedBlings[0].partner_id)
+      partnerId = resolvedPartnerId
+      pendingAccountIdLink = {
+        integrationId: connectedBlings[0].id,
+        partnerId: resolvedPartnerId,
+        companyId,
+      }
     }
   }
 
@@ -109,11 +111,31 @@ export async function POST(req: Request) {
   }
 
   const expectedSecret = (integration.config as any)?.webhook_secret
-  if (expectedSecret && token && token !== expectedSecret) {
+  if (
+    !expectedSecret ||
+    typeof expectedSecret !== "string" ||
+    !token ||
+    !timingSafeStringEqual(token, expectedSecret)
+  ) {
     return NextResponse.json(
       { error: "Token de autorização do webhook inválido." },
       { status: 401 }
     )
+  }
+
+  // Somente após autenticação válida do webhook, vincula o companyId se ainda pendente
+  if (pendingAccountIdLink) {
+    const updateQuery = supabase
+      .from("partner_integrations")
+      .update({ account_id: pendingAccountIdLink.companyId, updated_at: new Date().toISOString() })
+
+    if (pendingAccountIdLink.integrationId) {
+      await updateQuery.eq("id", pendingAccountIdLink.integrationId)
+    } else {
+      await updateQuery
+        .eq("partner_id", pendingAccountIdLink.partnerId)
+        .eq("provider_slug", BLING_PROVIDER)
+    }
   }
 
   try {

@@ -3761,7 +3761,7 @@ export function CheckoutPageClient() {
                             )}
                             {checkoutContext && !checkoutViaDudit && (
                                 <InfoCard
-                                    color="yellow"
+                                    color="orange"
                                     title="Atendimento pelo WhatsApp"
                                     message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor - os detalhes da entrega e do pagamento serão enviados na mensagem."
                                 />
@@ -4226,7 +4226,7 @@ export function CheckoutPageClient() {
                                 {contextError && <InfoCard message={contextError} color="red" />}
                                 {checkoutContext && !checkoutViaDudit && (
                                     <InfoCard
-                                        color="yellow"
+                                        color="orange"
                                         title="Atendimento pelo WhatsApp"
                                         message="Esta loja está com o checkout da Dudit desativado. Revise o pedido e finalize pelo WhatsApp do vendedor - os detalhes da entrega e do pagamento serão enviados na mensagem."
                                     />
@@ -4831,7 +4831,7 @@ export function CheckoutPageClient() {
                             variant="outline"
                             onClick={() => setShowReviewModal(false)}
                             disabled={isLoading} className="h-11 flex-1 sm:flex-none"
-                           
+
                         >
                             Alterar pedido
                         </Button>
@@ -4841,7 +4841,7 @@ export function CheckoutPageClient() {
                                 setShowReviewModal(false)
                             }}
                             disabled={disableCheckoutSubmit} className="h-11 flex-1 sm:flex-none"
-                           
+
                         >
                             {isLoading
                                 ? "Processando..."

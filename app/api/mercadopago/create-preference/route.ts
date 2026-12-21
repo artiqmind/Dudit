@@ -174,16 +174,10 @@ async function handler(request: NextRequest) {
       })
 
       const uniquePartners = new Set(resolvedPartnerIds.filter(Boolean))
-      if (uniquePartners.size > 1) {
+      if (uniquePartners.size !== 1 || resolvedPartnerIds.some((pid: unknown) => !pid)) {
         return NextResponse.json({ error: "Itens de vendedores diferentes ou inválidos" }, { status: 400 })
       }
-      if (uniquePartners.size === 1) {
-        partnerId = Array.from(uniquePartners)[0]
-      } else if (body.partnerId) {
-        partnerId = body.partnerId
-      } else {
-        return NextResponse.json({ error: "Itens de vendedores diferentes ou inválidos" }, { status: 400 })
-      }
+      partnerId = Array.from(uniquePartners)[0]
       hasCartProducts = productIds.length > 0 || variantIds.length > 0
       hasOnlyServiceLines = serviceIds.length > 0 && !hasCartProducts
       hasOnlySubscriptionLines = false
@@ -416,11 +410,6 @@ async function handler(request: NextRequest) {
             resolvedPartnerId = product.partner_id
             resolvedName = product.name
             deliveryStoreId = deliveryStoreId || product.store_id || null
-          } else if (item.price && item.name) {
-            resolvedPrice = Number(item.price)
-            resolvedStock = 9999
-            resolvedPartnerId = partnerId
-            resolvedName = item.name
           } else {
             return NextResponse.json({ error: `Produto/Variante ${item.id} não encontrado` }, { status: 400 })
           }

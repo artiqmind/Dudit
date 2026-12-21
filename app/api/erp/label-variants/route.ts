@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
             .in("id", productIds)
 
         if (prodError) {
-            return new Response(JSON.stringify({ error: prodError.message }), {
+            return new Response(JSON.stringify({ error: "Erro ao consultar produtos" }), {
                 status: 500,
                 headers: { "Content-Type": "application/json" }
             })
@@ -65,31 +65,41 @@ export async function GET(request: NextRequest) {
 
         allowedProductIds = (ownedProducts || []).map((p: any) => p.id)
     } else {
-        // Fallback: verify user has partner access to each product's partner
+        // Fallback: verify user has active products:view permission on each partner
         const [{ data: ownedPartners }, { data: memberPartners }] = await Promise.all([
             supabase.from("partners").select("id").eq("user_id", user.id),
             supabase.from("partner_users").select("partner_id").eq("user_id", user.id),
         ])
 
-        const userPartnerIds = Array.from(
+        const candidatePartnerIds = Array.from(
             new Set([
                 ...(ownedPartners || []).map((p: any) => p.id),
                 ...(memberPartners || []).map((p: any) => p.partner_id),
             ])
         )
 
-        if (userPartnerIds.length === 0) {
+        const authorizedPartnerIds: string[] = []
+        for (const pid of candidatePartnerIds) {
+            try {
+                await requirePartnerAccessWithPermission(pid, "products", "view", user)
+                authorizedPartnerIds.push(pid)
+            } catch {
+                // skip partners where user lacks products:view or partner is suspended/disabled
+            }
+        }
+
+        if (authorizedPartnerIds.length === 0) {
             return Response.json({ variants: {} })
         }
 
         const { data: ownedProducts, error: prodError } = await supabase
             .from("products")
             .select("id")
-            .in("partner_id", userPartnerIds)
+            .in("partner_id", authorizedPartnerIds)
             .in("id", productIds)
 
         if (prodError) {
-            return new Response(JSON.stringify({ error: prodError.message }), {
+            return new Response(JSON.stringify({ error: "Erro ao consultar produtos" }), {
                 status: 500,
                 headers: { "Content-Type": "application/json" }
             })
@@ -110,7 +120,7 @@ export async function GET(request: NextRequest) {
         .order("variant_name")
 
     if (error) {
-        return new Response(JSON.stringify({ error: error.message }), {
+        return new Response(JSON.stringify({ error: "Erro ao consultar variações" }), {
             status: 500,
             headers: { "Content-Type": "application/json" }
         })

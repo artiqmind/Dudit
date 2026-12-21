@@ -505,6 +505,7 @@ export async function middleware(request: NextRequest) {
   requestHeaders.delete("x-user-id")
   requestHeaders.delete("x-user-email")
   requestHeaders.delete("x-skip-auth-fallback")
+  requestHeaders.delete("x-user-banned")
   // Mark public pages so the root layout can skip the getCurrentUser() call.
   const isPublicPage = ["/institucional", "/ajuda", "/blog", "/auth", "/manutencao"].some(p => pathname === p || pathname.startsWith(p + "/"))
   if (isPublicPage) requestHeaders.set("x-dudit-public-page", "1")
@@ -888,7 +889,14 @@ export async function middleware(request: NextRequest) {
           return NextResponse.redirect(url)
         }
       } catch {
-        // Falha silenciosa
+        // SECURITY: Fail closed on protected routes when auth verification throws
+        if (isProtected) {
+          const loginUrl = new URL("/auth/login", request.url)
+          const responseRedirect = NextResponse.redirect(loginUrl)
+          responseRedirect.cookies.delete("active_partner_id")
+          responseRedirect.cookies.delete("active_store_id")
+          return responseRedirect
+        }
       }
     }
   }

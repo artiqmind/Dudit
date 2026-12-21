@@ -66,24 +66,27 @@ export default async function PrintLabelsPage({ searchParams }: PageProps) {
   const { data: dbProducts } = await supabase
     .from("products")
     .select("id, name, sku, gtin, price, promotional_price")
+    .eq("partner_id", partner.id)
     .in("id", productIds) as unknown as {
     data: { id: string; name: string; sku: string | null; gtin: string | null; price: number; promotional_price: number | null }[] | null
   }
 
   const productMap = new Map(dbProducts?.map((p) => [p.id, p]) || [])
+  const ownedProductIds = Array.from(productMap.keys())
 
-  // Fetch variants for products that have a variantId
+  // Fetch variants for products that have a variantId (strictly scoped to owned products)
   const variantIds = printData.products
     .filter((p) => p.variantId)
     .map((p) => p.variantId!) as string[]
 
   let variantMap = new Map<string, { id: string; product_id: string; variant_type: string; variant_name: string; sku: string | null; price_adjustment: number }>()
 
-  if (variantIds.length > 0) {
+  if (variantIds.length > 0 && ownedProductIds.length > 0) {
     const { data: variants } = await supabase
       .from("product_variants")
       .select("id, product_id, variant_type, variant_name, sku, price_adjustment")
       .in("id", variantIds)
+      .in("product_id", ownedProductIds)
 
     if (variants) {
       for (const v of variants) {

@@ -272,7 +272,10 @@ async function handleUpload(request: NextRequest) {
       return NextResponse.json({ error: decision.message }, { status: 400 })
     }
 
-    const isDirect = request.nextUrl.searchParams.get("directUpload") === "true"
+    // SECURITY: Always perform server-side upload of the moderated & sharp-reencoded buffer.
+    // Never issue an unpinned directUpload presigned PUT URL after pre-caching APPROVED,
+    // which would allow clients to swap moderated bytes with arbitrary unmoderated content.
+    const isDirect = false
 
     // =============================
     // Otimização server-side com sharp (WebP + redimensionamento por tipo)

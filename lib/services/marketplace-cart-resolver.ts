@@ -100,7 +100,7 @@ export async function resolveCheckoutCartLines(
     .select(`
       id, user_id, partner_id, store_id, item_type, product_id, variant_id, service_id,
       recurring_plan_id, quantity, booking_metadata, pay_deposit_only, fulfillment_mode,
-      products(id, name, price, promotional_price, is_active, status, deleted_at, show_in_marketplace, stock_available, category_id, product_type, fulfillment_modes, images, cost_price, allow_sell_without_stock, unit),
+      products(id, name, price, promotional_price, is_active, status, deleted_at, show_in_marketplace, stock_available, category_id, product_type, fulfillment_modes, images, cost_price, allow_sell_without_stock, unit, addon_groups, technical_specs),
       product_variants(id, variant_name, price_adjustment, stock_available, is_active),
       services(id, name, price, promotional_price, is_active, fulfillment_modes, payment_requirement, buffer_minutes, images, category_id, cost_price),
       recurring_plans(
@@ -206,7 +206,7 @@ export async function resolveCheckoutCartLines(
         unitPrice = promo > 0 && promo < base ? promo : base
       }
 
-      const selectedAddons: Array<{
+      const rawSelectedAddons: Array<{
         groupId: string
         groupName: string
         optionId: string
@@ -216,8 +216,59 @@ export async function resolveCheckoutCartLines(
           ? row.booking_metadata.selectedAddons
           : null
 
+      // SECURITY: Resolve authoritative addon prices from DB product.addon_groups;
+      // never trust negative or client-manipulated addon prices.
+      const dbAddonGroups: any[] =
+        Array.isArray(product.addon_groups) && product.addon_groups.length > 0
+          ? product.addon_groups
+          : Array.isArray(product.technical_specs?.addon_groups)
+            ? product.technical_specs.addon_groups
+            : []
+
+      const addonOptionPriceMap = new Map<string, number>()
+      for (const group of dbAddonGroups) {
+        const opts = Array.isArray(group?.options) ? group.options : []
+        for (const opt of opts) {
+          if (opt?.id != null) {
+            const p = Number(opt.price ?? 0)
+            addonOptionPriceMap.set(String(opt.id), Number.isFinite(p) && p >= 0 ? p : 0)
+          }
+        }
+      }
+
+      const selectedAddons = rawSelectedAddons
+        ? rawSelectedAddons.map((a: any) => {
+            const optId = a?.optionId != null ? String(a.optionId) : ""
+            let authoritativePrice: number
+            if (addonOptionPriceMap.has(optId)) {
+              authoritativePrice = addonOptionPriceMap.get(optId)!
+            } else {
+              const rawPrice = Number(a?.price)
+              if (!Number.isFinite(rawPrice) || rawPrice < 0) {
+                authoritativePrice = 0
+              } else {
+                authoritativePrice = rawPrice
+              }
+            }
+            return {
+              groupId: String(a?.groupId || ""),
+              groupName: String(a?.groupName || ""),
+              optionId: optId,
+              optionName: String(a?.optionName || ""),
+              price: authoritativePrice,
+            }
+          })
+        : null
+
+      if (
+        rawSelectedAddons &&
+        rawSelectedAddons.some((a: any) => !Number.isFinite(Number(a?.price)) || Number(a?.price) < 0)
+      ) {
+        return { success: false, error: `Adicional inválido detectado no item: ${product.name}` }
+      }
+
       const addonsUnitPrice = (selectedAddons || []).reduce(
-        (sum: number, a: any) => sum + (Number(a.price) || 0),
+        (sum: number, a) => sum + Math.max(0, a.price),
         0,
       )
       unitPrice += addonsUnitPrice

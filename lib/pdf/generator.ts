@@ -160,8 +160,6 @@ async function getBrowser(): Promise<Browser> {
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
                 "--no-zygote",
-                "--ignore-certificate-errors",
-                "--allow-running-insecure-content",
                 "--disable-background-networking",
                 "--disable-background-timer-throttling",
                 "--disable-breakpad",
@@ -216,27 +214,24 @@ async function getBrowser(): Promise<Browser> {
  */
 export async function generatePdf(url: string, nextCookies: any[]): Promise<Buffer> {
     activePdfRequests += 1
+    let context: Awaited<ReturnType<Browser["createBrowserContext"]>> | null = null
     let page: Page | null = null
 
     try {
         const browser = await getBrowser()
-        page = await browser.newPage()
+        // SECURITY: Isolate every PDF render in its own incognito BrowserContext so
+        // cookies and cache are never shared across concurrent or sequential tenants.
+        context = await browser.createBrowserContext()
+        page = await context.newPage()
 
         const urlObj = new URL(url)
         const formatParam = urlObj.searchParams.get("format")
         const isThermal58 = formatParam === "thermal-58"
         const isThermal = formatParam === "thermal" || isThermal58 || (formatParam !== "a4" && urlObj.pathname.includes("/print/caixa"))
 
-        // Forward raw Cookie header directly to ensure all requests made by Chromium include session authentication
+        // SECURITY: Scope session cookies strictly to the target local origin via page.setCookie
+        // instead of page.setExtraHTTPHeaders({ Cookie }), which would exfiltrate cookies to third-party origins.
         if (Array.isArray(nextCookies) && nextCookies.length > 0) {
-            const cookieHeader = nextCookies.map((c) => `${c.name}=${c.value}`).join("; ")
-            if (cookieHeader) {
-                await page.setExtraHTTPHeaders({
-                    Cookie: cookieHeader,
-                })
-            }
-
-            // Also set cookies explicitly for the target origin
             const puppeteerCookies = nextCookies.map((cookie) => ({
                 name: cookie.name,
                 value: cookie.value,
@@ -244,7 +239,7 @@ export async function generatePdf(url: string, nextCookies: any[]): Promise<Buff
                 domain: urlObj.hostname,
                 path: "/",
                 secure: urlObj.protocol === "https:",
-                httpOnly: false,
+                httpOnly: true,
             }))
 
             try {
@@ -272,11 +267,45 @@ export async function generatePdf(url: string, nextCookies: any[]): Promise<Buff
         // Set headless flag so PrintLayout doesn't trigger auto-print timer
         urlObj.searchParams.set("headless", "true")
 
-        // Intercept network requests to abort heavy ads, trackers, media and analytics
+        // Intercept network requests to abort heavy ads, trackers, media, analytics, and SSRF targets
         await page.setRequestInterception(true)
         page.on("request", (req) => {
             const resourceType = req.resourceType()
             const reqUrl = req.url()
+
+            // Block non-HTTP(S) schemes (except data:/blob:) and private/metadata IPs outside target origin
+            if (!reqUrl.startsWith("data:") && !reqUrl.startsWith("blob:")) {
+                try {
+                    const parsed = new URL(reqUrl)
+                    const isTargetOrigin = parsed.origin === urlObj.origin
+                    if (!isTargetOrigin) {
+                        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+                            req.abort().catch(() => {})
+                            return
+                        }
+                        const host = parsed.hostname.toLowerCase()
+                        const isBlockedInternal =
+                            host === "localhost" ||
+                            host === "0.0.0.0" ||
+                            host === "[::1]" ||
+                            host === "metadata.google.internal" ||
+                            /^127\./.test(host) ||
+                            /^10\./.test(host) ||
+                            /^169\.254\./.test(host) ||
+                            /^192\.168\./.test(host) ||
+                            /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+                            /^\[?(fc|fd|fe[89ab])/i.test(host)
+                        if (isBlockedInternal) {
+                            req.abort().catch(() => {})
+                            return
+                        }
+                    }
+                } catch {
+                    req.abort().catch(() => {})
+                    return
+                }
+            }
+
             if (
                 resourceType === "media" ||
                 resourceType === "eventsource" ||
@@ -459,6 +488,7 @@ export async function generatePdf(url: string, nextCookies: any[]): Promise<Buff
     } finally {
         activePdfRequests = Math.max(0, activePdfRequests - 1)
         if (page) await page.close().catch(() => { })
+        if (context) await context.close().catch(() => { })
         // Só agenda o fechamento quando nenhuma outra requisição está usando o browser.
         if (activePdfRequests === 0) scheduleIdleClose()
     }

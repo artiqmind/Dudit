@@ -1,6 +1,7 @@
 "use server"
 
 import { requireUser } from "@/lib/auth/authorization"
+import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
 import { getAdminClient } from "@/lib/supabase/admin"
 import {
@@ -26,6 +27,7 @@ export async function notifyLowStockAction(productId: string) {
             .maybeSingle()
 
         if (!product) return
+        await requirePermission(product.partner_id, "products", "view", user)
         if (!product.min_stock || product.min_stock <= 0) return
         if ((Number(product.stock_quantity) || 0) > Number(product.min_stock)) return
 

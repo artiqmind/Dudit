@@ -660,6 +660,15 @@ export async function addToCartAction(
     existingItem = retryExisting
   }
 
+  if (selectedAddons && selectedAddons.length > 0) {
+    for (const addon of selectedAddons) {
+      const addonPrice = Number((addon as any)?.price)
+      if (!Number.isFinite(addonPrice) || addonPrice < 0) {
+        return { error: "Preço de adicional inválido." }
+      }
+    }
+  }
+
   const bookingMetadataPayload = selectedAddons && selectedAddons.length > 0
     ? { selectedAddons }
     : null
@@ -1621,16 +1630,15 @@ export async function checkoutCartAction(
     }
   }
 
-  // When deposit is active, the client snapshot may have been computed before the deposit
-  // choice was confirmed. Always use server-calculated values in this case.
-  const useServerValues = Boolean(payDepositOnly)
-  const persistedSubtotal = useServerValues ? pricingResult.subtotal : (normalizedSnapshot?.subtotal ?? pricingResult.subtotal)
-  const persistedDeliveryFee = useServerValues ? deliveryFee : (normalizedSnapshot?.deliveryFee ?? deliveryFee)
-  const persistedCouponDiscount = useServerValues ? couponDiscountAmount : (normalizedSnapshot?.couponDiscount ?? couponDiscountAmount)
-  const persistedPaymentMethodDiscount = useServerValues ? paymentMethodDiscountAmount : (normalizedSnapshot?.paymentMethodDiscount ?? paymentMethodDiscountAmount)
+  // SECURITY: Never trust client-supplied checkoutPricingSnapshot for persisted totals,
+  // discounts, or delivery fees. Always persist server-calculated values from calculateOrderPricing.
+  const persistedSubtotal = pricingResult.subtotal
+  const persistedDeliveryFee = deliveryFee
+  const persistedCouponDiscount = couponDiscountAmount
+  const persistedPaymentMethodDiscount = paymentMethodDiscountAmount
   const persistedPaymentMethodExtra = paymentMethodExtraAmount
-  const persistedTotal = useServerValues ? totalAmount : (normalizedSnapshot?.finalTotal ?? totalAmount)
-  const persistedCheckoutPricing = (useServerValues ? null : normalizedSnapshot) || {
+  const persistedTotal = totalAmount
+  const persistedCheckoutPricing = {
     subtotal: persistedSubtotal,
     couponDiscount: persistedCouponDiscount,
     paymentMethodDiscount: persistedPaymentMethodDiscount,
@@ -1639,21 +1647,20 @@ export async function checkoutCartAction(
     paymentMethodFixedFee: customerFixedFee,
     deliveryFee: persistedDeliveryFee,
     finalTotal: persistedTotal,
+    carrierServiceId: normalizedSnapshot?.carrierServiceId ?? null,
+    destinationPostalCode: normalizedSnapshot?.destinationPostalCode ?? null,
+    destinationAddress: normalizedSnapshot?.destinationAddress ?? null,
   }
 
-  if (normalizedSnapshot && !useServerValues) {
-    console.info("[CHECKOUT_PRICING_AUDIT]", {
-      source: "checkoutCartAction",
-      checkout: normalizedSnapshot,
-      serverRecalculated: {
-        subtotal: pricingResult.subtotal,
-        couponDiscount: couponDiscountAmount,
-        paymentMethodDiscount: pricingResult.paymentMethodDiscountAmount,
-        paymentMethodExtra: paymentMethodExtraAmount,
-        deliveryFee,
-        finalTotal: pricingResult.finalAmountWithPayment,
-      },
-    })
+  if (normalizedSnapshot && !payDepositOnly) {
+    const diff = Math.abs(normalizedSnapshot.finalTotal - pricingResult.finalAmountWithPayment)
+    if (diff > 0.05) {
+      console.warn("[CHECKOUT_PRICING_AUDIT] Client snapshot diverged from server calculation; enforcing server total", {
+        source: "checkoutCartAction",
+        clientTotal: normalizedSnapshot.finalTotal,
+        serverTotal: pricingResult.finalAmountWithPayment,
+      })
+    }
   }
 
   if (chosenType === "cash" && deliveryType === "delivery") {
@@ -1861,7 +1868,53 @@ export async function checkoutCartAction(
     finalPaymentMethodLabel = `Vale-compra (R$ ${appliedStoreCredit.toFixed(2).replace('.', ',')}) + ${finalPaymentMethodLabel}`
   }
 
-  let finalSituation = paymentMethodName === "Assinatura (Créditos)" ? "paid" : (isPickupPayment && orderDelivery === "pickup" ? "awaiting_pickup_payment" : "pending")
+  // SECURITY: Verify active subscription and sufficient non-expired credits BEFORE creating a "paid" credit order.
+  if (isSubscriptionCreditsPayment) {
+    if (!resolvedCustomerId) {
+      return { error: "Você não possui assinatura ativa com créditos disponíveis nesta loja." }
+    }
+    if (persistedDeliveryFee > 0.009) {
+      return { error: "Créditos de assinatura não cobrem taxa de entrega." }
+    }
+
+    const { data: activeSubs } = await adminClient
+      .from("recurring_subscriptions")
+      .select("id")
+      .eq("partner_id", partnerId)
+      .eq("customer_id", resolvedCustomerId)
+      .in("status", ["active", "awaiting_restock"])
+      .limit(1)
+
+    if (!activeSubs || activeSubs.length === 0) {
+      return { error: "Você não possui uma assinatura ativa nesta loja." }
+    }
+
+    const nowIso = new Date().toISOString()
+    for (const line of resolvedLines) {
+      const targetId = line.itemType === "service_booking" ? line.serviceId : line.productId
+      const targetCol = line.itemType === "service_booking" ? "service_id" : "product_id"
+      if (!targetId) {
+        return { error: "Item não elegível para resgate com créditos de assinatura." }
+      }
+      const { data: creditRows } = await adminClient
+        .from("subscription_item_credits")
+        .select("quantity, consumed")
+        .eq("partner_id", partnerId)
+        .eq("customer_id", resolvedCustomerId)
+        .eq(targetCol, targetId)
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+
+      const availableCredits = (creditRows || []).reduce(
+        (acc: number, row: any) => acc + Math.max(0, Number(row.quantity || 0) - Number(row.consumed || 0)),
+        0,
+      )
+      if (availableCredits < line.quantity) {
+        return { error: "Créditos de assinatura insuficientes para os itens selecionados." }
+      }
+    }
+  }
+
+  let finalSituation = isSubscriptionCreditsPayment ? "paid" : (isPickupPayment && orderDelivery === "pickup" ? "awaiting_pickup_payment" : "pending")
   if (isFullyPaidWithStoreCredit) {
     finalSituation = "paid"
   }
@@ -2031,13 +2084,39 @@ export async function checkoutCartAction(
     }
   }
 
+  if (isSubscriptionCreditsPayment && resolvedCustomerId) {
+    const { consumeSubscriptionCredits } = await import("@/lib/services/credit.service")
+    for (const line of resolvedLines) {
+      const consumeResult = await consumeSubscriptionCredits(adminClient as any, {
+        partnerId,
+        customerId: resolvedCustomerId,
+        productId: line.itemType === "service_booking" ? null : (line.productId || null),
+        serviceId: line.itemType === "service_booking" ? (line.serviceId || null) : null,
+        quantity: line.quantity,
+        orderId: order.id,
+        idempotencyKey: `cart-sub-credit:${order.id}:${line.cartItemId}`,
+      })
+      if (!consumeResult.success) {
+        await adminClient.from("order_items").delete().eq("order_id", order.id)
+        await adminClient.from("orders").delete().eq("id", order.id)
+        return { error: consumeResult.error || "Créditos de assinatura insuficientes." }
+      }
+    }
+  }
+
   if (appliedStoreCredit > 0 && resolvedCustomerId) {
     const { applyStoreCreditDeduction } = await import("@/app/actions/erp/orders")
-    await applyStoreCreditDeduction(adminClient, {
+    const deductionResult = await applyStoreCreditDeduction(adminClient, {
       partnerId,
       customerId: resolvedCustomerId,
+      customerUserId: user.id,
       amount: appliedStoreCredit,
     })
+    if (!deductionResult?.success) {
+      await adminClient.from("order_items").delete().eq("order_id", order.id)
+      await adminClient.from("orders").delete().eq("id", order.id)
+      return { error: "Saldo de crédito insuficiente ou alterado simultaneamente. Atualize a página e tente novamente." }
+    }
   }
 
   // SECURITY FIX (MED-02): Scope cart deletion to current user

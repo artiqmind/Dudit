@@ -182,11 +182,11 @@ export async function completeERPOnboardingWizardAction(input: ERPOnboardingWiza
             return { success: false, error: "Parceiro não informado" }
         }
 
-        // O guia vive no dashboard: basta acesso a ele para concluir. Exigir
-        // `products.create` impedia quem desativou o recurso Produtos de
-        // finalizar o guia - o botão voltava para a home sem conseguir sair.
-        // A criação do primeiro item tem as próprias verificações de permissão.
-        await requirePermission(partnerId, "dashboard", "view", user)
+        // SECURITY: Mutating active ERP modules, order_flow, and payment methods requires owner/admin role
+        const { roleId } = await requirePermission(partnerId, "dashboard", "view", user)
+        if (roleId !== "owner" && roleId !== "admin") {
+            return { success: false, error: "Apenas proprietários e administradores podem alterar a configuração inicial da empresa." }
+        }
 
         const admin = getAdminClient()
 

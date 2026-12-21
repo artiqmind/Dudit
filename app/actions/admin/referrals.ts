@@ -1,6 +1,6 @@
 "use server"
 
-import { requireAdmin } from "@/lib/auth/admin-authorization"
+import { requireAdmin, requireAdminScope } from "@/lib/auth/admin-authorization"
 import { getAdminClient } from "@/lib/supabase/admin"
 import {
   decryptReferralPixKey,
@@ -94,7 +94,7 @@ export async function adminGetReferralsOverviewAction(): Promise<{
   error?: string
 }> {
   try {
-    await requireAdmin("moderator")
+    await requireAdminScope("billing_control", "admin")
     const admin = getAdminClient()
 
     const [profilesRes, referralsRes, commissionsRes, totalsRes] = await Promise.all([

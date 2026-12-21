@@ -79,14 +79,28 @@ export async function POST(request: NextRequest) {
       if (da) {
         isAssignedDriver = true
       } else if (order.partner_id) {
+        // Only allow internal store delivery driver actually assigned to this order's delivery
         const { data: pu } = await adminClient
           .from("partner_users")
-          .select("id, role")
+          .select("id, role, role_id")
           .eq("partner_id", order.partner_id)
           .eq("user_id", user.id)
           .maybeSingle()
-        if (pu) {
-          isAssignedDriver = true
+        const puRole = String((pu as any)?.role_id || (pu as any)?.role || "").toLowerCase()
+        if (pu && puRole === "delivery") {
+          const { data: delLinks } = await adminClient
+            .from("delivery_orders")
+            .select("delivery_id, deliveries!inner(delivery_person_id, partner_id)")
+            .eq("order_id", order.id)
+          const assignedToThisOrder = (delLinks || []).some((row: any) => {
+            const del = Array.isArray(row.deliveries) ? row.deliveries[0] : row.deliveries
+            if (!del || del.partner_id !== order.partner_id) return false
+            const personId = String(del.delivery_person_id || "").trim()
+            return personId === String(pu.id) || personId === String(user.id)
+          })
+          if (assignedToThisOrder) {
+            isAssignedDriver = true
+          }
         }
       }
     }
@@ -209,12 +223,17 @@ export async function POST(request: NextRequest) {
             //  2. OR paidAmount already covers the full total (shouldn't reach here,
             //     but defensive).
             const mpTransactionAmount = Number(fetched.transaction_amount || 0)
-            if (paidAmount <= 0.009) {
-              // No payments recorded yet on the order - the MP payment should
-              // be the full amount. Sync it to "paid".
+            if (paidAmount <= 0.009 && mpTransactionAmount >= totalAmount - 0.01) {
+              // No payments recorded yet on the order and the approved MP payment
+              // covers the full order total. Sync it to "paid".
               await adminClient
                 .from("orders")
-                .update({ situation: "paid", updated_at: new Date().toISOString() })
+                .update({
+                  situation: "paid",
+                  paid_amount: totalAmount,
+                  amount_paid: totalAmount,
+                  updated_at: new Date().toISOString(),
+                })
                 .eq("id", order.id)
               return NextResponse.json({ success: true, alreadyPaid: true })
             }

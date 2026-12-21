@@ -45,10 +45,15 @@ export async function togglePartnerAddonAction(
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const context = await getCurrentPartnerContext()
     if (!context?.partnerId) {
       return { success: false, error: "Parceiro ativo não encontrado." }
+    }
+    const { requirePermission } = await import("@/lib/permissions/access")
+    const { roleId } = await requirePermission(context.partnerId, "settings", "view", user)
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false, error: "Apenas proprietários e administradores podem gerenciar aplicativos." }
     }
 
     const res = await setPartnerAddonStatus(context.partnerId, addonSlug, isEnabled)
@@ -77,6 +82,11 @@ export async function subscribePartnerAddonAction(
     if (!context?.partnerId) {
       return { success: false, error: "Parceiro ativo não encontrado." }
     }
+    const { requirePermission } = await import("@/lib/permissions/access")
+    const { roleId } = await requirePermission(context.partnerId, "settings", "view", user)
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false, error: "Apenas proprietários e administradores podem assinar aplicativos." }
+    }
 
     const payerEmail = user.email
     if (!payerEmail) {
@@ -99,10 +109,15 @@ export async function syncPartnerAddonCheckoutAction(
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const context = await getCurrentPartnerContext()
     if (!context?.partnerId) {
       return { success: false, error: "Parceiro ativo não encontrado." }
+    }
+    const { requirePermission } = await import("@/lib/permissions/access")
+    const { roleId } = await requirePermission(context.partnerId, "settings", "view", user)
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false, error: "Apenas proprietários e administradores podem sincronizar assinaturas." }
     }
 
     if (!isValidAddonSlug(addonSlug)) {
@@ -123,10 +138,15 @@ export async function cancelPartnerAddonSubscriptionAction(
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const context = await getCurrentPartnerContext()
     if (!context?.partnerId) {
       return { success: false, error: "Parceiro ativo não encontrado." }
+    }
+    const { requirePermission } = await import("@/lib/permissions/access")
+    const { roleId } = await requirePermission(context.partnerId, "settings", "view", user)
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false, error: "Apenas proprietários e administradores podem cancelar assinaturas de aplicativos." }
     }
 
     return await cancelAddonMpSubscription(context.partnerId, addonSlug)

@@ -123,12 +123,8 @@ export async function createPaymentAction(
 
         if (!purchase) return { success: false, error: "Compra não encontrada" }
 
-        const adminUser = await getAdminRole()
-        if (adminUser) {
-            await requireAdminScope("billing_control", "admin")
-        } else {
-            await requirePartnerAccess(purchase.partner_id, user)
-        }
+        // SECURITY: Only platform billing admins can manually create SaaS billing payment records.
+        await requireAdminScope("billing_control", "admin")
 
         const { error } = await admin
             .from("billing_payments")
@@ -172,13 +168,8 @@ export async function updatePaymentStatusAction(
     if (!payment) return { success: false, error: "Pagamento não encontrado" }
 
     const partnerId = (payment as any).billing_purchases?.partner_id
-    const adminUser = await getAdminRole()
-    if (adminUser) {
-        await requireAdminScope("billing_control", "admin")
-    } else {
-        if (!partnerId) return { success: false, error: "Acesso negado" }
-        await requirePartnerAccess(partnerId, user)
-    }
+    // SECURITY: Only platform billing admins can update SaaS billing payment statuses (e.g., approve/refund).
+    await requireAdminScope("billing_control", "admin")
 
     const updateData: Record<string, any> = { status }
     if (status === "approved") {

@@ -27,8 +27,8 @@ export async function POST(req: Request) {
     return authResult.error
   }
 
-  const locked = await acquireExecutionLock(JOB_NAME, 120)
-  if (!locked) {
+  const lock = await acquireExecutionLock(JOB_NAME, 120)
+  if (!lock.acquired) {
     return NextResponse.json({ ok: true, skipped: true, reason: "lock_active" })
   }
 
@@ -80,6 +80,6 @@ export async function POST(req: Request) {
       { status: 500 }
     )
   } finally {
-    await releaseExecutionLock(JOB_NAME)
+    await releaseExecutionLock(lock.lockKey, lock.lockToken)
   }
 }

@@ -109,12 +109,28 @@ export async function GET(request: NextRequest) {
 
   const cookieStore = await cookies()
   const storedState = cookieStore.get(MELHOR_ENVIO_OAUTH_COOKIE)?.value
-  cookieStore.delete(MELHOR_ENVIO_OAUTH_COOKIE)
+  cookieStore.delete({ name: MELHOR_ENVIO_OAUTH_COOKIE, path: "/api/integrations/melhor-envio/oauth" })
 
   const validation = validateMelhorEnvioState(state, storedState)
-  if (!validation.valid || !validation.partnerId) {
+  if (!validation.valid || !validation.partnerId || !validation.userId) {
     return NextResponse.redirect(
       `${appUrl}/erp/configuracoes?tab=integracoes&melhor_envio_error=${validation.error || "invalid_state"}`,
+    )
+  }
+
+  // SECURITY: Verify active authenticated session matches OAuth state initiator and still has integrations permission
+  const { getCurrentUser, requirePartnerAccessWithPermission } = await import("@/lib/auth/authorization")
+  const user = await getCurrentUser()
+  if (!user || user.id !== validation.userId) {
+    return NextResponse.redirect(
+      `${appUrl}/erp/configuracoes?tab=integracoes&melhor_envio_error=session_mismatch`,
+    )
+  }
+  try {
+    await requirePartnerAccessWithPermission(validation.partnerId, "settings", "settings_integrations", user)
+  } catch {
+    return NextResponse.redirect(
+      `${appUrl}/erp/configuracoes?tab=integracoes&melhor_envio_error=forbidden`,
     )
   }
 

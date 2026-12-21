@@ -1218,22 +1218,23 @@ export async function upsertPreSaleDraftAction(input: DraftUpsertInput) {
     Math.min(Math.max(0, input.discountAmount), subtotalFromItems),
   );
 
-  // Validate max discount percent configured for partner
+  // Validate max discount percent configured for partner (read directly via admin client
+  // so the policy is enforced for ALL POS roles, not just owner/admin)
   if (discountAmount > 0) {
-    const { getSalesSettingsAction } =
-      await import("@/app/actions/erp/sales-settings");
-    const salesSettingsResult = await getSalesSettingsAction(input.partnerId);
-    if (
-      salesSettingsResult.success &&
-      salesSettingsResult.data.maxDiscountPercent !== null &&
-      salesSettingsResult.data.maxDiscountPercent < 100
-    ) {
+    const { data: partnerBiz } = await supabase
+      .from("partners")
+      .select("business_info")
+      .eq("id", input.partnerId)
+      .maybeSingle();
+    const rawMaxDiscount = (partnerBiz?.business_info as any)?.sales_settings?.maxDiscountPercent;
+    const maxDiscountPercent =
+      rawMaxDiscount !== null && rawMaxDiscount !== undefined && Number.isFinite(Number(rawMaxDiscount))
+        ? Number(rawMaxDiscount)
+        : null;
+    if (maxDiscountPercent !== null && maxDiscountPercent < 100) {
       const effectiveDiscountPercent =
         subtotal > 0 ? (discountAmount / subtotal) * 100 : 0;
-      if (
-        effectiveDiscountPercent >
-        salesSettingsResult.data.maxDiscountPercent + 0.05
-      ) {
+      if (effectiveDiscountPercent > maxDiscountPercent + 0.05) {
         const { logPolicyLimitExceeded } =
           await import("@/lib/auth/auth-logger");
         logPolicyLimitExceeded({
@@ -1241,12 +1242,12 @@ export async function upsertPreSaleDraftAction(input: DraftUpsertInput) {
           partnerId: input.partnerId,
           policy: "maxDiscountPercent",
           attemptedValue: `${effectiveDiscountPercent.toFixed(1)}%`,
-          allowedLimit: `${salesSettingsResult.data.maxDiscountPercent}%`,
+          allowedLimit: `${maxDiscountPercent}%`,
           details: { subtotal, discountAmount },
         });
         return {
           success: false as const,
-          error: `O desconto de ${effectiveDiscountPercent.toFixed(1)}% ultrapassa o limite máximo permitido (${salesSettingsResult.data.maxDiscountPercent}%) configurado para as vendas da empresa.`,
+          error: `O desconto de ${effectiveDiscountPercent.toFixed(1)}% ultrapassa o limite máximo permitido (${maxDiscountPercent}%) configurado para as vendas da empresa.`,
         };
       }
     }
@@ -1432,7 +1433,7 @@ export async function deletePreSaleDraftAction(
   storeId?: string | null,
 ) {
   await requireUser();
-  await requirePermission(partnerId, "pdv", "view");
+  await requirePermission(partnerId, "pdv", "sell");
   if (storeId) {
     await requireStoreAccess(storeId, partnerId);
   }
@@ -1573,15 +1574,19 @@ export async function finalizePreSaleAction(input: FinalizePreSaleInput) {
       throw err;
     }
 
-    // Validate max discount percent configured in sales settings
-    const { getSalesSettingsAction } =
-      await import("@/app/actions/erp/sales-settings");
-    const salesSettingsResult = await getSalesSettingsAction(input.partnerId);
-    if (
-      salesSettingsResult.success &&
-      salesSettingsResult.data.maxDiscountPercent !== null &&
-      salesSettingsResult.data.maxDiscountPercent < 100
-    ) {
+    // Validate max discount percent configured in sales settings (read directly via admin client
+    // so non-owner/non-admin POS operators cannot bypass the discount cap)
+    const { data: partnerBiz } = await supabase
+      .from("partners")
+      .select("business_info")
+      .eq("id", input.partnerId)
+      .maybeSingle();
+    const rawMaxDiscount = (partnerBiz?.business_info as any)?.sales_settings?.maxDiscountPercent;
+    const maxDiscountPercent =
+      rawMaxDiscount !== null && rawMaxDiscount !== undefined && Number.isFinite(Number(rawMaxDiscount))
+        ? Number(rawMaxDiscount)
+        : null;
+    if (maxDiscountPercent !== null && maxDiscountPercent < 100) {
       const subtotal = Math.max(0, Number(preSaleDraft.subtotal || 0));
       const couponStored = Math.max(
         0,
@@ -1595,10 +1600,7 @@ export async function finalizePreSaleAction(input: FinalizePreSaleInput) {
       const totalDiscount = manualStored + couponStored;
       const effectiveDiscountPercent =
         subtotal > 0 ? (totalDiscount / subtotal) * 100 : 0;
-      if (
-        effectiveDiscountPercent >
-        salesSettingsResult.data.maxDiscountPercent + 0.05
-      ) {
+      if (effectiveDiscountPercent > maxDiscountPercent + 0.05) {
         const { logPolicyLimitExceeded } =
           await import("@/lib/auth/auth-logger");
         logPolicyLimitExceeded({
@@ -1607,7 +1609,7 @@ export async function finalizePreSaleAction(input: FinalizePreSaleInput) {
           storeId: input.storeId,
           policy: "maxDiscountPercent",
           attemptedValue: `${effectiveDiscountPercent.toFixed(1)}%`,
-          allowedLimit: `${salesSettingsResult.data.maxDiscountPercent}%`,
+          allowedLimit: `${maxDiscountPercent}%`,
           details: {
             subtotal,
             discountAmount: preSaleDraft.discount_amount,
@@ -1616,7 +1618,7 @@ export async function finalizePreSaleAction(input: FinalizePreSaleInput) {
         });
         return {
           success: false as const,
-          error: `O desconto de ${effectiveDiscountPercent.toFixed(1)}% ultrapassa o limite máximo permitido (${salesSettingsResult.data.maxDiscountPercent}%) configurado para as vendas da empresa.`,
+          error: `O desconto de ${effectiveDiscountPercent.toFixed(1)}% ultrapassa o limite máximo permitido (${maxDiscountPercent}%) configurado para as vendas da empresa.`,
         };
       }
     }

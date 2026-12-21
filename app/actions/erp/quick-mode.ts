@@ -216,6 +216,7 @@ export async function getOnboardingStatusAction(partnerId: string) {
     try {
         const user = await requireUser()
         if (!user) return { success: false, error: "Não autenticado" }
+        await requirePermission(partnerId, "dashboard", "view")
 
         const supabase = createAdminClient()
 

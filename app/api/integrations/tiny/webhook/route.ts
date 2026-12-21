@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
+import { timingSafeStringEqual } from "@/lib/security/timing-safe"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { captureError } from "@/lib/monitoring/sentry"
 import { processTinyWebhook, TINY_PROVIDER } from "@/lib/services/integrations/tiny/tiny-integration"
@@ -41,9 +42,14 @@ export async function POST(req: Request) {
     )
   }
 
-  // Se houver webhook_secret configurado, valida token
+  // Fail closed: exige webhook_secret configurado e token correspondente em tempo constante
   const expectedSecret = (integration.config as any)?.webhook_secret
-  if (expectedSecret && token && token !== expectedSecret) {
+  if (
+    !expectedSecret ||
+    typeof expectedSecret !== "string" ||
+    !token ||
+    !timingSafeStringEqual(token, expectedSecret)
+  ) {
     return NextResponse.json(
       { error: "Token de autorização do webhook inválido." },
       { status: 401 }

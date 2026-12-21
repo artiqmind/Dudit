@@ -1859,31 +1859,54 @@ async function handler(request: NextRequest) {
     await revalidateCart(buyerId)
 
     // Se for wallet_purchase, atualizar a preferência do MP com o external_reference = ID do pedido
-    if (isWalletPurchase && body.preferenceId) {
+    if (isWalletPurchase && typeof body.preferenceId === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(body.preferenceId)) {
+      const safePreferenceId = encodeURIComponent(body.preferenceId)
       try {
-        const updatePrefRes = await fetch(`https://api.mercadopago.com/checkout/preferences/${body.preferenceId}`, {
-          method: "PUT",
+        // Verify preference ownership before mutating external_reference
+        const verifyPrefRes = await fetch(`https://api.mercadopago.com/checkout/preferences/${safePreferenceId}`, {
+          method: "GET",
           headers: {
             Authorization: `Bearer ${mpAccessToken}`,
-            "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            external_reference: newOrder.id,
-          }),
         })
-        if (!updatePrefRes.ok) {
-          const errBody = await updatePrefRes.text().catch(() => "")
-          SecureLogger.warn("Failed to update MP preference external_reference", {
+        const prefData = verifyPrefRes.ok ? await verifyPrefRes.json().catch(() => null) : null
+        const prefBuyerId = prefData?.metadata?.buyer_id || prefData?.metadata?.user_id
+        const prefPartnerId = prefData?.metadata?.partner_id
+        const isOwnedPreference =
+          Boolean(prefData) &&
+          (!prefBuyerId || String(prefBuyerId) === String(buyerId)) &&
+          (!prefPartnerId || String(prefPartnerId) === String(partnerId))
+
+        if (!isOwnedPreference) {
+          SecureLogger.warn("Blocked MP preference external_reference update: preference ownership mismatch", {
             preferenceId: body.preferenceId,
             orderId: newOrder.id,
-            status: updatePrefRes.status,
-            error: errBody,
           })
         } else {
-          SecureLogger.info("MP preference external_reference updated with order ID", {
-            preferenceId: body.preferenceId,
-            orderId: newOrder.id,
+          const updatePrefRes = await fetch(`https://api.mercadopago.com/checkout/preferences/${safePreferenceId}`, {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${mpAccessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              external_reference: newOrder.id,
+            }),
           })
+          if (!updatePrefRes.ok) {
+            const errBody = await updatePrefRes.text().catch(() => "")
+            SecureLogger.warn("Failed to update MP preference external_reference", {
+              preferenceId: body.preferenceId,
+              orderId: newOrder.id,
+              status: updatePrefRes.status,
+              error: errBody,
+            })
+          } else {
+            SecureLogger.info("MP preference external_reference updated with order ID", {
+              preferenceId: body.preferenceId,
+              orderId: newOrder.id,
+            })
+          }
         }
       } catch (prefErr: any) {
         SecureLogger.error("Exception updating MP preference external_reference", {

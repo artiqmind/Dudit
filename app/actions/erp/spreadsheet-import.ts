@@ -2,7 +2,7 @@
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { getAdminClient } from "@/lib/supabase/admin"
-import { requireUser } from "@/lib/auth/authorization"
+import { requireStorePermission, requireUser } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
@@ -118,6 +118,10 @@ export async function uploadPlanilhaAction(
       return { success: false, error: "Parceiro não identificado." }
     }
 
+    // SECURITY: Authenticate and verify active partner membership BEFORE parsing untrusted file bytes
+    const activeCtx = await requireActivePartnerContext(partnerId)
+    partnerId = activeCtx.partnerId
+
     const buffer = await file.arrayBuffer()
     const readResult = await readSpreadsheet(buffer, file.name)
 
@@ -126,7 +130,21 @@ export async function uploadPlanilhaAction(
     const access = await requireAuthorizedPartnerContext(partnerId, detectedEntity as any, "create")
     partnerId = access.partnerId
 
-    if (!storeId && (detectedEntity === "products" || detectedEntity === "services")) {
+    if (storeId) {
+      const admin = getAdminClient()
+      const { data: ownedStore } = await admin
+        .from("stores")
+        .select("id")
+        .eq("id", storeId)
+        .eq("partner_id", partnerId)
+        .maybeSingle()
+      if (!ownedStore) {
+        return { success: false, error: "Loja não encontrada para este parceiro." }
+      }
+      if (detectedEntity === "products" || detectedEntity === "services") {
+        await requireStorePermission(storeId, partnerId, detectedEntity as any, "create")
+      }
+    } else if (detectedEntity === "products" || detectedEntity === "services") {
       const partnerContext = await getCurrentPartnerContext()
       if (partnerContext?.activeStoreId && partnerContext.partnerId === partnerId) {
         storeId = partnerContext.activeStoreId
@@ -137,6 +155,9 @@ export async function uploadPlanilhaAction(
         if (stores && stores.length > 0) {
           storeId = stores[0].id
         }
+      }
+      if (storeId) {
+        await requireStorePermission(storeId, partnerId, detectedEntity as any, "create")
       }
     }
 

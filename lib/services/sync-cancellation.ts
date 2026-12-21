@@ -207,7 +207,7 @@ export async function syncCancelledOrderAppointmentsAndTransactions(
       } else {
         // Release consumable stock items linked to these appointments
         try {
-          const { handleAppointmentItemsStockMovement } = await import("@/app/actions/erp/appointment-items")
+          const { handleAppointmentItemsStockMovement } = await import("@/lib/erp/appointment-items-stock")
           for (const appt of activeAppts) {
             await handleAppointmentItemsStockMovement({
               appointmentId: appt.id,

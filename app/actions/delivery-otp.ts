@@ -1,6 +1,6 @@
 "use server"
 
-import { requireUser } from "@/lib/auth/authorization"
+import { requirePartnerAccess, requireUser } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import {
@@ -56,6 +56,40 @@ export async function checkOrderDeliveryOtpRequirementAction(params: {
   error?: string
 }> {
   try {
+    const user = await requireUser()
+    const admin = getAdminClient()
+    const { data: order } = await admin
+      .from("orders")
+      .select("id, partner_id, buyer_id")
+      .eq("id", params.orderId)
+      .maybeSingle()
+
+    if (!order) {
+      return { success: false, requiresOtp: false, isConfirmed: false, error: "Pedido não encontrado." }
+    }
+
+    let authorized = order.buyer_id === user.id
+    if (!authorized && order.partner_id) {
+      try {
+        await requirePartnerAccess(order.partner_id, user)
+        authorized = true
+      } catch {
+        // check assigned driver
+      }
+    }
+    if (!authorized) {
+      const { data: da } = await admin
+        .from("delivery_assignments")
+        .select("id")
+        .eq("order_id", order.id)
+        .eq("driver_id", user.id)
+        .maybeSingle()
+      authorized = Boolean(da)
+    }
+    if (!authorized) {
+      return { success: false, requiresOtp: false, isConfirmed: false, error: "Sem permissão para consultar este pedido." }
+    }
+
     // Evaluate confirmation mode once (it already runs doesOrderRequireDeliveryOtp).
     // Only query order_delivery_otps if OTP is actually required, avoiding a duplicate
     // 6-query doesOrderRequireDeliveryOtp cascade on every call.
@@ -116,7 +150,7 @@ export async function checkDeliveryOtpRequirementAction(params: {
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const admin = getAdminClient()
     const [linksRes, deliveryRes, groupAssignmentRes] = await Promise.all([
       admin
@@ -145,6 +179,27 @@ export async function checkDeliveryOtpRequirementAction(params: {
     const deliveryData = deliveryRes.data || null
     const groupAssignment = groupAssignmentRes.data?.[0] || null
     const partnerId = deliveryData?.partner_id || (Array.isArray((links[0] as any)?.orders) ? (links[0] as any).orders[0]?.partner_id : (links[0] as any)?.orders?.partner_id) || null
+
+    // SECURITY: Verify caller is assigned driver, partner staff, or buyer of an order in this delivery
+    let isAuthorizedForDelivery = Boolean(
+      groupAssignment?.driver_id === user.id ||
+      (deliveryData?.delivery_person_id && String(deliveryData.delivery_person_id) === user.id) ||
+      links.some((link: any) => {
+        const order = Array.isArray(link.orders) ? link.orders[0] : link.orders
+        return order?.buyer_id === user.id
+      }),
+    )
+    if (!isAuthorizedForDelivery && partnerId) {
+      try {
+        await requirePartnerAccess(partnerId, user)
+        isAuthorizedForDelivery = true
+      } catch {
+        // not partner staff
+      }
+    }
+    if (!isAuthorizedForDelivery) {
+      return { success: false, requiresOtp: false, otpOrderCount: 0, error: "Sem permissão para consultar esta entrega." }
+    }
     const threshold = partnerId
       ? await getPartnerOtpThreshold(partnerId, admin)
       : null

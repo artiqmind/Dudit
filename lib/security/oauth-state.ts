@@ -72,8 +72,8 @@ export async function validateOAuthState(
             return { valid: false, error: "OAuth state cookie not found" }
         }
 
-        // delete immediately (single use)
-        cookieStore.delete(OAUTH_STATE_COOKIE)
+        // delete immediately (single use) with matching path
+        cookieStore.delete({ name: OAUTH_STATE_COOKIE, path: "/api/mercadopago/oauth" })
 
         if (!timingSafeStringEqual(cookieState, state)) {
             return { valid: false, error: "OAuth state mismatch" }

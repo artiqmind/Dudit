@@ -1,9 +1,7 @@
 import { isValidBearerToken, timingSafeStringEqual } from "@/lib/security/timing-safe"
 import { NextResponse } from "next/server"
-import {
-  runDueRecurringSubscriptionsAction,
-  sweepExpiredPriceChangeWindowsAction,
-} from "@/app/actions/erp/recurring-subscriptions"
+import { processDueRecurringExecutions } from "@/lib/services/recurring-execution.service"
+import { expirePriceChangeWindows } from "@/lib/services/recurring/price-consent"
 import { getAdminClient } from "@/lib/supabase/admin"
 
 // O cron-job.org corta a conexão em 30s. As execuções que não couberem no
@@ -31,13 +29,18 @@ export async function GET(req: Request) {
 
     // 1) Congela janelas de consentimento vencidas ANTES de rodar os ciclos, para
     // não cobrar assinaturas que ficaram aguardando resposta do cliente.
-    const sweep = await sweepExpiredPriceChangeWindowsAction(100)
-    const frozenPriceChanges = sweep.success ? sweep.data?.frozen ?? 0 : 0
+    const admin = getAdminClient()
+    let frozenPriceChanges = 0
+    try {
+      const sweep = await expirePriceChangeWindows(admin, { limit: 100 })
+      frozenPriceChanges = sweep?.frozen ?? 0
+    } catch (e) {
+      console.error("[cron/recurring-subscriptions] expirePriceChangeWindows warning:", e)
+    }
 
     // 2) Executa processamento via RPC do PostgreSQL para assinaturas vencidas
     let rpcProcessed = 0
     try {
-      const admin = getAdminClient()
       const { data: rpcCount, error: rpcErr } = await admin.rpc(
         "cron_process_due_recurring_subscriptions",
         { p_limit: 50 },
@@ -63,19 +66,19 @@ export async function GET(req: Request) {
 
     // 3) Processa a fila de execuções geradas (cobrança, pedidos, concessão/reset de créditos)
     const limit = 200
-    const result = await runDueRecurringSubscriptionsAction(limit, { deadline })
-    if (!result.success || !result.data) {
-      return NextResponse.json({ error: result.error || "No data returned" }, { status: 500 })
+    const data = await processDueRecurringExecutions(limit, { deadline })
+    if (!data) {
+      return NextResponse.json({ error: "No data returned" }, { status: 500 })
     }
 
     return NextResponse.json({
       success: true,
       frozenPriceChanges,
       rpcProcessed,
-      claimed: result.data.claimed,
-      completed: result.data.completed,
-      failed: result.data.failed,
-      deferred: result.data.deferred,
+      claimed: data.claimed,
+      completed: data.completed,
+      failed: data.failed,
+      deferred: data.deferred,
       elapsedMs: Date.now() - startedAt,
     })
   } catch (error: unknown) {

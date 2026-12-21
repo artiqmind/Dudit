@@ -639,7 +639,7 @@ async function createGroupedBookingFromMetadata(
 
     if (items.some((i) => i.product_id)) {
       try {
-        const { handleAppointmentItemsStockMovement } = await import("@/app/actions/erp/appointment-items")
+        const { handleAppointmentItemsStockMovement } = await import("@/lib/erp/appointment-items-stock")
         await handleAppointmentItemsStockMovement({
           appointmentId,
           partnerId: params.partnerId,

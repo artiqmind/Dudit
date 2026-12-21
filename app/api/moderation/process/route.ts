@@ -9,12 +9,13 @@
  */
 
 import { processPendingModerationJobs } from "@/lib/moderation/process-moderation-jobs"
+import { isValidBearerToken } from "@/lib/security/timing-safe"
 
 export async function POST(req: Request) {
     const authHeader = req.headers.get("authorization")
     const cronSecret = process.env.CRON_SECRET
 
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    if (!isValidBearerToken(authHeader, cronSecret)) {
         return Response.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
         const metrics = await processPendingModerationJobs()
         return Response.json(metrics)
     } catch (error: any) {
-        console.error("[MODERATION API] Fatal error:", error.message)
-        return Response.json({ error: error.message }, { status: 500 })
+        console.error("[MODERATION API] Fatal error:", error?.message || error)
+        return Response.json({ error: "Internal server error" }, { status: 500 })
     }
 }

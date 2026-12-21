@@ -8,6 +8,7 @@ import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { auditLog } from "@/lib/security/audit-logger"
 import { can } from "@/lib/permissions/can"
+import { ALL_ROLES, canUserInviteRole } from "@/lib/permissions/partner-roles"
 import type { PartnerRole, PartnerPermissions } from "@/lib/permissions/types"
 import type { RoleId } from "@/lib/permissions/rbac-types"
 
@@ -86,6 +87,26 @@ export async function createInvitation(input: {
         // OWNER is a single-user role tied to the partner creator - never assignable via invite
         if (String(input.role || "").toUpperCase() === "OWNER") {
             return { success: false, error: "Não é possível convidar como proprietário. O proprietário é o criador da conta." }
+        }
+
+        // Enforce role hierarchy: prevent privilege escalation (e.g., manager inviting ADMIN)
+        const normalizedTargetRole = String(input.role || "").toUpperCase() as PartnerRole
+        const actorRole = String(access.roleId || "").toUpperCase() as PartnerRole
+        if (!ALL_ROLES.includes(normalizedTargetRole) || !canUserInviteRole(actorRole, normalizedTargetRole)) {
+            return { success: false, error: "Você não tem permissão para convidar usuários com este papel." }
+        }
+
+        // Validate every storeId belongs to this partner to prevent cross-tenant store_members injection
+        if (Array.isArray(input.storeIds) && input.storeIds.length > 0) {
+            const uniqueStoreIds = Array.from(new Set(input.storeIds.filter((s) => typeof s === "string" && s.trim().length > 0)))
+            const { data: validStores } = await admin
+                .from("stores")
+                .select("id")
+                .eq("partner_id", input.partnerId)
+                .in("id", uniqueStoreIds)
+            if (!validStores || validStores.length !== uniqueStoreIds.length) {
+                return { success: false, error: "Uma ou mais lojas selecionadas não pertencem a este parceiro." }
+            }
         }
 
         // SECURITY FIX (LOW-04): Targeted email lookup instead of listing all users
@@ -339,18 +360,27 @@ export async function acceptInvitation(
                 .maybeSingle()
 
             if (partnerUser) {
-                const memberships = storeIds.map((sid: string) => ({
-                    partner_user_id: partnerUser.id,
-                    store_id: sid,
-                    role: invitation.role,
-                    permissions: invitation.permissions,
-                }))
-                try {
-                    await admin.from("store_members").upsert(memberships, {
-                        onConflict: "partner_user_id, store_id",
-                    })
-                } catch (e: any) {
-                    console.warn("[Invitations] Failed to create some store_members:", e)
+                // SECURITY: Only upsert store_members for stores verified to belong to invitation.partner_id
+                const { data: ownedStores } = await admin
+                    .from("stores")
+                    .select("id")
+                    .eq("partner_id", invitation.partner_id)
+                    .in("id", storeIds)
+                const ownedStoreIds = (ownedStores || []).map((s: any) => s.id)
+                if (ownedStoreIds.length > 0) {
+                    const memberships = ownedStoreIds.map((sid: string) => ({
+                        partner_user_id: partnerUser.id,
+                        store_id: sid,
+                        role: invitation.role,
+                        permissions: invitation.permissions,
+                    }))
+                    try {
+                        await admin.from("store_members").upsert(memberships, {
+                            onConflict: "partner_user_id, store_id",
+                        })
+                    } catch (e: any) {
+                        console.warn("[Invitations] Failed to create some store_members:", e)
+                    }
                 }
             }
         }

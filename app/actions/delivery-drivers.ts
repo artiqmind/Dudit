@@ -739,23 +739,38 @@ export async function transitionMyDeliveryAssignmentAction(params: {
 
     if (!da) return { success: false as const, error: "Entrega não encontrada ou sem permissão." }
 
-    let targetOrderId = da.order_id
-    if (!targetOrderId && da.delivery_id) {
+    const targetOrderIds: string[] = []
+    if (da.order_id) {
+      targetOrderIds.push(da.order_id)
+    } else if (da.delivery_id) {
       const { data: doRows } = await admin
         .from("delivery_orders")
         .select("order_id")
         .eq("delivery_id", da.delivery_id)
-        .limit(2)
 
-      if (doRows && doRows.length === 1) {
-        targetOrderId = doRows[0].order_id
+      for (const row of doRows || []) {
+        if (row.order_id) targetOrderIds.push(row.order_id)
       }
     }
 
-    if (targetOrderId) {
+    if (targetOrderIds.length > 0) {
       const { doesOrderRequireDeliveryOtp, verifyAndConsumeDeliveryOtp } = await import("@/lib/services/delivery-otp.service")
-      const requirement = await doesOrderRequireDeliveryOtp(targetOrderId, { adminClient: admin })
-      if (requirement.requiresOtp) {
+      const ordersRequiringOtp: string[] = []
+      for (const oid of targetOrderIds) {
+        const requirement = await doesOrderRequireDeliveryOtp(oid, { adminClient: admin })
+        if (requirement.requiresOtp) {
+          ordersRequiringOtp.push(oid)
+        }
+      }
+
+      if (ordersRequiringOtp.length > 0) {
+        if (ordersRequiringOtp.length > 1) {
+          return {
+            success: false as const,
+            error: "Esta rota possui múltiplos pedidos com confirmação por código. Confirme cada pedido individualmente.",
+          }
+        }
+        const otpOrderId = ordersRequiringOtp[0]
         if (!params.deliveryOtp) {
           return {
             success: false as const,
@@ -764,7 +779,7 @@ export async function transitionMyDeliveryAssignmentAction(params: {
         }
 
         const verifyRes = await verifyAndConsumeDeliveryOtp({
-          orderId: targetOrderId,
+          orderId: otpOrderId,
           code: params.deliveryOtp,
           confirmedByUserId: user.id,
           adminClient: admin,
@@ -997,13 +1012,50 @@ export async function confirmDeliveryPaymentReceivedAction(assignmentId: string,
   return { success: true as const, data }
 }
 
+async function hasStaffOrderEditAccess(partnerId: string, user: any): Promise<boolean> {
+  try {
+    const { requirePartnerAccessWithPermission } = await import("@/lib/auth/authorization")
+    await requirePartnerAccessWithPermission(partnerId, "orders", "edit", user)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function verifyOrderBelongsToAssignment(
+  admin: any,
+  assignment: { partner_id: string; order_id?: string | null; delivery_id?: string | null },
+  targetOrderId: string | null | undefined,
+): Promise<boolean> {
+  if (!targetOrderId) return false
+  if (assignment.order_id && assignment.order_id !== targetOrderId) {
+    return false
+  }
+  if (assignment.delivery_id) {
+    const { data: link } = await admin
+      .from("delivery_orders")
+      .select("order_id")
+      .eq("delivery_id", assignment.delivery_id)
+      .eq("order_id", targetOrderId)
+      .maybeSingle()
+    if (!link) return false
+  }
+  const { data: ownedOrder } = await admin
+    .from("orders")
+    .select("id")
+    .eq("id", targetOrderId)
+    .eq("partner_id", assignment.partner_id)
+    .maybeSingle()
+  return Boolean(ownedOrder)
+}
+
 async function resolveDeliveryAssignmentOrStoreDelivery(assignmentIdOrDeliveryId: string, orderId?: string | null) {
   const { requireUser } = await import("@/lib/auth/authorization")
   const user = await requireUser()
   const { getAdminClient } = await import("@/lib/supabase/admin")
   const admin = getAdminClient()
 
-  // 1. Try delivery_assignments (platform driver or store staff checking assignment)
+  // 1. Try delivery_assignments (platform driver or authorized store staff)
   if (assignmentIdOrDeliveryId) {
     const { data: da } = await admin
       .from("delivery_assignments")
@@ -1015,13 +1067,7 @@ async function resolveDeliveryAssignmentOrStoreDelivery(assignmentIdOrDeliveryId
       if (da.driver_id === user.id) {
         return { user, assignment: da, partnerId: da.partner_id, isPlatformDriver: true, isStoreUser: false }
       }
-      const { data: pu } = await admin
-        .from("partner_users")
-        .select("id, role")
-        .eq("partner_id", da.partner_id)
-        .eq("user_id", user.id)
-        .maybeSingle()
-      if (pu) {
+      if (await hasStaffOrderEditAccess(da.partner_id, user)) {
         return { user, assignment: da, partnerId: da.partner_id, isPlatformDriver: false, isStoreUser: true }
       }
     }
@@ -1051,11 +1097,13 @@ async function resolveDeliveryAssignmentOrStoreDelivery(assignmentIdOrDeliveryId
           if (!isOwnDelivery) {
             return null
           }
+        } else if (!(await hasStaffOrderEditAccess(del.partner_id, user))) {
+          return null
         }
         const syntheticAssignment = {
           id: del.id,
           partner_id: del.partner_id,
-          order_id: orderId || null,
+          order_id: null as string | null,
           delivery_id: del.id,
           driver_id: user.id,
           payment_confirmed_at: null,
@@ -1085,13 +1133,7 @@ async function resolveDeliveryAssignmentOrStoreDelivery(assignmentIdOrDeliveryId
         return { user, assignment: da, partnerId: da.partner_id, isPlatformDriver: true, isStoreUser: false }
       }
 
-      const { data: pu } = await admin
-        .from("partner_users")
-        .select("id, role")
-        .eq("partner_id", ord.partner_id)
-        .eq("user_id", user.id)
-        .maybeSingle()
-      if (pu) {
+      if (await hasStaffOrderEditAccess(ord.partner_id, user)) {
         const syntheticAssignment = {
           id: orderId,
           partner_id: ord.partner_id,
@@ -1122,6 +1164,12 @@ export async function getDriverPaymentMethodsAction(assignmentId: string, orderI
   const admin = getAdminClient()
 
   const targetOrderId = orderId || assignment.order_id
+  if (targetOrderId) {
+    const orderLinked = await verifyOrderBelongsToAssignment(admin, assignment, targetOrderId)
+    if (!orderLinked) {
+      return { success: false as const, error: "Pedido não pertence a esta entrega." }
+    }
+  }
 
   const { data: methods, error: methodsError } = await admin
     .from("payment_methods")
@@ -1200,6 +1248,7 @@ export async function getDriverPaymentMethodsAction(assignmentId: string, orderI
         "id, partner_id, store_id, order_number, created_at, updated_at, order_source, total_amount, paid_amount, amount_paid, situation, payment_method, payment_provider, mp_payment_id, payment_breakdown, checkout_fulfillment, notes, customer_name, buyer_id, order_items(id, product_name, quantity, product_price, subtotal, products(name, images))"
       )
       .eq("id", targetOrderId)
+      .eq("partner_id", assignment.partner_id)
       .maybeSingle(),
     admin
       .from("partners")
@@ -1246,11 +1295,16 @@ export async function driverConfirmPaymentAction(params: {
   const supabase = await getSupabaseServerClient()
 
   const targetOrderId = params.orderId || assignment.order_id
+  const orderLinked = await verifyOrderBelongsToAssignment(admin, assignment, targetOrderId)
+  if (!orderLinked) {
+    return { success: false as const, error: "Pedido não pertence a esta entrega." }
+  }
 
   const { data: order } = await admin
     .from("orders")
     .select("id, order_number, total_amount, paid_amount, paid_at, situation, store_id, buyer_id, customer_name, customer_id, finance_account_id, order_source, payment_breakdown, payment_method")
     .eq("id", targetOrderId)
+    .eq("partner_id", assignment.partner_id)
     .maybeSingle()
 
   if (!order) {
@@ -1347,6 +1401,7 @@ export async function driverConfirmPaymentAction(params: {
           updated_at: nowIso,
         })
         .eq("id", targetOrderId)
+        .eq("partner_id", assignment.partner_id)
 
       if (updateOrderError) {
         return { success: false as const, error: "Não foi possível registrar o recebimento no pedido." }
@@ -1386,6 +1441,7 @@ export async function driverConfirmPaymentAction(params: {
             updated_at: new Date().toISOString(),
           })
           .eq("id", targetOrderId)
+          .eq("partner_id", assignment.partner_id)
       }
     }
 

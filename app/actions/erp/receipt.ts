@@ -26,6 +26,7 @@ const getCachedPartnerReceiptHeader = (partnerId: string, storeId?: string) => u
                     .from("stores")
                     .select("id, name, description, cnpj, cpf, crt, contribuinte, inscricao_estadual, ie_isento, inscricao_municipal, phone")
                     .eq("id", storeId)
+                    .eq("partner_id", partnerId)
                     .maybeSingle()
                 : supabase
                     .from("stores")
@@ -43,7 +44,7 @@ const getCachedPartnerReceiptHeader = (partnerId: string, storeId?: string) => u
         if (!partner) throw new Error("Parceiro não encontrado")
 
         const store = storeRes.data
-        const effectiveStoreId = storeId || store?.id
+        const effectiveStoreId = store?.id || null
 
         let addrData: any = null
 

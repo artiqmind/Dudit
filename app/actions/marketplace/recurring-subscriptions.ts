@@ -238,6 +238,7 @@ export async function subscribeToRecurringPlanAction(input: {
     }
 
     const nextExecutionAt = await computeNextExecutionAt(admin, plan, new Date())
+    const initialStatus = Number(plan.price || 0) <= 0 ? "active" : "pending"
 
     const { data, error } = await admin
       .from("recurring_subscriptions")
@@ -246,7 +247,7 @@ export async function subscribeToRecurringPlanAction(input: {
         store_id: plan.store_id || null,
         customer_id: customerId,
         recurring_plan_id: input.planId,
-        status: "active",
+        status: initialStatus,
         next_execution_at: nextExecutionAt,
         delivery_type: deliveryType,
         delivery_address: input.deliveryAddress || null,
@@ -445,7 +446,7 @@ async function updateMySubscriptionStatus(
 
     const { data: sub } = await admin
       .from("recurring_subscriptions")
-      .select("id, partner_id, customer_id, customers!inner(user_id, marketplace_user_id)")
+      .select("id, partner_id, customer_id, status, customers!inner(user_id, marketplace_user_id)")
       .eq("id", subscriptionId)
       .maybeSingle()
 
@@ -453,10 +454,22 @@ async function updateMySubscriptionStatus(
       return { success: false, error: "Assinatura não encontrada." }
     }
 
+    const currentStatus = String((sub as any).status || "")
+    if (status === "active" && currentStatus !== "paused") {
+      return { success: false, error: "Apenas assinaturas pausadas podem ser reativadas diretamente." }
+    }
+    if (status === "paused" && !["active", "awaiting_restock"].includes(currentStatus)) {
+      return { success: false, error: "Apenas assinaturas ativas podem ser pausadas." }
+    }
+    if (status === "cancelled" && ["cancelled", "expired"].includes(currentStatus)) {
+      return { success: false, error: "Esta assinatura já está encerrada." }
+    }
+
     const { data, error } = await admin
       .from("recurring_subscriptions")
       .update({ status, ...extra, updated_at: new Date().toISOString() })
       .eq("id", subscriptionId)
+      .eq("status", currentStatus)
       .select("*")
       .single()
 

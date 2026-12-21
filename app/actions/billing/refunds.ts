@@ -640,12 +640,12 @@ export async function adminProcessRefundAction(input: z.input<typeof adminProces
             return { error: "O valor do estorno deve ser positivo e não pode exceder o valor solicitado." }
         }
 
-        // 4. Bloqueio de concorrência
+        // 4. Bloqueio de concorrência atômico (somente status "pending" pode adquirir o lock)
         const { data: locked, error: lockErr } = await supabase
             .from("billing_refund_requests")
             .update({ status: "under_review", updated_at: nowIso })
             .eq("id", data.refundRequestId)
-            .in("status", ["pending", "under_review"])
+            .eq("status", "pending")
             .select("id")
             .maybeSingle()
 
@@ -670,7 +670,7 @@ export async function adminProcessRefundAction(input: z.input<typeof adminProces
                     headers: {
                         Authorization: `Bearer ${accessToken}`,
                         "Content-Type": "application/json",
-                        "X-Idempotency-Key": data.idempotencyKey || `admin-refund-${refundReq.id}-${Date.now()}`,
+                        "X-Idempotency-Key": data.idempotencyKey || `admin-refund-${refundReq.id}`,
                     },
                     body: JSON.stringify(targetAmount ? { amount: targetAmount } : {}),
                 })

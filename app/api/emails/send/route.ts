@@ -105,9 +105,12 @@ async function handler(request: NextRequest) {
       return NextResponse.json({ error: "Corpo do email (HTML ou texto) é obrigatório" }, { status: 400 })
     }
 
-    // Validate email format
+    // Validate email format & cap recipient count to prevent relay amplification
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const recipients = Array.isArray(body.to) ? body.to : [body.to]
+    if (recipients.length === 0 || recipients.length > 50) {
+      return NextResponse.json({ error: "Número de destinatários inválido (máximo 50 por envio)." }, { status: 400 })
+    }
 
     for (const email of recipients) {
       if (!emailRegex.test(email)) {

@@ -1595,7 +1595,7 @@ export async function createAppointmentsAction(payload: AppointmentInput[]) {
 
     // -- Stock Movement Integration (store-aware, only finalize consumed when paid) --
     try {
-      const { handleAppointmentItemsStockMovement } = await import("@/app/actions/erp/appointment-items")
+      const { handleAppointmentItemsStockMovement } = await import("@/lib/erp/appointment-items-stock")
       for (let i = 0; i < createdRows.length; i++) {
         const row = createdRows[i]
         try {
@@ -2101,7 +2101,7 @@ export async function updateAppointmentAction(appointmentId: string, payload: Pa
 
     // -- Stock Movement Integration (store-aware, only finalize consumed when paid) --
     try {
-      const { handleAppointmentItemsStockMovement } = await import("@/app/actions/erp/appointment-items")
+      const { handleAppointmentItemsStockMovement } = await import("@/lib/erp/appointment-items-stock")
       await handleAppointmentItemsStockMovement({
         appointmentId: updated.id,
         partnerId,

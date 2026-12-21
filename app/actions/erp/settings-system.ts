@@ -25,7 +25,10 @@ export async function getPartnerTimezoneAction(partnerId: string) {
 
 export async function updatePartnerTimezoneAction(partnerId: string, timezone: string) {
   try {
-    await requirePermission(partnerId, "settings", "view")
+    const { roleId } = await requirePermission(partnerId, "settings", "view")
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false as const, error: "Acesso restrito a administradores e proprietários." }
+    }
     const supabase = await getSupabaseServerClient()
     const { error } = await supabase
       .from("stores")
@@ -73,7 +76,10 @@ export async function updateSystemSettingsAction(
   }
 ) {
   try {
-    await requirePermission(partnerId, "settings", "view")
+    const { roleId } = await requirePermission(partnerId, "settings", "view")
+    if (roleId !== "owner" && roleId !== "admin") {
+      return { success: false as const, error: "Acesso restrito a administradores e proprietários." }
+    }
     const supabase = createAdminClient()
 
     // 1. Update timezone in stores

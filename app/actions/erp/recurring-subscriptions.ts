@@ -10,7 +10,6 @@ import { RateLimitCategory } from "@/lib/rate-limiter"
 import { sanitizeNotes } from "@/lib/input-validator"
 import { revalidateTag } from "next/cache"
 import { logAuditEvent } from "@/lib/services/timeline.service"
-import { processDueRecurringExecutions } from "@/lib/services/recurring-execution.service"
 import type {
   RecurringListCursor,
   RecurringPlanItemType,
@@ -574,18 +573,6 @@ export async function getRecurringSubscriptionDetailAction(partnerId: string, su
   }
 }
 
-export async function runDueRecurringSubscriptionsAction(
-  limit = 100,
-  options: { deadline?: number } = {},
-) {
-  try {
-    const result = await processDueRecurringExecutions(limit, options)
-    return { success: true, data: result }
-  } catch (e: unknown) {
-    return { success: false, error: e instanceof Error ? e.message : "Erro no processamento" }
-  }
-}
-
 export async function getRecurringSubscriptionStatsAction(partnerId: string, options?: { storeId?: string | null }) {
   try {
     await requirePermission(partnerId, "recurring_subscriptions", "view")
@@ -618,21 +605,6 @@ export async function getRecurringSubscriptionStatsAction(partnerId: string, opt
     return { success: true, data: stats }
   } catch (e: unknown) {
     return { success: false, error: e instanceof Error ? e.message : "Erro ao carregar estatísticas" }
-  }
-}
-
-/**
- * Cron: janelas de consentimento de mudança de plano que venceram sem
- * resposta congelam a cobrança e aviso a loja.
- */
-export async function sweepExpiredPriceChangeWindowsAction(limit = 100) {
-  try {
-    const admin = getAdminClient()
-    const { expirePriceChangeWindows } = await import("@/lib/services/recurring/price-consent")
-    const result = await expirePriceChangeWindows(admin, { limit })
-    return { success: true, data: result }
-  } catch (e: unknown) {
-    return { success: false, error: e instanceof Error ? e.message : "Erro ao vencer janelas de mudança" }
   }
 }
 

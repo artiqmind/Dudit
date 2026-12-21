@@ -3,7 +3,7 @@ import { syncCancelledOrderAppointmentsAndTransactions } from "./sync-cancellati
 import { buildNotificationContent } from "@/lib/notifications/templates"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-vi.mock("@/app/actions/erp/appointment-items", () => ({
+vi.mock("@/lib/erp/appointment-items-stock", () => ({
   handleAppointmentItemsStockMovement: vi.fn().mockResolvedValue(undefined),
 }))
 

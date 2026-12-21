@@ -199,8 +199,9 @@ async function matchProduct(
     if (method === "sku_supplier" && product.codigo) {
       const { data } = await supabase
         .from("product_suppliers")
-        .select("product_id, products!inner(id, name, gtin, stock_quantity, cost_price, unit)")
+        .select("product_id, products!inner(id, name, gtin, stock_quantity, cost_price, unit, partner_id)")
         .eq("supplier_sku", product.codigo)
+        .eq("products.partner_id", partnerId)
         .not("products.status", "in", EXCLUDED_STATUSES)
         .maybeSingle()
 
@@ -1698,6 +1699,7 @@ export async function getImportFinanceAction(
 ): Promise<{ success: boolean; transactions?: any[]; error?: string }> {
   try {
     await requireUser()
+    await requirePermission(partnerId, "financial", "view")
     const supabase = await getSupabaseServerClient()
 
     const { data: xmlImport } = await supabase
@@ -1742,7 +1744,16 @@ export async function getImportStockMovementsAction(
 ): Promise<{ success: boolean; movements?: any[]; error?: string }> {
   try {
     await requireUser()
+    await requirePermission(partnerId, "stock_movements", "view")
     const supabase = await getSupabaseServerClient()
+
+    const { data: xmlImport } = await supabase
+      .from("xml_imports")
+      .select("id")
+      .eq("id", xmlImportId)
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!xmlImport) return { success: false, error: "Importação não encontrada" }
 
     const { data: items } = await supabase
       .from("xml_import_items")
@@ -1755,9 +1766,12 @@ export async function getImportStockMovementsAction(
       .map((i: any) => i.stock_movement_id)
       .filter(Boolean)
 
+    if (movementIds.length === 0) return { success: true, movements: [] }
+
     const { data: movements } = await supabase
       .from("stock_movements")
       .select("*, stock_movement_items(*)")
+      .eq("partner_id", partnerId)
       .in("id", movementIds)
 
     return { success: true, movements: movements || [] }

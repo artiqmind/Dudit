@@ -1,6 +1,6 @@
 "use server"
 
-import { requireUser } from "@/lib/auth/authorization"
+import { requirePartnerAccess, requireUser } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import {
@@ -39,8 +39,29 @@ export async function checkAppointmentOtpRequirementAction(params: {
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const admin = getAdminClient()
+
+    const { data: apt } = await admin
+      .from("appointments")
+      .select("id, partner_id, customer_id, customers(user_id, marketplace_user_id)")
+      .eq("id", params.appointmentId)
+      .maybeSingle()
+
+    if (!apt) {
+      return { success: false, requiresOtp: false, isConfirmed: false, error: "Agendamento não encontrado." }
+    }
+
+    const cust = Array.isArray((apt as any).customers) ? (apt as any).customers[0] : (apt as any).customers
+    const isCustomer = Boolean(cust && (cust.user_id === user.id || cust.marketplace_user_id === user.id))
+    if (!isCustomer) {
+      try {
+        await requirePartnerAccess(apt.partner_id, user)
+      } catch {
+        return { success: false, requiresOtp: false, isConfirmed: false, error: "Sem permissão para consultar este agendamento." }
+      }
+    }
+
     const req = await doesAppointmentRequireOtp(params.appointmentId, admin)
     if (!req.requiresOtp) {
       return { success: true, requiresOtp: false, isConfirmed: false }
@@ -77,6 +98,24 @@ export async function verifyAppointmentOtpAction(params: {
   try {
     const user = await requireUser()
     await requireRateLimit(RateLimitCategory.DELIVERY_OTP_REQUEST)
+    const admin = getAdminClient()
+
+    const { data: apt } = await admin
+      .from("appointments")
+      .select("id, partner_id")
+      .eq("id", params.appointmentId)
+      .maybeSingle()
+
+    if (!apt) {
+      return { success: false, error: "Agendamento não encontrado." }
+    }
+
+    try {
+      await requirePartnerAccess(apt.partner_id, user)
+    } catch {
+      return { success: false, error: "Sem permissão para validar código deste agendamento." }
+    }
+
     return await verifyAppointmentOtp({
       appointmentId: params.appointmentId,
       code: params.code,

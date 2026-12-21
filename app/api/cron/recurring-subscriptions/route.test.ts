@@ -2,11 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 
 // Mock dependencies
-vi.mock("@/app/actions/erp/recurring-subscriptions", () => ({
-  sweepExpiredPriceChangeWindowsAction: vi.fn().mockResolvedValue({ success: true, data: { frozen: 1 } }),
-  runDueRecurringSubscriptionsAction: vi.fn().mockResolvedValue({
-    success: true,
-    data: { claimed: 2, completed: 2, failed: 0, deferred: 0 },
+vi.mock("@/lib/services/recurring/price-consent", () => ({
+  expirePriceChangeWindows: vi.fn().mockResolvedValue({ frozen: 1 }),
+}))
+
+vi.mock("@/lib/services/recurring-execution.service", () => ({
+  processDueRecurringExecutions: vi.fn().mockResolvedValue({
+    claimed: 2,
+    completed: 2,
+    failed: 0,
+    deferred: 0,
   }),
 }))
 

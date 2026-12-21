@@ -94,7 +94,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     fullDescription:
       "Defina o intervalo recomendado de retorno para cada serviço (ex: corte de cabelo a cada 30 dias, limpeza de pele a cada 45 dias, revisão veicular a cada 6 meses). O sistema avisa o cliente no momento exato de agendar de novo.",
     price: 4.99,
-    imageSrc: "/images/addons/OrderBump.png",
+    imageSrc: "/images/addons/Recall.png",
     category: "retencao",
     features: [
       "Gatilho baseado no intervalo configurado em cada serviço",
@@ -116,7 +116,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     fullDescription:
       "Surpreenda seu cliente no dia mais especial do ano dele! O sistema identifica aniversariantes do dia e gera um cupom promocional para ele comemorar comprando de você.",
     price: 4.99,
-    imageSrc: "/images/addons/OrderBump.png",
+    imageSrc: "/images/addons/BirthdayVoucher.png",
     category: "fidelizacao",
     features: [
       "Identificação automática pela data de nascimento cadastrada",
@@ -138,7 +138,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     fullDescription:
       "Perfeito pra quem já tem sistema ou só quer vender pela vitrine da Dudit. Libera pagamento online (Mercado Pago), delivery local na sua cidade, envio nacional com SuperFrete e sobe seu limite pra 30 itens e 50 pedidos/mês.",
     price: 19.9,
-    imageSrc: "/images/icons/brands/Superfrete.png",
+    imageSrc: "/images/icons/PacoteVenda.png",
     category: "logistica",
     eligiblePlans: ["free"],
     features: [
@@ -901,7 +901,7 @@ export async function createAddonMpSubscription(
       ),
     )
     for (const staleId of pendingPreapprovalIds) {
-      await cancelMpPreapproval(staleId).catch(() => {})
+      await cancelMpPreapproval(staleId).catch(() => { })
     }
 
     // 5. Criar 1 único preapproval consolidado no Mercado Pago (1º add-on)
