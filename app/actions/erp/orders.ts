@@ -6108,7 +6108,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
   const { data: currentOrders } = await supabase
     .from("orders")
     .select(
-      "id, order_number, situation, delivery_status, delivery_type, delivery_breakdown, delivery_departure_at, delivery_arrived_at, delivery_completed_at, notes, total_amount, paid_amount, payment_method, payment_provider, payment_breakdown, checkout_fulfillment, payment_expires_at, payment_method_discount_amount, payment_method_extra_amount, finance_account_id, buyer_id, customer_name, customer_id, previous_situation_before_cancel, stock_restored_on_cancel, inventory_deducted, created_by, store_id, order_source, exchange_return_request_id, updated_at, order_items(product_id, variant_id, quantity), order_shipments(id, kind, status, paid_at, created_at)",
+      "id, order_number, situation, delivery_status, delivery_type, delivery_breakdown, delivery_departure_at, delivery_arrived_at, delivery_completed_at, notes, total_amount, paid_amount, payment_method, payment_provider, mp_payment_id, payment_breakdown, checkout_fulfillment, payment_expires_at, payment_method_discount_amount, payment_method_extra_amount, finance_account_id, buyer_id, customer_name, customer_id, previous_situation_before_cancel, stock_restored_on_cancel, inventory_deducted, created_by, store_id, order_source, exchange_return_request_id, updated_at, order_items(product_id, variant_id, quantity), order_shipments(id, kind, status, paid_at, created_at)",
     )
     .in("id", payload.orderIds)
     .eq("partner_id", payload.partnerId);

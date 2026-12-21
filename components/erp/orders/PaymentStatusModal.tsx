@@ -735,6 +735,12 @@ export default function PaymentStatusModal({
 
   const unpaidRealLegs = useMemo(() => {
     return breakdown.filter((leg) => {
+      const legStatus = String(
+        (leg as any)?.paymentStatus || (leg as any)?.mpPaymentStatus || "",
+      ).toLowerCase();
+      if (legStatus === "rejected" || legStatus === "cancelled") {
+        return false;
+      }
       const norm = String(leg.method || "").trim().toLowerCase();
       if (
         !norm ||
