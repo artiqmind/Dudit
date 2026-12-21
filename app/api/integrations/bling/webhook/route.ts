@@ -4,6 +4,7 @@ import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { captureError } from "@/lib/monitoring/sentry"
 import { processBlingWebhook, BLING_PROVIDER } from "@/lib/services/integrations/bling/bling-integration"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 export async function POST(req: Request) {
   const rateLimitResult = await checkRateLimitForAPI(RateLimitCategory.WEBHOOK, "bling-webhook")
@@ -116,6 +117,28 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (isQStashReadyForInternalJobs()) {
+      const eventId = payload?.eventId || payload?.id
+      const queued = await enqueueBackgroundJob({
+        path: "/api/internal/jobs/process-webhook",
+        body: {
+          provider: "bling",
+          partnerId,
+          payload,
+        },
+        retries: 4,
+        requireCronSecret: true,
+        deduplicationId: eventId ? `bling:${partnerId}:${String(eventId)}` : undefined,
+      })
+      if (queued.dispatched && queued.transport === "qstash") {
+        return NextResponse.json({
+          received: true,
+          queued: true,
+          event: payload?.event || "queued",
+        })
+      }
+    }
+
     const result = await processBlingWebhook(partnerId, payload)
     return NextResponse.json({
       received: true,

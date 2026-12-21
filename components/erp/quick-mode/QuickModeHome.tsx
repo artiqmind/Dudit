@@ -248,13 +248,22 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
 // Alias for backwards compatibility
 const QRCodeCard = VitrineHeroCard;
 
+const DUDIT_SUPPORT_WHATSAPP = "5518996229347";
+
+function getCatalogAssistWhatsAppUrl(storeName?: string) {
+    const text = storeName
+        ? `Olá! Quero ajuda para cadastrar o catálogo da minha loja (${storeName}) na Dudit.`
+        : "Olá! Quero ajuda para cadastrar meu catálogo na Dudit.";
+    return `https://wa.me/${DUDIT_SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`;
+}
+
 const helpIconMap: Record<string, React.ComponentType<any>> = {
     HelpCircleIcon,
     MailIcon,
     InfoIcon,
 };
 
-function HelpCard() {
+function HelpCard({ storeName }: { storeName?: string }) {
     const router = useRouter();
 
     const helpItems = [
@@ -263,7 +272,7 @@ function HelpCard() {
     ];
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between">
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between gap-4">
             <div>
                 <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight mb-1">
                     Ajuda e Suporte
@@ -285,6 +294,28 @@ function HelpCard() {
                     ))}
                 </div>
             </div>
+
+            <a
+                href={getCatalogAssistWhatsAppUrl(storeName)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
+            >
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
+                        <WhatsappIcon size={18} />
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                            A gente cadastra pra você
+                        </p>
+                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                            Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
+                        </p>
+                    </div>
+                </div>
+                <ChevronRightIcon size={16} className="text-brand-green shrink-0" />
+            </a>
         </div>
     );
 }
@@ -402,6 +433,7 @@ function ImportOptionsModal({
     sellsServices,
     isQuickMode,
     isErpMode,
+    storeName,
 }: {
     isOpen: boolean;
     onClose: () => void;
@@ -409,6 +441,7 @@ function ImportOptionsModal({
     sellsServices: boolean;
     isQuickMode: boolean;
     isErpMode: boolean;
+    storeName?: string;
 }) {
     const router = useRouter();
 
@@ -510,6 +543,29 @@ function ImportOptionsModal({
                         </div>
                     </FormSection>
                 )}
+
+                <a
+                    href={getCatalogAssistWhatsAppUrl(storeName)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onClose}
+                    className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
+                >
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
+                            <WhatsappIcon size={20} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                                A gente cadastra pra você de graça
+                            </p>
+                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                Tem catálogo no Instagram, PDF ou planilha? Manda no WhatsApp que a gente sobe tudo.
+                            </p>
+                        </div>
+                    </div>
+                    <ChevronRightIcon size={18} className="text-brand-green shrink-0" />
+                </a>
             </div>
         </DefaultModal>
     );
@@ -972,7 +1028,7 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     {/* Perfil de Vendedor + Ajuda e Suporte - 2 columns */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <QRCodeCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
-                        <HelpCard />
+                        <HelpCard storeName={data.storeName || undefined} />
                     </div>
 
                     {/* Plano + Modo ERP + Dicas + Feedback - 2 columns banners */}
@@ -994,6 +1050,7 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     sellsServices={currentImportOptions?.sellsServices ?? false}
                     isQuickMode={currentImportOptions?.isQuickMode ?? false}
                     isErpMode={currentImportOptions?.isErpMode ?? false}
+                    storeName={data.storeName || undefined}
                 />
 
                 <AlertModal

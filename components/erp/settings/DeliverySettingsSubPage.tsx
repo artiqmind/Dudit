@@ -38,6 +38,7 @@ import {
     upsertDeliveryFeeRuleAction,
     upsertPartnerDeliveryConfigAction,
     upsertServiceAttendanceSettingsAction,
+    updateCarrierAllowedStatesAction,
 } from "@/app/actions/shared/delivery"
 import {
     BRAZILIAN_STATES,
@@ -132,6 +133,8 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
     const [newRule, setNewRule] = useState<{ startTime: string; endTime: string; type: "fixed" | "multiplier"; value: string }>({ startTime: "18:00", endTime: "22:00", type: "fixed", value: "0" })
     const [rulePage, setRulePage] = useState(1)
     const [hasSuperFrete, setHasSuperFrete] = useState(false)
+    const [carrierAllowedStates, setCarrierAllowedStates] = useState<BrazilianStateUf[]>(() => BRAZILIAN_STATES.map((s) => s.uf))
+    const [savingCarrierStates, setSavingCarrierStates] = useState(false)
     const [carrierRules, setCarrierRules] = useState<CarrierFreeShippingRule[]>([])
     const [carrierRulePage, setCarrierRulePage] = useState(1)
     const [isCarrierRuleModalOpen, setIsCarrierRuleModalOpen] = useState(false)
@@ -181,6 +184,30 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
         setSettings(s => ({ ...s, deliveryPayer: payer }))
     }, [canConfigureLocalDelivery, openPlanUpgrade])
 
+    const saveCarrierStates = useCallback(async (): Promise<boolean> => {
+        if (carrierAllowedStates.length === 0) {
+            notifyError("Erro de validação", "Selecione pelo menos um estado para a transportadora.")
+            return false
+        }
+        setSavingCarrierStates(true)
+        const res = await updateCarrierAllowedStatesAction({
+            partnerId,
+            storeId,
+            states: carrierAllowedStates,
+        })
+        setSavingCarrierStates(false)
+        if (!res.success) {
+            notifyError("Erro ao salvar estados", res.error || "Não foi possível salvar os estados atendidos.")
+            return false
+        }
+        setCarrierAllowedStates(
+            res.states && res.states.length > 0
+                ? (res.states as BrazilianStateUf[])
+                : BRAZILIAN_STATES.map((s) => s.uf),
+        )
+        return true
+    }, [carrierAllowedStates, partnerId, storeId, notifyError])
+
     async function reload() {
         setLoading(true)
         const res = await getPartnerDeliveryConfigAction(partnerId, storeId)
@@ -191,6 +218,12 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
             setServiceAttendanceEnabled(Boolean(res.capability.serviceAttendanceEnabled))
             const sfEnabled = Boolean(res.hasSuperFrete)
             setHasSuperFrete(sfEnabled)
+            const storedCarrierStates = res.settings.carrierAllowedStates
+            setCarrierAllowedStates(
+                Array.isArray(storedCarrierStates) && storedCarrierStates.length > 0
+                    ? (storedCarrierStates as BrazilianStateUf[])
+                    : BRAZILIAN_STATES.map((s) => s.uf),
+            )
             setSettings({
                 baseFee: String(res.settings.baseFee || 0),
                 includedKm: String(res.settings.includedKm || 0),
@@ -316,6 +349,13 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
                                                     })
                                                     if (!svcRes.success) {
                                                         notifyError("Erro ao salvar atendimento", svcRes.error || "Não foi possível salvar as configurações de atendimento de serviços.")
+                                                    }
+                                                }
+                                                if (carrierEnabled && hasSuperFrete) {
+                                                    const carrierOk = await saveCarrierStates()
+                                                    if (!carrierOk) {
+                                                        setSaving(false)
+                                                        return
                                                     }
                                                 }
                                                 await reload()
@@ -726,11 +766,106 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, planGate, 
                                                     {/* Main Content - Left Column */}
                                                     <div className="col-span-12 lg:col-span-8 pr-0 lg:pr-12 space-y-6">
                                                         <FormSection
+                                                            title="Estados atendidos pela transportadora"
+                                                            titleRight={
+                                                                <Button
+                                                                    variant="outline"
+                                                                    className="shrink-0"
+                                                                    disabled={savingCarrierStates}
+                                                                    onClick={async () => {
+                                                                        const ok = await saveCarrierStates()
+                                                                        if (ok) {
+                                                                            notifySuccess("Estados atualizados", "Os estados atendidos pela transportadora foram salvos.")
+                                                                        }
+                                                                    }}
+                                                                >
+                                                                    {savingCarrierStates ? "Salvando..." : "Salvar estados"}
+                                                                </Button>
+                                                            }
+                                                        >
+                                                            <div className="space-y-4">
+                                                                <p className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">
+                                                                    Escolha em quais estados o frete por transportadora fica disponível no marketplace. Nos estados desmarcados a transportadora não é calculada nem exibida; no ERP apenas aparece um aviso.
+                                                                </p>
+                                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">
+                                                                        Estados ({carrierAllowedStates.length} de {BRAZILIAN_STATES.length} selecionados)
+                                                                    </span>
+                                                                    <div className="flex flex-wrap gap-1.5">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setCarrierAllowedStates(BRAZILIAN_STATES.map((s) => s.uf))}
+                                                                            className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${carrierAllowedStates.length === BRAZILIAN_STATES.length
+                                                                                ? "bg-brand-dark text-white border-brand-dark dark:bg-dark-heading dark:text-dark-background dark:border-dark-heading"
+                                                                                : "bg-white dark:bg-dark-surface text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-dark dark:hover:border-dark-heading"
+                                                                                }`}
+                                                                        >
+                                                                            Todos
+                                                                        </button>
+                                                                        {(["Sul", "Sudeste", "Centro-Oeste", "Nordeste", "Norte"] as const).map((region) => {
+                                                                            const regionUfs = BRAZILIAN_STATES.filter((s) => s.region === region).map((s) => s.uf)
+                                                                            const allSelected = regionUfs.every((uf) => carrierAllowedStates.includes(uf))
+                                                                            return (
+                                                                                <button
+                                                                                    key={region}
+                                                                                    type="button"
+                                                                                    onClick={() => {
+                                                                                        setCarrierAllowedStates((prev) => {
+                                                                                            const next = new Set(prev)
+                                                                                            if (allSelected) {
+                                                                                                regionUfs.forEach((uf) => next.delete(uf))
+                                                                                            } else {
+                                                                                                regionUfs.forEach((uf) => next.add(uf))
+                                                                                            }
+                                                                                            return Array.from(next).sort() as BrazilianStateUf[]
+                                                                                        })
+                                                                                    }}
+                                                                                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${allSelected
+                                                                                        ? "bg-brand-dark text-white border-brand-dark dark:bg-dark-heading dark:text-dark-background dark:border-dark-heading"
+                                                                                        : "bg-white dark:bg-dark-surface text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-dark dark:hover:border-dark-heading"
+                                                                                        }`}
+                                                                                >
+                                                                                    {region}
+                                                                                </button>
+                                                                            )
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                                <div className="grid grid-cols-5 sm:grid-cols-9 gap-2">
+                                                                    {BRAZILIAN_STATES.map((st) => {
+                                                                        const selected = carrierAllowedStates.includes(st.uf)
+                                                                        return (
+                                                                            <button
+                                                                                key={st.uf}
+                                                                                type="button"
+                                                                                title={st.name}
+                                                                                onClick={() => {
+                                                                                    setCarrierAllowedStates((prev) => {
+                                                                                        const exists = prev.includes(st.uf)
+                                                                                        return exists
+                                                                                            ? prev.filter((u) => u !== st.uf)
+                                                                                            : ([...prev, st.uf].sort() as BrazilianStateUf[])
+                                                                                    })
+                                                                                }}
+                                                                                className={`py-2 px-1 rounded-lg text-xs font-bold border transition-colors ${selected
+                                                                                    ? "bg-brand-dark text-white border-brand-dark dark:bg-dark-heading dark:text-dark-background dark:border-dark-heading"
+                                                                                    : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading border-brand-border dark:border-dark-border hover:bg-brand-gray/60 dark:hover:bg-dark-border/40"
+                                                                                    }`}
+                                                                            >
+                                                                                {st.uf}
+                                                                            </button>
+                                                                        )
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        </FormSection>
+
+                                                        <FormSection
                                                             title="Frete grátis por estado"
                                                             titleRight={
                                                                 <Button
                                                                     variant="link"
-                                                                    className="shrink-0 self-start sm:self-auto"
+                                                                    className="shrink-0"
                                                                     onClick={() => {
                                                                         setEditingCarrierRule(null)
                                                                         setCarrierRuleForm({

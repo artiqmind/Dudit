@@ -24,6 +24,11 @@ export default async function MapaPage() {
           address: sessionData.profile.city
               ? `${sessionData.profile.city} - ${sessionData.profile.state}`
               : null,
+          street: sessionData.profile.street || null,
+          number: sessionData.profile.number || null,
+          zip_code: sessionData.profile.zip_code || null,
+          city: sessionData.profile.city || null,
+          state: sessionData.profile.state || null,
       }
       : null
 

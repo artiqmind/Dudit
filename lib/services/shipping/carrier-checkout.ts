@@ -16,6 +16,7 @@ import {
   type ShippingItemLogistics,
 } from "@/lib/services/shipping/superfrete-integration"
 import {
+  isMelhorEnvioEnabled,
   MELHOR_ENVIO_DEFAULT_SERVICES,
   MELHOR_ENVIO_SERVICE_LABELS,
 } from "@/lib/services/shipping/melhorenvio"
@@ -27,7 +28,9 @@ import {
 import {
   applyCarrierFreeShippingToOptions,
   evaluateCarrierFreeShipping,
+  isCarrierStateAllowed,
   normalizeStateList,
+  resolveStateFromCep,
   type BrazilianStateUf,
   type CarrierFreeShippingRule,
 } from "@/lib/services/shipping/carrier-free-shipping"
@@ -139,6 +142,7 @@ export type CarrierUnavailableReason =
   | "not_connected"
   | "origin_missing"
   | "invalid_destination"
+  | "state_not_allowed"
   | "no_options"
   | "quote_failed"
 
@@ -160,6 +164,8 @@ export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
       return "Frete indisponível: cadastre o CEP de origem nas configurações da transportadora."
     case "invalid_destination":
       return "Informe um endereço com CEP válido para calcular o frete."
+    case "state_not_allowed":
+      return "A loja não realiza entregas por transportadora para este estado."
     case "no_options":
       return "Nenhuma transportadora disponível para este endereço."
     case "quote_failed":
@@ -273,6 +279,98 @@ interface ActiveCarrierProviderContext {
   melhorEnvioClient?: NonNullable<Awaited<ReturnType<typeof getValidMelhorEnvioClient>>>
 }
 
+// Cache curto dos estados atendidos pela transportadora por parceiro/loja.
+// Invalidado explicitamente ao salvar a configuração ou alterar a integração.
+const carrierAllowedStatesCache = new Map<string, { at: number; states: BrazilianStateUf[] | null }>()
+const CARRIER_ALLOWED_STATES_TTL_MS = 60_000
+
+export function invalidateCarrierAllowedStatesCache(partnerId?: string): void {
+  if (!partnerId) {
+    carrierAllowedStatesCache.clear()
+    return
+  }
+  for (const key of carrierAllowedStatesCache.keys()) {
+    if (key.startsWith(`${partnerId}|`)) carrierAllowedStatesCache.delete(key)
+  }
+}
+
+async function loadCarrierAllowedStates(
+  supabase: SupabaseClient,
+  partnerId: string,
+  storeId?: string | null,
+): Promise<BrazilianStateUf[] | null> {
+  const key = `${partnerId}|${storeId || ""}`
+  const cached = carrierAllowedStatesCache.get(key)
+  if (cached && Date.now() - cached.at <= CARRIER_ALLOWED_STATES_TTL_MS) {
+    return cached.states
+  }
+
+  try {
+    const { data: rows } = await supabase
+      .from("delivery_settings")
+      .select("store_id, carrier_allowed_states, updated_at")
+      .eq("partner_id", partnerId)
+      .order("updated_at", { ascending: false })
+
+    let selected: any = null
+    if (Array.isArray(rows) && rows.length > 0) {
+      if (storeId) {
+        selected = rows.find((r: any) => r.store_id === storeId) || null
+      }
+      if (!selected) {
+        const storeSpecific = rows.filter((r: any) => r.store_id && r.store_id !== storeId)
+        if (storeSpecific.length === 1 && !rows.some((r: any) => !r.store_id)) {
+          selected = storeSpecific[0]
+        } else if (storeSpecific.length > 1) {
+          const { data: stores } = await supabase
+            .from("stores")
+            .select("id")
+            .eq("partner_id", partnerId)
+            .order("is_headquarters", { ascending: false })
+            .order("created_at", { ascending: true })
+            .limit(1)
+          const hqId = stores?.[0]?.id || null
+          selected = (hqId && storeSpecific.find((r: any) => r.store_id === hqId)) || null
+        }
+      }
+      if (!selected) selected = rows.find((r: any) => r.store_id == null) || rows[0]
+    }
+
+    const raw = selected?.carrier_allowed_states
+    const states = Array.isArray(raw) && raw.length > 0 ? normalizeStateList(raw) : null
+    const normalized = states && states.length > 0 ? states : null
+    carrierAllowedStatesCache.set(key, { at: Date.now(), states: normalized })
+    return normalized
+  } catch {
+    return null
+  }
+}
+
+export async function getCarrierStateEligibility(
+  supabase: SupabaseClient,
+  input: {
+    partnerId: string
+    storeId?: string | null
+    toPostalCode?: string | null
+    destinationState?: string | null
+  },
+): Promise<{
+  allowed: boolean
+  destinationState: BrazilianStateUf | null
+  allowedStates: BrazilianStateUf[] | null
+}> {
+  const explicit = String(input.destinationState || "").trim().toUpperCase()
+  const destinationState = resolveStateFromCep(input.toPostalCode) || (
+    explicit.length === 2 ? (explicit as BrazilianStateUf) : null
+  )
+  const allowedStates = await loadCarrierAllowedStates(supabase, input.partnerId, input.storeId)
+  return {
+    allowed: isCarrierStateAllowed(allowedStates, destinationState),
+    destinationState,
+    allowedStates,
+  }
+}
+
 async function resolveStoreFallbackPostalCode(
   supabase: SupabaseClient,
   partnerId: string,
@@ -313,10 +411,11 @@ async function loadCarrierContext(
     return { ok: false, reason: "invalid_destination" }
   }
 
+  const meEnabled = isMelhorEnvioEnabled()
   const [plan, sfIntegration, meIntegration] = await Promise.all([
     getPartnerPlan(partnerId),
     findSuperFreteIntegration(supabase, partnerId),
-    findMelhorEnvioIntegration(supabase, partnerId),
+    meEnabled ? findMelhorEnvioIntegration(supabase, partnerId) : Promise.resolve(null),
   ])
 
   const carrierAllowed = await hasSuperFreteAccess(partnerId, plan?.slug || "free")
@@ -467,11 +566,24 @@ export async function quoteCarrierFreightOptions(
     toPostalCode: string
     items?: CarrierQuoteItemInput[]
     orderSubtotal?: number | null
+    /** false = não bloqueia por estado (usado no ERP, que apenas avisa). */
+    enforceStateRestriction?: boolean
   },
 ): Promise<CarrierQuoteResult> {
   const toPostalCode = String(input.toPostalCode || "").replace(/\D/g, "")
   if (!/^\d{8}$/.test(toPostalCode)) {
     return { available: false, reason: "invalid_destination" }
+  }
+
+  if (input.enforceStateRestriction !== false) {
+    const eligibility = await getCarrierStateEligibility(supabase, {
+      partnerId: input.partnerId,
+      storeId: input.storeId,
+      toPostalCode,
+    })
+    if (!eligibility.allowed) {
+      return { available: false, reason: "state_not_allowed" }
+    }
   }
 
   const itemsKey = input.items && input.items.length > 0

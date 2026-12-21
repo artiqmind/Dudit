@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { SecureLogger } from "@/lib/secure-logger"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000
 const MAX_WEBHOOK_BODY_BYTES = 256 * 1024
@@ -122,7 +123,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Could not queue webhook" }, { status: 503 })
     }
 
-    return NextResponse.json({ received: true, duplicate: error?.code === "23505" }, { status: 200 })
+    let queued = false
+    if (!error && isQStashReadyForInternalJobs()) {
+      const dispatch = await enqueueBackgroundJob({
+        path: "/api/internal/jobs/process-pending-webhooks",
+        body: { source: "subscription_webhook", eventType, resourceId: dataId },
+        retries: 3,
+        requireCronSecret: true,
+        deduplicationId: `mp-sub-drain:${idempotencyKey}`,
+      })
+      queued = dispatch.dispatched && dispatch.transport === "qstash"
+    }
+
+    return NextResponse.json(
+      { received: true, duplicate: error?.code === "23505", queued },
+      { status: 200 },
+    )
   } catch (error: any) {
     SecureLogger.error("[SUB_WEBHOOK] Ingestion failed", { error: error.message })
     return NextResponse.json({ error: "Webhook ingestion unavailable" }, { status: 503 })

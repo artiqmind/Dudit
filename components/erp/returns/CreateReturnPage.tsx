@@ -3552,7 +3552,7 @@ export default function CreateReturnPage({
                                             )}
 
                                             {showDeliverySidebar && (
-                                                <SidebarCard title="Instruções de devolução / coleta">
+                                                <SidebarCard title="Instruções de devolução / coleta" hasTopStrip>
                                                     {reverseLogisticsMethod === "not_required" ? (
                                                         <p className="text-sm text-brand-inactive-text dark:text-dark-body">
                                                             Esta devolução não precisa de retorno físico do item.
@@ -3579,7 +3579,7 @@ export default function CreateReturnPage({
                                             )}
 
                                             {showStockSidebar && (
-                                                <SidebarCard title="Observação do recebimento">
+                                                <SidebarCard title="Observação do recebimento" hasTopStrip>
                                                     <FormTextarea
                                                         name="stockReceiptNotes"
                                                         label="Observação do recebimento (opcional)"

@@ -57,6 +57,7 @@ const cleanRuntimeStatusCache = new Map<string, { data: SecureRuntimeStatus; exp
 const RATE_LIMIT_EXEMPT_PATHS = [
   "/api/health",
   "/api/internal/jobs/process-pending-webhooks",
+  "/api/internal/jobs/process-webhook",
   "/api/assets/qr-dino",
   "/api/upload-image",
   "/api/r2/video-upload",
@@ -87,6 +88,7 @@ const RATE_LIMIT_EXEMPT_PATHS = [
   "/api/integrations/tiny/webhook",
   "/api/log-error",
   "/api/shipping/superfrete/webhook",
+  "/api/shipping/melhor-envio/webhook",
 ]
 
 function isPublicPath(pathname: string): boolean {

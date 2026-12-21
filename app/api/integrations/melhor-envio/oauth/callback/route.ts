@@ -7,6 +7,7 @@ import { timingSafeStringEqual } from "@/lib/security/timing-safe"
 import {
   createMelhorEnvioClient,
   exchangeMelhorEnvioAuthCode,
+  isMelhorEnvioEnabled,
   MELHOR_ENVIO_DEFAULT_SERVICES,
   type MelhorEnvioEnvironment,
 } from "@/lib/services/shipping/melhorenvio"
@@ -87,6 +88,10 @@ export async function GET(request: NextRequest) {
   const appUrl = normalizeBaseUrl(
     process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin || "https://dudit.com.br",
   )
+
+  if (!isMelhorEnvioEnabled()) {
+    return NextResponse.redirect(`${appUrl}/erp/configuracoes?tab=integracoes&melhor_envio_error=disabled`)
+  }
 
   const code = request.nextUrl.searchParams.get("code")
   const state = request.nextUrl.searchParams.get("state")

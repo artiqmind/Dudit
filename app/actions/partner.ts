@@ -240,37 +240,24 @@ export async function createPartnerAction(data: CreatePartnerData) {
 
     // Contas padrão (Caixa/Conta bancária) são gerenciadas por migrations/trigger no banco.
 
-    // Criar métodos de pagamento padrão
-    await supabaseAdmin.from("payment_methods").insert([
-      {
+    // Criar método de pagamento padrão (somente Dinheiro).
+    // O trigger trg_create_default_cash_payment_method_for_partner já cria o
+    // Dinheiro no insert do parceiro; checa antes para não duplicar.
+    const { data: existingDefaultMethods } = await supabaseAdmin
+      .from("payment_methods")
+      .select("id")
+      .eq("partner_id", partner.id)
+      .limit(1)
+    if (!existingDefaultMethods || existingDefaultMethods.length === 0) {
+      await supabaseAdmin.from("payment_methods").insert({
         partner_id: partner.id,
         name: "Dinheiro",
         payment_type: "dinheiro",
         type: "cash",
         is_active: true,
-      },
-      {
-        partner_id: partner.id,
-        name: "Pix",
-        payment_type: "pix",
-        type: "pix",
-        is_active: true,
-      },
-      {
-        partner_id: partner.id,
-        name: "Cartão de Credito",
-        payment_type: "credito",
-        type: "credit_card",
-        is_active: true,
-      },
-      {
-        partner_id: partner.id,
-        name: "Cartao de Debito",
-        payment_type: "debito",
-        type: "debit_card",
-        is_active: true,
-      },
-    ])
+        is_default: true,
+      })
+    }
 
     // Send partner account created email via SMTP2GO
     try {

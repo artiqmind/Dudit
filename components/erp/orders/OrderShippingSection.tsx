@@ -62,6 +62,7 @@ export function OrderShippingSection({ orderId, partnerId, order, onRefresh }: O
     const [quoteOptions, setQuoteOptions] = useState<any[]>([])
     const [quotesLoading, setQuotesLoading] = useState(false)
     const [quotesError, setQuotesError] = useState<string | null>(null)
+    const [quotesStateWarning, setQuotesStateWarning] = useState<string | null>(null)
     const [selectedService, setSelectedService] = useState<number | null>(null)
 
     // Uma única action rápida: gate + shipment numa cadeia de auth só e sem
@@ -132,11 +133,13 @@ export function OrderShippingSection({ orderId, partnerId, order, onRefresh }: O
         let active = true
         setQuotesLoading(true)
         setQuotesError(null)
+        setQuotesStateWarning(null)
         getOrderShippingQuoteAction({ orderId })
             .then((res) => {
                 if (!active) return
                 if (res.success) {
                     setQuoteOptions(res.quotes)
+                    setQuotesStateWarning(res.stateWarning || null)
                     if (res.quotes.length === 0) {
                         setQuotesError("Nenhuma opção de frete encontrada.")
                         setSelectedService(null)
@@ -310,6 +313,13 @@ export function OrderShippingSection({ orderId, partnerId, order, onRefresh }: O
 
                     {needsQuoteSelection && (
                         <div className="space-y-2">
+                            {quotesStateWarning && (
+                                <InfoCard
+                                    color="orange"
+                                    title="Estado não atendido pela transportadora"
+                                    message={quotesStateWarning}
+                                />
+                            )}
                             <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
                                 Selecione o serviço de frete
                             </p>

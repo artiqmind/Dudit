@@ -4,6 +4,7 @@ import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { captureError } from "@/lib/monitoring/sentry"
 import { processTinyWebhook, TINY_PROVIDER } from "@/lib/services/integrations/tiny/tiny-integration"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 export async function POST(req: Request) {
   const rateLimitResult = await checkRateLimitForAPI(
@@ -121,6 +122,27 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (isQStashReadyForInternalJobs()) {
+      const queued = await enqueueBackgroundJob({
+        path: "/api/internal/jobs/process-webhook",
+        body: {
+          provider: "tiny",
+          partnerId,
+          integrationId: integration.id,
+          payload,
+        },
+        retries: 4,
+        requireCronSecret: true,
+      })
+      if (queued.dispatched && queued.transport === "qstash") {
+        return NextResponse.json({
+          received: true,
+          queued: true,
+          event: payload?.tipo || payload?.event || "queued",
+        })
+      }
+    }
+
     const result = await processTinyWebhook(partnerId, payload)
     await recordWebhookPing(result.event || "processed")
     return NextResponse.json({

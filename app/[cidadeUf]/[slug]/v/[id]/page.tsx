@@ -132,6 +132,11 @@ export default async function VendorPage({
     user_id: user?.id,
     full_name: sessionData.profile.full_name, 
     address: sessionData.profile.city ? `${sessionData.profile.city} - ${sessionData.profile.state}` : null, 
+    street: sessionData.profile.street || null,
+    number: sessionData.profile.number || null,
+    zip_code: sessionData.profile.zip_code || null,
+    city: sessionData.profile.city || null,
+    state: sessionData.profile.state || null,
     avatar_url: sessionData.profile.avatar_url || null, 
     latitude: sessionData.profile.latitude, 
     longitude: sessionData.profile.longitude 

@@ -24,6 +24,10 @@ export interface EnqueueBackgroundJobOptions {
   retries?: number
   /** Optional deduplication key to prevent duplicate enqueues within QStash's window */
   deduplicationId?: string
+  /** Optional extra headers forwarded by QStash (Upstash-Forward-<Name>) to the target endpoint */
+  forwardHeaders?: Record<string, string>
+  /** Require INTERNAL_CRON_SECRET before dispatching to QStash (prevents unauthenticated loops) */
+  requireCronSecret?: boolean
   /** Optional inline fallback executed if neither QStash nor APP_URL is configured */
   inlineFallback?: () => Promise<void>
 }
@@ -38,6 +42,14 @@ const QSTASH_BASE_URL = (process.env.QSTASH_URL || "https://qstash.upstash.io").
 export function isQStashConfigured(): boolean {
   const token = process.env.QSTASH_TOKEN?.trim()
   return Boolean(token && token.length > 10)
+}
+
+export function isQStashReadyForInternalJobs(): boolean {
+  return (
+    isQStashConfigured() &&
+    Boolean(process.env.INTERNAL_CRON_SECRET?.trim()) &&
+    Boolean(resolveAppBaseUrl())
+  )
 }
 
 function resolveAppBaseUrl(): string | null {
@@ -58,7 +70,12 @@ export async function enqueueBackgroundJob(
   const cronSecret = process.env.INTERNAL_CRON_SECRET?.trim() || ""
 
   // 1. Preferred path: Upstash QStash (managed HTTP queue with retries + delay + DLQ)
-  if (isQStashConfigured() && baseUrl) {
+  const canUseQStash =
+    isQStashConfigured() &&
+    Boolean(baseUrl) &&
+    (!options.requireCronSecret || Boolean(cronSecret))
+
+  if (canUseQStash && baseUrl) {
     const targetUrl = `${baseUrl}${normalizedPath}`
     const qstashUrl = `${QSTASH_BASE_URL}/v2/publish/${targetUrl}`
     const headers: Record<string, string> = {
@@ -75,6 +92,13 @@ export async function enqueueBackgroundJob(
     if (cronSecret) {
       headers["Upstash-Forward-x-cron-secret"] = cronSecret
       headers["Upstash-Forward-Authorization"] = `Bearer ${cronSecret}`
+    }
+    if (options.forwardHeaders) {
+      for (const [key, value] of Object.entries(options.forwardHeaders)) {
+        if (key && value) {
+          headers[`Upstash-Forward-${key}`] = value
+        }
+      }
     }
 
     try {
@@ -114,6 +138,13 @@ export async function enqueueBackgroundJob(
     if (cronSecret) {
       headers["x-cron-secret"] = cronSecret
       headers["Authorization"] = `Bearer ${cronSecret}`
+    }
+    if (options.forwardHeaders) {
+      for (const [key, value] of Object.entries(options.forwardHeaders)) {
+        if (key && value) {
+          headers[key] = value
+        }
+      }
     }
 
     try {

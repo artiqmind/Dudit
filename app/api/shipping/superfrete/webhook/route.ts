@@ -6,6 +6,7 @@ import { captureError } from "@/lib/monitoring/sentry"
 import { applySuperFreteShipmentStatus } from "@/lib/services/shipping/superfrete-status-sync"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 const SUPERFRETE_PROVIDER = "superfrete"
 
@@ -82,21 +83,41 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
       }
 
+      const shipmentData = {
+        status: data.status,
+        event,
+        tracking,
+        trackingUrl: tracking_url,
+        paidAt: data.paid_at,
+        createdAt: data.created_at,
+        generatedAt: data.generated_at,
+        postedAt: data.posted_at,
+        deliveredAt: data.delivered_at,
+        canceledAt: data.canceled_at,
+      }
+
+      if (isQStashReadyForInternalJobs()) {
+        const queued = await enqueueBackgroundJob({
+          path: "/api/internal/jobs/process-webhook",
+          body: {
+            provider: "shipping",
+            shippingProvider: "superfrete",
+            shipmentId: shipment.id,
+            data: shipmentData,
+          },
+          retries: 4,
+          requireCronSecret: true,
+          deduplicationId: `shipping:sf:${shipment.id}:${event}:${data.status || ""}`,
+        })
+        if (queued.dispatched && queued.transport === "qstash") {
+          continue
+        }
+      }
+
       await applySuperFreteShipmentStatus({
         supabase,
         shipment,
-        data: {
-          status: data.status,
-          event,
-          tracking,
-          trackingUrl: tracking_url,
-          paidAt: data.paid_at,
-          createdAt: data.created_at,
-          generatedAt: data.generated_at,
-          postedAt: data.posted_at,
-          deliveredAt: data.delivered_at,
-          canceledAt: data.canceled_at,
-        },
+        data: shipmentData,
         source: "webhook",
       })
     }

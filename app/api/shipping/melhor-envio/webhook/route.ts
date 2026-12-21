@@ -12,6 +12,7 @@ import { applySuperFreteShipmentStatus } from "@/lib/services/shipping/superfret
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { captureError } from "@/lib/monitoring/sentry"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 function deriveStatusFromEvent(event: string, rawStatus?: string | null): string {
   if (rawStatus && typeof rawStatus === "string" && rawStatus.trim()) {
@@ -139,21 +140,41 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
       }
 
+      const shipmentData = {
+        status,
+        event,
+        tracking: trackingCode,
+        trackingUrl,
+        paidAt: data.paid_at,
+        createdAt: data.created_at,
+        generatedAt: data.generated_at,
+        postedAt: data.posted_at,
+        deliveredAt: data.delivered_at,
+        canceledAt: data.canceled_at || data.expired_at,
+      }
+
+      if (isQStashReadyForInternalJobs()) {
+        const queued = await enqueueBackgroundJob({
+          path: "/api/internal/jobs/process-webhook",
+          body: {
+            provider: "shipping",
+            shippingProvider: "melhor_envio",
+            shipmentId: shipment.id,
+            data: shipmentData,
+          },
+          retries: 4,
+          requireCronSecret: true,
+          deduplicationId: `shipping:me:${shipment.id}:${event}:${status}`,
+        })
+        if (queued.dispatched && queued.transport === "qstash") {
+          continue
+        }
+      }
+
       await applySuperFreteShipmentStatus({
         supabase,
         shipment,
-        data: {
-          status,
-          event,
-          tracking: trackingCode,
-          trackingUrl,
-          paidAt: data.paid_at,
-          createdAt: data.created_at,
-          generatedAt: data.generated_at,
-          postedAt: data.posted_at,
-          deliveredAt: data.delivered_at,
-          canceledAt: data.canceled_at || data.expired_at,
-        },
+        data: shipmentData,
         source: "webhook",
       })
     }

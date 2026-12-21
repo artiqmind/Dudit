@@ -130,6 +130,7 @@ export default function POSShippingSheet({
     const [carrierOptions, setCarrierOptions] = useState<CarrierFreightOption[]>([])
     const [carrierLoading, setCarrierLoading] = useState(false)
     const [carrierError, setCarrierError] = useState<string | null>(null)
+    const [carrierStateWarning, setCarrierStateWarning] = useState<string | null>(null)
     const [selectedCarrierServiceId, setSelectedCarrierServiceId] = useState<number | null>(null)
     const [carrierRetryNonce, setCarrierRetryNonce] = useState(0)
     const carrierFetchedCepRef = useRef<string | null>(null)
@@ -181,6 +182,7 @@ export default function POSShippingSheet({
         setCarrierOptions([])
         setCarrierLoading(false)
         setCarrierError(null)
+        setCarrierStateWarning(null)
         setSelectedCarrierServiceId(null)
         setDeliveryStatus(initialDeliveryStatus || "")
         carrierFetchedCepRef.current = null
@@ -392,6 +394,7 @@ export default function POSShippingSheet({
         if (destinationCep.length === 8) {
             setCarrierLoading(true)
             setCarrierError(null)
+            setCarrierStateWarning(null)
             const carrierItems = (items || []).map((it: any) => ({
                 productId: it.productId || it.product_id || it.id,
                 quantity: Math.max(1, Number(it.quantity || 1)),
@@ -402,12 +405,14 @@ export default function POSShippingSheet({
                 toPostalCode: destinationCep,
                 items: carrierItems,
                 orderSubtotal: orderSubtotalNumber,
+                context: "erp",
             })
                 .then((res) => {
                     if (carrierFetchIdRef.current !== fetchId) return
                     if (res.success && res.options.length > 0) {
                         setCarrierOptions(res.options)
                         setCarrierError(null)
+                        setCarrierStateWarning(res.stateWarning || null)
                         if (initialCarrierServiceId != null) {
                             const match = res.options.find((o) => o.serviceId === initialCarrierServiceId)
                             setSelectedCarrierServiceId(match ? match.serviceId : res.options[0].serviceId)
@@ -493,6 +498,13 @@ export default function POSShippingSheet({
                         )}
                         {carrierSectionVisible && (
                             <div className="space-y-2">
+                                {carrierStateWarning && (
+                                    <InfoCard
+                                        color="orange"
+                                        title="Estado não atendido pela transportadora"
+                                        message={carrierStateWarning}
+                                    />
+                                )}
                                 {carrierLoading && (
                                     <p className="text-xs text-brand-inactive-text dark:text-dark-body">
                                         Calculando opções de transporte...

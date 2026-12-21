@@ -26,10 +26,17 @@ function mapSettingsRow(row: any): DeliverySettings {
     includedKm: Number(row?.included_km || 0),
     extraKmPrice: Number(row?.extra_km_price || 0),
     maxDeliveryKm: row?.max_delivery_km == null ? null : Number(row.max_delivery_km),
-    isDeliveryEnabled: Boolean(row?.is_delivery_enabled ?? true),
+    isDeliveryEnabled: Boolean(row?.is_delivery_enabled ?? false),
     isPickupEnabled: Boolean(row?.is_pickup_enabled ?? true),
     freeDeliveryThreshold: row?.free_delivery_threshold == null ? null : Number(row.free_delivery_threshold),
     deliveryPayer: row?.delivery_payer === "seller" ? "seller" : "customer",
+    carrierAllowedStates: Array.isArray(row?.carrier_allowed_states) && row.carrier_allowed_states.length > 0
+      ? Array.from(new Set<string>(
+          row.carrier_allowed_states
+            .map((s: unknown) => String(s || "").trim().toUpperCase())
+            .filter((s: string) => s.length === 2),
+        )).sort()
+      : null,
   }
 }
 
@@ -130,10 +137,15 @@ import {
   type DeliveryContext,
 } from "@/lib/delivery/order-cache"
 import {
+  BRAZILIAN_STATES,
   normalizeStateList,
   type CarrierFreeShippingAppliesTo,
   type CarrierFreeShippingRule,
 } from "@/lib/services/shipping/carrier-free-shipping"
+import {
+  clearCarrierQuoteCache,
+  invalidateCarrierAllowedStatesCache,
+} from "@/lib/services/shipping/carrier-checkout"
 
 async function resolveDeliveryContext(
   supabase: any,
@@ -436,6 +448,68 @@ export async function upsertPartnerDeliveryConfigAction(input: {
   invalidateDeliveryContextCache(input.partnerId)
   invalidateStoreCapabilityCache(input.partnerId)
   return { success: true as const }
+}
+
+/**
+ * Define em quais estados a loja aceita entrega via transportadora.
+ * Lista vazia/todos os estados é normalizada para null (= todos).
+ */
+export async function updateCarrierAllowedStatesAction(input: {
+  partnerId: string
+  storeId?: string | null
+  states: string[]
+}): Promise<{ success: true; states: string[] | null } | { success: false; error: string }> {
+  await requireUser()
+  await requirePartnerAccessWithPermission(input.partnerId, "settings", "settings_delivery")
+  if (input.storeId) {
+    await requireStoreAccess(input.storeId, input.partnerId)
+  }
+
+  const normalized = normalizeStateList(input.states)
+  if (normalized.length === 0) {
+    return { success: false, error: "Selecione pelo menos um estado para a transportadora." }
+  }
+  const allStates = normalized.length === BRAZILIAN_STATES.length
+  const storedStates = allStates ? null : normalized
+
+  const supabase = getAdminClient()
+  const storeId = input.storeId || null
+  let query = supabase.from("delivery_settings").select("id").eq("partner_id", input.partnerId)
+  if (storeId) {
+    query = query.eq("store_id", storeId)
+  } else {
+    query = query.is("store_id", null)
+  }
+  const { data: existing } = await query.maybeSingle()
+
+  let error: any
+  if (existing) {
+    ; ({ error } = await supabase
+      .from("delivery_settings")
+      .update({ carrier_allowed_states: storedStates, updated_at: new Date().toISOString() })
+      .eq("id", existing.id))
+  } else {
+    ; ({ error } = await supabase.from("delivery_settings").insert({
+      partner_id: input.partnerId,
+      store_id: storeId,
+      base_fee: 0,
+      included_km: 0,
+      extra_km_price: 0,
+      is_delivery_enabled: false,
+      is_pickup_enabled: true,
+      carrier_allowed_states: storedStates,
+      updated_at: new Date().toISOString(),
+    }))
+  }
+
+  if (error) return { success: false, error: error.message }
+
+  invalidatePartnerDeliveryConfigCache(input.partnerId)
+  invalidateDeliveryContextCache(input.partnerId)
+  invalidateStoreCapabilityCache(input.partnerId)
+  invalidateCarrierAllowedStatesCache(input.partnerId)
+  clearCarrierQuoteCache(input.partnerId)
+  return { success: true as const, states: storedStates }
 }
 
 export async function upsertDeliveryFeeRuleAction(input: {

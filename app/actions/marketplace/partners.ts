@@ -1084,13 +1084,23 @@ export async function registerPartner(data: any) {
       }
     }
 
-    // 4. Cria métodos de pagamento padrão
-    await supabaseAdmin.from("payment_methods").insert([
-      { partner_id: newPartner.id, name: "Dinheiro", payment_type: "dinheiro", type: "cash", is_active: true },
-      { partner_id: newPartner.id, name: "Pix", payment_type: "pix", type: "pix", is_active: true },
-      { partner_id: newPartner.id, name: "Cartão de Credito", payment_type: "credito", type: "credit_card", is_active: true },
-      { partner_id: newPartner.id, name: "Cartao de Debito", payment_type: "debito", type: "debit_card", is_active: true },
-    ])
+    // 4. Método de pagamento padrão (somente Dinheiro; idempotente porque o
+    // trigger do banco já cria o Dinheiro ao inserir o parceiro).
+    const { data: existingDefaultMethods } = await supabaseAdmin
+      .from("payment_methods")
+      .select("id")
+      .eq("partner_id", newPartner.id)
+      .limit(1)
+    if (!existingDefaultMethods || existingDefaultMethods.length === 0) {
+      await supabaseAdmin.from("payment_methods").insert({
+        partner_id: newPartner.id,
+        name: "Dinheiro",
+        payment_type: "dinheiro",
+        type: "cash",
+        is_active: true,
+        is_default: true,
+      })
+    }
 
     // 5. Categorias financeiras padrão
     const defaultCategories = [

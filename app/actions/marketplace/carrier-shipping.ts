@@ -5,6 +5,7 @@ import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import {
   quoteCarrierFreightOptions,
+  getCarrierStateEligibility,
   carrierReasonMessage,
   type CarrierFreightOption,
   type CarrierUnavailableReason,
@@ -21,6 +22,8 @@ export async function quoteCarrierFreightAction(input: {
   toPostalCode: string
   items?: CarrierQuoteItemInput[]
   orderSubtotal?: number | null
+  /** "erp" permite cotar mesmo em estado não atendido, retornando apenas um aviso. */
+  context?: "marketplace" | "erp"
 }): Promise<
   | {
       success: true
@@ -28,6 +31,7 @@ export async function quoteCarrierFreightAction(input: {
       fromPostalCode: string
       destinationState?: string | null
       freeShippingThreshold?: number | null
+      stateWarning?: string | null
     }
   | { success: false; error: string; reason: CarrierUnavailableReason }
 > {
@@ -39,12 +43,25 @@ export async function quoteCarrierFreightAction(input: {
 
   try {
     const supabase = getAdminClient()
+    const isErp = input.context === "erp"
+    let stateWarning: string | null = null
+    if (isErp) {
+      const eligibility = await getCarrierStateEligibility(supabase, {
+        partnerId: input.partnerId,
+        storeId: input.storeId,
+        toPostalCode: input.toPostalCode,
+      })
+      if (!eligibility.allowed) {
+        stateWarning = "Atenção: este estado não está habilitado para entrega via transportadora nas configurações da loja. Você pode continuar se quiser."
+      }
+    }
     const result = await quoteCarrierFreightOptions(supabase, {
       partnerId: input.partnerId,
       storeId: input.storeId,
       toPostalCode: input.toPostalCode,
       items: input.items,
       orderSubtotal: input.orderSubtotal,
+      enforceStateRestriction: !isErp,
     })
     if (!result.available) {
       return { success: false, error: carrierReasonMessage(result.reason), reason: result.reason }
@@ -55,6 +72,7 @@ export async function quoteCarrierFreightAction(input: {
       fromPostalCode: result.fromPostalCode,
       destinationState: result.destinationState ?? null,
       freeShippingThreshold: result.freeShippingThreshold ?? null,
+      stateWarning,
     }
   } catch {
     return { success: false, error: carrierReasonMessage("quote_failed"), reason: "quote_failed" }

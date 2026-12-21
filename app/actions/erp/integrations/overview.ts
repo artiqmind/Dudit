@@ -33,7 +33,7 @@ import {
   resolveMelhorEnvioEnvironment,
   resolveMelhorEnvioOAuthAppCredentials,
 } from "@/lib/services/shipping/melhorenvio-integration"
-import { MELHOR_ENVIO_DEFAULT_SERVICES } from "@/lib/services/shipping/melhorenvio"
+import { isMelhorEnvioEnabled, MELHOR_ENVIO_DEFAULT_SERVICES } from "@/lib/services/shipping/melhorenvio"
 import {
   MERCADOPAGO_PROVIDER,
   mapToMpPartnerFields,
@@ -164,7 +164,7 @@ export async function getIntegrationsOverviewAction(): Promise<{
         }
       })(),
       (async (): Promise<MelhorEnvioStatus | null> => {
-        if (!superFreteAllowed) return null
+        if (!superFreteAllowed || !isMelhorEnvioEnabled()) return null
         const integration = bySlug.get(MELHOR_ENVIO_PROVIDER) ?? null
         const connected = integration?.status === "connected" && Boolean(integration?.access_token_encrypted)
         const cfg = (integration?.config as MelhorEnvioConfig) || {}

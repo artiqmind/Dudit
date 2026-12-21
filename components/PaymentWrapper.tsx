@@ -1305,7 +1305,7 @@ export function PaymentWrapper({
                                     </div>
                                 </div>
 
-                                <div className="flex items-center justify-between mb-6 mt-4">
+                                <div className="flex items-center justify-between mb-6 mt-12">
                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body">Valor a pagar</span>
                                     <span className="text-2xl font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(amount)}</span>
                                 </div>

@@ -12,6 +12,7 @@ import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { isUuid } from "@/lib/utils/short-id"
 import { processMercadoPagoChargebackWebhook } from "@/lib/services/chargeback.service"
+import { enqueueBackgroundJob, isQStashReadyForInternalJobs } from "@/lib/queue/dispatch"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -239,6 +240,24 @@ export async function POST(request: NextRequest) {
         })
         SecureLogger.error("[WEBHOOK] Internal replay failed", { error: error.message })
         return NextResponse.json({ received: false, error: "Processing failed" }, { status: 503 })
+      }
+    }
+
+    if (isQStashReadyForInternalJobs()) {
+      const qs = request.nextUrl.search || ""
+      const queued = await enqueueBackgroundJob({
+        path: `/api/mercadopago/webhook${qs}`,
+        body: normalizedBody,
+        retries: 4,
+        requireCronSecret: true,
+        deduplicationId: `mp:${eventType || "event"}:${paymentId}:${requestId}`,
+        forwardHeaders: {
+          "x-signature": signature,
+          "x-request-id": requestId,
+        },
+      })
+      if (queued.dispatched && queued.transport === "qstash") {
+        return NextResponse.json({ received: true, queued: true }, { status: 200 })
       }
     }
 
@@ -1297,11 +1316,12 @@ async function processWebhookWithRetry(
         .maybeSingle()
 
       if (notifyOrder) {
-        import("@/lib/services/notification-automation.service")
-          .then(({ onOrderStatusChanged }) =>
-            onOrderStatusChanged(notifyOrder, orderStatus, undefined),
-          )
-          .catch(console.error)
+        try {
+          const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
+          await onOrderStatusChanged(notifyOrder, orderStatus, undefined)
+        } catch (notifyErr) {
+          console.error("[WEBHOOK] onOrderStatusChanged failed", notifyErr)
+        }
       }
 
       // Log audit event for timeline/history when order is cancelled via webhook

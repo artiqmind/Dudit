@@ -53,6 +53,11 @@ export type MarketplaceCartPageData = {
     full_name: string | null
     address: string | null
     avatar_url: string | null
+    street?: string | null
+    number?: string | null
+    zip_code?: string | null
+    city?: string | null
+    state?: string | null
   } | null
   userAddresses: any[]
 }
@@ -222,6 +227,11 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
           ? `${defaultAddress.city} - ${defaultAddress.state}`
           : null,
         avatar_url: null,
+        street: defaultAddress?.street || null,
+        number: defaultAddress?.number || null,
+        zip_code: defaultAddress?.zip_code || null,
+        city: defaultAddress?.city || null,
+        state: defaultAddress?.state || null,
       }
       : null,
     userAddresses,
@@ -2082,19 +2092,27 @@ export async function checkoutCartAction(
   await revalidateCart(user.id)
   await revalidateOrders(partnerId)
 
-  import("@/lib/services/notification-automation.service")
-    .then(({ onOrderStatusChanged }) =>
-      onOrderStatusChanged(
-        {
-          ...order,
-          partner_id: partnerId,
-          buyer_id: user.id,
-          customer_name: order.customer_name || user.email,
-        },
-        "pending",
-      ),
+  // Notificação de novo pedido (Dudit/PWA/e-mail para o vendedor).
+  // Precisa ser aguardada: em serverless a action retorna e o runtime derruba
+  // promises pendentes, fazendo a notificação nunca ser criada/enviada.
+  try {
+    const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
+    const createdSituation = String(order.situation || finalSituation)
+    // Pedidos criados já pagos (vale-compra/créditos) disparam o fluxo de pagamento;
+    // qualquer outro estado inicial (pending, awaiting_pickup_payment, etc.) é tratado
+    // como pedido novo para não silenciar o vendedor.
+    await onOrderStatusChanged(
+      {
+        ...order,
+        partner_id: partnerId,
+        buyer_id: user.id,
+        customer_name: order.customer_name || user.email,
+      },
+      createdSituation === "paid" ? "paid" : "pending",
     )
-    .catch(console.error)
+  } catch (notifyErr) {
+    console.error("[checkoutCartAction] order notification failed:", notifyErr)
+  }
 
   return {
     success: true,

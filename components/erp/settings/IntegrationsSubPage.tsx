@@ -28,6 +28,7 @@ import {
     getMelhorEnvioStatusAction,
     type MelhorEnvioStatus,
 } from "@/app/actions/shipping/melhorenvio"
+import { isMelhorEnvioEnabled } from "@/lib/services/shipping/melhorenvio"
 import { MelhorEnvioConfigModal } from "@/components/erp/settings/MelhorEnvioConfigModal"
 import {
     getTinyStatusAction,
@@ -2219,6 +2220,7 @@ export const IntegrationsSubPage = ({
                                         </div>
                                     </div>
 
+                                    {isMelhorEnvioEnabled() && (
                                     <div className="border border-brand-border dark:border-dark-border rounded-2xl p-5 bg-white dark:bg-dark-surface flex flex-col justify-between transition-all">
                                         <div>
                                             <div className="flex gap-4 items-start">
@@ -2294,6 +2296,7 @@ export const IntegrationsSubPage = ({
                                             </div>
                                         </div>
                                     </div>
+                                    )}
                                 </div>
 
                                 <h3 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-4 mt-8">Gestão & ERP</h3>
@@ -4683,12 +4686,14 @@ export const IntegrationsSubPage = ({
                     />
 
                     {/* Melhor Envio Config Modal */}
-                    <MelhorEnvioConfigModal
-                        isOpen={meModalOpen}
-                        onClose={() => setMeModalOpen(false)}
-                        status={meStatus}
-                        onUpdated={fetchMeStatus}
-                    />
+                    {isMelhorEnvioEnabled() && (
+                        <MelhorEnvioConfigModal
+                            isOpen={meModalOpen}
+                            onClose={() => setMeModalOpen(false)}
+                            status={meStatus}
+                            onUpdated={fetchMeStatus}
+                        />
+                    )}
 
                     {/* Mobile Bottom Action Bar */}
                     <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border px-4 py-3 flex gap-3">

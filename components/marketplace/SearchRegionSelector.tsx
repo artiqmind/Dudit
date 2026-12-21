@@ -5,7 +5,6 @@ import { useState, useRef, useEffect, useMemo } from "react"
 import {
     GlobeIcon,
     MapPinIcon,
-    ChevronDownIcon,
     SearchIcon,
     CheckIcon,
     XIcon,
@@ -53,7 +52,7 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
 
     useEffect(() => {
         if (isOpen && citiesList.length === 0) {
-            getCitiesData().then(setCitiesList).catch(() => {})
+            getCitiesData().then(setCitiesList).catch(() => { })
         }
     }, [isOpen, citiesList.length])
 
@@ -234,16 +233,14 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                                 type="button"
                                 onClick={() => handlePick(`estado-${uf}`)}
                                 title={name}
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] transition-colors ${
-                                    isSelected
-                                        ? "bg-brand-green/10 text-brand-green font-bold"
-                                        : "hover:bg-brand-gray dark:hover:bg-dark-border/30 text-brand-dark dark:text-dark-heading"
-                                }`}
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] transition-colors ${isSelected
+                                    ? "bg-brand-green/10 text-brand-green font-bold"
+                                    : "hover:bg-brand-gray dark:hover:bg-dark-border/30 text-brand-dark dark:text-dark-heading"
+                                    }`}
                             >
                                 <span
-                                    className={`text-[11px] font-bold shrink-0 w-5 ${
-                                        isSelected ? "text-brand-green" : "text-brand-inactive-text dark:text-dark-body"
-                                    }`}
+                                    className={`text-[11px] font-bold shrink-0 w-5 ${isSelected ? "text-brand-green" : "text-brand-inactive-text dark:text-dark-body"
+                                        }`}
                                 >
                                     {uf.toUpperCase()}
                                 </span>
@@ -274,7 +271,6 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                         <MapPinIcon size={13} className="text-brand-green shrink-0" />
                     )}
                     <span className="max-w-[74px] truncate">{activeScope.mobileLabel}</span>
-                    <ChevronDownIcon size={12} className="text-gray-400 shrink-0" />
                 </button>
 
                 {isOpen && (
@@ -305,12 +301,6 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                     <MapPinIcon size={14} className="text-brand-green shrink-0" />
                 )}
                 <span className="max-w-[130px] truncate">{activeScope.shortLabel}</span>
-                <ChevronDownIcon
-                    size={13}
-                    className={`text-gray-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180" : ""
-                    }`}
-                />
             </button>
 
             {isOpen && (

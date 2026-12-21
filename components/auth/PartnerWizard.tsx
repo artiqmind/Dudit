@@ -6,14 +6,13 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "@/hooks/use-notification"
 import { cn, generateNameFromEmail, getEmailProvider } from "@/lib/utils"
-import { MailIcon, UploadIcon, BriefcaseIcon, TagIcon, ChevronRightIcon, StoreIcon } from "@/lib/icons"
+import { MailIcon, UploadIcon, BriefcaseIcon, TagIcon, StoreIcon } from "@/lib/icons"
 import { motion, AnimatePresence } from "framer-motion"
 import Input from "@/components/reusable/Input"
 import NumberInputWithCheckbox from "@/components/ui/number-input-with-checkbox"
 import { Checkbox } from "@/components/reusable/Checkbox"
 import { Button, PhoneInput, EmailInput, Spinner, InfoCard, ListItem, RadioButton, Turnstile, type TurnstileRef } from "@/components/reusable"
 import ImageCropperModal from "@/components/ImageCropperModal"
-import PartnerCategoryModal from "@/components/erp/settings/PartnerCategoryModal"
 import { CepInput, PasswordInput, StateComboBox, PasswordStrengthMeter } from "@/components/reusable"
 import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 import { useSupabase } from "@/providers/supabase-provider"
@@ -125,7 +124,6 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
     const [imagePreview, setImagePreview] = useState<string | null>(null)
     const [cropModalOpen, setCropModalOpen] = useState(false)
-    const [categoryModalOpen, setCategoryModalOpen] = useState(false)
     const [tempImageFile, setTempImageFile] = useState<File | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -197,9 +195,9 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
     }
 
     const isDesapego = partnerData.businessInfo.mode === "desapego"
-    const maxStep = isDesapego ? 3 : 5
+    const maxStep = isDesapego ? 3 : 4
     const actualStep = isUserLoggedIn ? step - 1 : step
-    const totalSteps = isUserLoggedIn ? (isDesapego ? 2 : 4) : (isDesapego ? 3 : 5)
+    const totalSteps = isUserLoggedIn ? (isDesapego ? 2 : 3) : (isDesapego ? 3 : 4)
 
     const loggedInUserName = user?.user_metadata?.full_name || user?.user_metadata?.name || (user?.email ? generateNameFromEmail(user.email) : "")
 
@@ -225,8 +223,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
             return isUserLoggedIn ? "Seus dados de contato e localização" : "Seus dados de contato e localização"
         }
         if (step === 3) return "Sobre seu negócio"
-        if (step === 4) return "Qual a categoria do seu negócio?"
-        if (step === 5) return "Onde fica seu negócio?"
+        if (step === 4) return "Onde fica seu negócio?"
         return ""
     }
 
@@ -237,33 +234,17 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
             return "Informe seu WhatsApp e cidade para os compradores te encontrarem."
         }
         if (step === 3) return "Algumas informações básicas para seus clientes te encontrarem."
-        if (step === 4) return "Escolha a categoria principal da sua loja."
-        if (step === 5) return "Informe onde seu negócio está localizado."
+        if (step === 4) return "Informe onde seu negócio está localizado."
         return ""
     }
 
     const setMode = (mode: BusinessMode) => {
-        const defaultResources = getDefaultResourcesForModeAndCategory(mode, partnerData.categoryName)
+        const defaultResources = getDefaultResourcesForModeAndCategory(mode, "")
         setPartnerData(prev => ({
             ...prev,
             businessInfo: {
                 ...prev.businessInfo,
                 mode,
-                activeResources: defaultResources,
-            },
-        }))
-    }
-
-    const handleCategorySelect = (selected: { categoryId: string; subcategoryId: string | null; name: string; path: string }) => {
-        const mode = partnerData.businessInfo.mode || "quick"
-        const defaultResources = getDefaultResourcesForModeAndCategory(mode, selected.path)
-        setPartnerData(prev => ({
-            ...prev,
-            categoryId: selected.categoryId,
-            subcategoryId: selected.subcategoryId || "",
-            categoryName: selected.path,
-            businessInfo: {
-                ...prev.businessInfo,
                 activeResources: defaultResources,
             },
         }))
@@ -360,8 +341,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
         if (!isDesapego) {
             if (step === 3 && (!partnerData.storeName || !partnerData.phone)) return "Preencha o nome do negócio e WhatsApp"
-            if (step === 4 && !partnerData.categoryId) return "Selecione a categoria do negócio"
-            if (step === 5) {
+            if (step === 4) {
                 if (imageUploading) return "Aguarde o upload da imagem"
                 const { cep, street, number, noNumber, neighborhood, city, state } = partnerData.address
                 if (!cep || !street || (!noNumber && !number) || !neighborhood || !city || !state)
@@ -791,34 +771,8 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                             </div>
                         )}
 
-                        {/* STEP 4 (QUICK / ERP): CATEGORIA */}
+                        {/* STEP 4 (QUICK / ERP): ENDEREÇO COMPLETO */}
                         {!isDesapego && step === 4 && (
-                            <div className="space-y-4">
-                                <button
-                                    type="button"
-                                    onClick={() => setCategoryModalOpen(true)}
-                                    className="w-full flex items-center justify-between p-4 border border-brand-border dark:border-dark-border rounded-2xl hover:border-brand-green bg-white dark:bg-dark-background text-left transition-colors cursor-pointer"
-                                >
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div className="w-10 h-10 rounded-xl bg-green-50 dark:bg-brand-green/10 flex items-center justify-center text-brand-green shrink-0">
-                                            <TagIcon className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading truncate">
-                                                {partnerData.categoryName || "Selecionar categoria do negócio"}
-                                            </p>
-                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
-                                                {partnerData.categoryName ? "Clique para alterar" : "Escolha a categoria principal e subcategoria"}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <ChevronRightIcon className="w-5 h-5 text-brand-inactive-text shrink-0" />
-                                </button>
-                            </div>
-                        )}
-
-                        {/* STEP 5 (QUICK / ERP): ENDEREÇO COMPLETO */}
-                        {!isDesapego && step === 5 && (
                             <div className="space-y-4">
                                 <CepInput
                                     value={partnerData.address.cep}
@@ -889,12 +843,6 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                 onClose={() => { setCropModalOpen(false); setTempImageFile(null) }}
                 onConfirm={handleCropComplete}
                 imageFile={tempImageFile}
-            />
-
-            <PartnerCategoryModal
-                isOpen={categoryModalOpen}
-                onClose={() => setCategoryModalOpen(false)}
-                onSelect={handleCategorySelect}
             />
         </div>
     )

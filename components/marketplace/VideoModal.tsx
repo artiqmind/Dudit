@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { recordVideoClick, toggleCommunityVideoLike, type CommunityVideoLinkedItem } from "@/app/actions/marketplace/community-videos"
@@ -23,6 +23,8 @@ interface VideoData {
   description: string | null
   video_url: string
   video_thumbnail: string
+  video_type?: "upload" | "youtube" | "vimeo" | null
+  video_provider_id?: string | null
   duration: number
   linked_item_type: "product" | "service" | "collection" | null
   linked_item_id: string | null
@@ -43,6 +45,59 @@ interface VideoModalProps {
 
 const MAX_DESC_LENGTH = 100
 
+type EmbedProvider = "youtube" | "vimeo"
+
+interface EmbedInfo {
+  provider: EmbedProvider
+  id: string
+  src: string
+}
+
+function parseEmbedInfo(
+  url: string | null | undefined,
+  providerHint?: string | null,
+  providerIdHint?: string | null,
+): EmbedInfo | null {
+  const raw = (url || "").trim()
+  if (!raw) return null
+
+  let ytId: string | null = null
+  let vimeoId: string | null = null
+
+  if (providerHint === "youtube" && providerIdHint && /^[A-Za-z0-9_-]{11}$/.test(providerIdHint)) {
+    ytId = providerIdHint
+  } else if (providerHint === "vimeo" && providerIdHint && /^\d+$/.test(providerIdHint)) {
+    vimeoId = providerIdHint
+  } else {
+    const ytMatch = raw.match(
+      /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    )
+    if (ytMatch) ytId = ytMatch[1]
+    if (!ytId) {
+      const vimeoMatch = raw.match(/(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/)
+      if (vimeoMatch) vimeoId = vimeoMatch[1]
+    }
+  }
+
+  if (ytId) {
+    return {
+      provider: "youtube",
+      id: ytId,
+      src: `https://www.youtube.com/embed/${ytId}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1`,
+    }
+  }
+
+  if (vimeoId) {
+    return {
+      provider: "vimeo",
+      id: vimeoId,
+      src: `https://player.vimeo.com/video/${vimeoId}?api=1&playsinline=1&autoplay=1`,
+    }
+  }
+
+  return null
+}
+
 function formatTime(sec: number): string {
   const safe = Math.max(0, Math.floor(Number(sec) || 0))
   const m = Math.floor(safe / 60)
@@ -55,6 +110,7 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
   const { success: notifySuccess, error: notifyError } = useNotification()
   const [mounted, setMounted] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
   const progressBarRef = useRef<HTMLDivElement>(null)
   const [linkedItem, setLinkedItem] = useState<LinkedItemData | null>(null)
   const [linkedItemLoading, setLinkedItemLoading] = useState(false)
@@ -69,6 +125,12 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
   const [isMuted, setIsMuted] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(Number(video?.duration || 0))
+
+  const embedInfo = useMemo(
+    () => parseEmbedInfo(video?.video_url, video?.video_type, video?.video_provider_id),
+    [video?.video_url, video?.video_type, video?.video_provider_id],
+  )
+  const isEmbed = !!embedInfo
 
   // z-index dinâmico: este modal abre acima de tudo que já estava aberto.
   const zIndex = useModalLayer(isOpen)
@@ -95,7 +157,127 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
     }
   }, [isOpen])
 
+  const sendEmbedCommand = useCallback(
+    (func: "play" | "pause" | "mute" | "unmute" | "seek", value?: number) => {
+      const iframe = iframeRef.current
+      if (!iframe || !embedInfo || !iframe.contentWindow) return
+
+      if (embedInfo.provider === "youtube") {
+        const ytFunc =
+          func === "play" ? "playVideo" :
+          func === "pause" ? "pauseVideo" :
+          func === "mute" ? "mute" :
+          func === "unmute" ? "unMute" :
+          "seekTo"
+        const args = func === "seek" ? [Number(value) || 0, true] : []
+        iframe.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: ytFunc, args }),
+          "https://www.youtube.com",
+        )
+        return
+      }
+
+      // Vimeo Player API (postMessage)
+      const payload =
+        func === "play" ? { method: "play" } :
+        func === "pause" ? { method: "pause" } :
+        func === "mute" ? { method: "setVolume", value: 0 } :
+        func === "unmute" ? { method: "setVolume", value: 1 } :
+        { method: "setCurrentTime", value: Number(value) || 0 }
+      iframe.contentWindow.postMessage(JSON.stringify(payload), "https://player.vimeo.com")
+    },
+    [embedInfo],
+  )
+
+  const handleIframeLoad = useCallback(() => {
+    const iframe = iframeRef.current
+    if (!iframe || !embedInfo || !iframe.contentWindow) return
+
+    if (embedInfo.provider === "youtube") {
+      // Registra o listener para receber infoDelivery (estado, tempo, duração, mudo)
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: "listening", id: "dudit-video-player", channel: "widget" }),
+        "https://www.youtube.com",
+      )
+      return
+    }
+
+    iframe.contentWindow.postMessage(
+      JSON.stringify({ method: "addEventListener", value: "play" }),
+      "https://player.vimeo.com",
+    )
+    for (const evt of ["pause", "finish", "timeupdate", "loaded", "volumechange"]) {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ method: "addEventListener", value: evt }),
+        "https://player.vimeo.com",
+      )
+    }
+  }, [embedInfo])
+
+  useEffect(() => {
+    if (!isOpen || !embedInfo) return
+    const handleMessage = (event: MessageEvent) => {
+      let host = ""
+      try { host = new URL(event.origin).hostname } catch { return }
+      const isYt = embedInfo.provider === "youtube" && /(^|\.)youtube\.com$/.test(host)
+      const isVimeo = embedInfo.provider === "vimeo" && /(^|\.)vimeo\.com$/.test(host)
+      if (!isYt && !isVimeo) return
+
+      let data: any = event.data
+      if (typeof data === "string") {
+        try { data = JSON.parse(data) } catch { return }
+      }
+      if (!data || typeof data !== "object") return
+
+      if (isYt) {
+        if (data.event === "infoDelivery" && data.info) {
+          const info = data.info
+          if (typeof info.playerState === "number") {
+            // 1 = playing, 3 = buffering; 0 = ended, 2 = paused, 5 = cued
+            setIsPlaying(info.playerState === 1 || info.playerState === 3)
+          }
+          if (typeof info.currentTime === "number") setCurrentTime(info.currentTime)
+          if (typeof info.duration === "number" && info.duration > 0) setDuration(info.duration)
+          if (typeof info.muted === "boolean") setIsMuted(info.muted)
+        }
+        return
+      }
+
+      // Vimeo
+      switch (data.event) {
+        case "play":
+          setIsPlaying(true)
+          break
+        case "pause":
+        case "finish":
+          setIsPlaying(false)
+          break
+        case "timeupdate":
+          if (data.data) {
+            if (typeof data.data.seconds === "number") setCurrentTime(data.data.seconds)
+            if (typeof data.data.duration === "number" && data.data.duration > 0) setDuration(data.data.duration)
+          }
+          break
+        case "volumechange":
+          if (data.data && typeof data.data.volume === "number") setIsMuted(data.data.volume <= 0)
+          break
+      }
+    }
+    window.addEventListener("message", handleMessage)
+    return () => window.removeEventListener("message", handleMessage)
+  }, [isOpen, embedInfo])
+
   const togglePlay = useCallback(() => {
+    if (isEmbed) {
+      if (isPlaying) {
+        sendEmbedCommand("pause")
+        setIsPlaying(false)
+      } else {
+        sendEmbedCommand("play")
+        setIsPlaying(true)
+      }
+      return
+    }
     const el = videoRef.current
     if (!el) return
     if (el.paused) {
@@ -104,15 +286,21 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
       el.pause()
       setIsPlaying(false)
     }
-  }, [])
+  }, [isEmbed, isPlaying, sendEmbedCommand])
 
   const toggleMute = useCallback(() => {
+    if (isEmbed) {
+      const next = !isMuted
+      setIsMuted(next)
+      sendEmbedCommand(next ? "mute" : "unmute")
+      return
+    }
     const el = videoRef.current
     if (!el) return
     const next = !el.muted
     el.muted = next
     setIsMuted(next)
-  }, [])
+  }, [isEmbed, isMuted, sendEmbedCommand])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -133,9 +321,17 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
   }, [isOpen, onClose, showReportModal, togglePlay, toggleMute])
 
   useEffect(() => {
-    if (isOpen && videoRef.current) {
-      setCurrentTime(0)
-      setDuration(Number(video?.duration || 0))
+    if (!isOpen) return
+    setCurrentTime(0)
+    setDuration(Number(video?.duration || 0))
+
+    if (isEmbed) {
+      videoRef.current?.pause()
+      setIsPlaying(true)
+      return
+    }
+
+    if (videoRef.current) {
       videoRef.current.muted = isMuted
       videoRef.current.load()
       videoRef.current
@@ -143,7 +339,7 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
         .then(() => setIsPlaying(true))
         .catch(() => setIsPlaying(false))
     }
-  }, [isOpen, video?.video_url, video?.duration])
+  }, [isOpen, video?.video_url, video?.duration, isEmbed])
 
   useEffect(() => {
     if (!isOpen || !video?.id) return
@@ -269,22 +465,39 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
 
   const handleSeek = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation()
-    const el = videoRef.current
     const bar = progressBarRef.current
-    if (!el || !bar) return
+    if (!bar) return
+
+    if (isEmbed) {
+      const total = duration || Number(video?.duration || 0)
+      if (!total || !Number.isFinite(total)) return
+      const rect = bar.getBoundingClientRect()
+      const ratio = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1)
+      const nextTime = ratio * total
+      sendEmbedCommand("seek", nextTime)
+      setCurrentTime(nextTime)
+      return
+    }
+
+    const el = videoRef.current
+    if (!el) return
     const total = el.duration || duration
     if (!total || !Number.isFinite(total)) return
     const rect = bar.getBoundingClientRect()
     const ratio = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1)
     el.currentTime = ratio * total
     setCurrentTime(el.currentTime)
-  }, [duration])
+  }, [duration, isEmbed, sendEmbedCommand, video?.duration])
 
   const handleOpenReport = useCallback(() => {
-    videoRef.current?.pause()
+    if (isEmbed) {
+      sendEmbedCommand("pause")
+    } else {
+      videoRef.current?.pause()
+    }
     setIsPlaying(false)
     setShowReportModal(true)
-  }, [])
+  }, [isEmbed, sendEmbedCommand])
 
   const description = video?.description || ""
   const shouldTruncate = description.length > MAX_DESC_LENGTH
@@ -328,25 +541,38 @@ export function VideoModal({ video, isOpen, onClose, initialLiked = false, onLik
               </div>
 
               {/* Video Element (Custom Controls) */}
-              <video
-                ref={videoRef}
-                autoPlay
-                loop
-                playsInline
-                preload="metadata"
-                poster={video.video_thumbnail}
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
-                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-                onLoadedMetadata={(e) => {
-                  if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
-                    setDuration(e.currentTarget.duration)
-                  }
-                }}
-                className="relative z-10 w-full h-full object-contain cursor-pointer"
-              >
-                {video.video_url && <source src={video.video_url} />}
-              </video>
+              {embedInfo ? (
+                <iframe
+                  ref={iframeRef}
+                  key={`${embedInfo.provider}-${embedInfo.id}`}
+                  src={embedInfo.src}
+                  title={video.title || "Vídeo"}
+                  onLoad={handleIframeLoad}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  className="relative z-10 w-full h-full border-0 bg-black"
+                />
+              ) : (
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  loop
+                  playsInline
+                  preload="metadata"
+                  poster={video.video_thumbnail}
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                  onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                  onLoadedMetadata={(e) => {
+                    if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
+                      setDuration(e.currentTarget.duration)
+                    }
+                  }}
+                  className="relative z-10 w-full h-full object-contain cursor-pointer"
+                >
+                  {video.video_url && <source src={video.video_url} />}
+                </video>
+              )}
 
               {/* Center Play Indicator when paused */}
               {!isPlaying && (

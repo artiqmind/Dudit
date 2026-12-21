@@ -9,6 +9,7 @@ import { RateLimitCategory } from "@/lib/rate-limiter"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import {
+  isMelhorEnvioEnabled,
   MELHOR_ENVIO_DEFAULT_SERVICES,
   type MelhorEnvioEnvironment,
 } from "@/lib/services/shipping/melhorenvio"
@@ -145,6 +146,9 @@ export async function saveMelhorEnvioCredentialsAction(payload: {
   environment?: MelhorEnvioEnvironment
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!isMelhorEnvioEnabled()) {
+      return { success: false, error: "Integração com Melhor Envio está temporariamente desativada." }
+    }
     await requireRateLimit(RateLimitCategory.ERP_GENERAL)
     const user = await requireUser()
     const ctx = await getCurrentPartnerContext()
@@ -218,6 +222,9 @@ export async function saveMelhorEnvioConfigAction(
   payload: MelhorEnvioConfig,
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!isMelhorEnvioEnabled()) {
+      return { success: false, error: "Integração com Melhor Envio está temporariamente desativada." }
+    }
     await requireRateLimit(RateLimitCategory.ERP_GENERAL)
     const user = await requireUser()
     const ctx = await getCurrentPartnerContext()

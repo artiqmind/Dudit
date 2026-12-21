@@ -1478,7 +1478,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                         <button
                                                                                             type="button"
                                                                                             onClick={() => scrollToCartItem(issue.cartItemId)}
-                                                                                            className="ml-1 underline font-medium hover:text-brand-orange"
+                                                                                            className="ml-1 underline font-medium"
                                                                                         >
                                                                                             Ir para o item
                                                                                         </button>

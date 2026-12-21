@@ -28,6 +28,9 @@ export default async function FavoritosPage() {
     const userProfile = sessionData?.profile
         ? {
             full_name: sessionData.profile.full_name,
+            street: sessionData.profile.street || null,
+            number: sessionData.profile.number || null,
+            zip_code: sessionData.profile.zip_code || null,
             city: sessionData.profile.city || null,
             state: sessionData.profile.state || null,
             latitude: sessionData.profile.latitude ?? null,

@@ -33,7 +33,7 @@ import {
 } from "@/lib/services/shipping/superfrete"
 import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
-import { clearCarrierQuoteCache } from "@/lib/services/shipping/carrier-checkout"
+import { clearCarrierQuoteCache, getCarrierStateEligibility } from "@/lib/services/shipping/carrier-checkout"
 import { cancelCarrierLabelForOrder } from "@/lib/services/shipping/superfrete-label-cancel"
 import {
   buildMelhorEnvioTrackingUrl,
@@ -1874,6 +1874,7 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
   balance?: number
   fromPostalCode: string
   toPostalCode: string
+  stateWarning?: string | null
 } | { success: false; error: string }> {
   await requireRateLimit(RateLimitCategory.ERP_GENERAL)
   const user = await requireUser()
@@ -1917,7 +1918,7 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
       ? (config.services as SuperFreteServiceId[])
       : ([1, 2] as SuperFreteServiceId[])
 
-    const [quotes, userInfo] = await Promise.all([
+    const [quotes, userInfo, stateEligibility] = await Promise.all([
       client.calculateFreight({
         fromPostalCode: originPostalCode,
         toPostalCode: destinationPostalCode,
@@ -1931,7 +1932,17 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
         },
       }),
       client.getUserInfo().catch(() => undefined),
+      getCarrierStateEligibility(supabase, {
+        partnerId: ctx.partnerId,
+        storeId: order.store_id || null,
+        toPostalCode: destinationPostalCode,
+        destinationState: destination?.state_abbr || null,
+      }),
     ])
+
+    const stateWarning = !stateEligibility.allowed
+      ? "Atenção: este estado não está habilitado para entrega via transportadora nas configurações da loja. Você pode continuar se quiser."
+      : null
 
     return {
       success: true,
@@ -1939,6 +1950,7 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
       balance: userInfo?.balance,
       fromPostalCode: originPostalCode,
       toPostalCode: destinationPostalCode,
+      stateWarning,
     }
   } catch (err: any) {
     captureError(err, {

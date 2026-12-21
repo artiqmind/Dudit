@@ -2,6 +2,15 @@ import { createHmac, timingSafeEqual } from "crypto"
 
 export type MelhorEnvioEnvironment = "sandbox" | "production"
 
+/**
+ * Feature flag global para habilitar/ocultar a integração do Melhor Envio.
+ * Mantém todo o código pronto e seguro; para reativar, defina
+ * NEXT_PUBLIC_ENABLE_MELHOR_ENVIO=true nas variáveis de ambiente.
+ */
+export function isMelhorEnvioEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ENABLE_MELHOR_ENVIO === "true"
+}
+
 const MELHOR_ENVIO_ENV_URLS: Record<MelhorEnvioEnvironment, string> = {
   sandbox: "https://sandbox.melhorenvio.com.br",
   production: "https://melhorenvio.com.br",

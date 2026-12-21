@@ -12,6 +12,8 @@ export type DeliverySettings = {
   isPickupEnabled: boolean
   freeDeliveryThreshold: number | null
   deliveryPayer: "customer" | "seller"
+  /** UFs atendidas pela transportadora. null = todos os estados. */
+  carrierAllowedStates?: string[] | null
 }
 
 export type DeliveryFeeRule = {

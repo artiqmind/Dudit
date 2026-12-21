@@ -116,8 +116,7 @@ export function resolveStateFromCep(cep: string | null | undefined): BrazilianSt
   return null
 }
 
-export function normalizeStateList(states: unknown): BrazilianStateUf[] {
-  if (!Array.isArray(states)) return []
+export function normalizeStateList(states: unknown): BrazilianStateUf[] {  if (!Array.isArray(states)) return []
   const unique = new Set<BrazilianStateUf>()
   for (const item of states) {
     const uf = String(item || "").trim().toUpperCase()
@@ -126,6 +125,22 @@ export function normalizeStateList(states: unknown): BrazilianStateUf[] {
     }
   }
   return Array.from(unique).sort()
+}
+
+/**
+ * Verifica se a loja atende por transportadora o estado de destino.
+ * Lista nula/vazia significa todos os estados liberados.
+ * Sem UF resolvida, não bloqueia (o CEP já é validado antes da cotação).
+ */
+export function isCarrierStateAllowed(
+  allowedStates: readonly string[] | null | undefined,
+  destinationState: BrazilianStateUf | string | null | undefined,
+): boolean {
+  const allowed = normalizeStateList(allowedStates)
+  if (allowed.length === 0) return true
+  const uf = String(destinationState || "").trim().toUpperCase()
+  if (!BRAZILIAN_STATE_UFS.has(uf)) return true
+  return allowed.includes(uf as BrazilianStateUf)
 }
 
 export function evaluateCarrierFreeShipping(input: {

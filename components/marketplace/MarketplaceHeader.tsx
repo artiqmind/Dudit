@@ -358,33 +358,34 @@ const Header: React.FC<HeaderProps> = ({
     }, [user, profile?.full_name])
 
     const deliveryLabel = useMemo(() => {
-        if (activeDeliveryAddress) {
-            if (activeDeliveryAddress.street) {
-                return activeDeliveryAddress.number
-                    ? `${activeDeliveryAddress.street}, ${activeDeliveryAddress.number}`
-                    : activeDeliveryAddress.street
-            }
-            if (activeDeliveryAddress.city && activeDeliveryAddress.state) {
-                return `${activeDeliveryAddress.city} - ${activeDeliveryAddress.state}`
-            }
+        const formatStreetAddress = (street?: string | null, number?: string | null) => {
+            if (!street) return null
+            return number ? `${street}, ${number}` : street
         }
-        if (user) {
-            if (profile?.street) {
-                return profile.number ? `${profile.street}, ${profile.number}` : profile.street
-            }
-            if (profile?.address && profile.address !== "Brasil" && !profile.address.startsWith("Estado ")) {
-                return profile.address
-            }
-            return null
+
+        // Nunca exibir cidade/estado como endereço de entrega: priorizar sempre rua + número.
+        const activeStreetLabel = activeDeliveryAddress
+            ? formatStreetAddress(activeDeliveryAddress.street, activeDeliveryAddress.number)
+            : null
+        if (activeStreetLabel) return activeStreetLabel
+
+        const profileStreetLabel = formatStreetAddress(profile?.street, profile?.number)
+        if (profileStreetLabel) return profileStreetLabel
+
+        // Fallback apenas para endereços legados que sejam de fato logradouro
+        // (não "Cidade - UF", "Brasil" ou "Estado ...").
+        const legacyAddress = profile?.address?.trim()
+        if (
+            legacyAddress &&
+            legacyAddress !== "Brasil" &&
+            !legacyAddress.startsWith("Estado ") &&
+            !/^[^-]+ - [A-Za-z]{2}$/.test(legacyAddress)
+        ) {
+            return legacyAddress
         }
-        if (citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-")) {
-            return formatCitySlugForDisplay(citySlug)
-        }
-        if (profile?.address && profile.address !== "Brasil" && !profile.address.startsWith("Estado ")) {
-            return profile.address
-        }
+
         return null
-    }, [activeDeliveryAddress, user, profile?.street, profile?.number, profile?.address, citySlug, formatCitySlugForDisplay])
+    }, [activeDeliveryAddress, profile?.street, profile?.number, profile?.address])
 
     const savedCitySlug = useMemo(() => {
         if (profile?.citySlug && profile.citySlug !== "brasil" && !profile.citySlug.startsWith("estado-")) {

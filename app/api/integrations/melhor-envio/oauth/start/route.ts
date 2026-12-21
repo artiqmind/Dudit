@@ -6,7 +6,7 @@ import { getCurrentUser, requirePartnerAccessWithPermission } from "@/lib/auth/a
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasSuperFreteAccess } from "@/lib/services/addon.service"
-import { buildMelhorEnvioAuthorizeUrl } from "@/lib/services/shipping/melhorenvio"
+import { buildMelhorEnvioAuthorizeUrl, isMelhorEnvioEnabled } from "@/lib/services/shipping/melhorenvio"
 import {
   findMelhorEnvioIntegration,
   resolveMelhorEnvioEnvironment,
@@ -38,6 +38,10 @@ export async function GET(request: NextRequest) {
   )
 
   try {
+    if (!isMelhorEnvioEnabled()) {
+      return NextResponse.redirect(`${appUrl}/erp/configuracoes?tab=integracoes&melhor_envio_error=disabled`)
+    }
+
     const user = await getCurrentUser()
     if (!user) {
       return NextResponse.redirect(`${appUrl}/auth/login`)
