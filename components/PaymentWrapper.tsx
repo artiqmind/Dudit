@@ -1270,13 +1270,19 @@ export function PaymentWrapper({
                                 )}
 
                                 <div className="mb-4">
-                                    <div className="flex gap-2 w-full">
+                                    <label
+                                        htmlFor="boleto-barcode"
+                                        className="block mb-1.5 text-sm font-medium text-brand-dark dark:text-dark-heading"
+                                    >
+                                        Código de barras do boleto
+                                    </label>
+                                    <div className="flex items-start gap-2 w-full">
                                         <Input
-                                            label="Código de barras do boleto"
+                                            id="boleto-barcode"
                                             value={boletoData?.barcode || "Código não disponível"}
                                             variant="full-rounded"
                                             readOnly
-                                            className="flex-1 h-[42px] px-3"
+                                            className="flex-1"
                                         />
                                         <Button
                                             variant="outline"
@@ -1288,7 +1294,7 @@ export function PaymentWrapper({
                                                     setTimeout(() => setCopied(false), 2000)
                                                 }
                                             }}
-                                            className="shrink-0 h-[42px] w-[42px] flex items-center justify-center"
+                                            className="shrink-0 h-[42px] w-[42px] p-0 flex items-center justify-center"
                                         >
                                             {copied ? <CheckCircleIcon size={16} className="text-brand-green" /> : <CopyIcon size={16} />}
                                         </Button>
@@ -1296,7 +1302,7 @@ export function PaymentWrapper({
                                             <Button
                                                 variant="outline"
                                                 onClick={() => window.open(boletoData.ticketUrl, "_blank")}
-                                                className="shrink-0 h-[42px] w-[42px] flex items-center justify-center"
+                                                className="shrink-0 h-[42px] w-[42px] p-0 flex items-center justify-center"
                                                 title="Imprimir Boleto"
                                             >
                                                 <PrinterIcon size={16} />

@@ -17,6 +17,7 @@ export interface ErpDeliveryOtpSectionProps {
     otpOrderCount?: number
     checkboxId: string
     autoFocus?: boolean
+    isPickup?: boolean
 }
 
 export default function ErpDeliveryOtpSection({
@@ -32,6 +33,7 @@ export default function ErpDeliveryOtpSection({
     otpOrderCount = 1,
     checkboxId,
     autoFocus = true,
+    isPickup = false,
 }: ErpDeliveryOtpSectionProps) {
     const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
@@ -92,7 +94,9 @@ export default function ErpDeliveryOtpSection({
                 subtitle={
                     otpOrderCount > 1
                         ? "Esta entrega possui múltiplos pedidos que exigem código de confirmação. Confirme cada pedido individualmente nos detalhes da entrega."
-                        : `Solicite ao cliente${customerName ? ` (${customerName})` : ""} o código de 6 dígitos informado no aplicativo dele para concluir a entrega.`
+                        : isPickup
+                            ? `Solicite ao cliente${customerName ? ` (${customerName})` : ""} o código de 6 dígitos exibido em "Meus Pedidos" para confirmar a retirada na loja.`
+                            : `Solicite ao cliente${customerName ? ` (${customerName})` : ""} o código de 6 dígitos informado no aplicativo dele para concluir a entrega.`
                 }
             />
 

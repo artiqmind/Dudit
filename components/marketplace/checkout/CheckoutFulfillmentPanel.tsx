@@ -552,7 +552,7 @@ export function CheckoutFulfillmentPanel({
                 icon={ServiceIcon}
                 title="Forma de atendimento"
                 description="Defina onde cada serviço será realizado"
-                className="px-4 py-3"
+                className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
                 onClick={openModal}
                 showChevron
               />

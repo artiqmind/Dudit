@@ -87,7 +87,6 @@ import {
 import { formatPaymentMethodLabel } from "@/lib/utils/payment-method-label";
 import { isStoreCreditMethod } from "@/lib/payments/payment-method";
 import { resolveDeliverySettingsRow } from "@/app/actions/shared/delivery";
-import { buildNotificationContent } from "@/lib/notifications/templates";
 import { getPartnerCapabilities } from "@/lib/services/partner-capabilities";
 import { cancelCarrierLabelForOrder } from "@/lib/services/shipping/superfrete-label-cancel";
 import { getCachedErpPage } from "@/lib/data/erp-page-cache";
@@ -2374,8 +2373,8 @@ export async function createERPOrderAction(data: ERPOrderPayload) {
     getPartnerCapabilities(partnerId, { storeId: data.storeId }),
     !data.skipCSRF
       ? import("@/lib/security/csrf-action-wrapper").then(({ requireCSRF }) =>
-          requireCSRF(data.csrf_token),
-        )
+        requireCSRF(data.csrf_token),
+      )
       : Promise.resolve({ valid: true as const, error: undefined }),
     requirePermission(partnerId, "orders", "create", user),
     data.storeId
@@ -2943,17 +2942,17 @@ export async function createERPOrderAction(data: ERPOrderPayload) {
     promotions_applied:
       (pricingResult.appliedPromotionIds || []).length > 0
         ? (pricingResult.appliedPromotionIds || []).map((id) => {
-            const p = filteredPromotions.find((promo) => promo.id === id);
-            return {
-              id,
-              name: getPromotionDisplayName(p?.name) || "Promoção",
-              type: p?.promotionType,
-              discount_amount:
-                p?.promotionType === "discount" || p?.promotionType === "buy_x_pay_y"
-                  ? pricingResult.promotionDiscountAmount
-                  : 0,
-            };
-          })
+          const p = filteredPromotions.find((promo) => promo.id === id);
+          return {
+            id,
+            name: getPromotionDisplayName(p?.name) || "Promoção",
+            type: p?.promotionType,
+            discount_amount:
+              p?.promotionType === "discount" || p?.promotionType === "buy_x_pay_y"
+                ? pricingResult.promotionDiscountAmount
+                : 0,
+          };
+        })
         : null,
     payment_method_discount_amount: paymentMethodDiscountAmount,
     payment_method_extra_amount: paymentMethodExtraAmount,
@@ -3084,8 +3083,8 @@ export async function createERPOrderAction(data: ERPOrderPayload) {
           0,
           Math.round(
             ((item.basePrice ?? item.unitPrice) - item.unitPrice) *
-              item.quantity *
-              100,
+            item.quantity *
+            100,
           ) / 100,
         ),
         is_promotional: false,
@@ -3285,7 +3284,7 @@ export async function createERPOrderAction(data: ERPOrderPayload) {
     }).catch((erpErr) => {
       console.error("[createERPOrderAction] Error loading ERP sync:", erpErr)
     })
-  } catch {}
+  } catch { }
 
   if (
     paymentState.situation === "paid" ||
@@ -4916,9 +4915,9 @@ export async function updateERPOrderAction(
     checkout_fulfillment:
       data.checkoutFulfillment !== undefined
         ? mergeCheckoutFulfillment(
-            (currentOrder as any).checkout_fulfillment || null,
-            data.checkoutFulfillment as Record<string, unknown> | null,
-          )
+          (currentOrder as any).checkout_fulfillment || null,
+          data.checkoutFulfillment as Record<string, unknown> | null,
+        )
         : (currentOrder as any).checkout_fulfillment || null,
     ...(deliveryAddressStr ? { delivery_address: deliveryAddressStr } : {}),
     ...(preparationEstimate || {}),
@@ -5042,7 +5041,7 @@ export async function updateERPOrderAction(
       }).catch((erpErr) => {
         console.error("[saveOrderAction] Error loading ERP sync:", erpErr)
       })
-    } catch {}
+    } catch { }
   }
 
   // Sync payment status to linked appointments
@@ -5165,8 +5164,8 @@ export async function updateERPOrderAction(
         0,
         Math.round(
           ((item.basePrice ?? item.unitPrice) - item.unitPrice) *
-            item.quantity *
-            100,
+          item.quantity *
+          100,
         ) / 100,
       ),
       is_promotional: false,
@@ -5325,7 +5324,7 @@ export async function updateERPOrderAction(
             reason: `Edição de pedido Dudit #${currentOrder.order_number || orderId}`,
           })
         )
-        .catch(() => {});
+        .catch(() => { });
     }
   } else if (capabilities.hasStockMovements) {
     if (delta.incoming.length > 0) {
@@ -5440,7 +5439,7 @@ export async function updateERPOrderAction(
             excludeProviders: statusRes.stockHandledProviders,
           });
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }
 
@@ -6108,7 +6107,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
   const { data: currentOrders } = await supabase
     .from("orders")
     .select(
-      "id, order_number, situation, delivery_status, delivery_type, delivery_breakdown, delivery_departure_at, delivery_arrived_at, delivery_completed_at, notes, total_amount, paid_amount, payment_method, payment_provider, payment_breakdown, checkout_fulfillment, payment_expires_at, payment_method_discount_amount, payment_method_extra_amount, finance_account_id, buyer_id, customer_name, customer_id, previous_situation_before_cancel, stock_restored_on_cancel, inventory_deducted, created_by, store_id, order_source, exchange_return_request_id, updated_at, order_items(product_id, variant_id, quantity), order_shipments(id, kind, status, paid_at, created_at)",
+      "id, order_number, situation, delivery_status, delivery_type, delivery_breakdown, delivery_departure_at, delivery_arrived_at, delivery_completed_at, notes, total_amount, paid_amount, payment_method, payment_provider, mp_payment_id, payment_breakdown, checkout_fulfillment, payment_expires_at, payment_method_discount_amount, payment_method_extra_amount, finance_account_id, buyer_id, customer_name, customer_id, previous_situation_before_cancel, stock_restored_on_cancel, inventory_deducted, created_by, store_id, order_source, exchange_return_request_id, updated_at, order_items(product_id, variant_id, quantity), order_shipments(id, kind, status, paid_at, created_at)",
     )
     .in("id", payload.orderIds)
     .eq("partner_id", payload.partnerId);
@@ -6476,7 +6475,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
                   reason: `Estorno cancelamento pedido Dudit #${order.order_number || order.id}`,
                 })
               )
-              .catch(() => {});
+              .catch(() => { });
           }
         } else if (!order.inventory_deducted) {
           const releaseResult = await releaseOrderInventory({
@@ -6922,9 +6921,15 @@ export async function updateOrdersStatusInBatchAction(payload: {
       });
 
       const depositSummaryForOrder = getOrderDepositSummary(order as any);
-      const sanitizedBreakdown = payload.paymentBreakdown
+      const activeBreakdownInput = Array.isArray(payload.paymentBreakdown)
+        ? payload.paymentBreakdown.filter((leg: any) => {
+          const legStatus = String(leg?.paymentStatus || leg?.mpPaymentStatus || "").toLowerCase();
+          return legStatus !== "rejected" && legStatus !== "cancelled";
+        })
+        : null;
+      const sanitizedBreakdown = activeBreakdownInput
         ? normalizeOrderPaymentBreakdown(
-          sanitizePaymentBreakdown(payload.paymentBreakdown),
+          sanitizePaymentBreakdown(activeBreakdownInput),
           paymentState.paidAmount,
         )
         : null;
@@ -7113,7 +7118,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
           }).catch((erpErr) => {
             console.error("[updateOrderStatusAction] Error loading ERP sync:", erpErr)
           })
-        } catch {}
+        } catch { }
       }
 
       if (capabilities.hasFinancial) {
@@ -7526,7 +7531,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
             excludeProviders: alreadyHandledProviders,
           });
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     // Pedidos simples (mesmo valor de status, sem efeito colateral): um único UPDATE em massa.
@@ -7554,7 +7559,7 @@ export async function updateOrdersStatusInBatchAction(payload: {
               await updateOrderStatusOnConnectedErps({ orderId: order.id, situacao: erpSit });
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     }
 
@@ -7597,131 +7602,13 @@ export async function updateOrdersStatusInBatchAction(payload: {
       (currentOrders || [])
         .filter((order: any) => successfullyUpdatedOrderIds.has(String(order.id)))
         .map((order: any) => {
-        const lines: string[] = [];
+          const lines: string[] = [];
 
-        if (payload.actionType === "payment_status") {
-          if (order.situation === "cancelled") return Promise.resolve();
-          const requestedStatus = paymentStatusMap[payload.statusValue || ""];
+          if (payload.actionType === "payment_status") {
+            if (order.situation === "cancelled") return Promise.resolve();
+            const requestedStatus = paymentStatusMap[payload.statusValue || ""];
 
-          if (requestedStatus) {
-            const nextPaymentState = resolvePaymentState({
-              requestedStatus,
-              totalAmount: Number(order.total_amount || 0),
-              paidAmount:
-                payload.paidAmount !== undefined
-                  ? payload.paidAmount
-                  : undefined,
-              fallbackPaidAmount:
-                requestedStatus === "paid"
-                  ? Number(order.total_amount || 0)
-                  : requestedStatus === "partially_paid"
-                    ? Number(order.paid_amount || 0)
-                    : 0,
-            });
-
-            const oldBreakdown = Array.isArray(order.payment_breakdown)
-              ? order.payment_breakdown
-              : [];
-            const newBreakdown = payload.paymentBreakdown || [];
-
-            const oldMap = new Map<string, number>();
-            oldBreakdown.forEach((leg: any) => {
-              if (leg?.method) {
-                const m = String(leg.method);
-                oldMap.set(
-                  m,
-                  (oldMap.get(m) || 0) + Number(leg.amountReceived || 0),
-                );
-              }
-            });
-
-            const newMap = new Map<string, number>();
-            newBreakdown.forEach((leg: any) => {
-              if (leg?.method) {
-                const m = String(leg.method);
-                newMap.set(
-                  m,
-                  (newMap.get(m) || 0) + Number(leg.amountReceived || 0),
-                );
-              }
-            });
-
-            const diffs: Array<{ method: string; amount: number }> = [];
-            newMap.forEach((newVal, method) => {
-              const oldVal = oldMap.get(method) || 0;
-              if (newVal > oldVal + 0.009) {
-                diffs.push({ method, amount: newVal - oldVal });
-              }
-            });
-
-            if (diffs.length > 0) {
-              const isFullyPaid = nextPaymentState.situation === "paid";
-              diffs.forEach((d) => {
-                const methodLabel =
-                  normalizePaymentMethodLabel(d.method) ||
-                  "Método não definido";
-                const suffix = isFullyPaid ? ". Pedido totalmente pago." : ".";
-                lines.push(
-                  `Recebido ${formatCurrency(d.amount)} via ${methodLabel}${suffix}`,
-                );
-              });
-            } else if (order.situation !== nextPaymentState.situation) {
-              let line = `alterou status de pagamento: ${getPaymentStatusLabel(order.situation)} -> ${getPaymentStatusLabel(nextPaymentState.situation)}`;
-              if (payload.paidAmount !== undefined) {
-                line += ` (Valor pago informado: ${formatCurrency(payload.paidAmount)})`;
-              }
-              lines.push(line);
-            }
-
-            if (overrideOrderIds.has(String(order.id))) {
-              lines.push(
-                "autorizou o recebimento presencial do saldo com override (configuração desativada)",
-              );
-            }
-
-            const methodChange = changedMethodByOrderId.get(String(order.id));
-            if (methodChange) {
-              lines.push(
-                `Método de pagamento alterado de "${methodChange.oldMethod}" para "${methodChange.newMethod}".`,
-              );
-              if (payload.methodChangeReason?.trim()) {
-                lines.push(`Motivo: ${payload.methodChangeReason.trim()}`);
-              }
-            }
-          }
-        }
-
-        if (payload.actionType === "delivery_status") {
-          if (order.situation === "cancelled") return Promise.resolve();
-          const carrierHistory = carrierDeliveryHistoryByOrderId.get(
-            String(order.id),
-          );
-          if (carrierHistory) {
-            let line = `Status de envio (transportadora) alterado para "${carrierHistory.newLabel}".`;
-            if (payload.changeReason?.trim()) {
-              line += ` (Motivo da alteração: ${payload.changeReason.trim()})`;
-            }
-            lines.push(line);
-          } else if (
-            effectiveDeliveryStatus &&
-            order.delivery_status !== effectiveDeliveryStatus
-          ) {
-            let line = `alterou status de entrega: ${getDeliveryStatusLabel(order.delivery_status)} -> ${getDeliveryStatusLabel(effectiveDeliveryStatus)}`;
-            if (payload.changeReason?.trim()) {
-              line += ` (Motivo da alteração: ${payload.changeReason.trim()})`;
-            }
-            lines.push(line);
-          }
-        }
-
-        if (lines.length === 0) return Promise.resolve();
-
-        const metadata =
-          payload.actionType === "payment_status" && lines.length > 0
-            ? (() => {
-              const requestedStatus =
-                paymentStatusMap[payload.statusValue || ""];
-              if (!requestedStatus) return null;
+            if (requestedStatus) {
               const nextPaymentState = resolvePaymentState({
                 requestedStatus,
                 totalAmount: Number(order.total_amount || 0),
@@ -7736,72 +7623,190 @@ export async function updateOrdersStatusInBatchAction(payload: {
                       ? Number(order.paid_amount || 0)
                       : 0,
               });
-              const methodChange = changedMethodByOrderId.get(String(order.id));
-              return {
-                oldStatus: getPaymentStatusLabel(order.situation),
-                newStatus: getPaymentStatusLabel(nextPaymentState.situation),
-                statusScope: "payment",
-                ...(methodChange
-                  ? {
-                    old_payment_method: methodChange.oldMethod,
-                    new_payment_method: methodChange.newMethod,
-                    ...(payload.methodChangeReason?.trim()
-                      ? { reason: payload.methodChangeReason.trim() }
-                      : {}),
-                  }
-                  : {}),
-                ...(overrideOrderIds.has(String(order.id))
-                  ? {
-                    manualBalanceOverride: true,
-                    overrideRole: access?.roleId || "admin",
-                  }
-                  : {}),
-              };
-            })()
-            : payload.actionType === "delivery_status"
-              ? (() => {
-                const carrierHistory = carrierDeliveryHistoryByOrderId.get(
-                  String(order.id),
-                );
-                if (carrierHistory) {
-                  return {
-                    oldStatus: getDeliveryStatusLabel(order.delivery_status),
-                    newStatus: carrierHistory.newLabel,
-                    statusScope: "carrier",
-                  };
+
+              const oldBreakdown = Array.isArray(order.payment_breakdown)
+                ? order.payment_breakdown
+                : [];
+              const newBreakdown = payload.paymentBreakdown || [];
+
+              const oldMap = new Map<string, number>();
+              oldBreakdown.forEach((leg: any) => {
+                if (leg?.method) {
+                  const m = String(leg.method);
+                  oldMap.set(
+                    m,
+                    (oldMap.get(m) || 0) + Number(leg.amountReceived || 0),
+                  );
                 }
-                if (!effectiveDeliveryStatus) return null;
+              });
+
+              const newMap = new Map<string, number>();
+              newBreakdown.forEach((leg: any) => {
+                if (leg?.method) {
+                  const m = String(leg.method);
+                  newMap.set(
+                    m,
+                    (newMap.get(m) || 0) + Number(leg.amountReceived || 0),
+                  );
+                }
+              });
+
+              const diffs: Array<{ method: string; amount: number }> = [];
+              newMap.forEach((newVal, method) => {
+                const oldVal = oldMap.get(method) || 0;
+                if (newVal > oldVal + 0.009) {
+                  diffs.push({ method, amount: newVal - oldVal });
+                }
+              });
+
+              if (diffs.length > 0) {
+                const isFullyPaid = nextPaymentState.situation === "paid";
+                diffs.forEach((d) => {
+                  const methodLabel =
+                    normalizePaymentMethodLabel(d.method) ||
+                    "Método não definido";
+                  const suffix = isFullyPaid ? ". Pedido totalmente pago." : ".";
+                  lines.push(
+                    `Recebido ${formatCurrency(d.amount)} via ${methodLabel}${suffix}`,
+                  );
+                });
+              } else if (order.situation !== nextPaymentState.situation) {
+                let line = `alterou status de pagamento: ${getPaymentStatusLabel(order.situation)} -> ${getPaymentStatusLabel(nextPaymentState.situation)}`;
+                if (payload.paidAmount !== undefined) {
+                  line += ` (Valor pago informado: ${formatCurrency(payload.paidAmount)})`;
+                }
+                lines.push(line);
+              }
+
+              if (overrideOrderIds.has(String(order.id))) {
+                lines.push(
+                  "autorizou o recebimento presencial do saldo com override (configuração desativada)",
+                );
+              }
+
+              const methodChange = changedMethodByOrderId.get(String(order.id));
+              if (methodChange) {
+                lines.push(
+                  `Método de pagamento alterado de "${methodChange.oldMethod}" para "${methodChange.newMethod}".`,
+                );
+                if (payload.methodChangeReason?.trim()) {
+                  lines.push(`Motivo: ${payload.methodChangeReason.trim()}`);
+                }
+              }
+            }
+          }
+
+          if (payload.actionType === "delivery_status") {
+            if (order.situation === "cancelled") return Promise.resolve();
+            const carrierHistory = carrierDeliveryHistoryByOrderId.get(
+              String(order.id),
+            );
+            if (carrierHistory) {
+              let line = `Status de envio (transportadora) alterado para "${carrierHistory.newLabel}".`;
+              if (payload.changeReason?.trim()) {
+                line += ` (Motivo da alteração: ${payload.changeReason.trim()})`;
+              }
+              lines.push(line);
+            } else if (
+              effectiveDeliveryStatus &&
+              order.delivery_status !== effectiveDeliveryStatus
+            ) {
+              let line = `alterou status de entrega: ${getDeliveryStatusLabel(order.delivery_status)} -> ${getDeliveryStatusLabel(effectiveDeliveryStatus)}`;
+              if (payload.changeReason?.trim()) {
+                line += ` (Motivo da alteração: ${payload.changeReason.trim()})`;
+              }
+              lines.push(line);
+            }
+          }
+
+          if (lines.length === 0) return Promise.resolve();
+
+          const metadata =
+            payload.actionType === "payment_status" && lines.length > 0
+              ? (() => {
+                const requestedStatus =
+                  paymentStatusMap[payload.statusValue || ""];
+                if (!requestedStatus) return null;
+                const nextPaymentState = resolvePaymentState({
+                  requestedStatus,
+                  totalAmount: Number(order.total_amount || 0),
+                  paidAmount:
+                    payload.paidAmount !== undefined
+                      ? payload.paidAmount
+                      : undefined,
+                  fallbackPaidAmount:
+                    requestedStatus === "paid"
+                      ? Number(order.total_amount || 0)
+                      : requestedStatus === "partially_paid"
+                        ? Number(order.paid_amount || 0)
+                        : 0,
+                });
+                const methodChange = changedMethodByOrderId.get(String(order.id));
                 return {
-                  oldStatus: getDeliveryStatusLabel(order.delivery_status),
-                  newStatus: getDeliveryStatusLabel(effectiveDeliveryStatus),
-                  statusScope: "delivery",
+                  oldStatus: getPaymentStatusLabel(order.situation),
+                  newStatus: getPaymentStatusLabel(nextPaymentState.situation),
+                  statusScope: "payment",
+                  ...(methodChange
+                    ? {
+                      old_payment_method: methodChange.oldMethod,
+                      new_payment_method: methodChange.newMethod,
+                      ...(payload.methodChangeReason?.trim()
+                        ? { reason: payload.methodChangeReason.trim() }
+                        : {}),
+                    }
+                    : {}),
+                  ...(overrideOrderIds.has(String(order.id))
+                    ? {
+                      manualBalanceOverride: true,
+                      overrideRole: access?.roleId || "admin",
+                    }
+                    : {}),
                 };
               })()
-              : null;
+              : payload.actionType === "delivery_status"
+                ? (() => {
+                  const carrierHistory = carrierDeliveryHistoryByOrderId.get(
+                    String(order.id),
+                  );
+                  if (carrierHistory) {
+                    return {
+                      oldStatus: getDeliveryStatusLabel(order.delivery_status),
+                      newStatus: carrierHistory.newLabel,
+                      statusScope: "carrier",
+                    };
+                  }
+                  if (!effectiveDeliveryStatus) return null;
+                  return {
+                    oldStatus: getDeliveryStatusLabel(order.delivery_status),
+                    newStatus: getDeliveryStatusLabel(effectiveDeliveryStatus),
+                    statusScope: "delivery",
+                  };
+                })()
+                : null;
 
-        const auditMetadata = {
-          ...metadata,
-        };
+          const auditMetadata = {
+            ...metadata,
+          };
 
-        const auditActionType =
-          payload.actionType === "payment_status" &&
-          changedMethodByOrderId.has(String(order.id)) &&
-          lines.every((l) => l.startsWith("Método de pagamento alterado") || l.startsWith("Motivo:"))
-            ? "payment_method_changed"
-            : payload.actionType;
+          const auditActionType =
+            payload.actionType === "payment_status" &&
+              changedMethodByOrderId.has(String(order.id)) &&
+              lines.every((l) => l.startsWith("Método de pagamento alterado") || l.startsWith("Motivo:"))
+              ? "payment_method_changed"
+              : payload.actionType;
 
-        return logAuditEvent({
-          partnerId: payload.partnerId,
-          actorUserId: user.id,
-          actorName: effectiveUserName,
-          entityType: "order",
-          entityId: order.id,
-          actionType: auditActionType,
-          changeLines: lines,
-          metadata: auditMetadata,
-          source: "erp",
-        });
-      }),
+          return logAuditEvent({
+            partnerId: payload.partnerId,
+            actorUserId: user.id,
+            actorName: effectiveUserName,
+            entityType: "order",
+            entityId: order.id,
+            actionType: auditActionType,
+            changeLines: lines,
+            metadata: auditMetadata,
+            source: "erp",
+          });
+        }),
     );
   } catch (historyError) {
     console.error(
@@ -9464,13 +9469,13 @@ export async function changeOrderPaymentMethodAction(input: ChangeOrderPaymentMe
           if (replacedTarget) return leg;
           const matchesId = Boolean(
             targetPaymentMethodId &&
-              leg.paymentMethodId &&
-              String(leg.paymentMethodId) === String(targetPaymentMethodId),
+            leg.paymentMethodId &&
+            String(leg.paymentMethodId) === String(targetPaymentMethodId),
           );
           const legFormatted = formatPaymentMethodLabel(leg.method, null).trim().toLowerCase();
           const matchesName = Boolean(
             formattedTargetMethod &&
-              legFormatted === formattedTargetMethod.trim().toLowerCase(),
+            legFormatted === formattedTargetMethod.trim().toLowerCase(),
           );
           if (!matchesId && !matchesName) {
             return leg;

@@ -2059,7 +2059,7 @@ export default function OrdersPage({
             <DefaultModal
                 isOpen={deliveryOtpModalOpen && Boolean(deliveryStatusModal.order)}
                 onClose={closeDeliveryOtpModal}
-                title="Código de Entrega Obrigatório"
+                title={deliveryStatusModal.order?.delivery_type === "pickup" ? "Código de Retirada Obrigatório" : "Código de Entrega Obrigatório"}
                 maxWidth="md"
                 footer={
                     <div className="flex w-full items-center gap-3 sm:justify-end">
@@ -2074,7 +2074,7 @@ export default function OrdersPage({
                                     : deliveryOtpInput.trim().length !== 6
                             } className="h-11 flex-1 sm:flex-none"
                         >
-                            Confirmar Entrega
+                            {deliveryStatusModal.order?.delivery_type === "pickup" ? "Confirmar Retirada" : "Confirmar Entrega"}
                         </Button>
                     </div>
                 }
@@ -2089,6 +2089,7 @@ export default function OrdersPage({
                     canBypass={canBypassDeliveryOtp}
                     orderNumber={deliveryStatusModal.order?.displayId}
                     customerName={deliveryStatusModal.order?.customer_name}
+                    isPickup={deliveryStatusModal.order?.delivery_type === "pickup"}
                     checkboxId="erp-bypass-otp-orders"
                 />
             </DefaultModal>

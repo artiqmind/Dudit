@@ -1071,10 +1071,19 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         (Array.isArray(order.order_shipments) && order.order_shipments.some((s: any) => s?.kind !== "return"));
     const counterpartyLabel = isCarrierDelivery ? "transportadora" : "entregador/loja";
 
+    const isPickup = order.delivery_type === "pickup";
+    const isOrderFulfilled = ["delivered", "picked_up", "completed"].includes(order.delivery_status || "");
+    const showPickupOtpButton = Boolean(
+        !isCancelled &&
+        isPickup &&
+        deliveryOtp?.requiresOtp &&
+        deliveryOtp?.status !== "confirmed" &&
+        !isOrderFulfilled
+    );
     const showConfirmReceiptButton = !isCancelled && hasProducts && ["sent", "shipped", "out_for_delivery"].includes(order.delivery_status || "");
 
     const renderFulfillmentButtons = () => {
-        if (!showConfirmReceiptButton) return null;
+        if (!showConfirmReceiptButton && !showPickupOtpButton) return null;
 
         if (buyerConfirmedDelivery && !deliveryOtp?.requiresOtp) {
             return (
@@ -1085,6 +1094,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 />
             );
         }
+
+        const fulfillmentButtonLabel = showPickupOtpButton
+            ? "Ver Código de Retirada"
+            : deliveryOtp?.requiresOtp
+                ? "Ver Código de Entrega"
+                : "Confirmar Recebimento";
 
         return (
             <div className="flex flex-col gap-2.5 w-full">
@@ -1101,7 +1116,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                     onClick={() => setIsConfirmReceiptModalOpen(true)}
                     disabled={isConfirming}
                 >
-                    {isConfirming ? <Spinner size={16} className="text-brand-green mr-2" /> : "Confirmar Recebimento"}
+                    {isConfirming ? <Spinner size={16} className="text-brand-green mr-2" /> : fulfillmentButtonLabel}
                 </Button>
             </div>
         );
@@ -3834,10 +3849,16 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                 <DefaultModal
                     isOpen={isConfirmReceiptModalOpen}
                     onClose={() => setIsConfirmReceiptModalOpen(false)}
-                    title={deliveryOtp?.requiresOtp && order.delivery_status !== "delivered" ? "Código de Confirmação de Entrega" : "Confirmar Recebimento"}
+                    title={
+                        deliveryOtp?.requiresOtp && !isOrderFulfilled
+                            ? isPickup
+                                ? "Código de Confirmação de Retirada"
+                                : "Código de Confirmação de Entrega"
+                            : "Confirmar Recebimento"
+                    }
                     maxWidth="md"
                     footer={
-                        deliveryOtp?.requiresOtp && order.delivery_status !== "delivered" ? (
+                        deliveryOtp?.requiresOtp && !isOrderFulfilled ? (
                             <div className="flex justify-end w-full">
                                 <Button variant="default" onClick={() => setIsConfirmReceiptModalOpen(false)} className="h-11 flex-1 sm:flex-none">
                                     Entendi
@@ -3862,25 +3883,31 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                         )
                     }
                 >
-                    {deliveryOtp?.requiresOtp && order.delivery_status !== "delivered" ? (
+                    {deliveryOtp?.requiresOtp && !isOrderFulfilled ? (
                         <div className="flex flex-col gap-4 p-4 text-center">
                             <IconPlaceholder
                                 icon={ShieldIcon}
-                                title="Entrega protegida por código"
-                                subtitle="Para sua segurança, a entrega deste pedido precisa ser confirmada diretamente pelo entregador utilizando o código de confirmação."
+                                title={isPickup ? "Retirada protegida por código" : "Entrega protegida por código"}
+                                subtitle={
+                                    isPickup
+                                        ? "Para sua segurança, a retirada deste pedido na loja precisa ser confirmada pelo atendente utilizando o código abaixo."
+                                        : "Para sua segurança, a entrega deste pedido precisa ser confirmada diretamente pelo entregador utilizando o código de confirmação."
+                                }
                             />
 
                             {deliveryOtp.code && (
                                 <div className="flex justify-center items-center gap-1.5">
                                     {deliveryOtp.code.split("").map((digit: string, i: number) => (
-                                        <span key={i} className="w-10 h-10 sm:w-12 sm:h-12 text-center text-xl sm:text-2xl font-black rounded-xl border border-brand-border dark:border-dark-border focus:border-brand-green outline-hidden transition-all text-brand-dark dark:text-dark-heading">
+                                        <span key={i} className="inline-flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 text-center text-xl sm:text-2xl font-black rounded-xl border border-brand-border dark:border-dark-border focus:border-brand-green outline-hidden transition-all text-brand-dark dark:text-dark-heading">
                                             {digit}
                                         </span>
                                     ))}
                                 </div>
                             )}
                             <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                Forneça este código ao entregador apenas quando ele estiver no local e você tiver conferido seus itens.
+                                {isPickup
+                                    ? "Informe este código ao atendente da loja apenas no momento da retirada, após conferir seus itens."
+                                    : "Forneça este código ao entregador apenas quando ele estiver no local e você tiver conferido seus itens."}
                             </p>
                         </div>
                     ) : (

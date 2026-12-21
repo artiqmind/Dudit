@@ -735,6 +735,12 @@ export default function PaymentStatusModal({
 
   const unpaidRealLegs = useMemo(() => {
     return breakdown.filter((leg) => {
+      const legStatus = String(
+        (leg as any)?.paymentStatus || (leg as any)?.mpPaymentStatus || "",
+      ).toLowerCase();
+      if (legStatus === "rejected" || legStatus === "cancelled") {
+        return false;
+      }
       const norm = String(leg.method || "").trim().toLowerCase();
       if (
         !norm ||
@@ -1239,13 +1245,20 @@ export default function PaymentStatusModal({
       // devolve o breakdown atualizado. Usar o `breakdown` do render anterior
       // fazia o sucesso exibir o método/valor antigos.
       const baseBreakdown = options?.overrideBreakdown ?? breakdown;
-      const updatedBreakdown = baseBreakdown.map((leg) => {
-        if (isStoreCreditMethod(leg.method) && leg.amountReceived == null) {
-          const applied = Math.max(0, Number(leg.effectiveAmount ?? leg.amount ?? 0));
-          return { ...leg, amountReceived: applied };
-        }
-        return { ...leg };
-      });
+      const updatedBreakdown = baseBreakdown
+        .filter((leg) => {
+          const legStatus = String(
+            (leg as any)?.paymentStatus || (leg as any)?.mpPaymentStatus || "",
+          ).toLowerCase();
+          return legStatus !== "rejected" && legStatus !== "cancelled";
+        })
+        .map((leg) => {
+          if (isStoreCreditMethod(leg.method) && leg.amountReceived == null) {
+            const applied = Math.max(0, Number(leg.effectiveAmount ?? leg.amount ?? 0));
+            return { ...leg, amountReceived: applied };
+          }
+          return { ...leg };
+        });
       for (const pendingLeg of effectivePendingLegs) {
         let legRemaining = Number(
           pendingLeg.amountReceived ?? pendingLeg.amount ?? 0,
