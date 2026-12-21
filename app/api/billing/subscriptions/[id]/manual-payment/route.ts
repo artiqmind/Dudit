@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/authorization"
 import { getMpPlatformAccessToken } from "@/lib/services/mercadopago/subscriptions"
 import { SecureLogger } from "@/lib/secure-logger"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 
 export async function POST(
@@ -11,6 +12,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const csrf = await validateCSRFForAPI(request)
+    if (!csrf.valid) {
+      return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+    }
+
     const rateLimitResult = await checkRateLimitForAPI(RateLimitCategory.PAYMENT)
     if (rateLimitResult.limited) {
       return NextResponse.json(rateLimitResult.body, { status: rateLimitResult.status })

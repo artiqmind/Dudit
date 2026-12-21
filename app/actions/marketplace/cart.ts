@@ -160,6 +160,10 @@ export async function getCartItemCountAction() {
 
 // --- LEITURA DO CARRINHO (sem cache para garantir dados frescos) ---
 export async function getCachedCart(userId: string): Promise<MarketplaceCartPageData> {
+  const sessionUser = await requireUser()
+  if (!sessionUser || sessionUser.id !== userId) {
+    throw new Error("Acesso negado.")
+  }
   const supabase = getAdminClient()
 
   // Dados usados pela página e pelo cabeçalho são carregados no mesmo request.
@@ -2066,6 +2070,7 @@ export async function checkoutCartAction(
       partnerId,
       orderId: order.id,
       items: reserveItems,
+      storeId: targetStoreId || null,
     })
 
     if ("error" in reserveResult) {
@@ -2097,6 +2102,16 @@ export async function checkoutCartAction(
         idempotencyKey: `cart-sub-credit:${order.id}:${line.cartItemId}`,
       })
       if (!consumeResult.success) {
+        if (capabilities.hasStockMovements && reserveItems.length > 0) {
+          const { releaseOrderInventory } = await import("@/lib/stock/reservations")
+          await releaseOrderInventory({
+            client: adminClient,
+            partnerId,
+            orderId: order.id,
+            items: reserveItems,
+            storeId: targetStoreId || null,
+          }).catch(() => {})
+        }
         await adminClient.from("order_items").delete().eq("order_id", order.id)
         await adminClient.from("orders").delete().eq("id", order.id)
         return { error: consumeResult.error || "Créditos de assinatura insuficientes." }
@@ -2113,6 +2128,16 @@ export async function checkoutCartAction(
       amount: appliedStoreCredit,
     })
     if (!deductionResult?.success) {
+      if (capabilities.hasStockMovements && reserveItems.length > 0) {
+        const { releaseOrderInventory } = await import("@/lib/stock/reservations")
+        await releaseOrderInventory({
+          client: adminClient,
+          partnerId,
+          orderId: order.id,
+          items: reserveItems,
+          storeId: targetStoreId || null,
+        }).catch(() => {})
+      }
       await adminClient.from("order_items").delete().eq("order_id", order.id)
       await adminClient.from("orders").delete().eq("id", order.id)
       return { error: "Saldo de crédito insuficiente ou alterado simultaneamente. Atualize a página e tente novamente." }

@@ -12,6 +12,10 @@ const mockLogAuditEvent = vi.fn()
 const mockRevalidatePath = vi.fn()
 const mockRevalidateOrderHistory = vi.fn()
 
+vi.mock("@/lib/security/csrf-middleware", () => ({
+  validateCSRFForAPI: vi.fn().mockResolvedValue({ valid: true }),
+}))
+
 vi.mock("@/lib/auth/authorization", () => ({
   requireUser: () => mockRequireUser(),
   requireStorePermission: (...args: any[]) => mockRequireStorePermission(...args),

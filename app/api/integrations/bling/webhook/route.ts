@@ -17,9 +17,10 @@ export async function POST(req: Request) {
   let partnerId = url.searchParams.get("partnerId") || req.headers.get("x-partner-id")
   const token = url.searchParams.get("token") || req.headers.get("x-webhook-token")
 
+  let rawText = ""
   let payload: any = null
   try {
-    const rawText = (await req.text()).trim()
+    rawText = (await req.text()).trim()
     if (!rawText || rawText === "{}") {
       return NextResponse.json({ received: true, event: "ping" })
     }
@@ -110,13 +111,26 @@ export async function POST(req: Request) {
     )
   }
 
+  // Authenticate via either per-partner webhook_secret token OR Bling v3 Public App HMAC-SHA256 signature
   const expectedSecret = (integration.config as any)?.webhook_secret
-  if (
-    !expectedSecret ||
-    typeof expectedSecret !== "string" ||
-    !token ||
-    !timingSafeStringEqual(token, expectedSecret)
-  ) {
+  const hasValidToken =
+    typeof expectedSecret === "string" &&
+    expectedSecret.length > 0 &&
+    typeof token === "string" &&
+    token.length > 0 &&
+    timingSafeStringEqual(token, expectedSecret)
+
+  const blingSignatureHeader = req.headers.get("x-bling-signature-256")
+  const blingClientSecret = process.env.BLING_CLIENT_SECRET
+  let hasValidHmac = false
+  if (blingSignatureHeader && blingClientSecret && rawText) {
+    const { createHmac } = await import("node:crypto")
+    const providedHex = blingSignatureHeader.replace(/^sha256=/i, "").trim().toLowerCase()
+    const computedHex = createHmac("sha256", blingClientSecret).update(rawText, "utf8").digest("hex")
+    hasValidHmac = timingSafeStringEqual(providedHex, computedHex)
+  }
+
+  if (!hasValidToken && !hasValidHmac) {
     return NextResponse.json(
       { error: "Token de autorização do webhook inválido." },
       { status: 401 }

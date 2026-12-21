@@ -10,11 +10,13 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { deleteFileFromR2, extractKeyFromR2Url, validateKeyOwnership } from "@/lib/r2/server"
+import { isKeyPrivate } from "@/lib/r2/config"
 import { requireUser } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
+import { withCSRFProtection } from "@/lib/security/csrf-middleware"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 
-export async function DELETE(request: NextRequest) {
+async function handleDelete(request: NextRequest) {
   try {
     await requireRateLimit(RateLimitCategory.UPLOAD)
     // 1. STRICT AUTHENTICATION
@@ -37,13 +39,20 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    // 3. MULTI-TENANT ISOLATION - user can only delete their own files
+    // 3. MULTI-TENANT ISOLATION - user can only delete their own non-private/non-audit files
     if (!validateKeyOwnership(key, user.id)) {
       console.warn(
         `[SECURITY] User ${user.id} attempted to delete file outside their scope: ${key}`
       )
       return NextResponse.json(
         { error: "Acesso negado. Você só pode deletar seus próprios arquivos." },
+        { status: 403 }
+      )
+    }
+
+    if (isKeyPrivate(key)) {
+      return NextResponse.json(
+        { error: "Arquivos privados ou de evidência/auditoria não podem ser removidos por esta rota." },
         { status: 403 }
       )
     }
@@ -57,9 +66,8 @@ export async function DELETE(request: NextRequest) {
     })
   } catch (error) {
     console.error("[API] Erro em /api/r2/delete-file:", error)
-
-    const message =
-      error instanceof Error ? error.message : "Erro ao deletar arquivo"
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: "Erro ao deletar arquivo." }, { status: 400 })
   }
 }
+
+export const DELETE = withCSRFProtection(handleDelete)

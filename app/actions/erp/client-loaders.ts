@@ -359,7 +359,14 @@ export async function fetchPartnerServicesBucket(storeIdOverride?: string | null
   const context = await getCurrentPartnerContext()
   if (!context) throw new Error("No context")
   const partnerId = context.partnerId
+  const { checkPermission } = await import("@/lib/permissions/access")
+  const hasView = await checkPermission(partnerId, "services", "view")
+  if (!hasView) return []
   const storeId = storeIdOverride || context.activeStoreId
+  if (storeIdOverride) {
+    const { requireStoreAccess } = await import("@/lib/auth/authorization")
+    await requireStoreAccess(storeIdOverride, partnerId)
+  }
 
   const rows = await getCachedErpPage(
     ["partner-services-bucket", partnerId, storeId || "all-stores"],

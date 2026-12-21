@@ -50,9 +50,10 @@ export async function getOrderFiscalStatusAction(input: { orderId: string }): Pr
   error?: string
 }> {
   try {
-    await requireUser()
+    const user = await requireUser()
     const order = await loadOrder(input.orderId)
-    await requirePartnerAccess(order.partner_id)
+    const { requirePartnerAccessWithPermission } = await import("@/lib/auth/authorization")
+    await requirePartnerAccessWithPermission(order.partner_id, "orders", "view", user)
 
     const buyer = await resolveBuyerDocument(order)
 

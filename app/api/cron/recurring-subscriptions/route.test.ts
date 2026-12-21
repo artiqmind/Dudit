@@ -69,22 +69,18 @@ describe("Recurring Subscriptions Cron Route (/api/cron/recurring-subscriptions)
     expect(data.success).toBe(true)
   })
 
-  it("authenticates successfully with ?key= query parameter (cron-job.org style)", async () => {
+  it("rejects ?key= query parameter (header-only auth enforced)", async () => {
     const { GET } = await import("./route")
     const req = new NextRequest(`http://localhost:3000/api/cron/recurring-subscriptions?key=${CRON_SECRET}`)
     const res = await GET(req)
-    expect(res.status).toBe(200)
-    const data = await res.json()
-    expect(data.success).toBe(true)
+    expect(res.status).toBe(401)
   })
 
-  it("authenticates successfully with ?secret= query parameter", async () => {
+  it("rejects ?secret= query parameter (header-only auth enforced)", async () => {
     const { GET } = await import("./route")
     const req = new NextRequest(`http://localhost:3000/api/cron/recurring-subscriptions?secret=${CRON_SECRET}`)
     const res = await GET(req)
-    expect(res.status).toBe(200)
-    const data = await res.json()
-    expect(data.success).toBe(true)
+    expect(res.status).toBe(401)
   })
 
   it("accepts POST requests identically to GET requests", async () => {

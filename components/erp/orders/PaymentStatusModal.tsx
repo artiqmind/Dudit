@@ -64,7 +64,7 @@ import type { PaymentBreakdownLeg } from "@/components/erp/payments/shared/payme
 import { UserProfileImage } from "@/lib/utils/UserProfileImage";
 import { ReceiptScallopEdge } from "../POSComponents";
 import SaleReceiptPrintModal from "@/components/erp/orders/receipt/SaleReceiptPrintModal";
-import { fetchJSONWithCSRF } from "@/lib/utils/fetch-with-csrf";
+import { fetchJSONWithCSRF, fetchWithCSRF } from "@/lib/utils/fetch-with-csrf";
 import { usePermissions } from "@/lib/permission-context";
 import { isOnlineMarketplaceOrder, UNDEFINED_PAYMENT_PLACEHOLDERS } from "@/lib/orders/order-utils";
 import { getOrderInstallmentsAction, type OrderInstallmentItem } from "@/app/actions/erp/transactions";
@@ -634,7 +634,7 @@ export default function PaymentStatusModal({
 
     if (shouldFetchMpPayment) {
       setMpLoading(true);
-      fetch("/api/orders/retry-payment", {
+      fetchWithCSRF("/api/orders/retry-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId: targetOrderId }),
@@ -985,7 +985,7 @@ export default function PaymentStatusModal({
     if (!targetOrderId) return;
     setSyncing(true);
     try {
-      const res = await fetch("/api/orders/sync-payment-status", {
+      const res = await fetchWithCSRF("/api/orders/sync-payment-status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId: targetOrderId }),

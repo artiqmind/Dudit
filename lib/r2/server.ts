@@ -280,13 +280,7 @@ export async function verifyUploadedObject(
     throw new Error("O arquivo enviado não corresponde aos dados informados.")
   }
 
-  // 2. Caminho de alta performance: se o cliente já calculou e enviou o hash SHA-256 nativo,
-  // reutiliza o hash verificado sem baixar megabytes de volta do R2 para o servidor!
-  if (expectedSha256) {
-    return { contentLength, sha256: expectedSha256.toLowerCase() }
-  }
-
-  // Fallback: se o hash não foi fornecido na chamada, faz o streaming para calculá-lo
+  // 2. Always verify actual stored object SHA-256 via streaming (never trust unverified client-supplied expectedSha256)
   const object = await client.send(new GetObjectCommand({ Bucket: bucketName, Key: key }))
   if (!object.Body) throw new Error("Objeto enviado não possui conteúdo.")
   const { createHash } = await import("node:crypto")
@@ -300,6 +294,9 @@ export async function verifyUploadedObject(
     throw new Error("O conteúdo do arquivo mudou durante a validação.")
   }
   const sha256 = hash.digest("hex")
+  if (expectedSha256 && sha256 !== expectedSha256.toLowerCase()) {
+    throw new Error("O hash SHA-256 do arquivo enviado não confere com o informado.")
+  }
   return { contentLength, sha256 }
 }
 
@@ -371,16 +368,12 @@ export async function deleteFileFromR2(key: string) {
 
   const bucketName = getR2BucketNameForKey(key)
   const client = createR2Client()
-  try {
-    await client.send(
-      new DeleteObjectCommand({
-        Bucket: bucketName,
-        Key: key,
-      })
-    )
-  } finally {
-    client.destroy()
-  }
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    })
+  )
 }
 
 /**
@@ -411,17 +404,13 @@ export async function deleteManagedFileFromAllBuckets(key: string): Promise<void
   }
 
   const client = createR2Client()
-  try {
-    const results = await Promise.allSettled(
-      [...new Set([config.bucketName, config.privateBucketName])].map((Bucket) =>
-        client.send(new DeleteObjectCommand({ Bucket, Key: key })),
-      ),
-    )
-    if (results.some((result) => result.status === "rejected")) {
-      throw new Error("Falha ao remover o objeto de um dos buckets R2")
-    }
-  } finally {
-    client.destroy()
+  const results = await Promise.allSettled(
+    [...new Set([config.bucketName, config.privateBucketName])].map((Bucket) =>
+      client.send(new DeleteObjectCommand({ Bucket, Key: key })),
+    ),
+  )
+  if (results.some((result) => result.status === "rejected")) {
+    throw new Error("Falha ao remover o objeto de um dos buckets R2")
   }
 }
 
@@ -444,22 +433,18 @@ export async function uploadBufferToR2({
 
   const bucketName = getR2BucketNameForKey(key)
   const client = createR2Client()
-  try {
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucketName,
-        Key: key,
-        Body: typeof buffer === "string" ? Buffer.from(buffer, "utf-8") : buffer,
-        ContentType: contentType,
-      })
-    )
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+      Body: typeof buffer === "string" ? Buffer.from(buffer, "utf-8") : buffer,
+      ContentType: contentType,
+    })
+  )
 
-    // This helper is used for private ERP documents (for example NF-e XMLs).
-    // Never manufacture or return a public URL for an object in this flow.
-    return { key }
-  } finally {
-    client.destroy()
-  }
+  // This helper is used for private ERP documents (for example NF-e XMLs).
+  // Never manufacture or return a public URL for an object in this flow.
+  return { key }
 }
 
 /**
@@ -481,17 +466,13 @@ export async function copyFileInR2(sourceKey: string, destinationKey: string): P
     throw new Error("Não é permitido copiar arquivos entre buckets público e privado")
   }
   const client = createR2Client()
-  try {
-    await client.send(
-      new CopyObjectCommand({
-        Bucket: destinationBucket,
-        Key: destinationKey,
-        CopySource: `${sourceBucket}/${sourceKey}`,
-      })
-    )
-  } finally {
-    client.destroy()
-  }
+  await client.send(
+    new CopyObjectCommand({
+      Bucket: destinationBucket,
+      Key: destinationKey,
+      CopySource: `${sourceBucket}/${sourceKey}`,
+    })
+  )
 }
 
 export async function getFileMetadataFromR2(key: string) {
@@ -501,19 +482,15 @@ export async function getFileMetadataFromR2(key: string) {
 
   const bucketName = getR2BucketNameForKey(key)
   const client = createR2Client()
-  try {
-    const result = await client.send(
-      new HeadObjectCommand({
-        Bucket: bucketName,
-        Key: key,
-      })
-    )
-    return {
-      contentType: result.ContentType || null,
-      contentLength: result.ContentLength || 0,
-    }
-  } finally {
-    client.destroy()
+  const result = await client.send(
+    new HeadObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    })
+  )
+  return {
+    contentType: result.ContentType || null,
+    contentLength: result.ContentLength || 0,
   }
 }
 
@@ -522,6 +499,10 @@ export async function getFileMetadataFromR2(key: string) {
  * Multi-tenant isolation: users can only access their own files.
  */
 export function validateKeyOwnership(key: string, userId: string): boolean {
+  if (!key || typeof key !== "string" || !userId) return false
+  if (key.includes("..") || key.includes("\\") || /%2e/i.test(key) || /[\x00-\x1f\x7f]/.test(key)) {
+    return false
+  }
   return key.startsWith(`users/${userId}/`)
 }
 

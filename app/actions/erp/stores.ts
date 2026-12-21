@@ -1053,14 +1053,10 @@ export async function setActiveStoreAction(storeId: string, partnerId?: string):
         await requireUser()
         await requireStoreAccess(storeId)
 
-        // Resolve partnerId for cache invalidation
-        // (if not provided, fetch from store)
-        let effectivePartnerId = partnerId
-        if (!effectivePartnerId) {
-            const admin = createAdminClient()
-            const { data: store } = await admin.from("stores").select("partner_id").eq("id", storeId).single()
-            effectivePartnerId = store?.partner_id
-        }
+        // SECURITY: Always derive effectivePartnerId from the validated store row (never trust caller-supplied partnerId)
+        const admin = createAdminClient()
+        const { data: store } = await admin.from("stores").select("partner_id").eq("id", storeId).single()
+        const effectivePartnerId = store?.partner_id
         if (!effectivePartnerId) return { success: false, error: "Loja não encontrada" }
 
         await setActiveStore(storeId)

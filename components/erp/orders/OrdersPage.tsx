@@ -11,6 +11,7 @@ import { useSupabase } from "@/providers/supabase-provider"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useUndoGracePeriod } from "@/hooks/use-undo-grace-period"
 import { replaceUrl } from "@/lib/navigation/history"
+import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 
 // Components
 import { Button, Checkbox, IconPlaceholder, ThreeDotsLoader, Input, InfoCard, SelectionBanner, MoneyInput, FormDropdown, Badge, UndoGracePeriodToast, ListItem, RadioButton } from "@/components/reusable"
@@ -1033,7 +1034,7 @@ export default function OrdersPage({
             router.push(`/erp/pedidos?edit=${order.originalId}&payment=1`)
         } else if (sinalAction === "cancel") {
             try {
-                const res = await fetch("/api/orders/cancel-deposit", {
+                const res = await fetchWithCSRF("/api/orders/cancel-deposit", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ orderId: order.originalId }),
@@ -1051,7 +1052,7 @@ export default function OrdersPage({
             }
         } else if (sinalAction === "cancel_order") {
             try {
-                const res = await fetch("/api/orders/cancel-deposit", {
+                const res = await fetchWithCSRF("/api/orders/cancel-deposit", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ orderId: order.originalId }),

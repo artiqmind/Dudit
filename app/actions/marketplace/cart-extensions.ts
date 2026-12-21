@@ -120,7 +120,7 @@ export async function addServiceBookingToCartAction(
   const admin = getAdminClient()
   const { data: service, error: serviceError } = await admin
     .from("services")
-    .select("id, is_active, status, deleted_at, show_in_marketplace, partner_id, store_id, price")
+    .select("id, is_active, status, deleted_at, show_in_marketplace, partner_id, store_id, price, promotional_price")
     .eq("id", input.serviceId)
     .maybeSingle()
 
@@ -235,13 +235,26 @@ export async function addServiceBookingToCartAction(
     }
   })
 
+  const baseServicePrice = Number(service.price || 0)
+  const promoServicePrice =
+    service.promotional_price != null &&
+    Number(service.promotional_price) >= 0 &&
+    Number(service.promotional_price) < baseServicePrice
+      ? Number(service.promotional_price)
+      : null
+  const authoritativeServicePrice = promoServicePrice ?? baseServicePrice
+  const sanitizedBooking = {
+    ...input.booking,
+    price: authoritativeServicePrice,
+  }
+
   if (match?.id) {
     const { error: updateError } = await supabase
       .from("cart_items")
       .update({
         selected: true,
         store_id: effectiveStoreId,
-        booking_metadata: input.booking,
+        booking_metadata: sanitizedBooking,
         pay_deposit_only: Boolean(input.payDepositOnly),
         updated_at: new Date().toISOString(),
       })
@@ -267,7 +280,7 @@ export async function addServiceBookingToCartAction(
       product_id: null,
       quantity: 1,
       selected: true,
-      booking_metadata: input.booking,
+      booking_metadata: sanitizedBooking,
       pay_deposit_only: Boolean(input.payDepositOnly),
     })
     .select("id")
@@ -291,7 +304,7 @@ export async function addServiceBookingToCartAction(
           .update({
             selected: true,
             store_id: effectiveStoreId,
-            booking_metadata: input.booking,
+            booking_metadata: sanitizedBooking,
             pay_deposit_only: Boolean(input.payDepositOnly),
             updated_at: new Date().toISOString(),
           })

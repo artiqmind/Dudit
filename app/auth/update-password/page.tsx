@@ -268,9 +268,9 @@ function UpdatePasswordContent() {
 
             trackEvent("password_reset_completed", { method: "email" })
 
-            // A recovery session is single-purpose. It must not become a
-            // normal logged-in session after the password change.
-            await activeAuthClient.auth.signOut({ scope: "local" })
+            // A recovery session is single-purpose and password reset must revoke
+            // all existing sessions globally to evict any compromised tokens.
+            await activeAuthClient.auth.signOut({ scope: "global" })
             setStatus("success")
         } catch (err: any) {
             setFormError(getErrorMessage(err))

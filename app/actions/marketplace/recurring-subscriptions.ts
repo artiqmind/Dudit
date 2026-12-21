@@ -595,9 +595,10 @@ async function _loadMarketplaceRecurringPlan(planId: string) {
     }
 
     const rawPartner = data.partners || {}
-    // mp_* status fields are sourced from partner_integrations.
+    // mp_* status fields are sourced from partner_integrations; strip raw partner_integrations (contains webhook_secret).
     if (rawPartner && !Array.isArray(rawPartner)) {
       Object.assign(rawPartner, withMpPartnerFields(rawPartner))
+      delete (rawPartner as any).partner_integrations
     }
     const rawStore = Array.isArray(data.stores) ? data.stores[0] : data.stores
 

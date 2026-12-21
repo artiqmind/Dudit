@@ -14,14 +14,12 @@ export async function GET(req: Request) {
   try {
     const authHeader = req.headers.get("Authorization")
     const customHeaderSecret = req.headers.get("x-cron-secret")
-    const url = new URL(req.url)
-    const querySecret = url.searchParams.get("key") || url.searchParams.get("secret")
     const secret = process.env.CRON_SECRET
 
+    // SECURITY: Header-only authentication (query-string ?key= / ?secret= removed to prevent log leakage)
     const isAuthorized =
       isValidBearerToken(authHeader, secret) ||
-      (secret && customHeaderSecret && timingSafeStringEqual(customHeaderSecret, secret)) ||
-      (secret && querySecret && timingSafeStringEqual(querySecret, secret))
+      Boolean(secret && customHeaderSecret && timingSafeStringEqual(customHeaderSecret, secret))
 
     if (!isAuthorized) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { requireUser } from "@/lib/auth/authorization"
+import { getCurrentUser, requireUser } from "@/lib/auth/authorization"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { cookies, headers } from "next/headers"
@@ -514,15 +514,20 @@ export async function getAccountDeletionDryRunAction(csrf_token?: string) {
 }
 
 /**
- * Check if a user ID is currently in the account deletion pipeline.
+ * Check if the authenticated user is currently in the account deletion pipeline.
+ * SECURITY: Always scoped to the authenticated session user to prevent user-status enumeration.
  */
-export async function checkUserDeletionStatusAction(userId: string): Promise<{ isDeleting: boolean }> {
+export async function checkUserDeletionStatusAction(userId?: string): Promise<{ isDeleting: boolean }> {
   try {
+    const user = await getCurrentUser()
+    if (!user) return { isDeleting: false }
+    if (userId && userId !== user.id) return { isDeleting: false }
+
     const admin = getAdminClient()
     const { data: deletion } = await admin
       .from("account_deletions")
       .select("id, status")
-      .eq("user_id", userId)
+      .eq("user_id", user.id)
       .not("status", "eq", "completed")
       .not("status", "eq", "failed")
       .maybeSingle()

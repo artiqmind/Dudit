@@ -6,9 +6,15 @@ import { requirePermission } from "@/lib/permissions/access"
 import { getOrderDepositSummary } from "@/lib/payments/order-financial-state"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
 import { logAuditEvent } from "@/lib/services/timeline.service"
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
 import { revalidatePath } from "next/cache"
 
 export async function POST(request: NextRequest) {
+    const csrf = await validateCSRFForAPI(request)
+    if (!csrf.valid) {
+        return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+    }
+
     let user: Awaited<ReturnType<typeof requireUser>>
     try {
         user = await requireUser()

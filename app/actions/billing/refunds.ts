@@ -111,23 +111,17 @@ export async function requestSubscriptionRefundAction(input: z.input<typeof requ
         const data = requestRefundSchema.parse(input)
         const supabase = createAdminClient()
 
-        // 1. Verificar se o usuário tem acesso ao parceiro
-        const { data: partnerUser } = await supabase
-            .from("partner_users")
-            .select("partner_id")
-            .eq("partner_id", data.partnerId)
-            .eq("user_id", user.id)
-            .maybeSingle()
-
-        const { data: partnerOwner } = await supabase
-            .from("partners")
-            .select("id, user_id")
-            .eq("id", data.partnerId)
-            .eq("user_id", user.id)
-            .maybeSingle()
-
-        if (!partnerUser && !partnerOwner) {
+        // 1. Verificar se o usuário tem permissão administrativa (owner/admin) no parceiro
+        const { requirePartnerAccess } = await import("@/lib/auth/authorization")
+        let partnerAccess: Awaited<ReturnType<typeof requirePartnerAccess>>
+        try {
+            partnerAccess = await requirePartnerAccess(data.partnerId, user)
+        } catch {
             return { error: "Acesso não autorizado para esta empresa." }
+        }
+        const roleLower = String(partnerAccess.roleId || "").toLowerCase()
+        if (roleLower !== "owner" && roleLower !== "admin") {
+            return { error: "Apenas proprietários e administradores podem solicitar reembolso de assinatura." }
         }
 
         // 2. Buscar a compra (purchase) e verificar elegibilidade

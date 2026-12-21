@@ -115,7 +115,11 @@ export async function getInvoiceAction(invoiceId: string): Promise<BillingInvoic
         }
     } else if (data.partner_id) {
         try {
-            await requirePartnerAccess(data.partner_id, user)
+            const access = await requirePartnerAccess(data.partner_id, user)
+            const roleLower = String(access.roleId || "").toLowerCase()
+            if (roleLower !== "owner" && roleLower !== "admin") {
+                return null
+            }
         } catch {
             return null
         }
@@ -146,7 +150,11 @@ export async function getInvoiceByPurchaseAction(purchaseId: string): Promise<Bi
         }
     } else if (data.partner_id) {
         try {
-            await requirePartnerAccess(data.partner_id, user)
+            const access = await requirePartnerAccess(data.partner_id, user)
+            const roleLower = String(access.roleId || "").toLowerCase()
+            if (roleLower !== "owner" && roleLower !== "admin") {
+                return null
+            }
         } catch {
             return null
         }

@@ -12,6 +12,7 @@ import ProductImagesSection from '@/components/erp/product/ProductImagesSection'
 import { getR2ImageUrl } from '@/lib/utils/get-r2-image-url';
 import Link from 'next/link';
 import { PaymentWrapper } from '@/components/PaymentWrapper';
+import { fetchWithCSRF } from '@/lib/utils/fetch-with-csrf';
 import { createMarketplaceCancellationRequestAction, createMarketplaceReturnRequestAction } from '@/app/actions/erp/returns';
 import { cancelBuyerOrderAction, confirmOrderFulfillmentAction, getOrderHistoryForBuyerAction } from '@/app/actions/marketplace/orders';
 import { getPartnerReturnPolicyPublicAction } from '@/app/actions/marketplace/store-policies';
@@ -1754,7 +1755,7 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
         if (!canRetryPayment && !isPendingExchangeShortfall) return;
         try {
             setLoadingPayment(true);
-            const response = await fetch("/api/orders/retry-payment", {
+            const response = await fetchWithCSRF("/api/orders/retry-payment", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ orderId: order.id }),

@@ -32,7 +32,7 @@ import BottomSheet from '@/components/BottomSheet';
 import { getMercadoPagoCheckoutStatusAction, checkMercadoPagoPaymentStatusAction, type MpAcceptedPaymentMethods } from '@/app/actions/mercadopago';
 import { getServiceCheckoutSettingsAction } from '@/app/actions/marketplace/service-checkout-settings';
 import { buildDepositCheckoutMeta } from '@/lib/services/marketplace-deposit-meta';
-import { fetchJSONWithCSRF } from '@/lib/utils/fetch-with-csrf';
+import { fetchJSONWithCSRF, fetchWithCSRF } from '@/lib/utils/fetch-with-csrf';
 import { formatPaymentMethodLabel } from '@/lib/utils/payment-method-label';
 import { trackEvent } from '@/lib/analytics';
 import { usePaymentMethods } from '@/hooks/use-payment-methods';
@@ -655,7 +655,7 @@ const PaymentModal = ({
         if (!hasPendingExistingDeposit && !allowDepositCharge) return;
         if (existingPaidAmount > 0.009 || existingSinalLoaded) return;
 
-        fetch("/api/orders/retry-payment", {
+        fetchWithCSRF("/api/orders/retry-payment", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ orderId }),
@@ -2591,7 +2591,7 @@ const PaymentModal = ({
 
         const checkStatus = async () => {
             try {
-                const response = await fetch("/api/orders/sync-payment-status", {
+                const response = await fetchWithCSRF("/api/orders/sync-payment-status", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ orderId: preCreatedOrderId }),

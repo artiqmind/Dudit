@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
 import { Button, Badge, DefaultModal, AlertModal, InfoCard, Input, FormSection, IconPlaceholder, RadioButton, FormTextarea, ListItem, Tabs, TabsList, TabsTrigger, ActionsDropdown, DropdownItem, EmailInput } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 import {
     CheckCircleIcon,
     ChevronLeftIcon,
@@ -792,7 +793,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
         }))
 
         try {
-            const response = await fetch(`/api/billing/subscriptions/${targetSubscriptionId}/manual-payment`, {
+            const response = await fetchWithCSRF(`/api/billing/subscriptions/${targetSubscriptionId}/manual-payment`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             })

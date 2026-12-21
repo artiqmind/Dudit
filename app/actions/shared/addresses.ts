@@ -52,11 +52,14 @@ async function syncUserAddressCookiesAndRevalidate(address: any, addressId: stri
   }
 }
 
-// 1. Leitura Cacheada
+// 1. Leitura Cacheada (protegida por autenticação e verificação de propriedade)
 export const getCachedAddresses = async (
   entityId: string,
   entityType: AddressType
 ) => {
+  const user = await requireUser()
+  await verifyEntityOwnership(user.id, entityId, entityType)
+
   const fn = unstable_cache(
     async () => {
       const supabase = getAdminClient()

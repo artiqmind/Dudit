@@ -53,7 +53,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         return new Response(
             JSON.stringify({
                 error: "Falha ao gerar o PDF.",
-                details: error?.message || error,
             }),
             {
                 status: 500,

@@ -94,9 +94,9 @@ async function _getPartnerProfile(partnerId: string) {
 
   if (!data) return null
 
-  // mp_* status fields now come from partner_integrations (see
-  // lib/services/payments/mercadopago-integration.ts).
+  // mp_* status fields now come from partner_integrations; strip raw partner_integrations (contains webhook_secret).
   Object.assign(data, withMpPartnerFields(data))
+  delete (data as any).partner_integrations
 
   const { data: store } = await supabase
     .from("stores")
@@ -401,6 +401,7 @@ export const getCachedPartnerProfile = async (partnerId: string) => {
       if (error || !data) return null
 
       Object.assign(data, withMpPartnerFields(data))
+      delete (data as any).partner_integrations
 
       const { data: store } = await supabase
         .from("stores")
@@ -428,12 +429,9 @@ export const getCachedPartnerProfile = async (partnerId: string) => {
           data.business_info = normalizeBusinessInfo(null)
         }
       }
-      if (data && data.cpf) {
-        try {
-          data.cpf = await decryptCPF(data.cpf)
-        } catch (e) {
-          console.error("[Partner] CPF decryption error:", e)
-        }
+      // SECURITY: Never serialize or decrypt partner personal CPF in public cached marketplace profiles
+      if (data && "cpf" in data) {
+        delete (data as any).cpf
       }
       return data
     },

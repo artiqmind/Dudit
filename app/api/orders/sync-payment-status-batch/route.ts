@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/authorization"
 import { SecureLogger } from "@/lib/secure-logger"
 import { revalidateProducts, revalidateMarketplace } from "@/lib/utils/revalidation"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
 
 const AMOUNT_TOLERANCE = 0.01
 const MAX_BATCH_SIZE = 20
@@ -19,6 +20,11 @@ function chunkArray<T>(array: T[], size: number): T[][] {
 
 export async function POST(request: NextRequest) {
   try {
+    const csrf = await validateCSRFForAPI(request)
+    if (!csrf.valid) {
+      return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+    }
+
     const body = await request.json()
     const { orderIds } = body
 

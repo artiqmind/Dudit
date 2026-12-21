@@ -14,7 +14,13 @@ import {
   mapToMpPartnerFields,
 } from "@/lib/services/payments/mercadopago-integration"
 
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
+
 export async function POST(request: NextRequest) {
+  const csrf = await validateCSRFForAPI(request)
+  if (!csrf.valid) {
+    return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+  }
   try {
     const rateLimit = await checkRateLimitForAPI(RateLimitCategory.PAYMENT)
     if (rateLimit.limited) {

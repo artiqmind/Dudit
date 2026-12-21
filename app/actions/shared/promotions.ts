@@ -1087,11 +1087,28 @@ async function _listActivePromotionsForMarketplaceCore(
     }
   }
 
-  if (campaignIdsToCheckAudience.length > 0 && customerId) {
+  // SECURITY: Callers from marketplace often pass auth.users.id while campaign_customers
+  // and promotion_usages reference customers.id. Resolve customers.id for this partner
+  // so usage_limit_per_customer and specific-audience rules cannot be bypassed.
+  let resolvedCustomerId = customerId || null
+  if (resolvedCustomerId) {
+    const { data: customerRow } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("partner_id", canonicalPartnerId)
+      .or(`id.eq.${resolvedCustomerId},marketplace_user_id.eq.${resolvedCustomerId},user_id.eq.${resolvedCustomerId}`)
+      .limit(1)
+      .maybeSingle()
+    if (customerRow?.id) {
+      resolvedCustomerId = customerRow.id
+    }
+  }
+
+  if (campaignIdsToCheckAudience.length > 0 && resolvedCustomerId) {
     const { data: assignments } = await supabase
       .from("campaign_customers")
       .select("campaign_id")
-      .eq("customer_id", customerId)
+      .eq("customer_id", resolvedCustomerId)
       .in("campaign_id", campaignIdsToCheckAudience)
 
     if (assignments && assignments.length > 0) {
@@ -1133,13 +1150,13 @@ async function _listActivePromotionsForMarketplaceCore(
       continue
     }
 
-    // Check per-customer limit if customerId is provided
-    if (customerId && promo.usage_limit_per_customer !== null) {
+    // Check per-customer limit using resolved customers.id
+    if (resolvedCustomerId && promo.usage_limit_per_customer !== null) {
       const { count: customerUsageCount } = await supabase
         .from("promotion_usages")
         .select("id", { count: "exact", head: true })
         .eq("promotion_id", promo.id)
-        .eq("customer_id", customerId)
+        .eq("customer_id", resolvedCustomerId)
 
       if (Number(customerUsageCount || 0) >= Number(promo.usage_limit_per_customer)) {
         continue

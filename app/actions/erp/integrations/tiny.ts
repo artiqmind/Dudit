@@ -306,9 +306,12 @@ export async function saveTinyConfigAction(config: TinyIntegrationConfig): Promi
     const existing = await findTinyIntegration(supabase, ctx.partnerId)
     const existingConfig = (existing?.config as Record<string, any> | null) || {}
 
+    // SECURITY: Whitelist only mutable preference fields so webhook_secret cannot be overwritten or cleared by client
     const nextConfig: TinyIntegrationConfig = {
       ...existingConfig,
-      ...config,
+      ...(config.sync_stock !== undefined ? { sync_stock: Boolean(config.sync_stock) } : {}),
+      ...(config.auto_export_orders !== undefined ? { auto_export_orders: Boolean(config.auto_export_orders) } : {}),
+      ...(config.default_deposit !== undefined ? { default_deposit: config.default_deposit } : {}),
     }
 
     const { error } = await supabase

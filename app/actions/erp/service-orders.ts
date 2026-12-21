@@ -981,13 +981,17 @@ export async function addServicesToOrderAction(
 
     const { data: current } = await admin
       .from("service_orders")
-      .select("payment_status, status")
+      .select("id, payment_status, status, store_id")
       .eq("id", serviceOrderId)
-      .single()
-    if (current?.payment_status === "paid" || current?.payment_status === "partially_paid") {
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!current) {
+      throw new Error("Ordem de serviço não encontrada.")
+    }
+    if (current.payment_status === "paid" || current.payment_status === "partially_paid") {
       throw new Error("Não é possível alterar uma ordem de serviço com pagamentos registrados.")
     }
-    if (!getServiceOrderEditPolicy((current?.status || "aberta") as ServiceOrderStatus).canEditItems) {
+    if (!getServiceOrderEditPolicy((current.status || "aberta") as ServiceOrderStatus).canEditItems) {
       throw new Error("Não é possível alterar os itens desta ordem de serviço neste status.")
     }
 
@@ -997,6 +1001,7 @@ export async function addServicesToOrderAction(
       const { data, error: svcErr } = await admin
         .from("services")
         .select("id, name, price, cost_price")
+        .eq("partner_id", partnerId)
         .in("id", validServiceIds)
       if (svcErr) throw svcErr
       svcRows = data || []
@@ -1050,13 +1055,17 @@ export async function addProductsToOrderAction(
 
     const { data: current } = await admin
       .from("service_orders")
-      .select("payment_status, status")
+      .select("id, payment_status, status, store_id")
       .eq("id", serviceOrderId)
-      .single()
-    if (current?.payment_status === "paid" || current?.payment_status === "partially_paid") {
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!current) {
+      throw new Error("Ordem de serviço não encontrada.")
+    }
+    if (current.payment_status === "paid" || current.payment_status === "partially_paid") {
       throw new Error("Não é possível alterar uma ordem de serviço com pagamentos registrados.")
     }
-    if (!getServiceOrderEditPolicy((current?.status || "aberta") as ServiceOrderStatus).canEditItems) {
+    if (!getServiceOrderEditPolicy((current.status || "aberta") as ServiceOrderStatus).canEditItems) {
       throw new Error("Não é possível alterar os itens desta ordem de serviço neste status.")
     }
 
@@ -1066,6 +1075,7 @@ export async function addProductsToOrderAction(
       const { data, error: prodErr } = await admin
         .from("products")
         .select("id, name, price, cost_price")
+        .eq("partner_id", partnerId)
         .in("id", validProductIds)
       if (prodErr) throw prodErr
       prodRows = data || []
@@ -1229,6 +1239,7 @@ export async function assignServiceOrderAction(
       .from("service_orders")
       .update({ assigned_user_id: assignedUserId })
       .eq("id", serviceOrderId)
+      .eq("partner_id", partnerId)
       .select("*")
       .single()
 
@@ -1274,11 +1285,12 @@ export async function saveSignatureAction(
     const user = await requireUser()
     const admin = getAdminClient()
 
-    // A assinatura interna exige que a OS já tenha sido aprovada.
+    // A assinatura interna exige que a OS já tenha sido aprovada e pertença ao parceiro.
     const { data: current, error: currentErr } = await admin
       .from("service_orders")
       .select("id, status, signature_image_key")
       .eq("id", serviceOrderId)
+      .eq("partner_id", partnerId)
       .maybeSingle()
 
     if (currentErr || !current) {
@@ -1301,6 +1313,7 @@ export async function saveSignatureAction(
         signed_at: new Date().toISOString(),
       })
       .eq("id", serviceOrderId)
+      .eq("partner_id", partnerId)
       .select("*")
       .single()
 
@@ -2703,10 +2716,14 @@ export async function syncServiceOrderServicesAction(
 
     const { data: current } = await admin
       .from("service_orders")
-      .select("payment_status")
+      .select("id, payment_status")
       .eq("id", serviceOrderId)
-      .single()
-    if (current?.payment_status === "paid" || current?.payment_status === "partially_paid") {
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!current) {
+      throw new Error("Ordem de serviço não encontrada.")
+    }
+    if (current.payment_status === "paid" || current.payment_status === "partially_paid") {
       throw new Error("Não é possível alterar uma ordem de serviço com pagamentos registrados.")
     }
 
@@ -2718,13 +2735,14 @@ export async function syncServiceOrderServicesAction(
     if (delErr) throw delErr
 
     if (services.length > 0) {
-      // 2. Fetch service names/prices
+      // 2. Fetch service names/prices scoped to partner
       const validServiceIds = services.map(s => s.service_id).filter((id): id is string => !!id)
       let svcRows: any[] = []
       if (validServiceIds.length > 0) {
         const { data: dataRows, error: svcErr } = await admin
           .from("services")
           .select("id, name, price")
+          .eq("partner_id", partnerId)
           .in("id", validServiceIds)
         if (svcErr) throw svcErr
         svcRows = dataRows || []
@@ -2770,10 +2788,14 @@ export async function syncServiceOrderProductsAction(
 
     const { data: current } = await admin
       .from("service_orders")
-      .select("payment_status")
+      .select("id, payment_status")
       .eq("id", serviceOrderId)
-      .single()
-    if (current?.payment_status === "paid" || current?.payment_status === "partially_paid") {
+      .eq("partner_id", partnerId)
+      .maybeSingle()
+    if (!current) {
+      throw new Error("Ordem de serviço não encontrada.")
+    }
+    if (current.payment_status === "paid" || current.payment_status === "partially_paid") {
       throw new Error("Não é possível alterar uma ordem de serviço com pagamentos registrados.")
     }
 
@@ -2785,13 +2807,14 @@ export async function syncServiceOrderProductsAction(
     if (delErr) throw delErr
 
     if (products.length > 0) {
-      // 2. Fetch product names/prices
+      // 2. Fetch product names/prices scoped to partner
       const validProductIds = products.map(p => p.product_id).filter((id): id is string => !!id)
       let prodRows: any[] = []
       if (validProductIds.length > 0) {
         const { data: dataRows, error: prodErr } = await admin
           .from("products")
           .select("id, name, price")
+          .eq("partner_id", partnerId)
           .in("id", validProductIds)
         if (prodErr) throw prodErr
         prodRows = dataRows || []

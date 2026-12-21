@@ -325,11 +325,10 @@ export async function acceptInvitation(
             return { success: false, error: "Valide seu endereço de e-mail antes de aceitar o convite." }
         }
 
-        // 7. RACE CONDITION FIX & ATOMIC CONSUMPTION: Call RPC Transaction
-        // The database function enforces p_user_id = auth.uid(). Keep this
-        // call session-bound; service_role must not stand in for identity.
-        const sessionSupabase = await getSupabaseServerClient()
-        const { data: rpcResult, error: rpcError } = await sessionSupabase.rpc(
+        // 7. RACE CONDITION FIX & ATOMIC CONSUMPTION: Call RPC Transaction via service_role
+        // after strict server-side verification of token hash, email match, and email_confirmed_at.
+        // Direct authenticated PostgREST execution of accept_partner_invitation is revoked in SQL.
+        const { data: rpcResult, error: rpcError } = await admin.rpc(
             "accept_partner_invitation",
             {
                 p_invitation_id: invitation.id,

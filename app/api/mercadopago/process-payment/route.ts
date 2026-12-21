@@ -675,7 +675,7 @@ async function handler(request: NextRequest) {
           cartItemIds: cartItemIds!,
           deliveryType: normalizedDeliveryType,
           deliveryAddress: deliveryAddress || "",
-          couponCode,
+          couponCode: capabilities.couponsEnabled ? couponCode : null,
           paymentMethod: pmtConfig,
           carrierServiceId: body.checkoutPricing?.carrierServiceId,
           destinationPostalCode: body.checkoutPricing?.destinationPostalCode,
@@ -1766,22 +1766,94 @@ async function handler(request: NextRequest) {
           partnerId,
           orderId: newOrder.id,
           items: reserveItems,
+          storeId: effectiveStoreId || null,
         })
         : { success: true as const }
 
       if ("error" in reserveResult) {
+        // SECURITY / CONSISTENCY: Compensate already-created Mercado Pago payment if stock reservation failed (TOCTOU)
+        const createdMpId = mpPaymentResponse?.id ? String(mpPaymentResponse.id) : null
+        if (createdMpId && mpAccessToken) {
+          try {
+            const mpStatus = String(mpPaymentResponse?.status || "").toLowerCase()
+            if (mpStatus === "approved") {
+              await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(createdMpId)}/refunds`, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${mpAccessToken}`,
+                  "Content-Type": "application/json",
+                  "X-Idempotency-Key": `auto-refund-stock-fail-${newOrder.id}`,
+                },
+                body: JSON.stringify({}),
+              })
+            } else if (["pending", "in_process", "authorized"].includes(mpStatus)) {
+              await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(createdMpId)}`, {
+                method: "PUT",
+                headers: {
+                  Authorization: `Bearer ${mpAccessToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ status: "cancelled" }),
+              })
+            }
+          } catch (compErr: any) {
+            captureError(compErr, {
+              module: "payments",
+              action: "stock_reservation_compensation_failed",
+              partnerId,
+              entityId: newOrder.id,
+              metadata: { mpPaymentId: createdMpId },
+            })
+          }
+        }
         await adminClient.from("order_items").delete().eq("order_id", newOrder.id)
         await adminClient.from("orders").delete().eq("id", newOrder.id)
         return NextResponse.json({ error: reserveResult.error }, { status: 400 })
       }
 
-      if (appliedStoreCredit > 0 && resolvedCustomerId) {
+      if (appliedStoreCredit > 0) {
         const { applyStoreCreditDeduction } = await import("@/app/actions/erp/orders")
-        await applyStoreCreditDeduction(adminClient, {
+        const creditDeduct = await applyStoreCreditDeduction(adminClient, {
           partnerId,
           customerId: resolvedCustomerId,
+          customerUserId: buyerId,
           amount: appliedStoreCredit,
         })
+        if (!creditDeduct?.success) {
+          SecureLogger.error("Store credit CAS deduction failed after MP payment", {
+            orderId: newOrder.id,
+            partnerId,
+            buyerId,
+            appliedStoreCredit,
+          })
+          // Zero out unbacked store credit discount on the order so balance reconciles cleanly
+          await adminClient
+            .from("orders")
+            .update({ store_credit_amount: 0, updated_at: new Date().toISOString() })
+            .eq("id", newOrder.id)
+        }
+      }
+
+      // Record promotion usages so usage_limit / usage_limit_per_customer are tracked for MP orders
+      if (Array.isArray(promotionsApplied) && promotionsApplied.length > 0) {
+        const usageRows = promotionsApplied
+          .filter((p: any) => p?.id)
+          .map((p: any) => ({
+            promotion_id: p.id,
+            order_id: newOrder.id,
+            customer_id: resolvedCustomerId || null,
+            discount_amount: Number(p.discount_amount || 0),
+          }))
+        if (usageRows.length > 0) {
+          await adminClient.from("promotion_usages").insert(usageRows).then(({ error: promoErr }: any) => {
+            if (promoErr) {
+              SecureLogger.warn("Failed to record promotion_usages in process-payment", {
+                orderId: newOrder.id,
+                error: promoErr.message,
+              })
+            }
+          })
+        }
       }
     }
 

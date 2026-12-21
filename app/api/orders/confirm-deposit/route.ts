@@ -7,6 +7,7 @@ import { getOrderDepositSummary, patchDepositCheckoutOnPayment, resolveSituation
 import { buildOrderPaymentMethodLabel, hasReceivedAmount } from "@/lib/payments/payment-ledger"
 import { logAuditEvent } from "@/lib/services/timeline.service"
 import { captureError } from "@/lib/monitoring/sentry"
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
 import { revalidatePath } from "next/cache"
 
 /**
@@ -18,6 +19,11 @@ import { revalidatePath } from "next/cache"
  * contra expiração e contra eventos posteriores do Mercado Pago.
  */
 export async function POST(request: NextRequest) {
+    const csrf = await validateCSRFForAPI(request)
+    if (!csrf.valid) {
+        return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+    }
+
     let user: Awaited<ReturnType<typeof requireUser>>
     try {
         user = await requireUser()

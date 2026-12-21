@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button, Spinner, InfoCard } from "@/components/reusable"
 import { PaymentWrapper } from "@/components/PaymentWrapper"
 import { useNotification } from "@/hooks/use-notification"
+import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 
 interface OrderRetryPaymentProps {
   orderId: string
@@ -30,7 +31,7 @@ export function OrderRetryPayment({ orderId, amount, status, paymentProvider, or
       setError(null)
 
       // Buscar dados do pagamento do servidor
-      const response = await fetch("/api/orders/retry-payment", {
+      const response = await fetchWithCSRF("/api/orders/retry-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),

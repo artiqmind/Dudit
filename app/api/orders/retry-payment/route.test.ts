@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 
 // Mocks
+vi.mock("@/lib/security/csrf-middleware", () => ({
+  validateCSRFForAPI: vi.fn().mockResolvedValue({ valid: true }),
+}))
+
 vi.mock("@/lib/security/require-rate-limit", () => ({
   checkRateLimitForAPI: vi.fn().mockResolvedValue({ limited: false }),
 }))

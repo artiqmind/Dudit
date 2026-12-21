@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "framer-motion"
 import { useSupabase } from "@/providers/supabase-provider"
-import { HeartIcon, ShareIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ChevronDownIcon, CheckCircleIcon, XIcon, ShoppingCartIcon, FlagIcon, ArrowLeftRightIcon, PlusIcon, TagIcon, WhatsappIcon, ClockIcon, BoxIcon, SparklesIcon, AwardIcon, ShieldIcon, PackagePlusIcon, TruckIcon } from "@/lib/icons"
+import { HeartIcon, ShareIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ChevronDownIcon, CheckCircleIcon, XIcon, ShoppingCartIcon, FlagIcon, ArrowLeftRightIcon, PlusIcon, TagIcon, WhatsappIcon, ClockIcon, BoxIcon, SparklesIcon, AwardIcon, ShieldIcon, PackagePlusIcon, TruckIcon, RulerIcon } from "@/lib/icons"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { MarketplaceHeader } from "./MarketplaceHeader"
@@ -3071,12 +3071,28 @@ export function ProductDetailsPageClient({
                                     })
                                 }
 
-                                if (desapegoInfo.condition) {
+                                if (desapegoInfo.condition && desapegoInfo.condition.trim().toLowerCase() !== "novo") {
                                     detailsList.push({
                                         key: "condition",
                                         label: "Condição",
                                         value: desapegoInfo.condition,
                                         icon: SparklesIcon,
+                                    })
+                                }
+
+                                const dimensionEntries = [
+                                    { key: "length", letter: "C", value: Number(product.length ?? (product as any).product_logistics?.length ?? 0) },
+                                    { key: "width", letter: "L", value: Number(product.width ?? (product as any).product_logistics?.width ?? 0) },
+                                    { key: "height", letter: "A", value: Number(product.height ?? (product as any).product_logistics?.height ?? 0) },
+                                ].filter((entry) => Number.isFinite(entry.value) && entry.value > 0)
+
+                                if (dimensionEntries.length > 0) {
+                                    const formatDimension = (value: number) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value)
+                                    detailsList.push({
+                                        key: "dimensions",
+                                        label: `Medidas (${dimensionEntries.map((entry) => entry.letter).join("x")})`,
+                                        value: `${dimensionEntries.map((entry) => formatDimension(entry.value)).join(" × ")} cm`,
+                                        icon: RulerIcon,
                                     })
                                 }
 

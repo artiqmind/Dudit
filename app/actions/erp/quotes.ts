@@ -2069,21 +2069,10 @@ export async function convertQuoteToOrderAction(data: {
 
 export async function getQuoteHistoryAction(quoteId: string, partnerId: string) {
     try {
-        let effectivePartnerId = partnerId
-        try {
-            const user = await requireUser()
-            await requirePermission(partnerId, "quotes", "view", user)
-        } catch (authErr) {
-            const admin = getAdminClient()
-            const { data: q } = await admin.from("quotes").select("partner_id").eq("id", quoteId).maybeSingle()
-            if (q?.partner_id) {
-                effectivePartnerId = q.partner_id
-            } else {
-                throw authErr
-            }
-        }
+        const user = await requireUser()
+        await requirePermission(partnerId, "quotes", "view", user)
 
-        const entries = await getQuoteHistoryEntries(quoteId, effectivePartnerId)
+        const entries = await getQuoteHistoryEntries(quoteId, partnerId)
         return successResponse(entries)
     } catch (err: any) {
         console.error("[getQuoteHistoryAction] Error:", err)
@@ -2095,19 +2084,8 @@ export async function getQuoteHistoryAction(quoteId: string, partnerId: string) 
 
 export async function getQuoteDetailsAction(quoteId: string, partnerId: string) {
     try {
-        let effectivePartnerId = partnerId
-        try {
-            const quoteAccess = await requireAuthorizedPartnerContext(partnerId, "quotes", "view")
-            effectivePartnerId = quoteAccess.partnerId
-        } catch (authErr) {
-            const admin = getAdminClient()
-            const { data: q } = await admin.from("quotes").select("partner_id").eq("id", quoteId).maybeSingle()
-            if (q?.partner_id) {
-                effectivePartnerId = q.partner_id
-            } else {
-                throw authErr
-            }
-        }
+        const quoteAccess = await requireAuthorizedPartnerContext(partnerId, "quotes", "view")
+        const effectivePartnerId = quoteAccess.partnerId
 
         const quoteCache = await getQuoteWithItemsCached(quoteId, effectivePartnerId)
 
@@ -2124,69 +2102,85 @@ export async function getQuoteDetailsAction(quoteId: string, partnerId: string) 
 
 // ─── GET PARTNER ADDRESS ───────────────────────────────────────────────────
 
-export async function getPartnerAddressAction(partnerId: string, storeId?: string) {
-    try {
-        const supabase = getAdminClient()
+async function getPartnerAddressInternal(partnerId: string, storeId?: string) {
+    const supabase = getAdminClient()
 
-        let addrData: any = null
+    let addrData: any = null
 
-        // 1. Check store_id address if storeId provided
-        if (storeId) {
+    // 1. Check store_id address if storeId provided (strictly scoped to partnerId)
+    if (storeId && partnerId) {
+        const { data: ownedStore } = await supabase
+            .from("stores")
+            .select("id")
+            .eq("id", storeId)
+            .eq("partner_id", partnerId)
+            .maybeSingle()
+
+        if (ownedStore) {
             const { data: sAddr } = await supabase
                 .from("addresses")
                 .select("*")
-                .eq("store_id", storeId)
+                .eq("store_id", ownedStore.id)
                 .limit(1)
                 .maybeSingle()
             if (sAddr && (sAddr.street || sAddr.city)) {
                 addrData = sAddr
             }
         }
+    }
 
-        // 2. Check default or any address for partner_id
-        if (!addrData && partnerId) {
-            const { data: pAddr } = await supabase
+    // 2. Check default or any address for partner_id
+    if (!addrData && partnerId) {
+        const { data: pAddr } = await supabase
+            .from("addresses")
+            .select("*")
+            .eq("partner_id", partnerId)
+            .order("is_default", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        if (pAddr && (pAddr.street || pAddr.city)) {
+            addrData = pAddr
+        }
+    }
+
+    // 3. Check any store address for partner_id
+    if (!addrData && partnerId) {
+        const { data: partnerStores } = await supabase
+            .from("stores")
+            .select("id")
+            .eq("partner_id", partnerId)
+        const sIds = (partnerStores as any[] || []).map((s: any) => s.id)
+        if (sIds.length > 0) {
+            const { data: fallbackStoreAddr } = await supabase
                 .from("addresses")
                 .select("*")
-                .eq("partner_id", partnerId)
-                .order("is_default", { ascending: false })
+                .in("store_id", sIds)
                 .limit(1)
                 .maybeSingle()
-            if (pAddr && (pAddr.street || pAddr.city)) {
-                addrData = pAddr
+            if (fallbackStoreAddr && (fallbackStoreAddr.street || fallbackStoreAddr.city)) {
+                addrData = fallbackStoreAddr
             }
         }
+    }
 
-        // 3. Check any store address for partner_id
-        if (!addrData && partnerId) {
-            const { data: partnerStores } = await supabase
-                .from("stores")
-                .select("id")
-                .eq("partner_id", partnerId)
-            const sIds = (partnerStores as any[] || []).map((s: any) => s.id)
-            if (sIds.length > 0) {
-                const { data: fallbackStoreAddr } = await supabase
-                    .from("addresses")
-                    .select("*")
-                    .in("store_id", sIds)
-                    .limit(1)
-                    .maybeSingle()
-                if (fallbackStoreAddr && (fallbackStoreAddr.street || fallbackStoreAddr.city)) {
-                    addrData = fallbackStoreAddr
-                }
-            }
-        }
+    if (!addrData) return null
 
-        if (!addrData) return successResponse(null)
+    const streetNumber = [addrData.street, addrData.number].filter(Boolean).join(", ")
+    const neighborhoodCityState = [addrData.neighborhood, [addrData.city, addrData.state].filter(Boolean).join("/")].filter(Boolean).join(" - ")
+    const formattedAddress = [streetNumber, neighborhoodCityState].filter(Boolean).join("\n")
 
-        const streetNumber = [addrData.street, addrData.number].filter(Boolean).join(", ")
-        const neighborhoodCityState = [addrData.neighborhood, [addrData.city, addrData.state].filter(Boolean).join("/")].filter(Boolean).join(" - ")
-        const formattedAddress = [streetNumber, neighborhoodCityState].filter(Boolean).join("\n")
+    return {
+        ...addrData,
+        formatted: formattedAddress
+    }
+}
 
-        return successResponse({
-            ...addrData,
-            formatted: formattedAddress
-        })
+export async function getPartnerAddressAction(partnerId: string, storeId?: string) {
+    try {
+        const user = await requireUser()
+        await requirePermission(partnerId, "quotes", "view", user)
+        const formatted = await getPartnerAddressInternal(partnerId, storeId)
+        return successResponse(formatted)
     } catch (err: any) {
         console.error("[getPartnerAddressAction] Error:", err)
         return errorResponse("Erro interno ao buscar endereço")
@@ -2647,7 +2641,8 @@ export async function getPublicQuoteAction(publicToken: string, ip?: string, use
                 store = storeFallback
             }
 
-            const addressRes = await getPartnerAddressAction(quote.partner_id, quote.store_id || store?.id || undefined)
+            const addrData = await getPartnerAddressInternal(quote.partner_id, quote.store_id || store?.id || undefined)
+            const addressRes = { success: true, data: addrData }
 
             const partnerAddressFormatted = (addressRes.success && addressRes.data?.formatted) || "Endereço não cadastrado"
             const resolvedPartnerName = store?.name || "Parceiro"

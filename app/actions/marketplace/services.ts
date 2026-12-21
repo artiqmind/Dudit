@@ -115,8 +115,11 @@ async function _getMarketplaceServiceBase(serviceId: string, storeId?: string | 
   }
 
   const rawPartner = Array.isArray(data.partners) ? data.partners[0] : data.partners
-  // mp_* status fields are sourced from partner_integrations.
-  if (rawPartner) Object.assign(rawPartner, withMpPartnerFields(rawPartner))
+  // mp_* status fields are sourced from partner_integrations; strip raw partner_integrations (contains webhook_secret).
+  if (rawPartner) {
+    Object.assign(rawPartner, withMpPartnerFields(rawPartner))
+    delete (rawPartner as any).partner_integrations
+  }
 
   // Merge store data over partner data
   const rawStore: any = Array.isArray(data.stores) ? data.stores[0] : data.stores

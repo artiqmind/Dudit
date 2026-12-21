@@ -90,7 +90,11 @@ export async function getPurchaseAction(purchaseId: string): Promise<PurchaseWit
         }
     } else {
         try {
-            await requirePartnerAccess(data.partner_id, user)
+            const access = await requirePartnerAccess(data.partner_id, user)
+            const roleLower = String(access.roleId || "").toLowerCase()
+            if (roleLower !== "owner" && roleLower !== "admin") {
+                return null
+            }
         } catch {
             return null
         }
@@ -198,7 +202,11 @@ export async function updatePurchaseStatusAction(
         if (adminUser) {
             await requireAdminScope("billing_control", "admin")
         } else {
-            await requirePartnerAccess(purchase.partner_id, user)
+            const access = await requirePartnerAccess(purchase.partner_id, user)
+            const roleLower = String(access.roleId || "").toLowerCase()
+            if (roleLower !== "owner" && roleLower !== "admin") {
+                return { success: false, error: "Apenas proprietários e administradores podem gerenciar cobranças." }
+            }
             if (status !== "cancelled" || purchase.status !== "pending") {
                 return { success: false, error: "Operação não permitida" }
             }

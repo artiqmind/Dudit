@@ -215,6 +215,14 @@ export async function changePasswordAction(data: {
         return { error: getErrorMessage(updateError) }
     }
 
+    // SECURITY: Revoke all other active sessions after password change
+    try {
+        const sessionClient = await getSupabaseServerClient()
+        await sessionClient.auth.signOut({ scope: "others" })
+    } catch (signOutErr) {
+        console.warn("[PASSWORD] Failed to revoke other sessions after password change:", signOutErr)
+    }
+
     await auditLog({
         action: "auth.password_changed",
         actorUserId: user.id,

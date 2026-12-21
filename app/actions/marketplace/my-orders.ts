@@ -193,6 +193,10 @@ export async function fetchMyOrdersTabCountsForUser(
   userId: string,
   preloadedLinkedCustomerIds?: string[],
 ): Promise<MyOrdersTabCounts> {
+  const sessionUser = await requireUser()
+  if (!sessionUser || sessionUser.id !== userId) {
+    throw new Error("Acesso negado.")
+  }
   const adminClient = await createAdminClient()
   const linkedCustomerIds =
     preloadedLinkedCustomerIds ?? (await getLinkedCustomerIds(adminClient, userId))
@@ -240,6 +244,10 @@ export async function fetchMyOrdersCursorPageForUser(
   nextCursor: MyOrdersListCursor | null
   hasMore: boolean
 }> {
+  const sessionUser = await requireUser()
+  if (!sessionUser || sessionUser.id !== userId) {
+    throw new Error("Acesso negado.")
+  }
   const limit = Math.min(Math.max(options?.limit ?? 20, 1), 50)
   const cursor = options?.cursor ?? null
   const search = (options?.search || "").trim()
@@ -417,6 +425,10 @@ export async function fetchMyOrderDetailForUser(
   userId: string,
   orderIdOrNumber: string,
 ): Promise<any | null> {
+  const sessionUser = await requireUser()
+  if (!sessionUser || sessionUser.id !== userId) {
+    throw new Error("Acesso negado.")
+  }
   if (!orderIdOrNumber) return null
   const adminClient = await createAdminClient()
 

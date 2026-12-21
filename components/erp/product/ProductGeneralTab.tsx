@@ -418,39 +418,35 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                     {!isDesapego && (
                         <SidebarCard hasSeparator hasTopStrip title="Organização">
                             <div className="space-y-4">
-                                <div className={`flex justify-between items-center ${!isQuickMode ? "pb-2 border-b border-brand-border/50 dark:border-dark-border/50" : "py-2"}`}>
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código (SKU)</span>
                                     <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{hasVariants ? "Múltiplos SKUs" : (productData.sku || "-")}</span>
                                 </div>
 
-                                {!isQuickMode && (
-                                    <>
-                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código de Barras</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.gtin || "-"}</span>
-                                        </div>
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{brandName}</span>
+                                </div>
 
-                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Categoria</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{categoryName}</span>
-                                        </div>
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Unidade</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.unidade || "UN"}</span>
+                                </div>
 
-                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Subcategoria</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{subcategoryName}</span>
-                                        </div>
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Código de Barras</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.gtin || "-"}</span>
+                                </div>
 
-                                        <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Marca</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{brandName}</span>
-                                        </div>
+                                <div className="flex justify-between items-center py-2 border-b border-brand-border/50 dark:border-dark-border/50">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Categoria</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{categoryName}</span>
+                                </div>
 
-                                        <div className="flex justify-between items-center py-2">
-                                            <span className="text-sm text-brand-inactive-text dark:text-dark-body">Unidade</span>
-                                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{productData.unidade || "UN"}</span>
-                                        </div>
-                                    </>
-                                )}
+                                <div className="flex justify-between items-center py-2">
+                                    <span className="text-sm text-brand-inactive-text dark:text-dark-body">Subcategoria</span>
+                                    <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading">{subcategoryName}</span>
+                                </div>
                             </div>
                         </SidebarCard>
                     )}
@@ -947,9 +943,39 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                         />
                                     )}
 
-                                    {!isQuickMode && (
-                                        <>
-                                            <div className="space-y-1.5 w-full">
+                                    <FormCombobox
+                                        label="Marca"
+                                        options={brands}
+                                        value={productData.brand_id || productData.brand || ""}
+                                        onChange={handleBrandChange}
+                                        disabled={!isEditing}
+                                        width="w-full"
+                                        creatable={true}
+                                        searchPlaceholder="Buscar ou digitar nova marca..."
+                                        placeholder="Selecione ou digite..."
+                                        createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
+                                        actionItem={{
+                                            label: metadataPlanBlocked ? (
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    Nova marca
+                                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                </span>
+                                            ) : "Criar nova marca",
+                                            icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                            onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
+                                        }}
+                                    />
+
+                                    <FormCombobox
+                                        label="Unidade"
+                                        options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
+                                        value={productData.unidade}
+                                        onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
+                                        disabled={!isEditing || isExternalErpLocked}
+                                        width="w-full"
+                                    />
+
+                                    <div className="space-y-1.5 w-full">
                                                 <Input
                                                     label="Código de Barras (EAN/GTIN)"
                                                     name="gtin"
@@ -1008,40 +1034,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                                     onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("subcategory")
                                                 }}
                                             />
-
-                                            <FormCombobox
-                                                label="Marca"
-                                                options={brands}
-                                                value={productData.brand_id || productData.brand || ""}
-                                                onChange={handleBrandChange}
-                                                disabled={!isEditing}
-                                                width="w-full"
-                                                creatable={true}
-                                                searchPlaceholder="Buscar ou digitar nova marca..."
-                                                placeholder="Selecione ou digite..."
-                                                createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
-                                                actionItem={{
-                                                    label: metadataPlanBlocked ? (
-                                                        <span className="inline-flex items-center gap-1.5">
-                                                            Nova marca
-                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                        </span>
-                                                    ) : "Criar nova marca",
-                                                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                    onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
-                                                }}
-                                            />
-
-                                            <FormCombobox
-                                                label="Unidade"
-                                                options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
-                                                value={productData.unidade}
-                                                onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
-                                                disabled={!isEditing || isExternalErpLocked}
-                                                width="w-full"
-                                            />
-                                        </>
-                                    )}
                                 </div>
                             </FormSection>
                         </div>
@@ -1071,9 +1063,39 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                     />
                                 )}
 
-                                    {!isQuickMode && (
-                                        <>
-                                            <div className="space-y-1.5 w-full">
+                                    <FormCombobox
+                                        label="Marca"
+                                        options={brands}
+                                        value={productData.brand_id || productData.brand || ""}
+                                        onChange={handleBrandChange}
+                                        disabled={!isEditing}
+                                        width="w-full"
+                                        creatable={true}
+                                        searchPlaceholder="Buscar ou digitar nova marca..."
+                                        placeholder="Selecione ou digite..."
+                                        createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
+                                        actionItem={{
+                                            label: metadataPlanBlocked ? (
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    Nova marca
+                                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                                </span>
+                                            ) : "Criar nova marca",
+                                            icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
+                                            onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
+                                        }}
+                                    />
+
+                                    <FormCombobox
+                                        label="Unidade"
+                                        options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
+                                        value={productData.unidade}
+                                        onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
+                                        disabled={!isEditing || isExternalErpLocked}
+                                        width="w-full"
+                                    />
+
+                                    <div className="space-y-1.5 w-full">
                                                 <Input
                                                     label="Código de Barras (EAN/GTIN)"
                                                     name="gtin"
@@ -1132,40 +1154,6 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                                                     onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("subcategory")
                                                 }}
                                             />
-
-                                            <FormCombobox
-                                                label="Marca"
-                                                options={brands}
-                                                value={productData.brand_id || productData.brand || ""}
-                                                onChange={handleBrandChange}
-                                                disabled={!isEditing}
-                                                width="w-full"
-                                                creatable={true}
-                                                searchPlaceholder="Buscar ou digitar nova marca..."
-                                                placeholder="Selecione ou digite..."
-                                                createLabel={(s) => <span>Usar marca &ldquo;<strong>{s}</strong>&rdquo;</span>}
-                                                actionItem={{
-                                                    label: metadataPlanBlocked ? (
-                                                        <span className="inline-flex items-center gap-1.5">
-                                                            Nova marca
-                                                            <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                                                        </span>
-                                                    ) : "Criar nova marca",
-                                                    icon: metadataPlanBlocked ? undefined : <PlusIcon className="w-4 h-4" />,
-                                                    onClick: () => metadataPlanBlocked ? openPlanUpgrade("crescer") : openAddItemModal("brand")
-                                                }}
-                                            />
-
-                                            <FormCombobox
-                                                label="Unidade"
-                                                options={unidadesMedida.map(c => ({ value: c.codigo, label: c.codigo }))}
-                                                value={productData.unidade}
-                                                onChange={(v) => handleFieldChange({ target: { name: "unidade", value: v } })}
-                                                disabled={!isEditing || isExternalErpLocked}
-                                                width="w-full"
-                                            />
-                                        </>
-                                    )}
                                 </div>
                             </SidebarCard>
                     </>

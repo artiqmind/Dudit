@@ -374,7 +374,8 @@ export async function resolveCheckoutCartLines(
         ? Number(service.promotional_price)
         : null
 
-      const fullPrice = Number(meta.price || service.price || 0)
+      // SECURITY: Never trust client-supplied booking_metadata.price; always derive from DB service row.
+      const fullPrice = promoPrice ?? basePrice
       let unitPrice = fullPrice
       let payDepositOnly = Boolean(row.pay_deposit_only)
 

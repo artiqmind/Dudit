@@ -84,7 +84,11 @@ export async function getPaymentsForPurchaseAction(purchaseId: string): Promise<
         }
     } else {
         try {
-            await requirePartnerAccess(purchase.partner_id, user)
+            const access = await requirePartnerAccess(purchase.partner_id, user)
+            const roleLower = String(access.roleId || "").toLowerCase()
+            if (roleLower !== "owner" && roleLower !== "admin") {
+                return []
+            }
         } catch {
             return []
         }

@@ -12,7 +12,7 @@ import { MarketplaceFooter } from "@/components/marketplace/MarketplaceFooter"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { fetchJSONWithCSRF, clearCSRFTokenCache } from "@/lib/utils/fetch-with-csrf"
+import { fetchJSONWithCSRF, fetchWithCSRF, clearCSRFTokenCache } from "@/lib/utils/fetch-with-csrf"
 import { formatCurrency } from "@/lib/utils"
 import type { MpAcceptedPaymentMethods } from "@/app/actions/mercadopago"
 import { generateStaticPix } from "@/lib/utils/pix-generator"
@@ -235,7 +235,7 @@ export function PaymentWrapper({
     useEffect(() => {
         const targetOrderId = actualOrderId || orderId
         if (!actualOrderNumber && targetOrderId && !targetOrderId.startsWith("temp-") && (!orderNumber || !isValidOrderNumber(orderNumber))) {
-            fetch("/api/orders/sync-payment-status", {
+            fetchWithCSRF("/api/orders/sync-payment-status", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ orderId: targetOrderId }),
@@ -894,7 +894,7 @@ export function PaymentWrapper({
         if (isChecking) return
         if (!silent) setIsChecking(true)
         try {
-            const response = await fetch("/api/orders/sync-payment-status", {
+            const response = await fetchWithCSRF("/api/orders/sync-payment-status", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ orderId: targetOrderId }),

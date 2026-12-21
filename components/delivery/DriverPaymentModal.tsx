@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
+import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   Button,
@@ -341,7 +342,7 @@ export default function DriverPaymentModal({
     if (!orderId || !isMpOrder) return
 
     setMpLoading(true)
-    fetch("/api/orders/retry-payment", {
+    fetchWithCSRF("/api/orders/retry-payment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId }),
@@ -369,7 +370,7 @@ export default function DriverPaymentModal({
     if (!orderId) return
     setSyncingMp(true)
     try {
-      const res = await fetch("/api/orders/sync-payment-status", {
+      const res = await fetchWithCSRF("/api/orders/sync-payment-status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),
@@ -400,7 +401,7 @@ export default function DriverPaymentModal({
     if (!orderId) return
     setMpLoading(true)
     try {
-      const res = await fetch("/api/orders/retry-payment", {
+      const res = await fetchWithCSRF("/api/orders/retry-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),

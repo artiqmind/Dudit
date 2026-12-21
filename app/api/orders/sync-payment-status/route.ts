@@ -7,11 +7,17 @@ import { captureError } from "@/lib/monitoring/sentry"
 import { revalidateProducts, revalidateMarketplace } from "@/lib/utils/revalidation"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
 import { isUuid } from "@/lib/utils/short-id"
+import { validateCSRFForAPI } from "@/lib/security/csrf-middleware"
 
 const AMOUNT_TOLERANCE = 0.01
 
 export async function POST(request: NextRequest) {
   try {
+    const csrf = await validateCSRFForAPI(request)
+    if (!csrf.valid) {
+      return NextResponse.json({ error: csrf.error || "CSRF token inválido" }, { status: 403 })
+    }
+
     const body = await request.json()
     const { orderId } = body
 

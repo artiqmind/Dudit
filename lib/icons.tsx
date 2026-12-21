@@ -179,7 +179,8 @@ import {
     CustomerSupportIcon as CustomerSupportIcon01,
     News01Icon,
     Activity01Icon,
-    Wallet01Icon
+    Wallet01Icon,
+    RulerIcon as RulerIcon01
 } from "@hugeicons/core-free-icons"
 
 
@@ -485,3 +486,4 @@ export const ManagerIcon = CreateIcon(ManagerIcon01)
 
 export const CustomerSupportIcon = CreateIcon(CustomerSupportIcon01)
 export const NewsIcon = CreateIcon(News01Icon)
+export const RulerIcon = CreateIcon(RulerIcon01)

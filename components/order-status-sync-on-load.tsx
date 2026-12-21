@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { fetchWithCSRF } from '@/lib/utils/fetch-with-csrf'
 
 interface OrderStatusSyncProps {
   orderId: string
@@ -16,7 +17,7 @@ export function OrderStatusSyncOnLoad({ orderId, status, paymentProvider }: Orde
     if (status === 'pending' && paymentProvider === "Mercado Pago") {
       const syncOnce = async () => {
         try {
-          const response = await fetch('/api/orders/sync-payment-status', {
+          const response = await fetchWithCSRF('/api/orders/sync-payment-status', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ orderId }),
@@ -67,7 +68,7 @@ export function BatchOrderStatusSyncOnLoad({ orders }: BatchOrderStatusSyncProps
     const syncBatch = async () => {
       try {
         const orderIds = pendingMpOrders.map((o) => o.id)
-        const response = await fetch('/api/orders/sync-payment-status-batch', {
+        const response = await fetchWithCSRF('/api/orders/sync-payment-status-batch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderIds }),

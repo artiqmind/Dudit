@@ -77,7 +77,8 @@ export const getPartnerQuotesCached = cache(async (partnerId: string, storeId: s
 const quoteWithItemsCacheMap = new Map<string, any>()
 
 export const getQuoteWithItemsCached = cache(async (quoteId: string, partnerId: string) => {
-    let cachedFn = quoteWithItemsCacheMap.get(quoteId)
+    const cacheKey = `${partnerId}:${quoteId}`
+    let cachedFn = quoteWithItemsCacheMap.get(cacheKey)
     if (!cachedFn) {
         cachedFn = unstable_cache(
             async () => {
@@ -212,12 +213,12 @@ export const getQuoteWithItemsCached = cache(async (quoteId: string, partnerId: 
                     user_profiles: userProfile
                 }
             },
-            [`quote-${quoteId}`],
+            [`quote-${partnerId}-${quoteId}`],
             {
                 tags: [TAGS.quotes(partnerId), `quote-${quoteId}`]
             }
         )
-        quoteWithItemsCacheMap.set(quoteId, cachedFn)
+        quoteWithItemsCacheMap.set(cacheKey, cachedFn)
     }
     return cachedFn()
 })

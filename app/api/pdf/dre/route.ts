@@ -115,8 +115,7 @@ export async function GET(request: NextRequest) {
     console.error("[PDF Route Error - DRE]:", error)
     return new Response(
       JSON.stringify({
-        error: "Falha ao gerar o PDF da DRE via Chromium.",
-        details: error.message || error,
+        error: "Falha ao gerar o PDF da DRE.",
       }),
       {
         status: 500,

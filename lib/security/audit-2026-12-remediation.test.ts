@@ -10,6 +10,11 @@ const mockRequireAdminScope = vi.fn()
 const mockCheckRateLimitForAPI = vi.fn()
 const mockGetAdminClient = vi.fn()
 
+vi.mock("next/headers", () => ({
+  cookies: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue(undefined) }),
+  headers: vi.fn().mockResolvedValue(new Headers()),
+}))
+
 vi.mock("@/lib/auth/server-user", () => ({
   getCurrentUser: (...args: any[]) => mockGetCurrentUser(...args),
 }))
@@ -192,6 +197,43 @@ describe("Security Audit 2026-12 Remediation Tests", () => {
       const dirty = `<a href="https://example.com" target="_blank">Link</a>`
       const clean = sanitizeRichText(dirty)
       expect(clean).toContain('rel="noopener noreferrer"')
+    })
+  })
+
+  describe("Phase 2 Regressions: R2 Key Ownership, Account Oracle & Financial CSRF", () => {
+    it("validateKeyOwnership rejects traversal and encoded traversal sequences", async () => {
+      const { validateKeyOwnership } = await import("@/lib/r2/server")
+      expect(validateKeyOwnership("users/u1/products/a.webp", "u1")).toBe(true)
+      expect(validateKeyOwnership("users/u1/../u2/secret.pdf", "u1")).toBe(false)
+      expect(validateKeyOwnership("users/u1/%2e%2e/u2/secret.pdf", "u1")).toBe(false)
+      expect(validateKeyOwnership("users/u1\\products\\a.webp", "u1")).toBe(false)
+      expect(validateKeyOwnership("users/u2/products/a.webp", "u1")).toBe(false)
+    })
+
+    it("checkUserDeletionStatusAction returns false when unauthenticated or querying another userId", async () => {
+      mockGetCurrentUser.mockResolvedValue(null)
+      const { checkUserDeletionStatusAction } = await import("@/app/actions/shared/account")
+      expect(await checkUserDeletionStatusAction("victim-uuid")).toEqual({ isDeleting: false })
+
+      mockGetCurrentUser.mockResolvedValue({ id: "attacker-uuid" })
+      expect(await checkUserDeletionStatusAction("victim-uuid")).toEqual({ isDeleting: false })
+    })
+
+    it("financial POST routes reject requests missing valid CSRF token with 403", async () => {
+      const { POST: cancelDeposit } = await import("@/app/api/orders/cancel-deposit/route")
+      const { POST: retryPayment } = await import("@/app/api/orders/retry-payment/route")
+      const { POST: syncStatus } = await import("@/app/api/orders/sync-payment-status/route")
+
+      const makeReq = (url: string) =>
+        new NextRequest(url, {
+          method: "POST",
+          body: JSON.stringify({ orderId: "00000000-0000-4000-8000-000000000001" }),
+          headers: { "Content-Type": "application/json" },
+        })
+
+      expect((await cancelDeposit(makeReq("http://localhost:3000/api/orders/cancel-deposit"))).status).toBe(403)
+      expect((await retryPayment(makeReq("http://localhost:3000/api/orders/retry-payment"))).status).toBe(403)
+      expect((await syncStatus(makeReq("http://localhost:3000/api/orders/sync-payment-status"))).status).toBe(403)
     })
   })
 })
