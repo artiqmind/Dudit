@@ -1,9 +1,12 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import posthog from "posthog-js"
-import { PostHogProvider as PHProvider } from "posthog-js/react"
 import * as Sentry from "@sentry/nextjs"
+import {
+    loadPostHog,
+    getLoadedPostHog,
+    flushQueuedPostHogEvents,
+} from "@/lib/analytics/posthog-client"
 
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com"
@@ -82,75 +85,89 @@ function isNoiseException(event: { properties?: Record<string, any> }): boolean 
 
 // PostHog runs anonymous product analytics (person_profiles: "never", no PII)
 // by default, respecting explicit opt-out via the privacy preferences dialog.
-function initializePostHog(): void {
-    if (typeof window === "undefined" || !POSTHOG_KEY || posthog.__loaded) return
+// Dynamically imports `posthog-js` on idle so it never blocks initial hydration/LCP.
+let initInProgress = false
 
-    posthog.init(POSTHOG_KEY, {
-        api_host: POSTHOG_HOST,
-        person_profiles: "never",
-        capture_pageview: false,
-        capture_pageleave: false,
-        autocapture: false,
-        capture_performance: false,
-        capture_dead_clicks: false,
-        capture_heatmaps: false,
-        opt_out_capturing_by_default: false,
-        disable_session_recording: false,
-        disable_surveys: true,
-        // Client-side error tracking is kept here so every $exception can be
-        // watched next to its session replay. Sentry stays responsible for
-        // alerting and server-side stack traces.
-        capture_exceptions: {
-            capture_unhandled_errors: true,
-            capture_unhandled_rejections: true,
-            capture_console_errors: false,
-        },
-        before_send: (event: any) => {
-            if (!event) return event
-            // Internal consent events are not user behaviour and only add noise.
-            if (event.event === "$opt_in" || event.event === "$opt_out") return null
-            if (event.event === "$exception" && isNoiseException(event)) return null
+async function initializePostHog(): Promise<void> {
+    if (typeof window === "undefined" || !POSTHOG_KEY || initInProgress) return
+    const existing = getLoadedPostHog()
+    if (existing && (existing as any).__loaded) return
 
-            const props = event.properties
-            if (props) {
-                for (const key of ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer"]) {
-                    if (key in props) props[key] = scrubUrl(props[key])
-                }
-            }
-            return event
-        },
-        session_recording: {
-            maskAllInputs: true,
-            maskTextSelector: ".ph-no-capture, [data-sensitive='true']",
-            maskInputOptions: { password: true, email: true, tel: true },
-            // Network metadata is useful for debugging failed requests, but
-            // query strings can carry tokens/e-mails.
-            maskCapturedNetworkRequestFn: (data) => {
-                data.name = scrubUrl(data.name) as string
-                return data
+    initInProgress = true
+    try {
+        const posthog = await loadPostHog()
+        if (!posthog || (posthog as any).__loaded) return
+
+        posthog.init(POSTHOG_KEY, {
+            api_host: POSTHOG_HOST,
+            person_profiles: "never",
+            capture_pageview: false,
+            capture_pageleave: false,
+            autocapture: false,
+            capture_performance: false,
+            capture_dead_clicks: false,
+            capture_heatmaps: false,
+            opt_out_capturing_by_default: false,
+            disable_session_recording: false,
+            disable_surveys: true,
+            // Client-side error tracking is kept here so every $exception can be
+            // watched next to its session replay. Sentry stays responsible for
+            // alerting and server-side stack traces.
+            capture_exceptions: {
+                capture_unhandled_errors: true,
+                capture_unhandled_rejections: true,
+                capture_console_errors: false,
             },
-        },
-        loaded: (ph) => {
-            if (isAnalyticsAllowed()) {
-                ph.opt_in_capturing()
-                // Defer rrweb DOM snapshot so session recording never competes with LCP/hydration.
-                setTimeout(() => {
-                    if (isAnalyticsAllowed()) {
-                        ph.startSessionRecording()
+            before_send: (event: any) => {
+                if (!event) return event
+                // Internal consent events are not user behaviour and only add noise.
+                if (event.event === "$opt_in" || event.event === "$opt_out") return null
+                if (event.event === "$exception" && isNoiseException(event)) return null
+
+                const props = event.properties
+                if (props) {
+                    for (const key of ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer"]) {
+                        if (key in props) props[key] = scrubUrl(props[key])
                     }
-                }, 1500)
-                try {
-                    const sessionId = ph.get_session_id()
-                    if (sessionId) Sentry.setTag("posthog_session_id", sessionId)
-                } catch {
-                    // Sentry may not be available in every browser session.
                 }
-            } else {
-                ph.opt_out_capturing()
-                ph.stopSessionRecording()
-            }
-        },
-    })
+                return event
+            },
+            session_recording: {
+                maskAllInputs: true,
+                maskTextSelector: ".ph-no-capture, [data-sensitive='true']",
+                maskInputOptions: { password: true, email: true, tel: true },
+                // Network metadata is useful for debugging failed requests, but
+                // query strings can carry tokens/e-mails.
+                maskCapturedNetworkRequestFn: (data) => {
+                    data.name = scrubUrl(data.name) as string
+                    return data
+                },
+            },
+            loaded: (ph) => {
+                if (isAnalyticsAllowed()) {
+                    ph.opt_in_capturing()
+                    flushQueuedPostHogEvents()
+                    // Defer rrweb DOM snapshot so session recording never competes with LCP/hydration.
+                    setTimeout(() => {
+                        if (isAnalyticsAllowed()) {
+                            ph.startSessionRecording()
+                        }
+                    }, 1500)
+                    try {
+                        const sessionId = ph.get_session_id()
+                        if (sessionId) Sentry.setTag("posthog_session_id", sessionId)
+                    } catch {
+                        // Sentry may not be available in every browser session.
+                    }
+                } else {
+                    ph.opt_out_capturing()
+                    ph.stopSessionRecording()
+                }
+            },
+        })
+    } finally {
+        initInProgress = false
+    }
 }
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
@@ -173,14 +190,20 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         }
 
         const reopen = () => setIsPreferencesOpen(true)
-        const sync = () => {
+        const sync = async () => {
             if (isAnalyticsAllowed()) {
-                initializePostHog()
-                posthog.opt_in_capturing({ captureEventName: false })
-                posthog.startSessionRecording()
-            } else if (posthog.__loaded) {
-                posthog.stopSessionRecording()
-                posthog.opt_out_capturing()
+                await initializePostHog()
+                const ph = getLoadedPostHog()
+                if (ph && (ph as any).__loaded) {
+                    ph.opt_in_capturing({ captureEventName: false })
+                    ph.startSessionRecording()
+                }
+            } else {
+                const ph = getLoadedPostHog()
+                if (ph && (ph as any).__loaded) {
+                    ph.stopSessionRecording()
+                    ph.opt_out_capturing()
+                }
             }
         }
         window.addEventListener("dudit:privacy-settings", reopen)
@@ -195,25 +218,31 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         }
     }, [])
 
-    const saveConsent = (choice: "accepted" | "rejected") => {
+    const saveConsent = async (choice: "accepted" | "rejected") => {
         const secure = window.location.protocol === "https:" ? "; Secure" : ""
         document.cookie = `${CONSENT_COOKIE}=${choice}; Path=/; Max-Age=15552000; SameSite=Lax${secure}`
         setIsPreferencesOpen(false)
 
         if (choice === "accepted") {
-            initializePostHog()
-            posthog.opt_in_capturing({ captureEventName: false })
-            posthog.startSessionRecording()
-        } else if (posthog.__loaded) {
-            posthog.stopSessionRecording()
-            posthog.opt_out_capturing()
+            await initializePostHog()
+            const ph = getLoadedPostHog()
+            if (ph && (ph as any).__loaded) {
+                ph.opt_in_capturing({ captureEventName: false })
+                ph.startSessionRecording()
+            }
+        } else {
+            const ph = getLoadedPostHog()
+            if (ph && (ph as any).__loaded) {
+                ph.stopSessionRecording()
+                ph.opt_out_capturing()
+            }
         }
     }
 
     if (!POSTHOG_KEY) return <>{children}</>
 
     return (
-        <PHProvider client={posthog}>
+        <>
             {children}
             {isPreferencesOpen && (
                 <aside
@@ -236,8 +265,6 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
                     </div>
                 </aside>
             )}
-        </PHProvider>
+        </>
     )
 }
-
-export { posthog }

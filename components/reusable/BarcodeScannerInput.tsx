@@ -1,9 +1,14 @@
 "use client"
 
 import React, { useRef, useState, useEffect } from "react"
+import dynamic from "next/dynamic"
 import { Input, Button } from "@/components/reusable"
 import { QRCodeIcon, CameraIcon } from "@/lib/icons"
-import { CameraScannerModal } from "./CameraScannerModal"
+
+const CameraScannerModal = dynamic(
+  () => import("./CameraScannerModal").then((m) => m.CameraScannerModal),
+  { ssr: false }
+)
 
 interface BarcodeScannerInputProps {
   onScan: (barcode: string) => void

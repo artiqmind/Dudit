@@ -66,6 +66,14 @@ const nextConfig = {
     "@trigger.dev/sdk",
     "@sparticuz/chromium",
   ],
+  // Os textos legais são lidos do disco em runtime pelas páginas
+  // /institucional/termos, /privacidade e /dpa. Inclui esses arquivos no trace
+  // de deploy para que estejam disponíveis também em builds serverless/standalone.
+  outputFileTracingIncludes: {
+    "/institucional/termos": ["./content/legal/**/*"],
+    "/institucional/privacidade": ["./content/legal/**/*"],
+    "/institucional/dpa": ["./content/legal/**/*"],
+  },
   typescript: {
     // No build de produção (Railway/Render), pula type-check pra economizar
     // tempo. Rode `tsc --noEmit` localmente/CI pra validar tipos.
@@ -157,10 +165,14 @@ const nextConfig = {
     cpus: process.env.BUILD_FOR_RENDER || process.env.RENDER || process.env.CI ? 1 : undefined,
     optimizePackageImports: [
       '@/components',
+      '@/components/reusable',
+      '@/components/ui',
       '@/lib',
+      '@/lib/icons',
       '@hugeicons/react',
       '@hugeicons/core-free-icons',
       'lucide-react',
+      'recharts',
       'date-fns',
       'framer-motion',
       '@radix-ui/react-dialog',

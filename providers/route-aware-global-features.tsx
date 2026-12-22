@@ -1,10 +1,16 @@
 "use client"
 
 import type { ReactNode } from "react"
+import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { FavoritesProvider } from "@/providers/favorites-provider"
-import { PushNotificationManager } from "@/components/notifications/PushNotificationManager"
 import { MarketplaceBottomMenu } from "@/components/marketplace/MarketplaceBottomMenu"
+import { useSupabase } from "@/providers/supabase-provider"
+
+const PushNotificationManager = dynamic(
+  () => import("@/components/notifications/PushNotificationManager").then((m) => m.PushNotificationManager),
+  { ssr: false }
+)
 
 const NON_MARKETPLACE_PREFIXES = [
   "/account",
@@ -76,9 +82,10 @@ function isPushEnabledSurface(pathname: string | null): boolean {
  */
 export function RouteAwareGlobalFeatures({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const { user } = useSupabase()
   const marketplaceSurface = isMarketplaceSurface(pathname)
   const favoritesSurface = isFavoritesSurface(pathname)
-  const pushEnabledSurface = isPushEnabledSurface(pathname)
+  const pushEnabledSurface = isPushEnabledSurface(pathname) && Boolean(user)
 
   const content = favoritesSurface ? (
     <FavoritesProvider>{children}</FavoritesProvider>

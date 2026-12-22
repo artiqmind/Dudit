@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { ChevronRightIcon, XIcon, MoneyIcon, TagIcon, FileIcon, PackageIcon, StarIcon } from "@/lib/icons"
@@ -37,18 +38,19 @@ import { getServiceCheckoutSettingsAction } from "@/app/actions/marketplace/serv
 import { createProductComprehensiveAction, searchProductByBarcodeAction } from "@/app/actions/erp/products"
 import { openCashSessionAction } from "@/app/actions/erp/cash-register"
 import { trackEvent } from "@/lib/analytics"
-import SelectCustomerSheet from "@/components/erp/clientes/SelectCustomerSheet"
-import SelectSellerSheet from "@/components/erp/pdv/SelectSellerSheet"
-import SelectCouponSheet from "@/components/erp/pdv/SelectCouponSheet"
-import PaymentModal, { PAYMENT_MODAL_HEADER_SUBTITLE } from "@/components/erp/orders/PaymentModal"
 import POSCartItemCard from "@/components/erp/pdv/POSCartItemCard"
 import { POSMorePreSalesCard, POSPreSaleCard } from "@/components/erp/pdv/POSPreSaleCard"
 import POSCashClosedView from "@/components/erp/pdv/POSCashClosedView"
 import POSHeader from "@/components/erp/pdv/POSHeader"
 import POSDesktopOrderPanel, { POSOrderSummaryActions, POSOrderSummaryContent } from "@/components/erp/pdv/POSOrderSummaryCard"
-import POSQuickProductSheet from "@/components/erp/pdv/POSQuickProductSheet"
-import POSShippingSheet from "@/components/erp/pdv/POSShippingSheet"
-import SelectProductVariantSheet from "@/components/erp/pdv/SelectProductVariantSheet"
+
+const SelectCustomerSheet = dynamic(() => import("@/components/erp/clientes/SelectCustomerSheet"), { ssr: false })
+const SelectSellerSheet = dynamic(() => import("@/components/erp/pdv/SelectSellerSheet"), { ssr: false })
+const SelectCouponSheet = dynamic(() => import("@/components/erp/pdv/SelectCouponSheet"), { ssr: false })
+const PaymentModal = dynamic(() => import("@/components/erp/orders/PaymentModal"), { ssr: false })
+const POSQuickProductSheet = dynamic(() => import("@/components/erp/pdv/POSQuickProductSheet"), { ssr: false })
+const POSShippingSheet = dynamic(() => import("@/components/erp/pdv/POSShippingSheet"), { ssr: false })
+const SelectProductVariantSheet = dynamic(() => import("@/components/erp/pdv/SelectProductVariantSheet"), { ssr: false })
 import type {
     PDVCartItem as CartItem,
     PDVCustomer as Customer,
@@ -60,8 +62,9 @@ import type {
 } from "@/lib/types/pdv"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { normalizePDVSearchTerm } from "@/lib/utils/pdv"
-import { CameraScannerModal } from "@/components/reusable/CameraScannerModal"
 import { useBarcodeScanner } from "@/hooks/use-barcode-scanner"
+
+const CameraScannerModal = dynamic(() => import("@/components/reusable/CameraScannerModal").then((m) => m.CameraScannerModal), { ssr: false })
 import { playBeepSound } from "@/lib/utils/barcode"
 import { DEFAULT_SALES_SETTINGS, type SalesSettings } from "@/lib/sales/sales-settings-types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
@@ -2369,7 +2372,6 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
                                 shippingFee={shippingFee}
                                 otherCosts={otherCosts}
                                 discountAmount={discountVal}
-                                headerSubtitle={PAYMENT_MODAL_HEADER_SUBTITLE}
                                 onConfirm={handleConfirmPayment}
                                 deliveryBreakdown={deliveryBreakdown}
                                 allowDepositCharge={serviceSubtotal > 0.009}

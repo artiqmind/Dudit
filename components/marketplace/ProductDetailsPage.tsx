@@ -1124,7 +1124,7 @@ export function ProductDetailsPageClient({
         })
         return {
             name: calc.name,
-            badge: <img src={calc.badgeSrc} alt={calc.name} className="h-7 w-7" />,
+            badge: <img src={calc.badgeSrc} alt={calc.name} loading="lazy" decoding="async" className="h-7 w-7" />,
             color: "text-brand-inactive-text dark:text-dark-body",
             description: calc.description,
             level: calc.level,
@@ -2791,7 +2791,7 @@ export function ProductDetailsPageClient({
                                             <div key={i} onClick={() => { lightboxJustOpened.current = false; setSlideDirection(i > lightboxActiveImg ? 1 : -1); setLightboxActiveImg(i) }}
                                                 className={`w-full aspect-square rounded-md border-2 cursor-pointer overflow-hidden shrink-0 transition-all
                             ${lightboxActiveImg === i ? "border-white" : "border-white/20 hover:border-white/50"}`}>
-                                                <img src={item.type === "video" ? (item.poster || PLACEHOLDER) : item.src} className="w-full h-full object-cover" alt={`Foto de ${product.name} à venda em ${partner.city} - ${partner.state}`} />
+                                                <img src={item.type === "video" ? (item.poster || PLACEHOLDER) : item.src} loading="lazy" decoding="async" className="w-full h-full object-cover" alt={`Foto de ${product.name} à venda em ${partner.city} - ${partner.state}`} />
                                             </div>
                                         ))}
                                     </div>

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { MenuIcon, XIcon, SearchIcon, MoonIcon, SunIcon, ChevronRightIcon, ChevronLeftIcon } from "@/lib/icons"
 import { Button, Input, IconPlaceholder } from "@/components/reusable"
-import { helpCategories } from "@/lib/help-data"
+import type { HelpCategorySummary } from "@/lib/help-types"
 import { motion, AnimatePresence } from "framer-motion"
 import { useTheme } from "next-themes"
 import { cn } from "@/lib/utils"
@@ -18,12 +18,14 @@ export default function HelpHeader({
     onToggleMenu,
     menuOpen,
     searchQuery,
-    setSearchQuery
+    setSearchQuery,
+    categories,
 }: {
     onToggleMenu: () => void,
     menuOpen: boolean,
     searchQuery: string,
-    setSearchQuery: (val: string) => void
+    setSearchQuery: (val: string) => void,
+    categories: HelpCategorySummary[],
 }) {
     const { theme, setTheme } = useTheme()
     const [mounted, setMounted] = useState(false)
@@ -92,7 +94,7 @@ export default function HelpHeader({
 
         const matches: { id: string; title: string; category: string; slug: string; categoryTitle: string }[] = []
 
-        for (const cat of helpCategories) {
+        for (const cat of categories) {
             const catTitleMatch = normalizeText(cat.title).includes(normQuery)
             for (const art of cat.articles) {
                 const titleMatch = normalizeText(art.title).includes(normQuery)
@@ -115,7 +117,7 @@ export default function HelpHeader({
         })
 
         return matches
-    }, [searchQuery])
+    }, [searchQuery, categories])
 
     const desktopResults = useMemo(() => filteredResults.slice(0, 5), [filteredResults])
     const mobileResults = useMemo(() => filteredResults.slice(0, 20), [filteredResults])

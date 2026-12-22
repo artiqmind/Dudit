@@ -1,4 +1,4 @@
-import posthog from "posthog-js"
+import { capturePostHogEvent, getLoadedPostHog } from "@/lib/analytics/posthog-client"
 
 /**
  * Marketplace / buyer funnel events.
@@ -96,11 +96,7 @@ export function trackEvent(
     properties?: Record<string, any>
 ) {
     if (typeof window === "undefined") return
-    try {
-        posthog.capture(event, properties)
-    } catch (err) {
-        console.warn("[PostHog] Failed to capture event:", event, err)
-    }
+    capturePostHogEvent(event, properties)
 }
 
 /** Tracking params worth carrying across auth/onboarding redirects. */
@@ -161,10 +157,9 @@ export function setStoreGroup(
 export function isFeatureFlagEnabled(flagKey: string): boolean {
     if (typeof window === "undefined") return false
     try {
-        return Boolean(posthog.isFeatureEnabled(flagKey))
+        const ph = getLoadedPostHog()
+        return ph ? Boolean(ph.isFeatureEnabled(flagKey)) : false
     } catch {
         return false
     }
 }
-
-export { posthog }

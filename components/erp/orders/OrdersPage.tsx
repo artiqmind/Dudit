@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AnimatePresence } from "framer-motion"
@@ -19,12 +20,13 @@ import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSh
 import Pagination from "@/components/reusable/Pagination"
 import OrderListItem from "./OrderListRow"
 import OrderGridCard from "./OrderGridCard"
-import { OrderShippingSection } from "./OrderShippingSection"
 import OrderPageControls from "./OrderPageControls"
-import CreateOrder from "./CreateOrder"
-import OrderDetailView from "./OrderDetailView"
-import PaymentStatusModal from "./PaymentStatusModal"
-import ErpDeliveryOtpSection from "@/components/erp/deliveries/ErpDeliveryOtpSection"
+
+const OrderShippingSection = dynamic(() => import("./OrderShippingSection").then((m) => m.OrderShippingSection), { ssr: false })
+const CreateOrder = dynamic(() => import("./CreateOrder"), { ssr: false })
+const OrderDetailView = dynamic(() => import("./OrderDetailView"), { ssr: false })
+const PaymentStatusModal = dynamic(() => import("./PaymentStatusModal"), { ssr: false })
+const ErpDeliveryOtpSection = dynamic(() => import("@/components/erp/deliveries/ErpDeliveryOtpSection"), { ssr: false })
 
 // Icons
 import {
@@ -49,7 +51,8 @@ import { checkOrderDeliveryOtpRequirementAction } from "@/app/actions/delivery-o
 
 import { formatDate, formatTime, formatCurrency } from "@/lib/utils"
 import { getOrderDepositSummary, canPaySinal } from "@/lib/payments/order-financial-state"
-import SaleReceiptPrintModal from "@/components/erp/orders/receipt/SaleReceiptPrintModal"
+
+const SaleReceiptPrintModal = dynamic(() => import("@/components/erp/orders/receipt/SaleReceiptPrintModal"), { ssr: false })
 import {
     EMPTY_DATE_PERIOD,
     resolveDatePeriodBounds,
@@ -77,10 +80,11 @@ import { FadeIn } from "@/components/animations/FadeIn"
 
 import { useErpExport } from "@/hooks/use-erp-export"
 import { usePermissions } from "@/lib/permission-context"
-import ExportColumnSelectionModal from "@/components/erp/export/ExportColumnSelectionModal"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
-import { OrdersSuggestionsSheet } from "./OrdersSuggestionsSheet"
+
+const ExportColumnSelectionModal = dynamic(() => import("@/components/erp/export/ExportColumnSelectionModal"), { ssr: false })
+const OrdersSuggestionsSheet = dynamic(() => import("./OrdersSuggestionsSheet").then((m) => m.OrdersSuggestionsSheet), { ssr: false })
 
 // --- TYPES & INTERFACES ---
 
@@ -2232,14 +2236,16 @@ export default function OrdersPage({
                 />
             )}
 
-            <ExportColumnSelectionModal
-                isOpen={columnSelectionModal.isOpen}
-                canExportAllColumns={columnSelectionModal.canExportAllColumns}
-                supportDetail={columnSelectionModal.supportDetail}
-                defaultDetail={columnSelectionModal.defaultDetail}
-                onConfirm={handleColumnConfirm}
-                onClose={closeColumnSelectionModal}
-            />
+            {columnSelectionModal.isOpen && (
+                <ExportColumnSelectionModal
+                    isOpen={columnSelectionModal.isOpen}
+                    canExportAllColumns={columnSelectionModal.canExportAllColumns}
+                    supportDetail={columnSelectionModal.supportDetail}
+                    defaultDetail={columnSelectionModal.defaultDetail}
+                    onConfirm={handleColumnConfirm}
+                    onClose={closeColumnSelectionModal}
+                />
+            )}
 
             {showSuggestions && (
                 <OrdersSuggestionsSheet

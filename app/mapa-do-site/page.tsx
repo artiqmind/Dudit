@@ -11,7 +11,7 @@ import {
     FileTextIcon,
     ArrowUpIcon,
 } from "@/lib/icons";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 
 interface SiteMapSection {
     title: string;

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react"
 import Link from "next/link"
-import { HelpCategory } from "@/lib/help-data"
+import type { HelpCategorySummary } from "@/lib/help-types"
 import { getCategoryMeta, getCategorySubGroups, getAreaForCategory, getAreaPrimaryCategorySlug } from "@/lib/help-taxonomy"
 import { Badge, Button, Input, ListItem } from "@/components/reusable"
 import { ChevronRightIcon, FileIcon, SearchIcon } from "@/lib/icons"
@@ -11,7 +11,7 @@ import { SupportModal } from "@/components/support/SupportModal"
 const normalizeText = (text: string) =>
     text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 
-export default function HelpCategoryPage({ category }: { category: HelpCategory }) {
+export default function HelpCategoryPage({ category }: { category: HelpCategorySummary }) {
     const [query, setQuery] = useState("")
     const [isSupportOpen, setIsSupportOpen] = useState(false)
 

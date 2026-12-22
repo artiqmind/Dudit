@@ -1,10 +1,10 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
-import { helpCategories, HelpCategory, HelpArticle } from "@/lib/help-data"
+import type { HelpCategorySummary, HelpArticleSummary } from "@/lib/help-types"
 import { helpAreas, getAreaCategories, getUncoveredCategories, getCategorySubGroups } from "@/lib/help-taxonomy"
 import { ChevronDownIcon, ChevronRightIcon, InstagramIcon, TwitterIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
@@ -14,28 +14,27 @@ interface CategoryGroup {
     id: string
     title: string
     icon: string
-    categories: HelpCategory[]
+    categories: HelpCategorySummary[]
 }
 
 const normalizeText = (text: string) =>
     text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 
-// Agrupa as categorias nos grupos de navegação da Central de Ajuda.
-const categoryGroups: CategoryGroup[] = (() => {
+function buildCategoryGroups(categories: HelpCategorySummary[]): CategoryGroup[] {
     const groups: CategoryGroup[] = helpAreas.map(area => ({
         id: area.id,
         title: area.shortTitle,
         icon: area.emoji,
-        categories: getAreaCategories(area),
+        categories: getAreaCategories(area, categories),
     }))
 
-    const uncovered = getUncoveredCategories()
+    const uncovered = getUncoveredCategories(categories)
     if (uncovered.length > 0) {
         groups.push({ id: "outros", title: "Outros", icon: "📁", categories: uncovered })
     }
 
     return groups
-})()
+}
 
 const getCategoryEmoji = (id: string) => {
     if (id === "boas-vindas") return "👋"
@@ -64,7 +63,7 @@ function ArticleLinks({
     indicatorId,
 }: {
     categoryId: string
-    articles: HelpArticle[]
+    articles: HelpArticleSummary[]
     currentSlug?: string
     indicatorId: string
 }) {
@@ -107,11 +106,14 @@ function ArticleLinks({
 
 export default function HelpSidebar({
     className,
-    searchQuery
+    searchQuery,
+    categories,
 }: {
     className?: string,
-    searchQuery: string
+    searchQuery: string,
+    categories: HelpCategorySummary[],
 }) {
+    const categoryGroups = useMemo(() => buildCategoryGroups(categories), [categories])
     const params = useParams()
     const slugParam = params.slug
     const slugArr = Array.isArray(slugParam) ? slugParam : slugParam ? [slugParam] : []
@@ -136,7 +138,7 @@ export default function HelpSidebar({
     const [openSubGroups, setOpenSubGroups] = useState<Record<string, boolean>>(() => {
         if (!currentSlug) return {}
         const initial: Record<string, boolean> = {}
-        for (const category of helpCategories) {
+        for (const category of categories) {
             for (const sub of getCategorySubGroups(category)) {
                 if (sub.title && sub.articles.some(article => article.slug === currentSlug)) {
                     initial[`${category.id}::${sub.title}`] = true
@@ -158,7 +160,7 @@ export default function HelpSidebar({
         setOpenSubGroups(prev => ({ ...prev, [key]: !prev[key] }))
     }
 
-    const filterArticles = (articles: HelpArticle[]) => {
+    const filterArticles = (articles: HelpArticleSummary[]) => {
         const query = normalizeText(searchQuery.trim())
         if (!query) return articles
         return articles.filter(art =>
@@ -313,7 +315,7 @@ function SingleCategoryMenu({
     getCategoryEmoji,
     indicatorId,
 }: {
-    category: HelpCategory
+    category: HelpCategorySummary
     currentSlug?: string
     currentCategoryId?: string
     openSubGroups: Record<string, boolean>

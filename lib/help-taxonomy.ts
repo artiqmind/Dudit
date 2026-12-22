@@ -1,4 +1,4 @@
-import { helpCategories, type HelpCategory, type HelpArticle } from "@/lib/help-data"
+import type { HelpArticleSummary, HelpCategorySummary } from "@/lib/help-types"
 
 /**
  * Metadados de apresentação por categoria da Central de Ajuda.
@@ -171,16 +171,16 @@ export function getAreaPrimaryCategorySlug(area: HelpAreaDef): string | null {
 }
 
 /** Categorias reais de uma área, na ordem definida em `helpAreas`. */
-export function getAreaCategories(area: HelpAreaDef): HelpCategory[] {
+export function getAreaCategories(area: HelpAreaDef, categories: HelpCategorySummary[]): HelpCategorySummary[] {
     return area.categoryIds
-        .map(id => helpCategories.find(category => category.id === id))
-        .filter((category): category is HelpCategory => Boolean(category))
+        .map(id => categories.find(category => category.id === id))
+        .filter((category): category is HelpCategorySummary => Boolean(category))
 }
 
 /** Categorias que não estão em nenhuma área (fallback de segurança). */
-export function getUncoveredCategories(): HelpCategory[] {
+export function getUncoveredCategories(categories: HelpCategorySummary[]): HelpCategorySummary[] {
     const covered = new Set(helpAreas.flatMap(area => area.categoryIds))
-    return helpCategories.filter(category => !covered.has(category.id))
+    return categories.filter(category => !covered.has(category.id))
 }
 
 /**
@@ -397,16 +397,16 @@ export const categorySubGroups: Record<string, CategorySubGroupDef[]> = {
     ],
 }
 
-export interface ResolvedSubGroup {
+export interface ResolvedSubGroup<T extends HelpArticleSummary = HelpArticleSummary> {
     title: string | null
-    articles: HelpArticle[]
+    articles: T[]
 }
 
 /**
  * Resolve os subgrupos de uma categoria em artigos reais. Artigos que não
  * estão em nenhum grupo caem em "Mais artigos" para nunca sumirem.
  */
-export function getCategorySubGroups(category: HelpCategory): ResolvedSubGroup[] {
+export function getCategorySubGroups<T extends HelpArticleSummary>(category: { id: string; articles: T[] }): ResolvedSubGroup<T>[] {
     const defs = categorySubGroups[category.id]
     if (!defs || defs.length === 0) {
         return [{ title: null, articles: category.articles }]
@@ -415,11 +415,11 @@ export function getCategorySubGroups(category: HelpCategory): ResolvedSubGroup[]
     const bySlug = new Map(category.articles.map(article => [article.slug, article]))
     const used = new Set<string>()
 
-    const groups: ResolvedSubGroup[] = []
+    const groups: ResolvedSubGroup<T>[] = []
     for (const def of defs) {
         const articles = def.slugs
             .map(slug => bySlug.get(slug))
-            .filter((article): article is HelpArticle => Boolean(article))
+            .filter((article): article is T => Boolean(article))
         articles.forEach(article => used.add(article.slug))
         if (articles.length > 0) groups.push({ title: def.title, articles })
     }

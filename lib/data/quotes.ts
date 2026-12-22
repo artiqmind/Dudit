@@ -9,6 +9,7 @@ import { generateShortId, isUuid } from "@/lib/utils/short-id"
  * Uses getAdminClient to bypass RLS (filtered by partner_id) and
  * implements cross-request caching (unstable_cache) + per-request deduplication (cache).
  */
+const PARTNER_QUOTES_CACHE_MAX = 500
 const partnerQuotesCacheMap = new Map<string, any>()
 
 export const getPartnerQuotesCached = cache(async (partnerId: string, storeId: string, limit: number = 50, offset: number = 0) => {
@@ -62,9 +63,13 @@ export const getPartnerQuotesCached = cache(async (partnerId: string, storeId: s
             },
             [TAGS.quotes(partnerId), storeId, String(limit), String(offset)],
             {
-                tags: [TAGS.quotes(partnerId)]
+                tags: [TAGS.quotes(partnerId)],
+                revalidate: 60,
             }
         )
+        if (partnerQuotesCacheMap.size >= PARTNER_QUOTES_CACHE_MAX) {
+            partnerQuotesCacheMap.clear()
+        }
         partnerQuotesCacheMap.set(mapKey, cachedFn)
     }
     return cachedFn(partnerId, storeId, limit, offset)
@@ -74,6 +79,7 @@ export const getPartnerQuotesCached = cache(async (partnerId: string, storeId: s
  * Fetches a single quote with its items.
  * Used for detail/edit views.
  */
+const QUOTE_WITH_ITEMS_CACHE_MAX = 500
 const quoteWithItemsCacheMap = new Map<string, any>()
 
 export const getQuoteWithItemsCached = cache(async (quoteId: string, partnerId: string) => {
@@ -185,26 +191,25 @@ export const getQuoteWithItemsCached = cache(async (quoteId: string, partnerId: 
                     };
                 });
 
-                let userProfile = null
-                if (quote.user_id) {
-                    const { data: profile } = await supabase
-                        .from("user_profiles")
-                        .select("full_name")
-                        .eq("user_id", quote.user_id)
-                        .maybeSingle()
-                    if (profile) {
-                        userProfile = {
-                            full_name: profile.full_name,
-                            email: null
-                        }
-                    }
-                }
+                const [profileRes, attachmentsRes] = await Promise.all([
+                    quote.user_id
+                        ? supabase
+                            .from("user_profiles")
+                            .select("full_name")
+                            .eq("user_id", quote.user_id)
+                            .maybeSingle()
+                        : Promise.resolve({ data: null }),
+                    supabase
+                        .from("quote_attachments")
+                        .select("*")
+                        .eq("quote_id", quoteId)
+                        .order("created_at", { ascending: false }),
+                ])
 
-                const { data: attachments } = await supabase
-                    .from("quote_attachments")
-                    .select("*")
-                    .eq("quote_id", quoteId)
-                    .order("created_at", { ascending: false })
+                const userProfile = profileRes.data
+                    ? { full_name: profileRes.data.full_name, email: null }
+                    : null
+                const attachments = attachmentsRes.data
 
                 return {
                     ...quote,
@@ -215,9 +220,13 @@ export const getQuoteWithItemsCached = cache(async (quoteId: string, partnerId: 
             },
             [`quote-${partnerId}-${quoteId}`],
             {
-                tags: [TAGS.quotes(partnerId), `quote-${quoteId}`]
+                tags: [TAGS.quotes(partnerId), `quote-${quoteId}`],
+                revalidate: 60,
             }
         )
+        if (quoteWithItemsCacheMap.size >= QUOTE_WITH_ITEMS_CACHE_MAX) {
+            quoteWithItemsCacheMap.clear()
+        }
         quoteWithItemsCacheMap.set(cacheKey, cachedFn)
     }
     return cachedFn()

@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useNotification } from "@/hooks/use-notification"
 import { useMediaQuery } from "../hooks"
@@ -17,9 +18,10 @@ import { normalizeBusinessInfo } from "@/lib/business-info"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { getNextPlanTarget, isPlanLimitReachedError } from "@/lib/subscription/limit-upgrade"
 import { useErpExport } from "@/hooks/use-erp-export"
-import ExportSelectionModal from "@/components/erp/export/ExportSelectionModal"
-import ExportColumnSelectionModal from "@/components/erp/export/ExportColumnSelectionModal"
 import { useUndoGracePeriod } from "@/hooks/use-undo-grace-period"
+
+const ExportSelectionModal = dynamic(() => import("@/components/erp/export/ExportSelectionModal"), { ssr: false })
+const ExportColumnSelectionModal = dynamic(() => import("@/components/erp/export/ExportColumnSelectionModal"), { ssr: false })
 
 // Actions
 import {
@@ -43,19 +45,21 @@ import { playBeepSound, vibrateMobile } from "@/lib/utils/barcode"
 import Dropdown from "../../reusable/Dropdown"
 import DropdownItem from "@/components/reusable/DropdownItem"
 import AlertModal from "../../reusable/AlertModal"
-import AddProductPage from "./AddProductPage"
-import { ImportXmlModal } from "@/components/erp/import-xml-modal"
-import { ImportMenuModal } from "./ImportMenuModal"
 
-import { BulkEditActionsModal, BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
+import type { BulkActionPayload } from "@/components/reusable/BulkEditActionsModal"
 import { getStoreFulfillmentCapabilitiesAction } from "@/app/actions/shared/delivery"
 import type { FulfillmentMode, StoreFulfillmentCapabilities } from "@/lib/commerce/capabilities"
 import Pagination from "@/components/reusable/Pagination"
 import SavingStatusModal from "@/components/reusable/SavingStatusModal"
-import { ShareModal } from "@/components/marketplace/ShareModal"
 import { getProductUrl } from "@/lib/utils/url-generator"
 import { getPartnerProfile } from "@/app/actions/marketplace/partners"
-import { LabelPrintModal } from "@/components/erp/labels/LabelPrintModal"
+
+const AddProductPage = dynamic(() => import("./AddProductPage"), { ssr: false })
+const ImportXmlModal = dynamic(() => import("@/components/erp/import-xml-modal").then((m) => m.ImportXmlModal), { ssr: false })
+const ImportMenuModal = dynamic(() => import("./ImportMenuModal").then((m) => m.ImportMenuModal), { ssr: false })
+const BulkEditActionsModal = dynamic(() => import("@/components/reusable/BulkEditActionsModal").then((m) => m.BulkEditActionsModal), { ssr: false })
+const ShareModal = dynamic(() => import("@/components/marketplace/ShareModal").then((m) => m.ShareModal), { ssr: false })
+const LabelPrintModal = dynamic(() => import("@/components/erp/labels/LabelPrintModal").then((m) => m.LabelPrintModal), { ssr: false })
 
 // New Component Imports
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
@@ -84,9 +88,10 @@ import {
     StarIcon,
 } from "@/lib/icons"
 
-import { CameraScannerModal } from "@/components/reusable/CameraScannerModal"
-import { ReplenishmentSheet } from "./ReplenishmentSheet"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
+
+const CameraScannerModal = dynamic(() => import("@/components/reusable/CameraScannerModal").then((m) => m.CameraScannerModal), { ssr: false })
+const ReplenishmentSheet = dynamic(() => import("./ReplenishmentSheet").then((m) => m.ReplenishmentSheet), { ssr: false })
 
 // --- CONSTANTES ---
 const UNIDADES_MEDIDA = UNITS.map(unit => ({ codigo: unit, descricao: unit }))
@@ -1459,14 +1464,16 @@ export default function ProductsPage({
                 variant="danger"
             />
 
-            <BulkEditActionsModal
-                isOpen={bulkEditModal.isOpen}
-                onClose={() => setBulkEditModal({ isOpen: false })}
-                selectedCount={selection.ids.size}
-                targetType="product"
-                allowedFulfillmentModes={bulkAllowedFulfillmentModes}
-                onApply={handleBulkEditApply}
-            />
+            {bulkEditModal.isOpen && (
+                <BulkEditActionsModal
+                    isOpen={bulkEditModal.isOpen}
+                    onClose={() => setBulkEditModal({ isOpen: false })}
+                    selectedCount={selection.ids.size}
+                    targetType="product"
+                    allowedFulfillmentModes={bulkAllowedFulfillmentModes}
+                    onApply={handleBulkEditApply}
+                />
+            )}
             <AlertModal
                 isOpen={confirmations.bulkInactive}
                 onClose={() => setConfirmations((p) => ({ ...p, bulkInactive: false }))}
@@ -1476,22 +1483,26 @@ export default function ProductsPage({
                 confirmText="Confirmar"
                 variant="warning"
             />
-            <ImportXmlModal
-                isOpen={modals.import}
-                onClose={() => setModals((p) => ({ ...p, import: false }))}
-                partnerId={partnerId}
-                storeId={selectedStore?.id || ""}
-                onImportSuccess={() => { }}
-            />
-            <ImportMenuModal
-                isOpen={modals.importMenu}
-                onClose={() => setModals((p) => ({ ...p, importMenu: false }))}
-                partnerId={partnerId}
-                storeId={selectedStore?.id || ""}
-                onImportSuccess={() => {
-                    router.refresh()
-                }}
-            />
+            {modals.import && (
+                <ImportXmlModal
+                    isOpen={modals.import}
+                    onClose={() => setModals((p) => ({ ...p, import: false }))}
+                    partnerId={partnerId}
+                    storeId={selectedStore?.id || ""}
+                    onImportSuccess={() => { }}
+                />
+            )}
+            {modals.importMenu && (
+                <ImportMenuModal
+                    isOpen={modals.importMenu}
+                    onClose={() => setModals((p) => ({ ...p, importMenu: false }))}
+                    partnerId={partnerId}
+                    storeId={selectedStore?.id || ""}
+                    onImportSuccess={() => {
+                        router.refresh()
+                    }}
+                />
+            )}
             {sharingProduct && (
                 <ShareModal
                     isOpen={!!sharingProduct}
@@ -1506,12 +1517,14 @@ export default function ProductsPage({
 
             <SavingStatusModal isOpen={actionModal.open} text={actionModal.text || "Salvando..."} />
 
-            <ReplenishmentSheet
-                isOpen={showReplenishment}
-                onClose={() => setShowReplenishment(false)}
-                partnerId={partnerId}
-                storeId={storeId || undefined}
-            />
+            {showReplenishment && (
+                <ReplenishmentSheet
+                    isOpen={showReplenishment}
+                    onClose={() => setShowReplenishment(false)}
+                    partnerId={partnerId}
+                    storeId={storeId || undefined}
+                />
+            )}
 
             {showLabelModal && (
                 <LabelPrintModal
@@ -1522,21 +1535,25 @@ export default function ProductsPage({
                 />
             )}
 
-            <ExportColumnSelectionModal
-                isOpen={columnSelectionModal.isOpen}
-                canExportAllColumns={columnSelectionModal.canExportAllColumns}
-                onConfirm={handleColumnConfirm}
-                onClose={closeColumnSelectionModal}
-            />
+            {columnSelectionModal.isOpen && (
+                <ExportColumnSelectionModal
+                    isOpen={columnSelectionModal.isOpen}
+                    canExportAllColumns={columnSelectionModal.canExportAllColumns}
+                    onConfirm={handleColumnConfirm}
+                    onClose={closeColumnSelectionModal}
+                />
+            )}
 
-            <ExportSelectionModal
-                isOpen={selectionModal.isOpen}
-                selectedCount={selectionModal.selectedCount}
-                totalCount={selectionModal.totalCount}
-                onExportSelected={handleExportSelected}
-                onExportAll={handleExportAll}
-                onClose={closeSelectionModal}
-            />
+            {selectionModal.isOpen && (
+                <ExportSelectionModal
+                    isOpen={selectionModal.isOpen}
+                    selectedCount={selectionModal.selectedCount}
+                    totalCount={selectionModal.totalCount}
+                    onExportSelected={handleExportSelected}
+                    onExportAll={handleExportAll}
+                    onClose={closeSelectionModal}
+                />
+            )}
 
             <UndoGracePeriodToast
                 isOpen={Boolean(undoManager.pendingAction)}

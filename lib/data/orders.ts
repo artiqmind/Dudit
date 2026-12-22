@@ -53,6 +53,7 @@ function mapPosSaleToOrderRow(sale: any, customerNameOverride?: string | null) {
 /**
  * Fetches orders + vendas PDV (tabela sales) para a lista de pedidos.
  */
+const PARTNER_ORDERS_CACHE_MAX = 500
 const partnerOrdersCacheMap = new Map<string, any>()
 
 export const getPartnerOrdersCached = cache(async (partnerId: string, storeId: string) => {
@@ -123,8 +124,12 @@ export const getPartnerOrdersCached = cache(async (partnerId: string, storeId: s
             [TAGS.orders(partnerId), storeId],
       {
         tags: [TAGS.orders(partnerId)],
+        revalidate: 60,
       },
     )
+    if (partnerOrdersCacheMap.size >= PARTNER_ORDERS_CACHE_MAX) {
+      partnerOrdersCacheMap.clear()
+    }
     partnerOrdersCacheMap.set(`${partnerId}:${storeId}`, cachedFn)
   }
   return cachedFn(partnerId, storeId)

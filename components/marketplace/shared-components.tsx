@@ -393,6 +393,8 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                                                 src="/images/Capacate.png"
                                                 alt=""
                                                 aria-hidden="true"
+                                                loading="lazy"
+                                                decoding="async"
                                                 className="w-3.5 h-3.5 object-contain shrink-0"
                                             />
                                             {deliveryTime}
@@ -1089,6 +1091,8 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                                             src="/images/Capacate.png"
                                                             alt=""
                                                             aria-hidden="true"
+                                                            loading="lazy"
+                                                            decoding="async"
                                                             className="w-3.5 h-3.5 object-contain shrink-0"
                                                         />
                                                         {deliveryTime}
@@ -1381,7 +1385,7 @@ export const HorizontalCarousel = ({
                                 className={`flex flex-col items-center justify-center text-center p-4 rounded-[16px] w-full h-full min-h-[250px] bg-gradient-to-br ${banner.gradient} text-white hover:scale-[1.02] transition-all duration-300 shadow-md`}
                             >
                                 {banner.imageUrl ? (
-                                    <img src={banner.imageUrl} alt={banner.title} className="w-full h-full object-cover rounded-[16px]" />
+                                    <img src={banner.imageUrl} alt={banner.title} loading="lazy" decoding="async" className="w-full h-full object-cover rounded-[16px]" />
                                 ) : (
                                     <div className="flex flex-col items-center gap-3">
                                         <span className="font-extrabold text-xl leading-tight whitespace-pre-line">{banner.title}</span>

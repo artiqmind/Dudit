@@ -9,6 +9,7 @@ import {
     MoneyNotFound04Icon,
     ShoppingBasket03Icon,
     PauseIcon as PauseIcon01,
+    TiktokIcon as TiktokIcon01,
     Megaphone03Icon,
     PercentIcon as PercentIcon01,
     Store01Icon,
@@ -477,6 +478,7 @@ export const PhoneIcon = CreateIcon(SmartPhone01Icon)
 
 export const InstagramIcon = CreateIcon(InstagramIcon01)
 export const TwitterIcon = CreateIcon(NewTwitterIcon)
+export const TiktokIcon = CreateIcon(TiktokIcon01)
 
 export const CadastrosIcon = CreateIcon(ResourcesAddIcon)
 

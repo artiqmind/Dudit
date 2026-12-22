@@ -2,6 +2,7 @@ import React from "react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { helpCategories, getArticleBySlug, type HelpArticle } from "@/lib/help-data"
+import type { HelpCategorySummary, HelpArticleSummary } from "@/lib/help-types"
 import { getCategoryMeta } from "@/lib/help-taxonomy"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { absoluteAsset } from "@/lib/assets/static-assets"
@@ -302,6 +303,40 @@ export default async function HelpCenterPage({ params }: Props) {
         }
     }
 
+    const catalogSummary: HelpCategorySummary[] = helpCategories.map((cat) => ({
+        id: cat.id,
+        title: cat.title,
+        icon: cat.icon,
+        articles: cat.articles.map(({ id, title, description, slug, category }) => ({
+            id,
+            title,
+            description,
+            slug,
+            category,
+        })),
+    }))
+
+    const categorySummary = categoryData
+        ? catalogSummary.find((c) => c.id === categoryData.id) ?? null
+        : null
+
+    let prevArticle: HelpArticleSummary | null = null
+    let nextArticle: HelpArticleSummary | null = null
+    let relatedArticles: HelpArticleSummary[] = []
+    let articleCategoryTitle: string | undefined
+    let articleCategoryIcon: string | undefined
+
+    if (article) {
+        const allSummaries = catalogSummary.flatMap((c) => c.articles)
+        const currentIndex = allSummaries.findIndex((a) => a.id === article.id)
+        prevArticle = currentIndex > 0 ? allSummaries[currentIndex - 1] : null
+        nextArticle = currentIndex >= 0 && currentIndex < allSummaries.length - 1 ? allSummaries[currentIndex + 1] : null
+        const artCat = catalogSummary.find((c) => c.id === article.category)
+        articleCategoryTitle = artCat?.title
+        articleCategoryIcon = artCat?.icon
+        relatedArticles = artCat ? artCat.articles.filter((a) => a.id !== article.id).slice(0, 4) : []
+    }
+
     return (
         <>
             {jsonLdElements.map((schema, idx) => (
@@ -313,14 +348,24 @@ export default async function HelpCenterPage({ params }: Props) {
             ))}
 
             <HelpCenterLayout
+                categories={catalogSummary}
                 toc={!isHome && article ? <HelpTOC content={article.content} article={article} /> : null}
             >
                 {isHome ? (
-                    <HelpHome />
-                ) : showCategoryPage && categoryData ? (
-                    <HelpCategoryPage category={categoryData} />
+                    <HelpHome categories={catalogSummary} />
+                ) : showCategoryPage && categorySummary ? (
+                    <HelpCategoryPage category={categorySummary} />
                 ) : (
-                    article && <HelpContent article={article} />
+                    article && (
+                        <HelpContent
+                            article={article}
+                            prevArticle={prevArticle}
+                            nextArticle={nextArticle}
+                            relatedArticles={relatedArticles}
+                            categoryTitle={articleCategoryTitle}
+                            categoryIcon={articleCategoryIcon}
+                        />
+                    )
                 )}
             </HelpCenterLayout>
         </>

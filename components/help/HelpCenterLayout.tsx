@@ -9,13 +9,15 @@ import { useTheme } from "next-themes"
 import { MoonIcon, SunIcon, XIcon } from "@/lib/icons"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import type { HelpCategorySummary } from "@/lib/help-types"
 
 interface HelpCenterLayoutProps {
     children: React.ReactNode
     toc?: React.ReactNode
+    categories: HelpCategorySummary[]
 }
 
-export default function HelpCenterLayout({ children, toc }: HelpCenterLayoutProps) {
+export default function HelpCenterLayout({ children, toc, categories }: HelpCenterLayoutProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
     const { theme, setTheme } = useTheme()
@@ -75,6 +77,7 @@ export default function HelpCenterLayout({ children, toc }: HelpCenterLayoutProp
                 menuOpen={mobileMenuOpen}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
+                categories={categories}
             />
 
             {/* Spacer for fixed header */}
@@ -85,6 +88,7 @@ export default function HelpCenterLayout({ children, toc }: HelpCenterLayoutProp
                 <HelpSidebar
                     className="hidden lg:flex w-72 shrink-0 border-r border-gray-100 dark:border-dark-border sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto"
                     searchQuery={searchQuery}
+                    categories={categories}
                 />
 
                 {/* Mobile Sidebar (Drawer) */}
@@ -136,6 +140,7 @@ export default function HelpCenterLayout({ children, toc }: HelpCenterLayoutProp
                                 <HelpSidebar
                                     className="w-full flex-1 border-none overflow-y-auto"
                                     searchQuery={searchQuery}
+                                    categories={categories}
                                 />
                             </motion.div>
                         </>

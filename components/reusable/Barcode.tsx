@@ -1,7 +1,6 @@
 "use client"
 
 import React, { useEffect, useRef } from "react"
-import JsBarcode from "jsbarcode"
 import clsx from "clsx"
 import { detectBarcodeFormat } from "@/lib/utils/barcode"
 
@@ -35,21 +34,32 @@ export const Barcode: React.FC<BarcodeProps> = ({
   useEffect(() => {
     if (!svgRef.current || !value) return
 
+    let cancelled = false
     const targetFormat = format === "auto" ? detectBarcodeFormat(value) : format
 
-    try {
-      JsBarcode(svgRef.current, value, {
-        format: targetFormat,
-        width,
-        height,
-        displayValue,
-        fontSize,
-        margin,
-        background,
-        lineColor,
+    import("jsbarcode")
+      .then((mod) => {
+        if (cancelled || !svgRef.current) return
+        const JsBarcode = mod.default
+        JsBarcode(svgRef.current, value, {
+          format: targetFormat,
+          width,
+          height,
+          displayValue,
+          fontSize,
+          margin,
+          background,
+          lineColor,
+        })
       })
-    } catch (error) {
-      console.error("Failed to render barcode with value:", value, "and format:", targetFormat, error)
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("Failed to render barcode with value:", value, "and format:", targetFormat, error)
+        }
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [value, format, width, height, displayValue, fontSize, margin, background, lineColor])
 

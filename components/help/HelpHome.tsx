@@ -26,6 +26,7 @@ import { Button, Badge, InfoCard, ListItem, FormSection } from "@/components/reu
 import { SupportModal } from "@/components/support/SupportModal"
 import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
 import { helpTracks, helpAreas, getAreaCategories, getUncoveredCategories } from "@/lib/help-taxonomy"
+import type { HelpCategorySummary } from "@/lib/help-types"
 
 const WavesBackground = React.memo(() => (
     <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
@@ -80,11 +81,11 @@ function CategoryIcon({ id }: { id: string }) {
     }
 }
 
-export default function HelpHome() {
+export default function HelpHome({ categories }: { categories: HelpCategorySummary[] }) {
     const [isSupportOpen, setIsSupportOpen] = useState(false)
 
-    const areaBlocks = helpAreas.map(area => ({ area, categories: getAreaCategories(area) }))
-    const uncoveredCategories = getUncoveredCategories()
+    const areaBlocks = helpAreas.map(area => ({ area, categories: getAreaCategories(area, categories) }))
+    const uncoveredCategories = getUncoveredCategories(categories)
 
     return (
         <>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import Link from "next/link"
-import { InstagramIcon, TwitterIcon } from "@/lib/icons"
+import { InstagramIcon, TiktokIcon, TwitterIcon } from "@/lib/icons"
 
 interface FooterProps {
     setView?: (view: any) => void
@@ -69,6 +69,15 @@ const Footer: React.FC<FooterProps> = ({ setView, showOnMobile = false }) => {
                                 title="Siga a Dudit no X"
                             >
                                 <TwitterIcon className="w-4 h-4 text-gray-400 dark:text-dark-body group-hover:text-white" />
+                            </a>
+                            <a
+                                href="https://www.tiktok.com/@usedudit"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 hover:border-white/30 transition-all group"
+                                title="Siga a Dudit no TikTok"
+                            >
+                                <TiktokIcon className="w-4 h-4 text-gray-400 dark:text-dark-body group-hover:text-white" />
                             </a>
                         </div>
                     </div>

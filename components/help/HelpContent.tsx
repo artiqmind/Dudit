@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { HelpArticle, helpCategories } from "@/lib/help-data"
+import type { HelpArticle, HelpArticleSummary } from "@/lib/help-types"
 import { getAreaForCategory, getAreaPrimaryCategorySlug } from "@/lib/help-taxonomy"
 import { ChevronRightIcon, ChevronDownIcon, CopyIcon, CheckCircleIcon, FileIcon, TextFirstlineRightIcon, ClockIcon } from "@/lib/icons"
 import { Badge, InfoCard, Button, ListItem } from "@/components/reusable"
@@ -119,7 +119,21 @@ function HelpImage({ src, alt, caption }: { src: string; alt: string; caption?: 
     )
 }
 
-export default function HelpContent({ article }: { article: HelpArticle }) {
+export default function HelpContent({
+    article,
+    prevArticle,
+    nextArticle,
+    relatedArticles,
+    categoryTitle,
+    categoryIcon,
+}: {
+    article: HelpArticle
+    prevArticle: HelpArticleSummary | null
+    nextArticle: HelpArticleSummary | null
+    relatedArticles: HelpArticleSummary[]
+    categoryTitle?: string
+    categoryIcon?: string
+}) {
     const [copied, setCopied] = useState(false)
 
     const handleCopyLink = () => {
@@ -130,23 +144,13 @@ export default function HelpContent({ article }: { article: HelpArticle }) {
         }
     }
 
-    // Flat list of articles for prev/next
-    const allArticles = helpCategories.flatMap(cat => cat.articles)
-    const currentIndex = allArticles.findIndex(a => a.id === article.id)
-    const prevArticle = currentIndex > 0 ? allArticles[currentIndex - 1] : null
-    const nextArticle = currentIndex < allArticles.length - 1 ? allArticles[currentIndex + 1] : null
-
-    const categoryData = helpCategories.find(c => c.id === article.category)
-    const catIcon = categoryData?.icon || "📁"
-    const catTitle = categoryData?.title || article.category.replace(/-/g, " ")
+    const catIcon = categoryIcon || "📁"
+    const catTitle = categoryTitle || article.category.replace(/-/g, " ")
     const area = getAreaForCategory(article.category)
 
     const headings = extractHeadings(article.content)
     const wordCount = article.content.trim().split(/\s+/).filter(Boolean).length
     const readingTime = Math.max(1, Math.ceil(wordCount / 200))
-    const relatedArticles = categoryData
-        ? categoryData.articles.filter(a => a.id !== article.id).slice(0, 4)
-        : []
 
     const renderMarkdown = (content: string) => {
         const lines = content.split(/\r?\n/)

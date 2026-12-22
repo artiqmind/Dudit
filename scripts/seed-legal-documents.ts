@@ -4,8 +4,8 @@
  * calculando o SHA-256 do texto publicado em um arquivo .txt.
  *
  * Uso:
- *   npm run seed:legal -- terms 1.0 ./docs/termos-v1.txt
- *   npm run seed:legal -- privacy 1.5 ./docs/privacidade-v1.5.txt [/url/opcional]
+ *   npm run seed:legal -- terms 1.0 ./content/legal/termos-v1.txt
+ *   npm run seed:legal -- privacy 1.5 ./content/legal/privacidade-v1.5.txt [/url/opcional]
  *
  * Regras de vigência:
  *   - terms:  entra em vigor 10 dias após a publicação.
