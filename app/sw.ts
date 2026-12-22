@@ -245,7 +245,11 @@ const serwist = new Serwist({
   },
   skipWaiting: true,
   clientsClaim: true,
-  navigationPreload: true,
+  // CRITICAL: Keep navigationPreload disabled. When enabled, Chrome sends a
+  // parallel preload GET for unmatched document navigations (like /auth/callback?code=...),
+  // which consumes single-use Supabase PKCE codes before the second request runs,
+  // causing `flow_state_not_found` / "Este link de e-mail é inválido ou expirou".
+  navigationPreload: false,
   disableDevLogs: true,
   runtimeCaching: duditRuntimeCaching,
   fallbacks: {

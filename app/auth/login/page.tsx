@@ -106,9 +106,11 @@ function AuthContent() {
 
   const lastCheckedUserId = useRef<string | null>(null)
 
-  // Sessão logada + ?mode=partner: com ERP -> /erp/inicio; sem ERP -> fica no wizard
+  // Sessão logada + ?mode=partner: com ERP -> /erp/inicio; sem ERP -> fica no wizard.
+  // Se houver `errorParam` na URL (ex: link de confirmação expirado/inválido),
+  // NÃO redireciona automaticamente para o ERP de uma sessão já existente no browser.
   useEffect(() => {
-    if (!user || !isPartnerMode) {
+    if (!user || !isPartnerMode || errorParam) {
       setCanShowPartnerWizardWhenLoggedIn(null)
       lastCheckedUserId.current = null
       return
@@ -148,7 +150,7 @@ function AuthContent() {
     return () => {
       gone = true
     }
-  }, [user, isPartnerMode, router])
+  }, [user, isPartnerMode, errorParam, router, searchParams])
 
   // Forçar logout client-side se a conta estiver em exclusão ativa ou recém-deletada para evitar redirect loops
   const deletedParam = searchParams.get("deleted")

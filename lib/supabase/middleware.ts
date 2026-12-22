@@ -617,7 +617,16 @@ export async function middleware(request: NextRequest) {
   const NEEDS_AUTH_CHECK = ["/erp", "/account", "/perfil", "/pedidos", "/auth/login", "/select-erp", "/ddt-admin", "/sacola", "/banned", "/checkout"]
   const isPost = request.method === "POST"
   const isApiRoute = pathname.startsWith("/api/")
-  const needsAuthCheck = !isServerAction && !isApiRoute && (isPost || NEEDS_AUTH_CHECK.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/")))
+  const isAuthCallback = pathname === "/auth/callback" || pathname.startsWith("/auth/callback/")
+  // Always refresh/validate in middleware when an auth cookie exists (except /api/* and /auth/callback),
+  // so RootLayout Server Components never attempt to refresh an expired token (which cannot write cookies
+  // and causes `Invalid Refresh Token: Refresh Token Not Found` loops).
+  // Anonymous visitors (`!hasSessionCookie`) still skip Supabase completely, preserving CDN caching.
+  const needsAuthCheck = !isServerAction && !isApiRoute && !isAuthCallback && (
+    hasSessionCookie ||
+    isPost ||
+    NEEDS_AUTH_CHECK.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"))
+  )
 
   if (needsAuthCheck) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -673,8 +682,8 @@ export async function middleware(request: NextRequest) {
 
       // Verifica usuário localmente via JWKS (ES256) sem roundtrip a /auth/v1/user
       try {
-        const { data: claimsData } = await supabase.auth.getClaims()
-        const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null
+        const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
+        const user = !claimsError && claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null
 
         if (user) {
           // ================================================================
@@ -851,15 +860,41 @@ export async function middleware(request: NextRequest) {
         if (!user && isProtected) {
           const loginUrl = new URL("/auth/login", request.url)
           const responseRedirect = NextResponse.redirect(loginUrl)
+          request.cookies.getAll().forEach(c => {
+            if (c.name.startsWith("sb-") && c.name.includes("-auth-token")) {
+              responseRedirect.cookies.delete(c.name)
+            }
+          })
           responseRedirect.cookies.delete("active_partner_id")
           responseRedirect.cookies.delete("active_store_id")
           return responseRedirect
         }
 
-        // A logout can remove Supabase auth cookies before the next request,
-        // while the HttpOnly ERP context cookies are still present. Clear both
-        // so the next account starts with a clean partner/store context.
+        // A logout, account deletion, or invalid/revoked refresh token can leave
+        // stale `sb-*-auth-token*` cookies (plus HttpOnly ERP context cookies) in
+        // the browser. Clear them on both the forwarded request and the outgoing
+        // response (preserving `code-verifier` cookies for in-flight PKCE flows)
+        // so downstream Server Components (e.g. RootLayout) do not retry the dead
+        // refresh token and log duplicate `refresh_token_not_found` errors.
         if (!user) {
+          const staleAuthCookies = request.cookies
+            .getAll()
+            .filter(c => c.name.startsWith("sb-") && c.name.includes("-auth-token"))
+
+          if (staleAuthCookies.length > 0) {
+            staleAuthCookies.forEach(c => request.cookies.delete(c.name))
+            const oldResponse = response
+            response = NextResponse.next({
+              request: { headers: requestHeaders }
+            })
+            oldResponse.headers.forEach((value, key) => {
+              if (key.toLowerCase() !== "set-cookie") {
+                response.headers.set(key, value)
+              }
+            })
+            staleAuthCookies.forEach(c => response.cookies.delete(c.name))
+          }
+
           response.cookies.delete("active_partner_id")
           response.cookies.delete("active_store_id")
         }
@@ -904,6 +939,11 @@ export async function middleware(request: NextRequest) {
         if (isProtected) {
           const loginUrl = new URL("/auth/login", request.url)
           const responseRedirect = NextResponse.redirect(loginUrl)
+          request.cookies.getAll().forEach(c => {
+            if (c.name.startsWith("sb-") && c.name.includes("-auth-token")) {
+              responseRedirect.cookies.delete(c.name)
+            }
+          })
           responseRedirect.cookies.delete("active_partner_id")
           responseRedirect.cookies.delete("active_store_id")
           return responseRedirect

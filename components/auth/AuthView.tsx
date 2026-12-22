@@ -211,6 +211,14 @@ export default function AuthView({
 
                 trackEvent("signup_started", { method: "password" })
 
+                // Garante que uma sessão antiga nos cookies não contamine o novo cadastro.
+                try {
+                    const { data: existingSession } = await supabase.auth.getSession()
+                    if (existingSession?.session) {
+                        await supabase.auth.signOut({ scope: "local" })
+                    }
+                } catch { }
+
                 const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br")
                 const { data, error } = await supabase.auth.signUp({
                     email: cleanEmail,
@@ -394,7 +402,14 @@ export default function AuthView({
         setIsLoading(true)
         setError(null)
         try {
-            const { error } = await supabase.auth.resend({ type: "signup", email })
+            const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br")
+            const { error } = await supabase.auth.resend({
+                type: "signup",
+                email: email.trim().toLowerCase(),
+                options: {
+                    emailRedirectTo: `${origin}/auth/callback?mode=signup&next=${encodeURIComponent(getSafeRedirectPath(nextParam))}`,
+                },
+            })
             if (error) throw error
 
             const nextRetryCount = retryCount + 1

@@ -102,6 +102,14 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
     // Step 1: Conta (se não logado). Step 2: Escolha de Modo.
     const [step, setStep] = useState(isUserLoggedIn ? 2 : 1)
+
+    // Sincroniza o passo caso o usuário seja resolvido no client após o mount
+    // (ex.: RootLayout pula auth SSR em /auth/* e SupabaseProvider hidrata depois).
+    useEffect(() => {
+        if (isUserLoggedIn && step === 1) {
+            setStep(2)
+        }
+    }, [isUserLoggedIn, step])
     const [direction, setDirection] = useState(0)
     const [email, setEmail] = useState(() => getPendingPartnerVerification() || "")
     const [password, setPassword] = useState("")
@@ -396,6 +404,15 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                     return
                 }
                 setTurnstileToken(captchaToken)
+
+                // Garante que nenhuma sessão antiga nos cookies interfira no cadastro
+                // de uma nova conta de parceiro (evita erro de "sessão pertence a outra conta").
+                try {
+                    const { data: existingSession } = await supabase.auth.getSession()
+                    if (existingSession?.session) {
+                        await supabase.auth.signOut({ scope: "local" })
+                    }
+                } catch { }
 
                 const { data: signUp, error: signErr } = await supabase.auth.signUp({
                     email: cleanEmail,

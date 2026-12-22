@@ -25,11 +25,6 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code")
   const token_hash = searchParams.get("token_hash") || searchParams.get("token")
   const type = (searchParams.get("type") as EmailOtpType) || "signup"
-  const next = getSafeRedirectPath(searchParams.get("next"))
-  const requestedAuthMode = searchParams.get("mode")
-  const authMode = requestedAuthMode === "partner" || requestedAuthMode === "signup" || requestedAuthMode === "login"
-    ? requestedAuthMode
-    : "login"
   const errorParam = searchParams.get("error")
   const errorDescription = searchParams.get("error_description")
 
@@ -40,6 +35,33 @@ export async function GET(request: NextRequest) {
   const envOrigin = process.env.NEXT_PUBLIC_APP_URL
   const requestOrigin = request.nextUrl.origin
   const origin = envOrigin || requestOrigin || "https://dudit.com.br"
+
+  // Suporta `redirect_to={{ .RedirectTo }}` vindo do template de e-mail com token_hash:
+  // extrai `mode` e `next` de uma URL same-origin quando não vierem no topo da query.
+  let redirectToMode: string | null = null
+  let redirectToNext: string | null = null
+  const rawRedirectTo = searchParams.get("redirect_to")
+  if (rawRedirectTo) {
+    try {
+      const parsedRedirectTo = new URL(rawRedirectTo, origin)
+      const allowedOrigins = new Set([origin, requestOrigin])
+      if (allowedOrigins.has(parsedRedirectTo.origin)) {
+        redirectToMode = parsedRedirectTo.searchParams.get("mode")
+        redirectToNext = parsedRedirectTo.searchParams.get("next")
+        if (!redirectToNext && parsedRedirectTo.pathname !== "/auth/callback" && parsedRedirectTo.pathname !== "/") {
+          redirectToNext = `${parsedRedirectTo.pathname}${parsedRedirectTo.search}`
+        }
+      }
+    } catch {
+      // Ignora redirect_to malformado e usa fallback seguro abaixo
+    }
+  }
+
+  const next = getSafeRedirectPath(searchParams.get("next") || redirectToNext)
+  const requestedAuthMode = searchParams.get("mode") || redirectToMode
+  const authMode = requestedAuthMode === "partner" || requestedAuthMode === "signup" || requestedAuthMode === "login"
+    ? requestedAuthMode
+    : "login"
 
   if (process.env.NODE_ENV === "development") {
     console.log("[AUTH CALLBACK] origin resolution:", { envOrigin, requestOrigin, final: origin })
@@ -122,13 +144,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (authSuccess) {
-    // O createServerClient já propagou todos os cookies de sessão via setAll para o redirectResponse.
-    // Garantimos aqui qualquer cookie "sb-" que possa ter ficado apenas no cookieStore (edge runtime):
-    cookieStore.getAll().forEach((c) => {
-      if (c.name.startsWith("sb-") && !redirectResponse.cookies.has(c.name)) {
-        redirectResponse.cookies.set(c.name, c.value, { path: "/" })
-      }
-    })
+    // Sempre limpa cookies de contexto ERP/loja da sessão anterior antes de
+    // definir os da nova conta, evitando herança entre contas diferentes.
+    redirectResponse.cookies.delete("active_partner_id")
+    redirectResponse.cookies.delete("active_store_id")
 
     try {
       if (authUser?.id) {
@@ -198,12 +217,17 @@ export async function GET(request: NextRequest) {
     // Limpa cookies antigos de geolocalização da sessão anterior
     redirectResponse.cookies.set("dudit_city", "", { maxAge: 0, path: "/" })
     redirectResponse.cookies.set("dudit_state", "", { maxAge: 0, path: "/" })
+    redirectResponse.headers.set("Cache-Control", "private, no-store")
+    redirectResponse.headers.set("CDN-Cache-Control", "no-store")
 
     return redirectResponse
   }
 
   // Falha na autenticação ou código/token ausente/expirado
-  return NextResponse.redirect(
+  const failureResponse = NextResponse.redirect(
     `${origin}/auth/login?mode=${authMode}&next=${encodeURIComponent(next)}&error=${encodeURIComponent("Este link de e-mail é inválido ou expirou. Solicite um novo link e tente novamente.")}`
   )
+  failureResponse.headers.set("Cache-Control", "private, no-store")
+  failureResponse.headers.set("CDN-Cache-Control", "no-store")
+  return failureResponse
 }
