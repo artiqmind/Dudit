@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { getCurrentUser } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { getMpPlatformAccessToken } from "@/lib/services/mercadopago/subscriptions"
 import { SecureLogger } from "@/lib/secure-logger"
 import { checkRateLimitForAPI } from "@/lib/security/require-rate-limit"
@@ -22,9 +22,9 @@ export async function POST(
       return NextResponse.json(rateLimitResult.body, { status: rateLimitResult.status })
     }
 
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     const { id: subscriptionId } = await params

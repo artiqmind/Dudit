@@ -48,6 +48,16 @@ async function handleUpload(request: NextRequest) {
     // =============================
     const uploadType = request.nextUrl.searchParams.get("uploadType") || "products"
     const user = await getCurrentUser()
+    if (user) {
+      const { getAccountBlockReason } = await import("@/lib/auth/ban-check")
+      const blockReason = await getAccountBlockReason(user.id)
+      if (blockReason === "banned") {
+        return NextResponse.json({ error: "Sua conta está banida." }, { status: 403 })
+      }
+      if (blockReason === "deleting") {
+        return NextResponse.json({ error: "Esta conta está em processo de exclusão." }, { status: 403 })
+      }
+    }
     const platformIP = (request as NextRequest & { ip?: string }).ip
     const rateLimit = await checkRateLimitForAPI(
       !user && uploadType === "partner-logo"

@@ -83,10 +83,102 @@ export const checkAndClearExpiredBan = cache(async (userId: string): Promise<boo
     return !!profile
 })
 
-const NOT_BANNED_MEM_TTL_MS = 30_000
+const NOT_BANNED_MEM_TTL_MS = 15_000
 const NOT_BANNED_MEM_MAX = 1000
 const notBannedUntilCache = new Map<string, number>()
 const inFlightBanCheck = new Map<string, Promise<boolean>>()
+
+const NOT_DELETING_MEM_TTL_MS = 15_000
+const notDeletingUntilCache = new Map<string, number>()
+const inFlightDeletionCheck = new Map<string, Promise<boolean>>()
+
+/**
+ * Immediately clears in-memory and Next.js tag caches for a user's ban state.
+ * Call right after banning or unbanning a user so active JWTs are rejected immediately.
+ */
+export function invalidateBanCache(userId?: string): void {
+    if (userId) {
+        notBannedUntilCache.delete(userId)
+        try {
+            // @ts-ignore - Next.js revalidateTag signature
+            revalidateTag(`user-ban-${userId}`, "max")
+        } catch {}
+    } else {
+        notBannedUntilCache.clear()
+    }
+}
+
+export function invalidateAccountDeletionCache(userId?: string): void {
+    if (userId) {
+        notDeletingUntilCache.delete(userId)
+    } else {
+        notDeletingUntilCache.clear()
+    }
+}
+
+/**
+ * Checks whether a user currently has an active (in-progress / pending) account deletion.
+ * Caches negative (not-deleting) results for 15s; never caches positive deleting states.
+ */
+export async function isUserAccountDeleting(userId: string): Promise<boolean> {
+    if (!userId) return false
+    const now = Date.now()
+    const cleanUntil = notDeletingUntilCache.get(userId)
+    if (cleanUntil !== undefined && now < cleanUntil) {
+        return false
+    }
+
+    const existing = inFlightDeletionCheck.get(userId)
+    if (existing) return existing
+
+    const run = (async (): Promise<boolean> => {
+        try {
+            const supabase = getAdminClient()
+            const { data } = await supabase
+                .from("account_deletions")
+                .select("status")
+                .eq("user_id", userId)
+                .not("status", "eq", "completed")
+                .not("status", "eq", "failed")
+                .maybeSingle()
+
+            if (data) {
+                notDeletingUntilCache.delete(userId)
+                return true
+            }
+
+            if (notDeletingUntilCache.size >= NOT_BANNED_MEM_MAX) {
+                notDeletingUntilCache.clear()
+            }
+            notDeletingUntilCache.set(userId, Date.now() + NOT_DELETING_MEM_TTL_MS)
+            return false
+        } catch {
+            return false
+        }
+    })().finally(() => {
+        if (inFlightDeletionCheck.get(userId) === run) {
+            inFlightDeletionCheck.delete(userId)
+        }
+    })
+
+    inFlightDeletionCheck.set(userId, run)
+    return run
+}
+
+/**
+ * Centralized active-account check for both Server Actions and sensitive API routes.
+ * Returns null if the user is active, or the block reason ("banned" | "deleting").
+ */
+export async function getAccountBlockReason(userId: string): Promise<"banned" | "deleting" | null> {
+    if (!userId) return null
+    const [isBanned, isDeleting] = await Promise.all([
+        getCachedBanStatus(userId)(),
+        isUserAccountDeleting(userId),
+    ])
+    if (isBanned) return "banned"
+    if (isDeleting) return "deleting"
+    return null
+}
 
 export const getCachedBanStatus = (userId: string) => {
     return async (): Promise<boolean> => {

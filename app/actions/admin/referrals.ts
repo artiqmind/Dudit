@@ -397,9 +397,12 @@ export async function adminMarkReferralCommissionsPaidAction(input: {
   commissionIds?: string[]
   payoutNote?: string
   includeMaturing?: boolean
+  stepUpToken: string
 }): Promise<{ success: boolean; updatedCount?: number; error?: string }> {
   try {
     const adminUser = await requireAdmin("admin")
+    const { requireStepUp } = await import("@/lib/admin/step-up-auth")
+    await requireStepUp(adminUser.userId, input.stepUpToken)
     const admin = getAdminClient()
 
     const nowIso = new Date().toISOString()
@@ -415,14 +418,18 @@ export async function adminMarkReferralCommissionsPaidAction(input: {
         updated_at: nowIso,
       })
       .eq("status", "pending")
+      .eq("fraud_flag", false)
 
     if (input.commissionIds && input.commissionIds.length > 0) {
       query = query.in("id", input.commissionIds)
+      if (!input.includeMaturing) {
+        query = query.lte("available_at", nowIso)
+      }
     } else if (input.referrerUserId) {
       query = query.eq("referrer_user_id", input.referrerUserId)
       if (!input.includeMaturing) {
         // Pagamento em lote só quita comissões já fora da carência de 15d e sem alerta de fraude
-        query = query.lte("available_at", nowIso).eq("fraud_flag", false)
+        query = query.lte("available_at", nowIso)
       }
     } else {
       return { success: false, error: "Informe o indicador ou as comissões a pagar." }

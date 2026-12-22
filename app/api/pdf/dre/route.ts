@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { cookies } from "next/headers"
-import { getCurrentUser } from "@/lib/auth/server-user"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
@@ -9,13 +9,10 @@ import { formatDateToBR } from "@/lib/utils"
 import { checkPermission } from "@/lib/permissions/access"
 
 export async function GET(request: NextRequest) {
-  // 1. Autenticar usuário
-  const user = await getCurrentUser()
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Não autenticado" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    })
+  // 1. Autenticar usuário e verificar conta ativa
+  const { user, errorResponse } = await requireActiveApiUser()
+  if (errorResponse) {
+    return errorResponse
   }
 
   const requestUrl = new URL(request.url)

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { cookies } from "next/headers"
-import { getCurrentUser } from "@/lib/auth/server-user"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { requirePartnerAccessWithPermission } from "@/lib/auth/authorization"
 import { generatePdf } from "@/lib/pdf/generator"
 
@@ -24,12 +24,9 @@ interface PrintData {
 }
 
 export async function GET(request: NextRequest) {
-    const user = await getCurrentUser()
-    if (!user) {
-        return new Response(JSON.stringify({ error: "Não autenticado" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" }
-        })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+        return errorResponse
     }
 
     const searchParams = request.nextUrl.searchParams

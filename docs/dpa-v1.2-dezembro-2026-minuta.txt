@@ -3,7 +3,7 @@
 
 Este Acordo de Tratamento de Dados Pessoais ("DPA" ou "Acordo") é celebrado entre:
 
-• **DUDIT:** Murilo Adrian Storari da Silva, pessoa física inscrita no CPF 383.225.138-36, com endereço para contato em Rua José Canuto Barbosa, 286, e-mail de privacidade contato@dudit.com.br, doravante denominada "DUDIT"; e
+• **DUDIT:** Murilo Adrian Storari da Silva, pessoa física inscrita no CPF 383.225.138-36, com endereço para contato em Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124, e-mail de privacidade contato@dudit.com.br, doravante denominada "DUDIT"; e
 
 • **PARCEIRO:** A pessoa física ou jurídica devidamente cadastrada na plataforma como Vendedor ou Prestador de Serviços que utiliza os recursos de gestão empresarial (ERP), doravante denominada simplesmente **"PARCEIRO"**.
 
@@ -120,6 +120,17 @@ Resolvem as Partes firmar o presente Acordo de Tratamento de Dados Pessoais, que
   a) **Mercado Pago (Mercado Pago Instituição de Pagamento Ltda.):** Atua na qualidade de **Controlador Independente**. Como instituição de pagamento regulada pelo Banco Central do Brasil (Bacen), o Mercado Pago determina autonomamente os meios e finalidades relativos à liquidação financeira, prevenção a fraudes, compliance bancário e combate à lavagem de dinheiro (AML), possuindo política de privacidade própria e obrigações regulatórias autônomas;
   b) **SuperFrete (SuperFrete Tecnologia Ltda.) e Transportadoras Integradas:** Atuam na qualidade de **Controladores Independentes** no tocante à cotação, emissão de Conhecimento de Transporte Eletrônico (CT-e), despacho e transporte físico de mercadorias, determinando os dados indispensáveis para o cumprimento das normas postais e regulatórias da ANTT;
   c) **Serviços Públicos de Apoio e Geocodificação (ViaCEP, BrasilAPI, OpenStreetMap):** Serviços utilitários abertos de localização que recebem consultas pontuais de CEP ou coordenadas geográficas. A DUDIT não controla o armazenamento técnico de logs HTTP nos servidores desses prestadores, sendo suas práticas regidas por suas respectivas políticas operacionais `[PENDENTE DE VALIDAÇÃO DOCUMENTAL]`.
+
+**Referências públicas dos contratos de fornecedores.** A lista abaixo identifica documentos de referência. A aplicabilidade à conta e o mecanismo de transferência devem ser avaliados separadamente.
+
+- Supabase — https://supabase.com/legal/customer-resources/data-processing-addendum
+- Cloudflare — https://www.cloudflare.com/cloudflare-customer-dpa/
+- Railway — https://railway.com/legal/dpa
+- SMTP2GO — https://support.smtp2go.com/hc/en-gb/articles/14855846048665-Vendor-Information
+- Trigger.dev — https://trigger.dev/legal/dpa
+- Sightengine — https://sightengine.com/policies/dpa
+- Sentry — https://sentry.io/legal/dpa/
+- PostHog — https://posthog.com/dpa
 
 6.4. **Alterações e Direito de Objeção:** A DUDIT manterá a lista de Suboperadores atualizada na plataforma e notificará o PARCEIRO sobre inclusões ou substituições relevantes de Suboperadores com antecedência razoável de até 10 (dez) dias corridos. O PARCEIRO poderá apresentar objeção técnica justificada no prazo de até 5 (cinco) dias corridos após o aviso, exclusivamente com base em riscos objetivos à proteção de dados pessoais. Caso a DUDIT não possa acomodar a objeção e mantenha o Suboperador, o PARCEIRO terá o direito de rescindir a contratação do módulo de ERP sem multa rescisória, permanecendo responsável pelos valores referentes aos serviços até então usufruídos.
 

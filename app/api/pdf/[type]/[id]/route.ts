@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { cookies } from "next/headers"
-import { getCurrentUser } from "@/lib/auth/server-user"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { requirePartnerAccessWithPermission } from "@/lib/auth/authorization"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { generatePdf } from "@/lib/pdf/generator"
@@ -15,13 +15,10 @@ interface RouteParams {
 export async function GET(request: NextRequest, { params }: RouteParams) {
     const { type, id } = await params
     
-    // 1. Authenticate user session
-    const user = await getCurrentUser()
-    if (!user) {
-        return new Response(JSON.stringify({ error: "Não autenticado" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" }
-        })
+    // 1. Authenticate user session & verify active account
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+        return errorResponse
     }
 
     // 2. Identify the resource type, query partner_id, and set up permission validation

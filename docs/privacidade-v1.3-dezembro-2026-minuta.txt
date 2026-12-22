@@ -9,7 +9,7 @@ A DUDIT busca tratar os dados pessoais de forma transparente, adequada e limitad
 **Controladora:** Murilo Adrian Storari da Silva.  
 **CNPJ/CPF:** 383.225.138-36.  
 **E-mail de privacidade:** contato@dudit.com.br.  
-**Endereço para contato:** Rua José Canuto Barbosa, 286.
+**Endereço para contato:** Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124.
 
 A identificação acima deverá corresponder à pessoa física ou jurídica que efetivamente determina as finalidades e os meios dos tratamentos realizados pela DUDIT.
 
@@ -367,6 +367,17 @@ A DUDIT buscará garantir que as transferências sejam realizadas somente quando
 
 As informações sobre fornecedores, países de processamento e mecanismos aplicáveis poderão ser atualizadas conforme a arquitetura e os contratos efetivamente utilizados.
 
+Referências públicas de tratamento de dados dos fornecedores, conforme sua utilização efetiva:
+
+- Supabase — https://supabase.com/legal/customer-resources/data-processing-addendum
+- Cloudflare — https://www.cloudflare.com/cloudflare-customer-dpa/
+- Railway — https://railway.com/legal/dpa
+- SMTP2GO — https://support.smtp2go.com/hc/en-gb/articles/14855846048665-Vendor-Information
+- Trigger.dev — https://trigger.dev/legal/dpa
+- Sightengine — https://sightengine.com/policies/dpa
+- Sentry — https://sentry.io/legal/dpa/
+- PostHog — https://posthog.com/dpa
+
 ________________________________________
 
 ## 10. CONTATO E ENCARREGADO PELO TRATAMENTO DE DADOS
@@ -379,7 +390,7 @@ Para dúvidas, solicitações, reclamações ou exercício de direitos relaciona
 
 **CNPJ/CPF:** 383.225.138-36
 
-**Endereço para contato:** Rua José Canuto Barbosa, 286
+**Endereço para contato:** Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124
 
 **Encarregado pelo tratamento de dados pessoais:** Murilo Adrian Storari da Silva — contato pelo e-mail de privacidade indicado acima
 

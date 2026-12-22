@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { getCurrentUser } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { SecureLogger } from "@/lib/secure-logger"
 import { revalidateProducts, revalidateMarketplace } from "@/lib/utils/revalidation"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
@@ -36,9 +36,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Batch size exceeds limit of ${MAX_BATCH_SIZE}` }, { status: 400 })
     }
 
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     const supabaseAdmin = await createAdminClient()

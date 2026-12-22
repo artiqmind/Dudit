@@ -522,6 +522,21 @@ export type SmartDeliverySuggestionGroup = {
   orders: SmartDeliverySuggestionOrder[]
 }
 
+function isDeliveryAllowedForStoreScope(
+  allowedStoreIds: string[] | null,
+  deliveryStoreId: string | null | undefined,
+  orderStoreIds: Array<string | null | undefined> = [],
+): boolean {
+  if (allowedStoreIds === null) return true
+  if (allowedStoreIds.length === 0) return false
+  const allowedSet = new Set(allowedStoreIds)
+  const scopedIds = [deliveryStoreId, ...orderStoreIds]
+    .map((id) => (typeof id === "string" ? id.trim() : ""))
+    .filter(Boolean)
+  if (scopedIds.length === 0) return true
+  return scopedIds.every((id) => allowedSet.has(id))
+}
+
 async function getDeliveryActorScope(partnerId: string, specificPermission?: string) {
   const options = specificPermission ? { specificPermission } : undefined
   const access = await requirePartnerRouteAccess(partnerId, "logistics", options)
@@ -544,10 +559,6 @@ async function getDeliveryActorScope(partnerId: string, specificPermission?: str
     }
   }
 
-  if (effectiveRoleId !== "delivery") {
-    return { roleId: effectiveRoleId, partnerUserId: null as string | null, userId: access.userId }
-  }
-
   const admin = getAdminClient()
   const { data: partnerUser } = await admin
     .from("partner_users")
@@ -556,10 +567,26 @@ async function getDeliveryActorScope(partnerId: string, specificPermission?: str
     .eq("user_id", access.userId)
     .maybeSingle()
 
+  let allowedStoreIds: string[] | null = null
+  if (effectiveRoleId !== "owner") {
+    if (!partnerUser?.id) {
+      allowedStoreIds = []
+    } else {
+      const { data: members } = await admin
+        .from("store_members")
+        .select("store_id")
+        .eq("partner_user_id", partnerUser.id)
+      allowedStoreIds = Array.from(
+        new Set<string>((members || []).map((m: any) => String(m?.store_id || "").trim()).filter(Boolean))
+      ).sort()
+    }
+  }
+
   return {
     roleId: effectiveRoleId,
-    partnerUserId: partnerUser?.id ? String(partnerUser.id) : null,
+    partnerUserId: effectiveRoleId === "delivery" && partnerUser?.id ? String(partnerUser.id) : null,
     userId: access.userId,
+    allowedStoreIds,
   }
 }
 
@@ -1406,6 +1433,7 @@ export async function fetchDeliveryOrderBucketAction(partnerId: string, excludeD
   await requireActivePartnerContext(partnerId)
   const actor = await getDeliveryActorScope(partnerId)
   if (actor.roleId === "delivery") return []
+  if (actor.allowedStoreIds !== null && actor.allowedStoreIds.length === 0) return []
   const orderListCheck = await checkPermission(partnerId, "orders", "list")
   if (!orderListCheck.allowed) return []
   const planCheck = await enforceDeliveryPlanAccess(partnerId, 1)
@@ -1422,10 +1450,11 @@ export async function fetchDeliveryOrderBucketAction(partnerId: string, excludeD
     activeOrdersQuery = activeOrdersQuery.neq("deliveries.id", excludeDeliveryId)
   }
 
-  const ordersQuery = supabase
+  let ordersQuery = supabase
     .from("orders")
     .select(`
       id,
+      store_id,
       order_number,
       total_amount,
       paid_amount,
@@ -1460,6 +1489,10 @@ export async function fetchDeliveryOrderBucketAction(partnerId: string, excludeD
     .eq("partner_id", partnerId)
     .order("created_at", { ascending: false })
     .limit(500)
+
+  if (actor.allowedStoreIds !== null) {
+    ordersQuery = ordersQuery.in("store_id", actor.allowedStoreIds)
+  }
 
   const [{ data: activeDeliveryOrders }, { data, error }] = await Promise.all([
     activeOrdersQuery,
@@ -1951,13 +1984,17 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
 
     const { data: selectedOrders, error: orderError } = await supabase
       .from("orders")
-      .select("id, partner_id, delivery_fee, total_amount, delivery_address, buyer_id, delivery_breakdown, order_shipments(id, kind, status)")
+      .select("id, partner_id, store_id, delivery_fee, total_amount, delivery_address, buyer_id, delivery_breakdown, order_shipments(id, kind, status)")
       .in("id", orderIds)
       .eq("partner_id", payload.partnerId)
       .order("created_at", { ascending: false })
 
     if (orderError || !selectedOrders || selectedOrders.length !== orderIds.length) {
       return { success: false as const, error: "Um ou mais pedidos não foram encontrados para esta loja." }
+    }
+
+    if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, null, selectedOrders.map((o: any) => o.store_id))) {
+      return { success: false as const, error: "Sem permissão para criar entregas com pedidos de outra loja." }
     }
 
     if ((selectedOrders || []).some((ord: any) => isCarrierBoundOrder(ord))) {
@@ -2314,11 +2351,25 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
         return { ...result, userRole: actor.roleId, planSlug }
       }
 
+      if (actor.allowedStoreIds !== null && actor.allowedStoreIds.length === 0) {
+        return {
+          success: true,
+          items: [],
+          nextCursor: null,
+          hasMore: false,
+          userRole: actor.roleId,
+          planSlug,
+        }
+      }
+
+      const storeScopeKey = actor.allowedStoreIds === null ? "all" : actor.allowedStoreIds.join(",")
+
       const result = await getCachedErpPage(
         [
           "erp-deliveries-page",
           partnerId,
           actor.roleId,
+          storeScopeKey,
           cursor ? `${cursor.createdAt}:${cursor.id}` : "first",
           String(limit),
           statusGroup || "all",
@@ -2329,12 +2380,16 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
           let matchedDeliveryIds: string[] = []
           if (search) {
             const admin = getAdminClient()
-            const { data: orderMatches } = await admin
+            let orderSearchQuery = admin
               .from("orders")
               .select("id")
               .eq("partner_id", partnerId)
               .or(`order_number.ilike.%${search}%,customer_name.ilike.%${search}%,delivery_address.ilike.%${search}%`)
               .limit(100)
+            if (actor.allowedStoreIds !== null) {
+              orderSearchQuery = orderSearchQuery.in("store_id", actor.allowedStoreIds)
+            }
+            const { data: orderMatches } = await orderSearchQuery
             const orderIds = (orderMatches || []).map((o: any) => String(o.id)).filter(Boolean)
             if (orderIds.length > 0) {
               const { data: linkRows } = await admin
@@ -2351,6 +2406,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
             .select(`
             id,
             partner_id,
+            store_id,
             delivery_person_id,
             status,
             distance_km,
@@ -2366,10 +2422,14 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
               position,
               status,
               delivered_at,
-              orders(id, order_number, customer_name, total_amount, delivery_fee, delivery_address, buyer_id, order_source, delivery_status, situation, delivery_breakdown, order_shipments(id, kind, status))
+              orders(id, store_id, order_number, customer_name, total_amount, delivery_fee, delivery_address, buyer_id, order_source, delivery_status, situation, delivery_breakdown, order_shipments(id, kind, status))
             )
           `)
             .eq("partner_id", partnerId)
+
+          if (actor.allowedStoreIds !== null) {
+            q = q.in("store_id", actor.allowedStoreIds)
+          }
 
           if (statusGroup === "closed") {
             q = q.in("status", [...ERP_DELIVERY_CLOSED_TAB_STATUSES])
@@ -2770,6 +2830,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       .select(`
       id,
       partner_id,
+      store_id,
       delivery_person_id,
       status,
       distance_km,
@@ -2789,6 +2850,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
         delivered_at,
             orders(
               id,
+              store_id,
               order_number,
               customer_name,
               total_amount,
@@ -2847,6 +2909,13 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
     }
 
     if (error) return { success: false as const, error: error.message }
+
+    if (actor.roleId !== "delivery") {
+      const detailOrderStoreIds = (data?.delivery_orders || []).map((doItem: any) => doItem?.orders?.store_id)
+      if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (data as any)?.store_id, detailOrderStoreIds)) {
+        return { success: false as const, error: "Sem permissão para acessar entrega de outra loja." }
+      }
+    }
 
     const deliveryOrderIds = (data?.delivery_orders || []).map((doItem: any) => doItem?.order_id).filter(Boolean)
     const buyerIds = Array.from(new Set((data?.delivery_orders || [])
@@ -3047,13 +3116,17 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
 
     const { data: delivery } = await supabase
       .from("deliveries")
-      .select("id, delivery_number, delivery_person_id, status")
+      .select("id, store_id, delivery_number, delivery_person_id, status")
       .eq("id", params.deliveryId)
       .eq("partner_id", params.partnerId)
       .maybeSingle()
 
     if (!delivery) {
       return { success: false as const, error: "Entrega não encontrada." }
+    }
+
+    if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (delivery as any).store_id)) {
+      return { success: false as const, error: "Sem permissão para alterar entrega de outra loja." }
     }
 
     const { data: assignment } = await admin
@@ -3164,7 +3237,7 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
       enforceDeliveryPlanAccess(params.partnerId, 1),
       admin
         .from("deliveries")
-        .select("id, delivery_person_id, partner_id, status, departure_time, started_at, delivered_at, completed_at")
+        .select("id, store_id, delivery_person_id, partner_id, status, departure_time, started_at, delivered_at, completed_at")
         .eq("id", params.deliveryId)
         .eq("partner_id", params.partnerId)
         .maybeSingle(),
@@ -3195,6 +3268,13 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
 
     const links = (linksRes.data || []) as any[]
     const orderIds = links.map((l: any) => l?.order_id).filter(Boolean) as string[]
+
+    if (actor.roleId !== "delivery") {
+      const linkStoreIds = links.map((l: any) => (Array.isArray(l?.orders) ? l.orders[0]?.store_id : l?.orders?.store_id))
+      if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (currentDelivery as any).store_id, linkStoreIds)) {
+        return { success: false as const, error: "Sem permissão para alterar entrega de outra loja." }
+      }
+    }
 
     // Se estiver marcando como entregue, verificar se exige código de confirmação
     if (nextStatus === "delivered" && orderIds.length > 0) {
@@ -3589,12 +3669,16 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
 
     const { data: delivery } = await supabase
       .from("deliveries")
-      .select("id, status, delivery_person_id, started_at, notes, delivery_number")
+      .select("id, store_id, status, delivery_person_id, started_at, notes, delivery_number")
       .eq("id", payload.deliveryId)
       .eq("partner_id", payload.partnerId)
       .single()
 
     if (!delivery?.id) return { success: false as const, error: "Entrega não encontrada." }
+
+    if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (delivery as any).store_id)) {
+      return { success: false as const, error: "Sem permissão para editar entrega de outra loja." }
+    }
 
     const currentStatusNormalized = normalizeDeliveryStatus(delivery.status)
     if (!["pending", "not_sent", "preparing"].includes(currentStatusNormalized)) {
@@ -3603,12 +3687,16 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
 
     const { data: orders } = await supabase
       .from("orders")
-      .select("id, delivery_address")
+      .select("id, store_id, delivery_address")
       .in("id", orderIds)
       .eq("partner_id", payload.partnerId)
 
     if (!orders || orders.length !== orderIds.length) {
       return { success: false as const, error: "Um ou mais pedidos não pertencem ao mesmo parceiro." }
+    }
+
+    if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (delivery as any).store_id, orders.map((o: any) => o.store_id))) {
+      return { success: false as const, error: "Sem permissão para vincular pedidos de outra loja." }
     }
 
     const { data: assigned } = await supabase
@@ -3918,7 +4006,7 @@ export async function updateERPSingleOrderDeliveryStatusAction(params: {
     getDeliveryActorScope(params.partnerId, "can_update_delivery_status"),
     admin
       .from("deliveries")
-      .select("id, delivery_person_id, partner_id, status")
+      .select("id, store_id, delivery_person_id, partner_id, status")
       .eq("id", params.deliveryId)
       .eq("partner_id", params.partnerId)
       .maybeSingle(),
@@ -3948,6 +4036,12 @@ export async function updateERPSingleOrderDeliveryStatusAction(params: {
   const allLinks = (allLinksRes.data || []) as any[]
   const targetLink = allLinks.find((l: any) => String(l?.order_id) === String(params.orderId))
   const targetOrderData = targetLink ? (Array.isArray(targetLink.orders) ? targetLink.orders[0] : targetLink.orders) : undefined
+
+  if (actor.roleId !== "delivery") {
+    if (!isDeliveryAllowedForStoreScope(actor.allowedStoreIds, (currentDelivery as any).store_id, [targetOrderData?.store_id])) {
+      return { success: false as const, error: "Sem permissão para alterar entrega de outra loja." }
+    }
+  }
 
   // Se estiver marcando pedido como entregue, verificar se exige código de confirmação
   if (nextStatus === "delivered") {

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { checkPartnerPermission, getCurrentUser, requireStorePermission } from "@/lib/auth/authorization"
+import { checkPartnerPermission, requireStorePermission } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { SecureLogger } from "@/lib/secure-logger"
 import { createHash } from "crypto"
 import { withCSRFProtection } from "@/lib/security/csrf-middleware"
@@ -82,9 +83,9 @@ async function handler(request: NextRequest) {
       return NextResponse.json({ error: "Pedido inválido" }, { status: 400 })
     }
 
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     // A cobrança é uma mutação de pedido; exigir a permissão ERP atual no servidor.

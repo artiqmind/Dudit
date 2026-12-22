@@ -1,13 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { getCurrentUser, requirePartnerAccess } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
+import { requirePartnerAccess } from "@/lib/auth/authorization"
 import { withCSRFProtection } from "@/lib/security/csrf-middleware"
 import { AiGeneratorService } from "@/lib/services/ai-generator.service"
 
 async function handleExtractMenu(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     let body: any

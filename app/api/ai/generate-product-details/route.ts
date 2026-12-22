@@ -1,13 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { getCurrentUser, requirePartnerAccess } from "@/lib/auth/authorization"
+import { requirePartnerAccess } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { withCSRFProtection } from "@/lib/security/csrf-middleware"
 import { AiGeneratorService } from "@/lib/services/ai-generator.service"
 
+const MAX_AI_TITLE_LENGTH = 300
+const MAX_AI_IMAGES = 5
+
 async function handleGenerateProductDetails(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     let body: any
@@ -19,8 +23,12 @@ async function handleGenerateProductDetails(req: NextRequest) {
 
     const { title, partnerId, itemType = "product", imageBase64, imageMimeType, images } = body
 
-    if (!title || !title.trim()) {
+    if (!title || typeof title !== "string" || !title.trim()) {
       return NextResponse.json({ error: "Título é obrigatório." }, { status: 400 })
+    }
+
+    if (title.trim().length > MAX_AI_TITLE_LENGTH) {
+      return NextResponse.json({ error: `Título excede o limite de ${MAX_AI_TITLE_LENGTH} caracteres.` }, { status: 400 })
     }
 
     if (!partnerId) {
@@ -40,10 +48,13 @@ async function handleGenerateProductDetails(req: NextRequest) {
 
     let result
 
-    // Normaliza imagens: aceita imageBase64 único ou array de images
+    // Normaliza imagens: aceita imageBase64 único ou array de images (limitado a MAX_AI_IMAGES)
     const imageList: Array<{ base64: string; mimeType: string }> = []
 
     if (images && Array.isArray(images) && images.length > 0) {
+      if (images.length > MAX_AI_IMAGES) {
+        return NextResponse.json({ error: `Máximo de ${MAX_AI_IMAGES} imagens por requisição.` }, { status: 400 })
+      }
       for (const img of images) {
         if (img?.base64 && img?.mimeType) {
           imageList.push({ base64: img.base64, mimeType: img.mimeType })

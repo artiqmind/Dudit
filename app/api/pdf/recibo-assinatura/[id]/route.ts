@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { cookies } from "next/headers"
-import { getCurrentUser } from "@/lib/auth/server-user"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { buildSubscriptionExecutionReceipt } from "@/lib/billing/subscription-receipt"
 import { generatePdf } from "@/lib/pdf/generator"
 
@@ -16,12 +16,9 @@ interface RouteParams {
 export async function GET(request: NextRequest, { params }: RouteParams) {
     const { id } = await params
 
-    const user = await getCurrentUser()
-    if (!user) {
-        return new Response(JSON.stringify({ error: "Não autenticado" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-        })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+        return errorResponse
     }
 
     const receipt = await buildSubscriptionExecutionReceipt(id, user.id)

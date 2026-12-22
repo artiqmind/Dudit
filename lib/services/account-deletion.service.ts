@@ -190,6 +190,13 @@ export class AccountDeletionService {
       return { success: false, error: "Erro ao registrar solicitação de exclusão." }
     }
 
+    // Immediately invalidate active-account caches and lock GoTrue refresh tokens
+    try {
+      const { invalidateAccountDeletionCache } = await import("@/lib/auth/ban-check")
+      invalidateAccountDeletionCache(userId)
+      await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" })
+    } catch {}
+
     // 4. Cancel platform subscription immediately (billing stops)
     if (partnerId) {
       const { data: sub } = await admin

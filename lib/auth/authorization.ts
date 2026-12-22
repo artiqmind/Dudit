@@ -93,10 +93,13 @@ export async function requireUser(resolvedUser?: User | any): Promise<User> {
     redirect("/auth/login")
   }
 
-  const { getCachedBanStatus } = await import("@/lib/auth/ban-check")
-  const isBanned = await getCachedBanStatus(user.id)()
-  if (isBanned) {
+  const { getAccountBlockReason } = await import("@/lib/auth/ban-check")
+  const blockReason = await getAccountBlockReason(user.id)
+  if (blockReason === "banned") {
     throw new ForbiddenError("Sua conta está banida.")
+  }
+  if (blockReason === "deleting") {
+    throw new ForbiddenError("Esta conta está em processo de exclusão.")
   }
 
   return user

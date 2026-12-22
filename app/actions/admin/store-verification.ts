@@ -1,15 +1,18 @@
 "use server"
 
 import { requireSuperAdmin } from "@/lib/auth/admin-authorization"
+import { requireStepUp } from "@/lib/admin/step-up-auth"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { errorResponse, successResponse } from "@/lib/utils/action-helpers"
 
 export async function toggleStoreManualVerificationAction(params: {
   storeId: string
   verified: boolean
+  stepUpToken: string
 }) {
   try {
     const adminUser = await requireSuperAdmin()
+    await requireStepUp(adminUser.userId, params.stepUpToken)
     const admin = getAdminClient()
 
     const nowIso = new Date().toISOString()

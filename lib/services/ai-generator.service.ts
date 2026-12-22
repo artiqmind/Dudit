@@ -143,6 +143,37 @@ function getAiTimeoutMs(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 30000
 }
 
+/**
+ * Atomically reserves 1 unit of daily AI quota in Redis BEFORE calling the LLM.
+ * Prevents TOCTOU concurrency bypass where parallel requests all observe
+ * currentUsage < limit before any increment occurs.
+ */
+export async function reserveAiDailyQuota(rateLimitKey: string, limit: number): Promise<boolean> {
+  if (limit <= 0) return false
+  const newUsage = await redis.incr(rateLimitKey)
+  if (newUsage === 1) {
+    await redis.expire(rateLimitKey, 48 * 3600)
+  }
+  if (newUsage > limit) {
+    await redis.decr(rateLimitKey).catch(() => {})
+    return false
+  }
+  return true
+}
+
+/**
+ * Releases a previously reserved daily AI quota unit when the upstream LLM
+ * fails or produces an unusable/empty response.
+ */
+export async function releaseAiDailyQuota(rateLimitKey: string): Promise<void> {
+  try {
+    const remaining = await redis.decr(rateLimitKey)
+    if (typeof remaining === "number" && remaining < 0) {
+      await redis.set(rateLimitKey, 0, { ex: 48 * 3600 }).catch(() => {})
+    }
+  } catch {}
+}
+
 export class AiGeneratorService {
   /**
    * Gera detalhes (descrição, marca, tags, especificações e categoria)
@@ -166,6 +197,7 @@ export class AiGeneratorService {
     const rateLimitKey = `ai:rate_limit:${partnerId}:${todayStr}`
 
     // 1. Verificar plano e limite de taxa diário
+    let quotaReserved = false
     try {
       const plan = await getPartnerPlan(partnerId)
       const planSlug = (plan?.slug || "free").toLowerCase() as keyof typeof AI_GENERATION_LIMITS
@@ -179,16 +211,7 @@ export class AiGeneratorService {
         }
       }
 
-      const currentUsage = (await redis.get<number>(rateLimitKey)) || 0
-      if (currentUsage >= limit) {
-        return {
-          success: false,
-          error: "limit_exceeded",
-          message: `Você atingiu o limite diário de ${limit} gerações do seu plano.`
-        }
-      }
-
-      // 2. Verificar cache (24 horas)
+      // 2. Verificar cache (24 horas) antes de reservar cota
       const cachedData = await redis.get<GeneratedDetails>(cacheKey)
       if (cachedData) {
         SecureLogger.info("AI_GENERATION_CACHE_HIT", { partner_id: partnerId, user_id: userId, title })
@@ -196,6 +219,16 @@ export class AiGeneratorService {
           success: true,
           data: cachedData,
           cached: true
+        }
+      }
+
+      // 2.1 Reserva atômica de cota ANTES de chamar o LLM (previne race condition TOCTOU)
+      quotaReserved = await reserveAiDailyQuota(rateLimitKey, limit)
+      if (!quotaReserved) {
+        return {
+          success: false,
+          error: "limit_exceeded",
+          message: `Você atingiu o limite diário de ${limit} gerações do seu plano.`
         }
       }
 
@@ -379,12 +412,8 @@ export class AiGeneratorService {
         }
       }
 
-      // 8. Salvar no Cache
+      // 8. Salvar no Cache (cota já foi reservada atomicamente antes da chamada ao LLM)
       await redis.set(cacheKey, finalDetails, { ex: 24 * 3600 })
-
-      // 9. Incrementar Rate Limit diário
-      await redis.incr(rateLimitKey)
-      await redis.expire(rateLimitKey, 48 * 3600)
 
       const durationMs = Date.now() - startTime
       SecureLogger.info("AI_GENERATION_SUCCESS", {
@@ -403,6 +432,9 @@ export class AiGeneratorService {
       }
 
     } catch (error: any) {
+      if (quotaReserved) {
+        await releaseAiDailyQuota(rateLimitKey)
+      }
       const durationMs = Date.now() - startTime
       const errorMsg = error.message || "Erro na cadeia de geração da IA."
 
@@ -453,6 +485,7 @@ export class AiGeneratorService {
     const todayStr = await getPartnerDateStr(partnerId)
     const rateLimitKey = `ai:rate_limit_img:${partnerId}:${todayStr}`
 
+    let quotaReserved = false
     try {
       const plan = await getPartnerPlan(partnerId)
       const planSlug = (plan?.slug || "free").toLowerCase() as keyof typeof AI_IMAGE_GENERATION_LIMITS
@@ -466,20 +499,21 @@ export class AiGeneratorService {
         }
       }
 
-      const currentUsage = (await redis.get<number>(rateLimitKey)) || 0
-      if (currentUsage >= limit) {
+      // Verificar cache (24 horas) antes de reservar cota
+      const cachedData = await redis.get<GeneratedDetails>(cacheKey)
+      if (cachedData) {
+        SecureLogger.info("AI_IMAGE_GENERATION_CACHE_HIT", { partner_id: partnerId, user_id: userId, title })
+        return { success: true, data: cachedData, cached: true }
+      }
+
+      // Reserva atômica de cota ANTES da chamada ao LLM
+      quotaReserved = await reserveAiDailyQuota(rateLimitKey, limit)
+      if (!quotaReserved) {
         return {
           success: false,
           error: "limit_exceeded",
           message: `Você atingiu o limite diário de ${limit} gerações por imagem do seu plano.`
         }
-      }
-
-      // Verificar cache (24 horas)
-      const cachedData = await redis.get<GeneratedDetails>(cacheKey)
-      if (cachedData) {
-        SecureLogger.info("AI_IMAGE_GENERATION_CACHE_HIT", { partner_id: partnerId, user_id: userId, title })
-        return { success: true, data: cachedData, cached: true }
       }
 
       // Buscar categorias oficiais
@@ -658,13 +692,13 @@ export class AiGeneratorService {
       // Salvar no cache
       await redis.set(cacheKey, finalDetails, { ex: 24 * 3600 })
 
-      // Incrementar Rate Limit diário
-      await redis.incr(rateLimitKey)
-      await redis.expire(rateLimitKey, 48 * 3600)
-
+      // Cota já foi reservada atomicamente antes da chamada ao LLM
       return { success: true, data: finalDetails }
 
     } catch (error: any) {
+      if (quotaReserved) {
+        await releaseAiDailyQuota(rateLimitKey)
+      }
       const durationMs = Date.now() - startTime
       const errorMsg = error.message || "Erro na geração por imagem."
 
@@ -705,13 +739,15 @@ export class AiGeneratorService {
     const todayStr = await getPartnerDateStr(partnerId)
     const rateLimitKey = `ai:rate_limit_menu:${partnerId}:${todayStr}`
 
+    let quotaReserved = false
     try {
       const plan = await getPartnerPlan(partnerId)
       const planSlug = (plan?.slug || "free").toLowerCase() as keyof typeof AI_MENU_IMPORT_LIMITS
       const limit = AI_MENU_IMPORT_LIMITS[planSlug] ?? AI_MENU_IMPORT_LIMITS.free
 
-      const currentUsage = (await redis.get<number>(rateLimitKey)) || 0
-      if (currentUsage >= limit) {
+      // Reserva atômica de cota ANTES da chamada ao LLM
+      quotaReserved = await reserveAiDailyQuota(rateLimitKey, limit)
+      if (!quotaReserved) {
         return {
           success: false,
           error: "limit_exceeded",
@@ -876,15 +912,16 @@ export class AiGeneratorService {
       const shared_addon_groups = sanitizeAddonGroups(parsed?.shared_addon_groups, "shared")
 
       if (products.length === 0) {
+        if (quotaReserved) {
+          await releaseAiDailyQuota(rateLimitKey)
+          quotaReserved = false
+        }
         return {
           success: false,
           error: "empty_menu",
           message: "Não conseguimos identificar produtos legíveis nesta imagem. Tente enviar uma foto mais nítida do cardápio.",
         }
       }
-
-      await redis.incr(rateLimitKey)
-      await redis.expire(rateLimitKey, 48 * 3600)
 
       SecureLogger.info("AI_MENU_EXTRACTION_SUCCESS", {
         partner_id: partnerId,
@@ -899,6 +936,9 @@ export class AiGeneratorService {
         data: { products, shared_addon_groups },
       }
     } catch (error: any) {
+      if (quotaReserved) {
+        await releaseAiDailyQuota(rateLimitKey)
+      }
       SecureLogger.error("AI_MENU_EXTRACTION_FAILED", {
         partner_id: partnerId,
         user_id: userId,

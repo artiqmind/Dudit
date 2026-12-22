@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { checkPartnerPermission, getCurrentUser, requireStorePermission } from "@/lib/auth/authorization"
+import { checkPartnerPermission, requireStorePermission } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { SecureLogger } from "@/lib/secure-logger"
 import { withCSRFProtection } from "@/lib/security/csrf-middleware"
 import { getValidMercadoPagoAccessToken } from "@/lib/mercadopago/token-manager"
@@ -80,13 +81,11 @@ async function handler(request: NextRequest) {
       hasClientPricingSnapshot: Boolean(body.checkoutPricing),
     })
 
-    const user = await getCurrentUser()
-    const adminClient = createAdminClient()
-
-    // SEGURANÇA: Verificar que o usuário está autenticado
-    if (!user?.id) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
+    const adminClient = createAdminClient()
 
     // Normalizar items (podem vir como 'products' ou 'items')
     const items = body.items || body.products || []

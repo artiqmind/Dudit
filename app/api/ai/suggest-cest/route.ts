@@ -22,9 +22,9 @@ async function handleSuggestCEST(req: NextRequest) {
     const rateLimit = await checkRateLimit(RateLimitCategory.API_GENERAL)
     if (!rateLimit.success) return NextResponse.json({ error: "Muitas requisições." }, { status: 429 })
 
-    const { getCurrentUser } = await import("@/lib/auth/authorization")
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { requireActiveApiUser } = await import("@/lib/auth/api-auth")
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) return errorResponse
     // -----------------------
 
     const { productName, ncmCode } = await req.json()

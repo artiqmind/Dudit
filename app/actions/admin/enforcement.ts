@@ -1440,6 +1440,17 @@ export async function banUser(
     })
 
     try {
+        const { invalidateBanCache } = await import("@/lib/auth/ban-check")
+        invalidateBanCache(targetUserId)
+    } catch {}
+
+    // Revoke GoTrue refresh tokens / auth sessions immediately for banned user
+    try {
+        const banDuration = durationDays && durationDays > 0 ? `${Math.max(1, Math.round(durationDays * 24))}h` : "876000h"
+        await supabase.auth.admin.updateUserById(targetUserId, { ban_duration: banDuration })
+    } catch {}
+
+    try {
         const { safeRevalidateTag } = await import("@/lib/utils/revalidation")
         await safeRevalidateTag(`user-ban-${targetUserId}`)
     } catch {}
@@ -1538,6 +1549,12 @@ export async function unbanUser(
     if (updateError) {
         return { success: false, error: updateError.message }
     }
+
+    try {
+        const { invalidateBanCache } = await import("@/lib/auth/ban-check")
+        invalidateBanCache(targetUserId)
+        await supabase.auth.admin.updateUserById(targetUserId, { ban_duration: "none" })
+    } catch {}
 
     await adminAuditLog({
         adminUserId: admin.userId,

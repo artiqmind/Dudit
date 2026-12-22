@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { getCurrentUser } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { SecureLogger } from "@/lib/secure-logger"
 import { captureError } from "@/lib/monitoring/sentry"
 import { createHash, randomUUID } from "crypto"
@@ -254,9 +254,9 @@ async function handler(request: NextRequest) {
       return NextResponse.json({ error: "Dados incompletos" }, { status: 400 })
     }
 
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     const supabase = await getSupabaseServerClient()
@@ -1722,19 +1722,15 @@ async function handler(request: NextRequest) {
 
     if (!existingOrderId && couponIdToSave) {
       try {
-        const { error: couponUsageError } = await adminClient.from("coupon_usages").upsert(
-          {
-            coupon_id: couponIdToSave,
-            customer_id: resolvedCustomerId,
-            order_id: newOrder.id,
-          },
-          { onConflict: "coupon_id,order_id", ignoreDuplicates: true }
-        )
-        if (couponUsageError) {
-          SecureLogger.error("Failed to record coupon usage", {
+        const { data: couponClaim, error: couponUsageError } = await adminClient.rpc("claim_coupon_usage", {
+          p_coupon_id: couponIdToSave,
+          p_order_id: newOrder.id,
+          p_customer_id: resolvedCustomerId || null,
+        })
+        if (couponUsageError || !couponClaim?.claimed) {
+          SecureLogger.warn("Atomic coupon usage claim rejected or failed in process-payment", {
             orderId: newOrder.id,
-            errorCode: couponUsageError.code,
-            errorMessage: couponUsageError.message,
+            reason: couponClaim?.reason || couponUsageError?.message,
           })
         }
       } catch (err: any) {
@@ -1834,25 +1830,22 @@ async function handler(request: NextRequest) {
         }
       }
 
-      // Record promotion usages so usage_limit / usage_limit_per_customer are tracked for MP orders
+      // Record promotion usages atomically via RPC so usage_limit / usage_limit_per_customer are enforced for MP orders
       if (Array.isArray(promotionsApplied) && promotionsApplied.length > 0) {
-        const usageRows = promotionsApplied
-          .filter((p: any) => p?.id)
-          .map((p: any) => ({
-            promotion_id: p.id,
-            order_id: newOrder.id,
-            customer_id: resolvedCustomerId || null,
-            discount_amount: Number(p.discount_amount || 0),
-          }))
-        if (usageRows.length > 0) {
-          await adminClient.from("promotion_usages").insert(usageRows).then(({ error: promoErr }: any) => {
-            if (promoErr) {
-              SecureLogger.warn("Failed to record promotion_usages in process-payment", {
-                orderId: newOrder.id,
-                error: promoErr.message,
-              })
-            }
+        const promoIds = [...new Set(promotionsApplied.filter((p: any) => p?.id).map((p: any) => String(p.id)))]
+        for (const promoId of promoIds) {
+          const { data: promoClaim, error: promoErr } = await adminClient.rpc("claim_promotion_usage", {
+            p_promotion_id: promoId,
+            p_order_id: newOrder.id,
+            p_customer_id: resolvedCustomerId || null,
           })
+          if (promoErr || !promoClaim?.claimed) {
+            SecureLogger.warn("Atomic promotion usage claim rejected or failed in process-payment", {
+              orderId: newOrder.id,
+              promotionId: promoId,
+              reason: promoClaim?.reason || promoErr?.message,
+            })
+          }
         }
       }
     }

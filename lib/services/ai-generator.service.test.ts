@@ -10,6 +10,7 @@ vi.mock("@/lib/redis", () => ({
     get: vi.fn(),
     set: vi.fn(),
     incr: vi.fn(),
+    decr: vi.fn(async () => 0),
     expire: vi.fn(),
   },
 }))
@@ -44,7 +45,8 @@ describe("AiGeneratorService", () => {
 
   it("should fail when daily limit is exceeded", async () => {
     vi.mocked(getPartnerPlan).mockResolvedValue({ slug: "crescer" } as any)
-    vi.mocked(redis.get).mockResolvedValue(10) // Já gerou 10 vezes
+    vi.mocked(redis.get).mockResolvedValue(null) // cache miss
+    vi.mocked(redis.incr).mockResolvedValue(11) // excedeu limite de 10
 
     const result = await AiGeneratorService.generateProductDetails("partner-123", "user-456", {
       title: "Samsung Galaxy S24",
@@ -53,6 +55,7 @@ describe("AiGeneratorService", () => {
 
     expect(result.success).toBe(false)
     expect(result.error).toBe("limit_exceeded")
+    expect(redis.decr).toHaveBeenCalled()
   })
 
   it("should return cached details if available", async () => {
@@ -66,9 +69,7 @@ describe("AiGeneratorService", () => {
       category: { id: "cat-123", confidence: 0.95 },
     }
 
-    vi.mocked(redis.get)
-      .mockResolvedValueOnce(0) // usage
-      .mockResolvedValueOnce(mockDetails) // cache hit
+    vi.mocked(redis.get).mockResolvedValueOnce(mockDetails) // cache hit
 
     const result = await AiGeneratorService.generateProductDetails("partner-123", "user-456", {
       title: "Samsung Galaxy S24",
@@ -78,13 +79,13 @@ describe("AiGeneratorService", () => {
     expect(result.success).toBe(true)
     expect(result.cached).toBe(true)
     expect(result.data).toEqual(mockDetails)
+    expect(redis.incr).not.toHaveBeenCalled()
   })
 
   it("should run fallback chain if first model fails and second succeeds", async () => {
     vi.mocked(getPartnerPlan).mockResolvedValue({ slug: "crescer" } as any)
-    vi.mocked(redis.get)
-      .mockResolvedValueOnce(0) // usage
-      .mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.get).mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.incr).mockResolvedValueOnce(1) // atomic quota reservation
 
     const mockCategories = [
       { id: "cat-123", name: "Celulares", parent_id: null },
@@ -139,9 +140,8 @@ describe("AiGeneratorService", () => {
 
   it("should discard category if confidence is below 0.85", async () => {
     vi.mocked(getPartnerPlan).mockResolvedValue({ slug: "crescer" } as any)
-    vi.mocked(redis.get)
-      .mockResolvedValueOnce(0) // usage
-      .mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.get).mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.incr).mockResolvedValueOnce(1) // atomic quota reservation
 
     const mockCategories = [
       { id: "cat-123", name: "Celulares", parent_id: null },
@@ -191,9 +191,8 @@ describe("AiGeneratorService", () => {
 
   it("should execute simple local regex fallback if all AI models fail", async () => {
     vi.mocked(getPartnerPlan).mockResolvedValue({ slug: "crescer" } as any)
-    vi.mocked(redis.get)
-      .mockResolvedValueOnce(0) // usage
-      .mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.get).mockResolvedValueOnce(null) // cache miss
+    vi.mocked(redis.incr).mockResolvedValueOnce(1) // atomic quota reservation
 
     const mockCategories: any[] = []
     const dbMock = {

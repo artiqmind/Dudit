@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { getCurrentUser, requireOrderAccess } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
+import { requireOrderAccess } from "@/lib/auth/authorization"
 import { SecureLogger } from "@/lib/secure-logger"
 import { captureError } from "@/lib/monitoring/sentry"
 import { revalidateProducts, revalidateMarketplace } from "@/lib/utils/revalidation"
@@ -25,9 +26,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing orderId" }, { status: 400 })
     }
 
-    const user = await getCurrentUser()
-    if (!user) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     try {

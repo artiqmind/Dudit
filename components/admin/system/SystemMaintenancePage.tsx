@@ -40,6 +40,7 @@ import {
     updateGlobalAnnouncementAdminAction,
     sendMaintenanceBroadcastAdminAction,
 } from "@/app/actions/admin/system"
+import StepUpModal from "@/components/admin/StepUpModal"
 import { toDateTimeInputValue } from "@/lib/date"
 import type {
     MaintenanceConfig,
@@ -80,6 +81,7 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
     const [broadcastFeedback, setBroadcastFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null)
     const [showBroadcastConfirm, setShowBroadcastConfirm] = useState(false)
     const [copiedHtml, setCopiedHtml] = useState(false)
+    const [pendingStepUpAction, setPendingStepUpAction] = useState<"toggle_maintenance" | "save_maintenance" | "broadcast" | null>(null)
 
     const handleToggleMaintenance = (enabled: boolean) => {
         setPendingMaintenanceToggle(enabled)
@@ -89,12 +91,17 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
     const confirmMaintenanceToggle = async () => {
         if (pendingMaintenanceToggle === null) return
         setShowConfirmModal(false)
+        setPendingStepUpAction("toggle_maintenance")
+    }
+
+    const executeMaintenanceToggle = async (stepUpToken: string) => {
+        if (pendingMaintenanceToggle === null) return
         setIsSavingMaintenance(true)
         setMaintenanceFeedback(null)
 
         try {
             const updated = { ...maintenance, enabled: pendingMaintenanceToggle }
-            const res = await updateMaintenanceModeAdminAction(updated)
+            const res = await updateMaintenanceModeAdminAction(updated, stepUpToken)
             if (res.success && res.config) {
                 setMaintenance(res.config)
                 setMaintenanceFeedback({
@@ -115,11 +122,15 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
     }
 
     const handleSaveMaintenanceConfig = async () => {
+        setPendingStepUpAction("save_maintenance")
+    }
+
+    const executeSaveMaintenanceConfig = async (stepUpToken: string) => {
         setIsSavingMaintenance(true)
         setMaintenanceFeedback(null)
 
         try {
-            const res = await updateMaintenanceModeAdminAction(maintenance)
+            const res = await updateMaintenanceModeAdminAction(maintenance, stepUpToken)
             if (res.success && res.config) {
                 setMaintenance(res.config)
                 setMaintenanceFeedback({ type: "success", msg: "Configurações de manutenção salvas com sucesso!" })
@@ -167,6 +178,10 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
 
     const handleSendBroadcast = async () => {
         setShowBroadcastConfirm(false)
+        setPendingStepUpAction("broadcast")
+    }
+
+    const executeSendBroadcast = async (stepUpToken: string) => {
         setIsSendingBroadcast(true)
         setBroadcastFeedback(null)
 
@@ -178,6 +193,7 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
                 sendPush: broadcastSendPush,
                 sendInApp: broadcastSendInApp,
                 estimatedEnd: maintenance.estimated_end,
+                stepUpToken,
             })
 
             if (res.success) {
@@ -782,6 +798,20 @@ export function SystemMaintenancePage({ initialState }: SystemMaintenancePagePro
                 description={`Você está prestes a enviar este comunicado para os usuários selecionados (${broadcastAudience}).`}
                 variant="info"
                 confirmText="Confirmar e Enviar"
+            />
+
+            <StepUpModal
+                isOpen={pendingStepUpAction !== null}
+                onClose={() => setPendingStepUpAction(null)}
+                onAuthenticated={(token) => {
+                    const action = pendingStepUpAction
+                    setPendingStepUpAction(null)
+                    if (action === "toggle_maintenance") executeMaintenanceToggle(token)
+                    else if (action === "save_maintenance") executeSaveMaintenanceConfig(token)
+                    else if (action === "broadcast") executeSendBroadcast(token)
+                }}
+                title="Confirmar ação crítica do sistema"
+                description="Digite sua senha de administrador para confirmar esta alteração global."
             />
         </FadeIn>
     )

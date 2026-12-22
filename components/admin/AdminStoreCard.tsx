@@ -6,6 +6,7 @@ import { Button, IconPlaceholder, SidebarCard } from "@/components/reusable"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
 import { toggleStoreManualVerificationAction } from "@/app/actions/admin/store-verification"
+import StepUpModal from "@/components/admin/StepUpModal"
 import Link from "next/link"
 
 interface AdminStoreCardProps {
@@ -26,13 +27,20 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
     const storeId = store.id || fallbackStoreId
     const [manuallyVerified, setManuallyVerified] = useState(Boolean(store.is_manually_verified))
     const [togglingVerify, setTogglingVerify] = useState(false)
+    const [isStepUpOpen, setIsStepUpOpen] = useState(false)
 
     const handleToggleVerify = async () => {
         if (!storeId || togglingVerify) return
+        setIsStepUpOpen(true)
+    }
+
+    const executeToggleVerify = async (stepUpToken: string) => {
+        if (!storeId || togglingVerify) return
+        setIsStepUpOpen(false)
         setTogglingVerify(true)
         try {
             const next = !manuallyVerified
-            const res = await toggleStoreManualVerificationAction({ storeId, verified: next })
+            const res = await toggleStoreManualVerificationAction({ storeId, verified: next, stepUpToken })
             if (res.success) {
                 setManuallyVerified(next)
             }
@@ -113,6 +121,13 @@ export function AdminStoreCard({ store, fallbackStoreId, linkToPartner = true }:
                     </div>
                 )}
             </div>
+            <StepUpModal
+                isOpen={isStepUpOpen}
+                onClose={() => setIsStepUpOpen(false)}
+                onAuthenticated={executeToggleVerify}
+                title="Confirmar selo de verificação"
+                description="Digite sua senha de administrador para alterar a verificação manual desta loja."
+            />
         </SidebarCard>
     )
 }

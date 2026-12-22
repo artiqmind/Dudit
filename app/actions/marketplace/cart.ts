@@ -2144,6 +2144,50 @@ export async function checkoutCartAction(
     }
   }
 
+  // SECURITY FIX (Phase 3.5): Claim coupon & promotion usage atomically via SELECT FOR UPDATE RPCs
+  // BEFORE clearing cart or fulfilling the order so concurrent checkouts cannot exceed usage_limit.
+  const rollbackOrderOnClaimFailure = async (errorMessage: string) => {
+    if (capabilities.hasStockMovements && reserveItems.length > 0) {
+      const { releaseOrderInventory } = await import("@/lib/stock/reservations")
+      await releaseOrderInventory({
+        client: adminClient,
+        partnerId,
+        orderId: order.id,
+        items: reserveItems,
+        storeId: targetStoreId || null,
+      }).catch(() => {})
+    }
+    await adminClient.from("coupon_usages").delete().eq("order_id", order.id)
+    await adminClient.from("promotion_usages").delete().eq("order_id", order.id)
+    await adminClient.from("order_items").delete().eq("order_id", order.id)
+    await adminClient.from("orders").delete().eq("id", order.id)
+    return { error: errorMessage }
+  }
+
+  if (capabilities.hasCoupons && couponIdToSave) {
+    const { data: couponClaim, error: couponClaimErr } = await adminClient.rpc("claim_coupon_usage", {
+      p_coupon_id: couponIdToSave,
+      p_order_id: order.id,
+      p_customer_id: customerIdForPromo || resolvedCustomerId || null,
+    })
+    if (couponClaimErr || !couponClaim?.claimed) {
+      return rollbackOrderOnClaimFailure("Este cupom atingiu o limite máximo de usos ou não está mais disponível.")
+    }
+  }
+
+  if (capabilities.hasCampaigns && pricingResult.appliedPromotionIds && pricingResult.appliedPromotionIds.length > 0) {
+    for (const promoId of [...new Set(pricingResult.appliedPromotionIds)]) {
+      const { data: promoClaim, error: promoClaimErr } = await adminClient.rpc("claim_promotion_usage", {
+        p_promotion_id: promoId,
+        p_order_id: order.id,
+        p_customer_id: customerIdForPromo || resolvedCustomerId || null,
+      })
+      if (promoClaimErr || !promoClaim?.claimed) {
+        return rollbackOrderOnClaimFailure("Uma das promoções aplicadas atingiu o limite máximo de usos. Atualize o carrinho e tente novamente.")
+      }
+    }
+  }
+
   // SECURITY FIX (MED-02): Scope cart deletion to current user
   await supabase.from("cart_items").delete().in("id", cartItemIds).eq("user_id", user.id)
 
@@ -2164,26 +2208,7 @@ export async function checkoutCartAction(
       .catch(() => { })
   }
 
-  if (capabilities.hasCoupons && couponIdToSave) {
-    await adminClient.from("coupon_usages").upsert(
-      {
-        coupon_id: couponIdToSave,
-        customer_id: customerIdForPromo || resolvedCustomerId,
-        order_id: order.id,
-      },
-      { onConflict: "coupon_id,order_id", ignoreDuplicates: true }
-    )
-  }
-
-  if (capabilities.hasCampaigns && pricingResult.appliedPromotionIds && pricingResult.appliedPromotionIds.length > 0) {
-    await adminClient.from("promotion_usages").insert(
-      pricingResult.appliedPromotionIds.map(promoId => ({
-        promotion_id: promoId,
-        customer_id: customerIdForPromo,
-        order_id: order.id,
-      }))
-    )
-  }
+  // Coupon and promotion usages are now claimed atomically above (before cart deletion & fulfillment).
 
   // Limpa Cache
   if (productIds.length > 0) {

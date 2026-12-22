@@ -3,6 +3,7 @@
 import { cookies } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { requireAdminScope } from "@/lib/auth/admin-authorization"
+import { requireStepUp } from "@/lib/admin/step-up-auth"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { timingSafeStringEqual } from "@/lib/security/timing-safe"
@@ -55,11 +56,13 @@ export async function getSystemSettingsAdminAction(): Promise<{
  * Update Maintenance Mode.
  */
 export async function updateMaintenanceModeAdminAction(
-  data: Partial<MaintenanceConfig>
+  data: Partial<MaintenanceConfig>,
+  stepUpToken: string
 ): Promise<{ success: boolean; config?: MaintenanceConfig; error?: string }> {
   try {
     await requireRateLimit(RateLimitCategory.ADMIN_ACTION)
     const adminUser = await requireAdminScope("system_settings", "admin")
+    await requireStepUp(adminUser.userId, stepUpToken)
     const result = await updateMaintenanceConfig(data, adminUser)
 
     if (result.success) {
@@ -101,11 +104,12 @@ export async function updateGlobalAnnouncementAdminAction(
  * Send Maintenance Broadcast (Push / In-App).
  */
 export async function sendMaintenanceBroadcastAdminAction(
-  data: MaintenanceBroadcastInput
+  data: MaintenanceBroadcastInput & { stepUpToken: string }
 ): Promise<{ success: boolean; sentCount?: number; pushCount?: number; error?: string }> {
   try {
     await requireRateLimit(RateLimitCategory.ADMIN_ACTION)
     const adminUser = await requireAdminScope("system_settings", "admin")
+    await requireStepUp(adminUser.userId, data.stepUpToken)
     const result = await dispatchMaintenanceBroadcast(data, adminUser)
     return result
   } catch (err: any) {

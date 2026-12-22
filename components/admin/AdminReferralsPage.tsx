@@ -36,6 +36,7 @@ import {
     type AdminReferrerSummary,
     type AdminReferralCommissionDetail,
 } from "@/app/actions/admin/referrals"
+import StepUpModal from "@/components/admin/StepUpModal"
 import { useNotification } from "@/hooks/use-notification"
 import { formatCurrency, formatDate } from "@/lib/utils"
 
@@ -231,14 +232,23 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
         }
     }
 
+    const [isPayoutStepUpOpen, setIsPayoutStepUpOpen] = useState(false)
+
     const handleConfirmPayout = async () => {
         if (!payoutModal.referrer) return
+        setIsPayoutStepUpOpen(true)
+    }
+
+    const executeConfirmedPayout = async (stepUpToken: string) => {
+        if (!payoutModal.referrer) return
+        setIsPayoutStepUpOpen(false)
         setIsSubmittingPayout(true)
         try {
             const res = await adminMarkReferralCommissionsPaidAction({
                 referrerUserId: payoutModal.commissionId ? undefined : payoutModal.referrer.userId,
                 commissionIds: payoutModal.commissionId ? [payoutModal.commissionId] : undefined,
                 payoutNote,
+                stepUpToken,
             })
 
             if (res.success) {
@@ -1098,6 +1108,14 @@ export function AdminReferralsPage({ initialData }: AdminReferralsPageProps) {
                     </div>
                 )}
             </DefaultModal>
+
+            <StepUpModal
+                isOpen={isPayoutStepUpOpen}
+                onClose={() => setIsPayoutStepUpOpen(false)}
+                onAuthenticated={executeConfirmedPayout}
+                title="Confirmar pagamento de comissão"
+                description="Digite sua senha de administrador para registrar o pagamento das comissões selecionadas."
+            />
         </FadeIn>
     )
 }

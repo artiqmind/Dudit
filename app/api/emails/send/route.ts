@@ -16,7 +16,8 @@
 
 import { type NextRequest, NextResponse } from "next/server"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
-import { getCurrentUser, requirePartnerAccess } from "@/lib/auth/authorization"
+import { requirePartnerAccess } from "@/lib/auth/authorization"
+import { requireActiveApiUser } from "@/lib/auth/api-auth"
 import { requireAdmin } from "@/lib/auth/admin-authorization"
 import { can } from "@/lib/permissions/can"
 import { SecureLogger } from "@/lib/secure-logger"
@@ -56,10 +57,9 @@ async function handler(request: NextRequest) {
     // ====================================================================
     // SECURITY: Authenticate user
     // ====================================================================
-    const user = await getCurrentUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
+    const { user, errorResponse } = await requireActiveApiUser()
+    if (errorResponse) {
+      return errorResponse
     }
 
     const supabase = await getSupabaseServerClient()
