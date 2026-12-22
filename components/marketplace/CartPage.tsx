@@ -1318,6 +1318,10 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         }
         if (quote?.error && quote.error !== "Entrega não disponível no plano atual.") {
             const isTechnical = quote.error.includes("incompleto") || quote.error.includes("coordenadas") || quote.error.includes("plano")
+            const isDeliveryDisabled = quote.error.toLowerCase().includes("desativada")
+            if (isDeliveryDisabled) {
+                return <span className="text-brand-inactive-text dark:text-dark-body font-normal">A combinar</span>
+            }
             if (!isTechnical) {
                 return <span className="text-brand-red font-normal">{quote.error}</span>
             }
@@ -1327,7 +1331,9 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
             return <FreePriceStack originalPrice={fee} priceClassName="text-brand-green font-semibold" />
         }
         if (settings?.is_delivery_enabled === false) {
-            return settings.is_pickup_enabled !== false ? "Apenas retirada (Grátis)" : "Indisponível"
+            return settings.is_pickup_enabled !== false
+                ? <span className="text-brand-inactive-text dark:text-dark-body font-normal">A combinar</span>
+                : <span className="text-brand-inactive-text dark:text-dark-body font-normal">Indisponível</span>
         }
         if (isFreeThreshold) {
             const originalFee = Number(quote?.breakdown?.originalFee || 0)

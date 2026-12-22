@@ -1,0 +1,89 @@
+env:
+  contexts:
+  - excludePaths: []
+    name: baseline
+    urls:
+    - http://host.docker.internal:3000
+  parameters:
+    failOnError: true
+    progressToStdout: false
+jobs:
+- parameters:
+    enableTags: false
+    maxAlertsPerRule: 10
+  type: passiveScan-config
+- parameters:
+    maxDuration: 3
+    url: http://host.docker.internal:3000
+  type: spider
+- parameters:
+    maxDuration: 0
+  type: passiveScan-wait
+- parameters:
+    format: Long
+    summaryFile: /home/zap/zap_out.json
+  rules:
+  - action: WARN
+    customMessage: ''
+    id: 10015
+  - action: WARN
+    customMessage: ''
+    id: 10020
+  - action: WARN
+    customMessage: ''
+    id: 10021
+  - action: WARN
+    customMessage: ''
+    id: 10035
+  - action: WARN
+    customMessage: ''
+    id: 10038
+  - action: WARN
+    customMessage: ''
+    id: 10054
+  - action: WARN
+    customMessage: ''
+    id: 10010
+  - action: WARN
+    customMessage: ''
+    id: 10011
+  - action: WARN
+    customMessage: ''
+    id: 10023
+  - action: WARN
+    customMessage: ''
+    id: 10024
+  - action: INFO
+    customMessage: ''
+    id: 10027
+  - action: INFO
+    customMessage: ''
+    id: 10096
+  - action: INFO
+    customMessage: ''
+    id: 10049
+  - action: INFO
+    customMessage: ''
+    id: 100000
+  type: outputSummary
+- parameters:
+    reportDescription: ''
+    reportDir: /zap/wrk/
+    reportFile: reports/dast/zap-baseline-20261222-135300.html
+    reportTitle: ZAP Scanning Report
+    template: traditional-html
+  type: report
+- parameters:
+    reportDescription: ''
+    reportDir: /zap/wrk/
+    reportFile: reports/dast/zap-baseline-20261222-135300.md
+    reportTitle: ZAP Scanning Report
+    template: traditional-md
+  type: report
+- parameters:
+    reportDescription: ''
+    reportDir: /zap/wrk/
+    reportFile: reports/dast/zap-baseline-20261222-135300.json
+    reportTitle: ZAP Scanning Report
+    template: traditional-json
+  type: report

@@ -2549,9 +2549,9 @@ export function CheckoutPageClient() {
                 {showDeliveryFeeRow && (
                     <div className="flex justify-between text-sm font-medium text-brand-inactive-text dark:text-dark-body">
                         <span>{hasCustomerLocationService && !requirements?.showProductFulfillmentOptions && !requirements?.hasSubscriptionLines ? "Deslocamento" : "Entrega"}</span>
-                        <span className={(isPickup || (summaryDeliveryFee === 0 && (hasFreeDeliveryCoupon || (subscriptionOnlyCart && !deliveryQuoteLoading) || (deliveryBreakdown as any)?.isFreeByThreshold || deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || (hasConfiguredDeliveryRates && productDeliveryQuoteActive && !deliveryError && Boolean(formData.deliveryAddress))))) ? "text-brand-green font-semibold" : "text-brand-dark dark:text-dark-heading"}>
+                        <span className={(summaryDeliveryFee === 0 && !isPickup && (hasFreeDeliveryCoupon || (subscriptionOnlyCart && !deliveryQuoteLoading) || (deliveryBreakdown as any)?.isFreeByThreshold || deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || (hasConfiguredDeliveryRates && productDeliveryQuoteActive && !deliveryError && Boolean(formData.deliveryAddress)))) ? "text-brand-green font-semibold" : "text-brand-dark dark:text-dark-heading"}>
                             {isPickup
-                                ? "Grátis"
+                                ? "A combinar"
                                 : deliveryQuoteLoading && selectedCarrierServiceId == null
                                     ? "Calculando..."
                                     : (summaryDeliveryFee === 0 && (deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || hasFreeDeliveryCoupon || (deliveryBreakdown as any)?.isFreeByThreshold))
@@ -4654,9 +4654,9 @@ export function CheckoutPageClient() {
                                         )}
                                         <div className="flex justify-between">
                                             <span>Entrega</span>
-                                            <span className={(isPickup || (deliveryFee === 0 && (hasFreeDeliveryCoupon || !productDeliveryQuoteActive))) ? "text-brand-green font-semibold" : "text-brand-dark dark:text-dark-heading"}>
+                                            <span className={(deliveryFee === 0 && !isPickup && (hasFreeDeliveryCoupon || !productDeliveryQuoteActive)) ? "text-brand-green font-semibold" : "text-brand-dark dark:text-dark-heading"}>
                                                 {isPickup
-                                                    ? "Grátis"
+                                                    ? "A combinar"
                                                     : deliveryQuoteLoading && selectedCarrierServiceId == null
                                                         ? "Calculando..."
                                                         : deliveryFee > 0

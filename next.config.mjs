@@ -377,6 +377,34 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // Baseline MIME-sniffing & Permissions-Policy protection on static/excluded routes
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'geolocation=(self), microphone=(), camera=(self), payment=()',
+          },
+        ],
+      },
+      {
+        // Offline PWA fallback page (excluded from proxy.ts matcher)
+        source: '/~offline',
+        headers: [
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'Content-Security-Policy',
+            value: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none';",
+          },
+        ],
+      },
     ]
   },
   async redirects() {

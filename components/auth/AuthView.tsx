@@ -524,7 +524,7 @@ export default function AuthView({
                                     </p>
                                 </div>
 
-                                <form onSubmit={handleResetPassword} className="space-y-6">
+                                <form method="post" onSubmit={handleResetPassword} className="space-y-6">
                                     <EmailInput
                                         name="email"
                                         label="Digite seu e-mail"
@@ -603,7 +603,7 @@ export default function AuthView({
                                         {mode === "login" ? "Digite o seu e-mail e senha" : "Preencha seus dados"}
                                     </h2>
 
-                                    <form onSubmit={handleAuthSubmit} className="space-y-5">
+                                    <form method="post" onSubmit={handleAuthSubmit} className="space-y-5">
                                         <EmailInput name="email" label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="E-mail" />
 
                                         <div className="relative">

@@ -2284,10 +2284,12 @@ export function ProductDetailsPageClient({
                                 <div className="flex justify-between items-start py-4">
                                     <div>
                                         <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">Retirar no local</p>
-                                        {preparationEstimate && (Number(product.availability_value || 0) > 0 || preparationEstimate.readyAt.getTime() > preparationEstimate.now.getTime()) && (
+                                        {preparationEstimate && (Number(product.availability_value || 0) > 0 || preparationEstimate.readyAt.getTime() > preparationEstimate.now.getTime()) ? (
                                             <p className="text-xs text-brand-orange">
                                                 Pronto {getReadyDayLabel(preparationEstimate) === "hoje" ? "hoje" : getReadyDayLabel(preparationEstimate)} entre {preparationEstimate.readyAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} e {preparationEstimate.pickupWindowEnd.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                                             </p>
+                                        ) : (
+                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body">Retirada disponível</p>
                                         )}
                                     </div>
                                     <div className="text-right">

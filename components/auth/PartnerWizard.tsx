@@ -609,7 +609,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                         <p className="text-md text-brand-inactive-text dark:text-dark-body mt-1">{getStepSubtitle()}</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-5">
+                    <form method="post" onSubmit={handleSubmit} className="space-y-5">
                         {/* STEP 1: CONTA (se não logado) */}
                         {step === 1 && !isUserLoggedIn && (
                             <>

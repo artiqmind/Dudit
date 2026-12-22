@@ -707,7 +707,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
             }
             return `Retire em ${availVal} ${rawUnit}`
         }
-        return "Retire em 30 minutos"
+        return "Retirada disponível"
     }, [itemType, isDeliveryEnabled, isPickupEnabled, (product as any).availability_value, (product as any).availabilityValue, (product as any).availability_unit, (product as any).availabilityUnit])
 
     // Check if seller is outside the delivery radius

@@ -35,6 +35,10 @@ export async function proxy(request: NextRequest) {
     res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
     res.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     res.headers.set("X-Permitted-Cross-Domain-Policies", "none")
+    res.headers.set(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' blob: data: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';"
+    )
     return res
   }
 
