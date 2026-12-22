@@ -265,6 +265,10 @@ export async function refreshMercadoPagoTokenAction() {
   try {
     const refreshToken = decrypt(refreshTokenEncrypted, MERCADOPAGO_PROVIDER)
 
+    const useTestToken =
+      process.env.MP_OAUTH_TEST_TOKEN === "true" ||
+      integration?.config?.live_mode === false
+
     const tokenResponse = await fetch("https://api.mercadopago.com/oauth/token", {
       method: "POST",
       headers: {
@@ -276,6 +280,7 @@ export async function refreshMercadoPagoTokenAction() {
         client_secret: process.env.MP_CLIENT_SECRET!,
         grant_type: "refresh_token",
         refresh_token: refreshToken,
+        ...(useTestToken ? { test_token: "true" } : {}),
       }),
     })
 

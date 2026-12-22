@@ -67,6 +67,10 @@ async function performTokenRefreshOrReturnValid(partnerId: string): Promise<stri
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 10000)
 
+    const useTestToken =
+        process.env.MP_OAUTH_TEST_TOKEN === "true" ||
+        integration.config?.live_mode === false
+
     try {
         const tokenResponse = await fetch("https://api.mercadopago.com/oauth/token", {
             method: "POST",
@@ -79,6 +83,7 @@ async function performTokenRefreshOrReturnValid(partnerId: string): Promise<stri
                 client_secret: process.env.MP_CLIENT_SECRET!,
                 grant_type: "refresh_token",
                 refresh_token: decryptedRefreshToken,
+                ...(useTestToken ? { test_token: "true" } : {}),
             }),
             signal: controller.signal
         })

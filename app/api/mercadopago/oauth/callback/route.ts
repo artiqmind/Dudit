@@ -112,6 +112,16 @@ export async function GET(request: NextRequest) {
 
     let tokenResponse
 
+    const useTestToken = process.env.MP_OAUTH_TEST_TOKEN === "true"
+    const oauthBody = new URLSearchParams({
+      client_id: process.env.MP_CLIENT_ID!,
+      client_secret: process.env.MP_CLIENT_SECRET!,
+      grant_type: "authorization_code",
+      code: code,
+      redirect_uri: redirectUri,
+      ...(useTestToken ? { test_token: "true" } : {}),
+    })
+
     try {
       tokenResponse = await fetch(
         "https://api.mercadopago.com/oauth/token",
@@ -121,13 +131,7 @@ export async function GET(request: NextRequest) {
             "Content-Type": "application/x-www-form-urlencoded",
             Accept: "application/json",
           },
-          body: new URLSearchParams({
-            client_id: process.env.MP_CLIENT_ID!,
-            client_secret: process.env.MP_CLIENT_SECRET!,
-            grant_type: "authorization_code",
-            code: code,
-            redirect_uri: redirectUri,
-          }),
+          body: oauthBody,
           signal: tokenController.signal,
         }
       )
@@ -199,6 +203,7 @@ export async function GET(request: NextRequest) {
     let mpAccountNickname: string | null = null
     let mpIdentificationNumber: string | null = null
     let mpIdentificationType: string | null = null
+    let isMpTestUser = false
     try {
       const meController = new AbortController()
       const meTimeout = setTimeout(() => meController.abort(), 3000)
@@ -224,12 +229,35 @@ export async function GET(request: NextRequest) {
           if (typeof meData?.identification?.type === "string" && meData.identification.type.trim()) {
             mpIdentificationType = meData.identification.type.trim().toUpperCase()
           }
+          const tags = Array.isArray(meData?.tags) ? meData.tags : []
+          isMpTestUser = Boolean(
+            tags.includes("test_user") ||
+            mpAccountEmail?.endsWith("@testuser.com") ||
+            mpAccountNickname?.toUpperCase().startsWith("TESTUSER")
+          )
         }
       } finally {
         clearTimeout(meTimeout)
       }
     } catch {
       // Non-blocking: mpUserId alone is already sufficient for Mercado Pago KYC lookup
+    }
+
+    // A Mercado Pago test user (@testuser.com / TESTUSER*) connected without
+    // test_token=true receives a live_mode=true token that fails every payment
+    // with `user_allowed_only_in_test`. Reject it upfront instead of saving a
+    // broken integration.
+    if (isMpTestUser && tokenData.live_mode !== false) {
+      console.warn({
+        event: "oauth_test_user_in_live_mode",
+        partnerId,
+        mpUserId,
+        liveMode: tokenData.live_mode ?? null,
+      })
+
+      return NextResponse.redirect(
+        `${appUrl}/erp/configuracoes?tab=integracoes&mp_error=test_user_in_live_mode`
+      )
     }
 
     // Secrets and connection state live in partner_integrations. That table has

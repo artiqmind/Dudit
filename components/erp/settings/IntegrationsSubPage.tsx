@@ -1911,7 +1911,11 @@ export const IntegrationsSubPage = ({
 
                                 {searchParams.get("mp_error") && (
                                     <InfoCard
-                                        message={`Erro ao conectar Mercado Pago: ${searchParams.get("mp_error")}`}
+                                        message={
+                                            searchParams.get("mp_error") === "test_user_in_live_mode"
+                                                ? "Não foi possível conectar: você autorizou uma conta de teste do Mercado Pago (TESTUSER) em modo produção. Conecte uma conta real do Mercado Pago ou habilite MP_OAUTH_TEST_TOKEN=true no ambiente de testes."
+                                                : `Erro ao conectar Mercado Pago: ${searchParams.get("mp_error")}`
+                                        }
                                         color="red"
                                         className="mb-6"
                                     />

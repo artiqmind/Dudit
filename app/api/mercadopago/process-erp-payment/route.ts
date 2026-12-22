@@ -380,11 +380,20 @@ async function handler(request: NextRequest) {
     })
 
     if (!paymentResult.success || !paymentResult.data) {
+      const isTestUserInLiveMode = Boolean(
+        paymentResult.errorMessage?.includes("user_allowed_only_in_test")
+      )
       SecureLogger.error("MP SDK ERP payment failed", {
         status: paymentResult.status,
         errorCode: paymentResult.errorCode,
         errorMessage: paymentResult.errorMessage?.slice(0, 160),
+        ...(isTestUserInLiveMode ? { reason: "test_user_in_live_mode" } : {}),
       })
+      if (isTestUserInLiveMode) {
+        return NextResponse.json({
+          error: "A conta do Mercado Pago conectada é uma conta de teste em modo produção. Reconecte uma conta real do Mercado Pago (ou ative MP_OAUTH_TEST_TOKEN=true no ambiente de testes)."
+        }, { status: 400 })
+      }
       return NextResponse.json({
         error: "Erro ao processar pagamento com Mercado Pago. Tente novamente."
       }, { status: paymentResult.status >= 500 ? 500 : 400 })
