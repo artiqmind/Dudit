@@ -342,15 +342,19 @@ const nextConfig = {
         ],
       },
       {
-        // Private pages: never cached
-        source: '/(erp|account|auth|cart|profile|pedidos|dashboard|payment)(.*)',
+        // Private pages: never cached by browser or Cloudflare CDN
+        source: '/(erp|account|conta|auth|cart|sacola|profile|perfil|pedidos|dashboard|payment|checkout|ddt-admin|entregadores|favoritos|print|select-erp|invite|quote|os|reembolso)(.*)',
         headers: [
           {
             key: 'Cache-Control',
-            value: 'private, no-store',
+            value: 'private, no-store, no-cache, must-revalidate',
           },
           {
             key: 'CDN-Cache-Control',
+            value: 'no-store',
+          },
+          {
+            key: 'Cloudflare-CDN-Cache-Control',
             value: 'no-store',
           },
         ],

@@ -536,7 +536,12 @@ export async function middleware(request: NextRequest) {
   // 4. CACHE-CONTROL HEADERS (Route-aware) - Must be set BEFORE auth block
   // Public marketplace pages: edge-cacheable with stale-while-revalidate
   // Private/auth pages: never cached
-  const PRIVATE_PREFIXES = ["/erp", "/account", "/auth", "/sacola", "/perfil", "/pedidos", "/api", "/dashboard", "/payment", "/ddt-admin", "/entregadores", "/assinaturas", "/colecoes", "/favoritos"]
+  const PRIVATE_PREFIXES = [
+    "/erp", "/account", "/conta", "/auth", "/sacola", "/cart", "/perfil", "/profile",
+    "/pedidos", "/api", "/dashboard", "/payment", "/checkout", "/ddt-admin",
+    "/entregadores", "/assinaturas", "/colecoes", "/favoritos", "/print",
+    "/select-erp", "/invite", "/quote", "/os", "/reembolso"
+  ]
   const PUBLIC_CACHEABLE_PATTERNS = ["/services", "/partners", "/produto", "/blog"]
 
   const isPrivatePage = PRIVATE_PREFIXES.some(prefix => pathname.startsWith(prefix))
@@ -592,9 +597,10 @@ export async function middleware(request: NextRequest) {
       c.name === "dudit_coords"
     )
 
-  if (isPrivatePage) {
-    response.headers.set("Cache-Control", "private, no-store")
+  if (isPrivatePage || hasSessionCookie) {
+    response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate")
     response.headers.set("CDN-Cache-Control", "no-store")
+    response.headers.set("Cloudflare-CDN-Cache-Control", "no-store")
   } else if (isPublicCacheable) {
     response.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
     response.headers.set("CDN-Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
@@ -642,6 +648,13 @@ export async function middleware(request: NextRequest) {
       if (isProtected) {
         const loginUrl = new URL("/auth/login", request.url)
         const responseRedirect = NextResponse.redirect(loginUrl)
+        responseRedirect.headers.set("X-Content-Type-Options", "nosniff")
+        responseRedirect.headers.set("X-Frame-Options", "DENY")
+        responseRedirect.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+        responseRedirect.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
+        responseRedirect.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate")
+        responseRedirect.headers.set("CDN-Cache-Control", "no-store")
+        responseRedirect.headers.set("Cloudflare-CDN-Cache-Control", "no-store")
         responseRedirect.cookies.delete("active_partner_id")
         responseRedirect.cookies.delete("active_store_id")
         return responseRedirect
