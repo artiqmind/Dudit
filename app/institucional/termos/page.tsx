@@ -38,7 +38,7 @@ export default function TermsPage() {
                                 Termos de Uso
                             </h1>
                             <p className="text-brand-inactive-text text-lg">
-                                Versão 1.2 - Última atualização: Dezembro de 2026
+                                Versão 1.0 - Última atualização: Dezembro de 2026
                             </p>
                         </motion.div>
                     </div>

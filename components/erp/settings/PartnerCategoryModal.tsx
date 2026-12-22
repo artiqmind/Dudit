@@ -1,13 +1,13 @@
 "use client"
 
-import React, { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { createClient } from "@/lib/supabase/client"
-import { Input, ListItem } from "@/components/reusable"
+import { IconPlaceholder, Input, ListItem } from "@/components/reusable"
 import { Spinner } from "@/components/reusable/Spinner"
 import { ChevronRight, ChevronLeft, Tag } from "lucide-react"
-import { SearchIcon } from "@/lib/icons"
+import { SearchIcon, TagIcon } from "@/lib/icons"
 import { FALLBACK_PARTNER_CATEGORIES } from "@/components/marketplace/explorar-constants"
 
 interface Category {
@@ -250,20 +250,22 @@ export default function PartnerCategoryModal({
                                             showChevron={hasSubs}
                                             wrapRight={false}
                                             right={!hasSubs ? (
-                                                <span className="text-[11px] bg-brand-green/10 text-brand-green px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <span className="text-sm text-brand-green font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                                                     Selecionar
                                                 </span>
                                             ) : undefined}
-                                            className="w-full px-4 py-3 gap-4"
+                                            className="w-full px-4 py-3"
                                         />
                                     )
                                 })}
                             </motion.div>
                         </AnimatePresence>
                     ) : (
-                        <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                            <Tag className="w-10 h-10 mb-2 opacity-20" />
-                            <p className="text-sm">Nenhuma categoria encontrada.</p>
+                        <div className="flex flex-col items-center justify-center h-full">
+                            <IconPlaceholder
+                                icon={TagIcon}
+                                title="Nenhuma categoria encontrada"
+                            />
                         </div>
                     )}
                 </div>

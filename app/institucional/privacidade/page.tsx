@@ -37,7 +37,7 @@ export default function PrivacyPage() {
                                 Política de Privacidade
                             </h1>
                             <p className="text-brand-inactive-text text-lg">
-                                Versão 1.2 - Última atualização: Novembro de 2026
+                                Versão 1.0 - Última atualização: Dezembro de 2026
                             </p>
                         </motion.div>
                     </div>

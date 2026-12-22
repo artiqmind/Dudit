@@ -1,8 +1,8 @@
 # TERMOS DE USO - PLATAFORMA DUDIT
 
-**Versão 1.2 - Última atualização: Dezembro de 2026**
+**Versão 1.0 - Última atualização: Dezembro de 2026**
 
-Estes Termos de Uso (“Termos”) regem o acesso e a utilização da plataforma DUDIT, operada por [RAZÃO SOCIAL OU NOME CIVIL COMPLETO DA OPERADORA], inscrita no [CNPJ ou CPF, conforme a estrutura jurídica aplicável], com endereço para contato em [ENDEREÇO COMPLETO] e e-mail [E-MAIL OFICIAL DE CONTATO], doravante denominada “DUDIT”.
+Estes Termos de Uso (“Termos”) regem o acesso e a utilização da plataforma DUDIT, operada por Murilo Adrian Storari da Silva, pessoa física inscrita no CPF 383.225.138-36, com endereço para contato em Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124 e e-mail contato@dudit.com.br, doravante denominada “DUDIT”.
 
 Ao utilizar a DUDIT, seja como PARCEIRO (Vendedor/Prestador de Serviços), USUÁRIO (Comprador/Consumidor Final) ou em qualquer outra modalidade disponibilizada, você declara que teve acesso a estes Termos e compreendeu as condições aplicáveis à utilização da plataforma.
 
@@ -307,3 +307,7 @@ A execução material da entrega será realizada pelo entregador que aceitar a s
 14.3. Caso alguma disposição destes Termos seja considerada inválida ou inexigível, as demais disposições permanecerão em vigor na medida permitida pela legislação.
 
 14.4. A eventual tolerância da DUDIT quanto ao descumprimento de alguma disposição não representará renúncia de direito, alteração contratual ou impedimento de exigir seu cumprimento posteriormente.
+
+## Documentos complementares
+
+A Política de Privacidade informa o tratamento de dados pessoais pela DUDIT. Para parceiros que utilizam o ERP, o Acordo de Tratamento de Dados Pessoais (DPA) disciplina as operações realizadas em nome do Parceiro. A versão aplicável deve ser disponibilizada para consulta no momento do aceite. Os contratos da DUDIT com seus fornecedores não substituem as responsabilidades legais de cada parte.

@@ -1,15 +1,15 @@
 # POLÍTICA DE PRIVACIDADE - PLATAFORMA DUDIT
 
-**Versão 1.2 - Última atualização: Novembro de 2026**
+**Versão 1.0 - Última atualização: Dezembro de 2026**
 
 Esta Política de Privacidade descreve como a DUDIT coleta, utiliza, armazena, compartilha e protege os dados pessoais de seus usuários, em conformidade com a Lei Geral de Proteção de Dados Pessoais (LGPD - Lei nº 13.709/2018), o Marco Civil da Internet (Lei nº 12.965/2014) e demais normas aplicáveis.
 
 A DUDIT busca tratar os dados pessoais de forma transparente, adequada e limitada às finalidades necessárias para disponibilizar seus serviços, proteger a plataforma, viabilizar as relações entre Usuários e Parceiros e cumprir suas obrigações legais.
 
-**Controladora:** [RAZÃO SOCIAL OU NOME CIVIL COMPLETO DA OPERADORA].  
-**CNPJ/CPF:** [INFORMAR DADO CORRETO].  
-**E-mail de privacidade:** [E-MAIL VÁLIDO DE PRIVACIDADE].  
-**Endereço para contato:** [ENDEREÇO COMPLETO].
+**Controladora:** Murilo Adrian Storari da Silva.  
+**CNPJ/CPF:** 383.225.138-36.  
+**E-mail de privacidade:** contato@dudit.com.br.  
+**Endereço para contato:** Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124.
 
 A identificação acima deverá corresponder à pessoa física ou jurídica que efetivamente determina as finalidades e os meios dos tratamentos realizados pela DUDIT.
 
@@ -280,7 +280,7 @@ Os prazos poderão variar conforme a natureza do dado, a finalidade do tratament
 | Registros de incidentes | Pelo período necessário à investigação, cumprimento de obrigações legais e exercício de direitos |
 | Dados de pedidos e registros financeiros | Pelo prazo exigido pelas normas fiscais, consumeristas, contábeis e demais regras aplicáveis |
 | Dados inseridos no ERP | Conforme a finalidade do Parceiro, as instruções aplicáveis e os prazos legais de retenção |
-| Backups criptografados | Conforme a política técnica de backup efetivamente configurada, podendo haver retenção temporária após a exclusão da base ativa |
+| Backups criptografados | Retenção temporária conforme o ciclo aplicável, inclusive após a exclusão da base ativa |
 
 Os prazos específicos deverão ser revisados conforme a configuração real da infraestrutura e as obrigações legais aplicáveis. A DUDIT não manterá dados pessoais por prazo indefinido sem fundamento legítimo.
 
@@ -314,7 +314,7 @@ Em conformidade com a LGPD, o titular dos dados pessoais poderá exercer os dire
 
 Para exercer esses direitos, utilize o seguinte canal:
 
-**E-mail:** [E-MAIL VÁLIDO DE PRIVACIDADE].
+**E-mail:** contato@dudit.com.br.
 
 A DUDIT poderá solicitar informações adicionais razoáveis para confirmar a identidade do solicitante e evitar o fornecimento indevido de dados a terceiros.
 
@@ -365,7 +365,18 @@ Quando houver transferência internacional, a DUDIT deverá observar as disposi�
 
 A DUDIT buscará garantir que as transferências sejam realizadas somente quando necessárias à operação dos serviços e com medidas de proteção compatíveis com a legislação.
 
-As informações sobre fornecedores, países de processamento e mecanismos aplicáveis poderão ser atualizadas conforme a arquitetura e os contratos efetivamente utilizados.
+Os países de destino, a duração, a finalidade específica e os agentes envolvidos devem ser informados conforme cada transferência efetivamente realizada. O titular poderá solicitar informações pelo canal de privacidade indicado nesta Política, inclusive sobre as cláusulas utilizadas, observados os segredos comercial e industrial e os prazos legais.
+
+Referências públicas de tratamento de dados dos fornecedores, conforme sua utilização efetiva:
+
+- Supabase — https://supabase.com/legal/customer-resources/data-processing-addendum
+- Cloudflare — https://www.cloudflare.com/cloudflare-customer-dpa/
+- Railway — https://railway.com/legal/dpa
+- SMTP2GO — https://support.smtp2go.com/hc/en-gb/articles/14855846048665-Vendor-Information
+- Trigger.dev — https://trigger.dev/legal/dpa
+- Sightengine — https://sightengine.com/policies/dpa
+- Sentry — https://sentry.io/legal/dpa/
+- PostHog — https://posthog.com/dpa
 
 ________________________________________
 
@@ -373,15 +384,15 @@ ________________________________________
 
 Para dúvidas, solicitações, reclamações ou exercício de direitos relacionados à privacidade e à proteção de dados pessoais, utilize os seguintes canais:
 
-**E-mail de privacidade:** [E-MAIL VÁLIDO DE PRIVACIDADE]
+**E-mail de privacidade:** contato@dudit.com.br
 
-**Controladora:** [RAZÃO SOCIAL OU NOME CIVIL COMPLETO DA OPERADORA]
+**Controladora:** Murilo Adrian Storari da Silva
 
-**CNPJ/CPF:** [INFORMAR DADO CORRETO]
+**CNPJ/CPF:** 383.225.138-36
 
-**Endereço para contato:** [ENDEREÇO COMPLETO]
+**Endereço para contato:** Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124
 
-**Encarregado pelo tratamento de dados pessoais:** [NOME DO ENCARREGADO OU INFORMAÇÃO SOBRE O CANAL RESPONSÁVEL, CONFORME A ESTRUTURA ADOTADA]
+**Encarregado pelo tratamento de dados pessoais:** Murilo Adrian Storari da Silva — contato pelo e-mail de privacidade indicado acima
 
 Quando aplicável, o canal acima também receberá solicitações relacionadas aos direitos dos titulares previstos na LGPD.
 

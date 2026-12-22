@@ -1,9 +1,9 @@
 # ACORDO DE TRATAMENTO DE DADOS PESSOAIS (DPA) - PLATAFORMA DUDIT
-**Versão 1.1 - Última atualização: Novembro de 2026**
+**Versão 1.0 - Última atualização: Dezembro de 2026**
 
 Este Acordo de Tratamento de Dados Pessoais ("DPA" ou "Acordo") é celebrado entre:
 
-• **DUDIT:** [RAZÃO SOCIAL OU NOME CIVIL COMPLETO DA OPERADORA], pessoa jurídica/física inscrita no [CNPJ ou CPF, conforme a estrutura jurídica aplicável], com sede/endereço para contato em [ENDEREÇO COMPLETO] e e-mail de contato de privacidade [E-MAIL VÁLIDO DE PRIVACIDADE], doravante denominada simplesmente **"DUDIT"**; e
+• **DUDIT:** Murilo Adrian Storari da Silva, pessoa física inscrita no CPF 383.225.138-36, com endereço para contato em Rua José Canuto Barbosa, 286, Lucélia/SP, CEP 17783-124, e-mail de privacidade contato@dudit.com.br, doravante denominada "DUDIT"; e
 
 • **PARCEIRO:** A pessoa física ou jurídica devidamente cadastrada na plataforma como Vendedor ou Prestador de Serviços que utiliza os recursos de gestão empresarial (ERP), doravante denominada simplesmente **"PARCEIRO"**.
 
@@ -109,7 +109,7 @@ Resolvem as Partes firmar o presente Acordo de Tratamento de Dados Pessoais, que
 | **Supabase (Supabase Inc. / AWS)** | Banco de dados relacional (PostgreSQL) e serviço de autenticação | Dados cadastrais, pedidos, registros de ERP e logs de acesso | EUA / Servidores AWS na América do Sul | Termos de Serviço / DPA Online de Adesão `[PENDENTE DE FORMALIZAÇÃO BILATERAL ANPD]` |
 | **Cloudflare (Cloudflare Inc.)** | CDN, proteção perimetral (WAF/DDoS), Turnstile e armazenamento R2 | Imagens de catálogo, documentos anexos, tráfego de rede e IPs | EUA / Global (rede Anycast) | Cloudflare Data Processing Addendum (DPA Online) |
 | **Railway (Railway Corp.)** | Hospedagem da aplicação web, execução do backend/API e instância de mensageria | Tráfego de requisições web, metadados de execução transitórios | EUA | Railway Terms of Service / DPA Online de Adesão |
-| **SMTP2GO (Sandev Limited)** | Disparo de e-mails transacionais (ativações, redefinições de senha) | E-mail do destinatário, nome e conteúdo da mensagem | Nova Zelândia / EUA / UE | Termos de Serviço e Política de Privacidade do Fornecedor |
+| **SMTP2GO (Sand Dune Mail Limited)** | Disparo de e-mails transacionais (ativações, redefinições de senha) | E-mail do destinatário, nome e conteúdo da mensagem | Nova Zelândia / EUA / UE | Termos de Serviço e Política de Privacidade do Fornecedor |
 | **Trigger.dev (Trigger.dev Inc.)** | Orquestração de tarefas assíncronas em segundo plano (jobs operacionais) | Identificadores técnicos de tarefas e metadados transitórios | EUA | Termos de Serviço / DPA Online de Adesão |
 | **Sightengine (Sightengine SAS)** | Moderação automatizada de imagens de produtos/serviços contra ilícitos | Buffers/URLs transitórias de imagens submetidas ao catálogo | França / União Europeia | Termos de Serviço sob legislação GDPR / DPA Online |
 | **Sentry (Functional Software Inc.)** | Diagnóstico de falhas de código e monitoramento de desempenho | Registros técnicos de exceções de código e metadados sanitizados | EUA | Sentry Data Processing Addendum (DPA Online) |
@@ -121,22 +121,27 @@ Resolvem as Partes firmar o presente Acordo de Tratamento de Dados Pessoais, que
   b) **SuperFrete (SuperFrete Tecnologia Ltda.) e Transportadoras Integradas:** Atuam na qualidade de **Controladores Independentes** no tocante à cotação, emissão de Conhecimento de Transporte Eletrônico (CT-e), despacho e transporte físico de mercadorias, determinando os dados indispensáveis para o cumprimento das normas postais e regulatórias da ANTT;
   c) **Serviços Públicos de Apoio e Geocodificação (ViaCEP, BrasilAPI, OpenStreetMap):** Serviços utilitários abertos de localização que recebem consultas pontuais de CEP ou coordenadas geográficas. A DUDIT não controla o armazenamento técnico de logs HTTP nos servidores desses prestadores, sendo suas práticas regidas por suas respectivas políticas operacionais `[PENDENTE DE VALIDAÇÃO DOCUMENTAL]`.
 
+**Referências públicas dos contratos de fornecedores.** A lista abaixo identifica documentos de referência. A aplicabilidade à conta e o mecanismo de transferência devem ser avaliados separadamente.
+
+- Supabase — https://supabase.com/legal/customer-resources/data-processing-addendum
+- Cloudflare — https://www.cloudflare.com/cloudflare-customer-dpa/
+- Railway — https://railway.com/legal/dpa
+- SMTP2GO — https://support.smtp2go.com/hc/en-gb/articles/14855846048665-Vendor-Information
+- Trigger.dev — https://trigger.dev/legal/dpa
+- Sightengine — https://sightengine.com/policies/dpa
+- Sentry — https://sentry.io/legal/dpa/
+- PostHog — https://posthog.com/dpa
+
 6.4. **Alterações e Direito de Objeção:** A DUDIT manterá a lista de Suboperadores atualizada na plataforma e notificará o PARCEIRO sobre inclusões ou substituições relevantes de Suboperadores com antecedência razoável de até 10 (dez) dias corridos. O PARCEIRO poderá apresentar objeção técnica justificada no prazo de até 5 (cinco) dias corridos após o aviso, exclusivamente com base em riscos objetivos à proteção de dados pessoais. Caso a DUDIT não possa acomodar a objeção e mantenha o Suboperador, o PARCEIRO terá o direito de rescindir a contratação do módulo de ERP sem multa rescisória, permanecendo responsável pelos valores referentes aos serviços até então usufruídos.
 
 ---
 
 ### CLÁUSULA 7 - TRANSFERÊNCIA INTERNACIONAL DE DADOS E RESOLUÇÃO CD/ANPD Nº 19/2024
 
-7.1. **Fluxos Internacionais Reais:** Tendo em vista a utilização de serviços de infraestrutura em nuvem globais descritos na Cláusula 6, os dados tratados no ERP poderão ser transferidos para armazenamento ou processamento em servidores localizados fora do território brasileiro. Nesse fluxo:
-  a) **Exportadora:** DUDIT (e os Parceiros cujos dados trafegam pela infraestrutura no Brasil);
-  b) **Importadores:** Os fornecedores de tecnologia internacionais contratados, notadamente Supabase Inc. (EUA), Cloudflare Inc. (EUA), Railway Corp. (EUA), Sandev Limited / SMTP2GO (Nova Zelândia/EUA/UE), Functional Software Inc. / Sentry (EUA), Trigger.dev Inc. (EUA) e Sightengine SAS (França/UE).
+7.1. **Transferências internacionais:** A prestação dos serviços poderá envolver acesso ou transferência de dados a fornecedores no exterior. A identificação de exportador, importador e respectivos papéis dependerá do fluxo concreto. Quando tratar dados em nome do PARCEIRO, a DUDIT observará as instruções lícitas e as autorizações aplicáveis.
+7.2. As transferências internacionais de dados pessoais deverão observar os arts. 33 a 36 da LGPD e a regulamentação da ANPD. Para cada fluxo, as Partes deverão identificar os agentes envolvidos, os países de destino e o mecanismo legal aplicável. A contratação de infraestrutura estrangeira ou a existência de um DPA do fornecedor, por si só, não comprova a adoção de mecanismo válido.
 
-7.2. **Mecanismos Jurídicos Utilizados e Status Contratual:**
-  a) O tratamento internacional de dados decorre da contratação necessária de infraestrutura em nuvem para a disponibilização do serviço SaaS solicitado pelo Parceiro (art. 33, IX, da LGPD);
-  b) No âmbito operacional, os fornecedores internacionais disponibilizam aditivos de processamento de dados (DPAs online) e termos de serviço padrão de mercado que preveem medidas técnicas de segurança da informação e confidencialidade;
-  c) **Adequação à Resolução CD/ANPD nº 19/2024:** Tendo em vista que o prazo regulamentar transitório da referida Resolução já se encerrou, a DUDIT declara que a celebração formal de contratos bilaterais específicos com fornecedores estrangeiros contendo o texto das Cláusulas-Padrão Contratuais da ANPD encontra-se em fase de avaliação jurídica e operacional `[PENDENTE DE FORMALIZAÇÃO BILATERAL DE CLÁUSULAS-PADRÃO DA ANPD COM FORNECEDORES ESTRANGEIROS]`;
-  d) **Compromisso de Integralidade:** Fica expressamente estipulado que, sempre que for adotado formalmente o mecanismo de Cláusulas-Padrão Contratuais aprovado pela ANPD entre as Partes ou com os suboperadores, será incorporado o **texto oficial integral e sem alterações**, conforme publicado no Anexo da Resolução CD/ANPD nº 19/2024.
-
+7.3. Quando o mecanismo adotado for o das cláusulas-padrão contratuais da ANPD, o texto oficial deverá ser incorporado integralmente e sem alterações ao instrumento firmado entre exportador e importador, com o preenchimento das informações exigidas. Outras hipóteses legais dependerão de sua efetiva aplicabilidade e documentação.
 ---
 
 ### CLÁUSULA 8 - GESTÃO E NOTIFICAÇÃO DE INCIDENTES DE SEGURANÇA
@@ -175,8 +180,7 @@ A DUDIT fornecerá relatórios e informações complementares conforme forem apu
 
 10.1. A DUDIT prestará cooperação razoável e juridicamente cabível ao PARCEIRO para que este cumpra suas obrigações legais perante a ANPD e os titulares de dados, incluindo o fornecimento de informações técnicas sobre a arquitetura dos sistemas para elaboração de Relatórios de Impacto à Proteção de Dados Pessoais (RIPD/DPIA), respeitados os segredos comercial e industrial da plataforma.
 
-10.2. **Auditorias e Verificações:** A verificação de conformidade da DUDIT poderá ser realizada mediante o fornecimento de declarações técnicas, relatórios de segurança e respostas a questionários de privacidade razoáveis. Caso auditoria adicional seja expressamente exigida por autoridade competente ou legalmente cabível, as Partes acordarão previamente cronograma, escopo e salvaguardas de confidencialidade, de modo a preservar a segurança e o sigilo de dados de outros clientes e parceiros da plataforma.
-
+10.2. **Auditorias e Verificações:** O PARCEIRO poderá solicitar evidências razoáveis de conformidade relacionadas ao tratamento realizado em seu nome. A DUDIT fornecerá informações pertinentes, resguardados os segredos comercial e industrial e os dados de terceiros. Havendo indícios fundamentados de descumprimento ou insuficiência das evidências, as Partes acordarão auditoria proporcional, com escopo, prazo e dever de confidencialidade definidos previamente, sem prejuízo dos poderes da ANPD.
 10.3. **Poderes de Fiscalização da ANPD:** Nenhuma disposição deste Acordo restringe, limita ou prejudica os poderes legais de fiscalização, requisição de informações, auditoria, monitoramento e aplicação de sanções administrativas atribuídos à Autoridade Nacional de Proteção de Dados (ANPD) nos termos da LGPD e de suas regulamentações, comprometendo-se as Partes a cumprir prontamente as determinações e solicitações expedidas pela autoridade.
 
 ---
@@ -195,8 +199,7 @@ A DUDIT fornecerá relatórios e informações complementares conforme forem apu
   b) O exercício regular de direitos em processos judiciais, administrativos ou arbitrais;
   c) O cumprimento de ordens emanadas de autoridades competentes.
 
-11.4. **Cópias de Segurança (Backups Residuais):** O PARCEIRO reconhece que cópias de segurança geradas para fins de integridade e recuperação de desastres não são passíveis de expurgo individualizado imediato devido à natureza compactada e criptografada dos snapshots globais do banco de dados. Tais cópias permanecem isoladas, seguras e inacessíveis para o uso operacional corrente, sendo descontinuadas e sobrescritas de forma automatizada ao longo do ciclo técnico regular de rotação de backups adotado pela infraestrutura `[PRAZO EXATO DE RETENÇÃO TÉCNICA DE BACKUPS: PENDENTE DE AUDITORIA OPERACIONAL EM PRODUÇÃO]`.
-
+11.4. Cópias de segurança residuais poderão permanecer temporariamente após a exclusão da base ativa, com acesso restrito e uso limitado à finalidade de recuperação. A eliminação ocorrerá ao término do ciclo de retenção aplicável, ressalvadas obrigações legais. O prazo de retenção das cópias de segurança depende do ciclo efetivamente aplicável e deverá ser informado após confirmação. O prazo de retenção das cópias não substitui os prazos legais de guarda de outros registros.
 ---
 
 ### CLÁUSULA 12 - RESPONSABILIDADES E INDENIZAÇÃO
@@ -207,11 +210,7 @@ A DUDIT fornecerá relatórios e informações complementares conforme forem apu
   c) A Parte que comprovar a ocorrência de quaisquer das hipóteses do art. 43 da LGPD (não realização do tratamento atribuído, ausência de violação à legislação ou fato exclusivo do titular ou de terceiro) não será responsabilizada;
   d) À Parte que reparar o dano ao titular assiste o direito de regresso contra a outra Parte na medida em que esta tenha dado causa ao evento danoso, nos termos do art. 42, § 4º, da LGPD.
 
-12.2. O PARCEIRO obriga-se a defender, indenizar e manter a DUDIT indene contra quaisquer condenações, perdas comprovadas, acordos judiciais, custas processuais, honorários advocatícios e penalidades administrativas aplicadas pela ANPD decorrentes diretamente de:
-  a) Inserção ou tratamento de dados pessoais no ERP sem fundamento legal idôneo pelo PARCEIRO;
-  b) Prática de comunicações não autorizadas, assédio ou spam pelo PARCEIRO;
-  c) Instruções contrárias à lei emitidas pelo PARCEIRO.
-
+12.2. A Parte que receber reclamação ou demanda relacionada ao tratamento comunicará a outra sem demora injustificada, quando permitido por lei, e facultará sua participação na defesa. A indenização entre as Partes dependerá da comprovação do prejuízo, do nexo causal e da responsabilidade atribuível à Parte envolvida, observada a legislação aplicável. Acordos que imponham obrigações à outra Parte dependerão de sua anuência prévia. As responsabilidades legais por atos de suboperadores ficam preservadas.
 12.3. A DUDIT responderá perante o PARCEIRO pelas perdas e danos comprovados que der causa em decorrência do descumprimento de suas obrigações contratuais ou da legislação de proteção de dados pessoais, observados os critérios de nexo de causalidade e as hipóteses de exclusão legalmente previstas.
 
 12.4. Nenhuma disposição deste Acordo tem por objetivo excluir ou limitar responsabilidades legais cuja exclusão ou limitação seja vedada pela legislação brasileira.

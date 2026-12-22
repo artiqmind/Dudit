@@ -828,7 +828,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
                         {isUserLoggedIn && step === maxStep && (
                             <div className="pt-2 pb-1">
-                                <div className="flex items-start gap-2 p-3 rounded-xl border border-brand-border dark:border-dark-border bg-brand-light-gray/40 dark:bg-dark-surface/40">
+                                <div className="flex items-start gap-2">
                                     <Checkbox id="dpaFinalAgreement" checked={acceptedDpa} onChange={setAcceptedDpa} />
                                     <label htmlFor="dpaFinalAgreement" className="text-xs text-brand-inactive-text dark:text-dark-body cursor-pointer leading-relaxed">
                                         Declaro que li e aceito o{" "}

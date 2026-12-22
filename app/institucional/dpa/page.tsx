@@ -40,7 +40,7 @@ export default function DpaPage() {
                                 Acordo de Tratamento de Dados Pessoais (DPA)
                             </h1>
                             <p className="text-brand-inactive-text text-lg">
-                                Versão 1.1 - Última atualização: Novembro de 2026
+                                Versão 1.0 - Última atualização: Dezembro de 2026
                             </p>
                         </motion.div>
                     </div>

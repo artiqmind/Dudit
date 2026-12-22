@@ -46,7 +46,7 @@ Os links abaixo são referências públicas. O status de aceite de cada conta de
 
 ## Próxima revisão das minutas
 
-As versões DPA 1.3, Privacidade 1.4 e Termos 1.4 são minutas internas. As anteriores foram preservadas.
+As três versões foram consolidadas em 1.0 para o lançamento inicial. As versões antigas dos arquivos de documentos foram removidas. As pendências abaixo continuam abertas.
 
 - Confirmar identidade contratual como pessoa física nos contratos assinados. Railway e Sentry mostram assinaturas, PostHog inclui registro de conclusão. Os nomes aparecem abreviados e a parte cliente está identificada como Dudit.
 - SMTP2GO mostra dados incompletos e referência à LGPD, sem assinatura separada visível. Consultar o suporte sobre correção e cobertura da transferência.
