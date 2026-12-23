@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { MarketplaceFooter } from "./MarketplaceFooter"
 import { updateCartQuantityAction, removeFromCartAction, toggleCartSelectionAction, toggleCartPartnerSelectionAction, switchCartItemVariantAction } from "@/app/actions/marketplace/cart"
+import { updateGuestCartQuantity, removeFromGuestCart } from "@/lib/cart/guest-cart"
 import { Button, Checkbox, IconPlaceholder, AlertModal, DefaultModal, Badge, RadioButton, InfoCard, Tooltip, ListItem, FreePriceStack } from "@/components/reusable"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
@@ -592,6 +593,12 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         }
         if (newQty === currentQty) return
         setCheckoutIssues([])
+        if (!userId) {
+            updateGuestCartQuantity(cartItemId, newQty)
+            setOptimisticItems(prev => ({ ...prev, [cartItemId]: { ...prev[cartItemId], quantity: newQty } }))
+            setCartCount(prev => Math.max(0, prev + newQty - currentQty))
+            return
+        }
         isActionInProgress.current = true
         setOptimisticItems(prev => ({ ...prev, [cartItemId]: { ...prev[cartItemId], quantity: newQty } }))
         setLoading(cartItemId)
@@ -643,6 +650,18 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
             .flatMap((partner: any) => partner.items || [])
             .find((item: any) => item.id === cartItemId)
         const removedItemName = itemToRemove ? getItemName(itemToRemove) : null
+        if (!userId) {
+            removeFromGuestCart(cartItemId)
+            setCartCount(prev => Math.max(0, prev - Number(itemToRemove?.quantity || 0)))
+            notifySuccess(
+                "Item removido",
+                removedItemName
+                    ? `"${removedItemName}" foi removido da sua sacola.`
+                    : "O item foi removido da sua sacola."
+            )
+            setDeleteModal({ open: false, cartItemId: null })
+            return
+        }
         isActionInProgress.current = true
         setLoading(cartItemId)
         try {
@@ -677,6 +696,10 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
     const toggleItemSelection = async (cartItemId: string, currentSelected: boolean) => {
         if (loading || isActionInProgress.current) return
         setCheckoutIssues([])
+        if (!userId) {
+            setOptimisticItems(prev => ({ ...prev, [cartItemId]: { ...prev[cartItemId], selected: !currentSelected } }))
+            return
+        }
         isActionInProgress.current = true
         setOptimisticItems(prev => ({ ...prev, [cartItemId]: { ...prev[cartItemId], selected: !currentSelected } }))
         setLoading(cartItemId)
@@ -696,9 +719,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
     const togglePartnerSelection = async (partnerId: string, items: any[], currentAllSelected: boolean) => {
         if (loading || isActionInProgress.current) return
         setCheckoutIssues([])
-        isActionInProgress.current = true
         const newState = !currentAllSelected
-        setLoading(partnerId)
 
         // Filter to only items that are in stock
         const targetItems = items.filter(item => !isItemOutOfStock(item))
@@ -709,6 +730,11 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
             updates[item.id] = { ...optimisticItems[item.id], selected: newState }
         })
         setOptimisticItems(prev => ({ ...prev, ...updates }))
+
+        if (!userId) return
+
+        isActionInProgress.current = true
+        setLoading(partnerId)
 
         try {
             const token = await getCsrfToken()
@@ -738,7 +764,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
     }
 
     const handleOpenCheckout = (storeKey: string) => {
-        if (!userId) { router.push("/auth/login?next=/cart"); return }
+        if (!userId) { router.push("/auth/login?next=%2Fsacola"); return }
 
         const partnerData = itemsByPartner[storeKey]
         if (partnerData?.isShowcaseActive === false) {

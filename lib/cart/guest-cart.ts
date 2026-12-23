@@ -12,6 +12,8 @@ export interface GuestCartItem {
   storeId?: string | null
   partnerId: string
   partnerName: string
+  partnerLogoUrl?: string | null
+  originalPrice?: number | null
   selectedAddons?: any[]
   addedAt: number
 }
