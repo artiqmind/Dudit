@@ -17,10 +17,28 @@ import type { User } from "@supabase/supabase-js"
 const SESSION_FRESHNESS_SECONDS = 10 * 60 // 10 minutes
 
 /**
- * Determine if user has a password (email identity) based on their identities array.
+ * Determine if user actually has a password set.
+ * Magic Link / OTP users have an `email` identity even when `auth.users.encrypted_password`
+ * is empty, so we check the ground-truth RPC first, then metadata fallback, then identities.
  * FAIL-SAFE: defaults to true (require current password) if uncertain.
  */
-function userHasPassword(user: User): boolean {
+async function userHasPassword(user: User): Promise<boolean> {
+    try {
+        const admin = getAdminClient()
+        const { data, error } = await admin.rpc("user_has_encrypted_password", {
+            p_user_id: user.id,
+        })
+        if (!error && typeof data === "boolean") {
+            return data
+        }
+    } catch {
+        // Fallback below if migration hasn't been applied yet
+    }
+
+    if (user.user_metadata?.has_password === false) {
+        return false
+    }
+
     const identities = user.identities
     if (!identities || identities.length === 0) {
         // Can't determine → fail-safe: assume has password
@@ -97,10 +115,15 @@ export async function getPasswordSecurityInfo(): Promise<{
     const sessionUser = await requireUser()
     const user = (await getFreshAuthUser()) ?? sessionUser
 
+    const [hasPassword, sessionFresh] = await Promise.all([
+        userHasPassword(user),
+        isSessionFresh(user),
+    ])
+
     return {
-        hasPassword: userHasPassword(user),
+        hasPassword,
         provider: getDisplayProvider(user),
-        isSessionFresh: await isSessionFresh(user),
+        isSessionFresh: sessionFresh,
     }
 }
 
@@ -140,7 +163,7 @@ export async function changePasswordAction(data: {
     const user = (await getFreshAuthUser()) ?? sessionUser
 
     // 4. Compute hasPassword server-side (NEVER trust client)
-    const hasPassword = userHasPassword(user)
+    const hasPassword = await userHasPassword(user)
 
     // 5. Session freshness check
     // If user does NOT have an existing password (OAuth account setting password for the first time),
@@ -208,7 +231,13 @@ export async function changePasswordAction(data: {
     const admin = getAdminClient()
     const { error: updateError } = await admin.auth.admin.updateUserById(
         user.id,
-        { password: newPassword }
+        {
+            password: newPassword,
+            user_metadata: {
+                ...(user.user_metadata || {}),
+                has_password: true,
+            },
+        }
     )
 
     if (updateError) {

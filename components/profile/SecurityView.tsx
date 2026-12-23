@@ -124,7 +124,7 @@ export const SecurityView = ({
                             <DisplayRow
                                 icon={LockIcon}
                                 value={hasPassword ? "••••••••" : "Não definida"}
-                                description={hasPassword ? "Senha de acesso à conta." : `Você utiliza login via ${authProvider}. Defina uma senha para também acessar com e-mail e senha.`}
+                                description={hasPassword ? "Senha de acesso à conta." : `Você utiliza login via ${authProvider === "email" ? "link por e-mail" : authProvider}. Defina uma senha para também acessar com e-mail e senha.`}
                                 onEdit={() => setEdit("password", true)}
                             />
                         </motion.div>

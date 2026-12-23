@@ -1,10 +1,40 @@
 import { NextResponse, type NextRequest } from "next/server"
+import { createHash } from "crypto"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { ensureLegalConsents } from "@/lib/legal/ensure-legal-consents"
 import { getSafeRedirectPath } from "@/lib/security/safe-redirect"
 import type { EmailOtpType, User } from "@supabase/supabase-js"
+
+// Short-lived (30s) in-memory dedup for one-time auth tokens/codes that JUST
+// succeeded, preventing duplicate browser requests / email-client redirects /
+// multi-tab races from showing a false "link expired" error while the session
+// was actually created moments earlier for the exact same token.
+const RECENT_AUTH_TOKEN_TTL_MS = 30_000
+const recentAuthTokens = new Map<string, { userId: string; expiresAt: number }>()
+
+function hashCallbackToken(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex").slice(0, 32)
+}
+
+function recordRecentAuthToken(tokenKey: string, userId: string) {
+  const now = Date.now()
+  for (const [k, v] of recentAuthTokens.entries()) {
+    if (v.expiresAt <= now) recentAuthTokens.delete(k)
+  }
+  recentAuthTokens.set(tokenKey, { userId, expiresAt: now + RECENT_AUTH_TOKEN_TTL_MS })
+}
+
+function getRecentAuthTokenUserId(tokenKey: string): string | null {
+  const entry = recentAuthTokens.get(tokenKey)
+  if (!entry) return null
+  if (entry.expiresAt <= Date.now()) {
+    recentAuthTokens.delete(tokenKey)
+    return null
+  }
+  return entry.userId
+}
 
 /**
  * Supabase Auth PKCE and Email Confirmation Callback Route.
@@ -21,6 +51,15 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 export async function GET(request: NextRequest) {
+  // Never consume one-time OTP/PKCE tokens on browser prefetch/prerender probes.
+  const secPurpose = (request.headers.get("sec-purpose") || request.headers.get("purpose") || "").toLowerCase()
+  if (secPurpose.includes("prefetch") || secPurpose.includes("prerender")) {
+    return new NextResponse(null, {
+      status: 204,
+      headers: { "Cache-Control": "private, no-store" },
+    })
+  }
+
   const { searchParams } = new URL(request.url)
   const code = searchParams.get("code")
   const token_hash = searchParams.get("token_hash") || searchParams.get("token")
@@ -106,6 +145,8 @@ export async function GET(request: NextRequest) {
 
   let authSuccess = false
   let authUser: User | null = null
+  const rawOneTimeToken = token_hash || code || ""
+  const tokenKey = rawOneTimeToken ? hashCallbackToken(rawOneTimeToken) : ""
 
   if (token_hash) {
     const { data, error } = await supabase.auth.verifyOtp({
@@ -144,6 +185,17 @@ export async function GET(request: NextRequest) {
   }
 
   if (authSuccess) {
+    if (tokenKey && authUser?.id) {
+      recordRecentAuthToken(tokenKey, authUser.id)
+      redirectResponse.cookies.set("dudit_cb_dedup", `${tokenKey}:${authUser.id}`, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/auth/callback",
+        maxAge: 60,
+      })
+    }
+
     // Sempre limpa cookies de contexto ERP/loja da sessão anterior antes de
     // definir os da nova conta, evitando herança entre contas diferentes.
     redirectResponse.cookies.delete("active_partner_id")
@@ -221,6 +273,26 @@ export async function GET(request: NextRequest) {
     redirectResponse.headers.set("CDN-Cache-Control", "no-store")
 
     return redirectResponse
+  }
+
+  // Se este EXATO token_hash/code acabou de ser consumido com sucesso nos últimos
+  // segundos (ex.: segunda requisição do navegador, scanner do cliente de e-mail ou
+  // outra aba sincronizando sessão) e a sessão ativa pertence ao MESMO usuário,
+  // redireciona normalmente em vez de mostrar falso erro de "link expirado".
+  if (tokenKey) {
+    const recentUserId = getRecentAuthTokenUserId(tokenKey)
+    const dedupCookie = cookieStore.get("dudit_cb_dedup")?.value || ""
+    const cookieMatchesToken = dedupCookie.startsWith(`${tokenKey}:`)
+    const expectedUserId = recentUserId || (cookieMatchesToken ? dedupCookie.slice(tokenKey.length + 1) : null)
+
+    if (expectedUserId) {
+      const { data: currentSessionUser } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }))
+      if (currentSessionUser?.user?.id && currentSessionUser.user.id === expectedUserId) {
+        redirectResponse.headers.set("Cache-Control", "private, no-store")
+        redirectResponse.headers.set("CDN-Cache-Control", "no-store")
+        return redirectResponse
+      }
+    }
   }
 
   // Falha na autenticação ou código/token ausente/expirado

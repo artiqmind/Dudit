@@ -1255,7 +1255,9 @@ export function ProductDetailsPageClient({
         window.open(checkoutWhatsAppUrl, "_blank")
     }, [checkoutWhatsAppUrl, notifyError, product.id, product.store_id, partner.id, partner.isShowcaseActive, isClosedAndBlocking, productAddons.length, validateAddons, userId])
 
-    const isGuestWhatsAppFallback = !userId && canCheckoutViaDudit && Boolean(checkoutWhatsAppUrl)
+    // Guest cart está ativo: visitantes deslogados em lojas com checkout Dudit
+    // veem "Comprar Agora" e "Adicionar à sacola" normalmente.
+    const isGuestWhatsAppFallback = false
 
     const handleAddToCart = useCallback(async () => {
         if (partner.isShowcaseActive === false) {

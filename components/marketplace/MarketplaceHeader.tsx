@@ -7,6 +7,7 @@ import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { useRouter, usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
 import { ShoppingBagIcon, MapPinIcon, ChevronDownIcon, SearchIcon, ChevronRightIcon, ChevronLeftIcon, Package, HeartIcon, ShareIcon, XIcon, PlusIcon } from "@/lib/icons"
+import { getGuestCartCount, GUEST_CART_EVENT } from "@/lib/cart/guest-cart"
 import { useSupabase } from "@/providers/supabase-provider"
 import { Button } from "@/components/reusable/Button"
 import { Switch } from "@/components/reusable/Switch"
@@ -181,7 +182,22 @@ const Header: React.FC<HeaderProps> = ({
         return undefined
     }, [serverUserProfile, serverCartCount])
 
-    const { profile, cartCount, isLoading: isSessionLoading, mutate: mutateSession } = useUserSession(serverSessionData)
+    const { profile, cartCount: sessionCartCount, isLoading: isSessionLoading, mutate: mutateSession } = useUserSession(serverSessionData)
+    const [guestCartCount, setGuestCartCount] = useState(0)
+
+    useEffect(() => {
+        if (profile) return
+        const syncGuestCart = () => setGuestCartCount(getGuestCartCount())
+        syncGuestCart()
+        window.addEventListener(GUEST_CART_EVENT, syncGuestCart)
+        window.addEventListener("storage", syncGuestCart)
+        return () => {
+            window.removeEventListener(GUEST_CART_EVENT, syncGuestCart)
+            window.removeEventListener("storage", syncGuestCart)
+        }
+    }, [profile])
+
+    const cartCount = profile ? sessionCartCount : guestCartCount
 
     const [activeDeliveryAddress, setActiveDeliveryAddress] = useState<{
         street?: string | null

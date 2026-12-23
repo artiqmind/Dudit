@@ -185,6 +185,7 @@ export default function AuthView({
                 options: {
                     emailRedirectTo: `${origin}/auth/callback?mode=login&next=${encodeURIComponent(getSafeRedirectPath(nextParam))}`,
                     shouldCreateUser: true,
+                    data: { has_password: false },
                     captchaToken,
                 },
             })
