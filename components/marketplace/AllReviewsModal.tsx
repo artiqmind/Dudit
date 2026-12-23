@@ -16,6 +16,7 @@ interface ReviewItem {
     id: string
     rating: number
     comment?: string | null
+    images?: string[] | null
     created_at: string
     profiles?: {
         full_name?: string | null
@@ -107,12 +108,18 @@ export function AllReviewsModal({
     const [currentPage, setCurrentPage] = useState(1)
     const [sortBy, setSortBy] = useState<SortOption>("recentes")
     const [ratingFilter, setRatingFilter] = useState<RatingFilter>("todas")
+    const [onlyWithImages, setOnlyWithImages] = useState(false)
     const [reportTarget, setReportTarget] = useState<{ id: string; name: string } | null>(null)
+
+    const reviewsWithImagesCount = useMemo(
+        () => reviews.filter(r => Array.isArray(r.images) && r.images.length > 0).length,
+        [reviews]
+    )
 
     // Reset page when filters/sort change
     useEffect(() => {
         setCurrentPage(1)
-    }, [sortBy, ratingFilter])
+    }, [sortBy, ratingFilter, onlyWithImages])
 
     const filteredAndSortedReviews = useMemo(() => {
         let result = [...reviews]
@@ -120,6 +127,11 @@ export function AllReviewsModal({
         // Apply rating filter
         if (ratingFilter !== "todas") {
             result = result.filter(r => r.rating === parseInt(ratingFilter))
+        }
+
+        // Apply photos filter
+        if (onlyWithImages) {
+            result = result.filter(r => Array.isArray(r.images) && r.images.length > 0)
         }
 
         // Apply sorting
@@ -146,7 +158,7 @@ export function AllReviewsModal({
         }
 
         return result
-    }, [reviews, sortBy, ratingFilter])
+    }, [reviews, sortBy, ratingFilter, onlyWithImages])
 
     const totalPages = Math.max(1, Math.ceil(filteredAndSortedReviews.length / REVIEWS_PER_PAGE))
 
@@ -222,6 +234,33 @@ export function AllReviewsModal({
                             className="flex-1"
                         />
                     </div>
+
+                    {reviewsWithImagesCount > 0 && (
+                        <div className="flex items-center gap-2 mt-3 flex-wrap">
+                            <button
+                                type="button"
+                                onClick={() => setOnlyWithImages(false)}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                                    !onlyWithImages
+                                        ? "bg-brand-green text-white border-brand-green"
+                                        : "bg-transparent text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-green"
+                                }`}
+                            >
+                                Todas ({reviews.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setOnlyWithImages(true)}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                                    onlyWithImages
+                                        ? "bg-brand-green text-white border-brand-green"
+                                        : "bg-transparent text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-green"
+                                }`}
+                            >
+                                Com fotos ({reviewsWithImagesCount})
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Reviews List - scrollable content */}
@@ -279,6 +318,25 @@ export function AllReviewsModal({
                                             </div>
                                             {rev.comment && (
                                                 <p className="text-brand-inactive-text dark:text-dark-body text-sm">{rev.comment}</p>
+                                            )}
+                                            {Array.isArray(rev.images) && rev.images.length > 0 && (
+                                                <div className="mt-3 flex items-center gap-2 flex-wrap">
+                                                    {rev.images.slice(0, 3).map((imgUrl, idx) => (
+                                                        <a
+                                                            key={imgUrl + idx}
+                                                            href={imgUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="w-16 h-16 rounded-lg overflow-hidden border border-brand-border dark:border-dark-border bg-white block hover:opacity-90 transition-opacity"
+                                                        >
+                                                            <img
+                                                                src={imgUrl}
+                                                                alt={`Foto da avaliação ${idx + 1}`}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        </a>
+                                                    ))}
+                                                </div>
                                             )}
 
                                             {showItemInfo && itemName && (

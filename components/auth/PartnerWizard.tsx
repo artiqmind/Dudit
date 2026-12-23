@@ -173,16 +173,26 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
         }
     }, [isVerifyEmailView, resendTimer])
 
+    const resolvePostSignupPath = () => {
+        const announce = searchParams.get("announce")
+        if (announce === "product") {
+            return withAcquisitionParams("/erp/produtos?create=true", searchParams)
+        }
+        if (announce === "service") {
+            return withAcquisitionParams("/erp/servicos?create=true", searchParams)
+        }
+        const rawPlan = (searchParams.get("plan") || "").trim().toLowerCase()
+        if (rawPlan === "crescer" || rawPlan === "escalar") {
+            return `/erp/configuracoes?tab=assinatura&plan=${rawPlan}`
+        }
+        return "/erp/inicio"
+    }
+
     const handleResendEmail = async () => {
         setIsResending(true)
         try {
             const cleanEmail = email.trim().toLowerCase()
-            const announce = searchParams.get("announce")
-            const nextPath = announce === "product"
-                ? withAcquisitionParams("/erp/produtos?create=true", searchParams)
-                : announce === "service"
-                    ? withAcquisitionParams("/erp/servicos?create=true", searchParams)
-                    : "/erp/inicio"
+            const nextPath = resolvePostSignupPath()
 
             const { error: resendErr } = await supabase.auth.resend({
                 type: "signup",
@@ -389,12 +399,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
             if (!isUserLoggedIn) {
                 const cleanEmail = email.trim().toLowerCase()
-                const announce = searchParams.get("announce")
-                const nextPath = announce === "product"
-                    ? withAcquisitionParams("/erp/produtos?create=true", searchParams)
-                    : announce === "service"
-                        ? withAcquisitionParams("/erp/servicos?create=true", searchParams)
-                        : "/erp/inicio"
+                const nextPath = resolvePostSignupPath()
 
                 // Wait for the Turnstile token instead of sending a request that
                 // would be rejected with `captcha_failed`.
@@ -508,15 +513,8 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
 
             if (isUserLoggedIn || createdSession) {
                 try { window.sessionStorage.removeItem(PENDING_PARTNER_VERIFICATION_KEY) } catch { }
-                const announce = searchParams.get("announce")
                 if (typeof window !== "undefined") {
-                    if (announce === "product") {
-                        window.location.href = withAcquisitionParams("/erp/produtos?create=true", searchParams)
-                    } else if (announce === "service") {
-                        window.location.href = withAcquisitionParams("/erp/servicos?create=true", searchParams)
-                    } else {
-                        window.location.href = "/erp/inicio"
-                    }
+                    window.location.href = resolvePostSignupPath()
                 }
             } else {
                 setIsVerifyEmailView(true)

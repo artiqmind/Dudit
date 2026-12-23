@@ -321,6 +321,7 @@ export async function createReviewAction(data: {
   storeId?: string | null
   rating: number
   comment: string
+  images?: string[]
   csrf_token?: string
 }) {
   await requireRateLimit(RateLimitCategory.REVIEW_CREATE)
@@ -441,6 +442,12 @@ export async function createReviewAction(data: {
     }
   }
 
+  const sanitizedImages = Array.isArray(data.images)
+    ? data.images
+        .filter((u): u is string => typeof u === "string" && (u.startsWith("https://") || u.startsWith("http://") || u.startsWith("/")))
+        .slice(0, 3)
+    : []
+
   const { error } = await adminSupabase.from("reviews").insert({
     order_id: data.orderId,
     user_id: userId,
@@ -450,6 +457,7 @@ export async function createReviewAction(data: {
     service_id: data.serviceId,
     rating: data.rating,
     comment: data.comment || null,
+    images: sanitizedImages,
   })
 
   if (error) {

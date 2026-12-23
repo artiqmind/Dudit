@@ -167,6 +167,43 @@ export default function AuthView({
         }
     }, [nextParam])
 
+    const handleMagicLinkAuth = async () => {
+        if (isSubmittingRef.current || isLoading) return
+        const cleanEmail = email.trim().toLowerCase()
+        if (!cleanEmail || !cleanEmail.includes("@")) {
+            setError("Digite seu e-mail acima para receber o link de acesso sem senha.")
+            return
+        }
+        isSubmittingRef.current = true
+        setIsLoading(true)
+        setError(null)
+        try {
+            const origin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || "https://dudit.com.br")
+            const captchaToken = turnstileToken ?? (await turnstileRef.current?.getToken()) ?? undefined
+            const { error: otpError } = await supabase.auth.signInWithOtp({
+                email: cleanEmail,
+                options: {
+                    emailRedirectTo: `${origin}/auth/callback?mode=login&next=${encodeURIComponent(getSafeRedirectPath(nextParam))}`,
+                    shouldCreateUser: true,
+                    captchaToken,
+                },
+            })
+            if (otpError) throw otpError
+            setVerifyContext("signup")
+            changeMode("verify-email")
+            setResendTimer(60)
+            setCanResend(false)
+        } catch (e: any) {
+            console.error("[AUTH MAGIC LINK ERROR]", e)
+            setError(getErrorMessage(e))
+            setTurnstileToken(null)
+            turnstileRef.current?.reset()
+        } finally {
+            isSubmittingRef.current = false
+            setIsLoading(false)
+        }
+    }
+
     const handleGoogleAuth = async () => {
         if (isSubmittingRef.current || isLoading) return
         if (mode === "signup" && !acceptedTerms) return
@@ -668,6 +705,18 @@ export default function AuthView({
                                         <Button type="submit" disabled={isLoading || (mode === "signup" && !acceptedTerms)} className="w-full h-[44px] text-[15px] font-bold mt-2">
                                             {isLoading ? <Spinner size={18} color="white" /> : mode === "login" ? "Entrar" : "Criar Conta"}
                                         </Button>
+
+                                        {mode === "login" && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                disabled={isLoading}
+                                                onClick={handleMagicLinkAuth}
+                                                className="w-full h-[42px] text-[14px] font-medium bg-transparent"
+                                            >
+                                                Entrar com link por e-mail (sem senha)
+                                            </Button>
+                                        )}
                                     </form>
                                 </div>
                             </motion.div>

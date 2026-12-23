@@ -430,6 +430,38 @@ export async function GET(request: NextRequest) {
         })
     }
 
+    // Auto-ativa o checkout nativo Dudit (order_flow = "dudit") para parceiros
+    // elegíveis que ainda estavam no fluxo WhatsApp, evitando passo manual oculto.
+    try {
+      const { data: partnerRow } = await supabase
+        .from("partners")
+        .select("business_info")
+        .eq("id", partnerId)
+        .maybeSingle()
+      const currentBusinessInfo =
+        partnerRow?.business_info && typeof partnerRow.business_info === "object"
+          ? (partnerRow.business_info as Record<string, unknown>)
+          : {}
+      if (!currentBusinessInfo.order_flow || currentBusinessInfo.order_flow === "whatsapp") {
+        await supabase
+          .from("partners")
+          .update({
+            business_info: {
+              ...currentBusinessInfo,
+              order_flow: "dudit",
+            },
+          })
+          .eq("id", partnerId)
+      }
+      await supabase
+        .from("stores")
+        .update({ order_flow: "dudit" })
+        .eq("partner_id", partnerId)
+        .or("order_flow.is.null,order_flow.eq.whatsapp")
+    } catch (flowErr) {
+      console.warn("[MP OAuth] Could not auto-enable dudit order_flow:", flowErr)
+    }
+
     // limpa cache
     try {
       const [{ revalidateCart }, { invalidateMarketplaceCapabilitiesCache }] = await Promise.all([

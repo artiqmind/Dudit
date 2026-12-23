@@ -20,6 +20,7 @@ import {
     getSuperFreteStatusAction,
     connectSuperFreteAction,
     disconnectSuperFreteAction,
+    enableNationalShippingOnExistingProductsAction,
     setupSuperFreteWebhookAction,
     saveSuperFreteConfigAction,
     type SuperFreteStatus,
@@ -558,6 +559,7 @@ export const IntegrationsSubPage = ({
 
     // SuperFrete integration state
     const [sfStatus, setSfStatus] = useState<SuperFreteStatus | null>(null)
+    const [sfIsEnablingProducts, setSfIsEnablingProducts] = useState(false)
     const [sfIsLoading, setSfIsLoading] = useState(false)
     const [sfActiveTab, setSfActiveTab] = useState<"connect" | "settings">("connect")
     const [sfTokenInput, setSfTokenInput] = useState("")
@@ -997,6 +999,26 @@ export const IntegrationsSubPage = ({
             toast.error(`Erro: ${err.message}`)
         } finally {
             setSfIsFixingWebhook(false)
+        }
+    }
+
+    const handleSfEnableOnProducts = async () => {
+        setSfIsEnablingProducts(true)
+        try {
+            const res = await enableNationalShippingOnExistingProductsAction()
+            if (res.success) {
+                if ((res.updatedCount || 0) > 0) {
+                    toast.success(`Envio nacional ativado em ${res.updatedCount} produto(s)!`)
+                } else {
+                    toast.info("Todos os seus produtos físicos já estão com envio nacional ativado.")
+                }
+            } else {
+                toast.error(res.error || "Erro ao ativar envio nacional nos produtos.")
+            }
+        } catch (err: any) {
+            toast.error(err?.message || "Erro inesperado ao atualizar produtos.")
+        } finally {
+            setSfIsEnablingProducts(false)
         }
     }
 
@@ -2198,15 +2220,24 @@ export const IntegrationsSubPage = ({
                                                         Saber mais
                                                     </Button>
                                                     {(sfStatus?.connected || superfreteConnected) && (
-                                                        <Button
-                                                            variant="link"
-                                                            onClick={() => {
-                                                                setSfActiveTab("settings")
-                                                                setActiveModal("superfreteConfig")
-                                                            }}
-                                                        >
-                                                            Configurar
-                                                        </Button>
+                                                        <>
+                                                            <Button
+                                                                variant="link"
+                                                                onClick={() => {
+                                                                    setSfActiveTab("settings")
+                                                                    setActiveModal("superfreteConfig")
+                                                                }}
+                                                            >
+                                                                Configurar
+                                                            </Button>
+                                                            <Button
+                                                                variant="link"
+                                                                disabled={sfIsEnablingProducts}
+                                                                onClick={handleSfEnableOnProducts}
+                                                            >
+                                                                {sfIsEnablingProducts ? "Ativando..." : "Ativar nos produtos"}
+                                                            </Button>
+                                                        </>
                                                     )}
                                                 </div>
                                                 <Switch

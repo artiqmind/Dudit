@@ -837,6 +837,25 @@ export async function onOrderStatusChanged(
         origin,
       })
     }
+
+    const buyerId = order.buyer_id as string | null
+    if (buyerId) {
+      const userId = await resolveCustomerUserId({ buyerId })
+      if (userId) {
+        await notifyCustomer({
+          userId,
+          type: "order_created",
+          entityType: "order",
+          entityId: orderId,
+          partnerId,
+          customerId: (order.customer_id as string) || (order.buyer_id as string) || undefined,
+          phone: (order.buyer_phone as string) || undefined,
+          storeId,
+          ctx: { ...ctx, orderNumber },
+          origin,
+        })
+      }
+    }
     return
   }
 

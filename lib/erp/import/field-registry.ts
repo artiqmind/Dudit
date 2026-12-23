@@ -28,7 +28,9 @@ const productFields: FieldDef[] = [
       "variant sku", "código interno", "codigo interno",
       "referencia", "ref", "código do produto", "codigo do produto",
       "cód interno", "cod interno", "code", "part number", "cod prod",
-      "cód prod", "cod_item", "código item", "codigo item", "código", "codigo"
+      "cód prod", "cod_item", "código item", "codigo item", "código", "codigo",
+      "sku da variação", "sku da variacao", "sku variação", "sku variacao",
+      "código do anúncio", "codigo do anuncio"
     ]
   },
   {
@@ -36,12 +38,13 @@ const productFields: FieldDef[] = [
     label: "Código do Pai (Variação)",
     type: "string",
     example: "CAM-ALGODÃO",
-    description: "Código/SKU do produto pai (Tiny, Bling, WooCommerce) ou Handle/Identificador URL (Shopify, Nuvemshop) para agrupar variações automaticamente",
+    description: "Código/SKU do produto pai (Tiny, Bling, Shopee, WooCommerce) ou Handle/Identificador URL (Shopify, Nuvemshop) para agrupar variações automaticamente",
     synonyms: [
       "código do pai", "codigo do pai", "código pai", "codigo pai",
       "cod pai", "cód pai", "sku pai", "sku do pai", "produto pai",
       "referência pai", "referencia pai", "parent", "parent sku",
-      "parent_sku", "identificador url", "handle"
+      "parent_sku", "identificador url", "handle", "sku principal",
+      "código do produto pai", "codigo do produto pai"
     ]
   },
   {
@@ -60,7 +63,9 @@ const productFields: FieldDef[] = [
       "código barras", "codigo barras", "barra", "barras", "barcode",
       "gtin", "ean", "ean13", "ean-13", "ean8", "ean-8", "upc",
       "gtin/ean", "ean/gtin", "gtin ean", "ean gtin", "código gtin",
-      "codigo gtin", "código ean", "codigo ean"
+      "codigo gtin", "código ean", "codigo ean",
+      "código universal de produto", "codigo universal de produto",
+      "código universal", "codigo universal"
     ]
   },
   {
@@ -171,32 +176,32 @@ const productFields: FieldDef[] = [
     label: "Atributo 1 (Nome)",
     type: "string",
     example: "Cor",
-    description: "Nome do 1º atributo de variação (Shopify, Nuvemshop, WooCommerce)",
-    synonyms: ["option1 name", "nome da variação 1", "nome da variacao 1", "attribute 1 name", "atributo 1", "atributo 1 nome"]
+    description: "Nome do 1º atributo de variação (Shopify, Nuvemshop, Shopee, WooCommerce)",
+    synonyms: ["option1 name", "nome da variação 1", "nome da variacao 1", "variação 1", "variacao 1", "attribute 1 name", "atributo 1", "atributo 1 nome"]
   },
   {
     name: "option1_value",
     label: "Atributo 1 (Valor)",
     type: "string",
     example: "Branca",
-    description: "Valor do 1º atributo de variação (Shopify, Nuvemshop, WooCommerce)",
-    synonyms: ["option1 value", "valor da variação 1", "valor da variacao 1", "attribute 1 value(s)", "attribute 1 value", "atributo 1 valor"]
+    description: "Valor do 1º atributo de variação (Shopify, Nuvemshop, Shopee, Mercado Livre, WooCommerce)",
+    synonyms: ["option1 value", "valor da variação 1", "valor da variacao 1", "opção 1", "opcao 1", "opção da variação 1", "opcao da variacao 1", "cor", "attribute 1 value(s)", "attribute 1 value", "atributo 1 valor"]
   },
   {
     name: "option2_name",
     label: "Atributo 2 (Nome)",
     type: "string",
     example: "Tamanho",
-    description: "Nome do 2º atributo de variação (Shopify, Nuvemshop, WooCommerce)",
-    synonyms: ["option2 name", "nome da variação 2", "nome da variacao 2", "attribute 2 name", "atributo 2", "atributo 2 nome"]
+    description: "Nome do 2º atributo de variação (Shopify, Nuvemshop, Shopee, WooCommerce)",
+    synonyms: ["option2 name", "nome da variação 2", "nome da variacao 2", "variação 2", "variacao 2", "attribute 2 name", "atributo 2", "atributo 2 nome"]
   },
   {
     name: "option2_value",
     label: "Atributo 2 (Valor)",
     type: "string",
     example: "P",
-    description: "Valor do 2º atributo de variação (Shopify, Nuvemshop, WooCommerce)",
-    synonyms: ["option2 value", "valor da variação 2", "valor da variacao 2", "attribute 2 value(s)", "attribute 2 value", "atributo 2 valor"]
+    description: "Valor do 2º atributo de variação (Shopify, Nuvemshop, Shopee, Mercado Livre, WooCommerce)",
+    synonyms: ["option2 value", "valor da variação 2", "valor da variacao 2", "opção 2", "opcao 2", "opção da variação 2", "opcao da variacao 2", "tamanho", "attribute 2 value(s)", "attribute 2 value", "atributo 2 valor"]
   },
   {
     name: "status",
@@ -288,7 +293,7 @@ const productFields: FieldDef[] = [
       "peso bruto (g)", "peso bruto g", "peso bruto (kg)", "peso bruto kg",
       "peso bruto (gramas)", "peso bruto gramas", "variant grams",
       "peso total (g)", "peso total g", "peso bruto", "gross weight", "peso total",
-      "peso com embalagem", "peso embalagem"
+      "peso com embalagem", "peso embalagem", "peso", "weight", "peso (kg)", "peso kg"
     ]
   },
   {

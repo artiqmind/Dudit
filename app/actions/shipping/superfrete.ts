@@ -289,6 +289,66 @@ export async function connectSuperFreteAction(payload: {
   }
 }
 
+export async function enableNationalShippingOnExistingProductsAction(): Promise<{
+  success: boolean
+  updatedCount?: number
+  error?: string
+}> {
+  await requireRateLimit(RateLimitCategory.ERP_GENERAL)
+
+  const user = await requireUser()
+  const ctx = await getCurrentPartnerContext()
+  if (!ctx) return { success: false, error: "Contexto de ERP não encontrado" }
+  await requirePartnerAccessWithPermission(ctx.partnerId, "settings", "settings_integrations", user)
+
+  const supabase = getAdminClient()
+
+  try {
+    const integration = await getSuperFreteIntegration(supabase, ctx.partnerId)
+    if (!integration || integration.status !== "connected") {
+      return { success: false, error: "Conecte sua conta SuperFrete antes de ativar envio nacional nos produtos." }
+    }
+
+    const { data: products, error: fetchErr } = await supabase
+      .from("products")
+      .select("id, fulfillment_modes, product_type")
+      .eq("partner_id", ctx.partnerId)
+      .is("deleted_at", null)
+
+    if (fetchErr) {
+      return { success: false, error: fetchErr.message }
+    }
+
+    let updatedCount = 0
+    for (const prod of products || []) {
+      const pType = String((prod as any).product_type || "Físico")
+      if (pType !== "Físico") continue
+      const currentModes: string[] = Array.isArray((prod as any).fulfillment_modes)
+        ? (prod as any).fulfillment_modes
+        : ["delivery", "pickup"]
+      if (currentModes.includes("shipping")) continue
+      const nextModes = Array.from(new Set([...currentModes, "shipping"]))
+      const { error: updErr } = await supabase
+        .from("products")
+        .update({ fulfillment_modes: nextModes })
+        .eq("id", prod.id)
+        .eq("partner_id", ctx.partnerId)
+      if (!updErr) updatedCount++
+    }
+
+    if (updatedCount > 0) {
+      try {
+        const { revalidateProducts, revalidateCart } = await import("@/lib/utils/revalidation")
+        await Promise.all([revalidateProducts(ctx.partnerId), revalidateCart()])
+      } catch { }
+    }
+
+    return { success: true, updatedCount }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Erro ao atualizar produtos." }
+  }
+}
+
 export async function disconnectSuperFreteAction(): Promise<{ success: boolean; error?: string }> {
   await requireRateLimit(RateLimitCategory.ERP_GENERAL)
 

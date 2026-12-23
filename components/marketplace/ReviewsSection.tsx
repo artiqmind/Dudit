@@ -18,6 +18,7 @@ interface ReviewItem {
     id: string
     rating: number
     comment?: string | null
+    images?: string[] | null
     created_at: string
     profiles?: {
         full_name?: string | null
@@ -84,6 +85,7 @@ export function ReviewsSection({ reviews, showItemInfo = false, className = "", 
     const [reportTarget, setReportTarget] = useState<{ id: string; name: string } | null>(null)
     const [currentPage, setCurrentPage] = useState(1)
     const [showAllReviewsModal, setShowAllReviewsModal] = useState(false)
+    const [onlyWithImages, setOnlyWithImages] = useState(false)
 
     const avgRating = reviews.length > 0
         ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
@@ -94,15 +96,27 @@ export function ReviewsSection({ reviews, showItemInfo = false, className = "", 
         count: reviews.filter(r => r.rating === star).length
     }))
 
-    const totalPages = Math.max(1, Math.ceil(reviews.length / REVIEWS_PER_PAGE))
+    const reviewsWithImagesCount = useMemo(
+        () => reviews.filter(r => Array.isArray(r.images) && r.images.length > 0).length,
+        [reviews]
+    )
+
+    const filteredReviews = useMemo(
+        () => onlyWithImages
+            ? reviews.filter(r => Array.isArray(r.images) && r.images.length > 0)
+            : reviews,
+        [reviews, onlyWithImages]
+    )
+
+    const totalPages = Math.max(1, Math.ceil(filteredReviews.length / REVIEWS_PER_PAGE))
 
     const displayedReviews = useMemo(() => {
         const start = (currentPage - 1) * REVIEWS_PER_PAGE
-        return reviews.slice(start, start + REVIEWS_PER_PAGE)
-    }, [reviews, currentPage])
+        return filteredReviews.slice(start, start + REVIEWS_PER_PAGE)
+    }, [filteredReviews, currentPage])
 
-    const initialReviews = useMemo(() => reviews.slice(0, initialDisplayCount), [reviews, initialDisplayCount])
-    const hasMoreReviews = reviews.length > initialDisplayCount
+    const initialReviews = useMemo(() => filteredReviews.slice(0, initialDisplayCount), [filteredReviews, initialDisplayCount])
+    const hasMoreReviews = filteredReviews.length > initialDisplayCount
 
     if (reviews.length === 0) {
         return (
@@ -143,6 +157,33 @@ export function ReviewsSection({ reviews, showItemInfo = false, className = "", 
                         })}
                     </div>
                 </div>
+
+                {reviewsWithImagesCount > 0 && (
+                    <div className="flex items-center gap-2 mb-6 flex-wrap">
+                        <button
+                            type="button"
+                            onClick={() => { setOnlyWithImages(false); setCurrentPage(1) }}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                                !onlyWithImages
+                                    ? "bg-brand-green text-white border-brand-green"
+                                    : "bg-transparent text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-green"
+                            }`}
+                        >
+                            Todas ({reviews.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => { setOnlyWithImages(true); setCurrentPage(1) }}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                                onlyWithImages
+                                    ? "bg-brand-green text-white border-brand-green"
+                                    : "bg-transparent text-brand-inactive-text dark:text-dark-body border-brand-border dark:border-dark-border hover:border-brand-green"
+                            }`}
+                        >
+                            Com fotos ({reviewsWithImagesCount})
+                        </button>
+                    </div>
+                )}
 
                 <div className="space-y-6">
                     {currentPage === 1 && hasMoreReviews ? (
@@ -191,6 +232,25 @@ export function ReviewsSection({ reviews, showItemInfo = false, className = "", 
                                         </div>
                                         {rev.comment && (
                                             <p className="text-brand-inactive-text dark:text-dark-body text-sm">{rev.comment}</p>
+                                        )}
+                                        {Array.isArray(rev.images) && rev.images.length > 0 && (
+                                            <div className="mt-3 flex items-center gap-2 flex-wrap">
+                                                {rev.images.slice(0, 3).map((imgUrl, idx) => (
+                                                    <a
+                                                        key={imgUrl + idx}
+                                                        href={imgUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="w-16 h-16 rounded-lg overflow-hidden border border-brand-border dark:border-dark-border bg-white block hover:opacity-90 transition-opacity"
+                                                    >
+                                                        <img
+                                                            src={imgUrl}
+                                                            alt={`Foto da avaliação ${idx + 1}`}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    </a>
+                                                ))}
+                                            </div>
                                         )}
 
                                         {showItemInfo && itemName && (
@@ -292,6 +352,25 @@ export function ReviewsSection({ reviews, showItemInfo = false, className = "", 
                                     </div>
                                     {rev.comment && (
                                         <p className="text-brand-inactive-text dark:text-dark-body text-sm">{rev.comment}</p>
+                                    )}
+                                    {Array.isArray(rev.images) && rev.images.length > 0 && (
+                                        <div className="mt-3 flex items-center gap-2 flex-wrap">
+                                            {rev.images.slice(0, 3).map((imgUrl, idx) => (
+                                                <a
+                                                    key={imgUrl + idx}
+                                                    href={imgUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="w-16 h-16 rounded-lg overflow-hidden border border-brand-border dark:border-dark-border bg-white block hover:opacity-90 transition-opacity"
+                                                >
+                                                    <img
+                                                        src={imgUrl}
+                                                        alt={`Foto da avaliação ${idx + 1}`}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                </a>
+                                            ))}
+                                        </div>
                                     )}
 
                                     {showItemInfo && itemName && (

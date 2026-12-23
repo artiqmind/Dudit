@@ -42,14 +42,17 @@ export function StoreTrustSummaryCard({
   })
 
   const showRating = metrics.rating > 0
+  const isNewStore = metrics.totalSales === 0
   const issueFreeText =
     metrics.issueFreeRate != null && metrics.totalOrders90d >= 3
       ? `${metrics.issueFreeRate}%`
-      : "Sem histórico"
+      : isNewStore
+        ? "Em avaliação"
+        : "Sem ocorrências"
   const onTimeText =
     metrics.onTimeResponseRate != null
       ? `${metrics.onTimeResponseRate}%`
-      : "Sem ocorrências"
+      : "Atendimento ativo"
 
   return (
     <div
@@ -134,10 +137,10 @@ export function StoreTrustSummaryCard({
       <div className="grid grid-cols-3 gap-2 pt-4 border-t border-brand-border dark:border-dark-border text-center select-none">
         <div className="flex flex-col items-center">
           <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-            {metrics.totalSales}
+            {isNewStore ? "Loja nova" : metrics.totalSales}
           </span>
           <span className="text-[10px] font-semibold text-brand-inactive-text dark:text-dark-body mt-0.5">
-            Vendas
+            {isNewStore ? "Recém-chegada" : "Vendas"}
           </span>
         </div>
         <div className="flex flex-col items-center border-x border-brand-border dark:border-dark-border">
@@ -156,6 +159,12 @@ export function StoreTrustSummaryCard({
             Respostas no prazo
           </span>
         </div>
+      </div>
+
+      {/* Selo de proteção de pagamento */}
+      <div className="mt-3 pt-3 border-t border-brand-border/60 dark:border-dark-border/60 flex items-center justify-center gap-1.5 text-[11px] font-medium text-brand-inactive-text dark:text-dark-body">
+        <span className="inline-block w-2 h-2 rounded-full bg-brand-green shrink-0" />
+        <span>Pagamento protegido pelo Mercado Pago</span>
       </div>
     </div>
   )

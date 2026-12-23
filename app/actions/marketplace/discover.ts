@@ -277,16 +277,27 @@ function determineDisplayScope(_items: WithTier[], ctx: DiscoverCtx): "city" | "
 }
 
 function getScopedPartnerIds(tiers: PartnerTiers, ctx: DiscoverCtx): string[] {
-    if (ctx.scope === "city") return [...tiers.cityIds]
-    if (ctx.scope === "state") return [...tiers.stateIds]
+    if (ctx.scope === "city") {
+        // Fallback para catálogo nacional quando a cidade do visitante ainda não possui lojas
+        return tiers.cityIds.size > 0 ? [...tiers.cityIds] : [...tiers.allIds]
+    }
+    if (ctx.scope === "state") {
+        return tiers.stateIds.size > 0 ? [...tiers.stateIds] : [...tiers.allIds]
+    }
     return [...tiers.allIds]
 }
 
 // ─── Filter items to match display scope ────────────────────────────────────
 
 function filterByScope<T extends WithTier>(items: T[], displayScope: "city" | "state" | "country"): T[] {
-    if (displayScope === "city") return items.filter(i => i._tier === 0)
-    if (displayScope === "state") return items.filter(i => i._tier === 0 || i._tier === 1)
+    if (displayScope === "city") {
+        const local = items.filter(i => i._tier === 0)
+        return local.length > 0 ? local : items
+    }
+    if (displayScope === "state") {
+        const regional = items.filter(i => i._tier === 0 || i._tier === 1)
+        return regional.length > 0 ? regional : items
+    }
     return items
 }
 

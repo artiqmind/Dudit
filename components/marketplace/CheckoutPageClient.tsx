@@ -308,15 +308,20 @@ export function CheckoutPageClient() {
     }, [user?.id, sessionData?.partnerId])
 
     useEffect(() => {
-        const stored = sessionStorage.getItem("checkout_session")
+        const stored =
+            sessionStorage.getItem("checkout_session") ||
+            localStorage.getItem("checkout_session_backup")
         if (stored) {
             try {
-                setSessionData(JSON.parse(stored))
+                const parsed = JSON.parse(stored)
+                setSessionData(parsed)
+                sessionStorage.setItem("checkout_session", stored)
+                localStorage.setItem("checkout_session_backup", stored)
             } catch {
-                router.push("/")
+                router.push("/sacola")
             }
         } else {
-            router.push("/")
+            router.push("/sacola")
         }
         setPageLoading(false)
     }, [router])

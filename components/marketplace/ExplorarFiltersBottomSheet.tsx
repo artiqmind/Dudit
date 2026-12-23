@@ -24,6 +24,7 @@ export interface AppliedFilters {
     promoOn: boolean
     condition?: string
     shipping?: boolean
+    inStock?: boolean
     minRating?: number | null
     delivery?: DeliveryFilter
     maxDistanceKm?: number | null
@@ -52,6 +53,7 @@ interface ExplorarFiltersBottomSheetProps {
     serviceCategories: { name: string; icon_url: string | null }[]
     partnerCategories: { name: string; icon_url: string | null }[]
     shipping?: boolean
+    inStock?: boolean
     userProfile?: any
     filterConfig?: FilterConfig
     minRating?: number | null
@@ -105,6 +107,7 @@ export function ExplorarFiltersBottomSheet({
     delivery = "",
     maxDistanceKm = null,
     showcaseOnly = false,
+    inStock = false,
     groupByProximity = true,
     showProximityGrouping = false,
     brands = [],
@@ -138,6 +141,7 @@ export function ExplorarFiltersBottomSheet({
     const [draftPromo, setDraftPromo] = useState(promoOn)
     const [draftCondition, setDraftCondition] = useState(selectedCondition || "")
     const [draftShipping, setDraftShipping] = useState(shipping === true)
+    const [draftInStock, setDraftInStock] = useState(inStock === true)
     const [draftMinRating, setDraftMinRating] = useState<number | null>(minRating)
     const [draftDelivery, setDraftDelivery] = useState<DeliveryFilter>(delivery)
     const [draftMaxDistance, setDraftMaxDistance] = useState<number | null>(maxDistanceKm)
@@ -154,6 +158,7 @@ export function ExplorarFiltersBottomSheet({
         setDraftPromo(promoOn)
         setDraftCondition(selectedCondition || "")
         setDraftShipping(shipping === true)
+        setDraftInStock(inStock === true)
         setDraftMinRating(minRating)
         setDraftDelivery(delivery)
         setDraftMaxDistance(maxDistanceKm)
@@ -177,6 +182,7 @@ export function ExplorarFiltersBottomSheet({
         || draftPromo
         || !!draftCondition
         || draftShipping
+        || draftInStock
         || !!draftMinRating
         || !!draftDelivery
         || !!draftMaxDistance
@@ -205,6 +211,7 @@ export function ExplorarFiltersBottomSheet({
             promoOn: draftPromo,
             condition: draftCondition,
             shipping: draftShipping,
+            inStock: draftInStock,
             minRating: draftMinRating,
             delivery: draftDelivery,
             maxDistanceKm: draftMaxDistance,
@@ -581,6 +588,18 @@ export function ExplorarFiltersBottomSheet({
                         checked={draftShipping}
                         onChange={setDraftShipping}
                         label="Envio fácil"
+                        className="w-full px-1 py-1"
+                    />
+                </section>
+            )}
+
+            {/* Em estoque Section */}
+            {!isStoreMode && normalizedDraftType !== "servicos" && normalizedDraftType !== "planos" && (
+                <section>
+                    <Checkbox
+                        checked={draftInStock}
+                        onChange={setDraftInStock}
+                        label="Apenas em estoque"
                         className="w-full px-1 py-1"
                     />
                 </section>

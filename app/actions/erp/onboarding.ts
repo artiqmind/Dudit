@@ -92,6 +92,20 @@ async function createInitialProduct(
     const skuBase = generateSKUBase(params.name)
     const now = getBrasiliaTime()
 
+    let defaultFulfillmentModes = ["delivery", "pickup"]
+    try {
+        const { data: sfIntegration } = await admin
+            .from("partner_integrations")
+            .select("id")
+            .eq("partner_id", params.partnerId)
+            .eq("provider", "superfrete")
+            .eq("status", "connected")
+            .maybeSingle()
+        if (sfIntegration?.id) {
+            defaultFulfillmentModes = ["delivery", "pickup", "shipping"]
+        }
+    } catch { }
+
     let lastError: any = null
     for (let attempt = 0; attempt < 3; attempt++) {
         const sku = attempt > 0 ? generateSKUWithSuffix(skuBase, attempt) : skuBase
@@ -119,7 +133,7 @@ async function createInitialProduct(
             availability_value: 0,
             availability_unit: "Dias",
             technical_specs: {},
-            fulfillment_modes: ["delivery", "pickup"],
+            fulfillment_modes: defaultFulfillmentModes,
             tags: [],
             moderation_status: "approved",
             created_at: now,

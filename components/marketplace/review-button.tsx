@@ -37,6 +37,8 @@ export function ReviewButton({
 
   const [ratings, setRatings] = useState<Record<string, number>>({})
   const [comments, setComments] = useState<Record<string, string>>({})
+  const [reviewImages, setReviewImages] = useState<Record<string, string[]>>({})
+  const [uploadingItemId, setUploadingItemId] = useState<string | null>(null)
 
   const isItemReviewed = (item: any) => {
     return reviewedItemsSet?.has(`${orderId}:${item.product_id || item.service_id}`) ?? false
@@ -52,11 +54,107 @@ export function ReviewButton({
       })
       setRatings(initialRatings)
       setComments(initialComments)
+      setReviewImages({})
     }
   }, [open, items])
 
   const csrfToken = useCSRFToken()
   const { success, error: notifyError } = useNotification()
+
+  const handleUploadReviewImages = async (itemId: string, fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const existing = reviewImages[itemId] || []
+    const remainingSlots = Math.max(0, 3 - existing.length)
+    if (remainingSlots === 0) {
+      notifyError("Limite atingido", "Você pode enviar no máximo 3 fotos por item.")
+      return
+    }
+    const files = Array.from(fileList).slice(0, remainingSlots)
+    setUploadingItemId(itemId)
+    try {
+      const uploadedUrls: string[] = []
+      for (const file of files) {
+        const formData = new FormData()
+        formData.append("file", file)
+        const res = await fetch("/api/upload-image?uploadType=reviews", {
+          method: "POST",
+          headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+          body: formData,
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok || !json?.url) {
+          notifyError("Erro ao enviar foto", json?.error || "Não foi possível enviar a imagem.")
+          continue
+        }
+        uploadedUrls.push(String(json.url))
+      }
+      if (uploadedUrls.length > 0) {
+        setReviewImages((prev) => ({
+          ...prev,
+          [itemId]: [...(prev[itemId] || []), ...uploadedUrls].slice(0, 3),
+        }))
+      }
+    } catch {
+      notifyError("Erro ao enviar foto", "Falha de rede ao enviar a imagem.")
+    } finally {
+      setUploadingItemId(null)
+    }
+  }
+
+  const removeReviewImage = (itemId: string, idx: number) => {
+    setReviewImages((prev) => ({
+      ...prev,
+      [itemId]: (prev[itemId] || []).filter((_, i) => i !== idx),
+    }))
+  }
+
+  const renderImageUploader = (itemId: string, disabled: boolean) => {
+    const imgs = reviewImages[itemId] || []
+    const isUploading = uploadingItemId === itemId
+    return (
+      <div className={`space-y-2 ${disabled ? "opacity-60 pointer-events-none" : ""}`}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-brand-dark dark:text-dark-heading">
+            Fotos (opcional — até 3)
+          </span>
+          <span className="text-[11px] text-brand-inactive-text dark:text-dark-body">
+            {imgs.length}/3
+          </span>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {imgs.map((url, idx) => (
+            <div key={url + idx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-brand-border dark:border-dark-border bg-white">
+              <img src={url} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removeReviewImage(itemId, idx)}
+                className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white text-[11px] flex items-center justify-center hover:bg-black"
+                aria-label="Remover foto"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {imgs.length < 3 && (
+            <label className="w-16 h-16 rounded-lg border border-dashed border-brand-border dark:border-dark-border flex flex-col items-center justify-center text-[11px] text-brand-inactive-text hover:border-brand-green hover:text-brand-green cursor-pointer transition-colors">
+              <span>{isUploading ? "..." : "+ Foto"}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/avif"
+                multiple
+                disabled={disabled || isUploading}
+                className="hidden"
+                onChange={(e) => {
+                  void handleUploadReviewImages(itemId, e.target.files)
+                  e.target.value = ""
+                }}
+              />
+            </label>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   if (reviewableItems.length === 0) return null
 
@@ -76,6 +174,7 @@ export function ReviewButton({
       const promises = itemsToReview.map((item) => {
         const itemRating = ratings[item.id] ?? 5
         const itemComment = comments[item.id] ?? ""
+        const itemImages = reviewImages[item.id] || []
         return createReviewAction({
           orderId,
           partnerId,
@@ -84,6 +183,7 @@ export function ReviewButton({
           serviceId: item.service_id || null,
           rating: itemRating,
           comment: itemComment,
+          images: itemImages,
           csrf_token: csrfToken || undefined,
         })
       })
@@ -222,6 +322,7 @@ export function ReviewButton({
                         className="resize-none rounded-xl border-brand-border focus:ring-brand-green/20"
                       />
                     </div>
+                    {!isReviewed && renderImageUploader(item.id, isReviewed)}
                   </>
                 )
               })()
@@ -316,6 +417,7 @@ export function ReviewButton({
                           showCharacterCount
                           className="resize-none rounded-xl border-brand-border focus:ring-brand-green/20"
                         />
+                        {!isReviewed && renderImageUploader(item.id, isReviewed)}
                       </div>
                     </div>
                   )

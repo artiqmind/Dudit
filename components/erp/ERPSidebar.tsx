@@ -136,7 +136,7 @@ const navItems: NavItem[] = [
 
 const PLAN_GATED_MINIMUM: Record<string, "crescer" | "escalar"> = {
     "/erp/lojas": "escalar",
-    "/erp/entregas": "escalar",
+    "/erp/entregas": "crescer",
     "/erp/logistica": "escalar",
     "/erp/transacoes": "crescer",
     "/erp/transacoes/dre": "escalar",
@@ -194,7 +194,7 @@ function ErpPlanGatedNavItem({
     const minimumPlan = PLAN_GATED_MINIMUM[href]
     const unlockedByLogisticsAddon =
         (hasSuperFreteAddon && (href === "/erp/entregas" || href === "/erp/logistica")) ||
-        (hasSellingPackAddon && href === "/erp/devolucoes")
+        (hasSellingPackAddon && (href === "/erp/devolucoes" || href === "/erp/estatisticas"))
     const required =
         minimumPlan && !unlockedByLogisticsAddon && !hasMinimumPlan(planSlug, minimumPlan)
             ? minimumPlan
@@ -341,7 +341,7 @@ export function ERPSidebar() {
                 if (item.label === "Produtos" && !sellsProducts && !sellsServices) return null; // Only show if they sell anything at all (but usually products. The label is Produtos for the catalogue.)
                 if (item.label === "Produtos" && !sellsProducts && sellsServices) return null; // Don't show products if they only sell services
                 if (item.label === "Serviços" && !sellsServices) return null;
-                if (item.label === "Desempenho" && !productivityResourceActive && !reportsResourceActive) return null;
+                if (item.label === "Desempenho" && !productivityResourceActive && !reportsResourceActive && !(isQuick && (hasMinimumPlan(planSlug, "crescer") || hasSellingPackAddon))) return null;
 
                 if (isDesapego) {
                     // Desapego / Anúncio Rápido navigation: strictly Início, Produtos, Serviços, Configurações (direct links only)
@@ -358,8 +358,17 @@ export function ERPSidebar() {
                 }
 
                 if (isQuick) {
-                    // Vitrine Online / Catálogo navigation: Início, Vendas, Produtos, Serviços, Clientes, Marketing, Configurações
-                    const allowed = new Set(["Início", "Vendas", "Produtos", "Serviços", "Clientes", "Marketing", "Configurações"])
+                    // Vitrine Online / Catálogo navigation: inclui Dashboard e Desempenho para planos pagos / Pacote Venda Online
+                    const allowed = new Set([
+                        "Início",
+                        "Vendas",
+                        "Produtos",
+                        "Serviços",
+                        "Clientes",
+                        "Marketing",
+                        "Configurações",
+                        ...(hasMinimumPlan(planSlug, "crescer") || hasSellingPackAddon ? ["Dashboard", "Desempenho"] : []),
+                    ])
                     if (!allowed.has(item.label)) return null
                 }
 
@@ -423,7 +432,10 @@ export function ERPSidebar() {
                             return recurringGroupActive
                         }
                         if (item.label === "Desempenho") {
-                            if (sub.href === "/erp/estatisticas" || sub.href === "/erp/relatorios") return reportsResourceActive
+                            if (sub.href === "/erp/estatisticas") {
+                                return reportsResourceActive || (isQuick && (hasMinimumPlan(planSlug, "crescer") || hasSellingPackAddon))
+                            }
+                            if (sub.href === "/erp/relatorios") return reportsResourceActive && !isQuick
                             return productivityResourceActive
                         }
                         return true

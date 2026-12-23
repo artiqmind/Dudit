@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
+import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -30,8 +31,8 @@ export default async function PromotionsRoute() {
     throw new Error(promotionsResult.error || "Erro ao carregar promoções")
   }
 
-  const isFreePlan = plan.slug.toLowerCase() === "free"
-  const planGate = isFreePlan ? { 
+  const isPlanBlocked = !hasMinimumPlan(plan.slug, "escalar")
+  const planGate = isPlanBlocked ? { 
     requiredPlanSlug: "escalar" as const, 
     message: "O acesso a campanhas e promoções requer o plano Escalar ou superior." 
   } : undefined
@@ -42,9 +43,9 @@ export default async function PromotionsRoute() {
       <FadeIn className="p-4">
         <PromotionsPage
           partnerId={partnerId}
-          initialCampaigns={isFreePlan ? [] : (campaignsResult.data || [])}
-          initialPromotions={isFreePlan ? [] : (promotionsResult.data || [])}
-          initialTotal={isFreePlan ? 0 : (campaignsResult.total || 0)}
+          initialCampaigns={isPlanBlocked ? [] : (campaignsResult.data || [])}
+          initialPromotions={isPlanBlocked ? [] : (promotionsResult.data || [])}
+          initialTotal={isPlanBlocked ? 0 : (campaignsResult.total || 0)}
           storeId={activeStoreId}
           planGate={planGate}
         />

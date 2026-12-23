@@ -72,6 +72,7 @@ import {
     matchesPriceRange,
     matchesRatingFilter,
     matchesShippingFilter,
+    matchesInStockFilter,
     mergeCategoryLists,
     parseFiltersFromParams,
     resolveExploreRouteParts,
@@ -369,6 +370,7 @@ export function ExplorarPageClient({
     const [maxPrice, setMaxPrice] = useState<number | string>("")
     const [selectedCondition, setSelectedCondition] = useState<string>("")
     const [onlyShipping, setOnlyShipping] = useState(false)
+    const [onlyInStock, setOnlyInStock] = useState(false)
     const [minRating, setMinRating] = useState<number | null>(null)
     const [deliveryFilter, setDeliveryFilter] = useState<DeliveryFilter>("")
     const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null)
@@ -383,6 +385,7 @@ export function ExplorarPageClient({
         promoOn,
         condition: selectedCondition,
         shipping: onlyShipping,
+        inStock: onlyInStock,
         minRating,
         delivery: deliveryFilter,
         maxDistanceKm,
@@ -426,6 +429,7 @@ export function ExplorarPageClient({
 
     const hasActiveClientFilter = Boolean(
         onlyShipping ||
+        onlyInStock ||
         promoOn ||
         hasPriceFilter ||
         selectedCondition ||
@@ -560,6 +564,7 @@ export function ExplorarPageClient({
         setMinPrice(parsed.minPrice)
         setMaxPrice(parsed.maxPrice)
         setPromoOn(parsed.promoOn)
+        setOnlyInStock(parsed.inStock === true)
         setSelectedCondition(parsed.condition)
         setOnlyShipping(parsed.shipping)
         setMinRating(parsed.minRating)
@@ -1008,6 +1013,18 @@ export function ExplorarPageClient({
         }
     }, [canExpandSearch, distantLoadingScope, distantSearchScopeKey, query, selectedCitySlug, selectedSection, searchCenterCoords, userCoords, moreDistantItems, moreDistantSellers, searchIntent, initialSearchIntent, normalizedInitialResults])
 
+    // Em cidades com poucos resultados locais (< 3), expande automaticamente para
+    // cidades vizinhas e depois envio nacional sem exigir 2 cliques manuais.
+    useEffect(() => {
+        if (!canExpandSearch || distantLoadingScope) return
+        if (normalizedInitialResults.length >= 3) return
+        if (!regionalLoaded) {
+            void loadDistantScope("regional")
+        } else if (!nationalLoaded) {
+            void loadDistantScope("national")
+        }
+    }, [canExpandSearch, distantLoadingScope, normalizedInitialResults.length, regionalLoaded, nationalLoaded, loadDistantScope])
+
     const productCategories = useMemo(
         () => (dbCategories.length > 0 ? dbCategories : FALLBACK_CATEGORIES),
         [dbCategories]
@@ -1246,6 +1263,11 @@ export function ExplorarPageClient({
         // Filtragem por Envio fácil (transportadora)
         if (onlyShipping && filterConfig.showShipping !== false) {
             filtered = filtered.filter((p) => matchesShippingFilter(p))
+        }
+
+        // Filtragem por Em estoque
+        if (onlyInStock) {
+            filtered = filtered.filter((p) => matchesInStockFilter(p))
         }
 
         // Avaliação mínima
@@ -1800,6 +1822,7 @@ export function ExplorarPageClient({
         promoOn: boolean
         condition?: string
         shipping?: boolean
+        inStock?: boolean
         minRating?: number | null
         delivery?: DeliveryFilter
         maxDistanceKm?: number | null
@@ -1821,6 +1844,7 @@ export function ExplorarPageClient({
         setPromoOn(filters.promoOn)
         setSelectedCondition(filters.condition || "")
         setOnlyShipping(filters.shipping === true)
+        setOnlyInStock(filters.inStock === true)
         setMinRating(filters.minRating ?? null)
         setDeliveryFilter(filters.delivery || "")
         setMaxDistanceKm(filters.maxDistanceKm ?? null)
@@ -1834,6 +1858,7 @@ export function ExplorarPageClient({
             promoOn: filters.promoOn,
             condition: filters.condition || "",
             shipping: filters.shipping === true,
+            inStock: filters.inStock === true,
             minRating: filters.minRating ?? null,
             delivery: filters.delivery || "",
             maxDistanceKm: filters.maxDistanceKm ?? null,
@@ -2613,6 +2638,7 @@ export function ExplorarPageClient({
                     maxPrice={maxPrice}
                     promoOn={promoOn}
                     shipping={onlyShipping}
+                    inStock={onlyInStock}
                     minRating={minRating}
                     delivery={deliveryFilter}
                     maxDistanceKm={maxDistanceKm}

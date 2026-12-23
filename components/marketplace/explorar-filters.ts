@@ -27,6 +27,8 @@ export interface ExploreFilterState {
     delivery: DeliveryFilter
     maxDistanceKm: number | null
     showcaseOnly: boolean
+    /** Apenas produtos em estoque (padrão: false). */
+    inStock?: boolean
     /** Agrupar resultados de busca em seções de proximidade (padrão: true). */
     groupByProximity?: boolean
     /** Marcas selecionadas (usado na vitrine do vendedor). */
@@ -82,6 +84,7 @@ export const EMPTY_FILTER_STATE: ExploreFilterState = {
     delivery: "",
     maxDistanceKm: null,
     showcaseOnly: false,
+    inStock: false,
     groupByProximity: true,
     brands: [],
 }
@@ -238,13 +241,33 @@ export function isDeliveryEnabled(item: any): boolean {
 }
 
 export function hasFreeDelivery(item: any): boolean {
+    const partner = Array.isArray(item?.partners) ? item.partners[0] : item?.partners
+
+    // Frete nacional grátis (produto ou loja)
+    if (item?.free_shipping === true || item?.freeShipping === true) return true
+    if (partner?.free_shipping_enabled === true) return true
+    const freeThreshold = Number(
+        item?.free_shipping_threshold ??
+        partner?.free_shipping_threshold ??
+        NaN
+    )
+    if (Number.isFinite(freeThreshold) && freeThreshold > 0 && Number(item?.price ?? 0) >= freeThreshold) {
+        return true
+    }
+
     if (!isDeliveryEnabled(item)) return false
     const settings = getItemDeliverySettings(item)
     const baseFee = settings?.base_fee ?? settings?.baseFee
     if (baseFee !== null && baseFee !== undefined && Number(baseFee) === 0) return true
-    const partner = Array.isArray(item.partners) ? item.partners[0] : item.partners
     const feeLabel = partner?.delivery_fee_formatted || item?.delivery_fee_formatted || ""
     return typeof feeLabel === "string" && /gr[aá]tis/i.test(feeLabel)
+}
+
+export function matchesInStockFilter(item: any): boolean {
+    if (!item || item.itemType === "servico" || item.itemType === "loja") return true
+    if (item.allow_sell_without_stock === true || item.allowSellWithoutStock === true) return true
+    const qty = Number(item.stock_quantity ?? item.stock ?? item.available_stock ?? 1)
+    return Number.isFinite(qty) ? qty > 0 : true
 }
 
 export function matchesDeliveryFilter(item: any, delivery: DeliveryFilter): boolean {
@@ -425,6 +448,7 @@ export function serializeFiltersToParams(filters: ExploreFilterState, params: UR
     if (filters.delivery) params.set("entrega", filters.delivery)
     if (filters.maxDistanceKm) params.set("raio", String(filters.maxDistanceKm))
     if (filters.showcaseOnly) params.set("vitrine", "1")
+    if (filters.inStock) params.set("em_estoque", "1")
     if (filters.groupByProximity === false) params.set("agrupar", "0")
     if (filters.brands && filters.brands.length > 0) params.set("marca", filters.brands.join(","))
 }
@@ -452,6 +476,7 @@ export function parseFiltersFromParams(params: URLSearchParams | { get: (key: st
         delivery: (deliveryRaw === "entrega" || deliveryRaw === "retirada" || deliveryRaw === "frete") ? deliveryRaw as DeliveryFilter : "",
         maxDistanceKm: maxDistanceKm && maxDistanceKm > 0 ? maxDistanceKm : null,
         showcaseOnly: get("vitrine") === "1",
+        inStock: get("em_estoque") === "1",
         groupByProximity: get("agrupar") !== "0",
         brands: (get("marca") || "").split(",").map(b => b.trim()).filter(Boolean),
     }

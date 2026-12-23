@@ -28,6 +28,7 @@ import type { RbacUserLike } from "@/lib/permissions/rbac-types"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { resolveActiveResources } from "@/lib/system-resources"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
+import { checkIsAddonActive } from "@/lib/services/addon.service"
 import { redirect } from "next/navigation"
 import { getCachedErpPage } from "@/lib/data/erp-page-cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
@@ -44,12 +45,20 @@ export default async function ERPEstatisticasPage(props: {
     const partnerId = context.partnerId
 
     const plan = await getPartnerPlan(partnerId)
-    if (!hasMinimumPlan(plan.slug, "crescer")) {
+    const isPaidPlan = hasMinimumPlan(plan.slug, "crescer")
+    const hasSellingPack = !isPaidPlan
+        ? await checkIsAddonActive(partnerId, "national_selling_pack").catch(() => false)
+        : false
+
+    if (!isPaidPlan && !hasSellingPack) {
         redirect("/erp/inicio")
     }
 
     const businessInfo = normalizeBusinessInfo(context.businessInfo)
-    const activeResources = resolveActiveResources(businessInfo)
+    const resolvedResources = resolveActiveResources(businessInfo)
+    const activeResources = hasSellingPack && !isPaidPlan
+        ? ["orders", "products", "deliveries", "returns"]
+        : resolvedResources
 
     const searchParams = await props.searchParams
     const period = (searchParams?.period as Period) || "monthly"

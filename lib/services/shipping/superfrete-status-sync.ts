@@ -172,13 +172,15 @@ export async function applySuperFreteShipmentStatus(params: {
   // se o cliente tem conta Dudit e ainda não confirmou, registra driver_confirmed_delivery_at
   // e aguarda o cliente (auto-confirmação em 48h).
   let orderActuallyDelivered = false
+  let orderRowForNotify: Record<string, unknown> | null = null
   if (deliveryStatus && shipment.kind !== "return") {
     const { data: orderRow } = await supabase
       .from("orders")
-      .select("id, partner_id, buyer_id, customer_id, order_source, total_amount, situation, delivery_type, delivery_breakdown, delivery_status, delivery_departure_at, delivery_arrived_at, delivery_completed_at, buyer_confirmed_delivery_at, driver_confirmed_delivery_at")
+      .select("id, order_number, partner_id, store_id, buyer_id, customer_id, customer_name, buyer_phone, order_source, total_amount, situation, delivery_type, delivery_breakdown, delivery_status, delivery_departure_at, delivery_arrived_at, delivery_completed_at, buyer_confirmed_delivery_at, driver_confirmed_delivery_at")
       .eq("id", shipment.order_id)
       .eq("partner_id", shipment.partner_id)
       .maybeSingle()
+    orderRowForNotify = (orderRow as Record<string, unknown> | null) ?? null
 
     if (shipmentStatus === "delivered" && orderRow) {
       if (orderRow.delivery_status === "delivered") {
@@ -332,6 +334,24 @@ export async function applySuperFreteShipmentStatus(params: {
   // Só invalida cache quando algo realmente mudou (evita churn no cron).
   if (statusChanged || trackingChanged || orderChanged || returnChanged) {
     await revalidateOrders(shipment.partner_id)
+  }
+
+  // Notifica comprador (in-app / push / WhatsApp) quando a transportadora
+  // marca o envio como postado ("sent") ou entregue ("delivered").
+  if (
+    orderChanged &&
+    orderRowForNotify &&
+    shipment.kind !== "return" &&
+    (deliveryStatus === "sent" || deliveryStatus === "delivered")
+  ) {
+    try {
+      const { onOrderStatusChanged } = await import(
+        "@/lib/services/notification-automation.service"
+      )
+      await onOrderStatusChanged(orderRowForNotify, undefined, deliveryStatus, "system")
+    } catch (notifyErr) {
+      console.warn("[superfrete-status-sync] Failed to notify order delivery status:", notifyErr)
+    }
   }
 
   return { shipmentStatus, deliveryStatus, updated }

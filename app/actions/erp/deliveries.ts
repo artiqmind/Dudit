@@ -436,7 +436,7 @@ async function logOrderDeliveryEvent(input: {
 
 function resolveDeliveryLimitByPlanSlug(slug: string) {
   const normalized = String(slug || "").toLowerCase()
-  if (normalized === "free" || normalized === "crescer") return { blocked: true, maxOrders: 0 as const }
+  if (normalized === "free") return { blocked: true, maxOrders: 0 as const }
   return { blocked: false, maxOrders: Number.MAX_SAFE_INTEGER }
 }
 

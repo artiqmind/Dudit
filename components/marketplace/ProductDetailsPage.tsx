@@ -22,6 +22,7 @@ import { getDefaultBannerSeeded } from "@/lib/utils/banner"
 import { ReportModal } from "./ReportModal"
 import { ReviewsSection } from "./ReviewsSection"
 import { addToCartAction } from "@/app/actions/marketplace/cart"
+import { addToGuestCart } from "@/lib/cart/guest-cart"
 import { trackEvent } from "@/lib/analytics"
 import { recordUserInterest } from "@/lib/marketplace/user-interests"
 import { trackMarketplaceViewOnce } from "@/lib/marketplace/view-tracking"
@@ -1270,9 +1271,41 @@ export function ProductDetailsPageClient({
             return
         }
 
-        if (!userId) return router.push("/auth/login?next=" + encodeURIComponent(window.location.pathname))
-        if (isActionInProgress.current) return
         if (productAddons.length > 0 && !validateAddons()) return
+
+        if (!userId) {
+            const resolvedPrice = Number(
+                selectedVariant?.promotional_price ??
+                selectedVariant?.price ??
+                product.promotional_price ??
+                product.price ??
+                0,
+            )
+            addToGuestCart({
+                productId: product.id,
+                productName: product.name,
+                productImage: (Array.isArray(product.images) && product.images[0]) ? product.images[0] : null,
+                price: resolvedPrice,
+                quantity,
+                variantId: selectedVariant?.id || null,
+                variantName: selectedVariant?.variant_name || null,
+                storeId: product.store_id || null,
+                partnerId: partner.id,
+                partnerName: partner.name || "Loja Parceira",
+                selectedAddons: selectedAddonsList,
+            })
+            notifySuccess("Sucesso", "Produto adicionado à sacola!")
+            trackEvent("add_to_cart_clicked", {
+                product_id: product.id,
+                product_name: product.name,
+                store_id: product.store_id,
+                quantity,
+                price: resolvedPrice,
+                guest: true,
+            })
+            return
+        }
+        if (isActionInProgress.current) return
 
         isActionInProgress.current = true
         setLoading(true)
@@ -1318,9 +1351,32 @@ export function ProductDetailsPageClient({
             return
         }
 
-        if (!userId) return router.push("/auth/login?next=" + encodeURIComponent(window.location.pathname))
-        if (isActionInProgress.current) return
         if (productAddons.length > 0 && !validateAddons()) return
+
+        if (!userId) {
+            const resolvedPrice = Number(
+                selectedVariant?.promotional_price ??
+                selectedVariant?.price ??
+                product.promotional_price ??
+                product.price ??
+                0,
+            )
+            addToGuestCart({
+                productId: product.id,
+                productName: product.name,
+                productImage: (Array.isArray(product.images) && product.images[0]) ? product.images[0] : null,
+                price: resolvedPrice,
+                quantity,
+                variantId: selectedVariant?.id || null,
+                variantName: selectedVariant?.variant_name || null,
+                storeId: product.store_id || null,
+                partnerId: partner.id,
+                partnerName: partner.name || "Loja Parceira",
+                selectedAddons: selectedAddonsList,
+            })
+            return router.push("/auth/login?next=" + encodeURIComponent("/sacola"))
+        }
+        if (isActionInProgress.current) return
 
         isActionInProgress.current = true
         setLoading(true)

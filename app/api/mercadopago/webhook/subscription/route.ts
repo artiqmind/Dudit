@@ -124,7 +124,8 @@ export async function POST(request: NextRequest) {
     }
 
     let queued = false
-    if (!error && isQStashReadyForInternalJobs()) {
+    let dispatchTransport: string | null = null
+    if (!error) {
       const dispatch = await enqueueBackgroundJob({
         path: "/api/internal/jobs/process-pending-webhooks",
         body: { source: "subscription_webhook", eventType, resourceId: dataId },
@@ -132,11 +133,12 @@ export async function POST(request: NextRequest) {
         requireCronSecret: true,
         deduplicationId: `mp-sub-drain:${idempotencyKey}`,
       })
-      queued = dispatch.dispatched && dispatch.transport === "qstash"
+      queued = dispatch.dispatched
+      dispatchTransport = dispatch.dispatched ? dispatch.transport : null
     }
 
     return NextResponse.json(
-      { received: true, duplicate: error?.code === "23505", queued },
+      { received: true, duplicate: error?.code === "23505", queued, transport: dispatchTransport },
       { status: 200 },
     )
   } catch (error: any) {

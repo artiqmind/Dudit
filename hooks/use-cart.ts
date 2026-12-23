@@ -1,8 +1,9 @@
 "use client"
 
 import useSWR, { mutate as globalMutate } from "swr"
-import { useCallback } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useSupabase } from "@/providers/supabase-provider"
+import { getGuestCartCount, GUEST_CART_EVENT } from "@/lib/cart/guest-cart"
 
 interface CartHookResult {
   cartCount: number
@@ -12,6 +13,19 @@ interface CartHookResult {
 
 export function useCart(fallbackData?: number): CartHookResult {
   const { user, supabase, isLoading: isAuthLoading, sessionData } = useSupabase()
+  const [guestCount, setGuestCount] = useState(0)
+
+  useEffect(() => {
+    if (user) return
+    const sync = () => setGuestCount(getGuestCartCount())
+    sync()
+    window.addEventListener(GUEST_CART_EVENT, sync)
+    window.addEventListener("storage", sync)
+    return () => {
+      window.removeEventListener(GUEST_CART_EVENT, sync)
+      window.removeEventListener("storage", sync)
+    }
+  }, [user])
 
   // Use sessionData from context if available as higher priority fallback
   const contextCartCount = sessionData?.cart?.length ?? null
@@ -39,6 +53,14 @@ export function useCart(fallbackData?: number): CartHookResult {
       keepPreviousData: true,
     }
   )
+
+  if (!user && !isAuthLoading) {
+    return {
+      cartCount: guestCount,
+      isLoading: false,
+      mutate,
+    }
+  }
 
   if (shouldSkipFetch) {
     return {

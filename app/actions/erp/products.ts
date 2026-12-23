@@ -757,9 +757,24 @@ export async function createProductComprehensiveAction(data: {
             unit: data.unit || null,
             brand_id: (data as any).brand_id || (data as any).brandId || null,
             product_type: data.productType || "Físico",
-            fulfillment_modes: Array.isArray((data as any).fulfillment_modes)
-                ? (data as any).fulfillment_modes
-                : (data as any).fulfillmentModes || undefined,
+            fulfillment_modes: await (async () => {
+                const explicit = Array.isArray((data as any).fulfillment_modes)
+                    ? (data as any).fulfillment_modes
+                    : (data as any).fulfillmentModes
+                if (Array.isArray(explicit) && explicit.length > 0) return explicit
+                if ((data.productType || "Físico") !== "Físico") return undefined
+                try {
+                    const { data: sfInt } = await admin
+                        .from("partner_integrations")
+                        .select("id")
+                        .eq("partner_id", finalPartnerId)
+                        .eq("provider", "superfrete")
+                        .eq("status", "connected")
+                        .maybeSingle()
+                    if (sfInt?.id) return ["delivery", "pickup", "shipping"]
+                } catch { }
+                return undefined
+            })(),
             location: data.location || null,
             location_id: (data as any).location_id || data.locationId || null,
             cost_price: data.costPrice || 0,

@@ -214,7 +214,6 @@ const duditRuntimeCaching = [
         "/partners",
         "/ajuda",
         "/institucional",
-        "/mapa",
       ]
       return publicPaths.some(
         (p) => url.pathname === p || url.pathname.startsWith(p + "/")

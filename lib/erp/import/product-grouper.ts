@@ -32,6 +32,8 @@ export type DetectedSpreadsheetSource =
   | "Shopify"
   | "WooCommerce"
   | "Nuvemshop"
+  | "Shopee"
+  | "Mercado Livre"
   | "Dudit"
   | null
 
@@ -87,6 +89,23 @@ export function detectSpreadsheetSource(headers: string[]): DetectedSpreadsheetS
     hasAny("unidade", "ncm", "origem", "situacao", "preco de custo")
   ) {
     return "Bling"
+  }
+
+  // Shopee Brasil (Upload/Edição em Massa)
+  if (
+    hasAny("nome do produto", "descricao do produto") &&
+    hasAny("sku pai", "nome da variacao 1", "opcao 1", "imagem de capa", "codigo da categoria", "category id")
+  ) {
+    return "Shopee"
+  }
+
+  // Mercado Livre Brasil (Anunciador/Editor em Massa)
+  if (
+    hasAny("titulo", "codigo universal de produto", "id do anuncio", "numero do anuncio") &&
+    hasAny("sku", "preco", "estoque", "quantidade") &&
+    hasAny("codigo universal de produto", "condicao", "modelo", "marca", "fotos", "url das imagens")
+  ) {
+    return "Mercado Livre"
   }
 
   // Dudit template

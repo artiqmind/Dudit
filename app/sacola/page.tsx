@@ -1,6 +1,7 @@
 import { CartPageClient } from "@/components/marketplace/CartPage"
+import { GuestCartSync, GuestCartView } from "@/components/marketplace/GuestCartView"
 import { getCachedCart } from "@/app/actions/marketplace/cart"
-import { requireUser } from "@/lib/auth/authorization"
+import { getCurrentUser } from "@/lib/auth/authorization"
 import { recordCartAbandonmentClick } from "@/lib/services/cart-abandonment.service"
 import type { Metadata } from "next"
 
@@ -18,8 +19,11 @@ export default async function CartPage({
 }: {
   searchParams?: Promise<{ from?: string | string[]; partner?: string | string[] }>
 }) {
-  // Use cached auth layer instead of raw supabase call
-  const user = await requireUser()
+  // Permite sacola visitante (localStorage) sem forçar login antes do checkout
+  const user = await getCurrentUser()
+  if (!user) {
+    return <GuestCartView />
+  }
 
   const resolvedParams = searchParams ? await searchParams : {}
   const fromParam = Array.isArray(resolvedParams.from) ? resolvedParams.from[0] : resolvedParams.from
@@ -36,12 +40,15 @@ export default async function CartPage({
   ])
 
   return (
-    <CartPageClient
-      itemsByPartner={cartPageData.itemsByPartner}
-      userId={user.id}
-      initialCartCount={cartPageData.cartCount}
-      initialUserProfile={cartPageData.userProfile}
-      initialUserAddresses={cartPageData.userAddresses}
-    />
+    <>
+      <GuestCartSync />
+      <CartPageClient
+        itemsByPartner={cartPageData.itemsByPartner}
+        userId={user.id}
+        initialCartCount={cartPageData.cartCount}
+        initialUserProfile={cartPageData.userProfile}
+        initialUserAddresses={cartPageData.userAddresses}
+      />
+    </>
   )
 }
