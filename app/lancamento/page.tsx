@@ -52,7 +52,7 @@ const LANCAMENTO_FAQ = [
     },
     {
         question: "Como funcionam os aplicativos extras (add-ons)?",
-        answer: "São recursos avulsos pra você ativar só o que precisar sem precisar mudar de plano: Pacote Venda Online (R$ 19,90/mês no Começar), Frete Nacional SuperFrete (R$ 9,90/mês no Crescer) e apps de vendas e retenção (Lembrete de Sacola, Order Bump, Recall e Aniversário por R$ 4,99/mês cada). No plano Escalar, todos já vêm inclusos.",
+        answer: "São recursos avulsos pra você ativar só o que precisar sem precisar mudar de plano: Pacote Venda Online (R$ 19,90/mês no Começar), Frete Nacional SuperFrete (R$ 9,90/mês no Crescer) e apps de vendas e retenção (Lembrete de Sacola, Order Bump, Recall e Aniversário por R$ 4,90/mês cada). No plano Escalar, todos já vêm inclusos.",
     },
     {
         question: "Tem fidelidade ou multa se eu quiser cancelar?",
@@ -625,7 +625,7 @@ const PlanosLancamento = () => {
     const quickAddons = [
         {
             title: "Pacote Venda Online · R$ 19,90/mês",
-            desc: "No plano Começar: libera pedidos no sistema, Mercado Pago, delivery local, envio nacional SuperFrete e sobe pra 30 itens e 50 pedidos/mês.",
+            desc: "No plano Começar: libera pedidos no sistema, Mercado Pago, delivery local, envio nacional SuperFrete, variações de produto e sobe pra 30 itens e 50 pedidos/mês.",
             icon: StoreIcon,
         },
         {
@@ -634,7 +634,7 @@ const PlanosLancamento = () => {
             icon: GlobeIcon,
         },
         {
-            title: "Apps de Vendas e Retenção · R$ 4,99/mês",
+            title: "Apps de Vendas e Retenção · R$ 4,90/mês",
             desc: "Lembrete de Sacola, Order Bump, Lembrete de Retorno (Recall) e Aniversário com Cupom. Todos inclusos grátis no plano Escalar.",
             icon: ShoppingBagIcon,
         },

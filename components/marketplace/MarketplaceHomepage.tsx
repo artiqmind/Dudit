@@ -438,6 +438,7 @@ export default function MarketplaceHome({
                     onOpenAddressModal={() => setIsAddressModalOpen(true)}
                     onOpenVisitorModal={() => setIsVisitorModalOpen(true)}
                     onRequestLocation={requestLocation}
+                    onOpenAnnounceModal={() => setIsAnnounceModalOpen(true)}
                     isLocationLoading={isLocationLoading}
                     locationError={locationError}
                     onSelectCitySlug={handleSelectCitySlug}
@@ -445,6 +446,12 @@ export default function MarketplaceHome({
                     brasilTodoSection={brasilTodoSection}
                     brasilTodoVitrinesSection={brasilTodoVitrinesSection}
                     userCoords={userCoords}
+                />
+
+                <QuickAnnounceModal
+                    isOpen={isAnnounceModalOpen}
+                    onClose={() => setIsAnnounceModalOpen(false)}
+                    userProfile={userProfile}
                 />
 
                 {renderAddressModal()}

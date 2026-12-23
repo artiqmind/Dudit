@@ -185,7 +185,6 @@ const AddProductPage: FC<AddProductPageProps> = ({
     const { setHeaderOverride } = useSidebar()
     const { businessInfo: contextBusinessInfo, planSlug } = usePermissions()
     const { openPlanUpgrade } = usePlanUpgrade()
-    const variantsPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
     const metricsPlanBlocked = !hasMinimumPlan(planSlug, "escalar")
     const metadataPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
     const videoPlanBlocked = !hasMinimumPlan(planSlug, "crescer")
@@ -211,12 +210,16 @@ const AddProductPage: FC<AddProductPageProps> = ({
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: false,
     })
+    const hasSellingPackAddon = (partnerAddons as any[]).some(
+        (a) => a.slug === "national_selling_pack" && a.hasAccess,
+    )
     const hasShippingAddon = (partnerAddons as any[]).some(
         (a) =>
             (a.slug === "national_selling_pack" || a.slug === "national_shipping") &&
             a.hasAccess,
     )
     const shippingPlanBlocked = !hasPlanShippingAccess && !hasShippingAddon
+    const variantsPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasSellingPackAddon
 
     const [storeFulfillmentCaps, setStoreFulfillmentCaps] = useState<StoreFulfillmentCapabilities>(
         DEFAULT_STORE_FULFILLMENT_CAPABILITIES,

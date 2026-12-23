@@ -100,6 +100,7 @@ import {
   getAllPartnerAddons,
   hasSuperFreteAccess,
   hasMercadoPagoAccess,
+  hasProductVariantsAccess,
   getAddonLimitFloor,
   invalidatePartnerAddonCache,
 } from "./addon.service"
@@ -119,7 +120,7 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     vi.restoreAllMocks()
   })
 
-  it("creates 1 consolidated MP preapproval for the 1st add-on (R$ 4.99)", async () => {
+  it("creates 1 consolidated MP preapproval for the 1st add-on (R$ 4.90)", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -140,10 +141,10 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     expect(init?.method).toBe("POST")
     const body = JSON.parse(String(init?.body))
     expect(body.external_reference).toBe(`addon_bundle:${partnerId}`)
-    expect(body.auto_recurring.transaction_amount).toBe(4.99)
+    expect(body.auto_recurring.transaction_amount).toBe(4.9)
   })
 
-  it("updates the existing MP preapproval via PUT to R$ 9.98 when adding a 2nd add-on", async () => {
+  it("updates the existing MP preapproval via PUT to R$ 9.80 when adding a 2nd add-on", async () => {
     mockPartnerAddonsState[`${partnerId}:cart_abandonment`] = {
       partner_id: partnerId,
       addon_slug: "cart_abandonment",
@@ -165,7 +166,7 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
 
     expect(res.success).toBe(true)
     expect(res.addedToExistingBundle).toBe(true)
-    expect(res.newMonthlyTotal).toBe(9.98)
+    expect(res.newMonthlyTotal).toBe(9.8)
     expect(res.mpPreapprovalId).toBe("mp-bundle-1")
     expect(res.initPoint).toBeUndefined()
 
@@ -173,13 +174,13 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     expect(url).toBe("https://api.mercadopago.com/preapproval/mp-bundle-1")
     expect(init?.method).toBe("PUT")
     const body = JSON.parse(String(init?.body))
-    expect(body.auto_recurring.transaction_amount).toBe(9.98)
+    expect(body.auto_recurring.transaction_amount).toBe(9.8)
 
     expect(mockPartnerAddonsState[`${partnerId}:order_bump`].subscription_status).toBe("active")
     expect(mockPartnerAddonsState[`${partnerId}:order_bump`].mp_preapproval_id).toBe("mp-bundle-1")
   })
 
-  it("reduces MP preapproval amount to R$ 4.99 when cancelling 1 of 2 add-ons (without cancelling MP preapproval)", async () => {
+  it("reduces MP preapproval amount to R$ 4.90 when cancelling 1 of 2 add-ons (without cancelling MP preapproval)", async () => {
     mockPartnerAddonsState[`${partnerId}:cart_abandonment`] = {
       partner_id: partnerId,
       addon_slug: "cart_abandonment",
@@ -212,7 +213,7 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe("https://api.mercadopago.com/preapproval/mp-bundle-1")
     expect(init?.method).toBe("PUT")
-    expect(JSON.parse(String(init?.body)).auto_recurring.transaction_amount).toBe(4.99)
+    expect(JSON.parse(String(init?.body)).auto_recurring.transaction_amount).toBe(4.9)
 
     // Cancelled add-on is detached from bundle, other add-on remains active
     expect(mockPartnerAddonsState[`${partnerId}:order_bump`].subscription_status).toBe("cancelled")
@@ -327,6 +328,8 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
 
     expect(await hasMercadoPagoAccess(packPartner, "free")).toBe(true)
     expect(await hasSuperFreteAccess(packPartner, "free")).toBe(true)
+    expect(await hasProductVariantsAccess(packPartner, "free")).toBe(true)
+    expect(await hasProductVariantsAccess("55555555-5555-5555-5555-555555555555", "free")).toBe(false)
     expect(await getAddonLimitFloor(packPartner, "items", "free")).toBe(30)
     expect(await getAddonLimitFloor(packPartner, "monthly_orders", "free")).toBe(50)
     expect(await getAddonLimitFloor(packPartner, "images_per_item", "free")).toBe(5)

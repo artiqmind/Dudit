@@ -824,6 +824,10 @@ export async function canUseFeature(partnerId: string, featureName: string): Pro
     const { hasReturnsAccess } = await import("@/lib/services/addon.service")
     return hasReturnsAccess(partnerId, plan.slug)
   }
+  if (featureName === "product_variants") {
+    const { hasProductVariantsAccess } = await import("@/lib/services/addon.service")
+    return hasProductVariantsAccess(partnerId, plan.slug)
+  }
 
   return false
 }

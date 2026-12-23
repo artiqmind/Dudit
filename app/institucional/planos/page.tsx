@@ -225,7 +225,7 @@ const AddonsSection = () => {
          price: "R$ 19,90/mês",
          availability: "No plano Começar",
          description:
-            "Perfeito pra quem já tem sistema ou só quer anunciar na Dudit: libera recebimento de pedidos no sistema, Mercado Pago, delivery local, envio pro Brasil com SuperFrete, trocas/devoluções e sobe pra 30 itens e 50 pedidos/mês.",
+            "Perfeito pra quem já tem sistema ou só quer anunciar na Dudit: libera recebimento de pedidos no sistema, Mercado Pago, delivery local, envio pro Brasil com SuperFrete, variações de produto, trocas/devoluções e sobe pra 30 itens e 50 pedidos/mês.",
          icon: StoreIcon,
       },
       {
@@ -238,7 +238,7 @@ const AddonsSection = () => {
       },
       {
          name: "Lembrete de Sacola",
-         price: "R$ 4,99/mês",
+         price: "R$ 4,90/mês",
          availability: "Começar e Crescer",
          description:
             "Lembra clientes que colocaram produtos na sacola e não finalizaram, trazendo vendas perdidas de volta em 1 clique.",
@@ -246,7 +246,7 @@ const AddonsSection = () => {
       },
       {
          name: "Aproveite e Leve Junto",
-         price: "R$ 4,99/mês",
+         price: "R$ 4,90/mês",
          availability: "Começar e Crescer",
          description:
             "Mostra um produto complementar com 1 toque na tela de pagamento pra aumentar o valor médio de cada pedido.",
@@ -254,7 +254,7 @@ const AddonsSection = () => {
       },
       {
          name: "Lembrete de Retorno (Recall)",
-         price: "R$ 4,99/mês",
+         price: "R$ 4,90/mês",
          availability: "Começar e Crescer",
          description:
             "Avisa seus clientes de serviço na data certa de voltar — ideal pra barbearias, salões, estética, oficinas e manutenção.",
@@ -262,7 +262,7 @@ const AddonsSection = () => {
       },
       {
          name: "Aniversário com Cupom",
-         price: "R$ 4,99/mês",
+         price: "R$ 4,90/mês",
          availability: "Começar e Crescer",
          description:
             "Identifica aniversariantes do dia e envia parabéns com um cupom exclusivo pra fidelizar e gerar novas compras.",
@@ -331,7 +331,7 @@ const ComparisonTable = () => {
          title: "Produtos e Catálogo",
          items: [
             { name: "Cadastro de produtos e serviços", g: "check", v: "check", c: "check" },
-            { name: "Variações (tamanho, cor, etc.)", g: "x", v: "check", c: "check" },
+            { name: "Variações (tamanho, cor, etc.)", g: "App opcional", v: "check", c: "check" },
             { name: "Complementos e adicionais", g: "x", v: "check", c: "check" },
             { name: "Itens no catálogo", g: "15 (30 c/ app)", v: "200", c: "Ilimitado" },
             { name: "Fotos por item", g: "5", v: "8", c: "Até 15" },
@@ -363,7 +363,7 @@ const ComparisonTable = () => {
             { name: "Importação de nota fiscal (XML/NF-e)", g: "x", v: "20/mês", c: "Ilimitado" },
             { name: "Trocas e devoluções", g: "App opcional", v: "check", c: "check" },
             { name: "Cupons e fornecedores", g: "x", v: "check", c: "check" },
-            { name: "Apps de vendas e retenção (Sacola, Order Bump, Recall, Aniversário)", g: "R$ 4,99/app", v: "R$ 4,99/app", c: "Todos inclusos" },
+            { name: "Apps de vendas e retenção (Sacola, Order Bump, Recall, Aniversário)", g: "R$ 4,90/app", v: "R$ 4,90/app", c: "Todos inclusos" },
             { name: "Campanhas, metas e planos recorrentes", g: "x", v: "x", c: "check" },
          ],
       },

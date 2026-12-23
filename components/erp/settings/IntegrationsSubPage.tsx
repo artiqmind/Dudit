@@ -1831,6 +1831,7 @@ export const IntegrationsSubPage = ({
                     "💳 Checkout online na vitrine com Mercado Pago (Pix, cartão de crédito, débito e boleto)",
                     "🛵 Delivery local configurado na sua cidade + tela de Expedição e Entregas",
                     "📦 Frete nacional automático via SuperFrete (Correios, JadLog, Loggi e J&T) com emissão de etiquetas",
+                    "🏷️ Variações de produto (tamanho, cor, voltagem, etc.) e módulo de trocas e devoluções",
                     "📈 Mais espaço pra vender: de 15 para 30 itens no catálogo e de 25 para 50 pedidos/mês",
                 ],
             },

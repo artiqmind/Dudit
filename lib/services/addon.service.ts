@@ -49,7 +49,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     shortDescription: "Recupere até 25% das vendas perdidas lembrando clientes que deixaram itens na sacola.",
     fullDescription:
       "Quando um cliente adiciona produtos na sacola mas não conclui a compra em até 4 horas, a Dudit envia lembretes amigáveis relembrando os itens e facilitando a finalização em 1 clique.",
-    price: 4.99,
+    price: 4.9,
     imageSrc: "/images/addons/RecoverCart.png",
     category: "vendas",
     features: [
@@ -71,7 +71,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     shortDescription: "Aumente seu ticket médio oferecendo produtos complementares na tela de pagamento.",
     fullDescription:
       "Exiba um produto complementar com 1 clique de adição no momento em que o cliente já está com a carteira na mão pronto para pagar na sua vitrine.",
-    price: 4.99,
+    price: 4.9,
     imageSrc: "/images/addons/OrderBump.png",
     category: "vendas",
     features: [
@@ -93,7 +93,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     shortDescription: "Traga seus clientes de volta na data certa do retorno de procedimentos e serviços.",
     fullDescription:
       "Defina o intervalo recomendado de retorno para cada serviço (ex: corte de cabelo a cada 30 dias, limpeza de pele a cada 45 dias, revisão veicular a cada 6 meses). O sistema avisa o cliente no momento exato de agendar de novo.",
-    price: 4.99,
+    price: 4.9,
     imageSrc: "/images/addons/Recall.png",
     category: "retencao",
     features: [
@@ -115,7 +115,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     shortDescription: "Fidelize clientes enviando parabéns e um cupom exclusivo no dia do aniversário.",
     fullDescription:
       "Surpreenda seu cliente no dia mais especial do ano dele! O sistema identifica aniversariantes do dia e gera um cupom promocional para ele comemorar comprando de você.",
-    price: 4.99,
+    price: 4.9,
     imageSrc: "/images/addons/BirthdayVoucher.png",
     category: "fidelizacao",
     features: [
@@ -136,7 +136,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
     name: "Pacote Venda Online",
     shortDescription: "Receba online com Mercado Pago, configure delivery na cidade e envie pro Brasil todo com SuperFrete — sem precisar trocar de sistema.",
     fullDescription:
-      "Perfeito pra quem já tem sistema ou só quer vender pela vitrine da Dudit. Libera pagamento online (Mercado Pago), delivery local na sua cidade, envio nacional com SuperFrete e sobe seu limite pra 30 itens e 50 pedidos/mês.",
+      "Perfeito pra quem já tem sistema ou só quer vender pela vitrine da Dudit. Libera pagamento online (Mercado Pago), delivery local na sua cidade, envio nacional com SuperFrete, variações de produto (tamanho, cor, etc.) e sobe seu limite pra 30 itens e 50 pedidos/mês.",
     price: 19.9,
     imageSrc: "/images/icons/PacoteVenda.png",
     category: "logistica",
@@ -145,7 +145,7 @@ export const ADDON_REGISTRY: Record<AddonSlug, AddonDefinition> = {
       "Pagamento online na vitrine com Mercado Pago (Pix, cartão e boleto)",
       "Delivery local configurado na sua cidade + gestão de entregas",
       "Envio pro Brasil todo com Correios, JadLog, Loggi e J&T (SuperFrete)",
-      "Trocas e devoluções (com estorno e crédito em loja) + até 30 itens e 50 pedidos/mês",
+      "Variações de produto (tamanho, cor, etc.), trocas/devoluções e até 30 itens e 50 pedidos/mês",
     ],
     metricsLabels: {
       sentLabel: "Cotações de Frete",
@@ -750,8 +750,8 @@ export async function setPartnerAddonStatus(
 /**
  * Cria ou expande a assinatura mensal consolidada de Add-ons (Mercado Pago Preapproval).
  *
- * - 1º aplicativo: cria 1 único Preapproval no MP (R$ 4,99/mês).
- * - 2º+ aplicativo: atualiza o mesmo Preapproval via PUT somando +R$ 4,99/mês,
+ * - 1º aplicativo: cria 1 único Preapproval no MP (R$ 4,90/mês).
+ * - 2º+ aplicativo: atualiza o mesmo Preapproval via PUT somando +R$ 4,90/mês,
  *   liberando o uso na hora e cobrando o total unificado na próxima fatura.
  */
 export async function createAddonMpSubscription(
@@ -1811,6 +1811,19 @@ export async function hasMercadoPagoAccess(
  * - Add-on "national_selling_pack" (Pacote Venda Online no Grátis)
  */
 export async function hasReturnsAccess(
+  partnerId: string,
+  knownPlanSlug?: string,
+  knownBusinessInfo?: any,
+): Promise<boolean> {
+  return hasMercadoPagoAccess(partnerId, knownPlanSlug, knownBusinessInfo)
+}
+
+/**
+ * Verifica se o parceiro tem acesso a variações de produto (tamanho, cor, etc.):
+ * - Planos Crescer ou Escalar (incluso)
+ * - Add-on "national_selling_pack" (Pacote Venda Online no Grátis)
+ */
+export async function hasProductVariantsAccess(
   partnerId: string,
   knownPlanSlug?: string,
   knownBusinessInfo?: any,

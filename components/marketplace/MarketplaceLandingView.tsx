@@ -9,6 +9,7 @@ import {
     MapPinIcon,
     ChevronRightIcon,
     ArrowRightIcon,
+    PlusIcon,
 } from "@/lib/icons"
 import { formatCitySlugWithAccents, getCachedCityNamesMap, getCityNamesMap } from "@/lib/data/cities-loader"
 import { HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
@@ -25,6 +26,7 @@ interface MarketplaceLandingViewProps {
     onOpenAddressModal: () => void
     onOpenVisitorModal: () => void
     onRequestLocation: () => void
+    onOpenAnnounceModal: () => void
     isLocationLoading?: boolean
     locationError?: string | null
     onSelectCitySlug: (slug: string) => void
@@ -40,6 +42,7 @@ export function MarketplaceLandingView({
     selectedCitySlug,
     isCityEmpty = false,
     onRequestLocation,
+    onOpenAnnounceModal,
     isLocationLoading = false,
     locationError = null,
     onSelectCitySlug,
@@ -224,6 +227,13 @@ export function MarketplaceLandingView({
                                 >
                                     <MapPinIcon size={16} />
                                     {isLocationLoading ? "Localizando..." : "Usar localização atual"}
+                                </Button>
+                                <Button
+                                    variant="outlineorange"
+                                    onClick={onOpenAnnounceModal}
+                                >
+                                    <PlusIcon size={16} />
+                                    Anunciar grátis
                                 </Button>
                             </div>
 

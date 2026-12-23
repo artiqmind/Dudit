@@ -17,9 +17,9 @@ Marketplaces e aplicativos tradicionais costumam cobrar comissões entre 12% e 2
 - **Crescer**: R$ 29,90/mês com 0% de comissão da Dudit. Recebimento de pedidos direto no sistema (com status e baixa automática de estoque), Mercado Pago, delivery local, variações, adicionais, OS, financeiro, 200 itens (8 fotos), 150 pedidos/mês, 20 importações XML/mês e integração Tiny ERP e Bling.
 - **Escalar**: R$ 49,90/mês com 0% de comissão da Dudit. Frete nacional automático por Correios e transportadoras, DRE, itens/pedidos/OS/agendamentos/XML ilimitados, até 15 fotos por item, 10 usuários e todos os aplicativos extras inclusos.
 - **Aplicativos Extras (Add-ons avulsos)**:
-  - **Pacote Venda Online** (R$ 19,90/mês no plano Começar): libera pedidos direto no sistema, Mercado Pago, delivery local, envio nacional via SuperFrete, trocas/devoluções e amplia o limite para 30 itens e 50 pedidos/mês.
+  - **Pacote Venda Online** (R$ 19,90/mês no plano Começar): libera pedidos direto no sistema, Mercado Pago, delivery local, envio nacional via SuperFrete, variações de produto, trocas/devoluções e amplia o limite para 30 itens e 50 pedidos/mês.
   - **Frete Nacional SuperFrete** (R$ 9,90/mês no plano Crescer): cotação automática e etiquetas com desconto pelos Correios, JadLog, Loggi e J&T.
-  - **Apps de Vendas e Retenção** (R$ 4,99/mês cada no Começar e Crescer; inclusos no Escalar): Lembrete de Sacola, Aproveite e Leve Junto (Order Bump), Lembrete de Retorno (Recall) e Aniversário com Cupom Automático.
+  - **Apps de Vendas e Retenção** (R$ 4,90/mês cada no Começar e Crescer; inclusos no Escalar): Lembrete de Sacola, Aproveite e Leve Junto (Order Bump), Lembrete de Retorno (Recall) e Aniversário com Cupom Automático.
 - Página oficial de planos: https://dudit.com.br/institucional/planos
 
 ## Funcionalidades Principais
