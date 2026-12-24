@@ -20,6 +20,7 @@ export type {
 export { createImportSession, getImportSession, deleteImportSession, updateImportSession } from "./session"
 export { getFieldsForEntity, getFieldByName, getRequiredFields } from "./field-registry"
 export { generateImportTemplate } from "./template-generator"
+export type { TemplateCategoryContext } from "./template-samples"
 export { generateFailedRowsReport } from "./error-reporter"
 export type {
   EntityType,

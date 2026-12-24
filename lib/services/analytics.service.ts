@@ -144,25 +144,29 @@ export async function recordDemandEventTelemetry(input: DemandEventInput): Promi
         const cityPrefix = cleanCity ? `city:${cleanCity}:` : ""
 
         const p = redis.pipeline()
+        const pendingExpiry: PendingTelemetryExpiry[] = []
 
         if (input.type === "whatsapp_click" || input.type === "phone_click") {
-            p.incr(`ddt:demand:${dateStr}:contacts`)
-            p.expire(`ddt:demand:${dateStr}:contacts`, TELEMETRY_TTL_SECONDS)
+            addTelemetryCounter(p, `ddt:demand:${dateStr}:contacts`, pendingExpiry)
 
             if (cleanCity) {
-                p.incr(`ddt:demand:${cityPrefix}${dateStr}:contacts`)
-                p.expire(`ddt:demand:${cityPrefix}${dateStr}:contacts`, TELEMETRY_TTL_SECONDS)
+                addTelemetryCounter(p, `ddt:demand:${cityPrefix}${dateStr}:contacts`, pendingExpiry)
             }
 
             if (input.partnerId) {
-                p.incr(`ddt:partner:${input.partnerId}:${dateStr}:contacts`)
-                p.expire(`ddt:partner:${input.partnerId}:${dateStr}:contacts`, TELEMETRY_TTL_SECONDS)
+                addTelemetryCounter(p, `ddt:partner:${input.partnerId}:${dateStr}:contacts`, pendingExpiry)
             }
         }
 
-        await p.exec().catch((err) => {
+        if (pendingExpiry.length === 0) return
+
+        const results = await p.exec().catch((err) => {
             console.warn("[ANALYTICS_DEMAND] Redis pipeline failed gracefully:", err?.message)
+            return null
         })
+        if (Array.isArray(results)) {
+            await expireNewTelemetryKeys(results, pendingExpiry).catch(() => {})
+        }
     } catch (err: any) {
         console.warn("[ANALYTICS_DEMAND] Error logging demand event:", err?.message)
     }

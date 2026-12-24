@@ -635,9 +635,8 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                                         <label htmlFor="dpaAgreement" className="text-sm text-brand-inactive-text dark:text-dark-body cursor-pointer leading-tight">
                                             Aceito o{" "}
                                             <Link href="/institucional/dpa" target="_blank" prefetch={false} className="underline text-brand-dark dark:text-dark-heading font-medium">
-                                                Acordo de Tratamento de Dados (DPA)
-                                            </Link>{" "}
-                                            do ERP Dudit
+                                                Acordo de Tratamento de Dados (DPA) da Dudit
+                                            </Link>
                                         </label>
                                     </div>
                                 </div>

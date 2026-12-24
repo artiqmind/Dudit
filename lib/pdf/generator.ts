@@ -10,17 +10,49 @@ let globalBrowser: Browser | null = null
 
 /**
  * O browser reaproveitado custa 100-200 MB de RSS. Num container pequeno ele não
- * pode ficar residente para sempre só porque um PDF foi gerado ontem: com
- * DUDIT_PDF_BROWSER_IDLE_MS definido, o Chromium é fechado após esse tempo sem
- * nenhuma requisição. Sem a env, mantém o comportamento anterior (nunca fecha).
+ * pode ficar residente para sempre só porque um PDF foi gerado ontem: por padrão,
+ * o Chromium é fechado após 3 minutos sem requisições (sobrescrevível via
+ * DUDIT_PDF_BROWSER_IDLE_MS; defina "0" para manter residente).
  */
-const DEFAULT_PDF_BROWSER_IDLE_MS = 0
+const DEFAULT_PDF_BROWSER_IDLE_MS = 180_000
+const DEFAULT_PDF_MAX_CONCURRENCY = 3
 let activePdfRequests = 0
 let idleCloseTimer: ReturnType<typeof setTimeout> | null = null
+const pdfWaitQueue: Array<() => void> = []
+
+function getMaxPdfConcurrency(): number {
+    const parsed = Number(process.env.DUDIT_PDF_MAX_CONCURRENCY)
+    return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : DEFAULT_PDF_MAX_CONCURRENCY
+}
+
+async function acquirePdfSlot(): Promise<void> {
+    if (activePdfRequests < getMaxPdfConcurrency()) {
+        activePdfRequests += 1
+        return
+    }
+    await new Promise<void>((resolve) => {
+        pdfWaitQueue.push(() => {
+            activePdfRequests += 1
+            resolve()
+        })
+    })
+}
+
+function releasePdfSlot(): void {
+    activePdfRequests = Math.max(0, activePdfRequests - 1)
+    const next = pdfWaitQueue.shift()
+    if (next) {
+        next()
+    } else if (activePdfRequests === 0) {
+        scheduleIdleClose()
+    }
+}
 
 function getIdleCloseMs(): number {
-    const parsed = Number(process.env.DUDIT_PDF_BROWSER_IDLE_MS)
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_PDF_BROWSER_IDLE_MS
+    const raw = process.env.DUDIT_PDF_BROWSER_IDLE_MS
+    if (raw === undefined || raw.trim() === "") return DEFAULT_PDF_BROWSER_IDLE_MS
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_PDF_BROWSER_IDLE_MS
 }
 
 function cancelIdleClose() {
@@ -213,7 +245,7 @@ async function getBrowser(): Promise<Browser> {
  * navigates to the print template, and returns a binary PDF buffer.
  */
 export async function generatePdf(url: string, nextCookies: any[]): Promise<Buffer> {
-    activePdfRequests += 1
+    await acquirePdfSlot()
     let context: Awaited<ReturnType<Browser["createBrowserContext"]>> | null = null
     let page: Page | null = null
 
@@ -486,10 +518,8 @@ export async function generatePdf(url: string, nextCookies: any[]): Promise<Buff
             return Buffer.from(pdfBuffer)
         }
     } finally {
-        activePdfRequests = Math.max(0, activePdfRequests - 1)
         if (page) await page.close().catch(() => { })
         if (context) await context.close().catch(() => { })
-        // Só agenda o fechamento quando nenhuma outra requisição está usando o browser.
-        if (activePdfRequests === 0) scheduleIdleClose()
+        releasePdfSlot()
     }
 }

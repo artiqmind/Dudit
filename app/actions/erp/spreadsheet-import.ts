@@ -31,8 +31,66 @@ import {
 } from "@/lib/erp/import"
 import { parseNumber } from "@/lib/erp/import/validators"
 import type { EntityType, ColumnMapping, ImportOptions, FailedRow } from "@/lib/erp/import/types"
+import type { TemplateCategoryContext } from "@/lib/erp/import"
 import type { DetectedSpreadsheetSource } from "@/lib/erp/import/product-grouper"
 import { requireActivePartnerContext, requireAuthorizedPartnerContext } from "@/lib/services/authorized-customer-access"
+
+async function resolveBusinessCategoryContext(): Promise<TemplateCategoryContext | null> {
+  try {
+    const partnerContext = await getCurrentPartnerContext()
+    if (!partnerContext?.partnerId) return null
+
+    const admin = getAdminClient()
+    const [storeRes, partnerRes] = await Promise.all([
+      partnerContext.activeStoreId
+        ? admin
+            .from("stores")
+            .select("category_id, subcategory_id")
+            .eq("id", partnerContext.activeStoreId)
+            .maybeSingle()
+        : Promise.resolve({ data: null } as any),
+      admin
+        .from("partners")
+        .select("category_id, subcategory_id")
+        .eq("id", partnerContext.partnerId)
+        .maybeSingle(),
+    ])
+
+    const store = (storeRes as any)?.data
+    const partner = (partnerRes as any)?.data
+    const ids = [
+      store?.subcategory_id,
+      store?.category_id,
+      partner?.subcategory_id,
+      partner?.category_id,
+    ].filter((id): id is string => typeof id === "string" && id.length > 0)
+
+    if (ids.length === 0) return null
+
+    const { data: categories } = await admin
+      .from("marketplace_partner_categories")
+      .select("id, slug")
+      .in("id", Array.from(new Set(ids)))
+
+    const slugById = new Map<string, string>(
+      ((categories || []) as any[]).map((category) => [category.id, category.slug]),
+    )
+
+    return {
+      subcategorySlug:
+        slugById.get(store?.subcategory_id) ||
+        slugById.get(partner?.subcategory_id) ||
+        null,
+      categorySlug:
+        slugById.get(store?.category_id) ||
+        slugById.get(partner?.category_id) ||
+        null,
+    }
+  } catch (err) {
+    console.warn("[downloadImportTemplateAction] Falha ao resolver categoria do negócio:", err)
+    return null
+  }
+}
 
 export async function downloadImportTemplateAction(
   entityType: EntityType,
@@ -45,7 +103,8 @@ export async function downloadImportTemplateAction(
 }> {
   try {
     await requireRateLimit(RateLimitCategory.ERP_GENERAL)
-    const template = await generateImportTemplate(entityType)
+    const categoryContext = await resolveBusinessCategoryContext()
+    const template = await generateImportTemplate(entityType, categoryContext)
     return {
       success: true,
       filename: template.filename,

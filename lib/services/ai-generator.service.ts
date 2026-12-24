@@ -137,6 +137,65 @@ function cleanJsonResponse(text: string): string {
   return cleaned.trim()
 }
 
+// Cache em memória para categorias oficiais do marketplace (evita full-scan repetido em cada chamada de IA)
+const OFFICIAL_CATEGORIES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 min
+const officialCategoriesCache = new Map<
+  "product" | "service",
+  { categoriesContext: string; categoryIdSet: Set<string>; expiresAt: number }
+>()
+
+async function getOfficialCategoriesContext(
+  isProduct: boolean,
+  logPrefix = "[AI GENERATOR]"
+): Promise<{ categoriesContext: string; categoryIdSet: Set<string> }> {
+  const cacheKey = isProduct ? "product" : "service"
+  const now = Date.now()
+  const cached = officialCategoriesCache.get(cacheKey)
+  if (cached && cached.expiresAt > now) {
+    return { categoriesContext: cached.categoriesContext, categoryIdSet: cached.categoryIdSet }
+  }
+
+  const admin = getAdminClient()
+  const { data: dbCategories, error: catError } = await admin
+    .from(isProduct ? "marketplace_product_categories" : "marketplace_service_categories")
+    .select("id, name, parent_id")
+
+  if (catError) {
+    SecureLogger.warn(`${logPrefix} Falha ao carregar categorias oficiais:`, { error: catError.message })
+  }
+
+  const categoryList: Array<{ id: string; path: string }> = []
+  const categoryIdSet = new Set<string>()
+
+  if (dbCategories && dbCategories.length > 0) {
+    const catMap = new Map(dbCategories.map((c: any) => [c.id, c]))
+    for (const c of dbCategories) {
+      categoryIdSet.add(c.id)
+      let path = c.name
+      let current = c
+      while (current.parent_id && catMap.has(current.parent_id)) {
+        current = catMap.get(current.parent_id)
+        path = `${current.name} > ${path}`
+      }
+      categoryList.push({ id: c.id, path })
+    }
+  }
+
+  const categoriesContext = categoryList
+    .map((c) => `[ID: "${c.id}"] ${c.path}`)
+    .join("\n")
+
+  if (!catError && categoryList.length > 0) {
+    officialCategoriesCache.set(cacheKey, {
+      categoriesContext,
+      categoryIdSet,
+      expiresAt: now + OFFICIAL_CATEGORIES_CACHE_TTL_MS,
+    })
+  }
+
+  return { categoriesContext, categoryIdSet }
+}
+
 // Helper para obter o timeout de geração (configurável via env, default 30s)
 function getAiTimeoutMs(): number {
   const parsed = Number(process.env.AI_PRODUCT_TIMEOUT_MS)
@@ -232,38 +291,12 @@ export class AiGeneratorService {
         }
       }
 
-      // 3. Buscar categorias oficiais do banco de dados e formatar
-      const admin = getAdminClient()
+      // 3. Buscar categorias oficiais (com cache em memória de 15 min)
       const isProduct = itemType === "product"
-      const { data: dbCategories, error: catError } = await admin
-        .from(isProduct ? "marketplace_product_categories" : "marketplace_service_categories")
-        .select("id, name, parent_id")
-
-      if (catError) {
-        SecureLogger.warn("[AI GENERATOR] Falha ao carregar categorias oficiais:", { error: catError.message })
-      }
-
-      const categoryList: Array<{ id: string; path: string }> = []
-      const categoryIdSet = new Set<string>()
-
-      if (dbCategories && dbCategories.length > 0) {
-        const catMap = new Map(dbCategories.map((c: any) => [c.id, c]))
-        for (const c of dbCategories) {
-          categoryIdSet.add(c.id)
-          // Montar o caminho hierárquico (ex: "Tecnologia & Eletrônicos > celular")
-          let path = c.name
-          let current = c
-          while (current.parent_id && catMap.has(current.parent_id)) {
-            current = catMap.get(current.parent_id)
-            path = `${current.name} > ${path}`
-          }
-          categoryList.push({ id: c.id, path })
-        }
-      }
-
-      const categoriesContext = categoryList
-        .map((c) => `[ID: "${c.id}"] ${c.path}`)
-        .join("\n")
+      const { categoriesContext, categoryIdSet } = await getOfficialCategoriesContext(
+        isProduct,
+        "[AI GENERATOR]"
+      )
 
       // 4. Montar o Prompt para interpretação semântica direta pela IA
       const prompt = `
@@ -516,37 +549,12 @@ export class AiGeneratorService {
         }
       }
 
-      // Buscar categorias oficiais
-      const admin = getAdminClient()
+      // Buscar categorias oficiais (com cache em memória de 15 min)
       const isProduct = itemType === "product"
-      const { data: dbCategories, error: catError } = await admin
-        .from(isProduct ? "marketplace_product_categories" : "marketplace_service_categories")
-        .select("id, name, parent_id")
-
-      if (catError) {
-        SecureLogger.warn("[AI IMAGE GENERATOR] Falha ao carregar categorias oficiais:", { error: catError.message })
-      }
-
-      const categoryList: Array<{ id: string; path: string }> = []
-      const categoryIdSet = new Set<string>()
-
-      if (dbCategories && dbCategories.length > 0) {
-        const catMap = new Map(dbCategories.map((c: any) => [c.id, c]))
-        for (const c of dbCategories) {
-          categoryIdSet.add(c.id)
-          let path = c.name
-          let current = c
-          while (current.parent_id && catMap.has(current.parent_id)) {
-            current = catMap.get(current.parent_id)
-            path = `${current.name} > ${path}`
-          }
-          categoryList.push({ id: c.id, path })
-        }
-      }
-
-      const categoriesContext = categoryList
-        .map((c) => `[ID: "${c.id}"] ${c.path}`)
-        .join("\n")
+      const { categoriesContext, categoryIdSet } = await getOfficialCategoriesContext(
+        isProduct,
+        "[AI IMAGE GENERATOR]"
+      )
 
       // Prompt multimodal para análise de imagem
       const prompt = `
@@ -755,30 +763,10 @@ export class AiGeneratorService {
         }
       }
 
-      const admin = getAdminClient()
-      const { data: dbCategories } = await admin
-        .from("marketplace_product_categories")
-        .select("id, name, parent_id")
-
-      const categoryList: Array<{ id: string; path: string }> = []
-      const categoryIdSet = new Set<string>()
-      if (dbCategories && dbCategories.length > 0) {
-        const catMap = new Map(dbCategories.map((c: any) => [c.id, c]))
-        for (const c of dbCategories) {
-          categoryIdSet.add(c.id)
-          let path = c.name
-          let current = c
-          while (current.parent_id && catMap.has(current.parent_id)) {
-            current = catMap.get(current.parent_id)
-            path = `${current.name} > ${path}`
-          }
-          categoryList.push({ id: c.id, path })
-        }
-      }
-
-      const categoriesContext = categoryList
-        .map((c) => `[ID: "${c.id}"] ${c.path}`)
-        .join("\n")
+      const { categoriesContext, categoryIdSet } = await getOfficialCategoriesContext(
+        true,
+        "[AI MENU EXTRACTOR]"
+      )
 
       const prompt = `
         Você é um especialista em extrair cardápios e tabelas de preços brasileiros para cadastro em marketplace/delivery.

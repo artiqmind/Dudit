@@ -1,6 +1,31 @@
 import { type NextRequest, NextResponse } from "next/server"
+import crypto from "node:crypto"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { withCSRFProtection } from "@/lib/security/csrf-middleware"
+import { redis } from "@/lib/redis"
+
+const NCM_CACHE_PREFIX = "ai:cache:ncm:v1:"
+const NCM_REDIS_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 dias (tabela fiscal pública)
+const NCM_MEM_TTL_MS = 60 * 60 * 1000 // 1 hora
+const NCM_MEM_MAX = 500
+const ncmMemoryCache = new Map<string, { suggestions: any[]; expiresAt: number }>()
+
+function getNcmCacheKey(cleanName: string): string {
+    return `${NCM_CACHE_PREFIX}${crypto.createHash("sha256").update(cleanName).digest("hex").slice(0, 24)}`
+}
+
+function setNcmMemoryCache(key: string, suggestions: any[]) {
+    if (ncmMemoryCache.size >= NCM_MEM_MAX) {
+        const firstKey = ncmMemoryCache.keys().next().value
+        if (firstKey) ncmMemoryCache.delete(firstKey)
+    }
+    ncmMemoryCache.set(key, { suggestions, expiresAt: Date.now() + NCM_MEM_TTL_MS })
+}
+
+function saveNcmCache(key: string, suggestions: any[]) {
+    setNcmMemoryCache(key, suggestions)
+    redis.set(key, suggestions, { ex: NCM_REDIS_TTL_SECONDS }).catch(() => {})
+}
 
 // ------------------------------------------------------------------
 // 1. DICIONÁRIO VIP (Blindado e Atualizado 2024/2025)
@@ -91,6 +116,21 @@ async function handleSuggestNCM(req: NextRequest) {
         }
 
         const cleanName = productName.trim().replace(/['"]/g, "").toLowerCase()
+        const cacheKey = getNcmCacheKey(cleanName)
+
+        // 0. Cache 2 níveis (RAM + Redis 30d) — NCM é tabela fiscal pública da Receita Federal
+        const memHit = ncmMemoryCache.get(cacheKey)
+        if (memHit && memHit.expiresAt > Date.now()) {
+            return NextResponse.json({ suggestions: memHit.suggestions, cached: true })
+        }
+        try {
+            const redisHit = await redis.get<any[]>(cacheKey)
+            if (Array.isArray(redisHit) && redisHit.length > 0) {
+                setNcmMemoryCache(cacheKey, redisHit)
+                return NextResponse.json({ suggestions: redisHit, cached: true })
+            }
+        } catch {}
+
         const words = cleanName.split(" ").filter((w: string) => !STOP_WORDS.includes(w) && w.length > 1);
 
         const supabase = await getSupabaseServerClient()
@@ -118,26 +158,25 @@ async function handleSuggestNCM(req: NextRequest) {
         if (vipNcm) {
             const { data: dbMatch } = await supabase
                 .from("ncm_data")
-                .select("*")
+                .select("codigo, descricao, nacionalfederal, estadual, municipal")
                 .or(`codigo.eq.${vipNcm},codigo.eq.${formatNcm(vipNcm)}`)
                 .maybeSingle()
 
-            return NextResponse.json({
-                suggestions: [{
-                    ncm: vipNcm,
-                    description: dbMatch?.descricao || "Classificação Padrão Varejo",
-                    confidence: "alta",
-                    reasoning: "Item de alto giro identificado automaticamente.",
-                    taxData: dbMatch ? { nacionalFederal: dbMatch.nacionalfederal, estadual: dbMatch.estadual, municipal: dbMatch.municipal } : null
-                }]
-            })
+            const vipSuggestions = [{
+                ncm: vipNcm,
+                description: dbMatch?.descricao || "Classificação Padrão Varejo",
+                confidence: "alta",
+                reasoning: "Item de alto giro identificado automaticamente.",
+                taxData: dbMatch ? { nacionalFederal: dbMatch.nacionalfederal, estadual: dbMatch.estadual, municipal: dbMatch.municipal } : null
+            }]
+            saveNcmCache(cacheKey, vipSuggestions)
+            return NextResponse.json({ suggestions: vipSuggestions })
         }
 
         // 2. IA (Fonte Primária) - Usando Groq
         const apiKey = process.env.GROQ_API_KEY
         if (apiKey) {
             try {
-                console.log(`[NCM] Consultando IA (Groq) para: "${cleanName}"`)
                 const prompt = `
               Atue como banco de dados fiscal. Liste 3 NCMs (8 dígitos) para: "${cleanName}".
               - Ignore embalagens (Caixa, Pote). Foque no produto.
@@ -160,34 +199,51 @@ async function handleSuggestNCM(req: NextRequest) {
                             temperature: 0.1,
                             response_format: { type: "json_object" },
                         }),
+                        signal: AbortSignal.timeout(15_000),
                     }
                 )
 
                 if (groqResponse.ok) {
                     const data = await groqResponse.json()
                     const result = JSON.parse(data.choices?.[0]?.message?.content || "{}")
-                    const aiSuggestions = result.suggestions || []
+                    const aiSuggestions = Array.isArray(result.suggestions) ? result.suggestions : []
 
+                    // Batch lookup in ncm_data (eliminates N+1 sequential queries)
+                    const candidateCodes: string[] = []
                     for (const item of aiSuggestions) {
-                        const code = item.ncm.replace(/\D/g, "")
-                        if (code.length < 8) continue
-                        if (seenNcms.has(code)) continue
+                        const code = String(item?.ncm || "").replace(/\D/g, "")
+                        if (code.length >= 8 && !candidateCodes.includes(code)) {
+                            candidateCodes.push(code)
+                        }
+                    }
 
-                        const { data: check } = await supabase
+                    if (candidateCodes.length > 0) {
+                        const lookupKeys = Array.from(
+                            new Set(candidateCodes.flatMap((c) => [c, formatNcm(c)]))
+                        )
+                        const { data: matchedRows } = await supabase
                             .from("ncm_data")
-                            .select("*")
-                            .or(`codigo.eq.${code},codigo.eq.${formatNcm(code)}`)
-                            .maybeSingle()
+                            .select("codigo, descricao, nacionalfederal, estadual, municipal")
+                            .in("codigo", lookupKeys)
 
-                        if (check) {
-                            finalSuggestions.push({
-                                ncm: code,
-                                description: check.descricao,
-                                confidence: "alta",
-                                reasoning: "Sugestão Inteligente (IA)",
-                                taxData: { nacionalFederal: check.nacionalfederal, estadual: check.estadual, municipal: check.municipal }
-                            })
-                            seenNcms.add(code)
+                        const rowByCleanCode = new Map<string, any>()
+                        for (const row of matchedRows || []) {
+                            rowByCleanCode.set(String(row.codigo || "").replace(/\D/g, ""), row)
+                        }
+
+                        for (const code of candidateCodes) {
+                            if (seenNcms.has(code)) continue
+                            const check = rowByCleanCode.get(code)
+                            if (check) {
+                                finalSuggestions.push({
+                                    ncm: code,
+                                    description: check.descricao,
+                                    confidence: "alta",
+                                    reasoning: "Sugestão Inteligente (IA)",
+                                    taxData: { nacionalFederal: check.nacionalfederal, estadual: check.estadual, municipal: check.municipal }
+                                })
+                                seenNcms.add(code)
+                            }
                         }
                     }
                 }
@@ -197,12 +253,13 @@ async function handleSuggestNCM(req: NextRequest) {
         }
 
         if (finalSuggestions.length >= 3) {
-            return NextResponse.json({ suggestions: finalSuggestions.slice(0, 3) })
+            const top = finalSuggestions.slice(0, 3)
+            saveNcmCache(cacheKey, top)
+            return NextResponse.json({ suggestions: top })
         }
 
         // 3. BUSCA OFFLINE MELHORADA (Anti-Embalagem)
-        console.log(`[NCM] Iniciando busca offline...`)
-        let candidates = []
+        let candidates: any[] = []
         let matchedTerm = ""
 
         // Tenta: Frase Inteira -> Palavras Individuais (Reverso)
@@ -215,7 +272,7 @@ async function handleSuggestNCM(req: NextRequest) {
 
             const { data } = await supabase
                 .from("ncm_data")
-                .select("*")
+                .select("codigo, descricao, nacionalfederal, estadual, municipal")
                 .ilike("descricao", `%${term}%`)
                 .limit(30)
 
@@ -259,6 +316,7 @@ async function handleSuggestNCM(req: NextRequest) {
         }
 
         if (finalSuggestions.length > 0) {
+            saveNcmCache(cacheKey, finalSuggestions)
             return NextResponse.json({ suggestions: finalSuggestions })
         }
 

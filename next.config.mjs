@@ -478,11 +478,8 @@ const sentryConfig = withSentryConfig(withSerwist(nextConfig), {
     // Keep automatic capture enabled for App Router pages, route handlers and server actions.
     autoInstrumentServerFunctions: true,
 
-    // Enables automatic instrumentation of Vercel Cron Monitors. (Does not yet work with App Router route handlers.)
-    // See the following for more information:
-    // https://docs.sentry.io/product/crons/
-    // https://vercel.com/docs/cron-jobs
-    automaticVercelMonitors: true,
+    // Dudit runs on Railway/Render + cron-job.org, not Vercel Crons.
+    automaticVercelMonitors: false,
 
     // Tree-shaking options for reducing bundle size
     treeshake: {

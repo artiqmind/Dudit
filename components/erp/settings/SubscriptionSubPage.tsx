@@ -3,27 +3,23 @@
 import React, { useState, useEffect, useCallback, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
-import { Button, Badge, DefaultModal, AlertModal, InfoCard, Input, FormSection, IconPlaceholder, RadioButton, FormTextarea, ListItem, Tabs, TabsList, TabsTrigger, ActionsDropdown, DropdownItem, EmailInput } from "@/components/reusable"
+import { Button, Badge, DefaultModal, AlertModal, InfoCard, FormSection, IconPlaceholder, RadioButton, FormTextarea, ListItem, Tabs, TabsList, TabsTrigger, ActionsDropdown, DropdownItem, EmailInput } from "@/components/reusable"
 import Portal from "@/components/Portal"
 import { fetchWithCSRF } from "@/lib/utils/fetch-with-csrf"
 import {
     CheckCircleIcon,
     ChevronLeftIcon,
-    AlertTriangleIcon,
     XIcon,
     ArrowRightIcon,
-    ShieldIcon,
     EnergyIcon,
     ThreeDotsIcon,
     CancelIcon,
     EyeIcon,
     EditIcon,
-    AlertCircleIcon,
     ArrowUpIcon,
     ReturnIcon,
     GiftIcon,
-    ClockIcon,
-    InfoIcon,
+    QRCodeIcon,
 } from "@/lib/icons"
 import { trackEvent } from "@/lib/analytics"
 
@@ -58,7 +54,6 @@ import { planTierIndex } from "@/lib/subscription/plan-tier"
 import { BillingPage } from "@/components/billing/BillingPage"
 import { BillingRefundModal } from "@/components/billing/BillingRefundModal"
 import { ReferralProgramCard } from "./ReferralProgramCard"
-
 
 // ─── Plan Card ─────────────────────────────────────────────────────────────
 
@@ -1406,7 +1401,7 @@ export const SubscriptionSubPage = ({ partnerId, onBack }: { partnerId?: string;
                                                                     onClick={handleGeneratePendingManualPayment}
                                                                     disabled={manualPaymentModal.loading}
                                                                 >
-                                                                    <EnergyIcon size={18} /> Pagar via PIX
+                                                                    <QRCodeIcon size={18} /> Pagar via PIX
                                                                 </DropdownItem>
                                                                 <DropdownItem
                                                                     onClick={handleCancelPendingUpgrade}

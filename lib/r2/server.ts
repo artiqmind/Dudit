@@ -224,6 +224,13 @@ export async function generateSignedUploadUrl(
   }
 }
 
+// Short-lived in-memory cache for signed download URLs (reduces R2 Class B GETs
+// by allowing browsers to hit HTTP cache on repeated renders with the same signed URL).
+// Safe because callers always enforce authentication & tenant authorization BEFORE calling
+// generateSignedDownloadUrl(key), and entries expire well before the signature expires.
+const SIGNED_DOWNLOAD_URL_CACHE_MAX = 2000
+const signedDownloadUrlCache = new Map<string, { url: string; expiresAt: number }>()
+
 /**
  * Generates temporary signed download URL for private files/documents.
  */
@@ -237,13 +244,38 @@ export async function generateSignedDownloadUrl(
   }
 
   const bucketName = getR2BucketNameForKey(key)
+  const cacheKey = `${bucketName}:${key}:${expiresIn}`
+  const now = Date.now()
+  const cached = signedDownloadUrlCache.get(cacheKey)
+  if (cached && cached.expiresAt > now) {
+    return cached.url
+  }
+
   const client = createR2Client()
   try {
     const command = new GetObjectCommand({
       Bucket: bucketName,
       Key: key,
     })
-    return await getSignedUrl(client, command, { expiresIn })
+    const signedUrl = await getSignedUrl(client, command, { expiresIn })
+
+    // Cache for at most half of expiresIn (capped at 5 min) so returned URLs
+    // always have substantial remaining validity.
+    const cacheTtlMs = Math.min(Math.floor(expiresIn * 0.5), 300) * 1000
+    if (cacheTtlMs > 0) {
+      if (signedDownloadUrlCache.size >= SIGNED_DOWNLOAD_URL_CACHE_MAX) {
+        for (const [k, v] of signedDownloadUrlCache) {
+          if (v.expiresAt <= now) signedDownloadUrlCache.delete(k)
+        }
+        if (signedDownloadUrlCache.size >= SIGNED_DOWNLOAD_URL_CACHE_MAX) {
+          const oldest = signedDownloadUrlCache.keys().next().value
+          if (oldest) signedDownloadUrlCache.delete(oldest)
+        }
+      }
+      signedDownloadUrlCache.set(cacheKey, { url: signedUrl, expiresAt: now + cacheTtlMs })
+    }
+
+    return signedUrl
   } catch (err) {
     throw err
   }

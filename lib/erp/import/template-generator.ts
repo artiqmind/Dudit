@@ -2,6 +2,7 @@ import "server-only"
 import ExcelJS from "exceljs"
 import { getFieldsForEntity } from "./field-registry"
 import type { EntityType, FieldDef } from "./types"
+import { resolveTemplateSampleRows, type TemplateCategoryContext } from "./template-samples"
 
 const ENTITY_SHEET_NAMES: Record<EntityType, string> = {
   products: "Produtos",
@@ -9,132 +10,48 @@ const ENTITY_SHEET_NAMES: Record<EntityType, string> = {
   services: "Serviços",
 }
 
-const ENTITY_SAMPLE_ROWS: Record<EntityType, Record<string, any>[]> = {
-  products: [
-    {
-      name: "Camiseta Algodão Básica",
-      sku: "CAM-BAS-001",
-      gtin: "7891234567890",
-      price: 49.90,
-      cost_price: 22.00,
-      promotional_price: 39.90,
-      stock_quantity: 65,
-      min_stock: 10,
-      unit: "UN",
-      brand: "Dudit Wear",
-      variant_type: "",
-      variants: "",
-      status: "Ativo",
-      show_in_marketplace: "Sim",
-      description: "Camiseta unissex 100% algodão, corte clássico e costura reforçada.",
-      product_type: "Físico",
-      condition: "Novo",
-      ncm: "61091000",
-      cest: "2803800",
-      packaging_type: "Pacote / Caixa",
-      weight_gross: 200,
-      weight_net: 180,
-      width: 20,
-      height: 4,
-      length: 28,
-    },
-    {
-      name: "Tênis Esportivo Running Pro",
-      sku: "",
-      gtin: "",
-      price: 299.90,
-      cost_price: 140.00,
-      promotional_price: "",
-      stock_quantity: 15,
-      min_stock: 3,
-      unit: "PAR",
-      brand: "Sprint Runner",
-      variant_type: "Cor / Tamanho",
-      variants: "Preto / 40 (Estoque: 5, SKU: TEN-PR-40); Preto / 41 (Estoque: 5, SKU: TEN-PR-41); Azul / 41 (Estoque: 5, SKU: TEN-AZ-41)",
-      status: "Ativo",
-      show_in_marketplace: "Sim",
-      description: "Tênis com amortecimento em gel, ideal para corridas e treinos diários.",
-      product_type: "Físico",
-      condition: "Novo",
-      ncm: "64041100",
-      cest: "2805900",
-      packaging_type: "Pacote / Caixa",
-      weight_gross: 850,
-      weight_net: 750,
-      width: 24,
-      height: 12,
-      length: 34,
-    },
-  ],
-  customers: [
-    {
-      name: "Maria da Silva Santos",
-      person_type: "Física",
-      cpf: "123.456.789-00",
-      cnpj: "",
-      email: "maria.santos@email.com",
-      phone: "(11) 98765-4321",
-      phone_fixed: "(11) 3456-7890",
-      birth_date: "15/04/1990",
-      status: "Ativo",
-      zip_code: "01310-100",
-      street: "Avenida Paulista",
-      number: "1578",
-      complement: "Apto 42",
-      neighborhood: "Bela Vista",
-      city: "São Paulo",
-      state: "SP",
-      inscricao_estadual: "",
-      notes: "Cliente VIP, prefere contato por WhatsApp à tarde.",
-    },
-    {
-      name: "Tecnologia e Inovação Brasil Ltda",
-      person_type: "Jurídica",
-      cpf: "",
-      cnpj: "12.345.678/0001-90",
-      email: "contato@tecnoinovacao.com.br",
-      phone: "(21) 99876-5432",
-      phone_fixed: "(21) 2233-4455",
-      birth_date: "",
-      status: "Ativo",
-      zip_code: "20040-002",
-      street: "Avenida Rio Branco",
-      number: "100",
-      complement: "Sala 1205",
-      neighborhood: "Centro",
-      city: "Rio de Janeiro",
-      state: "RJ",
-      inscricao_estadual: "12.345.678",
-      notes: "Faturamento mensal via boleto 30 dias.",
-    },
-  ],
-  services: [
-    {
-      name: "Formatação e Instalação de Sistema Operacional",
-      sku: "SERV-FOR-001",
-      price: 150.00,
-      cost_price: 30.00,
-      duration_minutes: 90,
-      category: "Informática & Suporte",
-      service_type: "Presencial",
-      status: "Ativo",
-      unit: "Serviço",
-      description: "Backup de arquivos, formatação completa, instalação de SO e pacotes essenciais.",
-    },
-    {
-      name: "Consultoria de Marketing Digital (Hora)",
-      sku: "SERV-MKT-HORA",
-      price: 200.00,
-      cost_price: 0.00,
-      duration_minutes: 60,
-      category: "Consultoria",
-      service_type: "Online",
-      status: "Ativo",
-      unit: "Hora",
-      description: "Análise de campanhas de tráfego pago, funil de vendas e posicionamento de marca.",
-    },
-  ],
-}
+const CUSTOMER_SAMPLE_ROWS: Record<string, any>[] = [
+  {
+    name: "Maria da Silva Santos",
+    person_type: "Física",
+    cpf: "123.456.789-00",
+    cnpj: "",
+    email: "maria.santos@email.com",
+    phone: "(11) 98765-4321",
+    phone_fixed: "(11) 3456-7890",
+    birth_date: "15/04/1990",
+    status: "Ativo",
+    zip_code: "01310-100",
+    street: "Avenida Paulista",
+    number: "1578",
+    complement: "Apto 42",
+    neighborhood: "Bela Vista",
+    city: "São Paulo",
+    state: "SP",
+    inscricao_estadual: "",
+    notes: "Cliente VIP, prefere contato por WhatsApp à tarde.",
+  },
+  {
+    name: "Tecnologia e Inovação Brasil Ltda",
+    person_type: "Jurídica",
+    cpf: "",
+    cnpj: "12.345.678/0001-90",
+    email: "contato@tecnoinovacao.com.br",
+    phone: "(21) 99876-5432",
+    phone_fixed: "(21) 2233-4455",
+    birth_date: "",
+    status: "Ativo",
+    zip_code: "20040-002",
+    street: "Avenida Rio Branco",
+    number: "100",
+    complement: "Sala 1205",
+    neighborhood: "Centro",
+    city: "Rio de Janeiro",
+    state: "RJ",
+    inscricao_estadual: "12.345.678",
+    notes: "Faturamento mensal via boleto 30 dias.",
+  },
+]
 
 /**
  * Escapes formulas to prevent CSV/Excel formula injection vulnerabilities
@@ -150,10 +67,14 @@ function sanitizeCellValue(val: any): any {
 
 export async function generateImportTemplate(
   entityType: EntityType,
+  categoryContext?: TemplateCategoryContext | null,
 ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
   const fields = getFieldsForEntity(entityType)
   const sheetName = ENTITY_SHEET_NAMES[entityType] || "Modelo"
-  const sampleRows = ENTITY_SAMPLE_ROWS[entityType] || []
+  const sampleRows =
+    entityType === "customers"
+      ? CUSTOMER_SAMPLE_ROWS
+      : resolveTemplateSampleRows(entityType, categoryContext)
 
   const workbook = new ExcelJS.Workbook()
   workbook.creator = "Dudit"
