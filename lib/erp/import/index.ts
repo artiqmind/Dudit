@@ -1,7 +1,7 @@
 export { readSpreadsheet, ImportReadError } from "./reader"
 export { suggestMapping, validateMappingCompatibility } from "./mapper"
 export { detectEntity } from "./entity-detector"
-export { generatePreview } from "./preview"
+export { generatePreview, generateReviewSummary } from "./preview"
 export { executeImport } from "./batch-importer"
 export {
   consolidateProductRows,
@@ -29,6 +29,10 @@ export type {
   ReadResult,
   UploadResult,
   PreviewSummary,
+  ReviewRow,
+  ReviewRowStatus,
+  ReviewCellIssue,
+  ReviewSummary,
   ImportResult,
   ImportSession,
   ImportOptions,

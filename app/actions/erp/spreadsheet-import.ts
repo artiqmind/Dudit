@@ -22,6 +22,7 @@ import {
   createImportSession,
   getImportSession,
   generatePreview,
+  generateReviewSummary,
   executeImport,
   deleteImportSession,
   getFieldsForEntity,
@@ -30,7 +31,7 @@ import {
   validateMappingCompatibility,
 } from "@/lib/erp/import"
 import { parseNumber } from "@/lib/erp/import/validators"
-import type { EntityType, ColumnMapping, ImportOptions, FailedRow } from "@/lib/erp/import/types"
+import type { EntityType, ColumnMapping, ImportOptions, FailedRow, ReviewSummary } from "@/lib/erp/import/types"
 import type { TemplateCategoryContext } from "@/lib/erp/import"
 import type { DetectedSpreadsheetSource } from "@/lib/erp/import/product-grouper"
 import { requireActivePartnerContext, requireAuthorizedPartnerContext } from "@/lib/services/authorized-customer-access"
@@ -159,6 +160,7 @@ export async function uploadPlanilhaAction(
   suggestedMapping?: ColumnMapping[]
   availableFields?: { name: string; label: string; required?: boolean; type?: string; example?: string }[]
   previewProducts?: any[]
+  reviewSummary?: ReviewSummary
   error?: string
 }> {
   try {
@@ -256,6 +258,13 @@ export async function uploadPlanilhaAction(
             return { ...entity, _rowIndex: i }
           })
 
+    const reviewSummary = await generateReviewSummary(
+      verifySession,
+      mapping,
+      undefined,
+      detectedSource,
+    )
+
     return {
       success: true,
       sessionId,
@@ -267,6 +276,7 @@ export async function uploadPlanilhaAction(
       suggestedMapping: mapping,
       availableFields,
       previewProducts,
+      reviewSummary,
     }
   } catch (err: any) {
     console.error("[uploadPlanilhaAction]", err)
@@ -419,9 +429,11 @@ export async function applyMappingAction(
   sessionId: string,
   partnerId: string,
   mapping: ColumnMapping[],
+  cellEdits?: Record<number, Record<string, string>>,
 ): Promise<{
   success: boolean
   previewProducts?: any[]
+  reviewSummary?: ReviewSummary
   validation?: { warnings: string[]; errors: string[]; missingRequired: string[] }
   error?: string
 }> {
@@ -445,7 +457,10 @@ export async function applyMappingAction(
             return { ...entity, _rowIndex: i }
           })
 
-    return { success: true, previewProducts, validation }
+    const detectedSource = session.entityType === "products" ? detectSpreadsheetSource(session.headers) : null
+    const reviewSummary = await generateReviewSummary(session, mapping, cellEdits, detectedSource)
+
+    return { success: true, previewProducts, reviewSummary, validation }
   } catch (err: any) {
     console.error("[applyMappingAction]", err)
     return { success: false, error: err.message || "Erro ao aplicar mapeamento." }

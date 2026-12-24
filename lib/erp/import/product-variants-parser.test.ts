@@ -170,9 +170,12 @@ describe("Product Variants Import Parser", () => {
     expect(names).not.toContain("supplier")
     expect(names).not.toContain("origin")
     expect(names).not.toContain("preparation_days")
-    expect(names).not.toContain("tags")
     expect(names).not.toContain("category")
     expect(names).not.toContain("subcategory")
+
+    expect(names).toContain("availability_value")
+    expect(names).toContain("allow_sell_without_stock")
+    expect(names).toContain("tags")
 
     expect(names).toContain("packaging_type")
     expect(names).toContain("parent_sku")

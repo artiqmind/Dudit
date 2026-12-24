@@ -1,13 +1,28 @@
 "use client"
 
-import { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import { useState, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Button, Checkbox, Spinner, SelectionBanner, Pagination, IconPlaceholder, Badge, Combobox, FormSection, Input, ListItem, RadioButton, InfoCard, FloatingActionBar, AlertModal } from "@/components/reusable"
-import { ChevronLeftIcon, UploadIcon, CheckCircleIcon, DownloadIcon, AlertCircleIcon, SearchIcon, GridIcon, ListIcon, TrashIcon, XIcon } from "@/lib/icons"
+import {
+    Button,
+    Checkbox,
+    Spinner,
+    IconPlaceholder,
+    FormSection,
+    ListItem,
+    RadioButton,
+    InfoCard,
+} from "@/components/reusable"
+import {
+    ChevronLeftIcon,
+    UploadIcon,
+    CheckCircleIcon,
+    DownloadIcon,
+    AlertCircleIcon,
+    ColumnsIcon,
+} from "@/lib/icons"
 import { useDropzone } from "react-dropzone"
 import { useNotification } from "@/hooks/use-notification"
 import { useStore } from "@/lib/store-context"
-import type { Product } from "@/lib/types/product"
 import {
     uploadPlanilhaAction,
     confirmImportAction,
@@ -15,209 +30,89 @@ import {
     downloadImportTemplateAction,
     downloadFailedRowsAction,
 } from "@/app/actions/erp/spreadsheet-import"
-import type { ColumnMapping, FailedRow } from "@/lib/erp/import/types"
-import ProductListItem from "./ProductListRow"
-import ProductGridCard from "./ProductGridCard"
+import type { ColumnMapping, FailedRow, ReviewRow } from "@/lib/erp/import/types"
+import { parseNumber } from "@/lib/erp/import/validators"
+import { formatCurrency } from "@/lib/utils"
 import { FadeIn } from "@/components/animations/FadeIn"
-
-type ColumnId = "name" | "category" | "price" | "stock" | "status" | "actions" | "gtin" | "unit" | "ncm" | "brand" | "visibility"
-
-interface ColumnDef {
-    id: ColumnId
-    label: string
-    align?: "left" | "center" | "right"
-    width: string
-    minWidth?: string
-}
-
-const FIXED_COLUMNS: ColumnDef[] = [
-    { id: "name", label: "Produto", align: "left", width: "300px" },
-    { id: "category", label: "Categoria", align: "left", width: "130px", minWidth: "120px" },
-    { id: "brand", label: "Marca", align: "left", width: "110px", minWidth: "100px" },
-    { id: "stock", label: "Estoque", align: "left", width: "160px", minWidth: "140px" },
-    { id: "price", label: "Preço", align: "left", width: "110px", minWidth: "100px" },
-    { id: "visibility", label: "Visibilidade", align: "center", width: "90px", minWidth: "90px" },
-    { id: "status", label: "Status", align: "center", width: "90px", minWidth: "90px" },
-    { id: "actions", label: "Ações", align: "center", width: "70px", minWidth: "70px" },
-]
-
-const ITEMS_PER_PAGE = 25
-
-interface FieldOption {
-    name: string
-    label: string
-    required?: boolean
-    type?: string
-    example?: string
-}
+import {
+    SpreadsheetReviewTable,
+    revalidateReviewRow,
+    type ReviewColumnDef,
+} from "@/components/erp/import/SpreadsheetReviewTable"
+import {
+    ColumnMappingModal,
+    type FieldOption,
+} from "@/components/erp/import/ColumnMappingModal"
 
 interface ImportProductsPageProps {
     partnerId: string
 }
 
-function MappingRow({
-    col,
-    availableFields,
-    onMappingChange,
-    mappedFieldCounts,
-}: {
-    col: ColumnMapping
-    availableFields: FieldOption[]
-    onMappingChange: (headerIndex: number, newField: string | null) => void
-    mappedFieldCounts: Map<string, number>
-}) {
-    const confidenceKey = col.confidence.toFixed(2)
-    const confidenceVal = parseFloat(confidenceKey)
-
-    let badgeVariant: "green" | "blue" | "orange" | "red" | "gray" = "gray"
-    let badgeLabel = "Baixo"
-
-    if (confidenceVal >= 0.9) {
-        badgeVariant = "green"
-        badgeLabel = "Exato"
-    } else if (confidenceVal >= 0.8) {
-        badgeVariant = "blue"
-        badgeLabel = "Alto"
-    } else if (confidenceVal >= 0.6) {
-        badgeVariant = "orange"
-        badgeLabel = "Médio"
-    } else if (col.field) {
-        badgeVariant = "red"
-        badgeLabel = "Baixo"
-    }
-
-    const isDuplicateTarget = col.field ? (mappedFieldCounts.get(col.field) || 0) > 1 : false
-
-    const comboboxOptions = useMemo(() => [
-        { value: "", label: "- Não importar -" },
-        ...availableFields.map((f) => ({
-            value: f.name,
-            label: `${f.label}${f.required ? " *" : ""}`,
-        })),
-    ], [availableFields])
-
-    return (
-        <tr className="hover:bg-brand-gray/30 dark:hover:bg-dark-border/10 transition-colors">
-            <td className="py-4 px-4 align-middle">
-                <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-brand-gray dark:bg-dark-border shrink-0 flex items-center justify-center border border-brand-border dark:border-dark-border">
-                        <span className="text-[12px] font-bold text-brand-dark dark:text-dark-heading">
-                            {col.headerIndex + 1}
-                        </span>
-                    </div>
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="text-[13px] font-bold text-brand-dark dark:text-dark-heading">
-                            {col.header}
-                        </span>
-                        {col.sampleValues && col.sampleValues.length > 0 && (
-                            <span className="text-[11px] text-brand-inactive-text dark:text-dark-body truncate max-w-[220px]" title={col.sampleValues.join(", ")}>
-                                Exemplo: {col.sampleValues.slice(0, 2).join(", ")}
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </td>
-            <td className="py-4 px-4 align-middle">
-                <div className="flex flex-col gap-1 w-full max-w-xs">
-                    <Combobox
-                        value={col.field || ""}
-                        onChange={(newVal) => onMappingChange(col.headerIndex, newVal || null)}
-                        options={comboboxOptions}
-                        placeholder="- Não importar -"
-                        searchPlaceholder="Buscar campo..."
-                    />
-                    {isDuplicateTarget && (
-                        <span className="text-[11px] text-red-500 font-medium">
-                            Campo duplicado! Selecione apenas uma vez.
-                        </span>
-                    )}
-                    {col.typeMismatchWarning && (
-                        <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                            {col.typeMismatchWarning}
-                        </span>
-                    )}
-                </div>
-            </td>
-            <td className="py-4 px-4 align-middle">
-                {col.field ? (
-                    <Badge variant={badgeVariant}>{badgeLabel}</Badge>
-                ) : (
-                    <span className="text-[11px] text-brand-inactive-text dark:text-dark-body italic">Ignorado</span>
-                )}
-            </td>
-        </tr>
-    )
-}
-
-function MappingMobileItem({
-    col,
-    availableFields,
-    onMappingChange,
-    mappedFieldCounts,
-}: {
-    col: ColumnMapping
-    availableFields: FieldOption[]
-    onMappingChange: (headerIndex: number, newField: string | null) => void
-    mappedFieldCounts: Map<string, number>
-}) {
-    const isDuplicateTarget = col.field ? (mappedFieldCounts.get(col.field) || 0) > 1 : false
-
-    const comboboxOptions = useMemo(() => [
-        { value: "", label: "- Não importar -" },
-        ...availableFields.map((f) => ({
-            value: f.name,
-            label: `${f.label}${f.required ? " *" : ""}`,
-        })),
-    ], [availableFields])
-
-    return (
-        <div className="border-b border-brand-border dark:border-dark-border p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-brand-gray dark:bg-dark-border flex items-center justify-center text-[11px] font-bold">
-                        {col.headerIndex + 1}
-                    </div>
-                    <span className="font-bold text-brand-dark dark:text-dark-heading text-[13px]">{col.header}</span>
-                </div>
-            </div>
-            {col.sampleValues && col.sampleValues.length > 0 && (
-                <div className="text-[11px] text-brand-inactive-text dark:text-dark-body">
-                    Amostra: {col.sampleValues.slice(0, 2).join(", ")}
-                </div>
-            )}
-            <Combobox
-                value={col.field || ""}
-                onChange={(newVal) => onMappingChange(col.headerIndex, newVal || null)}
-                options={comboboxOptions}
-                placeholder="- Não importar -"
-                searchPlaceholder="Buscar campo..."
-            />
-            {isDuplicateTarget && (
-                <span className="text-[11px] text-red-500 font-medium">
-                    Campo duplicado! Selecione apenas uma vez.
-                </span>
-            )}
-            {col.typeMismatchWarning && (
-                <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                    {col.typeMismatchWarning}
-                </span>
-            )}
-        </div>
-    )
-}
+const PRODUCT_REVIEW_COLUMNS: ReviewColumnDef[] = [
+    {
+        fieldKey: "name",
+        label: "Produto",
+        width: "260px",
+        minWidth: "210px",
+        required: true,
+        placeholder: "Nome do produto",
+    },
+    {
+        fieldKey: "sku",
+        label: "SKU",
+        width: "130px",
+        minWidth: "110px",
+        placeholder: "Código SKU",
+    },
+    {
+        fieldKey: "price",
+        label: "Preço",
+        width: "125px",
+        minWidth: "110px",
+        required: true,
+        placeholder: "0,00",
+        formatDisplay: (val) => {
+            const num = parseNumber(val)
+            return num !== null ? formatCurrency(num) : val
+        },
+    },
+    {
+        fieldKey: "stock_quantity",
+        label: "Estoque",
+        width: "100px",
+        minWidth: "90px",
+        placeholder: "0",
+    },
+    {
+        fieldKey: "category",
+        label: "Categoria",
+        width: "150px",
+        minWidth: "120px",
+        placeholder: "Categoria",
+    },
+    {
+        fieldKey: "brand",
+        label: "Marca",
+        width: "130px",
+        minWidth: "110px",
+        placeholder: "Marca",
+    },
+]
 
 export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
     const router = useRouter()
     const { success: notifySuccess, error: notifyError } = useNotification()
     const { selectedStore } = useStore()
 
-    const [step, setStep] = useState<"upload" | "mapping" | "preview">("upload")
+    const [step, setStep] = useState<"upload" | "review">("upload")
+    const [isMappingModalOpen, setIsMappingModalOpen] = useState(false)
     const [uploading, setUploading] = useState(false)
+    const [applyingMapping, setApplyingMapping] = useState(false)
     const [importing, setImporting] = useState(false)
     const [downloadingTemplate, setDownloadingTemplate] = useState(false)
     const [downloadingFailedRows, setDownloadingFailedRows] = useState(false)
 
-    // Data from upload
+    // Session & review data
     const [sessionId, setSessionId] = useState<string | null>(null)
     const [detectedSource, setDetectedSource] = useState<string | null>(null)
     const [headers, setHeaders] = useState<string[]>([])
@@ -225,8 +120,11 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
     const [fileName, setFileName] = useState("")
     const [mapping, setMapping] = useState<ColumnMapping[]>([])
     const [availableFields, setAvailableFields] = useState<FieldOption[]>([])
-    const [parsedProducts, setParsedProducts] = useState<Product[]>([])
+    const [reviewRows, setReviewRows] = useState<ReviewRow[]>([])
+    const [missingRequiredFields, setMissingRequiredFields] = useState<string[]>([])
+    const [defaultMarginPercent, setDefaultMarginPercent] = useState<number | null>(null)
     const [excludedRowIndexes, setExcludedRowIndexes] = useState<number[]>([])
+    const [cellEdits, setCellEdits] = useState<Record<number, Record<string, string>>>({})
 
     // Options
     const [duplicateStrategy, setDuplicateStrategy] = useState<"update" | "skip">("update")
@@ -234,7 +132,7 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
     const [autoCreateBrands, setAutoCreateBrands] = useState(true)
     const [autoCreateSuppliers, setAutoCreateSuppliers] = useState(true)
 
-    // Import completion stats
+    // Completion stats
     const [importDone, setImportDone] = useState(false)
     const [importStats, setImportStats] = useState<{
         successRows: number
@@ -246,21 +144,9 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
         failedRows: FailedRow[]
     } | null>(null)
 
-    // Preview Page Controls State
-    const [page, setPage] = useState(1)
-    const [search, setSearch] = useState("")
-    const [selection, setSelection] = useState<Set<string>>(new Set())
-    const [viewMode, setViewMode] = useState<"grid" | "list">("list")
-    const [activeTab, setActiveTab] = useState<"all" | "normal" | "low" | "out_of_stock" | "archived">("all")
-
-    // Confirmation modal for bulk removal
-    const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false)
-
-    // UI Scroll States
+    // Scroll state
     const [isScrolled, setIsScrolled] = useState(false)
     const scrollContainerRef = useRef<HTMLDivElement>(null)
-    const tableContainerRef = useRef<HTMLDivElement>(null)
-    const [scrollState, setScrollState] = useState({ left: false, right: false })
 
     const handleScroll = useCallback(() => {
         if (scrollContainerRef.current) {
@@ -268,23 +154,18 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
         }
     }, [])
 
-    const checkScroll = useCallback(() => {
-        if (tableContainerRef.current) {
-            const { scrollLeft, scrollWidth, clientWidth } = tableContainerRef.current
-            setScrollState({
-                left: scrollLeft > 0,
-                right: scrollLeft < scrollWidth - clientWidth - 1,
-            })
-        }
+    const resetImport = useCallback(() => {
+        setStep("upload")
+        setImportDone(false)
+        setImportStats(null)
+        setReviewRows([])
+        setMapping([])
+        setExcludedRowIndexes([])
+        setCellEdits({})
+        setMissingRequiredFields([])
+        setIsMappingModalOpen(false)
     }, [])
 
-    useEffect(() => {
-        checkScroll()
-        window.addEventListener("resize", checkScroll)
-        return () => window.removeEventListener("resize", checkScroll)
-    }, [checkScroll, parsedProducts])
-
-    // Download template
     const handleDownloadTemplate = useCallback(async () => {
         try {
             setDownloadingTemplate(true)
@@ -296,7 +177,9 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
             const binary = atob(res.base64)
             const bytes = new Uint8Array(binary.length)
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-            const blob = new Blob([bytes], { type: res.mimeType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+            const blob = new Blob([bytes], {
+                type: res.mimeType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            })
             const url = URL.createObjectURL(blob)
             const anchor = document.createElement("a")
             anchor.href = url
@@ -311,7 +194,6 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
         }
     }, [notifyError, notifySuccess])
 
-    // Download failed rows
     const handleDownloadFailedRows = useCallback(async () => {
         if (!importStats?.failedRows || importStats.failedRows.length === 0) return
         try {
@@ -324,7 +206,9 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
             const binary = atob(res.base64)
             const bytes = new Uint8Array(binary.length)
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-            const blob = new Blob([bytes], { type: res.mimeType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+            const blob = new Blob([bytes], {
+                type: res.mimeType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            })
             const url = URL.createObjectURL(blob)
             const anchor = document.createElement("a")
             anchor.href = url
@@ -338,7 +222,6 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
         }
     }, [importStats, headers, notifyError])
 
-    // Dropzone upload handler
     const onDrop = useCallback(
         async (acceptedFiles: File[]) => {
             const file = acceptedFiles[0]
@@ -368,10 +251,18 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
             setFileName(result.fileName || file.name)
             setMapping(Array.isArray(result.suggestedMapping) ? result.suggestedMapping : [])
             setAvailableFields(Array.isArray(result.availableFields) ? result.availableFields : [])
-            setParsedProducts(Array.isArray(result.previewProducts) ? result.previewProducts : [])
+            setReviewRows(result.reviewSummary?.rows || [])
+            setMissingRequiredFields(result.reviewSummary?.missingRequiredFields || [])
+            setDefaultMarginPercent(result.reviewSummary?.defaultMarginPercent ?? null)
             setExcludedRowIndexes([])
+            setCellEdits({})
             setUploading(false)
-            setStep("mapping")
+            setStep("review")
+
+            // Só abre o modal de ajuste de colunas se realmente faltou campo obrigatório ou houve ambiguidade
+            if (result.reviewSummary?.needsColumnReview) {
+                setIsMappingModalOpen(true)
+            }
         },
         [partnerId, selectedStore, notifyError],
     )
@@ -390,61 +281,101 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
         disabled: uploading || importing,
     })
 
-    const updateMapping = useCallback((headerIndex: number, newField: string | null) => {
-        setMapping((prev) => {
-            const prevArray = Array.isArray(prev) ? prev : []
-            return prevArray.map((m) =>
-                m.headerIndex === headerIndex
-                    ? {
-                        ...m,
-                        field: newField,
-                        fieldLabel: availableFields.find((f) => f.name === newField)?.label || newField || undefined,
-                        isCustom: false,
-                        confidence: newField ? 1.0 : 0,
-                    }
-                    : m,
+    const updateMapping = useCallback(
+        (headerIndex: number, newField: string | null) => {
+            setMapping((prev) =>
+                prev.map((m) =>
+                    m.headerIndex === headerIndex
+                        ? {
+                              ...m,
+                              field: newField,
+                              fieldLabel:
+                                  availableFields.find((f) => f.name === newField)?.label ||
+                                  newField ||
+                                  undefined,
+                              isCustom: false,
+                              confidence: newField ? 1.0 : 0,
+                          }
+                        : m,
+                ),
             )
-        })
-    }, [availableFields])
+        },
+        [availableFields],
+    )
 
-    const mappedFieldCounts = useMemo(() => {
-        const counts = new Map<string, number>()
-        const mappingArray = Array.isArray(mapping) ? mapping : []
-        for (const m of mappingArray) {
-            if (m.field) {
-                counts.set(m.field, (counts.get(m.field) || 0) + 1)
-            }
-        }
-        return counts
-    }, [mapping])
-
-    const hasDuplicateMapping = useMemo(() => {
-        return Array.from(mappedFieldCounts.values()).some((c) => c > 1)
-    }, [mappedFieldCounts])
-
-    const handleMappingConfirm = useCallback(async () => {
+    const handleApplyMapping = useCallback(async () => {
         if (!sessionId) return
-        if (hasDuplicateMapping) {
-            notifyError("Existem campos vinculados a múltiplas colunas. Corrija antes de continuar.")
-            return
-        }
-
-        setUploading(true)
-        const result = await applyMappingAction(sessionId, partnerId, mapping)
+        setApplyingMapping(true)
+        const result = await applyMappingAction(sessionId, partnerId, mapping, cellEdits)
         if (!result.success) {
-            notifyError(result.error || "Erro ao aplicar mapeamento.")
-            setUploading(false)
+            notifyError(result.error || "Erro ao aplicar colunas.")
+            setApplyingMapping(false)
             return
         }
 
-        setParsedProducts(Array.isArray(result.previewProducts) ? result.previewProducts : [])
-        setExcludedRowIndexes([])
-        setPage(1)
-        setSearch("")
-        setSelection(new Set())
-        setUploading(false)
-        setStep("preview")
-    }, [sessionId, partnerId, mapping, hasDuplicateMapping, notifyError])
+        const excludedSet = new Set(excludedRowIndexes)
+        const nextRows = (result.reviewSummary?.rows || []).filter(
+            (r) => !excludedSet.has(r.rowIndex),
+        )
+        setReviewRows(nextRows)
+        setMissingRequiredFields(result.reviewSummary?.missingRequiredFields || [])
+        setDefaultMarginPercent(result.reviewSummary?.defaultMarginPercent ?? null)
+        setApplyingMapping(false)
+        setIsMappingModalOpen(false)
+    }, [sessionId, partnerId, mapping, cellEdits, excludedRowIndexes, notifyError])
+
+    const handleCellChange = useCallback(
+        (rowIndex: number, fieldKey: string, value: string) => {
+            setCellEdits((prev) => ({
+                ...prev,
+                [rowIndex]: {
+                    ...(prev[rowIndex] || {}),
+                    [fieldKey]: value,
+                },
+            }))
+
+            setReviewRows((prev) =>
+                prev.map((row) => {
+                    if (row.rowIndex !== rowIndex) return row
+                    const nextValues = { ...row.values }
+                    if (value.trim()) nextValues[fieldKey] = value.trim()
+                    else delete nextValues[fieldKey]
+                    return revalidateReviewRow(
+                        { ...row, values: nextValues },
+                        "products",
+                        defaultMarginPercent,
+                    )
+                }),
+            )
+        },
+        [defaultMarginPercent],
+    )
+
+    const handleRemoveRows = useCallback((rowIds: string[]) => {
+        const idSet = new Set(rowIds)
+        setReviewRows((prev) => {
+            const removedIndexes = prev
+                .filter((r) => idSet.has(r.id))
+                .flatMap((r) => (r.rowIndexes.length > 0 ? r.rowIndexes : [r.rowIndex]))
+            setExcludedRowIndexes((curr) => Array.from(new Set([...curr, ...removedIndexes])))
+            return prev.filter((r) => !idSet.has(r.id))
+        })
+    }, [])
+
+    const reviewStats = useMemo(() => {
+        let errorCount = 0
+        let warningCount = 0
+        let updateCount = 0
+        let validCount = 0
+        for (const r of reviewRows) {
+            if (r.status === "error") errorCount++
+            else if (r.status === "warning") warningCount++
+            else if (r.status === "update") updateCount++
+            else validCount++
+        }
+        const importableCount = reviewRows.length - errorCount
+        return { errorCount, warningCount, updateCount, validCount, importableCount }
+    }, [reviewRows])
 
     const handleImport = useCallback(async () => {
         if (!sessionId) return
@@ -457,6 +388,7 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
             autoCreateSuppliers,
             skipErrors: true,
             excludeRowIndexes: Array.from(new Set(excludedRowIndexes)),
+            cellEdits,
         })
 
         if (!result.success && !result.result) {
@@ -478,43 +410,18 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
 
         setImportDone(true)
         setImporting(false)
-    }, [sessionId, partnerId, mapping, duplicateStrategy, autoCreateCategories, autoCreateBrands, autoCreateSuppliers, notifyError])
-
-    const filteredProducts = useMemo(() => {
-        const items = Array.isArray(parsedProducts) ? parsedProducts : []
-        if (search) {
-            const q = search.toLowerCase()
-            return items.filter((p: any) => p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q))
-        }
-        return items
-    }, [parsedProducts, search])
-
-    const paginated = useMemo(() => {
-        const start = (page - 1) * ITEMS_PER_PAGE
-        return filteredProducts.slice(start, start + ITEMS_PER_PAGE)
-    }, [filteredProducts, page])
-
-    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE)
-    const mappedCount = (Array.isArray(mapping) ? mapping : []).filter((m) => m.field).length
-
-    // Remove selected items from the import list
-    const removeSelectedItems = useCallback(() => {
-        setParsedProducts((prevProducts) => {
-            const indexesToRemove = prevProducts
-                .filter((p: any) => selection.has(p.id))
-                .flatMap((p: any) =>
-                    Array.isArray(p._rowIndexes) && p._rowIndexes.length > 0
-                        ? p._rowIndexes
-                        : p._rowIndex !== undefined
-                            ? [p._rowIndex]
-                            : [],
-                ) as number[]
-            setExcludedRowIndexes((prev) => Array.from(new Set([...prev, ...indexesToRemove])))
-            return prevProducts.filter((p: any) => !selection.has(p.id))
-        })
-        setSelection(new Set())
-        setIsRemoveModalOpen(false)
-    }, [selection])
+    }, [
+        sessionId,
+        partnerId,
+        mapping,
+        duplicateStrategy,
+        autoCreateCategories,
+        autoCreateBrands,
+        autoCreateSuppliers,
+        excludedRowIndexes,
+        cellEdits,
+        notifyError,
+    ])
 
     if (importDone && importStats) {
         return (
@@ -523,64 +430,41 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                     <div className="flex-1 flex flex-col items-center justify-center text-center">
                         <IconPlaceholder
                             icon={CheckCircleIcon}
-                            title='Importação Processada!'
+                            title="Importação Processada!"
                             subtitle={`Processamos ${totalRows} linhas da sua planilha em ${(importStats.durationMs / 1000).toFixed(1)}s.`}
                         />
 
-                        {/* Breakdown Cards */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mb-8">
-                            <InfoCard
-                                title="Novos Criados"
-                                message={importStats.createdRows}
-                                color="green"
-                            />
-                            <InfoCard
-                                title="Atualizados"
-                                message={importStats.updatedRows}
-                                color="blue"
-                            />
-                            <InfoCard
-                                title="Ignorados"
-                                message={importStats.duplicateRows}
-                                color="orange"
-                            />
-                            <InfoCard
-                                title="Com Erro"
-                                message={importStats.errorRows}
-                                color="red"
-                            />
+                            <InfoCard title="Novos Criados" message={importStats.createdRows} color="green" />
+                            <InfoCard title="Atualizados" message={importStats.updatedRows} color="blue" />
+                            <InfoCard title="Ignorados" message={importStats.duplicateRows} color="orange" />
+                            <InfoCard title="Com Erro" message={importStats.errorRows} color="red" />
                         </div>
 
-                        {/* Error Download if any */}
                         {importStats.failedRows.length > 0 && (
-                            <>
-                                <IconPlaceholder
-                                    icon={AlertCircleIcon}
-                                    title={`${importStats.failedRows.length} linhas não puderam ser importadas`}
-                                    subtitle="Atenção, algumas linhas não puderam ser importadas. Baixe o relatório de falhas para obter mais detalhes."
-                                    itemButton={{
-                                        text: downloadingFailedRows ? "Gerando..." : "Baixar Relatório de Falhas", action: handleDownloadFailedRows, variant: "outline"
-                                    }}
-                                />
-                            </>
+                            <IconPlaceholder
+                                icon={AlertCircleIcon}
+                                title={`${importStats.failedRows.length} linhas não puderam ser importadas`}
+                                subtitle="Baixe o relatório de falhas para ver os detalhes das linhas ignoradas."
+                                itemButton={{
+                                    text: downloadingFailedRows ? "Gerando..." : "Baixar Relatório de Falhas",
+                                    action: handleDownloadFailedRows,
+                                    variant: "outline",
+                                }}
+                            />
                         )}
 
                         <div className="flex gap-3">
-                            <Button variant="outline" onClick={() => {
-                                router.refresh()
-                                router.push("/erp/produtos")
-                            }}>
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    router.refresh()
+                                    router.push("/erp/produtos")
+                                }}
+                            >
                                 Voltar
                             </Button>
-                            <Button onClick={() => {
-                                setStep("upload")
-                                setImportDone(false)
-                                setImportStats(null)
-                                setParsedProducts([])
-                                setMapping([])
-                            }}>
-                                Nova Importação
-                            </Button>
+                            <Button onClick={resetImport}>Nova Importação</Button>
                         </div>
                     </div>
                 </div>
@@ -591,54 +475,77 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
     return (
         <FadeIn className="h-full">
             <div className="flex flex-col h-full bg-white dark:bg-dark-background overflow-hidden">
-                <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto w-full relative pb-24 md:pb-8 scroll-smooth custom-scrollbar">
-
+                <div
+                    ref={scrollContainerRef}
+                    onScroll={handleScroll}
+                    className="flex-1 overflow-y-auto w-full relative pb-24 md:pb-8 scroll-smooth custom-scrollbar"
+                >
                     {/* Sticky Header */}
                     <div className="sticky top-0 z-30 w-full max-w-[1300px] mx-auto bg-white dark:bg-dark-surface transition-all duration-500 ease-in-out">
                         <div className="max-w-[1300px] mx-auto relative px-4 md:px-6 md:pt-4">
-
-                            {/* Back button - desktop only */}
-                            <div className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}>
-                                <Button variant="filled" onClick={() => step === "upload" ? router.push("/erp/produtos") : setStep("upload")} className="w-10 h-10 p-0 flex items-center justify-center">
+                            <div
+                                className={`absolute -left-12 top-7 h-full hidden xl:flex justify-center transition-all duration-500 ${isScrolled ? "scale-90" : "scale-100"}`}
+                            >
+                                <Button
+                                    variant="filled"
+                                    onClick={() =>
+                                        step === "upload" ? router.push("/erp/produtos") : resetImport()
+                                    }
+                                    className="w-10 h-10 p-0 flex items-center justify-center"
+                                >
                                     <ChevronLeftIcon className="w-5 h-5 text-brand-inactive-text dark:text-dark-body" />
                                 </Button>
                             </div>
 
-                            {/* Title row */}
                             <div className="hidden md:flex items-start justify-between">
                                 <div className="flex flex-col gap-1 overflow-hidden min-w-0">
-                                    <h1 className={`font-bold text-brand-dark dark:text-dark-heading transition-all duration-500 flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}>
-                                        {step === "upload" ? "Importar Produtos" : step === "mapping" ? "Revisar Mapeamento de Colunas" : fileName}
+                                    <h1
+                                        className={`font-bold text-brand-dark dark:text-dark-heading transition-all duration-500 flex items-center gap-3 ${isScrolled ? "text-xl" : "text-xl md:text-3xl"}`}
+                                    >
+                                        {step === "upload" ? "Importar Produtos" : fileName}
                                     </h1>
 
-                                    <div className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}>
+                                    <div
+                                        className={`hidden md:block text-brand-inactive-text dark:text-dark-body text-[15px] font-medium transition-all duration-500 ease-in-out overflow-hidden ${isScrolled ? "max-h-0 opacity-0" : "max-h-20 opacity-100"}`}
+                                    >
                                         {step === "upload"
                                             ? "Faça upload de uma planilha .xlsx, .xls ou .csv com produtos."
-                                            : step === "mapping"
-                                                ? `${totalRows} linha(s) encontradas - ${mappedCount} de ${headers.length} colunas mapeadas`
-                                                : `${parsedProducts.length} produto(s) prontos para importar`}
+                                            : reviewStats.errorCount > 0
+                                              ? `${reviewStats.importableCount} produto(s) válidos e ${reviewStats.errorCount} com erro para revisar`
+                                              : `${reviewRows.length} produto(s) prontos para importar`}
                                     </div>
                                 </div>
 
-                                {/* Desktop action buttons */}
-                                <div className="hidden md:flex items-center gap-3 shrink-0 ml-3">
-                                    {step === "mapping" && (
+                                <div className="hidden md:flex items-center gap-2.5 shrink-0 ml-3">
+                                    {step === "review" && (
                                         <>
-                                            <Button variant="outline" leftIcon={<UploadIcon size={18} />} onClick={() => { setStep("upload"); setParsedProducts([]); setMapping([]) }}>
+                                            <Button
+                                                variant="outline"
+                                                leftIcon={<ColumnsIcon size={16} />}
+                                                onClick={() => setIsMappingModalOpen(true)}
+                                                disabled={importing}
+                                            >
+                                                Ajustar colunas
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                leftIcon={<UploadIcon size={16} />}
+                                                onClick={resetImport}
+                                                disabled={importing}
+                                            >
                                                 Nova planilha
                                             </Button>
-                                            <Button onClick={handleMappingConfirm} disabled={uploading || mappedCount === 0 || hasDuplicateMapping}>
-                                                {uploading ? <><Spinner /> Aplicando...</> : `Continuar (${mappedCount} campos)`}
-                                            </Button>
-                                        </>
-                                    )}
-                                    {step === "preview" && (
-                                        <>
-                                            <Button variant="outline" onClick={() => setStep("mapping")}>
-                                                Voltar ao mapeamento
-                                            </Button>
-                                            <Button onClick={handleImport} disabled={importing || parsedProducts.length === 0}>
-                                                {importing ? <><Spinner /> Importando...</> : `Importar ${parsedProducts.length} produto(s)`}
+                                            <Button
+                                                onClick={handleImport}
+                                                disabled={importing || reviewStats.importableCount === 0}
+                                            >
+                                                {importing ? (
+                                                    <>
+                                                        <Spinner /> Importando...
+                                                    </>
+                                                ) : (
+                                                    `Importar ${reviewStats.importableCount} produto(s)`
+                                                )}
                                             </Button>
                                         </>
                                     )}
@@ -647,7 +554,7 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                         </div>
                     </div>
 
-                    {/* Content Area */}
+                    {/* Content */}
                     <div className="max-w-[1300px] mx-auto w-full px-4 md:px-6 py-6 min-h-[400px]">
                         {step === "upload" && (
                             <div className="max-w-[800px] mx-auto w-full pt-8 flex flex-col gap-6">
@@ -662,96 +569,78 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                                             placeholderType="default"
                                             icon={Spinner}
                                             title="Lendo e Validando Planilha..."
-                                            subtitle="Processando os dados da sua planilha de produtos com alta velocidade. Aguarde um instante."
+                                            subtitle="Identificando colunas e validando cada produto automaticamente. Aguarde um instante."
                                         />
                                     ) : (
                                         <IconPlaceholder
                                             placeholderType="default"
                                             icon={UploadIcon}
-                                            title={isDragActive ? "Solte a planilha aqui..." : "Importar Planilha de Produtos"}
+                                            title={
+                                                isDragActive
+                                                    ? "Solte a planilha aqui..."
+                                                    : "Importar Planilha de Produtos"
+                                            }
                                             subtitle="Arraste o arquivo ou clique para selecionar. Suporta .xlsx, .xls ou .csv (até 10 MB e 2.000 linhas)."
                                             buttons={[
                                                 { text: "Selecionar Planilha", type: "button", action: open },
                                                 {
-                                                    text: downloadingTemplate ? "Baixando Modelo..." : "Baixar Planilha Modelo (.xlsx)",
+                                                    text: downloadingTemplate
+                                                        ? "Baixando Modelo..."
+                                                        : "Baixar Planilha Modelo (.xlsx)",
                                                     type: "button",
                                                     variant: "outline",
-                                                    action: () => handleDownloadTemplate()
-                                                }
+                                                    action: () => handleDownloadTemplate(),
+                                                },
                                             ]}
                                         />
                                     )}
                                 </div>
 
-                                {/* Template Guidelines Card */}
                                 <div className="p-5 rounded-2xl bg-brand-gray/50 dark:bg-dark-surface border border-brand-border dark:border-dark-border">
                                     <h3 className="font-bold text-sm text-brand-dark dark:text-dark-heading mb-2 flex items-center gap-2">
-                                        💡 Dicas para uma importação perfeita:
+                                        Dicas para uma importação perfeita:
                                     </h3>
                                     <ul className="text-xs text-brand-inactive-text dark:text-dark-body space-y-1.5 list-disc list-inside">
-                                        <li><strong>Compatível com os principais ERPs e lojas:</strong> Tiny ERP, Bling, Shopify, WooCommerce, Nuvemshop e planilha modelo Dudit.</li>
-                                        <li><strong>Variações automáticas:</strong> Produtos com grade em múltiplas linhas (Código do Pai / Handle) são agrupados automaticamente em um único produto com suas variações.</li>
-                                        <li><strong>Campos obrigatórios:</strong> Nome do Produto e Preço de Venda. O SKU é usado para evitar duplicidade ou atualizar produtos existentes.</li>
+                                        <li>
+                                            <strong>Compatível com os principais ERPs e lojas:</strong> Tiny ERP, Bling, Shopify, WooCommerce, Nuvemshop e planilha modelo Dudit.
+                                        </li>
+                                        <li>
+                                            <strong>Validação linha a linha:</strong> Você verá exatamente quais produtos estão certos, quais já existem e poderá corrigir erros direto na tabela.
+                                        </li>
+                                        <li>
+                                            <strong>Campos obrigatórios:</strong> Nome do Produto e Preço de Venda. O SKU é usado para evitar duplicidade ou atualizar produtos existentes.
+                                        </li>
                                     </ul>
                                 </div>
                             </div>
                         )}
 
-                        {step === "mapping" && (
-                            <div className="flex flex-col gap-4">
+                        {step === "review" && (
+                            <div className="flex flex-col gap-6">
+                                {reviewStats.errorCount > 0 && (
+                                    <InfoCard
+                                        title={`${reviewStats.errorCount} produto(s) precisam de atenção`}
+                                        message="Clique nas células destacadas em vermelho para corrigir direto na tabela, ou importe apenas os produtos válidos (linhas com erro serão ignoradas)."
+                                        color="red"
+                                    />
+                                )}
+
                                 {detectedSource && (
                                     <InfoCard
-                                        title={`Padrão detectado: ${detectedSource}`}
-                                        message="As colunas foram mapeadas automaticamente. Produtos com variações vinculadas pelo Código do Pai / Handle serão agrupados em um único produto na próxima etapa."
+                                        title={`Padrão reconhecido: ${detectedSource}`}
+                                        message="As colunas foram vinculadas automaticamente. Se precisar ajustar algum campo, clique em Ajustar colunas."
                                         color="blue"
                                     />
                                 )}
-                                {hasDuplicateMapping && (
-                                    <InfoCard message="Existem campos do sistema atribuídos a mais de uma coluna da planilha. Por favor, desmarque as duplicadas para prosseguir." color="red" />
+
+                                {totalRows > reviewRows.length && excludedRowIndexes.length === 0 && (
+                                    <InfoCard
+                                        title="Variações agrupadas automaticamente"
+                                        message={`${totalRows} linhas da planilha foram consolidadas em ${reviewRows.length} produto(s).`}
+                                        color="blue"
+                                    />
                                 )}
 
-                                {/* Desktop Table View */}
-                                <div className="hidden md:block overflow-hidden bg-white dark:bg-dark-surface rounded-xl">
-                                    <table className="w-full text-left border-separate border-spacing-0">
-                                        <thead>
-                                            <tr className="bg-brand-gray dark:bg-dark-border/50">
-                                                <th className="py-3 px-4 text-[13px] font-bold text-brand-dark dark:text-dark-heading">Coluna da Planilha</th>
-                                                <th className="py-3 px-4 text-[13px] font-bold text-brand-dark dark:text-dark-heading">Campo no Sistema</th>
-                                                <th className="py-3 px-4 text-[13px] font-bold text-brand-dark dark:text-dark-heading">Confiança</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {mapping.map((col) => (
-                                                <MappingRow
-                                                    key={col.headerIndex}
-                                                    col={col}
-                                                    availableFields={availableFields}
-                                                    onMappingChange={updateMapping}
-                                                    mappedFieldCounts={mappedFieldCounts}
-                                                />
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Mobile Card List View */}
-                                <div className="md:hidden bg-white dark:bg-dark-surface rounded-xl">
-                                    {mapping.map((col) => (
-                                        <MappingMobileItem
-                                            key={col.headerIndex}
-                                            col={col}
-                                            availableFields={availableFields}
-                                            onMappingChange={updateMapping}
-                                            mappedFieldCounts={mappedFieldCounts}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {step === "preview" && (
-                            <div className="flex flex-col gap-6">
-                                {/* Import Options Bar */}
                                 <FormSection title="Estratégia para produtos existentes (mesmo SKU)">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <ListItem
@@ -784,7 +673,14 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                                         />
                                     </div>
 
-                                    <div className="pt-2">
+                                    <div className="pt-2 flex flex-wrap gap-4">
+                                        <label className="flex items-center gap-2 cursor-pointer text-brand-dark dark:text-dark-heading text-xs font-medium">
+                                            <Checkbox
+                                                label="Cadastrar categorias novas automaticamente"
+                                                checked={autoCreateCategories}
+                                                onCheckedChange={(c) => setAutoCreateCategories(!!c)}
+                                            />
+                                        </label>
                                         <label className="flex items-center gap-2 cursor-pointer text-brand-dark dark:text-dark-heading text-xs font-medium">
                                             <Checkbox
                                                 label="Cadastrar marcas novas automaticamente"
@@ -792,226 +688,45 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                                                 onCheckedChange={(c) => setAutoCreateBrands(!!c)}
                                             />
                                         </label>
+                                        <label className="flex items-center gap-2 cursor-pointer text-brand-dark dark:text-dark-heading text-xs font-medium">
+                                            <Checkbox
+                                                label="Cadastrar fornecedores novos automaticamente"
+                                                checked={autoCreateSuppliers}
+                                                onCheckedChange={(c) => setAutoCreateSuppliers(!!c)}
+                                            />
+                                        </label>
                                     </div>
                                 </FormSection>
 
-                                {totalRows > parsedProducts.length && (
-                                    <InfoCard
-                                        title="Variações agrupadas automaticamente"
-                                        message={`${totalRows} linhas da planilha foram consolidadas em ${parsedProducts.length} produto(s) (${parsedProducts.filter((p: any) => Array.isArray(p.variants) && p.variants.length > 0).length} com variações).`}
-                                        color="blue"
-                                    />
-                                )}
-
-                                <div className="flex-none flex items-center justify-between gap-4 flex-wrap">
-                                    <div className="w-80">
-                                        <Input
-                                            name="search"
-                                            placeholder="Buscar produtos importados..."
-                                            prefix={<SearchIcon size={18} className="text-brand-inactive-text" />}
-                                            value={search}
-                                            onChange={(e) => setSearch(e.target.value)}
-                                            className="h-[42px]"
-                                            variant="full-rounded"
-                                            label=""
-                                        />
-                                    </div>
-                                    {/* View mode toggle - hidden on tablet/mobile like ERP pages */}
-                                    <div className="hidden md:flex items-center bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-full p-1 h-[42px] shrink-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => setViewMode("list")}
-                                            className={`w-8 h-full flex items-center justify-center rounded-full transition-colors ${viewMode === "list" ? "bg-gray-100 dark:bg-dark-border text-brand-dark dark:text-dark-heading" : "text-gray-400 hover:text-gray-600 dark:text-dark-body"}`}
-                                            title="Visualização em Lista"
-                                        >
-                                            <ListIcon size={18} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setViewMode("grid")}
-                                            className={`w-8 h-full flex items-center justify-center rounded-full transition-colors ${viewMode === "grid" ? "bg-gray-100 dark:bg-dark-border text-brand-dark dark:text-dark-heading" : "text-gray-400 hover:text-gray-600 dark:text-dark-body"}`}
-                                            title="Visualização em Grade"
-                                        >
-                                            <GridIcon size={18} />
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {filteredProducts.length === 0 ? (
-                                    <div className="flex-1 flex items-center justify-center">
-                                        <IconPlaceholder
-                                            placeholderType="image"
-                                            imageSrc="/images/mascots/Ops.png"
-                                            imageAlt="Nenhum produto encontrado"
-                                            title="Nenhum produto encontrado"
-                                            subtitle="Parece que a planilha não tem esse produto. Verifique se você digitou corretamente."
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="flex-1">
-                                        <SelectionBanner
-                                            selectedCount={selection.size}
-                                            totalCount={filteredProducts.length}
-                                            onSelectAll={() => setSelection(new Set(filteredProducts.map((p: any) => p.id)))}
-                                            onClearSelection={() => setSelection(new Set())}
-                                            itemName="produtos"
-                                            singularItemName="produto"
-                                        />
-
-                                        {/* Floating Action Bar for bulk actions */}
-                                        <FloatingActionBar
-                                            selectedCount={selection.size}
-                                            onClearSelection={() => setSelection(new Set())}
-                                        >
-                                            <Button
-                                                variant="ghostred"
-                                                onClick={() => setIsRemoveModalOpen(true)}
-                                                leftIcon={<TrashIcon size={18} />}
-                                                className="h-10 px-3"
-                                            >
-                                                Remover
-                                            </Button>
-                                        </FloatingActionBar>
-
-                                        <AlertModal
-                                            isOpen={isRemoveModalOpen}
-                                            onClose={() => setIsRemoveModalOpen(false)}
-                                            onConfirm={() => {
-                                                removeSelectedItems()
-                                                setIsRemoveModalOpen(false)
-                                            }}
-                                            title="Remover itens selecionados?"
-                                            message={`${selection.size} produto(s) serão removidos da lista de importação.`}
-                                            variant="danger"
-                                            confirmText="Remover"
-                                        />
-
-                                        {viewMode === "grid" ? (
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-4">
-                                                {paginated.map((product: any) => (
-                                                    <ProductGridCard
-                                                        key={product.id}
-                                                        product={product}
-                                                        selected={selection.has(product.id)}
-                                                        onSelect={() => setSelection((prev) => {
-                                                            const next = new Set(prev)
-                                                            next.has(product.id) ? next.delete(product.id) : next.add(product.id)
-                                                            return next
-                                                        })}
-                                                        onEdit={() => { }}
-                                                        onDetails={() => { }}
-                                                        onDelete={() => { }}
-                                                        onDuplicate={() => { }}
-                                                        onShare={() => { }}
-                                                    />
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <>
-                                                {/* Mobile/Tablet Card Grid */}
-                                                <div className="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4">
-                                                    {paginated.map((product: any) => (
-                                                        <ProductGridCard
-                                                            key={product.id}
-                                                            product={product}
-                                                            selected={selection.has(product.id)}
-                                                            onSelect={() => setSelection((prev) => {
-                                                                const next = new Set(prev)
-                                                                next.has(product.id) ? next.delete(product.id) : next.add(product.id)
-                                                                return next
-                                                            })}
-                                                            onEdit={() => { }}
-                                                            onDetails={() => { }}
-                                                            onDelete={() => { }}
-                                                            onDuplicate={() => { }}
-                                                            onShare={() => { }}
-                                                        />
-                                                    ))}
-                                                </div>
-
-                                                {/* Desktop Table View */}
-                                                <div className="hidden md:block w-full overflow-hidden rounded-xl relative">
-                                                    <div className={`absolute top-0 left-0 h-full w-12 bg-gradient-to-r from-white dark:from-dark-background to-transparent z-10 pointer-events-none transition-opacity duration-300 ${scrollState.left ? "opacity-100" : "opacity-0"}`} />
-                                                    <div className={`absolute top-0 right-0 h-full w-12 bg-gradient-to-l from-white dark:from-dark-background to-transparent z-10 pointer-events-none transition-opacity duration-300 ${scrollState.right ? "opacity-100" : "opacity-0"}`} />
-
-                                                    <div className="overflow-x-auto pb-4 custom-scrollbar" ref={tableContainerRef} onScroll={checkScroll}>
-                                                        <table className="w-full text-left border-separate border-spacing-0 min-w-[1000px]">
-                                                            <thead>
-                                                                <tr className="bg-brand-gray dark:bg-dark-border/50">
-                                                                    <th className="py-3 pl-6 pr-3 w-12 bg-brand-gray dark:bg-dark-border/50 rounded-l-lg">
-                                                                        <Checkbox
-                                                                            checked={selection.size === paginated.length && paginated.length > 0}
-                                                                            onCheckedChange={(checked) => {
-                                                                                if (checked) {
-                                                                                    setSelection((prev) => {
-                                                                                        const next = new Set(prev)
-                                                                                        paginated.forEach((p: any) => next.add(p.id))
-                                                                                        return next
-                                                                                    })
-                                                                                } else {
-                                                                                    setSelection((prev) => {
-                                                                                        const next = new Set(prev)
-                                                                                        paginated.forEach((p: any) => next.delete(p.id))
-                                                                                        return next
-                                                                                    })
-                                                                                }
-                                                                            }}
-                                                                            className="bg-white dark:bg-dark-background"
-                                                                        />
-                                                                    </th>
-                                                                    {FIXED_COLUMNS.map((col) => (
-                                                                        <th
-                                                                            key={col.id}
-                                                                            className={`py-3 px-2 text-[13px] font-medium text-gray-500 dark:text-dark-body bg-brand-gray dark:bg-dark-border/50 ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
-                                                                                } ${col.id === "actions" ? "rounded-r-lg" : ""}`}
-                                                                            style={{ width: col.width, minWidth: col.minWidth }}
-                                                                        >
-                                                                            <span>{col.label}</span>
-                                                                        </th>
-                                                                    ))}
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                {paginated.map((product: any) => (
-                                                                    <ProductListItem
-                                                                        key={product.id}
-                                                                        product={product}
-                                                                        columns={FIXED_COLUMNS}
-                                                                        selected={selection.has(product.id)}
-                                                                        onSelect={(id) => setSelection((prev) => {
-                                                                            const next = new Set(prev)
-                                                                            next.has(id) ? next.delete(id) : next.add(id)
-                                                                            return next
-                                                                        })}
-                                                                        onEdit={() => { }}
-                                                                        onDetails={() => { }}
-                                                                        onDelete={() => { }}
-                                                                        onDuplicate={() => { }}
-                                                                        onShare={() => { }}
-                                                                        suppliers={[]}
-                                                                    />
-                                                                ))}
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                </div>
-                                            </>
-                                        )}
-
-                                        <div className="flex justify-center py-4">
-                                            <Pagination
-                                                currentPage={page}
-                                                totalPages={totalPages}
-                                                onPageChange={setPage}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
+                                <SpreadsheetReviewTable
+                                    entityType="products"
+                                    rows={reviewRows}
+                                    columns={PRODUCT_REVIEW_COLUMNS}
+                                    itemName="produtos"
+                                    singularItemName="produto"
+                                    duplicateStrategy={duplicateStrategy}
+                                    defaultMarginPercent={defaultMarginPercent}
+                                    onCellChange={handleCellChange}
+                                    onRemoveRows={handleRemoveRows}
+                                />
                             </div>
                         )}
                     </div>
                 </div>
             </div>
+
+            <ColumnMappingModal
+                isOpen={isMappingModalOpen}
+                onClose={() => setIsMappingModalOpen(false)}
+                mapping={mapping}
+                availableFields={availableFields}
+                onMappingChange={updateMapping}
+                onConfirm={handleApplyMapping}
+                applying={applyingMapping}
+                detectedSource={detectedSource}
+                missingRequiredFields={missingRequiredFields}
+                totalRows={totalRows}
+            />
 
             {/* Mobile Bottom Action Bar */}
             {step === "upload" && (
@@ -1022,51 +737,37 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                         onClick={handleDownloadTemplate}
                         disabled={downloadingTemplate}
                     >
-                        <DownloadIcon className="w-[18px] h-[18px]" /> {downloadingTemplate ? "Baixando..." : "Baixar Modelo"}
+                        <DownloadIcon className="w-[18px] h-[18px]" />{" "}
+                        {downloadingTemplate ? "Baixando..." : "Baixar Modelo"}
                     </Button>
-                    <Button
-                        onClick={open}
-                        className="flex-1 h-12"
-                    >
+                    <Button onClick={open} className="flex-1 h-12">
                         <UploadIcon className="w-[18px] h-[18px]" /> Selecionar
                     </Button>
                 </div>
             )}
 
-            {step === "mapping" && (
+            {step === "review" && (
                 <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border px-4 py-3 flex gap-3 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
                     <Button
                         variant="outline"
-                        className="flex-1 h-12"
-                        onClick={() => { setStep("upload"); setParsedProducts([]); setMapping([]) }}
+                        className="h-12 px-3"
+                        onClick={() => setIsMappingModalOpen(true)}
+                        disabled={importing}
                     >
-                        <UploadIcon className="w-[18px] h-[18px]" /> Nova planilha
-                    </Button>
-                    <Button
-                        onClick={handleMappingConfirm}
-                        disabled={uploading || mappedCount === 0 || hasDuplicateMapping}
-                        className="flex-1 h-12"
-                    >
-                        {uploading ? <><Spinner /> Aplicando...</> : `Continuar (${mappedCount} campos)`}
-                    </Button>
-                </div>
-            )}
-
-            {step === "preview" && (
-                <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-dark-surface border-t border-brand-border dark:border-dark-border px-4 py-3 flex gap-3 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
-                    <Button
-                        variant="outline"
-                        className="flex-1 h-12"
-                        onClick={() => setStep("mapping")}
-                    >
-                        Voltar
+                        <ColumnsIcon size={18} />
                     </Button>
                     <Button
                         onClick={handleImport}
-                        disabled={importing || parsedProducts.length === 0}
+                        disabled={importing || reviewStats.importableCount === 0}
                         className="flex-1 h-12"
                     >
-                        {importing ? <><Spinner /> Importando...</> : `Importar ${parsedProducts.length} prod.`}
+                        {importing ? (
+                            <>
+                                <Spinner /> Importando...
+                            </>
+                        ) : (
+                            `Importar ${reviewStats.importableCount} prod.`
+                        )}
                     </Button>
                 </div>
             )}

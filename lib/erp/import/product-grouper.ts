@@ -34,6 +34,7 @@ export type DetectedSpreadsheetSource =
   | "Nuvemshop"
   | "Shopee"
   | "Mercado Livre"
+  | "Elo7"
   | "Dudit"
   | null
 
@@ -106,6 +107,14 @@ export function detectSpreadsheetSource(headers: string[]): DetectedSpreadsheetS
     hasAny("codigo universal de produto", "condicao", "modelo", "marca", "fotos", "url das imagens")
   ) {
     return "Mercado Livre"
+  }
+
+  // Elo7 (planilhas exportadas por extensões/scripts de migração de artesanato)
+  if (
+    hasAny("prazo de producao", "sob encomenda", "feito sob encomenda", "quantidade minima") &&
+    hasAny("nome", "titulo", "nome do produto", "titulo do produto", "preco")
+  ) {
+    return "Elo7"
   }
 
   // Dudit template

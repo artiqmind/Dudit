@@ -338,6 +338,53 @@ const productFields: FieldDef[] = [
       "profundidade", "length", "comp", "compr", "prof", "l"
     ]
   },
+  {
+    name: "availability_value",
+    label: "Prazo de Produção (Dias)",
+    type: "number",
+    example: "5",
+    description: "Dias úteis de produção para itens sob encomenda (0 = pronta entrega)",
+    synonyms: [
+      "prazo de produção", "prazo de producao", "prazo produção", "prazo producao",
+      "dias de produção", "dias de producao", "tempo de produção", "tempo de producao",
+      "prazo de preparo", "prazo preparo", "dias para produzir", "availability_value"
+    ]
+  },
+  {
+    name: "allow_sell_without_stock",
+    label: "Sob Encomenda",
+    type: "enum",
+    options: ["Sim", "Não"],
+    example: "Sim",
+    description: "Permite vender o produto sob encomenda mesmo sem estoque pronto",
+    synonyms: [
+      "sob encomenda", "sob_encomenda", "feito sob encomenda", "encomenda",
+      "vender sem estoque", "permitir venda sem estoque", "allow_sell_without_stock"
+    ]
+  },
+  {
+    name: "tags",
+    label: "Palavras-chave / Tags",
+    type: "string",
+    example: "artesanato, personalizado, presente",
+    description: "Palavras-chave separadas por vírgula para facilitar a busca no marketplace",
+    synonyms: [
+      "tags", "palavras-chave", "palavras chave", "palavra-chave", "palavra chave",
+      "keywords", "etiquetas"
+    ]
+  },
+  {
+    name: "images",
+    label: "Imagens (URLs)",
+    type: "string",
+    example: "https://exemplo.com/foto1.jpg, https://exemplo.com/foto2.jpg",
+    description: "Links públicos de fotos (salvos automaticamente no R2 respeitando o limite de imagens do plano)",
+    synonyms: [
+      "imagens", "imagem", "images", "image", "fotos", "foto",
+      "url imagem", "url imagem 1", "url das imagens", "link da imagem",
+      "imagem de capa", "image src", "url foto", "foto 1", "imagem 1"
+    ]
+  },
 ]
 
 const customerFields: FieldDef[] = [
@@ -512,7 +559,8 @@ const serviceFields: FieldDef[] = [
     synonyms: [
       "nome do serviço", "nome do servico", "nome serviço", "nome servico",
       "serviço nome", "servico nome", "service name", "serviço", "servico",
-      "service", "nome", "name", "título", "titulo", "título do serviço", "titulo do servico"
+      "service", "nome", "name", "título", "titulo", "título do serviço", "titulo do servico",
+      "nome do procedimento", "procedimento", "descrição", "descricao"
     ]
   },
   {
@@ -540,7 +588,8 @@ const serviceFields: FieldDef[] = [
       "preço do serviço", "preco do servico", "preço serviço", "preco servico",
       "valor do serviço", "valor do servico", "valor serviço", "valor servico",
       "preço de venda", "preco de venda", "preço unitário", "preco unitario",
-      "valor unitário", "valor unitario", "preço", "preco", "price", "valor"
+      "valor unitário", "valor unitario", "preço", "preco", "price", "valor",
+      "retail price", "preço de tabela", "preco de tabela"
     ]
   },
   {
@@ -566,7 +615,8 @@ const serviceFields: FieldDef[] = [
       "duração (minutos)", "duracao (minutos)", "duração minutos", "duracao minutos",
       "duração em minutos", "duracao em minutos", "duracao (min)", "duração (min)",
       "tempo estimado", "tempo do serviço", "tempo do servico", "tempo serviço",
-      "tempo servico", "duração", "duracao", "duration", "tempo", "minutes", "minutos"
+      "tempo servico", "duração", "duracao", "duration", "tempo", "minutes", "minutos",
+      "duration (min)", "duration (minutes)", "tempo de duração", "tempo de duracao"
     ]
   },
   {
@@ -575,7 +625,7 @@ const serviceFields: FieldDef[] = [
     type: "string",
     example: "Assistência Técnica",
     description: "Categoria do serviço",
-    synonyms: ["categoria do serviço", "categoria do servico", "categoria serviço", "categoria servico", "categoria", "category", "cat", "tipo serviço", "tipo servico", "grupo"]
+    synonyms: ["categoria do serviço", "categoria do servico", "categoria serviço", "categoria servico", "categoria", "category", "cat", "tipo serviço", "tipo servico", "grupo", "categoria / grupo", "grupo do serviço", "grupo do servico", "service category"]
   },
   {
     name: "service_type",
@@ -618,6 +668,18 @@ const serviceFields: FieldDef[] = [
       "descrição do serviço", "descricao do servico", "descrição serviço", "descricao servico",
       "descrição detalhada", "descricao detalhada", "descrição completa", "descricao completa",
       "descrição", "descricao", "description", "detalhes", "desc", "escopo", "sobre o serviço"
+    ]
+  },
+  {
+    name: "images",
+    label: "Imagens (URLs)",
+    type: "string",
+    example: "https://exemplo.com/servico1.jpg",
+    description: "Links públicos de fotos do serviço (salvos automaticamente no R2 respeitando o limite do plano)",
+    synonyms: [
+      "imagens", "imagem", "images", "image", "fotos", "foto",
+      "url imagem", "url imagem 1", "url das imagens", "link da imagem",
+      "imagem de capa", "image src", "url foto", "foto 1", "imagem 1"
     ]
   },
 ]

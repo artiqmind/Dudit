@@ -263,7 +263,7 @@ export const SearchRegionSelector: React.FC<SearchRegionSelectorProps> = ({
                         setOpen(true)
                     }}
                     aria-label={`Região da busca: ${activeScope.fullLabel}`}
-                    className="shrink-0 flex items-center gap-1 pl-2 pr-1.5 py-1 border-l border-gray-200 dark:border-dark-border text-[12px] font-bold text-brand-dark dark:text-dark-heading hover:text-brand-green transition-colors"
+                    className="shrink-0 flex items-center gap-1 pl-2 pr-1.5 py-1 border-l border-brand-border dark:border-dark-border text-[12px] font-bold text-brand-dark hover:text-brand-green transition-colors"
                 >
                     {activeScope.kind === "country" ? (
                         <GlobeIcon size={13} className="text-brand-green shrink-0" />

@@ -1,11 +1,21 @@
 import "server-only"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { getAdminClient } from "@/lib/supabase/admin"
-import type { ColumnMapping, PreviewSummary, ImportSession } from "./types"
+import type {
+  ColumnMapping,
+  PreviewSummary,
+  ImportSession,
+  ReviewSummary,
+  ReviewRow,
+  ReviewCellIssue,
+  ReviewRowStatus,
+} from "./types"
 import { validateRows } from "./validators"
 import { resolveCategories } from "./category-resolver"
 import { resolveSuppliers } from "./supplier-resolver"
 import { consolidateProductRows } from "./product-grouper"
+import { getRequiredFields } from "./field-registry"
+import { validateMappingCompatibility } from "./mapper"
 
 function mapRow(
   row: string[],
@@ -222,4 +232,187 @@ async function detectDuplicates(
   }
 
   return duplicates
+}
+
+export async function generateReviewSummary(
+  session: ImportSession,
+  mapping: ColumnMapping[],
+  cellEdits?: Record<number, Record<string, string>>,
+  detectedSource?: string | null,
+): Promise<ReviewSummary> {
+  const { rows, entityType, partnerId } = session
+
+  const rawMappedRows = rows.map((row, rowIndex) => {
+    const mapped = mapRow(row, mapping)
+    const edits = cellEdits?.[rowIndex]
+    if (edits) {
+      for (const [k, v] of Object.entries(edits)) {
+        const trimmed = v.trim()
+        if (trimmed) mapped[k] = trimmed
+        else delete mapped[k]
+      }
+    }
+    return mapped
+  })
+
+  const consolidatedItems =
+    entityType === "products"
+      ? consolidateProductRows(rawMappedRows)
+      : rawMappedRows.map((row, idx) => ({
+          row,
+          primaryRowIndex: idx,
+          rowIndexes: [idx],
+          variants: [],
+          isGroupedParent: false,
+        }))
+
+  const mappedRows = consolidatedItems.map((item) => item.row)
+
+  let defaultMarginPercent: number | null = null
+  if (entityType === "products" || entityType === "services") {
+    try {
+      const admin = getAdminClient()
+      const { data: partnerData } = await admin
+        .from("partners")
+        .select("business_info")
+        .eq("id", partnerId)
+        .single()
+      const margin = partnerData?.business_info?.salesSettings?.defaultMarginPercent
+      if (typeof margin === "number" && margin > 0) {
+        defaultMarginPercent = margin
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const { errors, warnings } = validateRows(mappedRows, entityType, { defaultMarginPercent })
+  const duplicateRowNumbers = await detectDuplicates(session, mappedRows)
+
+  const issuesByRow = new Map<number, ReviewCellIssue[]>()
+  for (const err of errors) {
+    const list = issuesByRow.get(err.row) || []
+    list.push({
+      fieldKey: err.fieldKey || err.field,
+      fieldLabel: err.field,
+      severity: "error",
+      message: err.message,
+    })
+    issuesByRow.set(err.row, list)
+  }
+  for (const warn of warnings) {
+    const list = issuesByRow.get(warn.row) || []
+    list.push({
+      fieldKey: warn.fieldKey || warn.field,
+      fieldLabel: warn.field,
+      severity: "warning",
+      message: warn.message,
+    })
+    issuesByRow.set(warn.row, list)
+  }
+
+  // Detect duplicate SKUs / emails within the uploaded file itself
+  if (entityType === "products" || entityType === "services") {
+    const seenSkus = new Map<string, number>()
+    for (let i = 0; i < mappedRows.length; i++) {
+      const sku = mappedRows[i]["sku"]?.trim().toLowerCase()
+      if (!sku) continue
+      const prevRow = seenSkus.get(sku)
+      if (prevRow !== undefined) {
+        const rowNum = i + 1
+        const list = issuesByRow.get(rowNum) || []
+        list.push({
+          fieldKey: "sku",
+          fieldLabel: "SKU",
+          severity: "warning",
+          message: `SKU repetido na planilha (mesmo código da linha ${prevRow})`,
+        })
+        issuesByRow.set(rowNum, list)
+      } else {
+        seenSkus.set(sku, i + 1)
+      }
+    }
+  }
+
+  let validRows = 0
+  let updateRows = 0
+  let warningRows = 0
+  let errorRows = 0
+
+  const reviewRows: ReviewRow[] = consolidatedItems.map((item, idx) => {
+    const rowNumber = idx + 1
+    const issues = issuesByRow.get(rowNumber) || []
+    const hasError = issues.some((i) => i.severity === "error")
+    const hasWarning = issues.some((i) => i.severity === "warning")
+    const isDuplicate = duplicateRowNumbers.has(rowNumber)
+
+    let status: ReviewRowStatus = "valid"
+    if (hasError) {
+      status = "error"
+      errorRows++
+    } else if (hasWarning) {
+      status = "warning"
+      warningRows++
+    } else if (isDuplicate) {
+      status = "update"
+      updateRows++
+    } else {
+      validRows++
+    }
+
+    const duplicateField = isDuplicate
+      ? entityType === "customers"
+        ? item.row["email"]
+          ? "E-mail"
+          : "CPF"
+        : "SKU"
+      : undefined
+    const duplicateValue = isDuplicate
+      ? item.row["email"] || item.row["cpf"] || item.row["sku"] || ""
+      : undefined
+
+    return {
+      id: `review-${item.primaryRowIndex}`,
+      rowNumber,
+      rowIndex: item.primaryRowIndex,
+      rowIndexes: item.rowIndexes,
+      status,
+      isDuplicate,
+      duplicateField,
+      duplicateValue,
+      values: { ...item.row },
+      issues,
+      variantCount: item.variants.length > 0 ? item.variants.length : undefined,
+    }
+  })
+
+  // Decide if column mapping review needs to be shown automatically
+  const compatibility = validateMappingCompatibility(mapping, entityType, rows)
+  const requiredFields = getRequiredFields(entityType)
+  const fieldCounts = new Map<string, number>()
+  for (const col of mapping) {
+    if (col.field) fieldCounts.set(col.field, (fieldCounts.get(col.field) || 0) + 1)
+  }
+  const hasDuplicateMapping = Array.from(fieldCounts.values()).some((c) => c > 1)
+  const hasLowConfidenceRequired = requiredFields.some((req) => {
+    const col = mapping.find((m) => m.field === req)
+    return !col || (!detectedSource && col.confidence < 0.65)
+  })
+
+  const needsColumnReview =
+    compatibility.missingRequired.length > 0 ||
+    hasDuplicateMapping ||
+    hasLowConfidenceRequired
+
+  return {
+    totalRows: reviewRows.length,
+    validRows,
+    updateRows,
+    warningRows,
+    errorRows,
+    missingRequiredFields: compatibility.missingRequired,
+    needsColumnReview,
+    defaultMarginPercent,
+    rows: reviewRows,
+  }
 }

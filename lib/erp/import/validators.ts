@@ -1,4 +1,3 @@
-import "server-only"
 import type { EntityType, RowValidation, RowWarning } from "./types"
 import { getFieldsForEntity, getRequiredFields } from "./field-registry"
 
@@ -193,6 +192,7 @@ export function validateRow(
         errors.push({
           row: rowIndex + 1,
           field: field.label,
+          fieldKey: field.name,
           message: `${field.label} é obrigatório`,
         })
       }
@@ -204,6 +204,7 @@ export function validateRow(
         errors.push({
           row: rowIndex + 1,
           field: field.label,
+          fieldKey: field.name,
           message: `${field.label} deve ser um número válido`,
         })
       }
@@ -215,6 +216,7 @@ export function validateRow(
         warnings.push({
           row: rowIndex + 1,
           field: field.label,
+          fieldKey: field.name,
           message: `${field.label} inválida (use o formato DD/MM/AAAA)`,
         })
       }
@@ -227,6 +229,7 @@ export function validateRow(
     warnings.push({
       row: rowIndex + 1,
       field: "Nome",
+      fieldKey: "name",
       message: `Nome muito longo (${nameVal.length} caracteres). Será ajustado para 150 caracteres.`,
     })
   }
@@ -236,6 +239,7 @@ export function validateRow(
     warnings.push({
       row: rowIndex + 1,
       field: "SKU",
+      fieldKey: "sku",
       message: `SKU muito longo (${skuVal.length} caracteres). Será ajustado para 100 caracteres.`,
     })
   }
@@ -243,14 +247,14 @@ export function validateRow(
   if (entityType === "customers") {
     const email = rowData["email"]?.trim()
     if (email && !validateEmail(email)) {
-      errors.push({ row: rowIndex + 1, field: "E-mail", message: "E-mail com formato inválido" })
+      errors.push({ row: rowIndex + 1, field: "E-mail", fieldKey: "email", message: "E-mail com formato inválido" })
     }
 
     const cpf = rowData["cpf"]?.trim()
     if (cpf) {
       const digits = cpf.replace(/\D/g, "")
       if (digits.length > 0 && !validateCPF(digits)) {
-        errors.push({ row: rowIndex + 1, field: "CPF", message: "CPF inválido" })
+        errors.push({ row: rowIndex + 1, field: "CPF", fieldKey: "cpf", message: "CPF inválido" })
       }
     }
 
@@ -258,7 +262,7 @@ export function validateRow(
     if (cnpj) {
       const digits = cnpj.replace(/[^0-9A-Z]/gi, "")
       if (digits.length > 0 && !validateCNPJ(digits)) {
-        errors.push({ row: rowIndex + 1, field: "CNPJ", message: "CNPJ inválido" })
+        errors.push({ row: rowIndex + 1, field: "CNPJ", fieldKey: "cnpj", message: "CNPJ inválido" })
       }
     }
 
@@ -266,7 +270,7 @@ export function validateRow(
     if (cep) {
       const cleanCep = cep.replace(/\D/g, "")
       if (cleanCep.length > 0 && cleanCep.length !== 8) {
-        warnings.push({ row: rowIndex + 1, field: "CEP", message: "CEP deve conter 8 dígitos" })
+        warnings.push({ row: rowIndex + 1, field: "CEP", fieldKey: "zip_code", message: "CEP deve conter 8 dígitos" })
       }
     }
   }
@@ -279,6 +283,7 @@ export function validateRow(
         warnings.push({
           row: rowIndex + 1,
           field: "Preço de Venda",
+          fieldKey: "price",
           message: "Preço igual ou menor que zero",
         })
       }
@@ -291,6 +296,7 @@ export function validateRow(
         warnings.push({
           row: rowIndex + 1,
           field: "Código de Barras",
+          fieldKey: "gtin",
           message: "GTIN/EAN geralmente possui 8, 12, 13 ou 14 dígitos",
         })
       }
@@ -303,6 +309,7 @@ export function validateRow(
         warnings.push({
           row: rowIndex + 1,
           field: "Variações (Grade)",
+          fieldKey: "variants",
           message: `Produto possui ${parts.length} variações. O limite máximo recomendado é de 50 variações por produto.`,
         })
       }
@@ -317,6 +324,7 @@ export function validateRow(
         warnings.push({
           row: rowIndex + 1,
           field: "Preço",
+          fieldKey: "price",
           message: "Preço igual ou menor que zero",
         })
       }

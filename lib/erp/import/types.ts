@@ -52,12 +52,14 @@ export interface UploadResult {
 export interface RowValidation {
   row: number
   field: string
+  fieldKey?: string
   message: string
 }
 
 export interface RowWarning {
   row: number
   field: string
+  fieldKey?: string
   message: string
 }
 
@@ -65,6 +67,41 @@ export interface RowDuplicate {
   row: number
   field: string
   value: string
+}
+
+export type ReviewRowStatus = "valid" | "update" | "warning" | "error"
+
+export interface ReviewCellIssue {
+  fieldKey: string
+  fieldLabel: string
+  severity: "error" | "warning"
+  message: string
+}
+
+export interface ReviewRow {
+  id: string
+  rowNumber: number
+  rowIndex: number
+  rowIndexes: number[]
+  status: ReviewRowStatus
+  isDuplicate: boolean
+  duplicateField?: string
+  duplicateValue?: string
+  values: Record<string, string>
+  issues: ReviewCellIssue[]
+  variantCount?: number
+}
+
+export interface ReviewSummary {
+  totalRows: number
+  validRows: number
+  updateRows: number
+  warningRows: number
+  errorRows: number
+  missingRequiredFields: string[]
+  needsColumnReview: boolean
+  defaultMarginPercent?: number | null
+  rows: ReviewRow[]
 }
 
 export interface PreviewSummary {
@@ -96,6 +133,8 @@ export interface ImportOptions {
   autoCreateSuppliers?: boolean
   /** Zero-based row indexes (from the uploaded sheet) to skip during import. */
   excludeRowIndexes?: number[]
+  /** Inline cell edits made by the user during review, keyed by 0-based original row index -> fieldKey -> value */
+  cellEdits?: Record<number, Record<string, string>>
 }
 
 export interface ImportResult {

@@ -6,7 +6,8 @@ import { encryptCPF } from "@/lib/crypto"
 import { generateCpfLookupHash } from "@/lib/services/cpf-hash"
 import { enrichAddressData } from "@/lib/services/location.service"
 import { parseNumber, parseDate } from "./validators"
-import { canUseFeature, checkLimit } from "@/lib/services/subscription.service"
+import { canUseFeature, checkLimit, getPartnerPlan } from "@/lib/services/subscription.service"
+import { extractImageUrlsFromRow, importExternalImagesToR2 } from "./image-importer"
 import type { ColumnMapping, FailedRow, ImportOptions, ImportResult, ImportSession } from "./types"
 import {
   consolidateProductRows,
@@ -102,14 +103,31 @@ export async function executeImport(
   const excludedRows = new Set<number>(
     (options.excludeRowIndexes || []).filter((index) => index >= 0 && index < rows.length),
   )
+  const originalIndices = rows
+    .map((_, index) => index)
+    .filter((index) => !excludedRows.has(index))
+
   if (excludedRows.size > 0) {
-    const keepIndices = rows
-      .map((_, index) => index)
-      .filter((index) => !excludedRows.has(index))
-    rows = keepIndices.map((index) => rows[index])
+    rows = originalIndices.map((index) => rows[index])
   }
 
-  const mappedRows = rows.map((row) => mapRowToObject(row, mapping))
+  const cellEdits = options.cellEdits || {}
+  const mappedRows = rows.map((row, idx) => {
+    const mapped = mapRowToObject(row, mapping)
+    const origIdx = originalIndices[idx]
+    const editsForRow = cellEdits[origIdx]
+    if (editsForRow) {
+      for (const [fieldKey, val] of Object.entries(editsForRow)) {
+        const trimmed = val.trim()
+        if (trimmed) {
+          mapped[fieldKey] = trimmed
+        } else {
+          delete mapped[fieldKey]
+        }
+      }
+    }
+    return mapped
+  })
   const rawRowsObjects = rows.map((row) => mapRowToRawHeaderObject(row, headers))
 
   // ─── Plan limit check for products & services (items) ────────────────────
@@ -152,7 +170,7 @@ export async function executeImport(
   const errorMessages: string[] = []
 
   // Pre-load / Auto-create categories
-  const hasCategoryCol = mapping.some((m) => m.field === "category")
+  const hasCategoryCol = mapping.some((m) => m.field === "category") || mappedRows.some((r) => Boolean(r["category"]?.trim()))
   const categoryCache = new Map<string, string>()
 
   if (hasCategoryCol) {
@@ -291,6 +309,26 @@ export async function executeImport(
     }
   }
 
+  // Resolve per-item image limit from partner's plan (5 / 8 / 15) + shared URL cache
+  let maxImagesPerItem = 5
+  const imageUrlCache = new Map<string, string | null>()
+  if (entityType === "products" || entityType === "services") {
+    try {
+      const plan = await getPartnerPlan(partnerId)
+      const slug = String(plan?.slug || "free").toLowerCase()
+      const explicitLimit = Number((plan as any)?.limits?.images_per_item)
+      if (Number.isFinite(explicitLimit) && explicitLimit > 0) {
+        maxImagesPerItem = explicitLimit
+      } else if (slug === "escalar") {
+        maxImagesPerItem = 15
+      } else if (slug === "crescer") {
+        maxImagesPerItem = 8
+      } else {
+        maxImagesPerItem = 5
+      }
+    } catch { }
+  }
+
   // Execute in batches
   if (entityType === "products") {
     // Consolidate parent-child rows (Tiny ERP, Bling, Shopify, WooCommerce, Nuvemshop)
@@ -313,6 +351,8 @@ export async function executeImport(
         duplicateStrategy,
         defaultMarginPercent,
         remainingItemsSlots,
+        maxImagesPerItem,
+        imageUrlCache,
       )
       successRows += result.success
       createdRows += result.created
@@ -363,6 +403,8 @@ export async function executeImport(
         duplicateStrategy,
         defaultMarginPercent,
         remainingItemsSlots,
+        maxImagesPerItem,
+        imageUrlCache,
       )
       successRows += result.success
       createdRows += result.created
@@ -407,6 +449,8 @@ async function importProductBatch(
   duplicateStrategy: "skip" | "update",
   defaultMarginPercent: number | null = null,
   remainingSlots: number | null = null,
+  maxImagesPerItem: number = 5,
+  imageUrlCache?: Map<string, string | null>,
 ): Promise<{
   success: number
   created: number
@@ -635,6 +679,37 @@ async function importProductBatch(
       productData.tags = row["tags"].split(",").map((t) => t.trim()).filter(Boolean)
     }
 
+    const externalImageUrls = extractImageUrlsFromRow(row, rawRow, maxImagesPerItem)
+    if (externalImageUrls.length > 0) {
+      const r2Images = await importExternalImagesToR2(externalImageUrls, {
+        partnerId,
+        entityType: "products",
+        maxImages: maxImagesPerItem,
+        urlCache: imageUrlCache,
+      })
+      if (r2Images.length > 0) {
+        productData.images = r2Images
+      }
+    }
+
+    const prodDays = Math.max(
+      0,
+      Math.round(parseNumber(row["availability_value"]) ?? parseNumber(row["preparation_days"]) ?? 0),
+    )
+    if (prodDays > 0) {
+      productData.availability_value = prodDays
+      productData.availability_unit = "Dias"
+    }
+
+    const rawMadeToOrder = row["allow_sell_without_stock"]?.trim().toLowerCase()
+    if (rawMadeToOrder) {
+      productData.allow_sell_without_stock = ["sim", "s", "yes", "true", "1", "sob encomenda", "encomenda"].includes(
+        rawMadeToOrder,
+      )
+    } else if (prodDays > 0 && Number(productData.stock_quantity || 0) <= 0) {
+      productData.allow_sell_without_stock = true
+    }
+
     const fiscal = {
       store_id: storeId || null,
       ncm: row["ncm"]?.trim() || null,
@@ -657,7 +732,7 @@ async function importProductBatch(
       height: parseNumber(row["height"]) ?? 0,
       length: parseNumber(row["length"]) ?? 0,
       packaging_type: normalizePackagingType(row["packaging_type"]),
-      preparation_days: parseNumber(row["preparation_days"]) ?? 0,
+      preparation_days: prodDays,
     }
 
     let existing = sku ? existingProductMap.get(sku.toLowerCase()) : null
@@ -1092,6 +1167,8 @@ async function importServiceBatch(
   duplicateStrategy: "skip" | "update",
   defaultMarginPercent: number | null = null,
   remainingSlots: number | null = null,
+  maxImagesPerItem: number = 5,
+  imageUrlCache?: Map<string, string | null>,
 ): Promise<{
   success: number
   created: number
@@ -1203,6 +1280,19 @@ async function importServiceBatch(
       const catKey = row["category"].trim().toLowerCase()
       if (categoryCache.has(catKey)) {
         serviceData.category_id = categoryCache.get(catKey)
+      }
+    }
+
+    const externalServiceImageUrls = extractImageUrlsFromRow(row, rawRow, maxImagesPerItem)
+    if (externalServiceImageUrls.length > 0) {
+      const r2Images = await importExternalImagesToR2(externalServiceImageUrls, {
+        partnerId,
+        entityType: "services",
+        maxImages: maxImagesPerItem,
+        urlCache: imageUrlCache,
+      })
+      if (r2Images.length > 0) {
+        serviceData.images = r2Images
       }
     }
 
