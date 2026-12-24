@@ -89,6 +89,7 @@ export const USERS = [
     plan: "escalar",
   },
   { key: "ana", email: "ana.souza@exemplo-dudit.com.br", name: "Ana Souza", buyer: true },
+  { key: "elisa", email: "elisa.prado@exemplo-dudit.com.br", name: "Elisa Prado", buyer: true },
   { key: "bruno", email: "bruno.lima@exemplo-dudit.com.br", name: "Bruno Lima", buyer: true },
   { key: "carla", email: "carla.mendes@exemplo-dudit.com.br", name: "Carla Mendes", buyer: true },
   { key: "diego", email: "diego.rocha@exemplo-dudit.com.br", name: "Diego Rocha", buyer: true },
@@ -97,6 +98,7 @@ export const USERS = [
 export const BUYERS = [
   { key: "adrian", user: ADRIAN_USER, name: "Adrian Murilo", email: "adrian.murilo83@gmail.com" },
   { key: "ana", email: "ana.souza@exemplo-dudit.com.br", name: "Ana Souza" },
+  { key: "elisa", email: "elisa.prado@exemplo-dudit.com.br", name: "Elisa Prado" },
   { key: "bruno", email: "bruno.lima@exemplo-dudit.com.br", name: "Bruno Lima" },
   { key: "carla", email: "carla.mendes@exemplo-dudit.com.br", name: "Carla Mendes" },
   { key: "diego", email: "diego.rocha@exemplo-dudit.com.br", name: "Diego Rocha" },

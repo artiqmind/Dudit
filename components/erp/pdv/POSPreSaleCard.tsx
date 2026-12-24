@@ -4,7 +4,7 @@ import { memo } from "react"
 import { formatCurrency } from "@/lib/utils"
 import { Badge, Button } from "@/components/reusable"
 import type { PDVCustomer, PDVPreSale } from "@/lib/types/pdv"
-import { TrashIcon } from "lucide-react"
+import { TrashIcon } from "@/lib/icons"
 
 type Props = {
   preSale: PDVPreSale

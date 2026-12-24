@@ -1,14 +1,13 @@
 
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MoreHorizontal, Trash2, Plus, Minus, ChevronRight, Banknote, Check, Gift, Split, DollarSign, RefreshCcw, Edit3, FileText, Mail, Printer, ChevronLeft, X, User } from 'lucide-react';
+import { MoreHorizontal, TrashIcon, ChevronRightIcon, MoneyIcon, CheckIcon, RotateIcon, EditIcon, FileTextIcon, MailIcon, PrinterIcon, ChevronLeftIcon, UserIcon } from '@/lib/icons';
 import { Button, Badge, Dropdown, DropdownItem } from '../../../reusable';
-import { NumpadModal, PaymentOptionCard } from '../Shared';
 import { ServiceItemCard } from '../ServiceItemCard';
 import { calculateOrderPricing } from "@/lib/services/pricing-engine"
 import { confirmAppointmentOrderPaymentAction } from "@/app/actions/erp/orders"
 
-const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, partnerId }: { onClose: () => void, onComplete: () => void, initialData: any, onPaymentSuccess?: () => void, partnerId?: string }) => {
+const CheckIconoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, partnerId }: { onClose: () => void, onComplete: () => void, initialData: any, onPaymentSuccess?: () => void, partnerId?: string }) => {
     const [step, setStep] = useState<'summary' | 'processing' | 'receipt'>('summary');
     const [payments, setPayments] = useState<{ id: number, method: string, amount: number }[]>([
         { id: 1, method: 'Cartão de Crédito', amount: 0 }
@@ -104,7 +103,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                 });
             }
         } catch (err) {
-            console.error("[CheckoutSheet] handlePay error:", err);
+            console.error("[CheckIconoutSheet] handlePay error:", err);
         } finally {
             setStep('receipt');
             if (onPaymentSuccess) {
@@ -148,7 +147,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                 <h2 className="text-lg font-bold text-brand-dark dark:text-dark-heading">Itens</h2>
                                 <div className="flex gap-2">
                                     <Button variant="outline" className="h-8 text-xs font-bold px-3 border-brand-border rounded-full" leftIcon={<MoreHorizontal size={14} />}>Operações</Button>
-                                    <Button variant="outline" className="h-8 text-xs font-bold px-3 border-brand-border rounded-full" leftIcon={<Trash2 size={14} />}>Reset</Button>
+                                    <Button variant="outline" className="h-8 text-xs font-bold px-3 border-brand-border rounded-full" leftIcon={<TrashIcon size={14} />}>Reset</Button>
                                 </div>
                             </div>
 
@@ -204,7 +203,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                             {payments[0].method}
                                         </div>
                                         <div className="flex items-center gap-1 bg-white dark:bg-dark-surface px-3 py-1 rounded-full border border-gray-200 dark:border-gray-600 shadow-sm text-xs font-bold text-brand-dark dark:text-dark-heading">
-                                            Change <ChevronRight size={10} />
+                                            Change <ChevronRightIcon size={10} />
                                         </div>
                                     </div>
 
@@ -250,7 +249,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                         >
                             <div className="w-32 h-32 rounded-full bg-gradient-to-tr from-[#a855f7] to-[#d946ef] flex items-center justify-center mb-6 shadow-2xl shadow-purple-200 dark:shadow-none relative">
                                 <div className="absolute inset-0 rounded-full bg-white opacity-20 animate-ping"></div>
-                                <Banknote size={56} className="text-white" />
+                                <MoneyIcon size={56} className="text-white" />
                             </div>
                             <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-2">Processando pagamento</h2>
                             <div className="mt-8 flex justify-center">
@@ -278,7 +277,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                 {/* This background success state is just for a moment transition or fallback */}
                                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center absolute inset-0 z-10">
                                     <div className="w-32 h-32 rounded-full bg-gradient-to-tr from-[#a855f7] to-[#d946ef] flex items-center justify-center mb-6 shadow-2xl shadow-purple-200 dark:shadow-none">
-                                        <Check size={64} className="text-white" />
+                                        <CheckIcon size={64} className="text-white" />
                                     </div>
                                     <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-8">Venda concluída</h2>
                                 </div>
@@ -288,7 +287,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                     <div className="p-6 h-full overflow-y-auto">
                                         <div className="flex justify-between items-start mb-6">
                                             <Badge variant="green" className="bg-[#15803d] text-white border-none text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
-                                                <Check size={12} /> Concluído
+                                                <CheckIcon size={12} /> Concluído
                                             </Badge>
 
                                             <div className="flex gap-3">
@@ -305,13 +304,13 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                                     }
                                                 >
                                                     <div className="px-3 py-2 text-xs font-bold text-brand-dark mb-1">Ações rápidas</div>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><RefreshCcw size={14} /> Reembolsar venda</DropdownItem>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><Edit3 size={14} /> Editar detalhes da venda</DropdownItem>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><FileText size={14} /> Adicionar nota</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><RotateIcon size={14} /> Reembolsar venda</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><EditIcon size={14} /> Editar detalhes da venda</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><FileTextIcon size={14} /> Adicionar nota</DropdownItem>
                                                     <div className="h-px bg-gray-100 my-1"></div>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><Mail size={14} /> E-mail</DropdownItem>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><Printer size={14} /> Imprimir</DropdownItem>
-                                                    <DropdownItem className="gap-2 text-brand-dark"><FileText size={14} /> Baixar PDF</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><MailIcon size={14} /> E-MailIcon</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><PrinterIcon size={14} /> Imprimir</DropdownItem>
+                                                    <DropdownItem className="gap-2 text-brand-dark"><FileTextIcon size={14} /> Baixar PDF</DropdownItem>
                                                     <div className="h-px bg-gray-100 my-1"></div>
                                                     <DropdownItem className="gap-2 text-red-500 hover:text-red-600 hover:bg-red-50">Anular venda</DropdownItem>
                                                 </Dropdown>
@@ -327,7 +326,7 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
                                         <div className="border border-brand-border dark:border-dark-border rounded-xl p-4 flex items-center justify-between mb-6 bg-white dark:bg-dark-surface shadow-sm">
                                             <span className="font-bold text-brand-dark dark:text-dark-heading">{clientName}</span>
                                             <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
-                                                <User size={20} className="stroke-current" />
+                                                <UserIcon size={20} className="stroke-current" />
                                             </div>
                                         </div>
 
@@ -384,4 +383,4 @@ const CheckoutSheet = ({ onClose, onComplete, initialData, onPaymentSuccess, par
     );
 }
 
-export default CheckoutSheet;
+export default CheckIconoutSheet;

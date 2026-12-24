@@ -67,9 +67,10 @@ const SERVICE_REVIEW_COLUMNS: ReviewColumnDef[] = [
     {
         fieldKey: "price",
         label: "Preço",
-        width: "130px",
-        minWidth: "110px",
+        width: "155px",
+        minWidth: "145px",
         required: true,
+        inputType: "money",
         placeholder: "0,00",
         formatDisplay: (val) => {
             const num = parseNumber(val)
@@ -81,6 +82,7 @@ const SERVICE_REVIEW_COLUMNS: ReviewColumnDef[] = [
         label: "Duração (min)",
         width: "130px",
         minWidth: "110px",
+        inputType: "number",
         placeholder: "60",
         formatDisplay: (val) => {
             const num = parseNumber(val)

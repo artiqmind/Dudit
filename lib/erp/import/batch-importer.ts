@@ -479,6 +479,8 @@ async function importProductBatch(
       .select("id, sku, name")
       .eq("partner_id", partnerId)
       .in("sku", skus)
+      .is("deleted_at", null)
+      .neq("status", "deleted")
 
     for (const p of existing || []) {
       existingProductMap.set(String(p.sku).trim().toLowerCase(), p)
@@ -526,6 +528,8 @@ async function importProductBatch(
         .select("id, sku, name")
         .eq("partner_id", partnerId)
         .in("id", productIds)
+        .is("deleted_at", null)
+        .neq("status", "deleted")
 
       for (const product of existingProducts || []) {
         existingProductsById.set(String(product.id), product)
@@ -1197,9 +1201,11 @@ async function importServiceBatch(
       .select("id, sku, name")
       .eq("partner_id", partnerId)
       .in("sku", skus)
+      .is("deleted_at", null)
+      .neq("status", "deleted")
 
     for (const s of existing || []) {
-      existingServiceMap.set(s.sku, s)
+      if (s.sku) existingServiceMap.set(String(s.sku).trim().toLowerCase(), s)
     }
   }
 
@@ -1296,7 +1302,7 @@ async function importServiceBatch(
       }
     }
 
-    const existing = sku ? existingServiceMap.get(sku) : null
+    const existing = sku ? existingServiceMap.get(sku.toLowerCase()) : null
     if (existing) {
       if (duplicateStrategy === "update") {
         toUpdate.push({ id: existing.id, data: serviceData })

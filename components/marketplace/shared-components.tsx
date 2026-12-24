@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from "react"
-import { HeartIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ShieldIcon, InfoIcon, EditIcon, ClockIcon, EnergyIcon, TagIcon } from "@/lib/icons"
+import { HeartIcon, StarIcon, ChevronRightIcon, ChevronLeftIcon, ShieldIcon, InfoIcon, EditIcon, ClockIcon, EnergyIcon, TagIcon, RepeatIcon } from "@/lib/icons"
 import Link from "next/link"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { StoreVerificationIcon } from "@/components/marketplace/StoreVerificationIcon"
@@ -841,13 +841,23 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
             : getProductUrl(product, product.partners))
 
     let frequencyText = ""
+    let planFrequencyLabel = "recorrente"
     const planFrequencyType = (product as any).frequency_type || (product as any).frequencyType
-    if (itemType === "plano" && planFrequencyType) {
-        const freq = planFrequencyType
-        if (freq === "monthly") frequencyText = "/mês"
-        else if (freq === "weekly") frequencyText = "/sem"
-        else if (freq === "yearly") frequencyText = "/ano"
-        else if (freq === "daily") frequencyText = "/dia"
+    const planFrequencyInterval = Math.max(Number((product as any).frequency_interval ?? (product as any).frequencyInterval ?? 1) || 1, 1)
+    if (itemType === "plano") {
+        if (planFrequencyType === "daily") {
+            frequencyText = planFrequencyInterval === 1 ? "/dia" : `/a cada ${planFrequencyInterval} dias`
+            planFrequencyLabel = planFrequencyInterval === 1 ? "diária" : `a cada ${planFrequencyInterval} dias`
+        } else if (planFrequencyType === "weekly") {
+            frequencyText = planFrequencyInterval === 1 ? "/semana" : `/a cada ${planFrequencyInterval} semanas`
+            planFrequencyLabel = planFrequencyInterval === 1 ? "semanal" : `a cada ${planFrequencyInterval} semanas`
+        } else if (planFrequencyType === "yearly") {
+            frequencyText = planFrequencyInterval === 1 ? "/ano" : `/a cada ${planFrequencyInterval} anos`
+            planFrequencyLabel = planFrequencyInterval === 1 ? "anual" : `a cada ${planFrequencyInterval} anos`
+        } else if (planFrequencyType === "monthly") {
+            frequencyText = planFrequencyInterval === 1 ? "/mês" : `/a cada ${planFrequencyInterval} meses`
+            planFrequencyLabel = planFrequencyInterval === 1 ? "mensal" : `a cada ${planFrequencyInterval} meses`
+        }
     }
 
     const showPrice = (product as any).show_price_in_store !== false
@@ -1034,7 +1044,14 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                 <p className="text-[11px] md:text-xs text-brand-dark font-semibold truncate leading-tight dark:text-dark-heading">
                                     {sellerName}
                                 </p>
-                                {locationOnly ? (
+                                {itemType === "plano" ? (
+                                    <div className="flex items-center gap-1 text-[10px] md:text-[11px] text-brand-inactive-text dark:text-dark-body truncate mt-0.5">
+                                        <RepeatIcon className="w-3 h-3 shrink-0 text-brand-green" />
+                                        <span className="font-medium text-brand-dark dark:text-dark-heading truncate">
+                                            Assinatura {planFrequencyLabel}
+                                        </span>
+                                    </div>
+                                ) : locationOnly ? (
                                     <div className="flex flex-col gap-0.5 mt-0.5">
                                         {(metaDistanceLabel || locationLabel) && (
                                             <div className="flex items-center gap-1 text-[10px] md:text-[11px] text-brand-inactive-text dark:text-dark-body truncate">

@@ -159,11 +159,13 @@ async function detectDuplicates(
           .select("sku")
           .eq("partner_id", session.partnerId)
           .in("sku", chunk)
+          .is("deleted_at", null)
+          .neq("status", "deleted")
 
         if (existing && existing.length > 0) {
-          const existingSet = new Set(existing.map((p: any) => p.sku))
+          const existingSet = new Set(existing.map((p: any) => String(p.sku || "").trim().toLowerCase()))
           for (const s of skus) {
-            if (existingSet.has(s.sku)) {
+            if (existingSet.has(s.sku.toLowerCase())) {
               duplicates.add(s.index + 1)
             }
           }
@@ -189,6 +191,7 @@ async function detectDuplicates(
           .select("email")
           .eq("partner_id", session.partnerId)
           .in("email", chunk)
+          .is("deleted_at", null)
 
         if (existing && existing.length > 0) {
           const existingSet = new Set(existing.map((c: any) => c.email?.toLowerCase()))
@@ -218,11 +221,13 @@ async function detectDuplicates(
           .select("sku")
           .eq("partner_id", session.partnerId)
           .in("sku", chunk)
+          .is("deleted_at", null)
+          .neq("status", "deleted")
 
         if (existing && existing.length > 0) {
-          const existingSet = new Set(existing.map((s: any) => s.sku))
+          const existingSet = new Set(existing.map((s: any) => String(s.sku || "").trim().toLowerCase()))
           for (const s of skus) {
-            if (existingSet.has(s.sku)) {
+            if (existingSet.has(s.sku.toLowerCase())) {
               duplicates.add(s.index + 1)
             }
           }

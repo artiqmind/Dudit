@@ -7,6 +7,9 @@ const ADDRESSES = {
     { zip_code: "13010-100", street: "Rua Barão de Jaguara", number: "800", complement: "Sala 4", neighborhood: "Centro", city: "Campinas", state: "SP" },
     { zip_code: "40020-000", street: "Rua Chile", number: "10", complement: null, neighborhood: "Centro", city: "Salvador", state: "BA" },
   ],
+  elisa: [
+    { zip_code: "01304-001", street: "Rua Augusta", number: "1500", complement: "Apto 91", neighborhood: "Consolação", city: "São Paulo", state: "SP" },
+  ],
   ana: [
     { zip_code: "01310-100", street: "Avenida Paulista", number: "1000", complement: "Apto 52", neighborhood: "Bela Vista", city: "São Paulo", state: "SP" },
     { zip_code: "80020-310", street: "Rua XV de Novembro", number: "500", complement: "Conj. 12", neighborhood: "Centro", city: "Curitiba", state: "PR" },

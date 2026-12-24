@@ -1,9 +1,8 @@
 "use client";
 
-import React from "react";
 import { useRouter } from "next/navigation";
 import { ShoppingCartIcon, PackageIcon, CalendarIcon } from "@/lib/icons";
-import { ChevronRight } from "lucide-react";
+import { ChevronRightIcon } from "@/lib/icons";
 import { Button } from "@/components/reusable";
 
 interface ListItem {
@@ -62,7 +61,7 @@ export function LatestOrdersCard({ items }: CardProps) {
                     <span className={`text-[14px] font-bold ${toneClasses}`}>
                       {item.value}
                     </span>
-                    <ChevronRight size={14} className="text-brand-inactive-text/60" />
+                    <ChevronRightIcon size={14} className="text-brand-inactive-text/60" />
                   </div>
                 </div>
               );
@@ -126,7 +125,7 @@ export function CriticalStockCard({ items }: CardProps) {
                     <span className={`text-[12px] font-bold ${toneClasses}`}>
                       {item.value}
                     </span>
-                    <ChevronRight size={14} className="text-brand-inactive-text/60" />
+                    <ChevronRightIcon size={14} className="text-brand-inactive-text/60" />
                   </div>
                 </div>
               );
@@ -186,7 +185,7 @@ export function NextAppointmentsCard({ items }: CardProps) {
                     <span className="text-[12px] font-bold text-brand-inactive-text bg-brand-gray/40 dark:bg-dark-border/50 px-2 py-0.5 rounded-full shrink-0">
                       {item.meta}
                     </span>
-                    <ChevronRight size={14} className="text-brand-inactive-text/60" />
+                    <ChevronRightIcon size={14} className="text-brand-inactive-text/60" />
                   </div>
                 </div>
               );

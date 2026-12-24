@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   Input,
+  MoneyInput,
   Pagination,
   SelectionBanner,
   FloatingActionBar,
@@ -26,7 +27,7 @@ import {
   CheckCircleIcon,
 } from "@/lib/icons"
 import type { EntityType, ReviewRow, ReviewCellIssue } from "@/lib/erp/import/types"
-import { validateRow } from "@/lib/erp/import/validators"
+import { validateRow, parseNumber } from "@/lib/erp/import/validators"
 import { cn } from "@/lib/utils"
 
 export interface ReviewColumnDef {
@@ -37,7 +38,7 @@ export interface ReviewColumnDef {
   placeholder?: string
   required?: boolean
   align?: "left" | "center" | "right"
-  inputType?: "text" | "number" | "email"
+  inputType?: "text" | "number" | "email" | "money"
   formatDisplay?: (value: string, row: ReviewRow) => string
 }
 
@@ -113,28 +114,42 @@ function EditableCell({
   const rawValue = row.values[col.fieldKey] ?? ""
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(rawValue)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [moneyDraft, setMoneyDraft] = useState<number>(() => parseNumber(rawValue) ?? 0)
+  const cancelledRef = useRef(false)
 
   useEffect(() => {
     setDraft(rawValue)
+    setMoneyDraft(parseNumber(rawValue) ?? 0)
   }, [rawValue])
 
-  useEffect(() => {
-    if (editing && inputRef.current) {
-      inputRef.current.focus()
-      inputRef.current.select()
+  const commitText = useCallback(() => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false
+      return
     }
-  }, [editing])
-
-  const commit = useCallback(() => {
     setEditing(false)
     if (draft !== rawValue) {
       onSave(draft)
     }
   }, [draft, rawValue, onSave])
 
+  const commitMoney = useCallback(() => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false
+      return
+    }
+    setEditing(false)
+    const nextStr = moneyDraft > 0 ? moneyDraft.toFixed(2).replace(".", ",") : ""
+    const prevNum = parseNumber(rawValue) ?? 0
+    if (moneyDraft !== prevNum || (moneyDraft === 0 && rawValue !== "")) {
+      onSave(nextStr)
+    }
+  }, [moneyDraft, rawValue, onSave])
+
   const cancel = useCallback(() => {
+    cancelledRef.current = true
     setDraft(rawValue)
+    setMoneyDraft(parseNumber(rawValue) ?? 0)
     setEditing(false)
   }, [rawValue])
 
@@ -142,40 +157,60 @@ function EditableCell({
   const isWarning = issue?.severity === "warning"
 
   if (editing) {
+    if (col.inputType === "money") {
+      return (
+        <div className="flex flex-col gap-1">
+          <MoneyInput
+            autoFocus
+            value={moneyDraft}
+            onChange={(val) => setMoneyDraft(val)}
+            onBlur={commitMoney}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                commitMoney()
+              } else if (e.key === "Escape") {
+                e.preventDefault()
+                cancel()
+              }
+            }}
+            placeholder={col.placeholder || "0,00"}
+            error={isError}
+            errorMessage={isError ? issue?.message : undefined}
+          />
+          {isWarning && issue && (
+            <span className="text-[11px] font-medium leading-tight text-brand-orange">
+              {issue.message}
+            </span>
+          )}
+        </div>
+      )
+    }
+
     return (
       <div className="flex flex-col gap-1">
-        <input
-          ref={inputRef}
-          type="text"
+        <Input
+          autoFocus
+          type={col.inputType === "email" ? "email" : "text"}
+          inputMode={col.inputType === "number" ? "numeric" : col.inputType === "email" ? "email" : "text"}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
+          onBlur={commitText}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault()
-              commit()
+              commitText()
             } else if (e.key === "Escape") {
               e.preventDefault()
               cancel()
             }
           }}
           placeholder={col.placeholder || col.label}
-          className={cn(
-            "w-full h-8 px-2.5 text-[13px] rounded-lg bg-white dark:bg-dark-background text-brand-dark dark:text-dark-heading outline-none border transition-colors",
-            isError
-              ? "border-brand-red focus:ring-2 focus:ring-brand-red/20"
-              : isWarning
-                ? "border-brand-orange focus:ring-2 focus:ring-brand-orange/20"
-                : "border-brand-green focus:ring-2 focus:ring-brand-green/20",
-          )}
+          error={isError}
+          errorMessage={isError ? issue?.message : undefined}
         />
-        {issue && (
-          <span
-            className={cn(
-              "text-[11px] font-medium leading-tight",
-              isError ? "text-brand-red" : "text-brand-orange",
-            )}
-          >
+        {isWarning && issue && (
+          <span className="text-[11px] font-medium leading-tight text-brand-orange">
             {issue.message}
           </span>
         )}

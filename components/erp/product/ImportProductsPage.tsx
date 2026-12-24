@@ -67,9 +67,10 @@ const PRODUCT_REVIEW_COLUMNS: ReviewColumnDef[] = [
     {
         fieldKey: "price",
         label: "Preço",
-        width: "125px",
-        minWidth: "110px",
+        width: "155px",
+        minWidth: "145px",
         required: true,
+        inputType: "money",
         placeholder: "0,00",
         formatDisplay: (val) => {
             const num = parseNumber(val)
@@ -81,6 +82,7 @@ const PRODUCT_REVIEW_COLUMNS: ReviewColumnDef[] = [
         label: "Estoque",
         width: "100px",
         minWidth: "90px",
+        inputType: "number",
         placeholder: "0",
     },
     {
