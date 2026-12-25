@@ -13,6 +13,7 @@ import {
   updateBlingOrderStatus,
   syncDuditStockToBling,
 } from "./bling/bling-integration"
+import { dispatchOrderWebhookEvent } from "@/lib/services/public-api/webhooks"
 
 export interface StockSyncItemInput {
   productId?: string | null
@@ -109,6 +110,9 @@ export async function exportOrderToConnectedErps(orderId: string): Promise<{
 
   if (!order?.partner_id) return { exportedProviders: [], syncedStockProviders: [] }
 
+  // Dispara webhook público da Dudit para integrações externas (não-bloqueante)
+  void dispatchOrderWebhookEvent(orderId, "order.created")
+
   const providers = await getConnectedErpProviders(supabase, order.partner_id)
   if (providers.size === 0) return { exportedProviders: [], syncedStockProviders: [] }
 
@@ -196,6 +200,16 @@ export async function updateOrderStatusOnConnectedErps(params: {
     .maybeSingle()
 
   if (!order) return { stockHandledProviders: [] }
+
+  // Dispara webhook público da Dudit para atualização de status / cancelamento
+  void dispatchOrderWebhookEvent(params.orderId, "order.status_updated", {
+    status: params.situacao,
+  })
+  if (params.situacao === "cancelado") {
+    void dispatchOrderWebhookEvent(params.orderId, "order.cancelled", {
+      status: params.situacao,
+    })
+  }
 
   const { tinyOrderId, blingOrderId } = await resolveExportedOrderIds(supabase, params.orderId, order)
   if (!tinyOrderId && !blingOrderId) return { stockHandledProviders: [] }

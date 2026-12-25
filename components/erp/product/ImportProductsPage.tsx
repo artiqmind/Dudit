@@ -29,6 +29,7 @@ import {
     applyMappingAction,
     downloadImportTemplateAction,
     downloadFailedRowsAction,
+    quickSyncStockPriceSpreadsheetAction,
 } from "@/app/actions/erp/spreadsheet-import"
 import type { ColumnMapping, FailedRow, ReviewRow } from "@/lib/erp/import/types"
 import { parseNumber } from "@/lib/erp/import/validators"
@@ -107,6 +108,7 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
     const { selectedStore } = useStore()
 
     const [step, setStep] = useState<"upload" | "review">("upload")
+    const [importMode, setImportMode] = useState<"full" | "quick_stock_price">("full")
     const [isMappingModalOpen, setIsMappingModalOpen] = useState(false)
     const [uploading, setUploading] = useState(false)
     const [applyingMapping, setApplyingMapping] = useState(false)
@@ -238,6 +240,33 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                 formData.append("storeId", selectedStore.id)
             }
 
+            if (importMode === "quick_stock_price") {
+                const quickRes = await quickSyncStockPriceSpreadsheetAction(formData)
+                setUploading(false)
+
+                if (!quickRes.success || !quickRes.result) {
+                    notifyError(quickRes.error || "Erro ao atualizar estoque e preços.")
+                    return
+                }
+
+                const qr = quickRes.result
+                setFileName(file.name)
+                setHeaders(qr.headers)
+                setTotalRows(qr.totalRows)
+                setImportStats({
+                    successRows: qr.updatedRows + qr.unchangedRows,
+                    createdRows: 0,
+                    updatedRows: qr.updatedRows,
+                    duplicateRows: qr.unchangedRows,
+                    errorRows: qr.errorRows + qr.notFoundRows,
+                    durationMs: qr.durationMs,
+                    failedRows: qr.failedRows,
+                })
+                setImportDone(true)
+                notifySuccess(`${qr.updatedRows} item(ns) atualizado(s) com sucesso!`)
+                return
+            }
+
             const result = await uploadPlanilhaAction(formData)
 
             if (!result.success || !result.sessionId) {
@@ -266,7 +295,7 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                 setIsMappingModalOpen(true)
             }
         },
-        [partnerId, selectedStore, notifyError],
+        [partnerId, selectedStore, importMode, notifyError, notifySuccess],
     )
 
     const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -560,6 +589,41 @@ export function ImportProductsPage({ partnerId }: ImportProductsPageProps) {
                     <div className="max-w-[1300px] mx-auto w-full px-4 md:px-6 py-6 min-h-[400px]">
                         {step === "upload" && (
                             <div className="max-w-[800px] mx-auto w-full pt-8 flex flex-col gap-6">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setImportMode("full")}
+                                        className={`text-left p-4 rounded-2xl border transition-all ${
+                                            importMode === "full"
+                                                ? "border-brand-green bg-brand-green/5 dark:bg-brand-green/10"
+                                                : "border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-green/50"
+                                        }`}
+                                    >
+                                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                            Importar catálogo completo
+                                        </p>
+                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-1">
+                                            Cria novos produtos e atualiza cadastro completo com revisão linha a linha.
+                                        </p>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setImportMode("quick_stock_price")}
+                                        className={`text-left p-4 rounded-2xl border transition-all ${
+                                            importMode === "quick_stock_price"
+                                                ? "border-brand-green bg-brand-green/5 dark:bg-brand-green/10"
+                                                : "border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-green/50"
+                                        }`}
+                                    >
+                                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                            Atualização rápida de estoque e preço
+                                        </p>
+                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-1">
+                                            Basta enviar SKU ou EAN/GTIN + Estoque/Preço. Não altera nomes, fotos nem descrições.
+                                        </p>
+                                    </button>
+                                </div>
+
                                 <div
                                     {...getRootProps()}
                                     className={`cursor-pointer transition-opacity ${uploading ? "opacity-60 pointer-events-none" : ""}`}

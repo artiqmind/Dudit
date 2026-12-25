@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "framer-motion"
 import { useSupabase } from "@/providers/supabase-provider"
-import { ShareIcon, ChevronRightIcon, ChevronLeftIcon, ChevronDownIcon, MapPinIcon, CheckIcon, CheckCircleIcon, XIcon, TruckIcon, FlagIcon, PlusIcon, WhatsappIcon } from "@/lib/icons"
+import { ShareIcon, ChevronRightIcon, ChevronLeftIcon, ChevronDownIcon, CheckCircleIcon, XIcon, TruckIcon, FlagIcon, PlusIcon, WhatsappIcon } from "@/lib/icons"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { MarketplaceHeader } from "./MarketplaceHeader"
@@ -24,7 +24,7 @@ import { UserProfileImage, getAvatarColor, getBannerUrlByColor } from "@/lib/uti
 import { getDefaultBannerSeeded } from "@/lib/utils/banner"
 import { useNotification } from "@/hooks/use-notification"
 import { useModalLayer } from "@/lib/modal-stack"
-import { getAddressesAction, createAddressAction, updateAddressAction } from "@/app/actions/shared/addresses"
+import { getAddressesAction, updateAddressAction } from "@/app/actions/shared/addresses"
 import { quoteDeliveryFeeAction } from "@/app/actions/shared/delivery"
 import { addSubscriptionToCartAction, checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import { invalidateCartCache } from "@/hooks/use-cart"
@@ -516,9 +516,6 @@ export function PlanDetailsPageClient({
                 <span className="text-xs text-brand-inactive-text dark:text-dark-body">
                     Cobrança {frequencyLabel}
                 </span>
-                <span className="shrink-0 text-[11px] font-semibold text-brand-green bg-brand-green/10 px-2 py-0.5 rounded-full">
-                    Assinatura
-                </span>
             </div>
 
             {/* Price */}
@@ -578,7 +575,7 @@ export function PlanDetailsPageClient({
                 <InfoCard
                     title="Assinatura pelo WhatsApp"
                     message="As assinaturas pela Dudit estão desativadas nesta loja. Continue pelo WhatsApp do vendedor para combinar a contratação."
-                    color="yellow"
+                    color="orange"
                     className="mb-8"
                 />
             )}
@@ -696,7 +693,7 @@ export function PlanDetailsPageClient({
                                 "Loja Fechada"
                             ) : !recurringSaleAvailable ? (
                                 <span className="flex items-center gap-2">
-                                    <WhatsappIcon size={18} className="fill-white" />
+                                    <WhatsappIcon size={18} />
                                     Assinar pelo WhatsApp
                                 </span>
                             ) : submitting ? (
@@ -1441,7 +1438,7 @@ export function PlanDetailsPageClient({
                     {!isPlanOwner && (
                         <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-dark-surface border-t dark:border-dark-border px-4 py-2.5 z-50 flex items-center gap-2.5 lg:hidden shadow-lg">
                             <div className="flex-1 flex flex-col justify-center min-w-0">
-                                <span className="text-[10px] text-brand-inactive-text dark:text-dark-body font-bold uppercase tracking-wider">Assinatura</span>
+                                <span className="text-xs text-brand-inactive-text dark:text-dark-body font-medium">Assinatura</span>
                                 <span className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-none mt-0.5 truncate">
                                     {formatCurrency(planPrice)}
                                     <span className="text-xs text-brand-inactive-text dark:text-dark-body font-normal">{priceSuffix}</span>
@@ -1453,7 +1450,7 @@ export function PlanDetailsPageClient({
                                 )}
                             </div>
                             <Button
-                                className="flex-1 h-11 rounded-full min-w-[120px]"
+                                className="flex-1 h-11 min-w-[120px]"
                                 disabled={submitting || (deliveryType === "delivery" && !selectedAddressId) || partner.isShowcaseActive === false || isClosedAndBlocking}
                                 onClick={handleSubscribe}
                             >
@@ -1463,7 +1460,7 @@ export function PlanDetailsPageClient({
                                     "Loja Fechada"
                                 ) : !recurringSaleAvailable ? (
                                     <span className="flex items-center gap-2">
-                                        <WhatsappIcon size={16} className="fill-white" />
+                                        <WhatsappIcon size={16} />
                                         WhatsApp
                                     </span>
                                 ) : submitting ? (

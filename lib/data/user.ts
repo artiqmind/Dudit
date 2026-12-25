@@ -1,6 +1,7 @@
 import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { isCartItemUnavailable } from "@/lib/commerce/cart-availability"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 
@@ -147,8 +148,13 @@ const getMarketplaceSessionCore = cache(async (userId: string): Promise<Marketpl
             .limit(1)
             .maybeSingle(),
         // Linhas de assinatura são artefato do checkout direto da página do
-        // plano e não contam como itens da sacola.
-        supabase.from("cart_items").select("quantity")
+        // plano e não contam como itens da sacola. Itens indisponíveis
+        // (deletados/inativos/ocultos) também não somam no badge.
+        supabase
+            .from("cart_items")
+            .select(
+                "quantity, item_type, products(is_active, deleted_at, status, show_in_marketplace), services(is_active, deleted_at, status, show_in_marketplace)"
+            )
             .eq("user_id", userId)
             .or("item_type.is.null,item_type.neq.subscription"),
     ])
@@ -186,7 +192,10 @@ const getMarketplaceSessionCore = cache(async (userId: string): Promise<Marketpl
                 avatar_url: null,
             }
             : null,
-        cartCount: cartItems.reduce((acc: number, item: any) => acc + (item.quantity || 1), 0),
+        cartCount: cartItems.reduce(
+            (acc: number, item: any) => acc + (isCartItemUnavailable(item) ? 0 : (item.quantity || 1)),
+            0,
+        ),
     }
 })
 

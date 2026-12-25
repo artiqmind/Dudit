@@ -47,6 +47,7 @@ const CONTEXT_INFO = {
   tiny: "tiny-token-encryption",
   bling: "bling-token-encryption",
   compliance: "compliance-pii-encryption",
+  public_api_webhook: "public-api-webhook-secret-encryption",
 } as const
 
 type CryptoContext = keyof typeof CONTEXT_INFO

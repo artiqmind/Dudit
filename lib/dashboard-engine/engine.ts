@@ -346,7 +346,7 @@ export async function getDashboardLayout(
       : checklist
         ? (remainingCount === 1
           ? `🔥 Falta apenas 1 passo para sua vitrine ficar 100% pronta para vender!`
-          : `🔥 Você já concluiu ${percentComplete}% da sua loja! Faltam apenas ${remainingCount} passos para começar a vender.`)
+          : `🔥 Faltam apenas ${remainingCount} passos para sua vitrine ficar pronta para vender.`)
         : new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
   };
 

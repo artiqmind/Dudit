@@ -10,7 +10,8 @@ import { QuantitySelector } from "@/components/reusable/QuantitySelector"
 import { AnimatePresence, motion } from "framer-motion"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { MarketplaceFooter } from "./MarketplaceFooter"
-import { updateCartQuantityAction, removeFromCartAction, toggleCartSelectionAction, toggleCartPartnerSelectionAction, switchCartItemVariantAction } from "@/app/actions/marketplace/cart"
+import { updateCartQuantityAction, removeFromCartAction, deleteCartItemsAction, toggleCartSelectionAction, toggleCartPartnerSelectionAction, switchCartItemVariantAction } from "@/app/actions/marketplace/cart"
+import { isCartItemUnavailable } from "@/lib/commerce/cart-availability"
 import { updateGuestCartQuantity, removeFromGuestCart } from "@/lib/cart/guest-cart"
 import { Button, Checkbox, IconPlaceholder, AlertModal, DefaultModal, Badge, RadioButton, InfoCard, Tooltip, ListItem, FreePriceStack } from "@/components/reusable"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
@@ -331,7 +332,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
     }
 
     const getPartnerBuyXPayYSummary = (items: any[], promotions: any[]) => {
-        const selectedItems = items.filter((item: any) => !isItemOutOfStock(item) && getItemSelected(item))
+        const selectedItems = items.filter((item: any) => !isItemBlocked(item) && getItemSelected(item))
         if (selectedItems.length === 0 || !Array.isArray(promotions) || promotions.length === 0) {
             return { discount: 0, labels: [] as string[] }
         }
@@ -427,13 +428,21 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         return Math.max(0, item.products?.stock_available ?? item.products?.stock_quantity ?? 0)
     }
 
+    const isItemUnavailable = (item: any): boolean => {
+        return isCartItemUnavailable(item)
+    }
+
     const isItemOutOfStock = (item: any): boolean => {
+        if (isItemUnavailable(item)) return false
         const type = item.item_type || "product"
         if (type !== "product") return false
-        if (item.products?.is_active === false) return true
         if (item.variant_id && item.product_variants && item.product_variants.is_active === false) return true
         if (item.products?.allow_sell_without_stock) return false
         return getItemMaxStock(item) <= 0
+    }
+
+    const isItemBlocked = (item: any): boolean => {
+        return isItemUnavailable(item) || isItemOutOfStock(item)
     }
 
     const isQuantityExceedingStock = (item: any): boolean => {
@@ -463,7 +472,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
 
     // Resolve optimistic overrides per item
     const getItemSelected = (item: any): boolean => {
-        if (isItemOutOfStock(item)) return false
+        if (isItemBlocked(item)) return false
         return optimisticItems[item.id]?.selected ?? (item.selected !== false)
     }
 
@@ -671,7 +680,9 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                 notifyError("Erro ao remover item", result.error)
                 return
             }
-            setCartCount(prev => Math.max(0, prev - Number(itemToRemove?.quantity || 0)))
+            if (!isItemUnavailable(itemToRemove)) {
+                setCartCount(prev => Math.max(0, prev - Number(itemToRemove?.quantity || 0)))
+            }
             invalidateCartCache()
             notifySuccess(
                 "Item removido",
@@ -690,6 +701,45 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
             setLoading(null)
             isActionInProgress.current = false
             setDeleteModal({ open: false, cartItemId: null })
+        }
+    }
+
+    const removeUnavailableItems = async (storeKey: string, cartItemIds: string[]) => {
+        if (loading || isActionInProgress.current || cartItemIds.length === 0) return
+        setCheckoutIssues([])
+        if (!userId) {
+            cartItemIds.forEach(id => removeFromGuestCart(id))
+            notifySuccess(
+                cartItemIds.length === 1 ? "Item removido" : "Itens removidos",
+                cartItemIds.length === 1
+                    ? "O item indisponível foi removido da sua sacola."
+                    : `${cartItemIds.length} itens indisponíveis foram removidos da sua sacola.`
+            )
+            return
+        }
+        isActionInProgress.current = true
+        setLoading(`remove-unavailable-${storeKey}`)
+        try {
+            const result = await deleteCartItemsAction(cartItemIds)
+            if (result?.error) {
+                notifyError("Erro ao remover itens", result.error)
+                return
+            }
+            invalidateCartCache()
+            notifySuccess(
+                cartItemIds.length === 1 ? "Item removido" : "Itens removidos",
+                cartItemIds.length === 1
+                    ? "O item indisponível foi removido da sua sacola."
+                    : `${cartItemIds.length} itens indisponíveis foram removidos da sua sacola.`
+            )
+            startTransition(() => {
+                router.refresh()
+            })
+        } catch {
+            notifyError("Erro ao remover itens", "Não foi possível remover os itens indisponíveis. Tente novamente.")
+        } finally {
+            setLoading(null)
+            isActionInProgress.current = false
         }
     }
 
@@ -721,8 +771,8 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         setCheckoutIssues([])
         const newState = !currentAllSelected
 
-        // Filter to only items that are in stock
-        const targetItems = items.filter(item => !isItemOutOfStock(item))
+        // Filter to only items that are available and in stock
+        const targetItems = items.filter(item => !isItemBlocked(item))
 
         // Optimistically update target items
         const updates: Record<string, { selected: boolean }> = {}
@@ -789,7 +839,9 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
         // na tela e leva o usuário ao primeiro item que precisa de ação.
         const issues: Array<{ storeKey: string; cartItemId: string; message: string }> = []
         for (const item of partnerItems) {
-            if (isItemOutOfStock(item)) {
+            if (isItemUnavailable(item)) {
+                issues.push({ storeKey, cartItemId: item.id, message: `"${getItemName(item)}" não está mais disponível. Remova-o da sacola para prosseguir.` })
+            } else if (isItemOutOfStock(item)) {
                 issues.push({ storeKey, cartItemId: item.id, message: `"${getItemName(item)}" está esgotado. Desmarque ou remova-o da sacola para prosseguir.` })
             } else if (isQuantityExceedingStock(item)) {
                 const max = getItemMaxStock(item)
@@ -1425,7 +1477,8 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                 const partnerDeliveryFee = getPartnerDeliveryFee(data, partnerItemsNetTotal, storeKey)
                                 const partnerTotalWithDelivery = partnerItemsTotal > 0 ? partnerItemsNetTotal + partnerDeliveryFee : 0
                                 const expanded = isExpanded(storeKey)
-                                const inStockItems = data.items.filter((item: any) => !isItemOutOfStock(item))
+                                const inStockItems = data.items.filter((item: any) => !isItemBlocked(item))
+                                const unavailableItems = data.items.filter((item: any) => isItemUnavailable(item))
                                 const allSelected = inStockItems.length > 0 && inStockItems.every((item: any) => getItemSelected(item))
                                 const sellerName = data.store?.name || data.partner?.name || "Loja"
                                 const sellerImage = data.store?.logo_url || data.partner?.logo_url || data.partner?.store_image_url
@@ -1499,6 +1552,38 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                         className="mb-4"
                                                                     />
                                                                 ) : null}
+                                                                {unavailableItems.length > 0 && (
+                                                                    <InfoCard
+                                                                        title={
+                                                                            unavailableItems.length === 1
+                                                                                ? "1 item não está mais disponível"
+                                                                                : `${unavailableItems.length} itens não estão mais disponíveis`
+                                                                        }
+                                                                        message={
+                                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                                <span>
+                                                                                    {unavailableItems.length === 1
+                                                                                        ? "Este item foi removido ou desativado pela loja e não será incluído no pedido."
+                                                                                        : "Estes itens foram removidos ou desativados pela loja e não serão incluídos no pedido."}
+                                                                                </span>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={loading === `remove-unavailable-${storeKey}`}
+                                                                                    onClick={() => removeUnavailableItems(storeKey, unavailableItems.map((i: any) => i.id))}
+                                                                                    className="font-semibold underline hover:opacity-80 disabled:opacity-50 shrink-0"
+                                                                                >
+                                                                                    {loading === `remove-unavailable-${storeKey}`
+                                                                                        ? "Removendo..."
+                                                                                        : unavailableItems.length === 1
+                                                                                            ? "Remover item"
+                                                                                            : "Remover indisponíveis"}
+                                                                                </button>
+                                                                            </div>
+                                                                        }
+                                                                        color="orange"
+                                                                        className="mb-4"
+                                                                    />
+                                                                )}
                                                                 {partnerIssues.length > 0 && (
                                                                     <InfoCard
                                                                         title="Revise os itens para finalizar o pedido"
@@ -1551,14 +1636,16 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
 
                                                                             {/* Mobile/Tablet Layout (< md) */}
                                                                             {(() => {
+                                                                                const isUnavailable = isItemUnavailable(item);
                                                                                 const isOutOfStock = isItemOutOfStock(item);
+                                                                                const isBlocked = isUnavailable || isOutOfStock;
                                                                                 const maxStock = getItemMaxStock(item);
-                                                                                const exceedsStock = !isOutOfStock && isQuantityExceedingStock(item);
+                                                                                const exceedsStock = !isBlocked && isQuantityExceedingStock(item);
                                                                                 const isSellWithoutStock = Boolean(item.products?.allow_sell_without_stock);
-                                                                                const isVariantSoldOut = isOutOfStock && Boolean(item.variant_id && item.product_variants);
-                                                                                const isServiceUnavailable = item.item_type === "service_booking" && Boolean(serviceAvailability[item.id]?.checked && !serviceAvailability[item.id]?.available);
-                                                                                const showLowStock = !isOutOfStock && !exceedsStock && !isSellWithoutStock && maxStock <= 5 && maxStock > 0;
-                                                                                const itemBuyXPromo = !isOutOfStock ? getItemBuyXPayYPromo(item, partnerPromos) : null;
+                                                                                const isVariantSoldOut = !isUnavailable && isOutOfStock && Boolean(item.variant_id && item.product_variants);
+                                                                                const isServiceUnavailable = !isUnavailable && item.item_type === "service_booking" && Boolean(serviceAvailability[item.id]?.checked && !serviceAvailability[item.id]?.available);
+                                                                                const showLowStock = !isBlocked && !exceedsStock && !isSellWithoutStock && maxStock <= 5 && maxStock > 0;
+                                                                                const itemBuyXPromo = !isBlocked ? getItemBuyXPayYPromo(item, partnerPromos) : null;
                                                                                 const itemBuyXTooltip = itemBuyXPromo
                                                                                     ? (() => {
                                                                                         const freeUnits = Math.floor(itemQty / itemBuyXPromo.buyQuantity) * (itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity);
@@ -1572,27 +1659,33 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                     : null;
                                                                                 return (
                                                                                     <div className="flex flex-col">
-                                                                                        <div className={`flex md:hidden gap-3 ${isOutOfStock ? "opacity-75" : ""}`}>
+                                                                                        <div className={`flex md:hidden gap-3 ${isBlocked ? "opacity-75" : ""}`}>
                                                                                             <div className="flex items-start pt-1 shrink-0">
                                                                                                 <Checkbox
                                                                                                     id={`cart-item-mob-${item.id}`}
-                                                                                                    checked={isOutOfStock ? false : itemSelected}
-                                                                                                    onChange={() => !isOutOfStock && toggleItemSelection(item.id, itemSelected)}
-                                                                                                    disabled={loading === item.id || isOutOfStock}
+                                                                                                    checked={isBlocked ? false : itemSelected}
+                                                                                                    onChange={() => !isBlocked && toggleItemSelection(item.id, itemSelected)}
+                                                                                                    disabled={loading === item.id || isBlocked}
                                                                                                 />
                                                                                             </div>
 
                                                                                             <div className="flex flex-col shrink-0 self-start">
-                                                                                                <Link
-                                                                                                    href={getItemUrl(item, data.partner)}
-                                                                                                    prefetch={false}
-                                                                                                    className={`w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border block cursor-pointer ${(isVariantSoldOut || isServiceUnavailable || showLowStock) ? "rounded-t-[8px] border-b-0" : "rounded-[8px]"}`}
-                                                                                                >
-                                                                                                    <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover" />
-                                                                                                </Link>
-                                                                                                {isVariantSoldOut || isServiceUnavailable ? (
+                                                                                                {isUnavailable ? (
+                                                                                                    <div className="w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border rounded-t-[8px] border-b-0">
+                                                                                                        <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover grayscale" />
+                                                                                                    </div>
+                                                                                                ) : (
+                                                                                                    <Link
+                                                                                                        href={getItemUrl(item, data.partner)}
+                                                                                                        prefetch={false}
+                                                                                                        className={`w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border block cursor-pointer ${(isVariantSoldOut || isServiceUnavailable || showLowStock) ? "rounded-t-[8px] border-b-0" : "rounded-[8px]"}`}
+                                                                                                    >
+                                                                                                        <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover" />
+                                                                                                    </Link>
+                                                                                                )}
+                                                                                                {isUnavailable || isVariantSoldOut || isServiceUnavailable ? (
                                                                                                     <div className="w-[68px] bg-gray-500 text-white text-[9px] font-bold uppercase text-center py-1 px-0.5 leading-tight rounded-b-[8px]">
-                                                                                                        {isServiceUnavailable ? "Indisponível" : "Esgotado"}
+                                                                                                        {isUnavailable || isServiceUnavailable ? "Indisponível" : "Esgotado"}
                                                                                                     </div>
                                                                                                 ) : showLowStock ? (
                                                                                                     <div className="w-[68px] bg-brand-orange text-white text-[9px] font-bold uppercase flex items-center justify-center gap-0.5 py-1 px-0.5 leading-tight rounded-b-[8px]">
@@ -1605,13 +1698,19 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                             <div className="flex-1 min-w-0">
                                                                                                 <div className="flex items-start justify-between gap-2">
                                                                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                                                                        <Link
-                                                                                                            href={getItemUrl(item, data.partner)}
-                                                                                                            prefetch={false}
-                                                                                                            className="text-[14px] font-medium text-brand-dark dark:text-dark-heading line-clamp-2 cursor-pointer hover:text-brand-green leading-snug"
-                                                                                                        >
-                                                                                                            {getItemName(item)}
-                                                                                                        </Link>
+                                                                                                        {isUnavailable ? (
+                                                                                                            <span className="text-[14px] font-medium text-brand-inactive-text dark:text-dark-body line-clamp-2 leading-snug">
+                                                                                                                {getItemName(item)}
+                                                                                                            </span>
+                                                                                                        ) : (
+                                                                                                            <Link
+                                                                                                                href={getItemUrl(item, data.partner)}
+                                                                                                                prefetch={false}
+                                                                                                                className="text-[14px] font-medium text-brand-dark dark:text-dark-heading line-clamp-2 cursor-pointer hover:text-brand-green leading-snug"
+                                                                                                            >
+                                                                                                                {getItemName(item)}
+                                                                                                            </Link>
+                                                                                                        )}
                                                                                                         {itemBuyXTooltip && (
                                                                                                             <Tooltip text={itemBuyXTooltip}>
                                                                                                                 <Badge variant="orange" icon={<TagIcon />} className="shrink-0 scale-90" />
@@ -1620,13 +1719,21 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                     </div>
                                                                                                     <Button
                                                                                                         variant="ghostred"
-                                                                                                        onClick={() => setDeleteModal({ open: true, cartItemId: item.id })}
+                                                                                                        onClick={() => isUnavailable ? removeItem(item.id) : setDeleteModal({ open: true, cartItemId: item.id })}
                                                                                                         className="p-1 shrink-0"
                                                                                                         disabled={loading === item.id}
                                                                                                     >
                                                                                                         <TrashIcon size={16} />
                                                                                                     </Button>
                                                                                                 </div>
+
+                                                                                                {isUnavailable && (
+                                                                                                    <p className="text-[12px] text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                                                                                        {item.item_type === "service_booking"
+                                                                                                            ? "Este serviço não está mais disponível"
+                                                                                                            : "Este produto não está mais disponível"}
+                                                                                                    </p>
+                                                                                                )}
 
                                                                                                 {isVariantSoldOut && item.available_alternatives && item.available_alternatives.length > 0 && (
                                                                                                     <div className="mt-1.5">
@@ -1686,10 +1793,14 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                         Apenas {maxStock} unidade(s) disponível(is) no estoque
                                                                                                     </p>
                                                                                                 )}
-                                                                                                {renderItemShippingNote(item, data)}
+                                                                                                {!isUnavailable && renderItemShippingNote(item, data)}
 
                                                                                                 <div className="flex items-center justify-between gap-2 md:hidden mt-2">
-                                                                                                    {isOutOfStock ? (
+                                                                                                    {isUnavailable ? (
+                                                                                                        <Badge variant="red" className="whitespace-nowrap scale-90 shrink-0">
+                                                                                                            Indisponível
+                                                                                                        </Badge>
+                                                                                                    ) : isOutOfStock ? (
                                                                                                         isVariantSoldOut ? <div /> : (
                                                                                                             <Badge variant="red" className="whitespace-nowrap scale-90 shrink-0">
                                                                                                                 Esgotado
@@ -1704,7 +1815,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                             size="sm"
                                                                                                         />
                                                                                                     ) : <div />}
-                                                                                                    {!isVariantSoldOut && !isServiceUnavailable && (() => {
+                                                                                                    {!isUnavailable && !isVariantSoldOut && !isServiceUnavailable && (() => {
                                                                                                         const ctx = getItemPricingContext(item, partnerPromos)
                                                                                                         const total = isOutOfStock ? ctx.bestPrice : ctx.bestPrice * itemQty
                                                                                                         return (
@@ -1781,14 +1892,16 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
 
                                                                             {/* Desktop Layout (>= md) */}
                                                                             {(() => {
+                                                                                const isUnavailable = isItemUnavailable(item);
                                                                                 const isOutOfStock = isItemOutOfStock(item);
+                                                                                const isBlocked = isUnavailable || isOutOfStock;
                                                                                 const maxStock = getItemMaxStock(item);
-                                                                                const exceedsStock = !isOutOfStock && isQuantityExceedingStock(item);
+                                                                                const exceedsStock = !isBlocked && isQuantityExceedingStock(item);
                                                                                 const isSellWithoutStock = Boolean(item.products?.allow_sell_without_stock);
-                                                                                const isVariantSoldOut = isOutOfStock && Boolean(item.variant_id && item.product_variants);
-                                                                                const isServiceUnavailable = item.item_type === "service_booking" && Boolean(serviceAvailability[item.id]?.checked && !serviceAvailability[item.id]?.available);
-                                                                                const showLowStock = !isOutOfStock && !exceedsStock && !isSellWithoutStock && maxStock <= 5 && maxStock > 0;
-                                                                                const itemBuyXPromo = !isOutOfStock ? getItemBuyXPayYPromo(item, partnerPromos) : null;
+                                                                                const isVariantSoldOut = !isUnavailable && isOutOfStock && Boolean(item.variant_id && item.product_variants);
+                                                                                const isServiceUnavailable = !isUnavailable && item.item_type === "service_booking" && Boolean(serviceAvailability[item.id]?.checked && !serviceAvailability[item.id]?.available);
+                                                                                const showLowStock = !isBlocked && !exceedsStock && !isSellWithoutStock && maxStock <= 5 && maxStock > 0;
+                                                                                const itemBuyXPromo = !isBlocked ? getItemBuyXPayYPromo(item, partnerPromos) : null;
                                                                                 const itemBuyXTooltip = itemBuyXPromo
                                                                                     ? (() => {
                                                                                         const freeUnits = Math.floor(itemQty / itemBuyXPromo.buyQuantity) * (itemBuyXPromo.buyQuantity - itemBuyXPromo.payQuantity);
@@ -1806,24 +1919,30 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                             <div className="flex items-center shrink-0">
                                                                                                 <Checkbox
                                                                                                     id={`cart-item-${item.id}`}
-                                                                                                    checked={isOutOfStock ? false : itemSelected}
-                                                                                                    onChange={() => !isOutOfStock && toggleItemSelection(item.id, itemSelected)}
-                                                                                                    disabled={loading === item.id || isOutOfStock}
+                                                                                                    checked={isBlocked ? false : itemSelected}
+                                                                                                    onChange={() => !isBlocked && toggleItemSelection(item.id, itemSelected)}
+                                                                                                    disabled={loading === item.id || isBlocked}
                                                                                                 />
                                                                                             </div>
 
-                                                                                            <div className={`flex-1 flex md:justify-between md:items-center gap-4 ${isOutOfStock ? "opacity-75" : ""}`}>
+                                                                                            <div className={`flex-1 flex md:justify-between md:items-center gap-4 ${isBlocked ? "opacity-75" : ""}`}>
                                                                                                 <div className="flex flex-col shrink-0 self-start">
-                                                                                                    <Link
-                                                                                                        href={getItemUrl(item, data.partner)}
-                                                                                                        prefetch={false}
-                                                                                                        className={`w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border block cursor-pointer ${(isVariantSoldOut || isServiceUnavailable || showLowStock) ? "rounded-t-[8px] border-b-0" : "rounded-[8px]"}`}
-                                                                                                    >
-                                                                                                        <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover" />
-                                                                                                    </Link>
-                                                                                                    {isVariantSoldOut || isServiceUnavailable ? (
+                                                                                                    {isUnavailable ? (
+                                                                                                        <div className="w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border rounded-t-[8px] border-b-0">
+                                                                                                            <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover grayscale" />
+                                                                                                        </div>
+                                                                                                    ) : (
+                                                                                                        <Link
+                                                                                                            href={getItemUrl(item, data.partner)}
+                                                                                                            prefetch={false}
+                                                                                                            className={`w-[68px] h-[68px] overflow-hidden border border-brand-border dark:border-dark-border block cursor-pointer ${(isVariantSoldOut || isServiceUnavailable || showLowStock) ? "rounded-t-[8px] border-b-0" : "rounded-[8px]"}`}
+                                                                                                        >
+                                                                                                            <img src={getItemImage(item)} alt={getItemName(item)} className="w-full h-full object-cover" />
+                                                                                                        </Link>
+                                                                                                    )}
+                                                                                                    {isUnavailable || isVariantSoldOut || isServiceUnavailable ? (
                                                                                                         <div className="w-[68px] bg-gray-500 text-white text-[9px] font-bold uppercase text-center py-1 px-0.5 leading-tight rounded-b-[8px]">
-                                                                                                            {isServiceUnavailable ? "Indisponível" : "Esgotado"}
+                                                                                                            {isUnavailable || isServiceUnavailable ? "Indisponível" : "Esgotado"}
                                                                                                         </div>
                                                                                                     ) : showLowStock ? (
                                                                                                         <div className="w-[68px] bg-brand-orange text-white text-[9px] font-bold uppercase flex items-center justify-center gap-0.5 py-1 px-0.5 leading-tight rounded-b-[8px]">
@@ -1835,19 +1954,33 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
 
                                                                                                 <div className="flex-1">
                                                                                                     <div className="flex items-center gap-2 mb-1">
-                                                                                                        <Link
-                                                                                                            href={getItemUrl(item, data.partner)}
-                                                                                                            prefetch={false}
-                                                                                                            className="text-[16px] font-medium text-brand-dark dark:text-dark-heading line-clamp-2 cursor-pointer hover:text-brand-green block"
-                                                                                                        >
-                                                                                                            {getItemName(item)}
-                                                                                                        </Link>
+                                                                                                        {isUnavailable ? (
+                                                                                                            <span className="text-[16px] font-medium text-brand-inactive-text dark:text-dark-body line-clamp-2 block">
+                                                                                                                {getItemName(item)}
+                                                                                                            </span>
+                                                                                                        ) : (
+                                                                                                            <Link
+                                                                                                                href={getItemUrl(item, data.partner)}
+                                                                                                                prefetch={false}
+                                                                                                                className="text-[16px] font-medium text-brand-dark dark:text-dark-heading line-clamp-2 cursor-pointer hover:text-brand-green block"
+                                                                                                            >
+                                                                                                                {getItemName(item)}
+                                                                                                            </Link>
+                                                                                                        )}
                                                                                                         {itemBuyXTooltip && (
                                                                                                             <Tooltip text={itemBuyXTooltip}>
                                                                                                                 <Badge variant="orange" icon={<TagIcon />} className="shrink-0 scale-90" />
                                                                                                             </Tooltip>
                                                                                                         )}
                                                                                                     </div>
+
+                                                                                                    {isUnavailable && (
+                                                                                                        <p className="text-[13px] text-brand-inactive-text dark:text-dark-body mb-1">
+                                                                                                            {item.item_type === "service_booking"
+                                                                                                                ? "Este serviço não está mais disponível"
+                                                                                                                : "Este produto não está mais disponível"}
+                                                                                                        </p>
+                                                                                                    )}
 
                                                                                                     {isVariantSoldOut && item.available_alternatives && item.available_alternatives.length > 0 && (
                                                                                                         <div className="mt-1.5 mb-2">
@@ -1907,8 +2040,8 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                             Apenas {maxStock} unidade(s) disponível(is) no estoque
                                                                                                         </p>
                                                                                                     )}
-                                                                                                    {renderItemShippingNote(item, data)}
-                                                                                                    {!isVariantSoldOut && !isServiceUnavailable && (() => {
+                                                                                                    {!isUnavailable && renderItemShippingNote(item, data)}
+                                                                                                    {!isUnavailable && !isVariantSoldOut && !isServiceUnavailable && (() => {
                                                                                                         const ctx = getItemPricingContext(item, partnerPromos)
                                                                                                         return (
                                                                                                             <div className="flex items-center gap-2">
@@ -1962,7 +2095,11 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                 </div>
 
                                                                                                 <div className="flex items-center justify-end gap-4">
-                                                                                                    {isOutOfStock ? (
+                                                                                                    {isUnavailable ? (
+                                                                                                        <Badge variant="red" className="whitespace-nowrap scale-90 shrink-0">
+                                                                                                            Indisponível
+                                                                                                        </Badge>
+                                                                                                    ) : isOutOfStock ? (
                                                                                                         isVariantSoldOut ? null : (
                                                                                                             <Badge variant="red" className="whitespace-nowrap scale-90 shrink-0">
                                                                                                                 Esgotado
@@ -1976,7 +2113,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                             max={isSellWithoutStock ? undefined : maxStock}
                                                                                                         />
                                                                                                     ) : null}
-                                                                                                    {!isVariantSoldOut && !isServiceUnavailable && (() => {
+                                                                                                    {!isUnavailable && !isVariantSoldOut && !isServiceUnavailable && (() => {
                                                                                                         const ctx = getItemPricingContext(item, partnerPromos)
                                                                                                         const total = isOutOfStock ? ctx.bestPrice : ctx.bestPrice * itemQty
                                                                                                         return (
@@ -1998,7 +2135,7 @@ export function CartPageClient({ itemsByPartner, userId, initialCartCount, initi
                                                                                                             </div>
                                                                                                         )
                                                                                                     })()}
-                                                                                                    <Button variant="ghostred" onClick={() => setDeleteModal({ open: true, cartItemId: item.id })} className="p-2" disabled={loading === item.id}><TrashIcon size={18} /></Button>
+                                                                                                    <Button variant="ghostred" onClick={() => isUnavailable ? removeItem(item.id) : setDeleteModal({ open: true, cartItemId: item.id })} className="p-2" disabled={loading === item.id}><TrashIcon size={18} /></Button>
                                                                                                 </div>
                                                                                             </div>
                                                                                         </div>

@@ -1682,7 +1682,7 @@ export function CheckoutPageClient() {
         const percentage = Math.min(100, (current / threshold) * 100)
 
         return (
-            <div className="flex items-center gap-4 p-4 rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface">
+            <div className="flex items-center gap-4 px-4 py-3 rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface">
                 <div className="w-12 h-12 rounded-full bg-brand-green/10 flex items-center justify-center shrink-0">
                     <TruckIcon className="text-brand-green" />
                 </div>
@@ -1707,7 +1707,7 @@ export function CheckoutPageClient() {
                         )}
                     </p>
                     {!isFree && (
-                        <div className="w-full bg-brand-gray dark:bg-zinc-800 h-1.5 rounded-full overflow-hidden mt-2">
+                        <div className="w-full bg-brand-gray dark:bg-dark-border/50 h-1.5 rounded-full overflow-hidden mt-2">
                             <div
                                 className="bg-brand-green h-full rounded-full transition-all duration-300"
                                 style={{ width: `${percentage}%` }}

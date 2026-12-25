@@ -31,6 +31,7 @@ import {
 } from "@/app/actions/shipping/melhorenvio"
 import { isMelhorEnvioEnabled } from "@/lib/services/shipping/melhorenvio"
 import { MelhorEnvioConfigModal } from "@/components/erp/settings/MelhorEnvioConfigModal"
+import { PublicApiIntegrationCard } from "@/components/erp/settings/PublicApiIntegrationCard"
 import {
     getTinyStatusAction,
     connectTinyAction,
@@ -2501,6 +2502,9 @@ export const IntegrationsSubPage = ({
                                             </div>
                                         </div>
                                     </div>
+
+                                    {/* Dudit Public API & Webhooks Card */}
+                                    <PublicApiIntegrationCard />
                                 </div>
 
                             </TabsContent>

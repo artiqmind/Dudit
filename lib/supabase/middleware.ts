@@ -89,6 +89,7 @@ const RATE_LIMIT_EXEMPT_PATHS = [
   "/api/log-error",
   "/api/shipping/superfrete/webhook",
   "/api/shipping/melhor-envio/webhook",
+  "/api/v1",
 ]
 
 function isPublicPath(pathname: string): boolean {

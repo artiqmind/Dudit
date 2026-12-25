@@ -4,12 +4,10 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
     ChevronRightIcon,
-    ChevronLeftIcon,
-    CheckCircleIcon,
+    CheckIcon,
     RocketIcon,
     HelpCircleIcon,
     MailIcon,
-    InfoIcon,
     LinkIcon,
     CopyIcon,
     SparklesIcon,
@@ -19,14 +17,15 @@ import {
     WrenchIcon,
     Store,
     BriefcaseIcon,
+    QRCodeIcon,
 } from "@/lib/icons";
-import { Button, ListItem, FormSection, DefaultModal, InfoCard, RadioButton, Input } from "@/components/reusable";
+import { Button, ListItem, FormSection, DefaultModal, InfoCard, RadioButton } from "@/components/reusable";
 import { useToast } from "@/hooks/use-toast";
 import { deleteProductAction } from "@/app/actions/erp/products";
 import { deleteServiceAction } from "@/app/actions/erp/servicos";
 import AlertModal from "@/components/reusable/AlertModal";
 import { ERPPageHeader } from "@/components/erp/page-header-state";
-import { DashboardLayout } from "@/lib/dashboard-engine/types";
+import { DashboardAlert, DashboardLayout } from "@/lib/dashboard-engine/types";
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal";
 import { ERPOnboardingFeedbackModal } from "@/components/erp/ERPOnboardingFeedbackModal";
 import { ERPOnboardingWizard } from "@/components/erp/onboarding/ERPOnboardingWizard";
@@ -95,30 +94,6 @@ function QRCodePoster({ profileUrl, storeName }: { profileUrl: string; storeName
     );
 }
 
-interface Stage {
-    id: string;
-    title: string;
-    items: DashboardChecklistItem[];
-}
-
-const STAGE_CONFIG = [
-    { id: "stage-1", title: "Produtos e Serviços", itemIds: ["items", "hours"] },
-    { id: "stage-2", title: "Dados da Loja", itemIds: ["business-data", "showcase"] },
-    { id: "stage-3", title: "Pagamento e Entrega", itemIds: ["payments", "logistics"] },
-];
-
-function buildStages(items: DashboardChecklistItem[]): Stage[] {
-    return STAGE_CONFIG
-        .map((cfg) => ({
-            id: cfg.id,
-            title: cfg.title,
-            items: cfg.itemIds
-                .map((id) => items.find((i) => i.id === id))
-                .filter(Boolean) as DashboardChecklistItem[],
-        }))
-        .filter((st) => st.items.length > 0);
-}
-
 function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeName: string }) {
     const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
     const [copied, setCopied] = useState(false);
@@ -154,35 +129,75 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
     };
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between">
-            <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                        Sua Vitrine & Catálogo Online
-                    </h3>
-                    <Button
-                        variant="link"
-                        size="sm"
-                        onClick={() => setShowOptionsModal(true)}
-                        className="text-xs p-0 h-auto hover:underline"
-                    >
-                        Opções da Vitrine
-                    </Button>
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-5 sm:p-6 h-full flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
+                        <Store size={20} />
+                    </span>
+                    <div className="min-w-0">
+                        <h3 className="text-base sm:text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                            Sua Vitrine &amp; Catálogo Online
+                        </h3>
+                        <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                            Compartilhe o link para seus clientes navegarem e pedirem pelo WhatsApp.
+                        </p>
+                    </div>
                 </div>
+                <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => setShowOptionsModal(true)}
+                    className="text-xs p-0 h-auto hover:underline shrink-0"
+                >
+                    Opções da Vitrine
+                </Button>
+            </div>
 
-                <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">
-                    Compartilhe seu link exclusivo para clientes navegarem pelo seu catálogo e pedirem no WhatsApp.
-                </p>
-
-                {/* Link Box */}
-                <div className="flex gap-2 w-full">
-                    <Input value={profileUrl} readOnly onChange={() => { }} className="flex-1" />
+            {/* Link + ações rápidas */}
+            <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-1 min-w-0 items-center gap-2 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-background/40 pl-3 pr-1.5 py-1">
+                    <LinkIcon size={14} className="text-brand-inactive-text shrink-0" />
+                    <span
+                        className="flex-1 min-w-0 truncate text-sm font-medium text-brand-dark dark:text-dark-heading"
+                        title={profileUrl}
+                    >
+                        {profileUrl}
+                    </span>
                     <Button
                         variant="outline"
                         onClick={copyLink}
-                        className="gap-2 shrink-0 h-10 w-10"
+                        className="gap-1.5 shrink-0 h-8 px-3 text-xs rounded-lg"
+                        leftIcon={copied ? <CheckIcon size={14} className="text-brand-green" /> : <CopyIcon size={14} />}
                     >
-                        {copied ? <CheckCircleIcon size={16} className="text-brand-green" /> : <CopyIcon size={16} />}
+                        {copied ? "Copiado!" : "Copiar"}
+                    </Button>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                        variant="outline"
+                        onClick={openStore}
+                        className="flex-1 sm:flex-none h-10 px-3 text-xs gap-1.5"
+                        leftIcon={<EyeIcon size={15} />}
+                    >
+                        Abrir vitrine
+                    </Button>
+                    <Button
+                        variant="outline"
+                        onClick={openWhatsAppShare}
+                        className="flex-1 sm:flex-none h-10 px-3 text-xs gap-1.5"
+                        leftIcon={<WhatsappIcon size={15} />}
+                    >
+                        WhatsApp
+                    </Button>
+                    <Button
+                        variant="outline"
+                        onClick={() => setShowOptionsModal(true)}
+                        className="h-10 w-10 p-0 shrink-0"
+                        aria-label="QR Code e materiais da vitrine"
+                    >
+                        <QRCodeIcon size={16} />
                     </Button>
                 </div>
             </div>
@@ -245,9 +260,6 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
     );
 }
 
-// Alias for backwards compatibility
-const QRCodeCard = VitrineHeroCard;
-
 const DUDIT_SUPPORT_WHATSAPP = "5518996229347";
 
 function getCatalogAssistWhatsAppUrl(storeName?: string) {
@@ -257,64 +269,58 @@ function getCatalogAssistWhatsAppUrl(storeName?: string) {
     return `https://wa.me/${DUDIT_SUPPORT_WHATSAPP}?text=${encodeURIComponent(text)}`;
 }
 
-const helpIconMap: Record<string, React.ComponentType<any>> = {
-    HelpCircleIcon,
-    MailIcon,
-    InfoIcon,
-};
+const helpItems: { label: string; href: string; icon: React.ComponentType<any> }[] = [
+    { label: "Central de Ajuda", href: "/ajuda", icon: HelpCircleIcon },
+    { label: "Fale Conosco", href: "/institucional/contato", icon: MailIcon },
+];
 
 function HelpCard({ storeName }: { storeName?: string }) {
     const router = useRouter();
 
-    const helpItems = [
-        { label: "Central de Ajuda", description: "Artigos, tutoriais e dúvidas", href: "/ajuda", icon: "HelpCircleIcon" },
-        { label: "Fale Conosco", description: "Suporte via chat ou WhatsApp", href: "/institucional/contato", icon: "MailIcon" },
-    ];
-
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between gap-4">
-            <div>
-                <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight mb-1">
-                    Ajuda e Suporte
-                </h3>
-                <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">
-                    Estamos aqui para ajudar você e sua empresa a crescer e vender mais.
-                </p>
-
-                <div className="space-y-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {helpItems.map((item) => (
-                        <ListItem
-                            key={item.label}
-                            icon={helpIconMap[item.icon] || HelpCircleIcon}
-                            title={item.label}
-                            description={item.description}
-                            onClick={() => router.push(item.href)}
-                            className="border-0 !px-0 !py-0"
-                        />
-                    ))}
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full flex flex-col gap-3">
+            <div className="flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
+                    <HelpCircleIcon size={18} />
+                </span>
+                <div className="min-w-0">
+                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                        Ajuda e Suporte
+                    </p>
+                    <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                        Estamos aqui para ajudar você a vender mais.
+                    </p>
                 </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {helpItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                        <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => router.push(item.href)}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-dark dark:text-dark-heading hover:text-brand-green transition-colors cursor-pointer"
+                        >
+                            <Icon size={15} className="text-brand-green shrink-0" />
+                            {item.label}
+                        </button>
+                    );
+                })}
             </div>
 
             <a
                 href={getCatalogAssistWhatsAppUrl(storeName)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
+                className="mt-auto flex items-center justify-between gap-2 rounded-xl border border-brand-green/25 bg-brand-green/5 px-3 py-2 hover:bg-brand-green/10 transition-colors"
             >
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
-                        <WhatsappIcon size={18} />
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                            A gente cadastra pra você
-                        </p>
-                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                            Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
-                        </p>
-                    </div>
-                </div>
-                <ChevronRightIcon size={16} className="text-brand-green shrink-0" />
+                <span className="flex items-center gap-2 min-w-0 text-xs font-semibold text-brand-dark dark:text-dark-heading">
+                    <WhatsappIcon size={14} className="text-brand-green shrink-0" />
+                    <span className="truncate">A gente cadastra seu catálogo pra você</span>
+                </span>
+                <ChevronRightIcon size={14} className="text-brand-green shrink-0" />
             </a>
         </div>
     );
@@ -323,102 +329,79 @@ function HelpCard({ storeName }: { storeName?: string }) {
 function ProgressCard({
     checklist,
     onItemClick,
-    onImportClick,
+    onOpenGuide,
+    showGuideButton,
 }: {
     checklist: DashboardLayout["checklist"];
     onItemClick: (item: DashboardChecklistItem) => void;
-    onImportClick: () => void;
+    onOpenGuide: () => void;
+    showGuideButton: boolean;
 }) {
-    const [currentStageIdx, setCurrentStageIdx] = useState(0);
-
     if (!checklist || checklist.items.length === 0) return null;
 
-    const stages = buildStages(checklist.items);
-    const currentStage = stages[currentStageIdx] || stages[0];
     const totalItems = checklist.items.length;
-    const completedItems = checklist.items.filter(i => i.completed).length;
+    const completedItems = checklist.items.filter((i) => i.completed).length;
+    const pendingItems = checklist.items.filter((i) => !i.completed);
     const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
 
+    if (pendingItems.length === 0) return null;
+
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-0 min-h-[200px] h-full flex flex-col md:flex-row overflow-hidden">
-            {/* Lado Esquerdo - Cinza */}
-            <div className="flex-1 min-w-0 bg-brand-gray dark:bg-dark-border/50 p-6 flex flex-col justify-between">
-                <div>
-                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight mb-2">
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-5 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="text-base font-bold text-brand-dark dark:text-dark-heading leading-tight">
                         Próximos passos para o seu negócio 🚀
                     </h3>
-                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">
-                        Dicas rápidas para deixar sua vitrine ainda mais atrativa e pronta para receber pedidos.
+                    <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                        {pendingItems.length === 1
+                            ? "Falta só 1 passo para sua vitrine ficar pronta para vender."
+                            : `Faltam ${pendingItems.length} passos para sua vitrine ficar pronta para vender.`}
                     </p>
-
-                    {/* Barra de progresso geral */}
-                    <div className="mb-2">
-                        <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
-                                Progresso geral
-                            </span>
-                            <span className="text-xs font-bold text-brand-green">
-                                {completedItems}/{totalItems} ({progressPercent}%)
-                            </span>
-                        </div>
-                        <div className="w-full h-2 bg-brand-border dark:bg-dark-border rounded-full overflow-hidden">
-                            <div
-                                className="h-full bg-brand-green rounded-full transition-all duration-500"
-                                style={{ width: `${progressPercent}%` }}
-                            />
-                        </div>
-                    </div>
                 </div>
-
-                <div className="flex items-center gap-3 mt-4">
-                    <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
-                        Etapa {currentStageIdx + 1} de {stages.length}
-                    </span>
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => setCurrentStageIdx((p) => Math.max(0, p - 1))}
-                            disabled={currentStageIdx === 0}
-                            className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
-                            aria-label="Etapa anterior"
-                        >
-                            <ChevronLeftIcon size={14} className="text-brand-dark dark:text-dark-heading" />
-                        </button>
-                        <button
-                            onClick={() => setCurrentStageIdx((p) => Math.min(stages.length - 1, p + 1))}
-                            disabled={currentStageIdx >= stages.length - 1}
-                            className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
-                            aria-label="Próxima etapa"
-                        >
-                            <ChevronRightIcon size={14} className="text-brand-dark dark:text-dark-heading" />
-                        </button>
-                    </div>
-                </div>
+                {showGuideButton && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={onOpenGuide}
+                        className="gap-1.5 border-brand-green/30 text-brand-green hover:bg-brand-green/10 shrink-0 text-xs"
+                    >
+                        <SparklesIcon size={14} />
+                        Guia de Configuração
+                    </Button>
+                )}
             </div>
 
-            {/* Lado Direito - Itens com ListItem */}
-            <div className="flex-1 min-w-0 p-6 flex flex-col justify-center gap-2">
-                {currentStage?.items.map((item, idx) => (
+            <div className="flex items-center gap-3">
+                <div className="flex-1 h-1.5 bg-brand-border dark:bg-dark-border rounded-full overflow-hidden">
+                    <div
+                        className="h-full bg-brand-green rounded-full transition-all duration-500"
+                        style={{ width: `${progressPercent}%` }}
+                    />
+                </div>
+                <span className="text-xs font-bold text-brand-green shrink-0">
+                    {completedItems}/{totalItems}
+                </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+                {pendingItems.map((item, idx) => (
                     <ListItem
                         key={item.id}
                         onClick={() => onItemClick(item)}
                         title={item.title}
                         description={item.description}
+                        titleClassName="text-sm"
+                        descriptionClassName="text-xs leading-snug"
                         left={
-                            <span className={`text-xs font-bold w-6 text-center shrink-0 ${item.completed ? "text-brand-green" : "text-brand-inactive-text dark:text-dark-body"}`}>
+                            <span className="text-xs font-bold w-5 text-center shrink-0 text-brand-inactive-text dark:text-dark-body">
                                 {String(idx + 1).padStart(2, "0")}
                             </span>
                         }
                         right={
-                            item.completed ? (
-                                <CheckCircleIcon size={18} className="text-brand-green shrink-0" />
-                            ) : (
-                                <ChevronRightIcon size={16} className="text-brand-inactive-text shrink-0" />
-                            )
+                            <ChevronRightIcon size={16} className="text-brand-inactive-text shrink-0" />
                         }
-                        className={`border rounded-2xl transition-all cursor-pointer p-3 ${item.completed
-                            ? "border-brand-green/30 dark:border-brand-green/20 bg-brand-green-light/20 dark:bg-brand-green/5"
-                            : "border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-dark/30 dark:hover:border-brand-gray/30"
-                            }`}
+                        className="border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-green/50 rounded-xl transition-all cursor-pointer px-3 py-2.5 gap-3"
                     />
                 ))}
             </div>
@@ -572,10 +555,18 @@ function ImportOptionsModal({
 }
 
 // ============================================
-// PLAN UPGRADE CARD
+// UPGRADE BANNER (alerta de limite + teste grátis)
 // ============================================
 
-function PlanUpgradeCard({ planSlug, onUpgrade }: { planSlug: string; onUpgrade: (target: "crescer" | "escalar") => void }) {
+function UpgradeBanner({
+    planSlug,
+    limitAlert,
+    onUpgrade,
+}: {
+    planSlug: string;
+    limitAlert?: DashboardAlert;
+    onUpgrade: (target: "crescer" | "escalar") => void;
+}) {
     const nextSlug = planSlug === "free" ? "crescer" : planSlug === "crescer" ? "escalar" : null;
 
     const descriptions: Record<string, string> = {
@@ -585,20 +576,44 @@ function PlanUpgradeCard({ planSlug, onUpgrade }: { planSlug: string; onUpgrade:
 
     if (!nextSlug) return null;
 
+    const isLimit = Boolean(limitAlert);
+    const title = isLimit && limitAlert ? limitAlert.title : "Teste grátis";
+    const description = isLimit && limitAlert ? limitAlert.description : descriptions[nextSlug];
+
     return (
-        <ListItem
-            title="Teste grátis"
-            description={descriptions[nextSlug]}
-            icon={<SparklesIcon className="text-brand-green w-5 h-5 shrink-0" />}
-            className="px-4 py-3"
-            right={
-                <Button
-                    onClick={() => onUpgrade(nextSlug as "crescer" | "escalar")}
-                >
-                    Ativar plano
-                </Button>
-            }
-        />
+        <div
+            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${isLimit
+                ? "border-orange-200 bg-[#fff7ed] dark:border-orange-900/30 dark:bg-orange-900/20"
+                : "border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface"
+                }`}
+        >
+            <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isLimit
+                ? "bg-orange-500/10 text-orange-600 dark:text-orange-300"
+                : "bg-brand-green/10 text-brand-green"
+                }`}>
+                <SparklesIcon size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className={`text-sm font-bold leading-tight ${isLimit
+                    ? "text-orange-700 dark:text-orange-300"
+                    : "text-brand-dark dark:text-dark-heading"
+                    }`}>
+                    {title}
+                </p>
+                <p className={`text-xs mt-0.5 leading-snug ${isLimit
+                    ? "text-orange-700/90 dark:text-orange-300/80"
+                    : "text-brand-inactive-text dark:text-dark-body"
+                    }`}>
+                    {description}
+                </p>
+            </div>
+            <Button
+                onClick={() => onUpgrade(nextSlug)}
+                className="shrink-0 h-9 px-4 text-xs"
+            >
+                {isLimit ? "Fazer Upgrade" : "Ativar plano"}
+            </Button>
+        </div>
     );
 }
 
@@ -648,14 +663,19 @@ function ModeCard({
             <>
                 <ListItem
                     title="Evoluir negócio"
-                    description="Ative a Vitrine Online ou o Gestor para desbloquear pedidos, financeiro e muito mais."
+                    description="Ative a Vitrine Online ou o Gestor para vender e gerir seu negócio."
                     icon={<RocketIcon className="text-brand-green w-5 h-5 shrink-0" />}
-                    className="px-4 py-3"
+                    iconContainerClassName="w-9 h-9 rounded-xl border-0 bg-brand-green/10 group-hover:bg-brand-green/15"
+                    className="px-4 py-4 h-full gap-3"
+                    titleClassName="text-sm"
+                    descriptionClassName="text-xs leading-snug"
                     right={
                         <Button
+                            size="sm"
                             onClick={() => setSelectorOpen(true)}
+                            className="h-9 px-3 text-xs"
                         >
-                            Evoluir negócio
+                            Evoluir
                         </Button>
                     }
                 />
@@ -736,12 +756,17 @@ function ModeCard({
         <>
             <ListItem
                 title="Gestão completa"
-                description="Controle completo do seu negócio, financeiro, equipe e relatórios."
+                description="Financeiro, equipe e relatórios em um só lugar."
                 icon={<BriefcaseIcon className="text-brand-green w-5 h-5 shrink-0" />}
-                className="px-4 py-3"
+                iconContainerClassName="w-9 h-9 rounded-xl border-0 bg-brand-green/10 group-hover:bg-brand-green/15"
+                className="px-4 py-4 h-full gap-3"
+                titleClassName="text-sm"
+                descriptionClassName="text-xs leading-snug"
                 right={
                     <Button
+                        size="sm"
                         onClick={() => setKnowMoreMode("erp")}
+                        className="h-9 px-3 text-xs"
                     >
                         Ativar
                     </Button>
@@ -826,15 +851,19 @@ function TipsCard({ mode }: { mode?: string }) {
     const currentTip = tipsList[tipIdx] || tipsList[0];
 
     return (
-        <ListItem
-            title="Dica"
-            description={currentTip}
-            icon={<SparklesIcon className="text-brand-green w-5 h-5 shrink-0" />}
-            className="px-4 py-3"
-            right={
-                <ChevronRightIcon className="text-brand-inactive-text w-5 h-5 shrink-0" />
-            }
-        />
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full flex items-start gap-3">
+            <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
+                <SparklesIcon size={18} />
+            </span>
+            <div className="min-w-0">
+                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                    Dica
+                </p>
+                <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                    {currentTip}
+                </p>
+            </div>
+        </div>
     );
 }
 
@@ -844,16 +873,24 @@ function TipsCard({ mode }: { mode?: string }) {
 
 function FeedbackCard({ onOpen }: { onOpen: () => void }) {
     return (
-        <ListItem
-            title="Feedback"
-            description="Conte como está sendo sua experiência na Dudit e nos ajude a evoluir a plataforma."
-            icon={<MessageSquare size={20} className="text-brand-green" />}
-            className="px-4 py-3"
-            right={
-                <ChevronRightIcon className="text-brand-inactive-text w-5 h-5 shrink-0" />
-            }
+        <button
+            type="button"
             onClick={onOpen}
-        />
+            className="group bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full w-full flex items-start gap-3 text-left hover:border-brand-green/60 transition-colors cursor-pointer"
+        >
+            <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
+                <MessageSquare size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                    Feedback
+                </p>
+                <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                    Conte como está sendo sua experiência na Dudit.
+                </p>
+            </div>
+            <ChevronRightIcon className="text-brand-inactive-text group-hover:text-brand-green w-5 h-5 shrink-0 transition-colors" />
+        </button>
     );
 }
 
@@ -916,51 +953,38 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
         }
     };
 
-    const handleImportClick = () => {
-        if (currentImportOptions) {
-            setShowImportModal(true);
-        }
-    };
+    const limitAlert = data.alerts.find(
+        (alert) => alert.id === "alert-product-limit" || alert.id === "alert-orders-limit"
+    );
+    const otherAlerts = data.alerts.filter(
+        (alert) => alert.id !== "alert-product-limit" && alert.id !== "alert-orders-limit"
+    );
+    const showModeCard = Boolean(data.isQuickMode || data.isDesapego);
+    const tipsMode = data.businessMode || (data.isDesapego ? "desapego" : data.isQuickMode ? "quick" : "erp");
 
     return (
         <>
             <ERPPageHeader title={data.storeName || "Início"} />
-            <div className="mx-auto w-full pt-4 flex flex-col gap-8 pb-20 px-4 md:px-8">
+            <div className="mx-auto w-full pt-4 flex flex-col gap-4 pb-20 px-4 md:px-8">
                 {/* Header com Saudação */}
-                <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-tight">
+                <header className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl md:text-[28px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-tight">
                             {data.greeting.title}
                         </h1>
                         <p className="text-brand-inactive-text dark:text-dark-body text-sm font-medium mt-1">
                             {data.greeting.subtitle}
                         </p>
                     </div>
-                    {!onboardingCompleted && (
-                        <div className="flex items-center gap-2 shrink-0">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setShowOnboardingWizard(true)}
-                                className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
-                            >
-                                <SparklesIcon size={14} />
-                                Guia de Configuração
-                            </Button>
-                        </div>
-                    )}
                 </header>
 
                 {/* Aviso amigável de vitrine pausada (ex: SLA de devoluções vencido) */}
                 <ShowcaseSuspendedBanner />
 
-                {/* Banner Indique e Ganhe */}
-                <ReferralHomeBanner />
-
-                {/* Alertas Críticos */}
-                {data.alerts.length > 0 && (
-                    <div className="flex flex-col gap-4">
-                        {data.alerts.map((alert) => (
+                {/* Alertas Críticos (os de limite de plano viram o banner de upgrade) */}
+                {otherAlerts.length > 0 && (
+                    <div className="flex flex-col gap-3">
+                        {otherAlerts.map((alert) => (
                             <InfoCard
                                 key={alert.id ?? alert.title}
                                 title={alert.title}
@@ -988,58 +1012,63 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     </div>
                 )}
 
-                {/* Cards Grid */}
-                <div className="flex flex-col gap-6">
-                    {/* Modo Desapego: Cards Rápidos para Anunciar */}
-                    {data.isDesapego ? (
-                        <div className={`grid grid-cols-1 ${(!data.sellsProducts && !data.sellsServices) || (data.sellsProducts && data.sellsServices) ? "md:grid-cols-2" : "md:grid-cols-1"} gap-4`}>
-                            {(data.sellsProducts || (!data.sellsProducts && !data.sellsServices)) && (
-                                <ListItem
-                                    icon={<Package className="text-brand-green w-5 h-5" />}
-                                    title="Anunciar Produto ou Desapego"
-                                    description="Venda itens novos, usados, eletrônicos, roupas ou produtos da sua loja"
-                                    onClick={() => router.push("/erp/produtos?create=true")}
-                                    showChevron
-                                    className="p-5 gap-4 cursor-pointer border border-brand-border dark:border-dark-border hover:border-brand-green/60 rounded-2xl transition-all"
-                                />
-                            )}
-                            {(data.sellsServices || (!data.sellsProducts && !data.sellsServices)) && (
-                                <ListItem
-                                    icon={<WrenchIcon className="text-brand-green w-5 h-5" />}
-                                    title="Anunciar Serviço ou Atendimento"
-                                    description="Divulgue seus serviços, agendamentos, consultoria, manutenções ou procedimentos"
-                                    onClick={() => router.push("/erp/servicos?create=true")}
-                                    showChevron
-                                    className="p-5 gap-4 cursor-pointer border border-brand-border dark:border-dark-border hover:border-brand-green/60 rounded-2xl transition-all"
-                                />
-                            )}
-                        </div>
-                    ) : (
-                        /* Onboarding - Full Width */
-                        data.checklist && (
+                {/* Modo Desapego: atalhos rápidos para anunciar */}
+                {data.isDesapego && (
+                    <div className={`grid grid-cols-1 ${(!data.sellsProducts && !data.sellsServices) || (data.sellsProducts && data.sellsServices) ? "md:grid-cols-2" : "md:grid-cols-1"} gap-4`}>
+                        {(data.sellsProducts || (!data.sellsProducts && !data.sellsServices)) && (
+                            <ListItem
+                                icon={<Package className="text-brand-green w-5 h-5" />}
+                                title="Anunciar Produto ou Desapego"
+                                description="Venda itens novos, usados, eletrônicos, roupas ou produtos da sua loja"
+                                onClick={() => router.push("/erp/produtos?create=true")}
+                                showChevron
+                                className="p-5 gap-4 cursor-pointer border border-brand-border dark:border-dark-border hover:border-brand-green/60 rounded-2xl transition-all"
+                            />
+                        )}
+                        {(data.sellsServices || (!data.sellsProducts && !data.sellsServices)) && (
+                            <ListItem
+                                icon={<WrenchIcon className="text-brand-green w-5 h-5" />}
+                                title="Anunciar Serviço ou Atendimento"
+                                description="Divulgue seus serviços, agendamentos, consultoria, manutenções ou procedimentos"
+                                onClick={() => router.push("/erp/servicos?create=true")}
+                                showChevron
+                                className="p-5 gap-4 cursor-pointer border border-brand-border dark:border-dark-border hover:border-brand-green/60 rounded-2xl transition-all"
+                            />
+                        )}
+                    </div>
+                )}
+
+                {/* Hero: Vitrine (+ próximos passos) à esquerda; indicação + upgrade à direita */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-8 flex flex-col gap-4 min-w-0">
+                        <VitrineHeroCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
+                        {!data.isDesapego && data.checklist && (
                             <ProgressCard
                                 checklist={data.checklist}
                                 onItemClick={handleChecklistItemClick}
-                                onImportClick={handleImportClick}
+                                onOpenGuide={() => setShowOnboardingWizard(true)}
+                                showGuideButton={!onboardingCompleted}
                             />
-                        )
-                    )}
-
-                    {/* Perfil de Vendedor + Ajuda e Suporte - 2 columns */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <QRCodeCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
-                        <HelpCard storeName={data.storeName || undefined} />
-                    </div>
-
-                    {/* Plano + Modo ERP + Dicas + Feedback - 2 columns banners */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <PlanUpgradeCard planSlug={data.planSlug} onUpgrade={openPlanUpgrade} />
-                        {(data.isQuickMode || data.isDesapego) && (
-                            <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />
                         )}
-                        <TipsCard mode={data.businessMode || (data.isDesapego ? "desapego" : data.isQuickMode ? "quick" : "erp")} />
-                        <FeedbackCard onOpen={() => setShowFeedbackModal(true)} />
                     </div>
+                    <div className="lg:col-span-4 flex flex-col gap-4 min-w-0">
+                        <ReferralHomeBanner />
+                        <UpgradeBanner
+                            planSlug={data.planSlug}
+                            limitAlert={limitAlert}
+                            onUpgrade={openPlanUpgrade}
+                        />
+                    </div>
+                </div>
+
+                {/* Faixa de utilitários */}
+                <div className={`grid grid-cols-1 md:grid-cols-2 ${showModeCard ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 items-stretch`}>
+                    <HelpCard storeName={data.storeName || undefined} />
+                    {showModeCard && (
+                        <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />
+                    )}
+                    <TipsCard mode={tipsMode} />
+                    <FeedbackCard onOpen={() => setShowFeedbackModal(true)} />
                 </div>
 
                 {/* Import Modal */}

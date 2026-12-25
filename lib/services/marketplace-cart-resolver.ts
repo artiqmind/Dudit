@@ -19,6 +19,7 @@ import {
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services/variant-pricing"
+import { isCartProductUnavailable, isCartServiceUnavailable } from "@/lib/commerce/cart-availability"
 
 export type ResolvedCartLine = {
   cartItemId: string
@@ -102,7 +103,7 @@ export async function resolveCheckoutCartLines(
       recurring_plan_id, quantity, booking_metadata, pay_deposit_only, fulfillment_mode,
       products(id, name, price, promotional_price, is_active, status, deleted_at, show_in_marketplace, stock_available, category_id, product_type, fulfillment_modes, images, cost_price, allow_sell_without_stock, unit, technical_specs),
       product_variants(id, variant_name, price_adjustment, stock_available, is_active),
-      services(id, name, price, promotional_price, is_active, fulfillment_modes, payment_requirement, buffer_minutes, images, category_id, cost_price),
+      services(id, name, price, promotional_price, is_active, status, deleted_at, show_in_marketplace, fulfillment_modes, payment_requirement, buffer_minutes, images, category_id, cost_price),
       recurring_plans(
         id, name, status, show_in_marketplace, price,
         recurring_plan_items(
@@ -165,15 +166,7 @@ export async function resolveCheckoutCartLines(
     if (itemType === "product") {
       hasProducts = true
       const product = row.products
-      if (
-        !product?.is_active ||
-        product.deleted_at ||
-        product.show_in_marketplace === false ||
-        product.status === "deleted" ||
-        product.status === "arquivado" ||
-        product.status === "archived" ||
-        product.status === "inativo"
-      ) {
+      if (isCartProductUnavailable(product)) {
         return { success: false, error: `Produto indisponível.` }
       }
 
@@ -359,7 +352,7 @@ export async function resolveCheckoutCartLines(
     if (itemType === "service_booking") {
       const service = row.services
       const meta = row.booking_metadata as ServiceBookingMetadata | null
-      if (!service?.is_active || !meta) {
+      if (isCartServiceUnavailable(service) || !meta) {
         return { success: false, error: "Agendamento inválido na sacola." }
       }
 

@@ -32,6 +32,7 @@ export enum RateLimitCategory {
   REVIEW_CREATE = "REVIEW_CREATE",
   PAYMENT = "PAYMENT",
   API_GENERAL = "API_GENERAL",
+  PUBLIC_API = "PUBLIC_API",
   CLIENT_ERROR_LOG = "CLIENT_ERROR_LOG",
   WEBHOOK = "WEBHOOK",
   INTERNAL_CRON = "INTERNAL_CRON",
@@ -208,6 +209,12 @@ export const RATE_LIMIT_CONFIGS: Record<RateLimitCategory, RateLimitConfig> = {
     maxRequests: 120,
     window: "1 m",
     identifierType: IdentifierType.USER,
+    failClosed: false,
+  },
+  [RateLimitCategory.PUBLIC_API]: {
+    maxRequests: 120,
+    window: "1 m",
+    identifierType: IdentifierType.ENDPOINT,
     failClosed: false,
   },
   [RateLimitCategory.CLIENT_ERROR_LOG]: {

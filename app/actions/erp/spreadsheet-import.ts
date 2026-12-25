@@ -35,6 +35,11 @@ import type { EntityType, ColumnMapping, ImportOptions, FailedRow, ReviewSummary
 import type { TemplateCategoryContext } from "@/lib/erp/import"
 import type { DetectedSpreadsheetSource } from "@/lib/erp/import/product-grouper"
 import { requireActivePartnerContext, requireAuthorizedPartnerContext } from "@/lib/services/authorized-customer-access"
+import {
+  MAX_INVENTORY_BATCH_ITEMS,
+  syncPartnerInventoryBatch,
+} from "@/lib/services/public-api/inventory-sync"
+import type { InventoryBatchItemInput } from "@/lib/services/public-api/types"
 
 async function resolveBusinessCategoryContext(): Promise<TemplateCategoryContext | null> {
   try {
@@ -697,5 +702,177 @@ function rowToPreviewEntity(
     created_at: new Date().toISOString(),
     partner_id: "",
     rating: 0,
+  }
+}
+
+/**
+ * Atualização rápida de estoque e preços via planilha (.xlsx, .xls ou .csv).
+ * Exige apenas um identificador (SKU ou GTIN/EAN) e ao menos um campo atualizável
+ * (Estoque, Preço ou Preço Promocional), sem exigir Nome e sem alterar fotos/descrições.
+ */
+export async function quickSyncStockPriceSpreadsheetAction(
+  formData: FormData
+): Promise<{
+  success: boolean
+  result?: {
+    totalRows: number
+    updatedRows: number
+    unchangedRows: number
+    notFoundRows: number
+    errorRows: number
+    durationMs: number
+    headers: string[]
+    failedRows: FailedRow[]
+  }
+  error?: string
+}> {
+  const startedAt = Date.now()
+  try {
+    await requireRateLimit(RateLimitCategory.ERP_GENERAL)
+
+    const file = formData.get("file") as File | null
+    let partnerId = (formData.get("partnerId") as string | null) || ""
+
+    if (!file) {
+      return { success: false, error: "Nenhum arquivo enviado." }
+    }
+    if (!partnerId) {
+      return { success: false, error: "Parceiro não identificado." }
+    }
+
+    const activeCtx = await requireActivePartnerContext(partnerId)
+    partnerId = activeCtx.partnerId
+
+    const access = await requireAuthorizedPartnerContext(partnerId, "products", "edit")
+    partnerId = access.partnerId
+
+    const buffer = await file.arrayBuffer()
+    const readResult = await readSpreadsheet(buffer, file.name)
+
+    if (readResult.rows.length === 0) {
+      return { success: false, error: "A planilha não possui linhas de dados." }
+    }
+
+    const suggested = suggestMapping(readResult.headers, "products", readResult.rows.slice(0, 10))
+    const colIndexByField = new Map<string, number>()
+    for (const m of suggested) {
+      if (m.field && !colIndexByField.has(m.field)) {
+        colIndexByField.set(m.field, m.headerIndex)
+      }
+    }
+
+    const skuIdx = colIndexByField.get("sku")
+    const gtinIdx = colIndexByField.get("gtin")
+    const stockIdx = colIndexByField.get("stock_quantity")
+    const priceIdx = colIndexByField.get("price")
+    const promoIdx = colIndexByField.get("promotional_price")
+
+    if (skuIdx === undefined && gtinIdx === undefined) {
+      return {
+        success: false,
+        error:
+          "Não encontramos nenhuma coluna de SKU ou Código de Barras (EAN/GTIN). Verifique os cabeçalhos da planilha.",
+      }
+    }
+
+    if (stockIdx === undefined && priceIdx === undefined && promoIdx === undefined) {
+      return {
+        success: false,
+        error:
+          "Não encontramos nenhuma coluna de Estoque ou Preço para atualizar. Verifique os cabeçalhos da planilha.",
+      }
+    }
+
+    const batchItems: InventoryBatchItemInput[] = []
+    const rowMetadata: { rowNumber: number; rawData: Record<string, string> }[] = []
+
+    for (let i = 0; i < readResult.rows.length; i++) {
+      const row = readResult.rows[i]
+      const rawData: Record<string, string> = {}
+      readResult.headers.forEach((h, idx) => {
+        rawData[h] = row[idx] ?? ""
+      })
+
+      const sku = skuIdx !== undefined ? (row[skuIdx] ?? "").trim() || null : null
+      const gtin = gtinIdx !== undefined ? (row[gtinIdx] ?? "").trim() || null : null
+
+      const stockRaw = stockIdx !== undefined ? (row[stockIdx] ?? "").trim() : ""
+      const priceRaw = priceIdx !== undefined ? (row[priceIdx] ?? "").trim() : ""
+      const promoRaw = promoIdx !== undefined ? (row[promoIdx] ?? "").trim() : ""
+
+      const item: InventoryBatchItemInput = {
+        sku,
+        gtin,
+      }
+
+      if (stockRaw !== "") {
+        const parsedStock = parseNumber(stockRaw)
+        item.stock_quantity = parsedStock !== null ? Math.floor(parsedStock) : Number.NaN
+      }
+      if (priceRaw !== "") {
+        const parsedPrice = parseNumber(priceRaw)
+        item.price = parsedPrice !== null ? parsedPrice : Number.NaN
+      }
+      if (promoRaw !== "") {
+        const parsedPromo = parseNumber(promoRaw)
+        item.promotional_price = parsedPromo !== null ? parsedPromo : Number.NaN
+      }
+
+      batchItems.push(item)
+      rowMetadata.push({ rowNumber: i + 2, rawData })
+    }
+
+    let updatedRows = 0
+    let unchangedRows = 0
+    let notFoundRows = 0
+    let errorRows = 0
+    const failedRows: FailedRow[] = []
+
+    for (let offset = 0; offset < batchItems.length; offset += MAX_INVENTORY_BATCH_ITEMS) {
+      const chunk = batchItems.slice(offset, offset + MAX_INVENTORY_BATCH_ITEMS)
+      const syncRes = await syncPartnerInventoryBatch(partnerId, chunk)
+
+      updatedRows += syncRes.updated
+      unchangedRows += syncRes.unchanged
+      notFoundRows += syncRes.not_found
+      errorRows += syncRes.errors
+
+      for (const r of syncRes.results) {
+        if (r.status === "error" || r.status === "not_found") {
+          const meta = rowMetadata[offset + r.index]
+          failedRows.push({
+            rowIndex: meta.rowNumber,
+            data: meta.rawData,
+            errorMessage:
+              r.status === "not_found"
+                ? `Produto/variação não encontrado para "${r.identifier}".`
+                : r.error || "Erro ao atualizar item.",
+          })
+        }
+      }
+    }
+
+    revalidateProducts(partnerId)
+    revalidatePath("/erp/produtos")
+
+    return {
+      success: true,
+      result: {
+        totalRows: readResult.rows.length,
+        updatedRows,
+        unchangedRows,
+        notFoundRows,
+        errorRows,
+        durationMs: Date.now() - startedAt,
+        headers: readResult.headers,
+        failedRows,
+      },
+    }
+  } catch (err: any) {
+    console.error("[quickSyncStockPriceSpreadsheetAction]", err)
+    return {
+      success: false,
+      error: err?.message || "Erro ao processar atualização rápida de estoque e preço.",
+    }
   }
 }

@@ -45,6 +45,7 @@ import { isStoreOpen } from "@/lib/utils/opening-hours"
 import { withMpPartnerFields } from "@/lib/services/payments/mercadopago-integration"
 import { resolveSubscriptionShipping } from "@/lib/services/recurring/shipping"
 import type { RecurringShippingMode } from "@/lib/types/recurring"
+import { isCartItemUnavailable } from "@/lib/commerce/cart-availability"
 
 export type MarketplaceCartPageData = {
   itemsByPartner: Record<string, any>
@@ -186,9 +187,9 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
       quantity,
       selected,
       created_at,
-      products(id, name, price, promotional_price, images, stock_quantity, stock_available, availability_value, availability_unit, allow_sell_without_stock, is_active, short_id, fulfillment_modes),
+      products(id, name, price, promotional_price, images, stock_quantity, stock_available, availability_value, availability_unit, allow_sell_without_stock, is_active, status, deleted_at, show_in_marketplace, short_id, fulfillment_modes),
       product_variants(id, variant_name, variant_type, variant_value, price_adjustment, stock_quantity, stock_available, variant_options, is_active),
-      services(id, name, price, promotional_price, duration_minutes, is_active, short_id, fulfillment_modes),
+      services(id, name, price, promotional_price, duration_minutes, is_active, status, deleted_at, show_in_marketplace, short_id, fulfillment_modes),
       recurring_plans(
         id, name, status, short_id,
         recurring_plan_items(unit_price, quantity)
@@ -223,7 +224,10 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
   // contam no badge.
   const visibleItems = (cartItems || []).filter((item: any) => (item.item_type || "product") !== "subscription")
   const pageData = {
-    cartCount: visibleItems.reduce((sum: number, item: any) => sum + (item.quantity || 1), 0),
+    cartCount: visibleItems.reduce(
+      (sum: number, item: any) => sum + (isCartItemUnavailable(item) ? 0 : (item.quantity || 1)),
+      0,
+    ),
     userProfile: profileResult.data
       ? {
         full_name: profileResult.data.full_name || null,
@@ -394,6 +398,7 @@ export async function getCachedCart(userId: string): Promise<MarketplaceCartPage
   const storeKeys = Object.keys(itemsByPartner)
   for (const storeKey of storeKeys) {
     for (const item of (itemsByPartner as any)[storeKey].items) {
+      if (isCartItemUnavailable(item)) continue
       if (item.variant_id && item.product_variants) {
         const allowSell = Boolean(item.products?.allow_sell_without_stock)
         const stock = item.product_variants.stock_available ?? item.product_variants.stock_quantity ?? 0

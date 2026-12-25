@@ -67,8 +67,8 @@ export async function sweepAbandonedCarts(
       service_id,
       variant_id,
       updated_at,
-      products!left(id, name),
-      services!left(id, name)
+      products!left(id, name, is_active, deleted_at, status, show_in_marketplace),
+      services!left(id, name, is_active, deleted_at, status, show_in_marketplace)
     `)
     .lt("updated_at", threshold)
     .gte("updated_at", maxAgeCutoff)
@@ -83,7 +83,13 @@ export async function sweepAbandonedCarts(
     return result
   }
 
-  const cartsByUser = groupCartItemsByUser(cartItems as any[])
+  const { isCartItemUnavailable } = await import("@/lib/commerce/cart-availability")
+  const activeCartItems = (cartItems as any[]).filter((item) => !isCartItemUnavailable(item))
+  if (activeCartItems.length === 0) {
+    return result
+  }
+
+  const cartsByUser = groupCartItemsByUser(activeCartItems)
   const userIds = Object.keys(cartsByUser)
   const [recentNotificationsByUser, profiles] = await Promise.all([
     fetchRecentAbandonmentNotifications(client, userIds, maxAgeCutoff),

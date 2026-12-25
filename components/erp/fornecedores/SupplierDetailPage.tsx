@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EditIcon, ChevronLeftIcon, ThreeDotsIcon, FileTextIcon } from '@/lib/icons';
-import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal } from '@/components/reusable';
+import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal, InfoCard } from '@/components/reusable';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
 import Pagination from '@/components/reusable/Pagination';
 import { useNotification } from '@/hooks/use-notification';
@@ -323,7 +323,7 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
                                                         </div>
                                                     </div>
 
-                                                    <div className="bg-white dark:bg-dark-surface rounded-2xl border border-brand-border dark:border-dark-border p-5 space-y-3">
+                                                    <div className="space-y-2">
                                                         {(supplier.cpf || supplier.cnpj) && (
                                                             <div className="flex justify-between items-center py-2">
                                                                 <span className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">
@@ -428,15 +428,11 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
 
                                         {/* Observações */}
                                         {supplier.notes && (
-                                            <section>
-                                                <div className="flex items-center justify-between mb-4">
-                                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5">Observações</h3>
-                                                </div>
-                                                <div className="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-900/30 rounded-xl p-4">
-                                                    <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-1">Anotação Interna</p>
-                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed">{supplier.notes}</p>
-                                                </div>
-                                            </section>
+                                            <InfoCard
+                                                title="Observações"
+                                                message={supplier.notes}
+                                                color="orange"
+                                            />
                                         )}
 
                                         {/* Detalhes */}

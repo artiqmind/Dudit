@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EditIcon, ChevronLeftIcon, ThreeDotsIcon, StarIcon, ShoppingCartIcon, MoneyIcon, TruckIcon, StoreIcon, Users, CreditCardIcon, ExportFileIcon, EyeIcon, EyeOffIcon } from '@/lib/icons';
-import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal } from '@/components/reusable';
+import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal, InfoCard } from '@/components/reusable';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
 import Pagination from '@/components/reusable/Pagination';
 import { useNotification } from '@/hooks/use-notification';
@@ -171,56 +171,54 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
         if (!bdayInfo || (!bdayInfo.isToday && !bdayInfo.isUpcoming)) return null;
 
         return (
-            <section className="bg-purple-50 dark:bg-purple-900/15 border border-purple-200 dark:border-purple-900/30 rounded-2xl p-5 mb-6">
-                <div className="flex items-center gap-2 mb-3">
-                    <span className="text-lg">🎂</span>
-                    <h3 className="text-base font-bold text-purple-950 dark:text-purple-300">Aniversário</h3>
-                </div>
-                <p className="text-sm text-purple-900 dark:text-purple-400 mb-4 font-medium">
-                    {customer.name} faz aniversário {bdayInfo.isToday ? "hoje!" : `em ${bdayInfo.daysUntil} dias.`}
-                </p>
-                <div className="flex flex-wrap gap-2.5">
-                    <Button
-                        size="sm"
-                        variant="default"
-                        onClick={handleCreateBirthdayCoupon}
-                    >
-                        <span className="flex items-center gap-1.5">
-                            Criar cupom
-                            {!hasMinimumPlan(planSlug, "crescer") && planStarIconForTarget("crescer") && (
-                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain invert brightness-0 dark:invert-0 dark:brightness-100" />
-                            )}
-                        </span>
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleSendWhatsAppBirthday}
-                    >
-                        <span className="flex items-center gap-1.5">
-                            Enviar WhatsApp
-                            {!hasMinimumPlan(planSlug, "crescer") && planStarIconForTarget("crescer") && (
-                                <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
-                            )}
-                        </span>
-                    </Button>
-                    {canReceiveNotification && (
+            <InfoCard
+                title="🎂 Aniversário!"
+                message={`${customer.name} faz aniversário ${bdayInfo.isToday ? "hoje!" : `em ${bdayInfo.daysUntil} dias.`}`}
+                color="purple"
+                bottomElement={
+                    <div className="flex flex-wrap gap-2.5">
                         <Button
                             size="sm"
-                            variant="outline"
-                            onClick={handleSendNotificationBirthday}
-                            isLoading={isSendingNotification}
+                            variant="link"
+                            onClick={handleCreateBirthdayCoupon}
                         >
                             <span className="flex items-center gap-1.5">
-                                Enviar notificação
+                                Criar cupom
+                                {!hasMinimumPlan(planSlug, "crescer") && planStarIconForTarget("crescer") && (
+                                    <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain invert brightness-0 dark:invert-0 dark:brightness-100" />
+                                )}
+                            </span>
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="link"
+                            onClick={handleSendWhatsAppBirthday}
+                        >
+                            <span className="flex items-center gap-1.5">
+                                Enviar WhatsApp
                                 {!hasMinimumPlan(planSlug, "crescer") && planStarIconForTarget("crescer") && (
                                     <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
                                 )}
                             </span>
                         </Button>
-                    )}
-                </div>
-            </section>
+                        {canReceiveNotification && (
+                            <Button
+                                size="sm"
+                                variant="link"
+                                onClick={handleSendNotificationBirthday}
+                                isLoading={isSendingNotification}
+                            >
+                                <span className="flex items-center gap-1.5">
+                                    Enviar notificação
+                                    {!hasMinimumPlan(planSlug, "crescer") && planStarIconForTarget("crescer") && (
+                                        <img src={planStarIconForTarget("crescer")!} alt="" className="w-3.5 h-3.5 object-contain" />
+                                    )}
+                                </span>
+                            </Button>
+                        )}
+                    </div>
+                }
+            />
         );
     };
     const itemsPerPage = 8;
@@ -858,15 +856,11 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
 
                                         {/* Observações */}
                                         {customer.notes && (
-                                            <section>
-                                                <div className="flex items-center justify-between mb-4">
-                                                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading mb-5">Observações</h3>
-                                                </div>
-                                                <div className="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-900/30 rounded-xl p-4">
-                                                    <p className="text-sm font-semibold text-brand-dark dark:text-dark-heading mb-1">Anotação Interna</p>
-                                                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed">{customer.notes}</p>
-                                                </div>
-                                            </section>
+                                            <InfoCard
+                                                title="Observações"
+                                                message={customer.notes}
+                                                color="orange"
+                                            />
                                         )}
 
                                         {/* Detalhes */}
