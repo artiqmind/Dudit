@@ -1932,6 +1932,43 @@ async function handler(request: NextRequest) {
     // 3. Revalidar carrinho do usuário (SEMPRE, após possível deleção)
     await revalidateCart(buyerId)
 
+    // 4. Notificação Dudit/PWA para o vendedor (e cliente) — aguardada para não ser
+    // derrubada em serverless. É idempotente por (type, orderId, userId), então
+    // não duplica mesmo se o webhook do Mercado Pago chegar em seguida.
+    try {
+      const finalSituation = String(newOrder.situation || "")
+      const prevSituation = existingOrder ? String(existingOrder.situation || "") : null
+      const notifySituation = !existingOrderId
+        ? finalSituation === "paid" || finalSituation === "partially_paid"
+          ? finalSituation
+          : finalSituation !== "payment_failed" && finalSituation !== "cancelled"
+            ? "pending"
+            : null
+        : prevSituation !== finalSituation && (finalSituation === "paid" || finalSituation === "partially_paid")
+          ? finalSituation
+          : null
+
+      if (notifySituation) {
+        const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
+        await onOrderStatusChanged(
+          {
+            ...newOrder,
+            partner_id: partnerId,
+            store_id: newOrder.store_id || effectiveStoreId || storeId || null,
+            buyer_id: buyerId,
+            customer_id: resolvedCustomerId,
+            customer_name: newOrder.customer_name || customerName,
+          },
+          notifySituation,
+        )
+      }
+    } catch (notifyErr) {
+      SecureLogger.error("Failed to dispatch order notification in process-payment", {
+        orderId: newOrder.id,
+        error: notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+      })
+    }
+
     // Se for wallet_purchase, atualizar a preferência do MP com o external_reference = ID do pedido
     if (isWalletPurchase && typeof body.preferenceId === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(body.preferenceId)) {
       const safePreferenceId = encodeURIComponent(body.preferenceId)

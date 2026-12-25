@@ -176,7 +176,6 @@ export function StorePoliciesModal({ isOpen, onClose, partnerId, storeName }: St
               <TabsContent value="regras" className="mt-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <InfoItem label="Arrependimento (online - CDC)" value="7 dias" />
-                  <InfoItem label="Prazo de resposta (SLA)" value={PLATFORM_RETURN_SLA_LABEL} />
                   <InfoItem label="Trocas (tamanho, cor ou modelo)" value={acceptsExchange ? "Aceita" : "Não aceita"} />
                   <InfoItem
                     label="Como devolver"

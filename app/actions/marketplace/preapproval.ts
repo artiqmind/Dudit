@@ -152,20 +152,74 @@ export async function createSubscriptionPreapprovalAction(input: CreatePreapprov
     let deliveryFee: number | null = 0
     let deliveryBreakdown: Record<string, unknown> | null = null
 
-    if (deliveryType === "delivery" && plan.shipping_mode === "quote") {
-      if (!input.deliveryAddress) {
-        return { success: false, error: "Informe o endereço de entrega para calcular o frete." }
+    if (deliveryType === "delivery") {
+      if (plan.shipping_mode === "quote") {
+        if (!input.deliveryAddress) {
+          return { success: false, error: "Informe o endereço de entrega para calcular o frete." }
+        }
+        const quote = await quoteDeliveryFeeAction({
+          partnerId: input.partnerId,
+          storeId: plan.store_id || null,
+          destinationAddress: input.deliveryAddress,
+          freeDeliveryCoupon: false,
+          orderSubtotal: Number(plan.price || 0),
+        })
+        if (quote.success) {
+          deliveryFee = Number(quote.fee || 0)
+          deliveryBreakdown = (quote as { breakdown?: Record<string, unknown> }).breakdown ?? null
+        } else {
+          const { extractPostalCodeFromAddress, quoteCarrierFreightOptions } = await import(
+            "@/lib/services/shipping/carrier-checkout"
+          )
+          const cep = extractPostalCodeFromAddress(input.deliveryAddress)
+          const { data: planItems } = await admin
+            .from("recurring_plan_items")
+            .select("item_type, product_id, quantity")
+            .eq("plan_id", plan.id)
+          const carrierItems = (planItems || [])
+            .filter((pi: any) => pi.item_type === "product" && pi.product_id)
+            .map((pi: any) => ({
+              productId: String(pi.product_id),
+              quantity: Math.max(1, Number(pi.quantity || 1)),
+            }))
+          const carrier = cep
+            ? await quoteCarrierFreightOptions(admin, {
+                partnerId: input.partnerId,
+                storeId: plan.store_id || null,
+                toPostalCode: cep,
+                items: carrierItems,
+                orderSubtotal: Number(plan.price || 0),
+              })
+            : { available: false as const, reason: "invalid_destination" as const }
+          if (carrier.available && carrier.options.length > 0) {
+            const cheapest = [...carrier.options].sort((a, b) => a.price - b.price)[0]
+            deliveryFee = Number(cheapest.price || 0)
+            deliveryBreakdown = {
+              source: "superfrete",
+              serviceId: cheapest.serviceId,
+              serviceName: cheapest.serviceName,
+              companyName: cheapest.companyName,
+            }
+          } else {
+            return { success: false, error: quote.error }
+          }
+        }
+      } else if (input.deliveryAddress) {
+        // Valida raio de entrega do vendedor também para planos flat/included.
+        const radiusCheck = await quoteDeliveryFeeAction({
+          partnerId: input.partnerId,
+          storeId: plan.store_id || null,
+          destinationAddress: input.deliveryAddress,
+          freeDeliveryCoupon: false,
+          orderSubtotal: Number(plan.price || 0),
+        })
+        if (!radiusCheck.success) {
+          const errMsg = radiusCheck.error || ""
+          if ((radiusCheck as any).isOutsideRadius || errMsg.toLowerCase().includes("raio")) {
+            return { success: false, error: errMsg || "Endereço fora do raio de entrega." }
+          }
+        }
       }
-      const quote = await quoteDeliveryFeeAction({
-        partnerId: input.partnerId,
-        destinationAddress: input.deliveryAddress,
-        freeDeliveryCoupon: false,
-      })
-      if (!quote.success) {
-        return { success: false, error: quote.error }
-      }
-      deliveryFee = Number(quote.fee || 0)
-      deliveryBreakdown = (quote as { breakdown?: Record<string, unknown> }).breakdown ?? null
     }
 
     const shipping = resolveSubscriptionShipping({

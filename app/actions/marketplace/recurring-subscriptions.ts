@@ -16,6 +16,10 @@ import { resolveSubscriptionShipping } from "@/lib/services/recurring/shipping"
 import { updateMpPreapprovalAmount } from "@/lib/services/mercadopago/partner-preapproval"
 import { quoteDeliveryFeeAction } from "@/app/actions/shared/delivery"
 import { normalizeFulfillmentModes } from "@/lib/commerce/capabilities"
+import {
+  extractPostalCodeFromAddress,
+  quoteCarrierFreightOptions,
+} from "@/lib/services/shipping/carrier-checkout"
 
 function isCustomerOwner(
   customer: { user_id?: string | null; marketplace_user_id?: string | null } | null | undefined,
@@ -745,20 +749,47 @@ export async function skipMySubscriptionCycleAction(subscriptionId: string) {
 
 /**
  * Resolve the freight for a new delivery address against the plan's shipping
- * policy. Never called for repeated billing: freight is frozen at signup.
+ * policy. Never called for repeated billing: freight is frozen at signup and
+ * only recalculated when the subscriber explicitly changes their address.
  */
 async function quoteSubscriptionShippingForAddress(
+  admin: ReturnType<typeof getAdminClient>,
   partnerId: string,
   address: string,
-  plan: { shipping_mode?: string | null; shipping_flat_amount?: number | null },
+  plan: {
+    price?: number | null
+    shipping_mode?: string | null
+    shipping_flat_amount?: number | null
+    recurring_plan_items?: Array<{ item_type?: string | null; product_id?: string | null; quantity?: number | null }> | null
+  },
+  opts?: {
+    storeId?: string | null
+    existingCarrierServiceId?: string | null
+  },
 ): Promise<
   | { ok: true; shipping: ReturnType<typeof resolveSubscriptionShipping> }
   | { ok: false; error: string }
 > {
   const mode = plan.shipping_mode || "included"
+  const storeId = opts?.storeId || null
+  const planPrice = Number(plan.price || 0)
 
-  // Included/flat do not depend on the address, so there is nothing to quote.
+  // Included/flat: validate the seller's delivery radius without changing the
+  // plan's fixed/included shipping amount.
   if (mode !== "quote") {
+    const radiusCheck = await quoteDeliveryFeeAction({
+      partnerId,
+      storeId,
+      destinationAddress: address,
+      freeDeliveryCoupon: false,
+      orderSubtotal: planPrice,
+    })
+    if (!radiusCheck.success) {
+      const errMsg = radiusCheck.error || ""
+      if ((radiusCheck as any).isOutsideRadius || errMsg.toLowerCase().includes("raio")) {
+        return { ok: false, error: errMsg || "Endereço fora do raio de entrega." }
+      }
+    }
     return {
       ok: true,
       shipping: resolveSubscriptionShipping({
@@ -771,21 +802,64 @@ async function quoteSubscriptionShippingForAddress(
 
   const quote = await quoteDeliveryFeeAction({
     partnerId,
+    storeId,
     destinationAddress: address,
     freeDeliveryCoupon: false,
+    orderSubtotal: planPrice,
   })
-  if (!quote.success) return { ok: false, error: quote.error }
+  if (quote.success) {
+    const shipping = resolveSubscriptionShipping({
+      deliveryType: "delivery",
+      shippingMode: "quote",
+      shippingFlatAmount: plan.shipping_flat_amount,
+      deliveryFee: Number(quote.fee || 0),
+      deliveryBreakdown: (quote as { breakdown?: Record<string, unknown> }).breakdown ?? null,
+    })
+    if (!shipping.resolved) return { ok: false, error: "Endereço fora da área de entrega." }
+    return { ok: true, shipping }
+  }
 
-  const shipping = resolveSubscriptionShipping({
-    deliveryType: "delivery",
-    shippingMode: "quote",
-    shippingFlatAmount: plan.shipping_flat_amount,
-    deliveryFee: Number(quote.fee || 0),
-    deliveryBreakdown: (quote as { breakdown?: Record<string, unknown> }).breakdown ?? null,
-  })
-  if (!shipping.resolved) return { ok: false, error: "Endereço fora da área de entrega." }
+  // Own delivery unavailable or outside radius: fallback to carrier quote.
+  const cep = extractPostalCodeFromAddress(address)
+  if (cep) {
+    const carrierItems = (plan.recurring_plan_items || [])
+      .filter((pi) => pi.item_type === "product" && pi.product_id)
+      .map((pi) => ({
+        productId: String(pi.product_id),
+        quantity: Math.max(1, Number(pi.quantity || 1)),
+      }))
+    const carrier = await quoteCarrierFreightOptions(admin, {
+      partnerId,
+      storeId,
+      toPostalCode: cep,
+      items: carrierItems,
+      orderSubtotal: planPrice,
+    })
+    if (carrier.available && carrier.options.length > 0) {
+      const preferred = opts?.existingCarrierServiceId
+        ? carrier.options.find((o) => String(o.serviceId) === String(opts.existingCarrierServiceId))
+        : undefined
+      const chosen =
+        preferred || [...carrier.options].sort((a, b) => Number(a.price) - Number(b.price))[0]
+      const shipping = resolveSubscriptionShipping({
+        deliveryType: "delivery",
+        shippingMode: "quote",
+        shippingFlatAmount: plan.shipping_flat_amount,
+        deliveryFee: Number(chosen.price || 0),
+        deliveryBreakdown: {
+          source: "superfrete",
+          serviceId: chosen.serviceId,
+          serviceName: chosen.serviceName,
+          companyName: chosen.companyName,
+        },
+      })
+      if (shipping.resolved) {
+        return { ok: true, shipping }
+      }
+    }
+  }
 
-  return { ok: true, shipping }
+  return { ok: false, error: quote.error || "Endereço fora da área de entrega." }
 }
 
 /**
@@ -836,10 +910,10 @@ export async function updateMySubscriptionDetailsAction(
     const { data: sub } = await admin
       .from("recurring_subscriptions")
       .select(`
-        id, partner_id, delivery_type, delivery_address, status,
-        shipping_amount, shipping_source, mp_preapproval_id,
+        id, partner_id, store_id, delivery_type, delivery_address, status,
+        shipping_amount, shipping_source, carrier_service_id, mp_preapproval_id,
         customers!inner(user_id, marketplace_user_id),
-        recurring_plans(price, shipping_mode, shipping_flat_amount)
+        recurring_plans(price, shipping_mode, shipping_flat_amount, recurring_plan_items(item_type, product_id, quantity))
       `)
       .eq("id", subscriptionId)
       .single()
@@ -868,9 +942,14 @@ export async function updateMySubscriptionDetailsAction(
       const previousAddress = String(sub.delivery_address || "").trim()
       if (newAddress !== previousAddress) {
         const quoted = await quoteSubscriptionShippingForAddress(
+          admin,
           sub.partner_id,
           newAddress,
           plan,
+          {
+            storeId: (sub as any).store_id || null,
+            existingCarrierServiceId: (sub as any).carrier_service_id || null,
+          },
         )
         if (!quoted.ok) return { success: false, error: quoted.error }
 
@@ -963,10 +1042,10 @@ export async function confirmMySubscriptionAddressChangeAction(
     const { data: sub } = await admin
       .from("recurring_subscriptions")
       .select(`
-        id, partner_id, status, pending_address, pending_shipping_amount,
-        shipping_amount, mp_preapproval_id,
+        id, partner_id, store_id, status, pending_address, pending_shipping_amount,
+        shipping_amount, carrier_service_id, mp_preapproval_id,
         customers!inner(user_id, marketplace_user_id),
-        recurring_plans(price, shipping_mode, shipping_flat_amount)
+        recurring_plans(price, shipping_mode, shipping_flat_amount, recurring_plan_items(item_type, product_id, quantity))
       `)
       .eq("id", subscriptionId)
       .single()
@@ -1002,9 +1081,14 @@ export async function confirmMySubscriptionAddressChangeAction(
       if (!mp.ok) return { success: false, error: mp.error }
 
       const quoted = await quoteSubscriptionShippingForAddress(
+        admin,
         sub.partner_id,
         sub.pending_address,
         plan,
+        {
+          storeId: (sub as any).store_id || null,
+          existingCarrierServiceId: (sub as any).carrier_service_id || null,
+        },
       )
       if (!quoted.ok) return { success: false, error: quoted.error }
 
@@ -1516,6 +1600,26 @@ export async function bookServiceWithCreditAction(input: {
 
     const { increment_usage_counter } = await import("@/lib/services/subscription.service")
     increment_usage_counter(partnerId, "appointments_month_count").catch(console.error)
+
+    try {
+      const { notifyAppointmentCreatedFromMarketplace } = await import(
+        "@/lib/services/notification-automation.service"
+      )
+      await notifyAppointmentCreatedFromMarketplace({
+        partnerId,
+        appointmentId: appointment.id,
+        customerName: (sub as any).customers?.name || user.email?.split("@")[0] || "Cliente",
+        serviceName: service.name,
+        startDate: date,
+        startTime: time,
+        customerId,
+        marketplaceOrderId: order.id,
+        storeId,
+        staffPartnerUserId: staffId,
+      })
+    } catch (notifyErr) {
+      console.error("[bookServiceWithCreditAction] notification failed:", notifyErr)
+    }
 
     await logAuditEvent({
       partnerId,

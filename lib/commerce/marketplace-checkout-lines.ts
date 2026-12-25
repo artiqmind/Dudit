@@ -61,6 +61,9 @@ export type MarketplaceCheckoutDisplayLine = {
     price: number
   }> | null
   unit?: string | null
+  shippingMode?: "included" | "flat" | "quote" | null
+  shippingFlatAmount?: number | null
+  planProductItems?: Array<{ productId: string; quantity: number }>
 }
 
 export function mapDisplayLinesFromResolved(lines: ResolvedCartLine[]): MarketplaceCheckoutDisplayLine[] {
@@ -92,6 +95,9 @@ export function mapDisplayLinesFromResolved(lines: ResolvedCartLine[]): Marketpl
       variantId: line.variantId || null,
       selectedAddons: line.selectedAddons || null,
       unit: line.unit || null,
+      shippingMode: line.shippingMode ?? null,
+      shippingFlatAmount: line.shippingFlatAmount ?? null,
+      planProductItems: line.planProductItems,
     }
   })
 }

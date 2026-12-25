@@ -438,19 +438,48 @@ export function CheckoutFulfillmentPanel({
           {/* Não mostrar "Entrega pelo vendedor" quando há opções de transportadora,
              ou quando houve erro de cobertura (ex.: endereço fora do raio) */}
           {!isPickup && canShowLocalDelivery && carrierOptions.length === 0 && !carrierQuoteLoading && !ownDeliveryError && (() => {
-            const hasOwnDeliveryRates = Boolean(ownDeliveryBreakdown?.hasRatesConfigured)
+            const subLines = lines.filter((l) => l.lineKind === "subscription")
+            const isSubOnly = subLines.length > 0 && subLines.length === lines.length
+            const subShippingMode =
+              (ownDeliveryBreakdown?.subscriptionShippingMode as "included" | "flat" | "quote" | undefined) ||
+              (isSubOnly
+                ? (subLines.some((l) => l.shippingMode === "quote")
+                  ? "quote"
+                  : subLines.some((l) => l.shippingMode === "flat")
+                    ? "flat"
+                    : "included")
+                : undefined)
+            const subFlatFallback = isSubOnly
+              ? subLines.reduce((sum, l) => sum + (l.shippingMode === "flat" ? Number(l.shippingFlatAmount || 0) : 0), 0)
+              : 0
+            const effectiveOwnDeliveryFee =
+              subShippingMode === "flat" && !(ownDeliveryFee > 0) && subFlatFallback > 0
+                ? subFlatFallback
+                : ownDeliveryFee
+
+            const hasOwnDeliveryRates = Boolean(
+              ownDeliveryBreakdown?.hasRatesConfigured || subShippingMode === "flat" || subShippingMode === "included",
+            )
             const ownDeliveryIsFree = Boolean(
               deliveryFree ||
+              subShippingMode === "included" ||
+              ownDeliveryBreakdown?.isIncludedInPlan ||
               ownDeliveryBreakdown?.deliveryPayer === "seller" ||
               ownDeliveryBreakdown?.isFreeByThreshold ||
-              (ownDeliveryFee === 0 && hasOwnDeliveryRates)
+              (effectiveOwnDeliveryFee === 0 && hasOwnDeliveryRates)
             )
-            const ownDeliveryToArrange = !ownDeliveryIsFree && !(ownDeliveryFee > 0)
-            const ownDeliveryTimeLabel = ownDeliveryToArrange
-              ? "Entrega a combinar com o vendedor"
-              : ownDeliveryDistanceKm != null && ownDeliveryDistanceKm >= 0 && !ownDeliveryBreakdown?.isEstimate
-                ? estimateAverageDeliveryTime(Math.max(0.5, ownDeliveryDistanceKm)) || "Tempo estimado indisponível"
-                : "Tempo estimado indisponível"
+            const ownDeliveryToArrange = !ownDeliveryIsFree && !(effectiveOwnDeliveryFee > 0)
+            const ownDeliveryTimeLabel = subShippingMode === "included"
+              ? "Frete incluso na assinatura"
+              : subShippingMode === "flat"
+                ? "Frete fixo da assinatura (mantido em todos os ciclos)"
+                : ownDeliveryToArrange
+                  ? "Entrega a combinar com o vendedor"
+                  : ownDeliveryDistanceKm != null && ownDeliveryDistanceKm >= 0 && !ownDeliveryBreakdown?.isEstimate
+                    ? estimateAverageDeliveryTime(Math.max(0.5, ownDeliveryDistanceKm)) || "Tempo estimado indisponível"
+                    : subShippingMode === "quote"
+                      ? "Frete cotado neste endereço (mantido em todos os ciclos)"
+                      : "Tempo estimado indisponível"
             return (
               <div className="space-y-4 mt-4">
                 <p className="text-sm lg:text-md font-bold text-brand-dark dark:text-dark-heading">
@@ -478,7 +507,7 @@ export function CheckoutFulfillmentPanel({
                           </span>
                         ) : (
                           <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                            {formatCurrency(ownDeliveryFee)}
+                            {formatCurrency(effectiveOwnDeliveryFee)}
                           </span>
                         )}
                       </div>

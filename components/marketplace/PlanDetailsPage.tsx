@@ -11,7 +11,7 @@ import { MarketplaceHeader } from "./MarketplaceHeader"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import { Button, Input, Spinner, InfoCard, DefaultModal, FormSection, FormDropdown, Separator, RadioButton } from "@/components/reusable"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
-import { formatCurrency } from "@/lib/utils"
+import { formatCurrency, formatDeliveryDaysRange } from "@/lib/utils"
 import { isStoreOpen } from "@/lib/utils/opening-hours"
 import { ShareModal } from "./ShareModal"
 import { StorePoliciesModal } from "./StorePoliciesModal"
@@ -26,6 +26,8 @@ import { useNotification } from "@/hooks/use-notification"
 import { useModalLayer } from "@/lib/modal-stack"
 import { getAddressesAction, updateAddressAction } from "@/app/actions/shared/addresses"
 import { quoteDeliveryFeeAction } from "@/app/actions/shared/delivery"
+import { quoteCarrierFreightAction } from "@/app/actions/marketplace/carrier-shipping"
+import type { CarrierFreightOption } from "@/lib/services/shipping/carrier-checkout"
 import { addSubscriptionToCartAction, checkCanUserBuyFromStoreAction } from "@/app/actions/marketplace/cart-extensions"
 import { invalidateCartCache } from "@/hooks/use-cart"
 import { getStoreUrl, getPlanUrl, formatCityStateSlug } from "@/lib/utils/url-generator"
@@ -127,6 +129,13 @@ export function PlanDetailsPageClient({
     const [showAddressForm, setShowAddressForm] = useState(false)
     const [loadingAddresses, setLoadingAddresses] = useState(false)
     const [planDeliveryFee, setPlanDeliveryFee] = useState<number | null>(null)
+    const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
+    const [deliveryQuoteError, setDeliveryQuoteError] = useState<string | null>(null)
+    const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null)
+    const [deliveryMaxKm, setDeliveryMaxKm] = useState<number | null>(null)
+    const [carrierOptions, setCarrierOptions] = useState<CarrierFreightOption[]>([])
+    const [selectedCarrierServiceId, setSelectedCarrierServiceId] = useState<number | null>(null)
+    const [carrierQuoteLoading, setCarrierQuoteLoading] = useState(false)
 
     const partner = useMemo(() => {
         const p = plan.partners || {}
@@ -328,8 +337,18 @@ export function PlanDetailsPageClient({
             return
         }
 
+        if (deliveryType === "delivery" && deliveryQuoteError) {
+            notifyError(deliveryQuoteError)
+            return
+        }
+
         setSubmitting(true)
         try {
+            if (deliveryType === "delivery" && selectedAddressId && typeof window !== "undefined") {
+                try {
+                    localStorage.setItem("dudit_active_address_id", selectedAddressId)
+                } catch { }
+            }
             const token = await fetchCSRFTokenSingleton() || ""
             const result = await addSubscriptionToCartAction({
                 recurringPlanId: plan.id,
@@ -340,6 +359,7 @@ export function PlanDetailsPageClient({
 
             if (result.success) {
                 invalidateCartCache()
+                const selectedCarrier = carrierOptions.find((o) => o.serviceId === selectedCarrierServiceId) || null
                 const checkoutData = {
                     source: "cart",
                     partnerId: partner.partner_id || partner.id,
@@ -361,6 +381,8 @@ export function PlanDetailsPageClient({
                         ? [{ cartItemId: result.cartItemId, productId: plan.id, quantity: 1 }]
                         : [],
                     deliverySettings: null,
+                    carrierServiceId: selectedCarrier ? selectedCarrier.serviceId : null,
+                    carrierServicePrice: selectedCarrier ? Number(selectedCarrier.price) : null,
                 }
                 sessionStorage.setItem("checkout_session", JSON.stringify(checkoutData))
                 router.push("/checkout")
@@ -406,31 +428,161 @@ export function PlanDetailsPageClient({
         return options
     }, [acceptsPickup, acceptsDelivery])
 
-    // Plano com frete cotado: cota uma unica vez no cadastro, igual ao produto.
+    const planProductItems = useMemo(() => {
+        const rawItems = Array.isArray(plan.items)
+            ? plan.items
+            : Array.isArray(plan.recurring_plan_items)
+                ? plan.recurring_plan_items
+                : []
+        return rawItems
+            .filter((it: any) => {
+                const type = it.itemType || it.item_type
+                const prodId = it.productId || it.product_id || it.product?.id || it.products?.id
+                return type === "product" && Boolean(prodId)
+            })
+            .map((it: any) => ({
+                productId: String(it.productId || it.product_id || it.product?.id || it.products?.id),
+                quantity: Math.max(1, Number(it.quantity || 1)),
+            }))
+    }, [plan.items, plan.recurring_plan_items])
+
+    const selectedCarrierOption = useMemo(
+        () => carrierOptions.find((o) => o.serviceId === selectedCarrierServiceId) || null,
+        [carrierOptions, selectedCarrierServiceId],
+    )
+
+    // Valida limite de raio de entrega para TODOS os modos (flat, included e quote)
+    // sempre que o endereço muda, e faz fallback para cotação na transportadora
+    // quando shipping_mode === "quote" e a entrega própria não cobre o endereço.
     useEffect(() => {
-        if (deliveryType !== "delivery" || !acceptsDelivery || planShippingMode !== "quote" || !selectedAddress) {
+        if (deliveryType !== "delivery" || !acceptsDelivery || !selectedAddress) {
             setPlanDeliveryFee(null)
+            setDeliveryQuoteError(null)
+            setDeliveryDistanceKm(null)
+            setDeliveryMaxKm(null)
+            setDeliveryQuoteLoading(false)
+            setCarrierOptions([])
+            setSelectedCarrierServiceId(null)
+            setCarrierQuoteLoading(false)
             return
         }
         let active = true
         const address = selectedAddress
-        quoteDeliveryFeeAction({
-            partnerId: partner.partner_id || partner.id,
-            storeId: partner.store_id || null,
-            destinationAddress: buildAddressString(address),
-            destinationCoords: address.latitude && address.longitude
-                ? { lat: Number(address.latitude), lng: Number(address.longitude) }
-                : null,
-            freeDeliveryCoupon: false,
-            orderSubtotal: planPrice,
-        }).then((quote) => {
-            if (!active) return
-            setPlanDeliveryFee(quote.success ? Number((quote as any).fee || 0) : null)
-        }).catch(() => {
-            if (active) setPlanDeliveryFee(null)
-        })
+        setDeliveryQuoteLoading(true)
+        setDeliveryQuoteError(null)
+        setCarrierOptions([])
+        setSelectedCarrierServiceId(null)
+
+            ; (async () => {
+                try {
+                    const quote = await quoteDeliveryFeeAction({
+                        partnerId: partner.partner_id || partner.id,
+                        storeId: partner.store_id || null,
+                        destinationAddress: buildAddressString(address),
+                        destinationCoords: address.latitude && address.longitude
+                            ? { lat: Number(address.latitude), lng: Number(address.longitude) }
+                            : null,
+                        freeDeliveryCoupon: false,
+                        orderSubtotal: planPrice,
+                    })
+                    if (!active) return
+
+                    if (quote.success) {
+                        setDeliveryDistanceKm(quote.distanceKm != null ? Number(quote.distanceKm) : null)
+                        setDeliveryMaxKm(quote.maxDeliveryKm != null ? Number(quote.maxDeliveryKm) : null)
+                        setDeliveryQuoteError(null)
+                        if (planShippingMode === "quote") {
+                            setPlanDeliveryFee(Number((quote as any).fee || 0))
+                        } else if (planShippingMode === "flat") {
+                            setPlanDeliveryFee(planShippingFlat)
+                        } else {
+                            setPlanDeliveryFee(0)
+                        }
+                        setDeliveryQuoteLoading(false)
+                        return
+                    }
+
+                    const errMsg = quote.error || "Endereço fora da área de entrega."
+                    const isOutside = Boolean((quote as any).isOutsideRadius) || errMsg.toLowerCase().includes("raio")
+                    const distKm = (quote as any).distanceKm != null ? Number((quote as any).distanceKm) : null
+                    const maxKm = (quote as any).maxDeliveryKm != null ? Number((quote as any).maxDeliveryKm) : null
+                    setDeliveryDistanceKm(distKm)
+                    setDeliveryMaxKm(maxKm)
+
+                    if (planShippingMode === "quote") {
+                        const cleanCep = String(address.zip_code || "").replace(/\D/g, "")
+                        if (cleanCep.length === 8) {
+                            setDeliveryQuoteLoading(false)
+                            setCarrierQuoteLoading(true)
+                            try {
+                                const carrierRes = await quoteCarrierFreightAction({
+                                    partnerId: partner.partner_id || partner.id,
+                                    storeId: partner.store_id || null,
+                                    toPostalCode: cleanCep,
+                                    items: planProductItems,
+                                    orderSubtotal: planPrice,
+                                })
+                                if (!active) return
+                                if (carrierRes.success && carrierRes.options.length > 0) {
+                                    const sorted = [...carrierRes.options].sort((a, b) => Number(a.price) - Number(b.price))
+                                    setCarrierOptions(sorted)
+                                    setSelectedCarrierServiceId(sorted[0].serviceId)
+                                    setPlanDeliveryFee(Number(sorted[0].price || 0))
+                                    setDeliveryQuoteError(null)
+                                    setCarrierQuoteLoading(false)
+                                    return
+                                }
+                            } catch {
+                                // fallback para erro de raio abaixo
+                            } finally {
+                                if (active) setCarrierQuoteLoading(false)
+                            }
+                        }
+
+                        if (!active) return
+                        setPlanDeliveryFee(null)
+                        setDeliveryQuoteError(
+                            isOutside && distKm != null && maxKm != null
+                                ? `Endereço fora do raio de entrega (${distKm.toFixed(1)} km / máximo ${maxKm} km).`
+                                : errMsg,
+                        )
+                        setDeliveryQuoteLoading(false)
+                        return
+                    }
+
+                    // flat ou included: bloqueia se estiver fora do raio de entrega do vendedor
+                    if (isOutside) {
+                        setPlanDeliveryFee(null)
+                        setDeliveryQuoteError(
+                            distKm != null && maxKm != null
+                                ? `Endereço fora do raio de entrega (${distKm.toFixed(1)} km / máximo ${maxKm} km).`
+                                : errMsg,
+                        )
+                    } else {
+                        setDeliveryQuoteError(null)
+                        setPlanDeliveryFee(planShippingMode === "flat" ? planShippingFlat : 0)
+                    }
+                    setDeliveryQuoteLoading(false)
+                } catch {
+                    if (!active) return
+                    setPlanDeliveryFee(planShippingMode === "flat" ? planShippingFlat : planShippingMode === "included" ? 0 : null)
+                    setDeliveryQuoteLoading(false)
+                    setCarrierQuoteLoading(false)
+                }
+            })()
         return () => { active = false }
-    }, [deliveryType, acceptsDelivery, planShippingMode, selectedAddress, partner.partner_id, partner.id, partner.store_id, planPrice])
+    }, [
+        deliveryType,
+        acceptsDelivery,
+        planShippingMode,
+        planShippingFlat,
+        selectedAddress,
+        partner.partner_id,
+        partner.id,
+        partner.store_id,
+        planPrice,
+        planProductItems,
+    ])
 
     const handleWhatsApp = useCallback(() => {
         const cleaned = partner.phone?.replace(/\D/g, "") ?? ""
@@ -530,22 +682,6 @@ export function PlanDetailsPageClient({
                 </div>
             </div>
 
-            {/* Freight policy */}
-            <div className="flex items-start gap-2 pb-4 mb-4 lg:pb-6 lg:mb-6 border-b border-brand-border text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
-                <TruckIcon size={14} className="text-brand-primary mt-0.5 shrink-0" />
-                <span>
-                    {!acceptsDelivery ? (
-                        <>Somente retirada no local - nenhuma cobrança de frete.</>
-                    ) : planShippingMode === "flat" ? (
-                        <>Frete fixo de <strong className="text-brand-dark dark:text-dark-heading">{formatCurrency(planShippingFlat)}</strong> cobrado em cada ciclo, sem re-cotação.</>
-                    ) : planShippingMode === "quote" ? (
-                        <>Frete cotado uma única vez no cadastro, conforme o seu endereço, e mantido em todos os ciclos da assinatura.</>
-                    ) : (
-                        <>Frete incluso no valor da assinatura.</>
-                    )}
-                </span>
-            </div>
-
             {isPlanOwner && (
                 <InfoCard
                     message={canBuyState.reason || (isTeamMember
@@ -635,22 +771,51 @@ export function PlanDetailsPageClient({
 
                             {acceptsDelivery && (
                                 <>
-                                    <div className="flex justify-between items-start py-4">
-                                        <div>
-                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">Entrega pelo vendedor</p>
+                                    <div className="flex justify-between items-start py-4 gap-3">
+                                        <div className="min-w-0">
+                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">
+                                                {selectedCarrierOption ? "Envio por transportadora" : "Entrega pelo vendedor"}
+                                            </p>
                                             {deliveryType !== "delivery" ? (
                                                 <p className="text-xs text-brand-inactive-text dark:text-dark-body">Selecione a entrega acima para informar o endereço</p>
+                                            ) : deliveryQuoteLoading || carrierQuoteLoading ? (
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Calculando disponibilidade e frete...</p>
+                                            ) : deliveryQuoteError ? (
+                                                <p className="text-xs text-red-500 font-medium">{deliveryQuoteError}</p>
+                                            ) : selectedCarrierOption ? (
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                    {selectedCarrierOption.companyName ? `${selectedCarrierOption.companyName} - ${selectedCarrierOption.serviceName}` : selectedCarrierOption.serviceName}
+                                                    {" · "}
+                                                    {formatDeliveryDaysRange(selectedCarrierOption.deliveryMinDays, selectedCarrierOption.deliveryMaxDays)}
+                                                </p>
                                             ) : planShippingMode === "quote" ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Frete cotado neste endereço e mantido em todos os ciclos</p>
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                    Frete cotado neste endereço e mantido em todos os ciclos
+                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                </p>
                                             ) : planShippingMode === "flat" ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Cobrado em cada ciclo da assinatura, sem re-cotação</p>
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                    Cobrado em cada ciclo da assinatura, sem re-cotação
+                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                </p>
                                             ) : (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Frete incluso no valor da assinatura</p>
+                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                    Frete incluso no valor da assinatura
+                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                </p>
                                             )}
                                         </div>
-                                        <div className="text-right">
+                                        <div className="text-right shrink-0">
                                             {deliveryType !== "delivery" ? (
                                                 <p className="text-sm font-bold text-brand-inactive-text dark:text-dark-body">-</p>
+                                            ) : deliveryQuoteLoading || carrierQuoteLoading ? (
+                                                <p className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">Calculando...</p>
+                                            ) : deliveryQuoteError ? (
+                                                <p className="text-sm font-bold text-red-500">Indisponível</p>
+                                            ) : selectedCarrierOption ? (
+                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                    {Number(selectedCarrierOption.price) > 0 ? formatCurrency(Number(selectedCarrierOption.price)) : "Grátis"}
+                                                </p>
                                             ) : planShippingMode === "flat" ? (
                                                 <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(planShippingFlat)}</p>
                                             ) : planShippingMode === "quote" ? (
@@ -662,6 +827,34 @@ export function PlanDetailsPageClient({
                                             )}
                                         </div>
                                     </div>
+                                    {deliveryType === "delivery" && carrierOptions.length > 1 && !carrierQuoteLoading && (
+                                        <div className="pb-4 space-y-2">
+                                            {carrierOptions.map((opt) => (
+                                                <label
+                                                    key={opt.serviceId}
+                                                    className="flex items-center justify-between gap-2 text-xs cursor-pointer py-1.5 px-2.5 rounded-lg border border-brand-border dark:border-dark-border"
+                                                >
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <RadioButton
+                                                            name="plan_carrier_option"
+                                                            value={String(opt.serviceId)}
+                                                            checked={selectedCarrierServiceId === opt.serviceId}
+                                                            onChange={() => {
+                                                                setSelectedCarrierServiceId(opt.serviceId)
+                                                                setPlanDeliveryFee(Number(opt.price || 0))
+                                                            }}
+                                                        />
+                                                        <span className="truncate text-brand-dark dark:text-dark-heading font-medium">
+                                                            {opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
+                                                        </span>
+                                                    </div>
+                                                    <span className="font-bold text-brand-dark dark:text-dark-heading shrink-0">
+                                                        {Number(opt.price) > 0 ? formatCurrency(Number(opt.price)) : "Grátis"}
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
                                     <Separator className="opacity-60" />
                                 </>
                             )}
@@ -684,7 +877,7 @@ export function PlanDetailsPageClient({
                     <div className="hidden lg:block mb-4">
                         <Button
                             onClick={handleSubscribe}
-                            disabled={submitting || (deliveryType === "delivery" && !selectedAddressId) || partner.isShowcaseActive === false || isClosedAndBlocking}
+                            disabled={submitting || (deliveryType === "delivery" && (!selectedAddressId || deliveryQuoteLoading || carrierQuoteLoading || Boolean(deliveryQuoteError))) || partner.isShowcaseActive === false || isClosedAndBlocking}
                             className="w-full h-[46px]"
                         >
                             {partner.isShowcaseActive === false ? (
@@ -1451,7 +1644,7 @@ export function PlanDetailsPageClient({
                             </div>
                             <Button
                                 className="flex-1 h-11 min-w-[120px]"
-                                disabled={submitting || (deliveryType === "delivery" && !selectedAddressId) || partner.isShowcaseActive === false || isClosedAndBlocking}
+                                disabled={submitting || (deliveryType === "delivery" && (!selectedAddressId || deliveryQuoteLoading || carrierQuoteLoading || Boolean(deliveryQuoteError))) || partner.isShowcaseActive === false || isClosedAndBlocking}
                                 onClick={handleSubscribe}
                             >
                                 {partner.isShowcaseActive === false ? (

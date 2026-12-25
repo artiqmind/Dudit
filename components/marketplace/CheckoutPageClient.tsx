@@ -679,23 +679,48 @@ export function CheckoutPageClient() {
         setDeliveryBreakdown(null)
     }, [destinationCep])
 
+    const carrierQuoteItems = useMemo(() => {
+        const ctxLines = checkoutContext?.lines
+        if (ctxLines && ctxLines.length > 0) {
+            const list: Array<{ productId: string; quantity: number }> = []
+            for (const line of ctxLines) {
+                if (line.lineKind === "product" && line.productId) {
+                    list.push({ productId: line.productId, quantity: Math.max(1, Number(line.quantity || 1)) })
+                } else if (line.lineKind === "subscription" && line.planProductItems?.length) {
+                    for (const pi of line.planProductItems) {
+                        list.push({
+                            productId: pi.productId,
+                            quantity: Math.max(1, Number(pi.quantity || 1) * Math.max(1, Number(line.quantity || 1))),
+                        })
+                    }
+                }
+            }
+            if (list.length > 0) return list
+        }
+        return products.map((p: any) => ({
+            productId: p.product_id || p.id,
+            quantity: Math.max(1, Number(p.quantity || 1)),
+        }))
+    }, [checkoutContext?.lines, products])
+
     const carrierItemsKey = useMemo(
         () =>
-            products
-                .map((p: any) => `${p.product_id || p.id}:${Math.max(1, Number(p.quantity || 1))}`)
+            carrierQuoteItems
+                .map((p) => `${p.productId}:${p.quantity}`)
                 .sort()
                 .join(","),
-        [products],
+        [carrierQuoteItems],
     )
 
-    const carrierProductsSubtotal = useMemo(
-        () =>
-            products.reduce(
-                (sum: number, p: any) => sum + Number(p.unit_price ?? p.price ?? 0) * Math.max(1, Number(p.quantity || 1)),
-                0,
-            ),
-        [products],
-    )
+    const carrierProductsSubtotal = useMemo(() => {
+        if (checkoutContext?.productsSubtotal !== undefined) {
+            return (checkoutContext.productsSubtotal || 0) + (checkoutContext.subscriptionsSubtotal || 0)
+        }
+        return products.reduce(
+            (sum: number, p: any) => sum + Number(p.unit_price ?? p.price ?? 0) * Math.max(1, Number(p.quantity || 1)),
+            0,
+        )
+    }, [checkoutContext?.productsSubtotal, checkoutContext?.subscriptionsSubtotal, products])
 
     // Pré-cota transportadora em PARALELO com o frete próprio assim que o
     // checkout sabe que entrega nacional é permitida (mesmo padrão da Sacola e
@@ -708,14 +733,11 @@ export function CheckoutPageClient() {
         Boolean(partnerId) &&
         Boolean(destinationCep) &&
         Boolean(mpAvailable) &&
-        Boolean(carrierItemsKey)
+        (Boolean(carrierItemsKey) || Boolean(requirements?.hasSubscriptionLines))
 
     useEffect(() => {
-        if (!shouldPrefetchCarrier || !partnerId || !destinationCep || !carrierItemsKey) return
-        const productItems = products.map((p: any) => ({
-            productId: p.product_id || p.id,
-            quantity: Math.max(1, Number(p.quantity || 1)),
-        }))
+        if (!shouldPrefetchCarrier || !partnerId || !destinationCep) return
+        const productItems = carrierQuoteItems
         const dedupeKey = `${partnerId}:${destinationCep}:${carrierItemsKey}:${Math.round(carrierProductsSubtotal * 100)}`
         if (carrierQuoteKeyRef.current === dedupeKey) return
         let active = true
@@ -736,6 +758,12 @@ export function CheckoutPageClient() {
                         setCarrierOptions(res.options)
                         setCarrierError(null)
                         setCarrierReason(null)
+                        if (sessionData?.carrierServiceId) {
+                            const preselected = res.options.find((o) => o.serviceId === sessionData.carrierServiceId)
+                            if (preselected) {
+                                setSelectedCarrierServiceId(preselected.serviceId)
+                            }
+                        }
                     } else {
                         setCarrierOptions([])
                         setSelectedCarrierServiceId(null)
@@ -1061,9 +1089,32 @@ export function CheckoutPageClient() {
     const handleDeliveryTypeChange = (type: "delivery" | "pickup") => {
         const wasCarrierFlow = carrierCheckoutEngaged
         setFormData((prev) => ({ ...prev, deliveryType: type }))
+        setCheckoutAmounts(null)
+        setDeliveryError(null)
+        setOwnDeliveryBlocked(false)
 
         if (type !== "delivery") {
             setSelectedCarrierServiceId(null)
+            setDeliveryFee(0)
+            setDeliveryDistanceKm(null)
+            setDeliveryBreakdown(null)
+        } else if (subscriptionOnlyCart && subscriptionShippingMode === "flat") {
+            setDeliveryFee(subscriptionFlatFee)
+            setDeliveryBreakdown({
+                subscriptionShippingMode: "flat",
+                hasRatesConfigured: true,
+                baseFee: subscriptionFlatFee,
+                distanceFee: 0,
+                timeAdjustmentTotal: 0,
+            })
+        } else if (subscriptionOnlyCart && subscriptionShippingMode === "included") {
+            setDeliveryFee(0)
+            setDeliveryBreakdown({
+                subscriptionShippingMode: "included",
+                hasRatesConfigured: true,
+                deliveryPayer: "seller",
+                isIncludedInPlan: true,
+            })
         }
 
         if (type !== "pickup") return
@@ -1373,10 +1424,28 @@ export function CheckoutPageClient() {
         return usesDeposit ? checkoutAmounts.depositChargeTotal : checkoutAmounts.fullOrderTotal
     }, [checkoutAmounts, depositAvailable, payDepositOnly, contextTotalSubtotal, showDeliveryFeeRow, isPickup, deliveryFee, hasFreeDeliveryCoupon])
     const checkoutDeliveryFee = checkoutAmounts?.deliveryFee ?? (showDeliveryFeeRow && !isPickup && !hasFreeDeliveryCoupon ? deliveryFee : 0)
-    // Frete exibido no resumo: para carrinho só de assinatura a cotação
-    // client-side não existe (a política vem do plano) - usa o total do servidor.
+    // Frete exibido no resumo: para carrinho só de assinatura a política vem do plano.
     const subscriptionOnlyCart = Boolean(requirements?.hasSubscriptionLines) && !requirements?.hasProductLines && !requirements?.hasServiceLines
-    const summaryDeliveryFee = subscriptionOnlyCart ? (checkoutAmounts?.deliveryFee ?? deliveryFee) : deliveryFee
+    const subscriptionLines = useMemo(
+        () => (checkoutContext?.lines || []).filter((l) => l.lineKind === "subscription"),
+        [checkoutContext?.lines],
+    )
+    const subscriptionShippingMode = useMemo(() => {
+        if (!subscriptionOnlyCart || subscriptionLines.length === 0) return null
+        if (subscriptionLines.some((l) => l.shippingMode === "quote")) return "quote" as const
+        if (subscriptionLines.some((l) => l.shippingMode === "flat")) return "flat" as const
+        return "included" as const
+    }, [subscriptionOnlyCart, subscriptionLines])
+    const subscriptionFlatFee = useMemo(() => {
+        if (!subscriptionOnlyCart) return 0
+        return subscriptionLines.reduce(
+            (sum, l) => sum + (l.shippingMode === "flat" ? Number(l.shippingFlatAmount || 0) : 0),
+            0,
+        )
+    }, [subscriptionOnlyCart, subscriptionLines])
+    const summaryDeliveryFee = subscriptionOnlyCart
+        ? (isPickup ? 0 : (checkoutAmounts?.deliveryFee ?? (subscriptionShippingMode === "flat" && !deliveryError ? subscriptionFlatFee : deliveryFee)))
+        : deliveryFee
     // Frete grátis (cupom, valor mínimo atingido ou loja que paga) - vale para o
     // frete próprio e para a transportadora; usado para riscar o valor original
     // e mostrar "Grátis".
@@ -1780,6 +1849,26 @@ export function CheckoutPageClient() {
             if (contextLoading || (productDeliveryQuoteActive && !formData.deliveryAddress)) {
                 setDeliveryQuoteLoading(false)
                 setCheckoutAmountsLoading(false)
+                if (!contextLoading && formData.deliveryType === "delivery" && subscriptionOnlyCart) {
+                    if (subscriptionShippingMode === "flat") {
+                        setDeliveryFee(subscriptionFlatFee)
+                        setDeliveryBreakdown({
+                            subscriptionShippingMode: "flat",
+                            hasRatesConfigured: true,
+                            baseFee: subscriptionFlatFee,
+                            distanceFee: 0,
+                            timeAdjustmentTotal: 0,
+                        })
+                    } else if (subscriptionShippingMode === "included") {
+                        setDeliveryFee(0)
+                        setDeliveryBreakdown({
+                            subscriptionShippingMode: "included",
+                            hasRatesConfigured: true,
+                            deliveryPayer: "seller",
+                            isIncludedInPlan: true,
+                        })
+                    }
+                }
                 return
             }
 
@@ -2554,22 +2643,34 @@ export function CheckoutPageClient() {
                 {showDeliveryFeeRow && (
                     <div className="flex justify-between text-sm font-medium text-brand-inactive-text dark:text-dark-body">
                         <span>{hasCustomerLocationService && !requirements?.showProductFulfillmentOptions && !requirements?.hasSubscriptionLines ? "Deslocamento" : "Entrega"}</span>
-                        <span className={(summaryDeliveryFee === 0 && !isPickup && (hasFreeDeliveryCoupon || (subscriptionOnlyCart && !deliveryQuoteLoading) || (deliveryBreakdown as any)?.isFreeByThreshold || deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || (hasConfiguredDeliveryRates && productDeliveryQuoteActive && !deliveryError && Boolean(formData.deliveryAddress)))) ? "text-brand-green font-semibold" : "text-brand-dark dark:text-dark-heading"}>
+                        <span className={
+                            !isPickup && deliveryError
+                                ? "text-red-500 font-semibold"
+                                : (summaryDeliveryFee === 0 && !isPickup && !deliveryError && (hasFreeDeliveryCoupon || (subscriptionOnlyCart && subscriptionShippingMode === "included" && !deliveryQuoteLoading) || (deliveryBreakdown as any)?.isFreeByThreshold || deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || (hasConfiguredDeliveryRates && productDeliveryQuoteActive && Boolean(formData.deliveryAddress))))
+                                    ? "text-brand-green font-semibold"
+                                    : "text-brand-dark dark:text-dark-heading"
+                        }>
                             {isPickup
-                                ? "A combinar"
+                                ? (subscriptionOnlyCart ? "Grátis" : "A combinar")
                                 : deliveryQuoteLoading && selectedCarrierServiceId == null
                                     ? "Calculando..."
-                                    : (summaryDeliveryFee === 0 && (deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || hasFreeDeliveryCoupon || (deliveryBreakdown as any)?.isFreeByThreshold))
-                                        ? (
-                                            <FreePriceStack originalPrice={(deliveryBreakdown as any)?.originalFee} priceClassName="text-brand-green font-semibold" />
-                                        )
-                                        : summaryDeliveryFee > 0
-                                            ? formatCurrency(summaryDeliveryFee)
-                                            : subscriptionOnlyCart
-                                                ? "Grátis"
-                                                : !productDeliveryQuoteActive || deliveryError || !formData.deliveryAddress || !hasConfiguredDeliveryRates
-                                                    ? "A combinar"
-                                                    : "Grátis"
+                                    : deliveryError
+                                        ? "Indisponível"
+                                        : (summaryDeliveryFee === 0 && (deliverySettings?.deliveryPayer === "seller" || (deliveryBreakdown as any)?.deliveryPayer === "seller" || hasFreeDeliveryCoupon || (deliveryBreakdown as any)?.isFreeByThreshold))
+                                            ? (
+                                                <FreePriceStack originalPrice={(deliveryBreakdown as any)?.originalFee} priceClassName="text-brand-green font-semibold" />
+                                            )
+                                            : summaryDeliveryFee > 0
+                                                ? formatCurrency(summaryDeliveryFee)
+                                                : subscriptionOnlyCart
+                                                    ? (subscriptionShippingMode === "included"
+                                                        ? "Grátis"
+                                                        : !formData.deliveryAddress
+                                                            ? "Informe o endereço"
+                                                            : "Grátis")
+                                                    : !productDeliveryQuoteActive || !formData.deliveryAddress || !hasConfiguredDeliveryRates
+                                                        ? "A combinar"
+                                                        : "Grátis"
                             }
                         </span>
                     </div>

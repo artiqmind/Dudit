@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     const { data: order, error: orderError } = await supabaseAdmin
       .from("orders")
-      .select("id, order_number, situation, store_id, total_amount, paid_amount, mp_payment_id, payment_method, payment_provider, buyer_id, partner_id, payment_expires_at, payment_breakdown, finance_account_id, checkout_fulfillment")
+      .select("id, order_number, situation, store_id, total_amount, paid_amount, mp_payment_id, payment_method, payment_provider, buyer_id, customer_id, customer_name, partner_id, payment_expires_at, payment_breakdown, finance_account_id, checkout_fulfillment")
       .eq("id", orderId)
       .single()
 
@@ -493,6 +493,28 @@ export async function POST(request: NextRequest) {
           await syncCancelledOrderAppointmentsAndTransactions(supabaseAdmin, orderId, { orderData: order })
         } catch (cancelSyncErr) {
           SecureLogger.error("Error syncing cancelled order appointments in payment sync", { orderId, error: cancelSyncErr })
+        }
+      }
+
+      if (
+        order.situation !== newOrderStatus &&
+        (newOrderStatus === "paid" || newOrderStatus === "partially_paid" || newOrderStatus === "cancelled")
+      ) {
+        try {
+          const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
+          await onOrderStatusChanged(
+            {
+              ...order,
+              store_id: resolvedStoreId || order.store_id || null,
+              situation: newOrderStatus,
+            },
+            newOrderStatus,
+          )
+        } catch (notifyErr) {
+          SecureLogger.error("Failed to dispatch order notification in sync-payment-status", {
+            orderId,
+            error: notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+          })
         }
       }
 

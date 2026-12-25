@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     // 1. Fetch all orders matching the IDs and user
     const { data: orders, error: ordersError } = await supabaseAdmin
       .from("orders")
-      .select("id, order_number, situation, total_amount, mp_payment_id, payment_method, payment_provider, buyer_id, partner_id, payment_expires_at")
+      .select("id, order_number, situation, store_id, total_amount, mp_payment_id, payment_method, payment_provider, buyer_id, customer_id, customer_name, partner_id, payment_expires_at")
       .in("id", orderIds)
       .eq("buyer_id", user.id)
 
@@ -316,6 +316,24 @@ export async function POST(request: NextRequest) {
                 await syncCancelledOrderAppointmentsAndTransactions(supabaseAdmin, order.id, { orderData: order })
               } catch (cancelSyncErr) {
                 SecureLogger.error("Error syncing cancelled order appointments in batch payment sync", { orderId: order.id, error: cancelSyncErr })
+              }
+            }
+
+            if (newOrderStatus === "paid" || newOrderStatus === "partially_paid" || newOrderStatus === "cancelled") {
+              try {
+                const { onOrderStatusChanged } = await import("@/lib/services/notification-automation.service")
+                await onOrderStatusChanged(
+                  {
+                    ...order,
+                    situation: newOrderStatus,
+                  },
+                  newOrderStatus,
+                )
+              } catch (notifyErr) {
+                SecureLogger.error("Failed to dispatch order notification in batch sync", {
+                  orderId: order.id,
+                  error: notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+                })
               }
             }
 

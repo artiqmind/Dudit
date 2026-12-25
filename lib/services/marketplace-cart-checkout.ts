@@ -68,7 +68,7 @@ export async function priceMarketplaceCartCheckout(
     destinationPostalCode?: string | null
   },
 ): Promise<{ success: true; data: MarketplaceCartCheckoutPricing } | { success: false; error: string }> {
-  // Ensure cart fulfillment mode for products matches the requested deliveryType
+  // Ensure cart fulfillment mode for products and subscriptions matches the requested deliveryType
   if (!params.skipCartUpdate) {
     const targetFulfillmentMode = params.deliveryType === "delivery" ? "delivery" : "pickup"
     await adminClient
@@ -76,7 +76,7 @@ export async function priceMarketplaceCartCheckout(
       .update({ fulfillment_mode: targetFulfillmentMode, updated_at: new Date().toISOString() })
       .in("id", params.cartItemIds)
       .eq("user_id", params.userId)
-      .or("item_type.eq.product,item_type.is.null,product_id.not.is.null")
+      .or("item_type.eq.product,item_type.is.null,product_id.not.is.null,item_type.eq.subscription")
   }
 
   const { data: cartMeta } = await adminClient
@@ -147,6 +147,7 @@ export async function priceMarketplaceCartCheckout(
     resolvedLines.length > 0 && resolvedLines.every((l) => l.itemType === "subscription")
   let subscriptionShippingFee = 0
   let subscriptionShippingNeedsQuote = false
+  let subscriptionShippingMode: RecurringShippingMode | null = null
 
   if (hasOnlySubscriptionLines && params.deliveryType === "delivery") {
     const planIds = Array.from(
@@ -159,13 +160,62 @@ export async function priceMarketplaceCartCheckout(
         .in("id", planIds)
 
       for (const row of planRows || []) {
+        const mode = ((row as any).shipping_mode as RecurringShippingMode) || "included"
+        subscriptionShippingMode = mode
         const shipping = resolveSubscriptionShipping({
           deliveryType: params.deliveryType,
-          shippingMode: ((row as any).shipping_mode as RecurringShippingMode) || "included",
+          shippingMode: mode,
           shippingFlatAmount: Number((row as any).shipping_flat_amount || 0),
         })
         if (!shipping.resolved) subscriptionShippingNeedsQuote = true
         else subscriptionShippingFee += shipping.amount
+      }
+    }
+
+    // Para planos flat/included: valida o limite de raio de entrega do vendedor
+    // sem substituir o valor fixo/incluso do plano.
+    if (!subscriptionShippingNeedsQuote) {
+      if (params.deliveryAddress) {
+        const radiusCheck = await quoteDeliveryFeeAction({
+          partnerId,
+          storeId: targetStoreId,
+          destinationAddress: params.deliveryAddress,
+          destinationCoords: params.destinationCoords,
+          freeDeliveryCoupon: false,
+          orderSubtotal: subtotal,
+        })
+        if (!radiusCheck.success) {
+          const errMsg = radiusCheck.error || ""
+          if ((radiusCheck as any).isOutsideRadius || errMsg.toLowerCase().includes("raio")) {
+            return { success: false, error: errMsg || "Endereço fora do raio de entrega." }
+          }
+        } else {
+          distanceKm = radiusCheck.distanceKm != null ? Number(radiusCheck.distanceKm) : null
+          deliveryBreakdown = {
+            ...(radiusCheck.breakdown || {}),
+            subscriptionShippingMode,
+            hasRatesConfigured: true,
+            baseFee: subscriptionShippingMode === "flat" ? subscriptionShippingFee : 0,
+            distanceFee: 0,
+            timeAdjustmentTotal: 0,
+            ...(subscriptionShippingMode === "included"
+              ? { deliveryPayer: "seller", isIncludedInPlan: true }
+              : {}),
+          }
+        }
+      }
+
+      if (!deliveryBreakdown) {
+        deliveryBreakdown = {
+          subscriptionShippingMode,
+          hasRatesConfigured: true,
+          baseFee: subscriptionShippingMode === "flat" ? subscriptionShippingFee : 0,
+          distanceFee: 0,
+          timeAdjustmentTotal: 0,
+          ...(subscriptionShippingMode === "included"
+            ? { deliveryPayer: "seller", isIncludedInPlan: true }
+            : {}),
+        }
       }
     }
   }
@@ -188,12 +238,19 @@ export async function priceMarketplaceCartCheckout(
       const cep =
         String(params.destinationPostalCode || "").replace(/\D/g, "") ||
         extractPostalCodeFromAddress(params.deliveryAddress)
-      const carrierItems = resolvedLines
-        .filter((l) => Boolean(l.productId))
-        .map((l) => ({
-          productId: l.productId,
-          quantity: l.quantity,
-        }))
+      const carrierItems: Array<{ productId: string; quantity: number }> = []
+      for (const l of resolvedLines) {
+        if (l.productId) {
+          carrierItems.push({ productId: l.productId, quantity: l.quantity })
+        } else if (l.itemType === "subscription" && l.planProductItems?.length) {
+          for (const pi of l.planProductItems) {
+            carrierItems.push({
+              productId: pi.productId,
+              quantity: Math.max(1, pi.quantity * l.quantity),
+            })
+          }
+        }
+      }
       const carrier = await quoteCarrierFreightFee(adminClient, {
         partnerId,
         storeId: targetStoreId,
@@ -205,7 +262,9 @@ export async function priceMarketplaceCartCheckout(
       if (carrier.success) {
         deliveryFee = carrier.fee
         distanceKm = null
-        deliveryBreakdown = carrier.breakdown
+        deliveryBreakdown = hasOnlySubscriptionLines
+          ? { ...(carrier.breakdown || {}), subscriptionShippingMode: "quote" }
+          : carrier.breakdown
         carrierApplied = true
       } else {
         const own = await quoteDeliveryFeeAction({
@@ -219,7 +278,9 @@ export async function priceMarketplaceCartCheckout(
         if (own.success) {
           deliveryFee = Number(own.fee || 0)
           distanceKm = Number(own.distanceKm || 0)
-          deliveryBreakdown = own.breakdown
+          deliveryBreakdown = hasOnlySubscriptionLines
+            ? { ...(own.breakdown || {}), subscriptionShippingMode: "quote" }
+            : own.breakdown
         } else {
           return { success: false, error: carrier.error || own.error || "Erro na cotação de entrega." }
         }
@@ -240,7 +301,9 @@ export async function priceMarketplaceCartCheckout(
       if (quote.success) {
         deliveryFee = Number(quote.fee || 0)
         distanceKm = Number(quote.distanceKm || 0)
-        deliveryBreakdown = quote.breakdown
+        deliveryBreakdown = hasOnlySubscriptionLines
+          ? { ...(quote.breakdown || {}), subscriptionShippingMode: "quote" }
+          : quote.breakdown
       } else {
         return { success: false, error: quote.error || "Erro na cotação de entrega." }
       }

@@ -1260,6 +1260,7 @@ export async function checkoutCartAction(
     resolvedLines.length > 0 && resolvedLines.every((l) => l.itemType === "subscription")
   let subscriptionShippingFee = 0
   let subscriptionShippingNeedsQuote = false
+  let subscriptionShippingMode: RecurringShippingMode | null = null
 
   if (hasOnlySubscriptionLines && orderDelivery === "delivery") {
     const planIds = Array.from(
@@ -1272,13 +1273,33 @@ export async function checkoutCartAction(
         .in("id", planIds)
 
       for (const row of planRows || []) {
+        const mode = ((row as any).shipping_mode as RecurringShippingMode) || "included"
+        subscriptionShippingMode = mode
         const shipping = resolveSubscriptionShipping({
           deliveryType: orderDelivery,
-          shippingMode: ((row as any).shipping_mode as RecurringShippingMode) || "included",
+          shippingMode: mode,
           shippingFlatAmount: Number((row as any).shipping_flat_amount || 0),
         })
         if (!shipping.resolved) subscriptionShippingNeedsQuote = true
         else subscriptionShippingFee += shipping.amount
+      }
+    }
+
+    // Valida o raio de entrega do vendedor também para planos flat/included.
+    if (!subscriptionShippingNeedsQuote && deliveryAddress) {
+      const radiusCheck = await quoteDeliveryFeeAction({
+        partnerId,
+        storeId: targetStoreId,
+        destinationAddress: deliveryAddress,
+        destinationCoords: checkoutPricingSnapshot?.destinationCoords ?? null,
+        freeDeliveryCoupon: false,
+        orderSubtotal: totalAmount,
+      })
+      if (!radiusCheck.success) {
+        const errMsg = radiusCheck.error || ""
+        if ((radiusCheck as any).isOutsideRadius || errMsg.toLowerCase().includes("raio")) {
+          return { error: errMsg || "Endereço fora do raio de entrega." }
+        }
       }
     }
   }
@@ -1373,12 +1394,19 @@ export async function checkoutCartAction(
     const canUseLocalDelivery = allFlowLinesAllowLocalDelivery(resolvedLines)
     const canUseCarrier = allFlowLinesAllowShipping(resolvedLines)
     const carrierServiceId = checkoutPricingSnapshot?.carrierServiceId ?? null
-    const carrierItems = resolvedLines
-      .filter((l) => Boolean(l.productId))
-      .map((l) => ({
-        productId: l.productId,
-        quantity: l.quantity,
-      }))
+    const carrierItems: Array<{ productId: string; quantity: number }> = []
+    for (const l of resolvedLines) {
+      if (l.productId) {
+        carrierItems.push({ productId: l.productId, quantity: l.quantity })
+      } else if (l.itemType === "subscription" && l.planProductItems?.length) {
+        for (const pi of l.planProductItems) {
+          carrierItems.push({
+            productId: pi.productId,
+            quantity: Math.max(1, pi.quantity * l.quantity),
+          })
+        }
+      }
+    }
 
     const applyCarrier = async () => {
       const cep =

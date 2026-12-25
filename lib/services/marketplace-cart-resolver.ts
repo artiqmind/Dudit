@@ -8,7 +8,7 @@ import type {
 } from "@/lib/types/marketplace-cart"
 import {
   isFulfillmentModeAllowed,
-  mergePlanItemFulfillmentModes,
+  normalizeFulfillmentModes,
   pickDefaultFulfillmentMode,
   productCatalogCapabilities,
   serviceCatalogCapabilities,
@@ -16,6 +16,7 @@ import {
   type FulfillmentMode,
   type StoreFulfillmentCapabilities,
 } from "@/lib/commerce/capabilities"
+import type { RecurringShippingMode } from "@/lib/types/recurring"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { getVariantFinalPrice, getVariantPromotionalPrice } from "@/lib/services/variant-pricing"
@@ -58,6 +59,9 @@ export type ResolvedCartLine = {
     price: number
   }> | null
   unit?: string | null
+  shippingMode?: RecurringShippingMode | null
+  shippingFlatAmount?: number | null
+  planProductItems?: Array<{ productId: string; quantity: number }>
 }
 
 export type ResolveCartResult =
@@ -105,11 +109,11 @@ export async function resolveCheckoutCartLines(
       product_variants(id, variant_name, price_adjustment, stock_available, is_active),
       services(id, name, price, promotional_price, is_active, status, deleted_at, show_in_marketplace, fulfillment_modes, payment_requirement, buffer_minutes, images, category_id, cost_price),
       recurring_plans(
-        id, name, status, show_in_marketplace, price,
+        id, name, status, show_in_marketplace, price, fulfillment_modes, shipping_mode, shipping_flat_amount,
         recurring_plan_items(
           unit_price, quantity, item_type, product_id, service_id,
-          products(fulfillment_modes, product_type),
-          services(fulfillment_modes)
+          products(fulfillment_modes, product_type, cost_price),
+          services(fulfillment_modes, cost_price)
         )
       )
     `)
@@ -472,27 +476,56 @@ export async function resolveCheckoutCartLines(
       }
 
       const planItems = planRow.recurring_plan_items || []
+      const planShippingMode: RecurringShippingMode =
+        (planRow.shipping_mode as RecurringShippingMode) || "included"
+      const planShippingFlatAmount = Number(planRow.shipping_flat_amount || 0)
 
-      // Calculate subscription unit cost from plan items
+      // Calculate subscription unit cost and product items for carrier quoting
       let subscriptionUnitCost = 0
-      const productModeLists: FulfillmentMode[][] = []
-      const serviceModeLists: FulfillmentMode[][] = []
+      const planProductItems: Array<{ productId: string; quantity: number }> = []
       for (const pi of planItems as any[]) {
-        if (pi.item_type === "product" && pi.products) {
-          subscriptionUnitCost += Number(pi.products.cost_price || 0) * Number(pi.quantity || 1)
-          productModeLists.push(
-            productCatalogCapabilities(pi.products, storeCaps).fulfillmentModes,
-          )
+        if (pi.item_type === "product") {
+          if (pi.products) {
+            subscriptionUnitCost += Number(pi.products.cost_price || 0) * Number(pi.quantity || 1)
+          }
+          if (pi.product_id) {
+            planProductItems.push({
+              productId: String(pi.product_id),
+              quantity: Math.max(1, Number(pi.quantity || 1)),
+            })
+          }
         }
         if (pi.item_type === "service" && pi.services) {
           subscriptionUnitCost += Number(pi.services.cost_price || 0) * Number(pi.quantity || 1)
-          serviceModeLists.push(
-            serviceCatalogCapabilities(pi.services, storeCaps).fulfillmentModes,
-          )
         }
       }
 
-      const mergedModes = mergePlanItemFulfillmentModes(productModeLists, serviceModeLists)
+      // Modalidades do plano (recurring_plans.fulfillment_modes) sao a fonte da verdade.
+      // Quando shipping_mode === "quote" e a loja tem transportadora habilitada,
+      // tambem permite "shipping" (cotacao via transportadora fora do raio proprio).
+      const planAllowedModes = normalizeFulfillmentModes(
+        planRow.fulfillment_modes as string[] | null | undefined,
+        ["delivery", "pickup"],
+      )
+      const resolvedModes: FulfillmentMode[] = []
+      if (planAllowedModes.includes("delivery")) {
+        const localOk = storeCaps ? storeCaps.delivery : true
+        const carrierOk = Boolean(storeCaps?.shipping) && planShippingMode === "quote"
+        if (localOk || !carrierOk) {
+          resolvedModes.push("delivery")
+        }
+        if (carrierOk) {
+          resolvedModes.push("shipping")
+        }
+      }
+      if (planAllowedModes.includes("pickup")) {
+        if (!storeCaps || storeCaps.pickup !== false || resolvedModes.length === 0) {
+          resolvedModes.push("pickup")
+        }
+      }
+      const mergedModes: FulfillmentMode[] =
+        resolvedModes.length > 0 ? resolvedModes : planAllowedModes
+
       const caps: CatalogCapabilities = {
         fulfillmentModes: mergedModes,
         paymentRequirement: "full_payment",
@@ -502,7 +535,11 @@ export async function resolveCheckoutCartLines(
       const fulfillmentMode = resolveLineFulfillmentMode(
         mergedModes,
         row.fulfillment_mode,
-        mergedModes.includes("delivery") ? "delivery" : pickDefaultFulfillmentMode(mergedModes),
+        mergedModes.includes("delivery")
+          ? "delivery"
+          : mergedModes.includes("shipping")
+            ? "shipping"
+            : pickDefaultFulfillmentMode(mergedModes),
       ) as LineFulfillmentMode
       if (
         fulfillmentMode === "delivery" ||
@@ -568,6 +605,9 @@ export async function resolveCheckoutCartLines(
         baseName: planRow.name || "Assinatura",
         variantName: null,
         storeId: row.store_id || null,
+        shippingMode: planShippingMode,
+        shippingFlatAmount: planShippingFlatAmount,
+        planProductItems,
       })
     }
   }

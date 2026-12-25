@@ -738,6 +738,7 @@ export async function notifyAppointmentCreatedFromMarketplace(params: {
 
 const CUSTOMER_SITUATION_TYPES: Record<string, NotificationType> = {
   paid: "order_paid",
+  partially_paid: "order_paid",
   cancelled: "order_cancelled",
   refunded: "order_refunded",
 }
@@ -863,9 +864,10 @@ export async function onOrderStatusChanged(
     const type = CUSTOMER_SITUATION_TYPES[situation]
     const buyerId = order.buyer_id as string | null
     const mixType = await getOrderMixType(orderId)
+    const variant = situation === "partially_paid" ? "partially_paid" : undefined
 
     if (buyerId) {
-      const skipForCustomer = mixType === "service" && situation === "paid"
+      const skipForCustomer = mixType === "service" && (situation === "paid" || situation === "partially_paid")
       if (!skipForCustomer) {
         const userId = await resolveCustomerUserId({ buyerId })
         if (userId) {
@@ -879,13 +881,19 @@ export async function onOrderStatusChanged(
             phone: (order.buyer_phone as string) || undefined,
             storeId,
             ctx: { ...ctx, orderNumber },
+            variant,
             origin,
           })
         }
       }
     }
 
-    if (situation === "paid" || situation === "cancelled" || situation === "refunded") {
+    if (
+      situation === "paid" ||
+      situation === "partially_paid" ||
+      situation === "cancelled" ||
+      situation === "refunded"
+    ) {
       const skipForPartner = mixType === "service" && situation === "cancelled"
       if (!skipForPartner) {
         await notifyPartnerTeam({
@@ -895,6 +903,7 @@ export async function onOrderStatusChanged(
           entityType: "order",
           entityId: orderId,
           ctx,
+          variant,
           origin,
         })
       }
