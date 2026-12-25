@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { XIcon, SearchIcon, CheckCircleIcon, ClockIcon, TruckIcon } from "@/lib/icons"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
     Button,
     IconPlaceholder,
@@ -128,10 +129,10 @@ export function OrdersSuggestionsSheet({
 
     const matches = useCallback(
         (orderNumber: string, customerName: string) => {
-            const term = search.toLowerCase().trim()
+            const term = normalizeText(search).trim()
             if (!term) return true
             return (
-                orderNumber.toLowerCase().includes(term) || customerName.toLowerCase().includes(term)
+                normalizeText(orderNumber).includes(term) || normalizeText(customerName).includes(term)
             )
         },
         [search]
@@ -150,12 +151,14 @@ export function OrdersSuggestionsSheet({
         [stagnant, matches]
     )
     const filteredReturns = useMemo(
-        () =>
-            (returns?.alerts || []).filter((a) =>
+        () => {
+            const term = normalizeText(search).trim()
+            return (returns?.alerts || []).filter((a) =>
                 matches(a.order_number, a.customer_name) ||
-                a.status_label.toLowerCase().includes(search.toLowerCase().trim())
-            ),
-        [returns, matches]
+                (term && normalizeText(a.status_label).includes(term))
+            )
+        },
+        [returns, matches, search]
     )
 
     const handleTabChange = (value: string) => {

@@ -2,6 +2,7 @@
 
 import { randomUUID } from "crypto"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { requirePermission, checkPermission } from "@/lib/permissions/access"
 import { createAdminClient } from "@/lib/supabase/server"
 import type { ERPTransaction, FinancialTransactionCursor, FinancialTransactionsPageSuccess } from "@/lib/services/transactions.types"
@@ -615,13 +616,16 @@ export async function getFinancialTransactionsAction(
 
                 let matchedCustomerIds: string[] = []
                 if (search) {
-                    const { data: custMatches } = await supabase
-                        .from("customers")
-                        .select("id")
-                        .eq("partner_id", partnerId)
-                        .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-                        .limit(50)
-                    matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                    const custOr = buildPostgrestImatchOr(["name", "email"], search)
+                    if (custOr) {
+                        const { data: custMatches } = await supabase
+                            .from("customers")
+                            .select("id")
+                            .eq("partner_id", partnerId)
+                            .or(custOr)
+                            .limit(50)
+                        matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                    }
                 }
 
                 // ── Step 1: Keyset page (created_at DESC, id DESC) ──────────────
@@ -635,16 +639,14 @@ export async function getFinancialTransactionsAction(
         }
 
         if (search) {
-            const orParts = [
-                `description.ilike.%${search}%`,
-                `notes.ilike.%${search}%`,
-                `category.ilike.%${search}%`,
-                `subcategory.ilike.%${search}%`,
-            ]
+            const orParts = buildPostgrestImatchParts(
+                ["description", "notes", "category", "subcategory"],
+                search,
+            )
             if (matchedCustomerIds.length > 0) {
                 orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
             }
-            listQuery = listQuery.or(orParts.join(","))
+            if (orParts.length > 0) listQuery = listQuery.or(orParts.join(","))
         }
 
         if (cursor) {
@@ -3946,7 +3948,6 @@ export async function searchCustomersForTransaction(query?: string) {
 
         await requirePermission(ctx.partnerId, "financial", "view")
         const supabase = createAdminClient()
-        const q = `%${String(query || "").trim()}%`
 
         let request = supabase
             .from("customers")
@@ -3956,7 +3957,8 @@ export async function searchCustomersForTransaction(query?: string) {
             .limit(30)
 
         if (String(query || "").trim()) {
-            request = request.or(`name.ilike.${q},email.ilike.${q}`)
+            const searchOr = buildPostgrestImatchOr(["name", "email"], String(query || ""))
+            if (searchOr) request = request.or(searchOr)
         }
 
         const { data, error } = await request

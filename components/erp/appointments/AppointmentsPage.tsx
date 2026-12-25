@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { normalizeText } from '@/lib/search/accent-insensitive';
 import {
     PlusIcon,
     ExportFileIcon,
@@ -834,20 +835,20 @@ const AppointmentsPage = ({
             items = items.filter((appointment) => selected.has(appointment.staffId));
         }
         if (searchTerm.trim() !== '') {
-            const query = searchTerm.toLowerCase();
+            const query = normalizeText(searchTerm).trim();
             const cleanDigits = searchTerm.replace(/\D/g, "");
             items = items.filter((appointment: Appointment) => {
                 const phoneRaw = String(appointment.customerPhone || "");
                 const phoneMatch = phoneRaw.includes(searchTerm) || (cleanDigits.length > 2 && phoneRaw.replace(/\D/g, "").includes(cleanDigits));
                 return (
-                    (appointment.customer || '').toLowerCase().includes(query) ||
-                    (appointment.service || '').toLowerCase().includes(query) ||
-                    (appointment.staff || '').toLowerCase().includes(query) ||
-                    (appointment.orderNumber || '').toLowerCase().includes(query) ||
-                    (appointment.paymentMethod || '').toLowerCase().includes(query) ||
-                    (appointment.status || '').toLowerCase().includes(query) ||
-                    (appointment.notes || '').toLowerCase().includes(query) ||
-                    (appointment.customerEmail || '').toLowerCase().includes(query) ||
+                    normalizeText(appointment.customer).includes(query) ||
+                    normalizeText(appointment.service).includes(query) ||
+                    normalizeText(appointment.staff).includes(query) ||
+                    normalizeText(appointment.orderNumber).includes(query) ||
+                    normalizeText(appointment.paymentMethod).includes(query) ||
+                    normalizeText(appointment.status).includes(query) ||
+                    normalizeText(appointment.notes).includes(query) ||
+                    normalizeText(appointment.customerEmail).includes(query) ||
                     phoneMatch
                 );
             });

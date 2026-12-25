@@ -1203,6 +1203,8 @@ export default async function ExplorarPage({
                     searchAds={searchAds}
                     isStateRoute={isStateRoute}
                     communityVideos={communityVideosData.items}
+                    communityVideosNextCursor={communityVideosData.nextCursor}
+                    communityVideosHasMore={communityVideosData.hasMore}
                 />
             </Suspense>
 

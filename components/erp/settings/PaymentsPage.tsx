@@ -25,6 +25,7 @@ export function PaymentsPage({
     partner,
     paymentMethods,
     onBack,
+    onNavigateToIntegrations,
     planGate,
     storeId,
     orderFlow,
@@ -33,6 +34,7 @@ export function PaymentsPage({
     partner: any
     paymentMethods: any[]
     onBack: () => void
+    onNavigateToIntegrations?: () => void
     planGate?: { requiredPlanSlug: "crescer" | "escalar" }
     storeId?: string | null
     orderFlow?: "whatsapp" | "dudit"
@@ -366,9 +368,13 @@ export function PaymentsPage({
                                                             message="Para cobrar sinal, é necessário ter o Mercado Pago conectado."
                                                             color="blue"
                                                             bottomElement={
-                                                                <Link href="/erp/configuracoes?tab=integracoes">
-                                                                    <Button variant="link">Conectar Mercado Pago</Button>
-                                                                </Link>
+                                                                onNavigateToIntegrations ? (
+                                                                    <Button variant="link" onClick={onNavigateToIntegrations}>Conectar Mercado Pago</Button>
+                                                                ) : (
+                                                                    <Link href="/erp/configuracoes?tab=integracoes">
+                                                                        <Button variant="link">Conectar Mercado Pago</Button>
+                                                                    </Link>
+                                                                )
                                                             }
                                                         />
                                                     )}

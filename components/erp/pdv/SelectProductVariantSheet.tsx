@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useRef, useCallback } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Button, IconPlaceholder, Input, Badge, RadioButton, Checkbox } from "@/components/reusable"
 import QuantitySelector from "@/components/reusable/QuantitySelector"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import Portal from "@/components/Portal"
 import Dropdown, { DropdownItem } from "@/components/reusable/Dropdown"
@@ -307,11 +308,11 @@ export default function SelectProductVariantSheet({ isOpen, product, initialSele
 
         // 1. Text search
         if (search.trim()) {
-            const q = search.toLowerCase().trim()
+            const q = normalizeText(search).trim()
             result = result.filter(
                 (v: any) =>
-                    v.name.toLowerCase().includes(q) ||
-                    (v.sku && v.sku.toLowerCase().includes(q))
+                    normalizeText(v.name).includes(q) ||
+                    (v.sku && normalizeText(v.sku).includes(q))
             )
         }
 

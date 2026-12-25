@@ -141,6 +141,20 @@ export const AddServicePage: FC<AddServicePageProps> = ({
     const [originalNameForDuplicate, setOriginalNameForDuplicate] = useState("")
     const csrfTokenCache = useRef<{ token: string; timestamp: number } | null>(null)
 
+    // Pré-carrega o token CSRF ao abrir o formulário para evitar 1 round-trip extra no clique de Salvar
+    useEffect(() => {
+        let cancelled = false
+        fetchWithCSRF("/api/csrf-token", { method: "GET" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!cancelled && data?.token) {
+                    csrfTokenCache.current = { token: data.token, timestamp: Date.now() }
+                }
+            })
+            .catch(() => {})
+        return () => { cancelled = true }
+    }, [])
+
     const isDirty = useMemo(() => {
         return JSON.stringify(serviceData) !== JSON.stringify(originalServiceData)
     }, [serviceData, originalServiceData])
@@ -450,7 +464,7 @@ export const AddServicePage: FC<AddServicePageProps> = ({
                         const formData = new FormData()
                         const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
                         formData.append("file", file, `service-image.${extension}`)
-                        const response = await fetchWithCSRF("/api/upload-image", { method: "POST", body: formData })
+                        const response = await fetchWithCSRF("/api/upload-image?deferModeration=1", { method: "POST", body: formData })
                         const result = await response.json()
                         return { result, file, index }
                     })

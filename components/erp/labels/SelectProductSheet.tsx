@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import { SearchIcon, XIcon } from "@/lib/icons"
 import { Button, Input, Checkbox } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -53,13 +54,16 @@ export default function SelectProductSheet({ isOpen, onClose, products, existing
   }, [isOpen, existingIds])
 
   const filtered = useMemo(
-    () =>
-      products.filter(
+    () => {
+      const q = normalizeText(search).trim()
+      if (!q) return products
+      return products.filter(
         (p) =>
-          p.name.toLowerCase().includes(search.toLowerCase()) ||
-          p.sku?.toLowerCase().includes(search.toLowerCase()) ||
-          p.gtin?.toLowerCase().includes(search.toLowerCase()),
-      ),
+          normalizeText(p.name).includes(q) ||
+          normalizeText(p.sku).includes(q) ||
+          normalizeText(p.gtin).includes(q),
+      )
+    },
     [products, search],
   )
 

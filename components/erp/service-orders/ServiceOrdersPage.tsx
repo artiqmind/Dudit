@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useToast } from "@/hooks/use-toast"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { Button, Checkbox, DefaultModal, FormDropdown, IconPlaceholder, Input, SelectionBanner, ThreeDotsLoader } from "@/components/reusable"
@@ -262,7 +263,7 @@ export default function ServiceOrdersPage({
   }, [debouncedSearch, activeTab, filters])
 
   const filteredOrders = useMemo(() => {
-    const term = debouncedSearch.toLowerCase()
+    const term = normalizeText(debouncedSearch).trim()
     const cleanDigits = debouncedSearch.replace(/\D/g, "")
     return (effectiveOrders || []).filter((o: any) => {
       let specsList: any[] = []
@@ -275,33 +276,33 @@ export default function ServiceOrdersPage({
         } catch { }
       }
       const specMatch = specsList.some((spec: any) =>
-        (typeof spec?.name === "string" && spec.name.toLowerCase().includes(term)) ||
-        (typeof spec?.label === "string" && spec.label.toLowerCase().includes(term)) ||
-        (typeof spec?.value === "string" && spec.value.toLowerCase().includes(term))
+        (typeof spec?.name === "string" && normalizeText(spec.name).includes(term)) ||
+        (typeof spec?.label === "string" && normalizeText(spec.label).includes(term)) ||
+        (typeof spec?.value === "string" && normalizeText(spec.value).includes(term))
       )
       const serviceMatch = Array.isArray(o.service_order_services) && o.service_order_services.some((s: any) =>
-        typeof s?.service_name === "string" && s.service_name.toLowerCase().includes(term)
+        typeof s?.service_name === "string" && normalizeText(s.service_name).includes(term)
       )
       const productMatch = Array.isArray(o.service_order_products) && o.service_order_products.some((p: any) =>
-        typeof p?.product_name === "string" && p.product_name.toLowerCase().includes(term)
+        typeof p?.product_name === "string" && normalizeText(p.product_name).includes(term)
       )
       const phoneRaw = String(o.customer_snapshot?.phone || "")
       const phoneMatch = phoneRaw.includes(debouncedSearch) || (cleanDigits.length > 2 && phoneRaw.replace(/\D/g, "").includes(cleanDigits))
 
       const matchesSearch = !term || (
-        String(o.order_number || "").toLowerCase().includes(term) ||
-        String(o.title || "").toLowerCase().includes(term) ||
-        String(o.customer_snapshot?.name || "").toLowerCase().includes(term) ||
-        String(o.customer_snapshot?.email || "").toLowerCase().includes(term) ||
-        String(o.customer_snapshot?.city || "").toLowerCase().includes(term) ||
+        normalizeText(o.order_number).includes(term) ||
+        normalizeText(o.title).includes(term) ||
+        normalizeText(o.customer_snapshot?.name).includes(term) ||
+        normalizeText(o.customer_snapshot?.email).includes(term) ||
+        normalizeText(o.customer_snapshot?.city).includes(term) ||
         phoneMatch ||
-        String(o.assigned_user_name || "").toLowerCase().includes(term) ||
-        String(o.diagnosis || "").toLowerCase().includes(term) ||
-        String(o.description || "").toLowerCase().includes(term) ||
-        String(o.internal_notes || "").toLowerCase().includes(term) ||
-        String(o.coupon_code || "").toLowerCase().includes(term) ||
-        String(o.payment_method || "").toLowerCase().includes(term) ||
-        String(o.priority || "").toLowerCase().includes(term) ||
+        normalizeText(o.assigned_user_name).includes(term) ||
+        normalizeText(o.diagnosis).includes(term) ||
+        normalizeText(o.description).includes(term) ||
+        normalizeText(o.internal_notes).includes(term) ||
+        normalizeText(o.coupon_code).includes(term) ||
+        normalizeText(o.payment_method).includes(term) ||
+        normalizeText(o.priority).includes(term) ||
         specMatch ||
         serviceMatch ||
         productMatch

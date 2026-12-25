@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import dynamic from "next/dynamic"
 import { SaveIcon, EditIcon, PlusIcon, TrashIcon, SearchIcon, UserIcon, Package, WrenchIcon, TagIcon, GiftIcon } from "@/lib/icons"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Button, Input, Checkbox, Badge, Tabs, TabsList, TabsTrigger, FormDropdown, FormTextarea, DatePicker, FormSection, SidebarCard, Pagination, Separator, MoneyInput, PercentageInput, IconPlaceholder, UnsavedChangesDialog, InfoCard, ListItem, RadioButton } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { useToast } from "@/hooks/use-toast"
@@ -514,11 +515,11 @@ export default function PromotionFormPage({
     }, [scopeData.products, editingRuleProductIds])
 
     const filteredSelectedProducts = useMemo(() => {
-        const term = scopeSearch.toLowerCase().trim()
+        const term = normalizeText(scopeSearch).trim()
         if (!term) return selectedProducts
         return selectedProducts.filter((p: any) =>
-            p.name.toLowerCase().includes(term) ||
-            (p.sku && p.sku.toLowerCase().includes(term))
+            normalizeText(p.name).includes(term) ||
+            (p.sku && normalizeText(p.sku).includes(term))
         )
     }, [selectedProducts, scopeSearch])
 
@@ -536,9 +537,9 @@ export default function PromotionFormPage({
     }, [scopeData.categories, scopeData.serviceCategories, editingRuleCategoryIds])
 
     const filteredSelectedCategories = useMemo(() => {
-        const term = scopeSearch.toLowerCase().trim()
+        const term = normalizeText(scopeSearch).trim()
         if (!term) return selectedCategories
-        return selectedCategories.filter((c: any) => c.name.toLowerCase().includes(term))
+        return selectedCategories.filter((c: any) => normalizeText(c.name).includes(term))
     }, [selectedCategories, scopeSearch])
 
     const paginatedSelectedCategories = useMemo(() => {
@@ -554,11 +555,11 @@ export default function PromotionFormPage({
     }, [scopeData.services, editingRuleServiceIds])
 
     const filteredSelectedServices = useMemo(() => {
-        const term = scopeSearch.toLowerCase().trim()
+        const term = normalizeText(scopeSearch).trim()
         if (!term) return selectedServices
         return selectedServices.filter((s: any) =>
-            s.name.toLowerCase().includes(term) ||
-            (s.sku && s.sku.toLowerCase().includes(term))
+            normalizeText(s.name).includes(term) ||
+            (s.sku && normalizeText(s.sku).includes(term))
         )
     }, [selectedServices, scopeSearch])
 
@@ -575,12 +576,12 @@ export default function PromotionFormPage({
     }, [scopeData.customers, campCustIds])
 
     const filteredSelectedCustomers = useMemo(() => {
-        const term = custSearch.toLowerCase().trim()
+        const term = normalizeText(custSearch).trim()
         if (!term) return selectedCustomers
         return selectedCustomers.filter((c: any) =>
-            c.name.toLowerCase().includes(term) ||
-            String(c.email || "").toLowerCase().includes(term) ||
-            String(c.phone || "").toLowerCase().includes(term)
+            normalizeText(c.name).includes(term) ||
+            normalizeText(c.email).includes(term) ||
+            normalizeText(c.phone).includes(term)
         )
     }, [selectedCustomers, custSearch])
 

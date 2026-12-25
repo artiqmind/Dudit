@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getSupabaseServerClient } from "@/lib/supabase/request-client";
+import { buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive";
 import { createAdminClient } from "@/lib/supabase/server";
 import { revalidateOrders, revalidateOrderHistory } from "@/lib/utils/revalidation";
 import { formatDateTime, resolveTimelineActorName, humanizeTimelineChangeLine } from "@/lib/utils/formatters";
@@ -8118,13 +8119,16 @@ export async function getERPOrdersPageAction(
         const supabase = createAdminClient();
         let matchedCustomerIds: string[] = [];
         if (search) {
-          const { data: custMatches } = await supabase
-            .from("customers")
-            .select("id")
-            .eq("partner_id", partnerId)
-            .or(`name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`)
-            .limit(50);
-          matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean);
+          const custOr = buildPostgrestImatchOr(["name", "email", "phone"], search);
+          if (custOr) {
+            const { data: custMatches } = await supabase
+              .from("customers")
+              .select("id")
+              .eq("partner_id", partnerId)
+              .or(custOr)
+              .limit(50);
+            matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean);
+          }
         }
         const baseSelect = `
                         id, order_number, mp_payment_id, customer_name, buyer_id, customer_id,
@@ -8148,15 +8152,16 @@ export async function getERPOrdersPageAction(
             .eq("partner_id", partnerId);
           if (storeId) query = query.eq("store_id", storeId);
           if (search) {
-            const orParts = [
-              `order_number.ilike.%${search}%`,
-              `customer_name.ilike.%${search}%`,
-              `mp_payment_id.ilike.%${search}%`,
-            ];
+            const orParts = buildPostgrestImatchParts(
+              ["order_number", "customer_name", "mp_payment_id"],
+              search,
+            );
             if (matchedCustomerIds.length > 0) {
               orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`);
             }
-            query = query.or(orParts.join(","));
+            if (orParts.length > 0) {
+              query = query.or(orParts.join(","));
+            }
           }
           if (cursor) query = query.or(buildOrdersKeysetOrFilter(cursor));
           return query

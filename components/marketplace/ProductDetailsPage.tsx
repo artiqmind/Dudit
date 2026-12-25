@@ -820,7 +820,7 @@ export function ProductDetailsPageClient({
             setDeliveryLoading(true)
             setDeliveryError(null)
             try {
-                const response = await fetch(`/api/cep?cep=${cleanedCep}`)
+                const response = await fetch(`/api/cep?cep=${cleanedCep}&geocode=1`)
                 const data = await response.json()
                 if (!active) return
 

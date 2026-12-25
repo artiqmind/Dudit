@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { listStoresAction } from "@/app/actions/erp/stores"
 import { useStore } from "@/lib/store-context"
 import { usePermissions } from "@/lib/permission-context"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -207,13 +208,13 @@ export function StoresPageContent({ partnerId, planGate, initialStores }: Stores
   // Filter & Search
   const filteredStores = useMemo(() => {
     return stores.filter((s) => {
-      const term = search.toLowerCase().trim()
+      const term = normalizeText(search).trim()
       const matchesSearch =
         !term ||
-        s.name.toLowerCase().includes(term) ||
-        (s.city && s.city.toLowerCase().includes(term)) ||
-        (s.state && s.state.toLowerCase().includes(term)) ||
-        (s.street && s.street.toLowerCase().includes(term)) ||
+        normalizeText(s.name).includes(term) ||
+        (s.city && normalizeText(s.city).includes(term)) ||
+        (s.state && normalizeText(s.state).includes(term)) ||
+        (s.street && normalizeText(s.street).includes(term)) ||
         (s.phone && s.phone.includes(term))
 
       const matchesStatus =

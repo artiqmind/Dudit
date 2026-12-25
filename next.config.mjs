@@ -15,8 +15,21 @@ const gitHash = spawnSync("git", ["rev-parse", "HEAD"], {
 
 const revision =
   gitHash ||
+  process.env.RAILWAY_GIT_COMMIT_SHA ||
   process.env.VERCEL_GIT_COMMIT_SHA ||
   "v1"
+
+// Identificador único por deploy para proteção contra version skew no Next.js.
+// Quando o cliente navega após um deploy novo, o Next detecta a diferença entre
+// `x-deployment-id` e `x-nextjs-deployment-id` e faz um hard reload automático.
+const rawDeploymentId =
+  process.env.NEXT_DEPLOYMENT_ID ||
+  process.env.RAILWAY_DEPLOYMENT_ID ||
+  process.env.RAILWAY_GIT_COMMIT_SHA ||
+  process.env.VERCEL_GIT_COMMIT_SHA ||
+  gitHash ||
+  ""
+const deploymentId = rawDeploymentId.replace(/[^a-zA-Z0-9_-]/g, "")
 
 /**
  * Revisão de precache baseada no conteúdo do arquivo.
@@ -60,6 +73,7 @@ const withSerwist = withSerwistInit({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(process.env.NODE_ENV === "production" && deploymentId ? { deploymentId } : {}),
   reactStrictMode: false,
   serverExternalPackages: [
     "puppeteer-core",
@@ -162,6 +176,10 @@ const nextConfig = {
   },
   experimental: {
     agentUpgrade: "security",
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
     cpus: process.env.BUILD_FOR_RENDER || process.env.RENDER || process.env.CI ? 1 : undefined,
     optimizePackageImports: [
       '@/components',

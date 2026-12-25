@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useMemo, useCallback } from "react"
-import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
+import { Input, FormDropdown, Checkbox, Accordion, MoneyInput, WeightInput, InfoCard, FormSection, Button, Spinner, ListItem, SidebarCard } from "@/components/reusable"
 import { SalePriceCalculator } from "@/components/reusable/SalePriceCalculator"
 import { PlusIcon, DiceIcon, SparklesIcon, Package, AlertTriangleIcon, MapPinIcon, CheckCircleIcon, StarIcon } from "@/lib/icons"
 import ProductImagesSection from "./ProductImagesSection"
@@ -829,25 +829,21 @@ export const ProductGeneralTab: React.FC<ProductGeneralTabProps> = ({
                             <div className="pb-4">
                                 <div className="space-y-5">
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                                        <Input
+                                        <WeightInput
                                             label="Peso Líquido (kg)"
                                             name="weight_net"
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={formatDecimalInput(productData.weight_net)}
-                                            onChange={handleFieldChange}
+                                            value={productData.weight_net || ""}
+                                            onChange={(val) => handleFieldChange({ target: { name: "weight_net", value: val } })}
                                             disabled={!isEditing}
-                                            placeholder="Ex.: 0,5"
+                                            placeholder="0,000"
                                         />
-                                        <Input
+                                        <WeightInput
                                             label="Peso Bruto (kg)"
                                             name="weight_gross"
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={formatDecimalInput(productData.weight_gross)}
-                                            onChange={handleFieldChange}
+                                            value={productData.weight_gross || ""}
+                                            onChange={(val) => handleFieldChange({ target: { name: "weight_gross", value: val } })}
                                             disabled={!isEditing}
-                                            placeholder="Ex.: 0,7"
+                                            placeholder="0,000"
                                         />
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <Input

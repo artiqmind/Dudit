@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { useMediaQuery } from "@/components/erp/hooks"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useStore } from "@/lib/store-context"
 import { generateSKUBase } from "@/lib/utils/code-generators"
 import { FadeIn } from "@/components/animations/FadeIn"
@@ -394,7 +395,7 @@ export default function ServicesPage({
     const filteredServices = useMemo(() => {
         return services.filter((s) => {
             if (s.status === "deleted" || s.status === "deletado" || (s as any).deleted_at != null) return false
-            const term = debouncedSearch.toLowerCase()
+            const term = normalizeText(debouncedSearch).trim()
             const minPrice = filters.priceRange.min ? Number.parseFloat(filters.priceRange.min) : 0
             const maxPrice = filters.priceRange.max ? Number.parseFloat(filters.priceRange.max) : Number.POSITIVE_INFINITY
             const minDuration = filters.durationRange.min ? Number.parseFloat(filters.durationRange.min) : 0
@@ -419,15 +420,15 @@ export default function ServicesPage({
             const durationMatch = s.duration_minutes >= minDuration && s.duration_minutes <= maxDuration
 
             const searchMatch = !term || (
-                (typeof s.name === "string" && s.name.toLowerCase().includes(term)) ||
-                (typeof s.sku === "string" && s.sku.toLowerCase().includes(term)) ||
-                (typeof s.service_categories?.name === "string" && s.service_categories.name.toLowerCase().includes(term)) ||
-                (typeof (s as any).subcategory === "string" && (s as any).subcategory.toLowerCase().includes(term)) ||
-                (typeof (s as any).technical_details === "string" && (s as any).technical_details.toLowerCase().includes(term)) ||
-                (Array.isArray(s.tags) && s.tags.some((t: string) => typeof t === "string" && t.toLowerCase().includes(term))) ||
+                (typeof s.name === "string" && normalizeText(s.name).includes(term)) ||
+                (typeof s.sku === "string" && normalizeText(s.sku).includes(term)) ||
+                (typeof s.service_categories?.name === "string" && normalizeText(s.service_categories.name).includes(term)) ||
+                (typeof (s as any).subcategory === "string" && normalizeText((s as any).subcategory).includes(term)) ||
+                (typeof (s as any).technical_details === "string" && normalizeText((s as any).technical_details).includes(term)) ||
+                (Array.isArray(s.tags) && s.tags.some((t: string) => typeof t === "string" && normalizeText(t).includes(term))) ||
                 (Array.isArray(s.resources) && s.resources.some((r: any) =>
-                    (typeof r?.name === "string" && r.name.toLowerCase().includes(term)) ||
-                    (typeof r?.sku === "string" && r.sku.toLowerCase().includes(term))
+                    (typeof r?.name === "string" && normalizeText(r.name).includes(term)) ||
+                    (typeof r?.sku === "string" && normalizeText(r.sku).includes(term))
                 ))
             )
 

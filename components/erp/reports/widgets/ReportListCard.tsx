@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { motion } from "framer-motion"
 import { cn } from "@/lib/utils"
-import { Checkbox, ActionsDropdown } from "@/components/reusable"
+import { Checkbox, ActionsDropdown, IconPlaceholder } from "@/components/reusable"
 
 export interface ReportListColumn {
   id: string
@@ -163,11 +163,12 @@ export function ReportListCard({
           </div>
         </div>
       ) : (
-        <div className="py-12 flex flex-col items-center justify-center text-center">
-          <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">
-            {emptyMessage}
-          </span>
-        </div>
+        <IconPlaceholder
+          icon={Icon}
+          title="Sem Dados"
+          subtitle={emptyMessage}
+          className="py-8"
+        />
       )}
     </div>
   )

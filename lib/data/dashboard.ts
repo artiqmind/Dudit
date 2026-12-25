@@ -343,14 +343,15 @@ const percentTrend = (current: number, previous: number) => {
   return `${delta >= 0 ? "+" : ""}${Math.round(delta)}%`
 }
 
-const bucketByDate = (rows: any[], dateKey: string, valueKey: string, days = 14) => {
-  const today = getTodayYmdInTz()
+const bucketByDate = (rows: any[], dateKey: string, valueKey: string, days = 14, endDate?: string) => {
+  const today = endDate || getTodayYmdInTz()
   const map = new Map<string, number>()
   for (let i = 0; i < days; i++) {
     map.set(dateLabel(addDays(today, -i)), 0)
   }
   for (const row of rows) {
-    const label = dateLabel(row[dateKey])
+    const rawDate = row[dateKey] || row.created_at
+    const label = dateLabel(rawDate)
     if (map.has(label)) {
       map.set(label, map.get(label)! + money(row[valueKey]))
     }
@@ -936,8 +937,14 @@ async function getCachedGeneralMetrics(partnerId: string, storeId = "", period: 
         loadRawTransactionsGeneralTab(partnerId, today, _requestTimezone),
       ])
 
-      const orderRows = allOrders.filter((o: any) => String(o.created_at).slice(0, 10) >= previousFrom).slice(0, 300)
-      const txRows = allTransactions.filter((tx: any) => tx.transaction_type === "income" && String(tx.created_at).slice(0, 10) >= from).slice(0, 400)
+      const orderRows = allOrders.filter((o: any) => {
+        const d = String(o.created_at).slice(0, 10)
+        return d >= previousFrom && d <= today
+      }).slice(0, 300)
+      const txRows = allTransactions.filter((tx: any) => {
+        const d = String(tx.created_at).slice(0, 10)
+        return tx.transaction_type === "income" && d >= from && d <= today
+      }).slice(0, 400)
       const periodOrders = orderRows.filter((o: any) => String(o.created_at).slice(0, 10) >= from)
       const previousOrders = orderRows.filter((o: any) => String(o.created_at).slice(0, 10) < from)
       const paidIncome = txRows.filter((tx: any) => isPaid(tx.status))
@@ -1022,15 +1029,18 @@ async function getCachedGeneralRevenueChart(partnerId: string, storeId = "", per
       const prevFrom = addDays(from, -daysInPeriod)
 
       const allTransactions = await loadRawTransactionsGeneralTab(partnerId, today, _requestTimezone)
-      const data = allTransactions.filter((tx: any) => tx.transaction_type === "income" && String(tx.created_at).slice(0, 10) >= prevFrom).slice(0, 800)
+      const data = allTransactions.filter((tx: any) => {
+        const d = String(tx.created_at).slice(0, 10)
+        return tx.transaction_type === "income" && d >= prevFrom && d <= today
+      }).slice(0, 800)
 
       const paidIncome = data.filter((tx: any) => isPaid(tx.status))
 
       const currentRows = paidIncome.filter((tx: any) => String(tx.created_at).slice(0, 10) >= from)
       const previousRows = paidIncome.filter((tx: any) => String(tx.created_at).slice(0, 10) < from)
 
-      const currentBucket = bucketByDate(currentRows, "payment_date", "amount", daysInPeriod)
-      const previousBucket = bucketByDate(previousRows, "payment_date", "amount", daysInPeriod)
+      const currentBucket = bucketByDate(currentRows, "payment_date", "amount", daysInPeriod, today)
+      const previousBucket = bucketByDate(previousRows, "payment_date", "amount", daysInPeriod, addDays(from, -1))
 
       const total = currentRows.reduce((acc: number, row: any) => acc + money(row.amount), 0)
       const prevTotal = previousRows.reduce((acc: number, row: any) => acc + money(row.amount), 0)
@@ -1048,14 +1058,17 @@ async function getCachedGeneralRevenueChart(partnerId: string, storeId = "", per
   )
 }
 
-async function getCachedGeneralRevenueOrigin(partnerId: string, storeId = "", period: Period = "monthly"): Promise<{ origins: ChartPoint[] }> {
+async function getCachedGeneralRevenueOrigin(partnerId: string, storeId = "", period: Period = "monthly", todayOverride?: string): Promise<{ origins: ChartPoint[] }> {
   return getCachedErpPage(
-    ["dashboard-revenue-origin", partnerId, storeId, period],
+    ["dashboard-revenue-origin", partnerId, storeId, period, todayOverride || ""],
     [DASHBOARD_TAGS.revenueOrigin(partnerId, period), DASHBOARD_TAGS.general(partnerId, period)],
     async () => {
-      const { today, from } = getDateRangeForPeriod(period)
+      const { today, from } = getDateRangeForPeriod(period, todayOverride)
       const allOrders = await loadRawOrdersGeneralTab(partnerId, today, _requestTimezone)
-      const data = allOrders.filter((o: any) => String(o.created_at).slice(0, 10) >= from).slice(0, 300)
+      const data = allOrders.filter((o: any) => {
+        const d = String(o.created_at).slice(0, 10)
+        return d >= from && d <= today
+      }).slice(0, 300)
 
       const originMap = new Map<string, number>()
       for (const order of data || []) {
@@ -1069,8 +1082,8 @@ async function getCachedGeneralRevenueOrigin(partnerId: string, storeId = "", pe
   )
 }
 
-const bucketCountByDate = (rows: any[], dateKey: string, days = 30) => {
-  const today = getTodayYmdInTz()
+const bucketCountByDate = (rows: any[], dateKey: string, days = 30, endDate?: string) => {
+  const today = endDate || getTodayYmdInTz()
   const map = new Map<string, number>()
   for (let i = 0; i < days; i++) {
     map.set(dateLabel(addDays(today, -i)), 0)
@@ -1086,18 +1099,21 @@ const bucketCountByDate = (rows: any[], dateKey: string, days = 30) => {
     .map(([label, value]) => ({ label, value }))
 }
 
-async function getCachedGeneralOrdersChart(partnerId: string, storeId = "", period: Period = "monthly"): Promise<{ orders: ChartPoint[]; total: number }> {
+async function getCachedGeneralOrdersChart(partnerId: string, storeId = "", period: Period = "monthly", todayOverride?: string): Promise<{ orders: ChartPoint[]; total: number }> {
   return getCachedErpPage(
-    ["dashboard-orders-chart", partnerId, storeId, period],
+    ["dashboard-orders-chart", partnerId, storeId, period, todayOverride || ""],
     [DASHBOARD_TAGS.ordersChart(partnerId, period), DASHBOARD_TAGS.general(partnerId, period)],
     async () => {
-      const { today, from } = getDateRangeForPeriod(period)
+      const { today, from } = getDateRangeForPeriod(period, todayOverride)
       const daysInPeriod = period === "daily" ? 1 : period === "weekly" ? 7 : 30
       const allOrders = await loadRawOrdersGeneralTab(partnerId, today, _requestTimezone)
-      const current = (allOrders || []).filter((order: any) => String(order.created_at).slice(0, 10) >= from)
+      const current = (allOrders || []).filter((order: any) => {
+        const d = String(order.created_at).slice(0, 10)
+        return d >= from && d <= today
+      })
 
       return {
-        orders: bucketCountByDate(current, "created_at", daysInPeriod),
+        orders: bucketCountByDate(current, "created_at", daysInPeriod, today),
         total: current.length,
       }
     },
@@ -1106,14 +1122,17 @@ async function getCachedGeneralOrdersChart(partnerId: string, storeId = "", peri
 }
 
 
-async function getCachedGeneralAbcCurve(partnerId: string, storeId = "", period: Period = "monthly"): Promise<{ abcCurve: AbcCurvePoint[] }> {
+async function getCachedGeneralAbcCurve(partnerId: string, storeId = "", period: Period = "monthly", todayOverride?: string): Promise<{ abcCurve: AbcCurvePoint[] }> {
   return getCachedErpPage(
-    ["dashboard-abc-curve", partnerId, storeId, period],
+    ["dashboard-abc-curve", partnerId, storeId, period, todayOverride || ""],
     [DASHBOARD_TAGS.abcCurve(partnerId, period), DASHBOARD_TAGS.general(partnerId, period)],
     async () => {
-      const { today, from } = getDateRangeForPeriod(period)
+      const { today, from } = getDateRangeForPeriod(period, todayOverride)
       const items = await loadRawOrderItemsForAbc(partnerId, today, _requestTimezone)
-      const data = (items || []).filter((item: any) => String(item.created_at).slice(0, 10) >= from).slice(0, 600)
+      const data = (items || []).filter((item: any) => {
+        const d = String(item.created_at).slice(0, 10)
+        return d >= from && d <= today
+      }).slice(0, 600)
 
       const prodRevenueMap = new Map<string, number>()
       for (const item of data) {
@@ -1392,25 +1411,25 @@ export async function getGeneralRevenueChart(partnerId: string, period: Period =
   return getCachedGeneralRevenueChart(partnerId, storeId, period, todayOverride)
 }
 
-export async function getGeneralRevenueOrigin(partnerId: string, period: Period = "monthly", storeId = "") {
+export async function getGeneralRevenueOrigin(partnerId: string, period: Period = "monthly", todayOverride?: string, storeId = "") {
   await requirePermission(partnerId, "dashboard", "view")
   const tz = await getPartnerTimezone(partnerId)
   _requestTimezone = tz
-  return getCachedGeneralRevenueOrigin(partnerId, storeId, period)
+  return getCachedGeneralRevenueOrigin(partnerId, storeId, period, todayOverride)
 }
 
-export async function getGeneralAbcCurve(partnerId: string, period: Period = "monthly", storeId = "") {
+export async function getGeneralAbcCurve(partnerId: string, period: Period = "monthly", todayOverride?: string, storeId = "") {
   await requirePermission(partnerId, "dashboard", "view")
   const tz = await getPartnerTimezone(partnerId)
   _requestTimezone = tz
-  return getCachedGeneralAbcCurve(partnerId, storeId, period)
+  return getCachedGeneralAbcCurve(partnerId, storeId, period, todayOverride)
 }
 
-export async function getGeneralOrdersChart(partnerId: string, period: Period = "monthly", storeId = "") {
+export async function getGeneralOrdersChart(partnerId: string, period: Period = "monthly", todayOverride?: string, storeId = "") {
   await requirePermission(partnerId, "dashboard", "view")
   const tz = await getPartnerTimezone(partnerId)
   _requestTimezone = tz
-  return getCachedGeneralOrdersChart(partnerId, storeId, period)
+  return getCachedGeneralOrdersChart(partnerId, storeId, period, todayOverride)
 }
 
 export async function getGeneralActivity(partnerId: string, storeId = "") {

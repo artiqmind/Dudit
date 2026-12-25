@@ -1,11 +1,10 @@
 "use client"
 
-import React from "react"
 import type { FinancialDashboardData } from "@/lib/data/dashboard"
 import { SummaryCards } from "../LeftColumn"
 import { DashboardPieChart, DashboardLineChart, DashboardBarChart, CHART_COLORS } from "../charts/DashboardCharts"
 import { formatCurrency as brl } from "@/lib/utils"
-import { Dropdown, DropdownItem, Button } from "@/components/reusable"
+import { Dropdown, DropdownItem, Button, IconPlaceholder } from "@/components/reusable"
 import { MoneyIcon, ChartIcon, CreditCardIcon, ListIcon, TagIcon } from "@/lib/icons"
 import { useRouter } from "next/navigation"
 
@@ -169,9 +168,12 @@ export function FinancialTab({ data }: { data: FinancialDashboardData }) {
             </div>
 
             {(!data.overdueAccounts || data.overdueAccounts.length === 0) ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhuma conta vencida ou pendente.</span>
-              </div>
+              <IconPlaceholder
+                icon={CreditCardIcon}
+                title="Contas em Dia"
+                subtitle="Nenhuma conta vencida ou pendente."
+                className="py-8"
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left whitespace-nowrap min-w-[500px]">

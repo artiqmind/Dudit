@@ -1,11 +1,11 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useCallback, useState } from "react"
 import dynamic from "next/dynamic"
 import { useSearchParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
-import { useRouter } from "next/navigation"
+import { pushUrl, updateUrl } from "@/lib/navigation/history"
 import { Tabs, TabsList, TabsTrigger, TabsContent, ListItem } from "@/components/reusable"
 import {
   Store,
@@ -109,7 +109,6 @@ const getTabForSubpage = (page: ActivePage): "empresa" | "vendas" | "adicionais"
 
 export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProps) {
   const searchParams = useSearchParams()
-  const router = useRouter()
   // Resolve the initial page and tab from the URL on the first render so direct links
   // (e.g. ?tab=assinatura or ?tab=vendas) don't briefly mount the wrong view.
   const [activePage, setActivePage] = useState<ActivePage>(
@@ -128,7 +127,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
   const { openPlanUpgrade } = usePlanUpgrade()
   const { selectedStore } = useStore()
 
-  const navigateToSubpage = (page: ActivePage, historyMode: "push" | "replace" = "push") => {
+  const navigateToSubpage = useCallback((page: ActivePage, historyMode: "push" | "replace" = "push") => {
     setActivePage(page)
     if (page !== "home") {
       setActiveTab(getTabForSubpage(page))
@@ -141,9 +140,8 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
       url.searchParams.delete("tab")
     }
     const nextUrl = `${url.pathname}${url.search}${url.hash}`
-    if (historyMode === "replace") router.replace(nextUrl)
-    else router.push(nextUrl)
-  }
+    updateUrl(nextUrl, historyMode)
+  }, [])
 
   const handleCategoryTabChange = (tab: string) => {
     if (tab === activeTab) return
@@ -151,7 +149,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
     if (activePage === "home") {
       const url = new URL(window.location.href)
       url.searchParams.set("tab", tab)
-      router.push(`${url.pathname}${url.search}${url.hash}`)
+      pushUrl(`${url.pathname}${url.search}${url.hash}`)
     }
   }
 
@@ -204,7 +202,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
     return () => {
       setHeaderOverride(null)
     }
-  }, [activePage, setHeaderOverride])
+  }, [activePage, navigateToSubpage, setHeaderOverride])
 
   const businessInfo = normalizeBusinessInfo(partner.business_info)
 
@@ -509,6 +507,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
               partner={partner}
               paymentMethods={paymentMethods}
               onBack={() => navigateToSubpage("home")}
+              onNavigateToIntegrations={() => navigateToSubpage("integrations")}
               planGate={paymentsPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined}
               storeId={selectedStore?.id}
               orderFlow={
@@ -551,7 +550,7 @@ export function SettingsTabs({ partner, paymentMethods, role }: SettingsTabsProp
               onBack={() => navigateToSubpage("home")}
             />
           )}
-          {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} serviceAttendanceResourceActive={isSystemResourceActive(businessInfo, "services")} onBack={() => navigateToSubpage("home")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
+          {activePage === "delivery" && <DeliverySettingsSubPage key="delivery" partnerId={partner.id} storeId={selectedStore?.id} serviceAttendanceResourceActive={isSystemResourceActive(businessInfo, "services")} onBack={() => navigateToSubpage("home")} onNavigateToIntegrations={() => navigateToSubpage("integrations")} planGate={deliveryPlanBlocked ? { requiredPlanSlug: "crescer" as const } : undefined} />}
           {activePage === "resources" && <SystemResourcesSubPage key="resources" businessInfo={businessInfo} planSlug={planSlug} hasLogisticsAddon={hasSfAddon} hasSellingPackAddon={hasMpAddon} onBack={() => navigateToSubpage("home")} />}
       </div>
     </FadeIn>

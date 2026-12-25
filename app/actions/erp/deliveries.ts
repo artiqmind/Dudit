@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { requirePartnerRouteAccess, requireUser } from "@/lib/auth/authorization"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { createCommissionExpenseForEntity, reverseCommissionForEntity } from "@/lib/services/commission-ledger.service"
@@ -2379,25 +2380,28 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
         async () => {
           let matchedDeliveryIds: string[] = []
           if (search) {
-            const admin = getAdminClient()
-            let orderSearchQuery = admin
-              .from("orders")
-              .select("id")
-              .eq("partner_id", partnerId)
-              .or(`order_number.ilike.%${search}%,customer_name.ilike.%${search}%,delivery_address.ilike.%${search}%`)
-              .limit(100)
-            if (actor.allowedStoreIds !== null) {
-              orderSearchQuery = orderSearchQuery.in("store_id", actor.allowedStoreIds)
-            }
-            const { data: orderMatches } = await orderSearchQuery
-            const orderIds = (orderMatches || []).map((o: any) => String(o.id)).filter(Boolean)
-            if (orderIds.length > 0) {
-              const { data: linkRows } = await admin
-                .from("delivery_orders")
-                .select("delivery_id")
-                .in("order_id", orderIds)
+            const orderSearchOr = buildPostgrestImatchOr(["order_number", "customer_name", "delivery_address"], search)
+            if (orderSearchOr) {
+              const admin = getAdminClient()
+              let orderSearchQuery = admin
+                .from("orders")
+                .select("id")
+                .eq("partner_id", partnerId)
+                .or(orderSearchOr)
                 .limit(100)
-              matchedDeliveryIds = Array.from(new Set((linkRows || []).map((l: any) => String(l.delivery_id)).filter(Boolean)))
+              if (actor.allowedStoreIds !== null) {
+                orderSearchQuery = orderSearchQuery.in("store_id", actor.allowedStoreIds)
+              }
+              const { data: orderMatches } = await orderSearchQuery
+              const orderIds = (orderMatches || []).map((o: any) => String(o.id)).filter(Boolean)
+              if (orderIds.length > 0) {
+                const { data: linkRows } = await admin
+                  .from("delivery_orders")
+                  .select("delivery_id")
+                  .in("order_id", orderIds)
+                  .limit(100)
+                matchedDeliveryIds = Array.from(new Set((linkRows || []).map((l: any) => String(l.delivery_id)).filter(Boolean)))
+              }
             }
           }
 
@@ -2438,11 +2442,11 @@ export async function getERPDeliveryPlanAccessAction(partnerId: string) {
           }
 
           if (search) {
-            const orParts = [`notes.ilike.%${search}%`]
+            const orParts = buildPostgrestImatchParts(["notes"], search)
             if (matchedDeliveryIds.length > 0) {
               orParts.push(`id.in.(${matchedDeliveryIds.join(",")})`)
             }
-            q = q.or(orParts.join(","))
+            if (orParts.length > 0) q = q.or(orParts.join(","))
           }
 
           if (cursor) q = q.or(buildKeysetFilter(cursor))
@@ -4381,15 +4385,18 @@ export async function getERPCarrierDeliveriesPageAction(
 
         let matchedOrderIdsByShipment: string[] = []
         if (search) {
-          const { data: shipMatches } = await supabase
-            .from("order_shipments")
-            .select("order_id")
-            .eq("partner_id", partnerId)
-            .or(`tracking_number.ilike.%${search}%,carrier.ilike.%${search}%,service_name.ilike.%${search}%`)
-            .limit(100)
-          matchedOrderIdsByShipment = Array.from(
-            new Set((shipMatches || []).map((s: any) => String(s.order_id)).filter(Boolean)),
-          )
+          const shipSearchOr = buildPostgrestImatchOr(["tracking_number", "carrier", "service_name"], search)
+          if (shipSearchOr) {
+            const { data: shipMatches } = await supabase
+              .from("order_shipments")
+              .select("order_id")
+              .eq("partner_id", partnerId)
+              .or(shipSearchOr)
+              .limit(100)
+            matchedOrderIdsByShipment = Array.from(
+              new Set((shipMatches || []).map((s: any) => String(s.order_id)).filter(Boolean)),
+            )
+          }
         }
 
         let q = supabase
@@ -4432,15 +4439,14 @@ export async function getERPCarrierDeliveriesPageAction(
           .or("delivery_breakdown->>source.eq.superfrete")
 
         if (search) {
-          const orParts = [
-            `order_number.ilike.%${search}%`,
-            `customer_name.ilike.%${search}%`,
-            `delivery_address.ilike.%${search}%`,
-          ]
+          const orParts = buildPostgrestImatchParts(
+            ["order_number", "customer_name", "delivery_address"],
+            search,
+          )
           if (matchedOrderIdsByShipment.length > 0) {
             orParts.push(`id.in.(${matchedOrderIdsByShipment.join(",")})`)
           }
-          q = q.or(orParts.join(","))
+          if (orParts.length > 0) q = q.or(orParts.join(","))
         }
 
         if (cursor) q = q.or(buildKeysetFilter(cursor))

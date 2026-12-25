@@ -129,7 +129,17 @@ export async function scheduleDeferredTextModeration(input: {
     )
     return true
   } catch (err: any) {
-    console.error("[MODERATION] Não foi possível agendar a re-checagem:", err?.message || err)
+    // Se já estivermos dentro de um callback after(), executa diretamente em vez de falhar
+    try {
+      console.warn(
+        `[MODERATION] after() indisponível (possível chamada aninhada); executando diretamente para ${input.entityType}:${input.entityId}:`,
+        err?.message || err
+      )
+      await runDeferredTextModeration(payload)
+      return true
+    } catch (directErr: any) {
+      console.error("[MODERATION] Re-checagem direta falhou:", directErr?.message || directErr)
+    }
   }
 
   // Último recurso: deixa o item pending para a fila de moderação do admin.

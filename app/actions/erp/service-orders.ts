@@ -7,6 +7,7 @@ import {
   getServiceOrderEditPolicy,
   type ServiceOrderStatus,
 } from "@/lib/types/service-order"
+import { buildAccentInsensitiveRegex, buildPostgrestImatchParts, normalizeText } from "@/lib/search/accent-insensitive"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
 import { requireUser, requireStoreAccess, requireStorePermission } from "@/lib/auth/authorization"
@@ -220,22 +221,27 @@ export async function getERPServiceOrdersPageAction(
         let matchedAssignedUserIds: string[] = []
 
         if (search) {
-          const searchLower = search.toLowerCase()
+          const searchNormalized = normalizeText(search).trim()
+          const searchPattern = buildAccentInsensitiveRegex(search)
           const [svcMatchRes, prodMatchRes, specsMatchRes, profileMatchRes] = await Promise.all([
-            supabase
-              .from("service_order_services")
-              .select("service_order_id, service_orders!inner(id)")
-              .eq("service_orders.partner_id", partnerId)
-              .eq("service_orders.store_id", storeId)
-              .ilike("service_name", `%${search}%`)
-              .limit(100),
-            supabase
-              .from("service_order_products")
-              .select("service_order_id, service_orders!inner(id)")
-              .eq("service_orders.partner_id", partnerId)
-              .eq("service_orders.store_id", storeId)
-              .ilike("product_name", `%${search}%`)
-              .limit(100),
+            searchPattern
+              ? supabase
+                  .from("service_order_services")
+                  .select("service_order_id, service_orders!inner(id)")
+                  .eq("service_orders.partner_id", partnerId)
+                  .eq("service_orders.store_id", storeId)
+                  .regexIMatch("service_name", searchPattern)
+                  .limit(100)
+              : Promise.resolve({ data: [] as any[], error: null }),
+            searchPattern
+              ? supabase
+                  .from("service_order_products")
+                  .select("service_order_id, service_orders!inner(id)")
+                  .eq("service_orders.partner_id", partnerId)
+                  .eq("service_orders.store_id", storeId)
+                  .regexIMatch("product_name", searchPattern)
+                  .limit(100)
+              : Promise.resolve({ data: [] as any[], error: null }),
             supabase
               .from("service_orders")
               .select("id, specifications")
@@ -245,11 +251,13 @@ export async function getERPServiceOrdersPageAction(
               .neq("specifications", "[]")
               .order("created_at", { ascending: false })
               .limit(500),
-            supabase
-              .from("user_profiles")
-              .select("user_id")
-              .ilike("full_name", `%${search}%`)
-              .limit(50),
+            searchPattern
+              ? supabase
+                  .from("user_profiles")
+                  .select("user_id")
+                  .regexIMatch("full_name", searchPattern)
+                  .limit(50)
+              : Promise.resolve({ data: [] as any[], error: null }),
           ])
 
           const orderIdSet = new Set<string>()
@@ -275,9 +283,9 @@ export async function getERPServiceOrdersPageAction(
               }
               if (Array.isArray(specs)) {
                 const hit = specs.some((spec: any) =>
-                  (typeof spec?.name === "string" && spec.name.toLowerCase().includes(searchLower)) ||
-                  (typeof spec?.label === "string" && spec.label.toLowerCase().includes(searchLower)) ||
-                  (typeof spec?.value === "string" && spec.value.toLowerCase().includes(searchLower)),
+                  (typeof spec?.name === "string" && normalizeText(spec.name).includes(searchNormalized)) ||
+                  (typeof spec?.label === "string" && normalizeText(spec.label).includes(searchNormalized)) ||
+                  (typeof spec?.value === "string" && normalizeText(spec.value).includes(searchNormalized)),
                 )
                 if (hit && row?.id) orderIdSet.add(String(row.id))
               }
@@ -304,27 +312,30 @@ export async function getERPServiceOrdersPageAction(
         if (statuses.length > 0) q = q.in("status", statuses)
         else if (options?.status && options.status !== "all") q = q.eq("status", options.status)
         if (search) {
-          const orFilters = [
-            `order_number.ilike.%${search}%`,
-            `title.ilike.%${search}%`,
-            `customer_snapshot->>name.ilike.%${search}%`,
-            `customer_snapshot->>phone.ilike.%${search}%`,
-            `customer_snapshot->>email.ilike.%${search}%`,
-            `customer_snapshot->>city.ilike.%${search}%`,
-            `diagnosis.ilike.%${search}%`,
-            `description.ilike.%${search}%`,
-            `internal_notes.ilike.%${search}%`,
-            `coupon_code.ilike.%${search}%`,
-            `payment_method.ilike.%${search}%`,
-            `priority.ilike.%${search}%`,
-          ]
+          const orFilters = buildPostgrestImatchParts(
+            [
+              "order_number",
+              "title",
+              "customer_snapshot->>name",
+              "customer_snapshot->>phone",
+              "customer_snapshot->>email",
+              "customer_snapshot->>city",
+              "diagnosis",
+              "description",
+              "internal_notes",
+              "coupon_code",
+              "payment_method",
+              "priority",
+            ],
+            search,
+          )
           if (matchedOrderIds.length > 0) {
             orFilters.push(`id.in.(${matchedOrderIds.join(",")})`)
           }
           if (matchedAssignedUserIds.length > 0) {
             orFilters.push(`assigned_user_id.in.(${matchedAssignedUserIds.join(",")})`)
           }
-          q = q.or(orFilters.join(","))
+          if (orFilters.length > 0) q = q.or(orFilters.join(","))
         }
         q = q.eq("store_id", storeId)
         if (cursor) q = q.or(buildKeysetOrFilter(cursor))

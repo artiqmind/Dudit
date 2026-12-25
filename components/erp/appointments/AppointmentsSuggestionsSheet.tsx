@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { XIcon, SearchIcon, CheckCircleIcon, CalendarCheckIcon } from "@/lib/icons"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
     Button,
     IconPlaceholder,
@@ -175,41 +176,41 @@ export function AppointmentsSuggestionsSheet({
 
     // Filtros de busca por aba
     const filteredNoShows = useMemo(() => {
-        if (!search.trim()) return noShowAlerts
-        const term = search.toLowerCase().trim()
-        return noShowAlerts.filter((a) => a.customer_name.toLowerCase().includes(term))
+        const term = normalizeText(search).trim()
+        if (!term) return noShowAlerts
+        return noShowAlerts.filter((a) => normalizeText(a.customer_name).includes(term))
     }, [noShowAlerts, search])
 
     const filteredConfirmations = useMemo(() => {
-        if (!search.trim()) return pendingConfirmations
-        const term = search.toLowerCase().trim()
+        const term = normalizeText(search).trim()
+        if (!term) return pendingConfirmations
         return pendingConfirmations.filter(
             (c) =>
-                c.customer_name.toLowerCase().includes(term) ||
-                c.service_name.toLowerCase().includes(term) ||
-                c.staff_name.toLowerCase().includes(term)
+                normalizeText(c.customer_name).includes(term) ||
+                normalizeText(c.service_name).includes(term) ||
+                normalizeText(c.staff_name).includes(term)
         )
     }, [pendingConfirmations, search])
 
     const filteredReschedule = useMemo(() => {
-        if (!search.trim()) return rescheduleAlerts
-        const term = search.toLowerCase().trim()
+        const term = normalizeText(search).trim()
+        if (!term) return rescheduleAlerts
         return rescheduleAlerts.filter(
             (r) =>
-                r.customer_name.toLowerCase().includes(term) ||
-                r.service_name.toLowerCase().includes(term) ||
-                r.staff_name.toLowerCase().includes(term)
+                normalizeText(r.customer_name).includes(term) ||
+                normalizeText(r.service_name).includes(term) ||
+                normalizeText(r.staff_name).includes(term)
         )
     }, [rescheduleAlerts, search])
 
     const filteredRetention = useMemo(() => {
-        if (!search.trim()) return retentionOpportunities
-        const term = search.toLowerCase().trim()
+        const term = normalizeText(search).trim()
+        if (!term) return retentionOpportunities
         return retentionOpportunities.filter(
             (r) =>
-                r.customer_name.toLowerCase().includes(term) ||
-                r.last_service_name.toLowerCase().includes(term) ||
-                r.last_staff_name.toLowerCase().includes(term)
+                normalizeText(r.customer_name).includes(term) ||
+                normalizeText(r.last_service_name).includes(term) ||
+                normalizeText(r.last_staff_name).includes(term)
         )
     }, [retentionOpportunities, search])
 

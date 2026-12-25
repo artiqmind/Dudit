@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { SearchIcon, UserIcon, PlusIcon, XIcon } from "@/lib/icons"
 import { Button, Input, IconPlaceholder, EmailInput, PhoneInput, Checkbox, RadioButton } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery, usePickerBucket } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -127,9 +128,9 @@ const SelectCustomerSheet = ({
 
     const matchesSearch = useCallback((item: PartnerCustomerBucketItem, q: string) => {
         return (
-            (item.name || "").toLowerCase().includes(q) ||
-            (item.email || "").toLowerCase().includes(q) ||
-            (item.phone || "").toLowerCase().includes(q)
+            normalizeText(item.name).includes(q) ||
+            normalizeText(item.email).includes(q) ||
+            normalizeText(item.phone).includes(q)
         )
     }, [])
 

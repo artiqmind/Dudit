@@ -9,9 +9,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
-import { Button, Input, Spinner, InfoCard, DefaultModal, FormSection, FormDropdown, Separator, RadioButton } from "@/components/reusable"
+import { Button, Input, Spinner, InfoCard, DefaultModal, FormSection, FormDropdown, Separator, RadioButton, ListItem, FreePriceStack } from "@/components/reusable"
 import { AddressFormModal } from "@/components/reusable/AddressFormModal"
 import { formatCurrency, formatDeliveryDaysRange } from "@/lib/utils"
+import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
 import { isStoreOpen } from "@/lib/utils/opening-hours"
 import { ShareModal } from "./ShareModal"
 import { StorePoliciesModal } from "./StorePoliciesModal"
@@ -771,88 +772,94 @@ export function PlanDetailsPageClient({
 
                             {acceptsDelivery && (
                                 <>
-                                    <div className="flex justify-between items-start py-4 gap-3">
-                                        <div className="min-w-0">
-                                            <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">
-                                                {selectedCarrierOption ? "Envio por transportadora" : "Entrega pelo vendedor"}
-                                            </p>
-                                            {deliveryType !== "delivery" ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Selecione a entrega acima para informar o endereço</p>
-                                            ) : deliveryQuoteLoading || carrierQuoteLoading ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">Calculando disponibilidade e frete...</p>
-                                            ) : deliveryQuoteError ? (
-                                                <p className="text-xs text-red-500 font-medium">{deliveryQuoteError}</p>
-                                            ) : selectedCarrierOption ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    {selectedCarrierOption.companyName ? `${selectedCarrierOption.companyName} - ${selectedCarrierOption.serviceName}` : selectedCarrierOption.serviceName}
-                                                    {" · "}
-                                                    {formatDeliveryDaysRange(selectedCarrierOption.deliveryMinDays, selectedCarrierOption.deliveryMaxDays)}
-                                                </p>
-                                            ) : planShippingMode === "quote" ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    Frete cotado neste endereço e mantido em todos os ciclos
-                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
-                                                </p>
-                                            ) : planShippingMode === "flat" ? (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    Cobrado em cada ciclo da assinatura, sem re-cotação
-                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
-                                                </p>
-                                            ) : (
-                                                <p className="text-xs text-brand-inactive-text dark:text-dark-body">
-                                                    Frete incluso no valor da assinatura
-                                                    {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
-                                                </p>
-                                            )}
-                                        </div>
-                                        <div className="text-right shrink-0">
-                                            {deliveryType !== "delivery" ? (
-                                                <p className="text-sm font-bold text-brand-inactive-text dark:text-dark-body">-</p>
-                                            ) : deliveryQuoteLoading || carrierQuoteLoading ? (
-                                                <p className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">Calculando...</p>
-                                            ) : deliveryQuoteError ? (
-                                                <p className="text-sm font-bold text-red-500">Indisponível</p>
-                                            ) : selectedCarrierOption ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                    {Number(selectedCarrierOption.price) > 0 ? formatCurrency(Number(selectedCarrierOption.price)) : "Grátis"}
-                                                </p>
-                                            ) : planShippingMode === "flat" ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(planShippingFlat)}</p>
-                                            ) : planShippingMode === "quote" ? (
-                                                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                    {planDeliveryFee === null ? "A combinar" : planDeliveryFee > 0 ? formatCurrency(planDeliveryFee) : "Grátis"}
-                                                </p>
-                                            ) : (
-                                                <p className="text-sm font-bold text-brand-green">Grátis</p>
-                                            )}
-                                        </div>
-                                    </div>
-                                    {deliveryType === "delivery" && carrierOptions.length > 1 && !carrierQuoteLoading && (
-                                        <div className="pb-4 space-y-2">
+                                    {deliveryType === "delivery" && carrierOptions.length > 0 && !deliveryQuoteLoading && !carrierQuoteLoading ? (
+                                        <div className="py-3 space-y-2">
                                             {carrierOptions.map((opt) => (
-                                                <label
+                                                <ListItem
                                                     key={opt.serviceId}
-                                                    className="flex items-center justify-between gap-2 text-xs cursor-pointer py-1.5 px-2.5 rounded-lg border border-brand-border dark:border-dark-border"
-                                                >
-                                                    <div className="flex items-center gap-2 min-w-0">
-                                                        <RadioButton
-                                                            name="plan_carrier_option"
-                                                            value={String(opt.serviceId)}
-                                                            checked={selectedCarrierServiceId === opt.serviceId}
-                                                            onChange={() => {
-                                                                setSelectedCarrierServiceId(opt.serviceId)
-                                                                setPlanDeliveryFee(Number(opt.price || 0))
-                                                            }}
+                                                    icon={
+                                                        <img
+                                                            src={getCarrierBrandIcon(opt.companyName, opt.serviceName)}
+                                                            alt={opt.companyName || "Transportadora"}
+                                                            className="w-6 h-6 object-contain"
                                                         />
-                                                        <span className="truncate text-brand-dark dark:text-dark-heading font-medium">
-                                                            {opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
-                                                        </span>
-                                                    </div>
-                                                    <span className="font-bold text-brand-dark dark:text-dark-heading shrink-0">
-                                                        {Number(opt.price) > 0 ? formatCurrency(Number(opt.price)) : "Grátis"}
-                                                    </span>
-                                                </label>
+                                                    }
+                                                    title={opt.companyName ? `${opt.companyName} - ${opt.serviceName}` : opt.serviceName}
+                                                    description={formatDeliveryDaysRange(opt.deliveryMinDays, opt.deliveryMaxDays)}
+                                                    onClick={() => {
+                                                        setSelectedCarrierServiceId(opt.serviceId)
+                                                        setPlanDeliveryFee(Number(opt.price || 0))
+                                                    }}
+                                                    className="!border-none !bg-transparent !shadow-none !px-0 py-3 hover:!bg-transparent hover:!border-none"
+                                                    right={
+                                                        <div className="flex items-center gap-3 shrink-0">
+                                                            {opt.isFreeShipping || Number(opt.price) === 0 ? (
+                                                                <FreePriceStack originalPrice={opt.originalPrice ?? Number(opt.price)} />
+                                                            ) : (
+                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                    {formatCurrency(Number(opt.price))}
+                                                                </span>
+                                                            )}
+                                                            <RadioButton
+                                                                name="plan_carrier_option"
+                                                                value={String(opt.serviceId)}
+                                                                checked={selectedCarrierServiceId === opt.serviceId}
+                                                                onChange={() => {
+                                                                    setSelectedCarrierServiceId(opt.serviceId)
+                                                                    setPlanDeliveryFee(Number(opt.price || 0))
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    }
+                                                />
                                             ))}
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-between items-start py-4 gap-3">
+                                            <div className="min-w-0">
+                                                <p className="text-sm text-brand-dark dark:text-dark-heading font-medium leading-snug">
+                                                    Entrega pelo vendedor
+                                                </p>
+                                                {deliveryType !== "delivery" ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">Selecione a entrega acima para informar o endereço</p>
+                                                ) : deliveryQuoteLoading || carrierQuoteLoading ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">Calculando disponibilidade e frete...</p>
+                                                ) : deliveryQuoteError ? (
+                                                    <p className="text-xs text-red-500 font-medium">{deliveryQuoteError}</p>
+                                                ) : planShippingMode === "quote" ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                        Frete cotado neste endereço e mantido em todos os ciclos
+                                                        {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                    </p>
+                                                ) : planShippingMode === "flat" ? (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                        Cobrado em cada ciclo da assinatura, sem re-cotação
+                                                        {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                                        Frete incluso no valor da assinatura
+                                                        {deliveryDistanceKm != null ? ` (${deliveryDistanceKm.toFixed(1)} km)` : ""}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="text-right shrink-0">
+                                                {deliveryType !== "delivery" ? (
+                                                    <p className="text-sm font-bold text-brand-inactive-text dark:text-dark-body">-</p>
+                                                ) : deliveryQuoteLoading || carrierQuoteLoading ? (
+                                                    <p className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">Calculando...</p>
+                                                ) : deliveryQuoteError ? (
+                                                    <p className="text-sm font-bold text-red-500">Indisponível</p>
+                                                ) : planShippingMode === "flat" ? (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCurrency(planShippingFlat)}</p>
+                                                ) : planShippingMode === "quote" ? (
+                                                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                        {planDeliveryFee === null ? "A combinar" : planDeliveryFee > 0 ? formatCurrency(planDeliveryFee) : "Grátis"}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-sm font-bold text-brand-green">Grátis</p>
+                                                )}
+                                            </div>
                                         </div>
                                     )}
                                     <Separator className="opacity-60" />

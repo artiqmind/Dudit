@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex, buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { unstable_cache } from "next/cache"
 import { cache } from "react"
 import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
@@ -45,6 +46,20 @@ import { moderateProductContent } from "@/lib/moderation/product-moderation"
 import { scheduleDeferredTextModeration } from "@/lib/moderation/deferred-moderation"
 import { scheduleDeferredImageModeration } from "@/lib/moderation/deferred-image-moderation"
 import { headers } from "next/headers"
+import { after } from "next/server"
+
+function scheduleInBackground(task: () => Promise<unknown>, label: string): void {
+    const run = () => {
+        task().catch((err) => {
+            console.error(`[BACKGROUND:${label}] Falha em tarefa assíncrona:`, err)
+        })
+    }
+    try {
+        after(run)
+    } catch {
+        run()
+    }
+}
 
 const _deleteOwnedProductMediaFromR2 = async (url: string, userId: string) => {
     if (!url || !url.trim()) return;
@@ -612,6 +627,9 @@ export async function createProductComprehensiveAction(data: {
             : 0
         const totalImagesCount = (data.images?.length || 0) + variantImagesCount
 
+        const hasInitialStoreId = !!(data.storeId && data.storeId.trim() !== "")
+        const hasInitialStock = Number(data.stockQuantity || 0) !== 0
+
         // 4. PARALELIZAÇÃO TOTAL DE VALIDAÇÕES & INFRAESTRUTURA (Reduz latência drasticamente)
         const [
             _access,
@@ -624,7 +642,7 @@ export async function createProductComprehensiveAction(data: {
         ] = await Promise.all([
             requirePermission(finalPartnerId, "products", "create", _user),
             (async () => {
-                if (data.storeId && data.storeId.trim() !== "") return data.storeId
+                if (hasInitialStoreId) return data.storeId
                 const admin = getAdminClient()
                 const { data: stores } = await admin.from("stores").select("id").eq("partner_id", finalPartnerId).limit(1)
                 if (stores && stores.length > 0) return stores[0].id
@@ -634,7 +652,11 @@ export async function createProductComprehensiveAction(data: {
             checkLimit(finalPartnerId, "images_per_item", totalImagesCount),
             getAdminClient().from('partners').select('business_info').eq('id', finalPartnerId).single(),
             hasVariants ? canUseFeature(finalPartnerId, "product_variants") : Promise.resolve(true),
-            hasAddonGroups ? canUseFeature(finalPartnerId, "product_complements") : Promise.resolve(true)
+            hasAddonGroups ? canUseFeature(finalPartnerId, "product_complements") : Promise.resolve(true),
+            // Permissões de loja e estoque em paralelo quando storeId já foi informado
+            ...(hasInitialStoreId ? [requireStorePermission(data.storeId, finalPartnerId, "products", "create")] : []),
+            ...(hasInitialStock ? [requirePermission(finalPartnerId, "stock_movements", "create", _user)] : []),
+            ...(hasInitialStoreId && hasInitialStock ? [requireStorePermission(data.storeId, finalPartnerId, "stock_movements", "create")] : []),
         ])
 
         if (!limitCheck.allowed) {
@@ -643,10 +665,11 @@ export async function createProductComprehensiveAction(data: {
         if (!imagesLimitCheck.allowed) {
             return errorResponse(imagesLimitCheck.message || "Limite de imagens atingido.")
         }
-        await requireStorePermission(finalStoreId, finalPartnerId, "products", "create")
-        if (Number(data.stockQuantity || 0) !== 0) {
-            await requirePermission(finalPartnerId, "stock_movements", "create", _user)
-            await requireStorePermission(finalStoreId, finalPartnerId, "stock_movements", "create")
+        if (!hasInitialStoreId) {
+            await Promise.all([
+                requireStorePermission(finalStoreId, finalPartnerId, "products", "create"),
+                ...(hasInitialStock ? [requireStorePermission(finalStoreId, finalPartnerId, "stock_movements", "create")] : []),
+            ])
         }
         if (hasVariants && !variantsFeatureAllowed) {
             return errorResponse("Seu plano não permite o uso de variantes. Faça upgrade para desbloquear.")
@@ -664,39 +687,64 @@ export async function createProductComprehensiveAction(data: {
             data.featured = false
         }
 
-        // 5. MODERAÇÃO DE TEXTO (nome + descrição) antes de tocar no banco.
-        // Dispara junto da normalização de vídeo para não somar latência.
-        const moderationPromise = data.isDuplicate
-            ? null
-            : moderateProductContent({
-                name: data.name,
-                description: data.description,
-                userId: finalPartnerId,
-            })
+        const admin = getAdminClient()
 
         // SKU: sanitização e geração automática caso venha vazio ou 'Gerar automaticamente'
         const rawSku = data.sku?.trim()
         const isAutoSku = !rawSku || rawSku.toLowerCase() === "gerar automaticamente" || rawSku.toLowerCase() === "gerar" || rawSku.toLowerCase() === "sem sku"
-        let sku = isAutoSku ? generateSKUBase(data.name) : rawSku
-        // Resolve colisões antes do INSERT (o gerador semântico é determinístico
-        // para nomes com 2+ palavras, então duplicatas tendem a repetir o SKU).
-        if (sku && (isAutoSku || data.isDuplicate)) {
-            sku = await generateAvailableSKU(getAdminClient(), finalPartnerId, sku)
-        }
+        const baseSku = isAutoSku ? generateSKUBase(data.name) : rawSku
 
-        const videoMetadata = await normalizeVideoMetadata({
-            video_type: data.videoType || (data.videoUrl ? "youtube" : null),
-            video_url: data.videoUrl || null,
-            video_thumbnail: data.videoThumbnail || null,
-            video_duration: data.videoDuration || null,
-            video_provider_id: data.videoProviderId || null,
-        })
+        const explicitFulfillmentModes = Array.isArray((data as any).fulfillment_modes)
+            ? (data as any).fulfillment_modes
+            : (data as any).fulfillmentModes
+        const shouldCheckSuperFrete =
+            !(Array.isArray(explicitFulfillmentModes) && explicitFulfillmentModes.length > 0) &&
+            (data.productType || "Físico") === "Físico"
 
-        // Timeout/queda da IA não bloqueia o cadastro: marca como adiado e
-        // agenda uma re-checagem em background depois do INSERT.
+        // 5. MODERAÇÃO (asyncMode: blocklist pt-BR + cache Redis instantâneo; IA roda em background),
+        // SKU disponível, normalização de vídeo e checagem SuperFrete TODOS EM PARALELO.
+        const [moderation, sku, videoMetadata, resolvedFulfillmentModes] = await Promise.all([
+            data.isDuplicate
+                ? Promise.resolve(null)
+                : moderateProductContent({
+                    name: data.name,
+                    description: data.description,
+                    userId: finalPartnerId,
+                    asyncMode: true,
+                }),
+            baseSku && (isAutoSku || data.isDuplicate)
+                ? generateAvailableSKU(admin, finalPartnerId, baseSku)
+                : Promise.resolve(baseSku),
+            normalizeVideoMetadata({
+                video_type: data.videoType || (data.videoUrl ? "youtube" : null),
+                video_url: data.videoUrl || null,
+                video_thumbnail: data.videoThumbnail || null,
+                video_duration: data.videoDuration || null,
+                video_provider_id: data.videoProviderId || null,
+            }),
+            (async () => {
+                if (Array.isArray(explicitFulfillmentModes) && explicitFulfillmentModes.length > 0) {
+                    return explicitFulfillmentModes
+                }
+                if (!shouldCheckSuperFrete) return undefined
+                try {
+                    const { data: sfInt } = await admin
+                        .from("partner_integrations")
+                        .select("id")
+                        .eq("partner_id", finalPartnerId)
+                        .eq("provider", "superfrete")
+                        .eq("status", "connected")
+                        .maybeSingle()
+                    if (sfInt?.id) return ["delivery", "pickup", "shipping"]
+                } catch { }
+                return undefined
+            })(),
+        ])
+
+        // Blocklist local e cache de textos reprovados bloqueiam imediatamente;
+        // textos novos (infraFailure/degraded) são checados em background via Trigger.dev/after().
         let moderationDeferred = false
-        if (moderationPromise) {
-            const moderation = await moderationPromise
+        if (moderation) {
             if (!moderation.valid) {
                 return errorResponse(moderation.error || "Conteúdo não aprovado pela moderação")
             }
@@ -723,19 +771,13 @@ export async function createProductComprehensiveAction(data: {
             videoMetadata.video_thumbnail = cloned.video_thumbnail
         }
 
-        const admin = getAdminClient()
-
         let finalPrice = data.price
         const numCost = Number(data.costPrice || 0)
         if ((finalPrice === undefined || finalPrice === null || Number(finalPrice) === 0) && numCost > 0) {
-            try {
-                const { data: partnerRec } = await admin.from("partners").select("business_info").eq("id", finalPartnerId).single()
-                const defaultMargin = partnerRec?.business_info?.salesSettings?.defaultMarginPercent
-                if (typeof defaultMargin === "number" && defaultMargin > 0) {
-                    finalPrice = Math.round(numCost * (1 + defaultMargin / 100) * 100) / 100
-                }
-            } catch {
-                // ignore
+            // Reaproveita partnerDataRes já buscado no passo 4 (evita query duplicada em partners)
+            const defaultMargin = (partnerDataRes.data?.business_info as any)?.salesSettings?.defaultMarginPercent
+            if (typeof defaultMargin === "number" && defaultMargin > 0) {
+                finalPrice = Math.round(numCost * (1 + defaultMargin / 100) * 100) / 100
             }
         }
 
@@ -757,24 +799,7 @@ export async function createProductComprehensiveAction(data: {
             unit: data.unit || null,
             brand_id: (data as any).brand_id || (data as any).brandId || null,
             product_type: data.productType || "Físico",
-            fulfillment_modes: await (async () => {
-                const explicit = Array.isArray((data as any).fulfillment_modes)
-                    ? (data as any).fulfillment_modes
-                    : (data as any).fulfillmentModes
-                if (Array.isArray(explicit) && explicit.length > 0) return explicit
-                if ((data.productType || "Físico") !== "Físico") return undefined
-                try {
-                    const { data: sfInt } = await admin
-                        .from("partner_integrations")
-                        .select("id")
-                        .eq("partner_id", finalPartnerId)
-                        .eq("provider", "superfrete")
-                        .eq("status", "connected")
-                        .maybeSingle()
-                    if (sfInt?.id) return ["delivery", "pickup", "shipping"]
-                } catch { }
-                return undefined
-            })(),
+            fulfillment_modes: resolvedFulfillmentModes,
             location: data.location || null,
             location_id: (data as any).location_id || data.locationId || null,
             cost_price: data.costPrice || 0,
@@ -878,95 +903,12 @@ export async function createProductComprehensiveAction(data: {
 
         const createdProductId = insertedProduct.id
 
-        if (moderationDeferred) {
-            await scheduleDeferredTextModeration({
-                entityType: "product",
-                entityId: createdProductId,
-                partnerId: finalPartnerId,
-                autoApprove: !data.requiresManualModeration,
-                texts: [data.name, data.description],
-            })
-        }
-
-        // Agenda checagem assíncrona das imagens no Sightengine
-        await scheduleDeferredImageModeration({
-            entityType: "product",
-            entityId: createdProductId,
-            partnerId: finalPartnerId,
-            images: data.images || [],
-        })
-
-        // IBS/CBS (2027) ainda não fazem parte da RPC de criação: grava direto.
-        // Defaults da operação padrão de 2027 (CST 000 / cClassTrib 000001).
-        // Upsert porque a RPC só cria a linha fiscal quando há dados fiscais.
-        await admin
-            .from("product_fiscal_profiles")
-            .upsert(
-                {
-                    product_id: createdProductId,
-                    cst_ibs_cbs: data.cst_ibs_cbs || "000",
-                    c_class_trib: data.c_class_trib || "000001",
-                },
-                { onConflict: "product_id" },
-            )
-
-        // 6. INSERÇÃO ATÔMICA DE VARIANTES (Se houver)
-        let insertedVariants: any[] = []
-        if (hasVariants) {
-            const usedSkus = new Set<string>()
-            const variantsPayload = rawVariants.map((v: any, index: number) => {
-                const variantName = v.variantName || v.variant_name || v.name || `Variante ${index + 1}`
-                const variantType = v.variantType || v.variant_type || v.type || null
-                const variantValue = v.variantValue || v.variant_value || v.value || null
-                let variantSku = (v.sku && String(v.sku).trim()) ? String(v.sku).trim() : `${productData.sku}-${index + 1}`
-                let counter = 2
-                while (usedSkus.has(variantSku.toLowerCase())) {
-                    variantSku = `${variantSku}-${counter}`
-                    counter++
-                }
-                usedSkus.add(variantSku.toLowerCase())
-
-                const priceAdjustment = Number(v.price !== undefined ? v.price : (v.price_adjustment !== undefined ? v.price_adjustment : 0)) || 0
-                const stockQuantity = Number(v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity !== undefined ? v.stock_quantity : (v.stock !== undefined ? v.stock : 0))) || 0
-                const image = v.image || v.image_url || v.variant_options?.image || null
-                const imageAttribute = v.imageAttribute || v.image_attribute || v.variant_options?.image_attribute || null
-                const isActive = v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : (v.status !== undefined ? v.status : true))
-
-                return {
-                    product_id: createdProductId,
-                    variant_name: sanitizeInput(variantName, 150),
-                    variant_type: variantType ? sanitizeInput(variantType, 100) : null,
-                    variant_value: variantValue ? sanitizeInput(variantValue, 100) : null,
-                    sku: variantSku,
-                    price_adjustment: priceAdjustment,
-                    stock_quantity: stockQuantity,
-                    variant_options: image
-                        ? {
-                            image,
-                            ...(imageAttribute ? { image_attribute: imageAttribute } : {}),
-                        }
-                        : null,
-                    is_active: isActive !== false,
-                }
-            })
-
-            const { data: variantsData, error: variantsError } = await admin
-                .from("product_variants")
-                .upsert(variantsPayload, { onConflict: 'sku' })
-                .select()
-
-            if (variantsError) {
-                console.error("Erro ao salvar variantes durante criação do produto:", variantsError)
-            } else {
-                insertedVariants = variantsData || []
-            }
-        }
-
-        // 7. INSERÇÃO ATÔMICA DE FORNECEDORES (Se houver)
+        // 6. ESCRITAS PÓS-INSERT CRÍTICAS EM PARALELO (fiscal IBS/CBS + variantes + fornecedores + vídeo se houver)
+        // Nota: brand/brand_id/location/location_id já são gravados pela RPC create_product_transaction,
+        // então só fazemos UPDATE em products quando há metadados de vídeo.
         const rawSuppliers = data.pending_suppliers || data.suppliers || []
-        let insertedSuppliers: any[] = []
-        if (Array.isArray(rawSuppliers) && rawSuppliers.length > 0) {
-            const suppliersPayload = rawSuppliers
+        const suppliersPayload = Array.isArray(rawSuppliers)
+            ? rawSuppliers
                 .filter((s: any) => s && (s.supplier_id || s.id))
                 .map((s: any) => ({
                     product_id: createdProductId,
@@ -975,44 +917,131 @@ export async function createProductComprehensiveAction(data: {
                     cost_price: s.cost_price !== undefined ? Number(s.cost_price) : (s.costPrice !== undefined ? Number(s.costPrice) : null),
                     lead_time_days: s.lead_time_days !== undefined ? Number(s.lead_time_days) : (s.leadTimeDays !== undefined ? Number(s.leadTimeDays) : null),
                 }))
+            : []
 
-            if (suppliersPayload.length > 0) {
-                const { data: suppliersData, error: suppliersError } = await admin
-                    .from("product_suppliers")
-                    .upsert(suppliersPayload, { onConflict: 'product_id,supplier_id' })
-                    .select()
+        const variantsPayload = hasVariants
+            ? (() => {
+                const usedSkus = new Set<string>()
+                return rawVariants.map((v: any, index: number) => {
+                    const variantName = v.variantName || v.variant_name || v.name || `Variante ${index + 1}`
+                    const variantType = v.variantType || v.variant_type || v.type || null
+                    const variantValue = v.variantValue || v.variant_value || v.value || null
+                    let variantSku = (v.sku && String(v.sku).trim()) ? String(v.sku).trim() : `${productData.sku}-${index + 1}`
+                    let counter = 2
+                    while (usedSkus.has(variantSku.toLowerCase())) {
+                        variantSku = `${variantSku}-${counter}`
+                        counter++
+                    }
+                    usedSkus.add(variantSku.toLowerCase())
 
-                if (suppliersError) {
-                    console.error("Erro ao salvar fornecedores durante criação do produto:", suppliersError)
-                } else {
-                    insertedSuppliers = suppliersData || []
-                }
-            }
+                    const priceAdjustment = Number(v.price !== undefined ? v.price : (v.price_adjustment !== undefined ? v.price_adjustment : 0)) || 0
+                    const stockQuantity = Number(v.stockQuantity !== undefined ? v.stockQuantity : (v.stock_quantity !== undefined ? v.stock_quantity : (v.stock !== undefined ? v.stock : 0))) || 0
+                    const image = v.image || v.image_url || v.variant_options?.image || null
+                    const imageAttribute = v.imageAttribute || v.image_attribute || v.variant_options?.image_attribute || null
+                    const isActive = v.isActive !== undefined ? v.isActive : (v.is_active !== undefined ? v.is_active : (v.status !== undefined ? v.status : true))
+
+                    return {
+                        product_id: createdProductId,
+                        variant_name: sanitizeInput(variantName, 150),
+                        variant_type: variantType ? sanitizeInput(variantType, 100) : null,
+                        variant_value: variantValue ? sanitizeInput(variantValue, 100) : null,
+                        sku: variantSku,
+                        price_adjustment: priceAdjustment,
+                        stock_quantity: stockQuantity,
+                        variant_options: image
+                            ? {
+                                image,
+                                ...(imageAttribute ? { image_attribute: imageAttribute } : {}),
+                            }
+                            : null,
+                        is_active: isActive !== false,
+                    }
+                })
+            })()
+            : []
+
+        const hasVideoPatch = !!(videoMetadata.video_url || videoMetadata.video_thumbnail)
+
+        const [
+            _fiscalRes,
+            variantsRes,
+            suppliersRes,
+            _videoRes,
+            _cacheRes,
+        ] = await Promise.all([
+            // IBS/CBS (2027) ainda não fazem parte da RPC de criação: grava direto.
+            admin
+                .from("product_fiscal_profiles")
+                .upsert(
+                    {
+                        product_id: createdProductId,
+                        cst_ibs_cbs: data.cst_ibs_cbs || "000",
+                        c_class_trib: data.c_class_trib || "000001",
+                    },
+                    { onConflict: "product_id" },
+                ),
+            variantsPayload.length > 0
+                ? admin.from("product_variants").upsert(variantsPayload, { onConflict: 'sku' }).select()
+                : Promise.resolve({ data: [], error: null }),
+            suppliersPayload.length > 0
+                ? admin.from("product_suppliers").upsert(suppliersPayload, { onConflict: 'product_id,supplier_id' }).select()
+                : Promise.resolve({ data: [], error: null }),
+            hasVideoPatch
+                ? admin.from("products").update({
+                    video_type: videoMetadata.video_type,
+                    video_url: videoMetadata.video_url,
+                    video_thumbnail: videoMetadata.video_thumbnail,
+                    video_duration: videoMetadata.video_duration,
+                    video_provider_id: videoMetadata.video_provider_id,
+                }).eq("id", createdProductId)
+                : Promise.resolve(null),
+            invalidateProductCache(createdProductId, finalPartnerId, 'create'),
+        ])
+
+        let insertedVariants: any[] = []
+        if (variantsRes?.error) {
+            console.error("Erro ao salvar variantes durante criação do produto:", variantsRes.error)
+        } else {
+            insertedVariants = variantsRes?.data || []
         }
 
-        // 8. Video e campos diretos (brand/location) update garantido
-        const directCreatePatch: any = {}
-        if (productData.brand !== undefined) directCreatePatch.brand = productData.brand
-        if (productData.brand_id !== undefined) directCreatePatch.brand_id = productData.brand_id
-        if (productData.location !== undefined) directCreatePatch.location = productData.location
-        if (productData.location_id !== undefined) directCreatePatch.location_id = productData.location_id
-        if (videoMetadata.video_url || videoMetadata.video_thumbnail) {
-            directCreatePatch.video_type = videoMetadata.video_type
-            directCreatePatch.video_url = videoMetadata.video_url
-            directCreatePatch.video_thumbnail = videoMetadata.video_thumbnail
-            directCreatePatch.video_duration = videoMetadata.video_duration
-            directCreatePatch.video_provider_id = videoMetadata.video_provider_id
-        }
-        if (Object.keys(directCreatePatch).length > 0) {
-            await admin.from("products").update(directCreatePatch).eq("id", createdProductId)
+        let insertedSuppliers: any[] = []
+        if (suppliersRes?.error) {
+            console.error("Erro ao salvar fornecedores durante criação do produto:", suppliersRes.error)
+        } else {
+            insertedSuppliers = suppliersRes?.data || []
         }
 
-        // 9. Revalidação síncrona de Cache e Redis em uma única passagem
-        await invalidateProductCache(createdProductId, finalPartnerId, 'create')
-
-        // 10. Atualização de contadores de imagens (produto + variantes)
-        if (totalImagesCount > 0) {
-            await increment_usage_counter(finalPartnerId, "images_count", totalImagesCount)
+        // 7. TAREFAS NÃO-CRÍTICAS EM BACKGROUND VIA after() (não travam a resposta ao usuário):
+        //    - Moderação de texto via Trigger.dev (moderation-text-job)
+        //    - Moderação de imagens via Trigger.dev (moderation-image-job / Sightengine)
+        //    - Incremento do contador de imagens no plano
+        const productImages = data.images || []
+        if (moderationDeferred || productImages.length > 0 || totalImagesCount > 0) {
+            scheduleInBackground(async () => {
+                await Promise.all([
+                    moderationDeferred
+                        ? scheduleDeferredTextModeration({
+                            entityType: "product",
+                            entityId: createdProductId,
+                            partnerId: finalPartnerId,
+                            autoApprove: !data.requiresManualModeration,
+                            texts: [data.name, data.description],
+                        })
+                        : Promise.resolve(),
+                    productImages.length > 0
+                        ? scheduleDeferredImageModeration({
+                            entityType: "product",
+                            entityId: createdProductId,
+                            partnerId: finalPartnerId,
+                            images: productImages,
+                        })
+                        : Promise.resolve(),
+                    totalImagesCount > 0
+                        ? increment_usage_counter(finalPartnerId, "images_count", totalImagesCount)
+                        : Promise.resolve(),
+                ])
+            }, `product-create:${createdProductId}`)
         }
 
         return successResponse({
@@ -2564,12 +2593,12 @@ export async function searchSuppliersAction(partnerId: string, search: string) {
             const { data } = await supabase.from("suppliers").select("id, name, email, phone, cnpj, cpf, image_url").eq("partner_id", partnerId).order("name").limit(20)
             return { suppliers: await Promise.all((data || []).map(async (supplier: any) => ({ ...supplier, cpf: await decryptCpfIfEncrypted(supplier.cpf) }))) }
         }
-        const term = `%${sanitized}%`
+        const orFilter = buildPostgrestImatchOr(["name", "email", "cnpj", "phone"], sanitized)
         const { data, error } = await supabase
             .from("suppliers")
             .select("id, name, email, phone, cnpj, cpf, image_url")
             .eq("partner_id", partnerId)
-            .or(`name.ilike.${term},email.ilike.${term},cnpj.ilike.${term},phone.ilike.${term}`)
+            .or(orFilter)
             .order("name")
             .limit(20)
         if (error) return { error: error.message }
@@ -3726,7 +3755,8 @@ export async function getERPProductsPageAction(
                 }
 
                 if (search) {
-                    q = q.or(`name.ilike.%${search}%,sku.ilike.%${search}%,brand.ilike.%${search}%,location.ilike.%${search}%,short_id.ilike.%${search}%`)
+                    const searchOr = buildPostgrestImatchOr(["name", "sku", "brand", "location", "short_id"], search)
+                    if (searchOr) q = q.or(searchOr)
                 }
 
                 if (cursor) q = q.or(buildProductsKeysetOrFilter(cursor))
@@ -3894,12 +3924,13 @@ export async function searchProductByBarcodeAction(
         }
 
         // 3. Fallback: Partial SKU match
+        const cleanCodePattern = buildAccentInsensitiveRegex(cleanCode)
         const { data: partialSkuMatch } = await scopeActiveOnly(applyStoreFilter(supabase
             .from("products")
             .select("*, product_variants(id, variant_name, sku, price_adjustment, stock_available, variant_options)")
             .eq("partner_id", resolvedPartnerId)
             .eq("is_active", true)
-            .ilike("sku", `%${cleanCode}%`)))
+            .regexIMatch("sku", cleanCodePattern)))
             .limit(1)
 
         if (partialSkuMatch && partialSkuMatch.length > 0) {
@@ -3912,7 +3943,7 @@ export async function searchProductByBarcodeAction(
             .select("*, product_variants(id, variant_name, sku, price_adjustment, stock_available, variant_options)")
             .eq("partner_id", resolvedPartnerId)
             .eq("is_active", true)
-            .ilike("name", `%${cleanCode}%`)))
+            .regexIMatch("name", cleanCodePattern)))
             .limit(1)
 
         if (nameMatch && nameMatch.length > 0) {

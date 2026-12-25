@@ -39,7 +39,6 @@ export function validatePlanInput(input: {
         if (item.itemType === "product" && !item.productId) throw new Error("Produto inválido no plano.")
         if (item.itemType === "service") {
             if (!item.serviceId) throw new Error("Serviço inválido no plano.")
-            if (!item.staffPartnerUserId) throw new Error("Selecione o profissional para cada serviço.")
         }
     }
 
@@ -92,7 +91,7 @@ export function mapItemsToDb(items: RecurringPlanItem[]) {
         service_id: item.itemType === "service" ? item.serviceId : null,
         quantity: Math.max(Number(item.quantity || 1), 0.001),
         unit_price: item.unitPrice != null ? Number(item.unitPrice) : null,
-        staff_partner_user_id: item.itemType === "service" ? item.staffPartnerUserId : null,
+        staff_partner_user_id: item.itemType === "service" ? item.staffPartnerUserId || null : null,
         preferred_time: item.itemType === "service" ? item.preferredTime || null : null,
         duration_minutes: item.itemType === "service" ? item.durationMinutes || null : null,
         sort_order: item.sortOrder ?? index,

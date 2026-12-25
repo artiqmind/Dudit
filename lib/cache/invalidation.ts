@@ -33,9 +33,9 @@ export async function invalidateProductCache(
     // 2. Synchronize individual product cache (ZSETs and object cache) for direct requests/FTS
     try {
       if (action === 'delete') {
-        await removeFromExploreRedis(productId, "produto", true)
+        await removeFromExploreRedis(productId, "produto", true, false, true)
       } else {
-        await syncToExploreRedis({ id: productId, type: "produto", data: {}, silent: true })
+        await syncToExploreRedis({ id: productId, type: "produto", data: {}, silent: true, skipVersionBump: true })
       }
     } catch (error) {
       console.error(`[CACHE] Erro ao sincronizar ZSETs do Redis:`, error)
@@ -205,9 +205,9 @@ export async function invalidateServiceCache(
   if (!options?.silent) {
     try {
       if (action === 'delete') {
-        await removeFromExploreRedis(serviceId, "servico", true)
+        await removeFromExploreRedis(serviceId, "servico", true, false, true)
       } else {
-        await syncToExploreRedis({ id: serviceId, type: "servico", data: {}, silent: true })
+        await syncToExploreRedis({ id: serviceId, type: "servico", data: {}, silent: true, skipVersionBump: true })
       }
     } catch (error) {
       console.error(`[CACHE] Erro ao sincronizar servico no Redis:`, error)

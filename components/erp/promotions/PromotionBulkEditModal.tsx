@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button, Input, RadioButton, MoneyInput } from "@/components/reusable"
 import { DatePicker } from "@/components/reusable/DatePicker"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import SelectCustomerSheet from "@/components/erp/clientes/SelectCustomerSheet"
 import {
@@ -108,10 +109,11 @@ export default function PromotionBulkEditModal({
     }
 
     const selectedCustomers = scopeData.customers.filter((c: any) => customerIds.includes(c.id))
-    const searchedCustomers = custSearch.trim()
+    const normalizedCustSearch = normalizeText(custSearch).trim()
+    const searchedCustomers = normalizedCustSearch
         ? selectedCustomers.filter((c: any) =>
-            c.name.toLowerCase().includes(custSearch.toLowerCase()) ||
-            String(c.email || "").toLowerCase().includes(custSearch.toLowerCase())
+            normalizeText(c.name).includes(normalizedCustSearch) ||
+            normalizeText(c.email).includes(normalizedCustSearch)
         )
         : selectedCustomers
 

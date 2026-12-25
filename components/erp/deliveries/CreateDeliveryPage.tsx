@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useCallback, useEffect } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { toast } from "@/hooks/use-notification"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useSidebar } from "@/lib/sidebar-context"
 import { UnsavedChangesDialog } from "@/components/reusable/UnsavedChangesDialog"
 import SavingStatusModal from "@/components/reusable/SavingStatusModal"
@@ -265,9 +266,9 @@ export default function CreateDeliveryPage({
     const orderPicker = usePickerBucket<OrderPickerItem>(
         () => fetchDeliveryOrderBucketAction(partnerId, editDeliveryId) as Promise<OrderPickerItem[]>,
         (order, q) =>
-            String(order.displayId || "").toLowerCase().includes(q) ||
-            String(order.orderNumber || "").toLowerCase().includes(q) ||
-            String(order.customer?.name || "").toLowerCase().includes(q),
+            normalizeText(order.displayId).includes(q) ||
+            normalizeText(order.orderNumber).includes(q) ||
+            normalizeText(order.customer?.name).includes(q),
         { pageSize: 10 }
     )
 

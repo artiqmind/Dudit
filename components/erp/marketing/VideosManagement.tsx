@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { useEntityState } from "@/hooks/use-entity-state"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { usePermissions } from "@/lib/permission-context"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
@@ -96,9 +97,9 @@ export default function VideosManagement({ initialVideos }: { initialVideos?: Co
     useEffect(() => { setPage(1) }, [debouncedSearch, activeTab])
 
     const filteredVideos = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const filtered = videos.filter((v) => {
-            const searchMatch = !term || v.title?.toLowerCase().includes(term) || v.description?.toLowerCase().includes(term)
+            const searchMatch = !term || normalizeText(v.title).includes(term) || normalizeText(v.description).includes(term)
             const tabMatch =
                 activeTab === "Todos" ||
                 (activeTab === "Pendentes" && v.moderation_status === "pending_moderation") ||

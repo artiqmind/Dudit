@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { usePermissions } from "@/lib/permission-context"
 import { useEntityPage } from "@/hooks/use-entity-page"
 import { useNotification } from "@/hooks/use-notification"
@@ -275,12 +276,13 @@ export default function RecurringPlansPage({
     const filteredPlans = useMemo(() => {
         if (!rawPlans) return []
 
-        const term = debouncedSearch.toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
 
         const filtered = rawPlans
             .filter((p: any) => {
-                const nameMatch = (p.name || "").toLowerCase().includes(term)
-                const descMatch = (p.description || "").toLowerCase().includes(term)
+                if (!term) return true
+                const nameMatch = normalizeText(p.name).includes(term)
+                const descMatch = normalizeText(p.description).includes(term)
                 return nameMatch || descMatch
             })
             .filter((p: any) => {

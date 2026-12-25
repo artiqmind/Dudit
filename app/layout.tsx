@@ -22,6 +22,7 @@ import { PostHogProvider } from "@/providers/posthog-provider"
 import { getBannedUserProfile, getCachedBanStatus } from "@/lib/auth/ban-check"
 import BannedView from "@/components/admin/BannedView"
 import { AuthHashErrorHandler } from "@/components/auth/AuthHashErrorHandler"
+import { DeploymentSkewHandler } from "@/components/DeploymentSkewHandler"
 import { versionedIconUrl } from "@/lib/pwa-icons"
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -195,6 +196,7 @@ export default async function RootLayout({
                     <PostHogProvider>
                         <SupabaseProvider initialUser={user} initialSessionData={null}>
                             <AuthHashErrorHandler />
+                            <DeploymentSkewHandler />
                             <QueryProvider>
                                 <GlobalAnnouncementBanner initialAnnouncement={initialAnnouncement} />
                                 <NavigationProgressBar />

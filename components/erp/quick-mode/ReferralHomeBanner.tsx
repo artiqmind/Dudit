@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Button, Badge } from "@/components/reusable"
-import { CheckIcon, ChevronRightIcon, CopyIcon, GiftIcon, Users } from "@/lib/icons"
+import { Button, ListItem } from "@/components/reusable"
+import { CheckIcon, ChevronRightIcon, CopyIcon, GiftIcon } from "@/lib/icons"
 import { getMyReferralDashboardAction, type MyReferralDashboardData } from "@/app/actions/referrals"
 import { useNotification } from "@/hooks/use-notification"
 import { formatCurrency } from "@/lib/utils"
@@ -52,65 +52,50 @@ export function ReferralHomeBanner() {
     const pendingAmount = data?.summary.pendingAmount ?? 0
     const percentLabel = `${Math.round((data?.commissionRate ?? 0.2) * 100)}%`
 
+    const networkLabel = loading
+        ? "Carregando sua rede..."
+        : totalReferrals === 0
+            ? "Nenhum convidado ainda"
+            : `${totalReferrals} ${totalReferrals === 1 ? "convidado" : "convidados"} · ${activePaidReferrals} ${activePaidReferrals === 1 ? "assinante" : "assinantes"}`
+
     return (
-        <section className="rounded-2xl bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-4 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
-                        <GiftIcon size={18} />
-                    </span>
-                    <div className="min-w-0">
-                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                            Indique e ganhe {percentLabel} todo mês
-                        </p>
-                        <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
-                            Quem você indicar ganha 15 dias grátis na Dudit.
-                        </p>
+        <ListItem
+            icon={<GiftIcon className="text-brand-green w-5 h-5 shrink-0" />}
+            title={`Indique e ganhe ${percentLabel} todo mês`}
+            description="Quem você indicar ganha 15 dias grátis na Dudit e você recebe comissão recorrente."
+            className="px-4 py-3 h-full"
+            right={
+                <div className="flex flex-col items-start sm:items-end gap-2">
+                    <div className="flex items-center gap-2">
+                        {loading ? (
+                            <div className="h-9 w-32 rounded-xl bg-brand-gray dark:bg-dark-border/50 animate-pulse" />
+                        ) : (
+                            <span className="px-3 py-2 rounded-xl border border-dashed border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-background/40 text-sm font-bold tracking-wider font-mono text-brand-dark dark:text-dark-heading">
+                                {data?.referralCode || "-"}
+                            </span>
+                        )}
+                        <Button
+                            onClick={handleCopyLink}
+                            disabled={loading || !data?.referralLink}
+                            leftIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                        >
+                            {copied ? "Link copiado!" : "Copiar link"}
+                        </Button>
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => router.push(REFERRAL_TAB_URL)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-green hover:underline cursor-pointer"
+                    >
+                        {networkLabel}
+                        {!loading && pendingAmount > 0 && ` · ${formatCurrency(pendingAmount)} a receber`}
+                        <span className="inline-flex items-center gap-0.5">
+                            · Ver rede
+                            <ChevronRightIcon size={13} />
+                        </span>
+                    </button>
                 </div>
-                {!loading && pendingAmount > 0 && (
-                    <Badge variant="green" className="text-[11px] px-2 py-0.5 shrink-0">
-                        {formatCurrency(pendingAmount)}
-                    </Badge>
-                )}
-            </div>
-
-            <div className="flex items-center gap-2 rounded-xl border border-dashed border-brand-border dark:border-dark-border bg-brand-gray/30 dark:bg-dark-background/40 pl-3 pr-1.5 py-1.5">
-                {loading ? (
-                    <div className="h-5 w-28 rounded bg-brand-gray dark:bg-dark-border/50 animate-pulse" />
-                ) : (
-                    <span className="flex-1 min-w-0 truncate text-sm font-bold tracking-wider font-mono text-brand-dark dark:text-dark-heading">
-                        {data?.referralCode || "-"}
-                    </span>
-                )}
-                <Button
-                    onClick={handleCopyLink}
-                    disabled={loading || !data?.referralLink}
-                    className="h-8 px-3 text-xs shrink-0"
-                    leftIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-                >
-                    {copied ? "Link copiado!" : "Copiar link"}
-                </Button>
-            </div>
-
-            <button
-                type="button"
-                onClick={() => router.push(REFERRAL_TAB_URL)}
-                className="group flex items-center justify-between gap-2 text-xs text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading transition-colors cursor-pointer"
-            >
-                <span className="flex items-center gap-1.5 min-w-0">
-                    <Users size={14} className="shrink-0" />
-                    {loading
-                        ? "Carregando sua rede..."
-                        : totalReferrals === 0
-                            ? "Nenhum convidado ainda"
-                            : `${totalReferrals} ${totalReferrals === 1 ? "convidado" : "convidados"} · ${activePaidReferrals} ${activePaidReferrals === 1 ? "assinante" : "assinantes"}`}
-                </span>
-                <span className="inline-flex items-center gap-0.5 font-semibold text-brand-green shrink-0">
-                    Ver rede
-                    <ChevronRightIcon size={14} />
-                </span>
-            </button>
-        </section>
+            }
+        />
     )
 }

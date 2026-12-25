@@ -1,7 +1,6 @@
 import { ERPPageHeader } from "@/components/erp/page-header-state"
 import ProductsPage from "@/components/erp/product/ProductsPage"
 import { DinoNationalTipWidget } from "@/components/erp/DinoNationalTipWidget"
-import { getERPProductsPageAction } from "@/app/actions/erp/products"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
@@ -21,32 +20,18 @@ export default async function ProductsPageServer() {
         return <AccessDenied />
     }
     const partnerId = context.partnerId
-    const activeStoreId = context.activeStoreId || null
 
-    const dataStartedAt = performance.now()
-    const [page, plan] = await Promise.all([
-        getERPProductsPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId || undefined, filters: { includeArchived: true } }),
-        getPartnerPlan(partnerId).catch(() => null),
-    ])
+    const plan = await getPartnerPlan(partnerId).catch(() => null)
     const planSlug = plan?.slug || "free"
     const superFreteAccess =
         planSlug === "escalar"
             ? true
             : await hasSuperFreteAccess(partnerId, planSlug).catch(() => false)
-    await traceRequestPhase("erp.products.page_data", dataStartedAt, {
-        success: page.success,
-        resultCount: page.success ? page.items.length : 0,
-        hasMore: page.success ? page.hasMore : false,
-    })
-    if (!page.success) {
-        await traceRequestPhase("erp.products.total", pageStartedAt, { authorized: true, success: false })
-        throw new Error(page.error || "Erro ao carregar produtos.")
-    }
 
     await traceRequestPhase("erp.products.total", pageStartedAt, {
         authorized: true,
         success: true,
-        resultCount: page.items.length,
+        mode: "client-cache",
     })
 
     return (
@@ -54,9 +39,6 @@ export default async function ProductsPageServer() {
             <ERPPageHeader title="Produtos" />
             <FadeIn className="p-4">
                 <ProductsPage
-                    products={page.items}
-                    initialNextCursor={page.nextCursor}
-                    initialHasMore={page.hasMore}
                     partnerId={partnerId}
                     suppliers={[]}
                 />

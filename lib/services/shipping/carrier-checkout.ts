@@ -537,11 +537,14 @@ async function applyFreeShippingToResult(
     storeId?: string | null
     toPostalCode: string
     orderSubtotal?: number | null
+    preloadedRules?: Promise<CarrierFreeShippingRule[]>
   },
 ): Promise<CarrierQuoteResult> {
   if (!result.available) return result
 
-  const rules = await loadCarrierFreeShippingRules(supabase, input.partnerId, input.storeId)
+  const rules = input.preloadedRules
+    ? await input.preloadedRules
+    : await loadCarrierFreeShippingRules(supabase, input.partnerId, input.storeId)
   const evaluation = evaluateCarrierFreeShipping({
     destinationCep: input.toPostalCode,
     orderSubtotal: input.orderSubtotal,
@@ -575,16 +578,21 @@ export async function quoteCarrierFreightOptions(
     return { available: false, reason: "invalid_destination" }
   }
 
-  if (input.enforceStateRestriction !== false) {
-    const eligibility = await getCarrierStateEligibility(supabase, {
-      partnerId: input.partnerId,
-      storeId: input.storeId,
-      toPostalCode,
-    })
-    if (!eligibility.allowed) {
-      return { available: false, reason: "state_not_allowed" }
-    }
-  }
+  // Inicia regras de frete grátis e elegibilidade de estado em paralelo desde o início
+  // para eliminar roundtrips sequenciais ao DB antes e depois da cotação.
+  const freeShippingRulesPromise = loadCarrierFreeShippingRules(
+    supabase,
+    input.partnerId,
+    input.storeId,
+  )
+  const eligibilityPromise =
+    input.enforceStateRestriction !== false
+      ? getCarrierStateEligibility(supabase, {
+          partnerId: input.partnerId,
+          storeId: input.storeId,
+          toPostalCode,
+        })
+      : null
 
   const itemsKey = input.items && input.items.length > 0
     ? input.items.map((i) => `${i.productId || ""}:${i.quantity || 1}`).sort().join(",")
@@ -593,21 +601,35 @@ export async function quoteCarrierFreightOptions(
   const fastNow = Date.now()
   const fastCached = carrierFastCache.get(fastKey)
   if (fastCached && fastNow - fastCached.at <= CARRIER_QUOTE_TTL_MS) {
+    if (eligibilityPromise) {
+      const eligibility = await eligibilityPromise
+      if (!eligibility.allowed) {
+        return { available: false, reason: "state_not_allowed" }
+      }
+    }
     return applyFreeShippingToResult(supabase, fastCached.result, {
       partnerId: input.partnerId,
       storeId: input.storeId,
       toPostalCode,
       orderSubtotal: input.orderSubtotal,
+      preloadedRules: freeShippingRulesPromise,
     })
   }
   const fastInflight = carrierFastInflight.get(fastKey)
   if (fastInflight) {
-    const raw = await fastInflight
+    const [eligibility, raw] = await Promise.all([
+      eligibilityPromise ?? Promise.resolve(null),
+      fastInflight,
+    ])
+    if (eligibility && !eligibility.allowed) {
+      return { available: false, reason: "state_not_allowed" }
+    }
     return applyFreeShippingToResult(supabase, raw, {
       partnerId: input.partnerId,
       storeId: input.storeId,
       toPostalCode,
       orderSubtotal: input.orderSubtotal,
+      preloadedRules: freeShippingRulesPromise,
     })
   }
 
@@ -619,9 +641,10 @@ export async function quoteCarrierFreightOptions(
             .map((i) => i.productId!)
         : []
 
-    // Paraleliza contexto do parceiro (plano + integração + CEP origem) com a busca
-    // de dimensões em product_logistics para economizar um roundtrip completo ao DB.
-    const [ctx, dbLogisticsResult] = await Promise.all([
+    // Paraleliza elegibilidade de estado + contexto do parceiro (plano + integração + CEP origem)
+    // + dimensões em product_logistics para economizar 2 roundtrips sequenciais ao DB.
+    const [eligibility, ctx, dbLogisticsResult] = await Promise.all([
+      eligibilityPromise ?? Promise.resolve(null),
       loadCarrierContext(supabase, input.partnerId, toPostalCode),
       missingProductIds.length > 0
         ? supabase
@@ -630,6 +653,9 @@ export async function quoteCarrierFreightOptions(
             .in("product_id", missingProductIds)
         : Promise.resolve({ data: null as any[] | null }),
     ])
+    if (eligibility && !eligibility.allowed) {
+      return { available: false, reason: "state_not_allowed" }
+    }
     if (!ctx.ok) return { available: false, reason: ctx.reason }
 
     const { providers, fromPostalCode } = ctx
@@ -871,6 +897,7 @@ export async function quoteCarrierFreightOptions(
       storeId: input.storeId,
       toPostalCode,
       orderSubtotal: input.orderSubtotal,
+      preloadedRules: freeShippingRulesPromise,
     })
   } finally {
     carrierFastInflight.delete(fastKey)

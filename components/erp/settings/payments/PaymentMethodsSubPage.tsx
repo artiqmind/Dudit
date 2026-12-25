@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "framer-motion"
 import { AlertModal, Button, Checkbox, IconPlaceholder, SavingStatusModal } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { SelectionBanner } from "@/components/reusable/SelectionBanner"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
@@ -165,18 +166,19 @@ export function PaymentMethodsSubPage({ partner, paymentMethods, handleBack, onE
     }, [methods])
 
     const filteredMethods = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
 
         return methods.filter((method) => {
             const typeLabel = getPaymentTypeLabel(method)
-            const brands = String(method.card_brand || "").toLowerCase().replaceAll("_", " ")
+            const brands = normalizeText(method.card_brand).replaceAll("_", " ")
             const statusLabel = method.is_active ? "Ativo" : "Inativo"
 
             const searchMatch =
                 !term ||
-                String(method.name || "").toLowerCase().includes(term) ||
-                String(method.payment_type || "").toLowerCase().includes(term) ||
-                String(method.type || "").toLowerCase().includes(term) ||
+                normalizeText(method.name).includes(term) ||
+                normalizeText(method.payment_type).includes(term) ||
+                normalizeText(method.type).includes(term) ||
+                normalizeText(typeLabel).includes(term) ||
                 brands.includes(term)
 
             const typeMatch = filters.type.length === 0 || filters.type.includes(typeLabel)

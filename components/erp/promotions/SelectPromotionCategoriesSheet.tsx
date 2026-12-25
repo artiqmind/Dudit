@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react"
 import { SearchIcon, PlusIcon, XIcon, CheckCircleIcon, TagIcon } from "@/lib/icons"
 import { Badge, Button, Input, IconPlaceholder, Tabs, TabsList, TabsTrigger } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -133,7 +134,7 @@ export default function SelectPromotionCategoriesSheet({
   const zIndex = useModalLayer(isOpen)
 
   const filteredCategories = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = normalizeText(search).trim()
     const list = activeTab === "products" ? categories : serviceCategories
     const sorted = [...list].sort((a, b) => {
       const aInactive = a.isActive === false ? 1 : 0
@@ -143,7 +144,7 @@ export default function SelectPromotionCategoriesSheet({
     })
 
     if (!term) return sorted
-    return sorted.filter((item) => item.name.toLowerCase().includes(term))
+    return sorted.filter((item) => normalizeText(item.name).includes(term))
   }, [categories, serviceCategories, search, activeTab])
 
   const content = (

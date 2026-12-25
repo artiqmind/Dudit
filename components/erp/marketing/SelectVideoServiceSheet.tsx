@@ -4,6 +4,7 @@ import React, { useMemo, useState, useEffect } from "react"
 import { SearchIcon, PlusIcon, XIcon, CheckCircleIcon, ServiceIcon } from "@/lib/icons"
 import { Badge, Button, Input, IconPlaceholder, ThreeDotsLoader } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -58,7 +59,7 @@ export default function SelectVideoServiceSheet({
     }, [isOpen, partnerId, selectedId])
 
     const filteredServices = useMemo(() => {
-        const term = search.trim().toLowerCase()
+        const term = normalizeText(search).trim()
         const sorted = [...services].sort((a, b) => {
             const aInactive = a.is_active === false ? 1 : 0
             const bInactive = b.is_active === false ? 1 : 0
@@ -66,7 +67,7 @@ export default function SelectVideoServiceSheet({
             return a.name.localeCompare(b.name)
         })
         if (!term) return sorted
-        return sorted.filter((item) => item.name.toLowerCase().includes(term))
+        return sorted.filter((item) => normalizeText(item.name).includes(term))
     }, [services, search])
 
     const selectedService = tempSelected ? services.find((s) => s.id === tempSelected) : null

@@ -25,13 +25,13 @@ const HOME_NAV_ITEMS: NavItem[] = [
     {
         name: "Serviços",
         href: (city: string) => `/explorar/${city}?type=servicos`,
-        icon_url: null,
+        icon_url: "https://img.dudit.com.br/static/categories/Servicos.png",
         fallbackIcon: "wrench",
     },
     {
         name: "Lojas",
         href: (city: string) => `/explorar/${city}?type=vitrines`,
-        icon_url: null,
+        icon_url: "https://img.dudit.com.br/static/categories/Lojas.png",
         fallbackIcon: "store",
     },
     {

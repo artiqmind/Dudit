@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { SearchIcon, XIcon, BoxIcon } from "@/lib/icons"
 import { Button, Checkbox, Input, IconPlaceholder } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -84,7 +85,7 @@ export default function SelectPromotionProductsSheet({
   }
 
   const filteredProducts = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = normalizeText(search).trim()
 
     const list = products.filter((item) => {
       // Somente produtos realmente ativos (exclui inativos, arquivados e excluídos)
@@ -98,9 +99,9 @@ export default function SelectPromotionProductsSheet({
 
     return sorted.filter((item) => {
       return (
-        item.name.toLowerCase().includes(term) ||
-        String(item.category || "").toLowerCase().includes(term) ||
-        String(item.sku || "").toLowerCase().includes(term)
+        normalizeText(item.name).includes(term) ||
+        normalizeText(item.category).includes(term) ||
+        normalizeText(item.sku).includes(term)
       )
     })
   }, [products, search])

@@ -14,7 +14,6 @@ const lastUsedWriteCache = new Map<string, number>()
 export interface AuthenticatedPublicApiContext {
   keyId: string
   partnerId: string
-  partnerName: string
   scopes: string[]
 }
 
@@ -115,12 +114,26 @@ export async function authenticatePublicApiRequest(
   const { data: keyRow, error } = await supabase
     .from("partner_api_keys")
     .select(
-      "id, partner_id, scopes, is_active, revoked_at, partners ( id, name, is_active, erp_disabled, deleted_at )"
+      "id, partner_id, scopes, is_active, revoked_at, partners ( id, is_active, erp_disabled )"
     )
     .eq("key_hash", keyHash)
     .maybeSingle()
 
-  if (error || !keyRow || !keyRow.is_active || keyRow.revoked_at) {
+  if (error) {
+    console.error("[public-api] Failed to verify API key:", error)
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: "internal_error",
+          message: "Erro ao validar chave de API.",
+        },
+        { status: 500 }
+      ),
+    }
+  }
+
+  if (!keyRow || !keyRow.is_active || keyRow.revoked_at) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -134,7 +147,7 @@ export async function authenticatePublicApiRequest(
   }
 
   const partner = Array.isArray(keyRow.partners) ? keyRow.partners[0] : keyRow.partners
-  if (!partner || partner.deleted_at || partner.is_active === false) {
+  if (!partner || partner.is_active === false || partner.erp_disabled === true) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -185,7 +198,6 @@ export async function authenticatePublicApiRequest(
     context: {
       keyId: keyRow.id,
       partnerId: keyRow.partner_id,
-      partnerName: partner.name || "",
       scopes,
     },
   }

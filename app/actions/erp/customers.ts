@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { revalidateCustomers } from "@/lib/utils/revalidation"
@@ -1258,9 +1259,11 @@ export async function getERPCustomersPageAction(
         }
 
         if (search) {
-          q = q.or(
-            `name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,phone_fixed.ilike.%${search}%,cnpj.ilike.%${search}%,nome_fantasia.ilike.%${search}%,razao_social.ilike.%${search}%,notes.ilike.%${search}%`,
+          const searchOr = buildPostgrestImatchOr(
+            ["name", "email", "phone", "phone_fixed", "cnpj", "nome_fantasia", "razao_social", "notes"],
+            search,
           )
+          if (searchOr) q = q.or(searchOr)
         }
 
         if (cursor) q = q.or(buildCustomersKeysetOrFilter(cursor))

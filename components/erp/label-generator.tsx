@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input, Checkbox } from "@/components/reusable"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { formatCurrency } from "@/lib/utils"
 import { PrinterIcon } from "@/lib/icons"
 import { LABEL_PRESETS } from "@/lib/labels/presets"
@@ -41,11 +42,13 @@ export function LabelGenerator({ products, maxInstallments }: { products: Produc
   const [selectedProducts, setSelectedProducts] = useState<SelectedProduct[]>([])
   const [showPrintModal, setShowPrintModal] = useState(false)
 
+  const normalizedSearch = normalizeText(search).trim()
   const filteredProducts = products.filter(
     (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.sku?.toLowerCase().includes(search.toLowerCase()) ||
-      p.gtin?.toLowerCase().includes(search.toLowerCase()),
+      !normalizedSearch ||
+      normalizeText(p.name).includes(normalizedSearch) ||
+      normalizeText(p.sku).includes(normalizedSearch) ||
+      normalizeText(p.gtin).includes(normalizedSearch),
   )
 
   const toggleProductSelection = (productId: string) => {

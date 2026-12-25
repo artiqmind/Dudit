@@ -78,7 +78,7 @@ export default async function ERPDashboardPage(props: { searchParams?: Promise<{
                                 </Suspense>
                             </div>
                         </header>
-                        <Suspense fallback={<ReportsSkeleton />}>
+                        <Suspense key={`${period}-${compare}-${compareFrom || ""}-${compareTo || ""}`} fallback={<ReportsSkeleton />}>
                             <GeneralTab partnerId={partnerId} sells={activeResources} period={period} compare={compare} compareFrom={compareFrom} compareTo={compareTo} />
                         </Suspense>
                     </div>

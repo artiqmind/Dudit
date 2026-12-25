@@ -1258,12 +1258,16 @@ export const HorizontalCarousel = ({
     onSeeAll,
     seeAllHref,
     banner,
-    itemWidthClass = "w-[230px]"
+    itemWidthClass = "w-[230px]",
+    hasMore = false,
+    isLoadingMore = false,
+    onLoadMore,
+    renderLoadingPlaceholder,
 }: {
     title: string
     subtitle?: string
     items: any[]
-    renderItem: (item: any) => React.ReactNode
+    renderItem: (item: any, idx?: number) => React.ReactNode
     onSeeAll?: () => void
     seeAllHref?: string
     banner?: {
@@ -1274,24 +1278,29 @@ export const HorizontalCarousel = ({
         link?: string
     }
     itemWidthClass?: string
+    hasMore?: boolean
+    isLoadingMore?: boolean
+    onLoadMore?: () => void
+    renderLoadingPlaceholder?: () => React.ReactNode
 }) => {
     const scrollContainerRef = useRef<HTMLDivElement>(null)
+    const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
     const [showLeftArrow, setShowLeftArrow] = useState(false)
     const [showRightArrow, setShowRightArrow] = useState(false)
     const [showLeftShadow, setShowLeftShadow] = useState(false)
     const [showRightShadow, setShowRightShadow] = useState(false)
 
-    const checkScroll = () => {
+    const checkScroll = useCallback(() => {
         const el = scrollContainerRef.current
         if (el) {
             const hasLeftScroll = el.scrollLeft > 2
             const hasRightScroll = el.scrollLeft + el.clientWidth < el.scrollWidth - 5
             setShowLeftArrow(hasLeftScroll)
-            setShowRightArrow(hasRightScroll)
+            setShowRightArrow(hasRightScroll || hasMore)
             setShowLeftShadow(hasLeftScroll)
-            setShowRightShadow(hasRightScroll)
+            setShowRightShadow(hasRightScroll || hasMore)
         }
-    }
+    }, [hasMore])
 
     useEffect(() => {
         const el = scrollContainerRef.current
@@ -1320,7 +1329,51 @@ export const HorizontalCarousel = ({
             cancelAnimationFrame(rafId)
             clearTimeout(debounceTimer)
         }
-    }, [items])
+    }, [items, hasMore, isLoadingMore, checkScroll])
+
+    // Horizontal infinite scroll (works on desktop, tablet, and mobile)
+    useEffect(() => {
+        const el = scrollContainerRef.current
+        if (!el || !onLoadMore || !hasMore || isLoadingMore) return
+
+        const checkNearEnd = () => {
+            const remaining = el.scrollWidth - (el.scrollLeft + el.clientWidth)
+            if (remaining <= 360) {
+                onLoadMore()
+            }
+        }
+
+        let observer: IntersectionObserver | null = null
+        const sentinel = loadMoreSentinelRef.current
+        if (sentinel && typeof IntersectionObserver !== "undefined") {
+            observer = new IntersectionObserver(
+                (entries) => {
+                    if (entries.some((entry) => entry.isIntersecting)) {
+                        onLoadMore()
+                    }
+                },
+                {
+                    root: el,
+                    rootMargin: "0px 360px 0px 0px",
+                    threshold: 0,
+                },
+            )
+            observer.observe(sentinel)
+        }
+
+        let rafId: number
+        const handleScroll = () => {
+            cancelAnimationFrame(rafId)
+            rafId = requestAnimationFrame(checkNearEnd)
+        }
+        el.addEventListener("scroll", handleScroll, { passive: true })
+
+        return () => {
+            observer?.disconnect()
+            el.removeEventListener("scroll", handleScroll)
+            cancelAnimationFrame(rafId)
+        }
+    }, [onLoadMore, hasMore, isLoadingMore, items.length])
 
     const scroll = (direction: 'left' | 'right') => {
         const el = scrollContainerRef.current
@@ -1415,10 +1468,32 @@ export const HorizontalCarousel = ({
                         </div>
                     )}
                     {items.map((item, idx) => (
-                        <div key={idx} className={`snap-start shrink-0 ${itemWidthClass}`}>
-                            {renderItem(item)}
+                        <div key={item?.id ?? idx} className={`snap-start shrink-0 ${itemWidthClass}`}>
+                            {renderItem(item, idx)}
                         </div>
                     ))}
+                    {isLoadingMore && (
+                        renderLoadingPlaceholder ? (
+                            renderLoadingPlaceholder()
+                        ) : (
+                            Array.from({ length: 2 }).map((_, i) => (
+                                <div
+                                    key={`carousel-skeleton-${i}`}
+                                    className={`snap-start shrink-0 ${itemWidthClass} animate-pulse`}
+                                    aria-hidden="true"
+                                >
+                                    <div className="w-full aspect-[4/5] rounded-[16px] bg-brand-gray dark:bg-dark-border/30" />
+                                </div>
+                            ))
+                        )
+                    )}
+                    {hasMore && (
+                        <div
+                            ref={loadMoreSentinelRef}
+                            className="shrink-0 w-1 h-full pointer-events-none"
+                            aria-hidden="true"
+                        />
+                    )}
                 </div>
 
                 {/* Subtle edge shadows to indicate horizontal scrolling */}

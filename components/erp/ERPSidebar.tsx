@@ -13,11 +13,14 @@ import { useSidebar } from "@/lib/sidebar-context"
 import { Drawer } from "vaul"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { isSystemResourceActive } from "@/lib/system-resources"
 import { StoreSwitcher } from "@/components/store-switcher"
+import { TOUR_ID_BY_NAV_LABEL } from "@/lib/erp/tour-steps"
+import { useStore } from "@/lib/store-context"
+import { prefetchErpRouteData } from "@/lib/erp/route-prefetch"
 
 interface SubMenuItem {
     label: string
@@ -172,6 +175,7 @@ function ErpPlanGatedNavItem({
     itemClass,
     labelClass,
     onNavigate,
+    onIntentPrefetch,
     icon: Icon,
     iconClassName,
     isActiveGroup,
@@ -185,6 +189,7 @@ function ErpPlanGatedNavItem({
     itemClass: string
     labelClass?: string
     onNavigate?: () => void
+    onIntentPrefetch?: () => void
     icon?: React.ComponentType<{ className?: string }>
     iconClassName?: string
     isActiveGroup?: boolean
@@ -234,6 +239,7 @@ function ErpPlanGatedNavItem({
     return (
         <IntentPrefetchLink
             href={href}
+            onIntentPrefetch={onIntentPrefetch}
             onClick={() => {
                 onNavigate?.()
             }}
@@ -248,6 +254,19 @@ export function ERPSidebar() {
     const { isExpanded, toggleSidebar, isMobileOpen, setIsMobileOpen, sidebarCard } = useSidebar()
     const isCollapsed = !isExpanded
     const { canAccessPath: canAccess, businessInfo: contextBusinessInfo, planSlug, partnerId, role, canRbac } = usePermissions()
+    const { selectedStore } = useStore()
+    const queryClient = useQueryClient()
+
+    const handleIntentPrefetch = useCallback(
+        (href: string) => {
+            if (!partnerId) return
+            prefetchErpRouteData(queryClient, href, {
+                partnerId,
+                storeId: selectedStore?.id || null,
+            })
+        },
+        [queryClient, partnerId, selectedStore?.id]
+    )
 
     const { data: sidebarAddons = [] } = useQuery({
         queryKey: ["erp", "partner-addons", partnerId],
@@ -618,6 +637,7 @@ export function ERPSidebar() {
                             return (
                                 <li
                                     key={item.label}
+                                    data-tour={TOUR_ID_BY_NAV_LABEL[item.label]}
                                     className="relative group w-full"
                                     onMouseEnter={() => handleMouseEnter(item.label)}
                                     onMouseLeave={handleMouseLeave}
@@ -649,6 +669,7 @@ export function ERPSidebar() {
                                                                     toggleSubmenu(item.label)
                                                                 }
                                                             }}
+                                                            onIntentPrefetch={() => handleIntentPrefetch(item.href!)}
                                                         >
                                                             {hasSubmenu && !isCollapsed && (
                                                                 <ChevronDownIcon
@@ -665,6 +686,7 @@ export function ERPSidebar() {
                                                 return (
                                                     <IntentPrefetchLink
                                                         href={item.href}
+                                                        onIntentPrefetch={() => handleIntentPrefetch(item.href!)}
                                                         onClick={() => {
                                                             setIsMobileOpen(false)
                                                             setHoveredItem(null)
@@ -811,6 +833,7 @@ export function ERPSidebar() {
                                                                                 "flex items-center px-3 py-2 rounded-lg text-sm transition-colors duration-200 relative z-10",
                                                                                 isActive ? activeClasses : inactiveClasses
                                                                             )}
+                                                                            onIntentPrefetch={() => handleIntentPrefetch(subItem.href)}
                                                                             onNavigate={() => setIsMobileOpen(false)}
                                                                         />
                                                                     )}
@@ -866,6 +889,7 @@ export function ERPSidebar() {
                                                                         hasSellingPackAddon={hasSellingPackAddon}
                                                                         itemClass="w-full text-left px-4 py-2.5 text-sm text-brand-inactive-text hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between group/sub"
                                                                         labelClass={isActive ? "text-brand-green font-medium" : undefined}
+                                                                        onIntentPrefetch={() => handleIntentPrefetch(subItem.href)}
                                                                         onNavigate={() => {
                                                                             setIsMobileOpen(false)
                                                                             setHoveredItem(null)
@@ -953,6 +977,7 @@ export function ERPSidebar() {
                                             {item.href && !hasSubmenu ? (
                                                 <IntentPrefetchLink
                                                     href={item.href}
+                                                    onIntentPrefetch={() => handleIntentPrefetch(item.href!)}
                                                     className={cn(
                                                         "flex items-center gap-3 p-3 rounded-xl transition-colors relative",
                                                         isActive ? activeClasses : inactiveClasses
@@ -1008,6 +1033,7 @@ export function ERPSidebar() {
                                                                     "py-2 px-3 rounded-lg text-sm transition-colors",
                                                                     isActivePath(sub.href) ? activeClasses : inactiveClasses
                                                                 )}
+                                                                onIntentPrefetch={() => handleIntentPrefetch(sub.href)}
                                                                 onNavigate={() => setIsMobileOpen(false)}
                                                             />
                                                         )

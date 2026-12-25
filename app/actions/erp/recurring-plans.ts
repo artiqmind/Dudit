@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { requirePermission } from "@/lib/permissions/access"
 import { requireMinimumPlan } from "@/lib/auth/authorization"
@@ -71,7 +72,8 @@ export async function listRecurringPlansAction(
       query = query.eq("status", options.status)
     }
     if (search) {
-      query = query.or(`name.ilike.%${search.replace(/[%_]/g, "")}%,description.ilike.%${search.replace(/[%_]/g, "")}%`)
+      const searchOr = buildPostgrestImatchOr(["name", "description"], search)
+      if (searchOr) query = query.or(searchOr)
     }
     if (cursor) {
       query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`)

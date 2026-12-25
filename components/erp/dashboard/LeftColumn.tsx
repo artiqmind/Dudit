@@ -32,18 +32,22 @@ export function SummaryCards({ metrics, variant = "grid", showTrend = true }: { 
   const defaultIcons = [MoneyIcon, SalesIcon, TagIcon, Users];
 
   const parseTrend = (trendStr: string) => {
-    if (!trendStr) return { percent: "↑ 0 %", isPositive: true, change: "0%", vsText: "período anterior" };
-    const isPositive = !trendStr.trim().startsWith("-");
+    if (!trendStr) return { percent: "0 %", isPositive: false, isNeutral: true, change: "0%", vsText: "período anterior" };
+    const isNegative = trendStr.trim().startsWith("-");
     const percentMatch = trendStr.match(/([0-9.,]+)%/);
     const percentValue = percentMatch ? percentMatch[1] : "0";
+    const numericVal = parseFloat(percentValue.replace(",", ".")) || 0;
+    const isNeutral = numericVal === 0;
+    const isPositive = !isNegative && !isNeutral;
     const changeMatch = trendStr.match(/^[+-]?[0-9.,]+%/);
     const change = changeMatch ? changeMatch[0] : "0%";
     const vsMatch = trendStr.match(/vs\s+(.+)/i);
     const vsText = vsMatch ? vsMatch[1] : "período anterior";
 
     return {
-      percent: `${isPositive ? "↑" : "↓"} ${percentValue} %`,
+      percent: isNeutral ? "0%" : `${isPositive ? "↑" : "↓"} ${percentValue}%`,
       isPositive,
+      isNeutral,
       change,
       vsText
     };
@@ -58,31 +62,39 @@ export function SummaryCards({ metrics, variant = "grid", showTrend = true }: { 
       <div className="bg-white dark:bg-dark-surface rounded-[24px] border border-brand-border dark:border-dark-border grid grid-cols-1 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-brand-border dark:divide-dark-border w-full">
         {metrics.slice(0, 4).map((metric, i) => {
           const CardIcon = metric.icon || defaultIcons[i % defaultIcons.length];
-          const { percent, isPositive, change, vsText } = parseTrend(metric.trend);
+          const { percent, isPositive, isNeutral, vsText } = parseTrend(metric.trend);
 
           return (
             <div key={i} className="p-6 flex flex-col justify-between">
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex items-center space-x-3">
+              <div className="flex justify-between items-start mb-4 gap-2">
+                <div className="flex items-center space-x-3 min-w-0">
                   <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                     <CardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                   </div>
-                  <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">{metric.title}</span>
+                  <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading truncate">{metric.title}</span>
                 </div>
                 {showTrend && (
                   <span
-                    className={`text-[12px] font-bold px-2.5 py-1 rounded-full flex items-center space-x-1 ${isPositive ? "bg-brand-green-secondary text-brand-green" : "bg-[#fce6e5] text-[#cc4745]"
+                    className={`text-[12px] font-bold px-2.5 py-1 rounded-full flex items-center shrink-0 tabular-nums ${isNeutral
+                      ? "bg-brand-gray/70 dark:bg-dark-border/60 text-brand-inactive-text dark:text-dark-body"
+                      : isPositive
+                        ? "bg-brand-green-secondary text-brand-green"
+                        : "bg-[#fce6e5] text-[#cc4745]"
                       }`}
+                    title={`Comparado a ${vsText}`}
                   >
-                    <span>{percent.split(" ")[0]}</span>
-                    <span>{percent.split(" ")[1]}</span>
-                    <span>{percent.split(" ")[2]}</span>
+                    {percent}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-baseline mt-2 min-w-0">
+              <div className="flex flex-col mt-2 min-w-0">
                 <h2 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none truncate">{metric.value}</h2>
+                {showTrend && metric.previousValue && (
+                  <span className="text-[12px] font-semibold text-brand-inactive-text dark:text-dark-body mt-2 truncate">
+                    vs {metric.previousValue} ({vsText})
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -95,31 +107,39 @@ export function SummaryCards({ metrics, variant = "grid", showTrend = true }: { 
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full h-full">
       {metrics.slice(0, 4).map((metric, i) => {
         const CardIcon = metric.icon || defaultIcons[i % defaultIcons.length];
-        const { percent, isPositive, change, vsText } = parseTrend(metric.trend);
+        const { percent, isPositive, isNeutral, vsText } = parseTrend(metric.trend);
 
         return (
           <div key={i} className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col justify-between">
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex items-center space-x-3">
+            <div className="flex justify-between items-start mb-4 gap-2">
+              <div className="flex items-center space-x-3 min-w-0">
                 <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
                   <CardIcon size={18} className="text-brand-dark dark:text-dark-heading" />
                 </div>
-                <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading">{metric.title}</span>
+                <span className="text-[14px] font-bold text-brand-dark dark:text-dark-heading truncate">{metric.title}</span>
               </div>
               {showTrend && (
                 <span
-                  className={`text-[12px] font-bold px-2.5 py-1 rounded-full flex items-center space-x-1 ${isPositive ? "bg-brand-green-secondary text-brand-green" : "bg-[#fce6e5] text-[#cc4745]"
+                  className={`text-[12px] font-bold px-2.5 py-1 rounded-full flex items-center shrink-0 tabular-nums ${isNeutral
+                    ? "bg-brand-gray/70 dark:bg-dark-border/60 text-brand-inactive-text dark:text-dark-body"
+                    : isPositive
+                      ? "bg-brand-green-secondary text-brand-green"
+                      : "bg-[#fce6e5] text-[#cc4745]"
                     }`}
+                  title={`Comparado a ${vsText}`}
                 >
-                  <span>{percent.split(" ")[0]}</span>
-                  <span>{percent.split(" ")[1]}</span>
-                  <span>{percent.split(" ")[2]}</span>
+                  {percent}
                 </span>
               )}
             </div>
 
-            <div className="flex items-baseline mt-2 min-w-0">
+            <div className="flex flex-col mt-2 min-w-0">
               <h2 className="text-[32px] font-bold text-brand-dark dark:text-dark-heading tracking-tight leading-none truncate">{metric.value}</h2>
+              {showTrend && metric.previousValue && (
+                <span className="text-[12px] font-semibold text-brand-inactive-text dark:text-dark-body mt-2 truncate">
+                  vs {metric.previousValue} ({vsText})
+                </span>
+              )}
             </div>
           </div>
         );

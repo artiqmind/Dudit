@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Button, Checkbox, Input, IconPlaceholder, Badge, Spinner, SelectionBanner, ThreeDotsLoader, InfoCard, FormSection, SidebarCard, ActionsDropdown, DropdownItem, FormTextarea, Separator, FormDropdown, ListItem, Tooltip } from "@/components/reusable"
 import { FadeIn } from "@/components/animations/FadeIn"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/reusable/Tabs"
 import Pagination from "@/components/reusable/Pagination"
@@ -366,13 +367,15 @@ export function XmlImportPageContent({ partnerId, initialImports, planGate }: Xm
             return true
         })
         if (search) {
-            const s = search.toLowerCase()
-            result = result.filter(
-                (imp) =>
-                    imp.supplier_name?.toLowerCase().includes(s) ||
-                    imp.invoice_number?.toLowerCase().includes(s) ||
-                    imp.access_key?.toLowerCase().includes(s)
-            )
+            const s = normalizeText(search).trim()
+            if (s) {
+                result = result.filter(
+                    (imp) =>
+                        normalizeText(imp.supplier_name).includes(s) ||
+                        normalizeText(imp.invoice_number).includes(s) ||
+                        normalizeText(imp.access_key).includes(s)
+                )
+            }
         }
         if (sortConfig) {
             result = [...result].sort((a, b) => {

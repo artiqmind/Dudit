@@ -13,6 +13,7 @@ import {
     matchesRatingFilter,
     matchesShippingFilter,
     mergeCategoryLists,
+    sortCategoriesOutrosLast,
     parseFiltersFromParams,
     resolveExploreRouteParts,
     serializeFiltersToParams,
@@ -81,6 +82,23 @@ describe("categorias", () => {
         const names = merged.map(c => c.name)
         expect(names.filter(n => n === "Alimentação")).toHaveLength(1)
         expect(names).toContain("Varejo")
+    })
+
+    it("mantém categorias Outros sempre no final", () => {
+        const lista = [
+            { name: "Outros Serviços", icon_url: null },
+            { name: "Reformas e Manutenção", icon_url: null },
+            { name: "Outros", icon_url: null },
+            { name: "Beleza e Estética", icon_url: null },
+            { name: "Outros Negócios", icon_url: null },
+        ]
+        expect(sortCategoriesOutrosLast(lista).map(c => c.name)).toEqual([
+            "Reformas e Manutenção",
+            "Beleza e Estética",
+            "Outros Serviços",
+            "Outros",
+            "Outros Negócios",
+        ])
     })
 })
 

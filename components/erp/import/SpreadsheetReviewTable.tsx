@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useMemo, useRef, useEffect, useCallback } from "react"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
   Badge,
   Button,
@@ -409,9 +410,9 @@ export function SpreadsheetReviewTable({
       list = list.filter((r) => r.status === activeTab)
     }
     if (search.trim()) {
-      const q = search.toLowerCase().trim()
+      const q = normalizeText(search).trim()
       list = list.filter((r) =>
-        Object.values(r.values).some((v) => v?.toLowerCase().includes(q)),
+        Object.values(r.values).some((v) => normalizeText(v).includes(q)),
       )
     }
     return list

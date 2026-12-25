@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { CheckoutErrorScreen } from "@/components/marketplace/checkout/CheckoutErrorScreen"
+import { recoverFromDeploymentSkew } from "@/lib/deployment-skew"
 
 export default function CheckoutError({
   error,
@@ -12,6 +13,7 @@ export default function CheckoutError({
 }) {
   useEffect(() => {
     console.error("Checkout error boundary:", error)
+    recoverFromDeploymentSkew(error)
   }, [error])
 
   return (

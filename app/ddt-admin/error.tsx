@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Button, IconPlaceholder } from "@/components/reusable"
 import { toast } from "@/hooks/use-notification"
+import { recoverFromDeploymentSkew } from "@/lib/deployment-skew"
 import Link from "next/link"
 
 export default function AdminErrorBoundary({
@@ -24,20 +25,7 @@ export default function AdminErrorBoundary({
         console.error("Full Error Object:", error)
         console.error("========================================================")
 
-        const isChunkError =
-            error?.name === "ChunkLoadError" ||
-            error?.message?.includes("ChunkLoadError") ||
-            error?.message?.includes("Loading chunk") ||
-            error?.message?.includes("Failed to fetch dynamically imported module")
-
-        if (isChunkError) {
-            const lastReload = sessionStorage.getItem("last-chunk-error-reload")
-            const now = Date.now()
-            if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
-                sessionStorage.setItem("last-chunk-error-reload", now.toString())
-                window.location.reload()
-            }
-        }
+        recoverFromDeploymentSkew(error)
     }, [error])
 
     const msg = error?.message?.toLowerCase() || ""

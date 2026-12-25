@@ -14,6 +14,7 @@ import {
 import { rerankVideosPreservingGeoTier } from "@/lib/marketplace/video-ranking"
 import {
   getCommunityVideoById,
+  getCommunityVideos,
   getUserLikedCommunityVideoIds,
   recordVideoView,
 } from "@/app/actions/marketplace/community-videos"
@@ -27,11 +28,19 @@ const VideoModal = dynamic(
 interface CommunityVideosCarouselProps {
   videos: any[]
   title?: string
+  citySlug?: string
+  initialNextCursor?: string | null
+  initialHasMore?: boolean
 }
+
+const VIDEOS_PAGE_SIZE = 16
 
 export function CommunityVideosCarousel({
   videos,
   title = "Vídeos da comunidade",
+  citySlug,
+  initialNextCursor = null,
+  initialHasMore = false,
 }: CommunityVideosCarouselProps) {
   const { user } = useSupabase()
   const searchParams = useSearchParams()
@@ -43,6 +52,26 @@ export function CommunityVideosCarousel({
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
   const [likesCountOverrides, setLikesCountOverrides] = useState<Map<string, number>>(new Map())
 
+  // Infinite scroll pagination state
+  const [extraVideos, setExtraVideos] = useState<any[]>([])
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor)
+  const [hasMore, setHasMore] = useState<boolean>(Boolean(initialHasMore))
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const loadingRef = useRef(false)
+  const requestEpochRef = useRef(0)
+
+  const initialIdsKey = useMemo(() => videos.map((v) => v.id).join(","), [videos])
+
+  // Reset pagination when the initial video list or location changes
+  useEffect(() => {
+    requestEpochRef.current += 1
+    loadingRef.current = false
+    setExtraVideos([])
+    setNextCursor(initialNextCursor ?? null)
+    setHasMore(Boolean(initialHasMore))
+    setIsLoadingMore(false)
+  }, [initialIdsKey, citySlug, initialNextCursor, initialHasMore])
+
   useEffect(() => {
     const refresh = () => setInterestSummary(getUserInterestSummary())
     refresh()
@@ -50,31 +79,119 @@ export function CommunityVideosCarousel({
     return () => window.removeEventListener(USER_INTERESTS_UPDATED_EVENT, refresh)
   }, [])
 
-  const videoIdsKey = useMemo(() => videos.map((v) => v.id).join(","), [videos])
-
   useEffect(() => {
-    if (!user?.id || !videoIdsKey) {
+    if (!user?.id || !initialIdsKey) {
       setLikedIds(new Set())
       return
     }
     let cancelled = false
-    const ids = videoIdsKey.split(",").filter(Boolean)
+    const ids = initialIdsKey.split(",").filter(Boolean)
     getUserLikedCommunityVideoIds(ids)
       .then((liked) => {
         if (!cancelled) setLikedIds(new Set(liked))
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => {
       cancelled = true
     }
-  }, [user?.id, videoIdsKey])
+  }, [user?.id, initialIdsKey])
 
-  const orderedVideos = useMemo(() => {
+  const rankedInitialVideos = useMemo(() => {
     if (!interestSummary || !interestSummary.hasSignals) return videos
     return rerankVideosPreservingGeoTier(videos, (tier) =>
       rankCommunityVideosForUser(tier, interestSummary),
     )
   }, [videos, interestSummary])
+
+  const orderedVideos = useMemo(() => {
+    if (extraVideos.length === 0) return rankedInitialVideos
+    return [...rankedInitialVideos, ...extraVideos]
+  }, [rankedInitialVideos, extraVideos])
+
+  const handleLoadMore = useCallback(async () => {
+    if (loadingRef.current || !hasMore) return
+    loadingRef.current = true
+    setIsLoadingMore(true)
+    const epoch = requestEpochRef.current
+
+    try {
+      const loadedIds = orderedVideos.map((v) => v.id).filter(Boolean)
+      const loadedIdSet = new Set<string>(loadedIds)
+
+      const res = await getCommunityVideos(
+        citySlug || undefined,
+        nextCursor || undefined,
+        VIDEOS_PAGE_SIZE,
+        loadedIds,
+      )
+
+      if (requestEpochRef.current !== epoch) return
+
+      const freshItems = (res.items || []).filter((item) => item?.id && !loadedIdSet.has(item.id))
+
+      if (freshItems.length > 0) {
+        const rankedBatch =
+          interestSummary && interestSummary.hasSignals
+            ? rerankVideosPreservingGeoTier(freshItems, (tier) =>
+                rankCommunityVideosForUser(tier, interestSummary),
+              )
+            : freshItems
+
+        setExtraVideos((prev) => [...prev, ...rankedBatch])
+
+        if (user?.id) {
+          const newIds = freshItems.map((v) => v.id)
+          getUserLikedCommunityVideoIds(newIds)
+            .then((liked) => {
+              if (requestEpochRef.current !== epoch || liked.length === 0) return
+              setLikedIds((prev) => {
+                const next = new Set(prev)
+                for (const id of liked) next.add(id)
+                return next
+              })
+            })
+            .catch(() => { })
+        }
+      }
+
+      setNextCursor(res.nextCursor)
+      setHasMore(Boolean(res.hasMore && freshItems.length > 0))
+    } catch (err) {
+      console.error("[CommunityVideosCarousel] Error loading more videos:", err)
+      if (requestEpochRef.current === epoch) {
+        setHasMore(false)
+      }
+    } finally {
+      if (requestEpochRef.current === epoch) {
+        loadingRef.current = false
+        setIsLoadingMore(false)
+      }
+    }
+  }, [hasMore, orderedVideos, citySlug, nextCursor, interestSummary, user?.id])
+
+  const renderLoadingPlaceholder = useCallback(
+    () => (
+      <>
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div
+            key={`video-skeleton-${i}`}
+            className="snap-start shrink-0 w-[176px] animate-pulse"
+            aria-hidden="true"
+          >
+            <div className="w-full aspect-[9/16] rounded-[16px] bg-brand-gray dark:bg-dark-border/30 mb-2.5" />
+            <div className="px-0.5 flex items-center gap-2">
+              <div className="w-10 h-10 rounded-[8px] bg-brand-gray dark:bg-dark-border/30 shrink-0" />
+              <div className="flex-1 space-y-1.5 min-w-0">
+                <div className="h-3 w-4/5 rounded bg-brand-gray dark:bg-dark-border/30" />
+                <div className="h-3.5 w-1/2 rounded bg-brand-gray dark:bg-dark-border/30" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </>
+    ),
+    [],
+  )
 
   const selectedVideo = useMemo(() => {
     if (!selectedVideoId) return null
@@ -112,7 +229,7 @@ export function CommunityVideosCarousel({
     if (found) {
       setVideoDataCache((prev) => new Map(prev).set(found.id, found))
       setSelectedVideoId(found.id)
-      recordVideoView(found.id).catch(() => {})
+      recordVideoView(found.id).catch(() => { })
       return
     }
 
@@ -122,7 +239,7 @@ export function CommunityVideosCarousel({
         if (cancelled || !fetched) return
         setVideoDataCache((prev) => new Map(prev).set(fetched.id, fetched))
         setSelectedVideoId(fetched.id)
-        recordVideoView(fetched.id).catch(() => {})
+        recordVideoView(fetched.id).catch(() => { })
         if (user?.id) {
           getUserLikedCommunityVideoIds([fetched.id])
             .then((liked) => {
@@ -130,10 +247,10 @@ export function CommunityVideosCarousel({
                 setLikedIds((prev) => new Set(prev).add(fetched.id))
               }
             })
-            .catch(() => {})
+            .catch(() => { })
         }
       })
-      .catch(() => {})
+      .catch(() => { })
 
     return () => {
       cancelled = true
@@ -169,7 +286,11 @@ export function CommunityVideosCarousel({
         <HorizontalCarousel
           title={title}
           items={orderedVideos}
-          itemWidthClass="w-[176px] sm:w-[190px]"
+          itemWidthClass="w-[176px]"
+          hasMore={hasMore}
+          isLoadingMore={isLoadingMore}
+          onLoadMore={handleLoadMore}
+          renderLoadingPlaceholder={renderLoadingPlaceholder}
           renderItem={(video: any, idx?: number) => (
             <CommunityVideoCard
               video={video}

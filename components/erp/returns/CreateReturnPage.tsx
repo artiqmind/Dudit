@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
     Button,
     DatePicker,
@@ -264,9 +265,9 @@ export default function CreateReturnPage({
     const orderPicker = usePickerBucket<any>(
         () => fetchReturnOrderBucketAction(partnerId) as Promise<any[]>,
         (order, q) =>
-            String(order.displayId || "").toLowerCase().includes(q) ||
-            String(order.order_number || "").toLowerCase().includes(q) ||
-            String(order.customer_name || "").toLowerCase().includes(q),
+            normalizeText(order.displayId).includes(q) ||
+            normalizeText(order.order_number).includes(q) ||
+            normalizeText(order.customer_name).includes(q),
         { pageSize: 10 }
     )
     const productBucket = useProductBucket<ProductBucketItem>(fetchPartnerProductsBucket, { pageSize: 10 })

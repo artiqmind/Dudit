@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { IconPlaceholder } from "@/components/reusable"
+import { recoverFromDeploymentSkew } from "@/lib/deployment-skew"
 
 export default function DeliveryPortalErrorBoundary({
     error,
@@ -12,6 +13,7 @@ export default function DeliveryPortalErrorBoundary({
 }) {
     useEffect(() => {
         console.error("Delivery Portal Error Boundary caught:", error)
+        recoverFromDeploymentSkew(error)
     }, [error])
 
     const msg = error.message?.toLowerCase() || ""

@@ -63,58 +63,55 @@ const COMMON_FETCH_HEADERS = {
   "Accept": "application/json",
 }
 
-export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const cep = searchParams.get("cep")?.replace(/\D/g, "")
+const CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=43200",
+}
 
-  if (!cep || cep.length !== 8) {
-    return NextResponse.json({ error: "CEP inválido" }, { status: 400 })
+interface CepMappedData {
+  cep: string
+  logradouro: string
+  numero: string
+  complemento: string
+  bairro: string
+  localidade: string
+  uf: string
+  ibge: string
+  latitude: number | null
+  longitude: number | null
+}
+
+type ProviderResult =
+  | { kind: "ok"; data: CepMappedData; provider: "viacep" | "awesome" | "brasilapi" }
+  | { kind: "not_found" }
+  | { kind: "error" }
+
+function parseCoords(rawLat: unknown, rawLng: unknown): { lat: number; lng: number } | null {
+  if (rawLat == null || rawLng == null || rawLat === "" || rawLng === "") return null
+  const lat = Number(rawLat)
+  const lng = Number(rawLng)
+  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+    return { lat, lng }
   }
+  return null
+}
 
-  const formattedCep = `${cep.slice(0, 5)}-${cep.slice(5)}`
-
-  // 1. Dispara ViaCEP (dados cadastrais mais completos) e AwesomeAPI (retorna
-  //    lat/lng nativamente em ~200ms) EM PARALELO. Antes, o ViaCEP rodava
-  //    sozinho e depois chamava geocodeAddress() sem CEP, caindo no Nominatim
-  //    (2s-8s com retries). Em paralelo, a maioria dos CEPs resolve em <400ms.
-  const [viaCepSettled, awesomeSettled] = await Promise.allSettled([
-    safeFetch(`https://viacep.com.br/ws/${cep}/json/`, {
-      headers: COMMON_FETCH_HEADERS,
-      timeoutMs: 4_500,
-      maxResponseBytes: 256 * 1024,
-      maxRedirects: 2,
-      skipDnsCheck: true,
-    }).then(async (res) => (res.ok ? res.json() : null)),
-    safeFetch(`https://cep.awesomeapi.com.br/json/${cep}`, {
+async function fetchViaCep(cep: string, formattedCep: string, signal: AbortSignal): Promise<ProviderResult> {
+  try {
+    const res = await safeFetch(`https://viacep.com.br/ws/${cep}/json/`, {
       headers: COMMON_FETCH_HEADERS,
       timeoutMs: 3_500,
       maxResponseBytes: 256 * 1024,
       maxRedirects: 2,
       skipDnsCheck: true,
-    }).then(async (res) => (res.ok ? res.json() : null)),
-  ])
+      signal,
+    })
+    if (res.status === 404) return { kind: "not_found" }
+    if (!res.ok) return { kind: "error" }
+    const data = await res.json()
+    if (!data || data.erro) return { kind: "not_found" }
 
-  const viaCepData = viaCepSettled.status === "fulfilled" ? viaCepSettled.value : null
-  const awesomeData = awesomeSettled.status === "fulfilled" ? awesomeSettled.value : null
-
-  const awesomeCoords = (() => {
-    if (awesomeData?.lat && awesomeData?.lng) {
-      const pLat = Number(awesomeData.lat)
-      const pLng = Number(awesomeData.lng)
-      if (Number.isFinite(pLat) && Number.isFinite(pLng)) {
-        return { lat: pLat, lng: pLng }
-      }
-    }
-    return null
-  })()
-
-  if (viaCepData) {
-    if (viaCepData.erro) {
-      return NextResponse.json({ error: "CEP não encontrado" }, { status: 404 })
-    }
-
-    let { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(viaCepData.logradouro || "")
-    let cleanComplemento = viaCepData.complemento || ""
+    let { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(data.logradouro || "")
+    let cleanComplemento = data.complemento || ""
 
     if (!parsedNumber && cleanComplemento) {
       const compMatch = cleanComplemento.trim().match(/^(?:(?:n[º°.]*|no\.?|num(?:ero)?\.?)\s*)?(\d+[a-zA-Z]?|s\/n)$/i)
@@ -124,25 +121,237 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    let latitude: number | null = awesomeCoords?.lat ?? null
-    let longitude: number | null = awesomeCoords?.lng ?? null
+    return {
+      kind: "ok",
+      provider: "viacep",
+      data: {
+        cep: data.cep || formattedCep,
+        logradouro: cleanLogradouro,
+        numero: parsedNumber,
+        complemento: cleanComplemento,
+        bairro: data.bairro || "",
+        localidade: data.localidade || "",
+        uf: data.uf || "",
+        ibge: data.ibge || "",
+        latitude: null,
+        longitude: null,
+      },
+    }
+  } catch {
+    return { kind: "error" }
+  }
+}
 
-    if (latitude == null || longitude == null) {
+async function fetchAwesomeApi(cep: string, formattedCep: string, signal: AbortSignal): Promise<ProviderResult> {
+  try {
+    const res = await safeFetch(`https://cep.awesomeapi.com.br/json/${cep}`, {
+      headers: COMMON_FETCH_HEADERS,
+      timeoutMs: 3_000,
+      maxResponseBytes: 256 * 1024,
+      maxRedirects: 2,
+      skipDnsCheck: true,
+      signal,
+    })
+    if (res.status === 404) return { kind: "not_found" }
+    if (!res.ok) return { kind: "error" }
+    const data = await res.json()
+    if (!data || (!data.city && !data.state)) return { kind: "error" }
+
+    const { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(data.address || data.address_name || "")
+    const coords = parseCoords(data.lat, data.lng)
+
+    return {
+      kind: "ok",
+      provider: "awesome",
+      data: {
+        cep: formattedCep,
+        logradouro: cleanLogradouro,
+        numero: parsedNumber,
+        complemento: "",
+        bairro: data.district || "",
+        localidade: data.city || "",
+        uf: data.state || "",
+        ibge: data.city_ibge || "",
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
+      },
+    }
+  } catch {
+    return { kind: "error" }
+  }
+}
+
+async function fetchBrasilApi(cep: string, formattedCep: string, signal: AbortSignal): Promise<ProviderResult> {
+  try {
+    const res = await safeFetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, {
+      headers: COMMON_FETCH_HEADERS,
+      timeoutMs: 4_000,
+      maxResponseBytes: 256 * 1024,
+      maxRedirects: 2,
+      skipDnsCheck: true,
+      signal,
+    })
+    if (res.status === 404) return { kind: "not_found" }
+    if (!res.ok) return { kind: "error" }
+    const data = await res.json()
+    if (!data || (!data.city && !data.state)) return { kind: "error" }
+
+    const { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(data.street || "")
+    const coords = parseCoords(
+      data.location?.coordinates?.latitude,
+      data.location?.coordinates?.longitude,
+    )
+
+    return {
+      kind: "ok",
+      provider: "brasilapi",
+      data: {
+        cep: formattedCep,
+        logradouro: cleanLogradouro,
+        numero: parsedNumber,
+        complemento: "",
+        bairro: data.neighborhood || "",
+        localidade: data.city || "",
+        uf: data.state || "",
+        ibge: "",
+        latitude: coords?.lat ?? null,
+        longitude: coords?.lng ?? null,
+      },
+    }
+  } catch {
+    return { kind: "error" }
+  }
+}
+
+function withSoftTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms)
+    promise.then(
+      (val) => {
+        clearTimeout(timer)
+        resolve(val)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(null)
+      },
+    )
+  })
+}
+
+export async function GET(request: NextRequest) {
+  const searchParams = request.nextUrl.searchParams
+  const cep = searchParams.get("cep")?.replace(/\D/g, "")
+  const wantsGeocode = searchParams.get("geocode") === "1" || searchParams.get("geocode") === "true"
+
+  if (!cep || cep.length !== 8) {
+    return NextResponse.json({ error: "CEP inválido" }, { status: 400 })
+  }
+
+  const formattedCep = `${cep.slice(0, 5)}-${cep.slice(5)}`
+
+  const viaCepCtrl = new AbortController()
+  const awesomeCtrl = new AbortController()
+  const brasilCtrl = new AbortController()
+
+  let notFoundSeen = false
+  let brasilStarted = false
+  let resolveBrasilTrigger: (() => void) | null = null
+  const brasilTriggerPromise = new Promise<void>((resolve) => {
+    resolveBrasilTrigger = resolve
+  })
+  const startBrasilNow = () => {
+    if (!brasilStarted) {
+      brasilStarted = true
+      resolveBrasilTrigger?.()
+    }
+  }
+
+  // Hedge: se nem ViaCEP nem AwesomeAPI responderem em 500ms, dispara BrasilAPI v2 em paralelo.
+  const hedgeTimer = setTimeout(startBrasilNow, 500)
+
+  const viaCepRaw = fetchViaCep(cep, formattedCep, viaCepCtrl.signal)
+  const awesomeRaw = fetchAwesomeApi(cep, formattedCep, awesomeCtrl.signal)
+  const brasilRaw: Promise<ProviderResult> = brasilTriggerPromise.then(() => {
+    if (brasilCtrl.signal.aborted) return { kind: "error" as const }
+    return fetchBrasilApi(cep, formattedCep, brasilCtrl.signal)
+  })
+
+  // Se ViaCEP e AwesomeAPI falharem antes dos 500ms, dispara BrasilAPI imediatamente.
+  let primaryDone = 0
+  const onPrimaryFail = () => {
+    primaryDone++
+    if (primaryDone >= 2) startBrasilNow()
+  }
+
+  const toWinningPromise = (p: Promise<ProviderResult>, isPrimary: boolean) =>
+    p.then((res) => {
+      if (res.kind === "ok") return res
+      if (res.kind === "not_found") notFoundSeen = true
+      if (isPrimary) onPrimaryFail()
+      return Promise.reject(res.kind)
+    })
+
+  try {
+    // Corrida real: quem responder primeiro com endereço válido ganha (não espera o mais lento).
+    const winner = await Promise.any([
+      toWinningPromise(awesomeRaw, true),
+      toWinningPromise(viaCepRaw, true),
+      toWinningPromise(brasilRaw, false),
+    ])
+
+    clearTimeout(hedgeTimer)
+
+    const mappedData: CepMappedData = { ...winner.data }
+
+    // Se o vencedor já trouxe lat/lng (AwesomeAPI ou BrasilAPI), aborta o resto e devolve na hora.
+    if (mappedData.latitude != null && mappedData.longitude != null) {
+      viaCepCtrl.abort()
+      awesomeCtrl.abort()
+      brasilCtrl.abort()
+      return NextResponse.json(mappedData, { headers: CACHE_HEADERS })
+    }
+
+    // Vencedor sem lat/lng (ex.: ViaCEP respondeu primeiro):
+    // - Sem ?geocode=1 (formulários comuns): aguarda no máximo 120ms caso AwesomeAPI já esteja chegando com lat/lng, e nunca bloqueia no Nominatim.
+    // - Com ?geocode=1 (cálculo de frete/raio): aguarda até 1200ms pela AwesomeAPI/BrasilAPI e só cai no Nominatim se ambas falharem.
+    const coordGraceMs = wantsGeocode ? 1_200 : 120
+    const awesomeCandidate = await withSoftTimeout(awesomeRaw, coordGraceMs)
+    if (awesomeCandidate?.kind === "ok" && awesomeCandidate.data.latitude != null && awesomeCandidate.data.longitude != null) {
+      mappedData.latitude = awesomeCandidate.data.latitude
+      mappedData.longitude = awesomeCandidate.data.longitude
+    }
+
+    viaCepCtrl.abort()
+    awesomeCtrl.abort()
+
+    if (wantsGeocode && (mappedData.latitude == null || mappedData.longitude == null)) {
+      if (!brasilStarted) startBrasilNow()
+      const brasilCandidate = await withSoftTimeout(brasilRaw, 1_200)
+      if (brasilCandidate?.kind === "ok" && brasilCandidate.data.latitude != null && brasilCandidate.data.longitude != null) {
+        mappedData.latitude = brasilCandidate.data.latitude
+        mappedData.longitude = brasilCandidate.data.longitude
+      }
+    }
+
+    brasilCtrl.abort()
+
+    if (wantsGeocode && (mappedData.latitude == null || mappedData.longitude == null)) {
       const addressParts = [
-        cleanLogradouro,
-        viaCepData.bairro,
-        viaCepData.localidade,
-        viaCepData.uf,
+        mappedData.logradouro,
+        mappedData.bairro,
+        mappedData.localidade,
+        mappedData.uf,
         cep,
         "Brasil",
       ].filter(Boolean)
 
       if (addressParts.length > 0) {
         try {
-          const coords = await geocodeAddress(addressParts.join(", "))
+          const coords = await geocodeAddress(addressParts.join(", "), { skipCepApi: true })
           if (coords) {
-            latitude = coords.lat
-            longitude = coords.lng
+            mappedData.latitude = coords.lat
+            mappedData.longitude = coords.lng
           }
         } catch (geocodeErr) {
           console.warn(`[API CEP] Falha na geocodificação do CEP ${cep}:`, geocodeErr)
@@ -150,126 +359,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const mappedData = {
-      cep: viaCepData.cep || formattedCep,
-      logradouro: cleanLogradouro,
-      numero: parsedNumber,
-      complemento: cleanComplemento,
-      bairro: viaCepData.bairro || "",
-      localidade: viaCepData.localidade || "",
-      uf: viaCepData.uf || "",
-      ibge: viaCepData.ibge || "",
-      latitude,
-      longitude,
-    }
+    return NextResponse.json(mappedData, { headers: CACHE_HEADERS })
+  } catch {
+    clearTimeout(hedgeTimer)
+    viaCepCtrl.abort()
+    awesomeCtrl.abort()
+    brasilCtrl.abort()
 
-    return NextResponse.json(mappedData, {
-      headers: {
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=43200",
-      },
-    })
-  }
-
-  // Se ViaCEP falhou/expirou mas AwesomeAPI respondeu, já devolve imediatamente
-  if (awesomeData && (awesomeData.city || awesomeData.state)) {
-    const { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(awesomeData.address || awesomeData.address_name || "")
-    const mappedData = {
-      cep: formattedCep,
-      logradouro: cleanLogradouro,
-      numero: parsedNumber,
-      complemento: "",
-      bairro: awesomeData.district || "",
-      localidade: awesomeData.city || "",
-      uf: awesomeData.state || "",
-      ibge: awesomeData.city_ibge || "",
-      latitude: awesomeCoords?.lat ?? null,
-      longitude: awesomeCoords?.lng ?? null,
-    }
-
-    return NextResponse.json(mappedData, {
-      headers: {
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=43200",
-      },
-    })
-  }
-
-  // 2. Fallback para BrasilAPI caso ViaCEP e AwesomeAPI falhem
-  try {
-    const fallbackRes = await safeFetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, {
-      headers: COMMON_FETCH_HEADERS,
-      timeoutMs: 6_000,
-      maxResponseBytes: 256 * 1024,
-      maxRedirects: 2,
-      skipDnsCheck: true,
-    })
-
-    if (fallbackRes.ok) {
-      const brasilApiData = await fallbackRes.json()
-      const { cleanLogradouro, parsedNumber } = cleanAddressLogradouro(brasilApiData.street || "")
-
-      let latitude: number | null = null
-      let longitude: number | null = null
-
-      if (brasilApiData.location?.coordinates) {
-        const coords = brasilApiData.location.coordinates
-        if (typeof coords.latitude === "number" || typeof coords.latitude === "string") {
-          const parsedLat = Number(coords.latitude)
-          if (!isNaN(parsedLat)) latitude = parsedLat
-        }
-        if (typeof coords.longitude === "number" || typeof coords.longitude === "string") {
-          const parsedLng = Number(coords.longitude)
-          if (!isNaN(parsedLng)) longitude = parsedLng
-        }
-      }
-
-      if (!latitude || !longitude) {
-        const addressParts = [
-          cleanLogradouro,
-          brasilApiData.neighborhood,
-          brasilApiData.city,
-          brasilApiData.state,
-          cep,
-          "Brasil",
-        ].filter(Boolean)
-
-        if (addressParts.length > 0) {
-          try {
-            const fullAddress = addressParts.join(", ")
-            const coords = await geocodeAddress(fullAddress)
-            if (coords) {
-              latitude = coords.lat
-              longitude = coords.lng
-            }
-          } catch (geocodeErr) {
-            console.warn(`[API CEP] Falha na geocodificação fallback BrasilAPI do CEP ${cep}:`, geocodeErr)
-          }
-        }
-      }
-
-      const mappedData = {
-        cep: formattedCep,
-        logradouro: cleanLogradouro,
-        numero: parsedNumber,
-        complemento: "",
-        bairro: brasilApiData.neighborhood || "",
-        localidade: brasilApiData.city || "",
-        uf: brasilApiData.state || "",
-        ibge: "",
-        latitude,
-        longitude,
-      }
-
-      return NextResponse.json(mappedData, {
-        headers: {
-          "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=43200",
-        },
-      })
-    } else if (fallbackRes.status === 404) {
+    if (notFoundSeen) {
       return NextResponse.json({ error: "CEP não encontrado" }, { status: 404 })
     }
-  } catch (fallbackErr: any) {
-    console.warn(`[API CEP] Falha no fallback BrasilAPI para ${cep}:`, fallbackErr?.message || fallbackErr)
+    return NextResponse.json({ error: "Erro interno ao buscar CEP" }, { status: 500 })
   }
-
-  return NextResponse.json({ error: "Erro interno ao buscar CEP" }, { status: 500 })
 }

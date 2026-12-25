@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { recoverFromDeploymentSkew } from "@/lib/deployment-skew"
 
 export default function ProfileError({
     error,
@@ -12,6 +13,8 @@ export default function ProfileError({
     const [isTransient, setIsTransient] = useState(false)
 
     useEffect(() => {
+        if (recoverFromDeploymentSkew(error)) return
+
         const msg = error?.message || ""
         const isNetworkError =
             msg.includes("unexpected response") ||

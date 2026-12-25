@@ -5,7 +5,7 @@ import type { ServicesDashboardData } from "@/lib/data/dashboard"
 import { SummaryCards } from "../LeftColumn"
 import { DashboardPieChart, DashboardBarChart, DashboardLineChart, CHART_COLORS } from "../charts/DashboardCharts"
 import { formatCurrency as brl } from "@/lib/utils"
-import { Dropdown, DropdownItem, Button } from "@/components/reusable"
+import { Dropdown, DropdownItem, Button, IconPlaceholder } from "@/components/reusable"
 import { CalendarIcon, Users, WrenchIcon, TagIcon, AwardIcon } from "@/lib/icons"
 import { useRouter } from "next/navigation"
 
@@ -181,9 +181,12 @@ export function ServicesTab({ data }: { data: ServicesDashboardData }) {
             </div>
 
             {(!data.todayAppointments || data.todayAppointments.length === 0) ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhum agendamento para hoje.</span>
-              </div>
+              <IconPlaceholder
+                icon={CalendarIcon}
+                title="Agenda Livre"
+                subtitle="Nenhum agendamento para hoje."
+                className="py-8"
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left whitespace-nowrap min-w-[500px]">

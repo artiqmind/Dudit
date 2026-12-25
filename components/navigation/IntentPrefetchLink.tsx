@@ -13,6 +13,7 @@ type IntentPrefetchLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, key
     onMouseEnter?: (event: MouseEvent<HTMLAnchorElement>) => void
     onMouseLeave?: (event: MouseEvent<HTMLAnchorElement>) => void
     onTouchStart?: (event: TouchEvent<HTMLAnchorElement>) => void
+    onIntentPrefetch?: () => void
   }
 
 /** Prefetches data-heavy routes only when the user shows navigation intent. */
@@ -22,6 +23,7 @@ export function IntentPrefetchLink({
   onMouseEnter,
   onMouseLeave,
   onTouchStart,
+  onIntentPrefetch,
   ...props
 }: IntentPrefetchLinkProps) {
   const router = useRouter()
@@ -29,10 +31,12 @@ export function IntentPrefetchLink({
   const prefetchedRef = useRef(false)
 
   const prefetch = useCallback(() => {
-    if (prefetchedRef.current) return
-    prefetchedRef.current = true
-    void router.prefetch(href)
-  }, [href, router])
+    if (!prefetchedRef.current) {
+      prefetchedRef.current = true
+      void router.prefetch(href)
+    }
+    onIntentPrefetch?.()
+  }, [href, router, onIntentPrefetch])
 
   useEffect(() => {
     prefetchedRef.current = false

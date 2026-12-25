@@ -147,6 +147,59 @@ function mapBrasilApiData(bData: any, cnpj: string) {
   }
 }
 
+type CnpjProviderResult =
+  | { kind: "ok"; data: ReturnType<typeof mapCnpjaData> }
+  | { kind: "not_found" }
+  | { kind: "error" }
+
+async function fetchCnpja(cnpj: string, signal: AbortSignal): Promise<CnpjProviderResult> {
+  try {
+    const response = await safeFetch(`https://open.cnpja.com/office/${cnpj}`, {
+      timeoutMs: 5_000,
+      maxResponseBytes: 512 * 1024,
+      maxRedirects: 2,
+      skipDnsCheck: true,
+      signal,
+    })
+
+    if (response.status === 404) return { kind: "not_found" }
+    if (!response.ok) return { kind: "error" }
+
+    const data = await response.json()
+    if (!data?.company?.name) return { kind: "error" }
+    return { kind: "ok", data: mapCnpjaData(data, cnpj) }
+  } catch (cnpjaErr) {
+    if (!signal.aborted) {
+      console.warn(`[API CNPJ] Falha ao consultar CNPJA para ${cnpj}:`, cnpjaErr)
+    }
+    return { kind: "error" }
+  }
+}
+
+async function fetchBrasilApiCnpj(cnpj: string, signal: AbortSignal): Promise<CnpjProviderResult> {
+  try {
+    const fallbackRes = await safeFetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
+      timeoutMs: 5_000,
+      maxResponseBytes: 512 * 1024,
+      maxRedirects: 2,
+      skipDnsCheck: true,
+      signal,
+    })
+
+    if (fallbackRes.status === 404) return { kind: "not_found" }
+    if (!fallbackRes.ok) return { kind: "error" }
+
+    const bData = await fallbackRes.json()
+    if (!bData?.razao_social) return { kind: "error" }
+    return { kind: "ok", data: mapBrasilApiData(bData, cnpj) }
+  } catch (fallbackErr) {
+    if (!signal.aborted) {
+      console.error(`[API CNPJ] Falha no fallback BrasilAPI para ${cnpj}:`, fallbackErr)
+    }
+    return { kind: "error" }
+  }
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const cnpj = searchParams.get("cnpj")?.replace(/\D/g, "")
@@ -155,51 +208,62 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "CNPJ inválido" }, { status: 400 })
   }
 
-  // 1. Tentar CNPJA Open API primeiro
-  try {
-    const response = await safeFetch(`https://open.cnpja.com/office/${cnpj}`, {
-      timeoutMs: 8_000,
-      maxResponseBytes: 512 * 1024,
-      maxRedirects: 2,
-      skipDnsCheck: true,
-    })
+  const cnpjaCtrl = new AbortController()
+  const brasilCtrl = new AbortController()
+  let notFoundSeen = false
 
-    if (response.ok) {
-      const data = await response.json()
-      const mapped = mapCnpjaData(data, cnpj)
-      return NextResponse.json(mapped, {
-        headers: {
-          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=1800",
-        },
-      })
+  let brasilStarted = false
+  let triggerBrasil: (() => void) | null = null
+  const brasilGate = new Promise<void>((resolve) => {
+    triggerBrasil = resolve
+  })
+  const startBrasilNow = () => {
+    if (!brasilStarted) {
+      brasilStarted = true
+      triggerBrasil?.()
     }
-  } catch (cnpjaErr) {
-    console.warn(`[API CNPJ] Falha ao consultar CNPJA para ${cnpj}:`, cnpjaErr)
   }
 
-  // 2. Fallback para BrasilAPI caso CNPJA falhe ou atinja rate limit
-  try {
-    const fallbackRes = await safeFetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
-      timeoutMs: 8_000,
-      maxResponseBytes: 512 * 1024,
-      maxRedirects: 2,
-      skipDnsCheck: true,
+  // Hedged request: inicia CNPJA primeiro (mais completo); se não responder em 1.2s
+  // ou falhar/tomar 429 antes, dispara BrasilAPI em paralelo e quem responder primeiro vence.
+  const hedgeTimer = setTimeout(startBrasilNow, 1_200)
+
+  const cnpjaPromise = fetchCnpja(cnpj, cnpjaCtrl.signal).then((res) => {
+    if (res.kind === "ok") return res.data
+    if (res.kind === "not_found") notFoundSeen = true
+    startBrasilNow()
+    return Promise.reject(res.kind)
+  })
+
+  const brasilPromise = brasilGate
+    .then(() => {
+      if (brasilCtrl.signal.aborted) return { kind: "error" as const }
+      return fetchBrasilApiCnpj(cnpj, brasilCtrl.signal)
+    })
+    .then((res) => {
+      if (res.kind === "ok") return res.data
+      if (res.kind === "not_found") notFoundSeen = true
+      return Promise.reject(res.kind)
     })
 
-    if (fallbackRes.ok) {
-      const bData = await fallbackRes.json()
-      const mapped = mapBrasilApiData(bData, cnpj)
-      return NextResponse.json(mapped, {
-        headers: {
-          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=1800",
-        },
-      })
-    } else if (fallbackRes.status === 404) {
+  try {
+    const mapped = await Promise.any([cnpjaPromise, brasilPromise])
+    clearTimeout(hedgeTimer)
+    cnpjaCtrl.abort()
+    brasilCtrl.abort()
+    return NextResponse.json(mapped, {
+      headers: {
+        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=1800",
+      },
+    })
+  } catch {
+    clearTimeout(hedgeTimer)
+    cnpjaCtrl.abort()
+    brasilCtrl.abort()
+
+    if (notFoundSeen) {
       return NextResponse.json({ error: "CNPJ não encontrado" }, { status: 404 })
     }
-  } catch (fallbackErr) {
-    console.error(`[API CNPJ] Falha no fallback BrasilAPI para ${cnpj}:`, fallbackErr)
+    return NextResponse.json({ error: "Erro ao consultar CNPJ" }, { status: 500 })
   }
-
-  return NextResponse.json({ error: "Erro ao consultar CNPJ" }, { status: 500 })
 }

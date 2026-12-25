@@ -33,6 +33,8 @@ import { redirect } from "next/navigation"
 import { getCachedErpPage } from "@/lib/data/erp-page-cache"
 import { TAGS } from "@/lib/utils/revalidation-tags"
 import type { Period, CompareMode } from "@/lib/period-types"
+import { getPeriodDateRange, getCompareDateRange } from "@/lib/period-types"
+import { getTodayYmdSaoPaulo } from "@/lib/utils/formatters"
 
 export const dynamic = "force-dynamic"
 
@@ -133,11 +135,17 @@ async function ReportsContent({
     const hasAppointments = activeResources.includes("appointments")
     const hasPermission = (permission: string) => can(permissionContext, permission)
 
+    const todayYmd = getTodayYmdSaoPaulo()
+    const { from: currentFrom } = getPeriodDateRange(period, todayYmd)
+    const resolvedCompareRange = getCompareDateRange(compare, todayYmd, currentFrom, compareFrom, compareTo)
+    const effectiveCompareFrom = resolvedCompareRange?.from || ""
+    const effectiveCompareTo = resolvedCompareRange?.to || ""
+
     const [productsData, servicesData, financialData, salesData, customerData, returnsData, deliveryData, marketingData, productivityData, serviceOrdersData, goalData, stockValue, appointmentsData] = await Promise.all([
         hasProducts && hasPermission("products.view") ? getDashboardProductsData(partnerId, "", period).catch(() => null) : Promise.resolve(null),
         hasServices && hasPermission("appointments.view") ? getDashboardServicesData(partnerId, "", period).catch(() => null) : Promise.resolve(null),
         hasFinancial && hasPermission("financial.view") ? getDashboardFinancialData(partnerId).catch(() => null) : Promise.resolve(null),
-        hasOrders && hasPermission("products.view") ? getSalesReportData(partnerId, period, "", compareFrom, compareTo).catch(() => null) : Promise.resolve(null),
+        hasOrders && hasPermission("products.view") ? getSalesReportData(partnerId, period, "", effectiveCompareFrom, effectiveCompareTo).catch(() => null) : Promise.resolve(null),
         hasCustomers && hasPermission("customers.view") ? getCustomerReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
         hasReturns && hasPermission("orders.view") ? getReturnsReportData(partnerId, period).catch(() => null) : Promise.resolve(null),
         hasDeliveries && hasPermission("delivery.view") ? getDeliveryReportData(partnerId, period).catch(() => null) : Promise.resolve(null),

@@ -192,6 +192,28 @@ export function mergeCategoryLists(lists: CategoryOption[][]): CategoryOption[] 
     return merged
 }
 
+/** Categoria genérica "Outros" / "Outros Serviços" / "Outros Negócios". */
+export function isOutrosCategoryName(name: string | null | undefined): boolean {
+    const normalized = normalizeCategoryLabel(name)
+    return normalized === "outros" || normalized.startsWith("outros ")
+}
+
+/**
+ * Mantém a ordem original da lista, mas garante que categorias "Outros"
+ * fiquem sempre no final (ex.: "Outros", "Outros Serviços", "Outros Negócios").
+ */
+export function sortCategoriesOutrosLast<T extends { name: string }>(categories: T[]): T[] {
+    return categories
+        .map((category, index) => ({ category, index }))
+        .sort((a, b) => {
+            const aOutros = isOutrosCategoryName(a.category.name)
+            const bOutros = isOutrosCategoryName(b.category.name)
+            if (aOutros !== bOutros) return aOutros ? 1 : -1
+            return a.index - b.index
+        })
+        .map(({ category }) => category)
+}
+
 /* -------------------------------------------------------------------------- */
 /* Preço / promoção                                                            */
 /* -------------------------------------------------------------------------- */

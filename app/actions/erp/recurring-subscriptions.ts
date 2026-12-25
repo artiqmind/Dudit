@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex, buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { requirePermission } from "@/lib/permissions/access"
 import { requireMinimumPlan } from "@/lib/auth/authorization"
@@ -58,19 +59,25 @@ export async function listRecurringSubscriptionsAction(
     let matchedCustomerIds: string[] = []
     let matchedPlanIds: string[] = []
     if (search) {
+      const custOr = buildPostgrestImatchOr(["name", "email"], search)
+      const planPattern = buildAccentInsensitiveRegex(search)
       const [custRes, planRes] = await Promise.all([
-        supabase
-          .from("customers")
-          .select("id")
-          .eq("partner_id", partnerId)
-          .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-          .limit(50),
-        supabase
-          .from("recurring_plans")
-          .select("id")
-          .eq("partner_id", partnerId)
-          .ilike("name", `%${search}%`)
-          .limit(50),
+        custOr
+          ? supabase
+              .from("customers")
+              .select("id")
+              .eq("partner_id", partnerId)
+              .or(custOr)
+              .limit(50)
+          : Promise.resolve({ data: [] as any[] }),
+        planPattern
+          ? supabase
+              .from("recurring_plans")
+              .select("id")
+              .eq("partner_id", partnerId)
+              .regexIMatch("name", planPattern)
+              .limit(50)
+          : Promise.resolve({ data: [] as any[] }),
       ])
       matchedCustomerIds = (custRes.data || []).map((c: any) => String(c.id)).filter(Boolean)
       matchedPlanIds = (planRes.data || []).map((p: any) => String(p.id)).filter(Boolean)
@@ -99,10 +106,10 @@ export async function listRecurringSubscriptionsAction(
     if (options?.planId) query = query.eq("recurring_plan_id", options.planId)
     if (options?.storeId) query = query.eq("store_id", options.storeId)
     if (search) {
-      const orParts = [`notes.ilike.%${search}%`]
+      const orParts = buildPostgrestImatchParts(["notes"], search)
       if (matchedCustomerIds.length > 0) orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
       if (matchedPlanIds.length > 0) orParts.push(`recurring_plan_id.in.(${matchedPlanIds.join(",")})`)
-      query = query.or(orParts.join(","))
+      if (orParts.length > 0) query = query.or(orParts.join(","))
     }
     if (cursor) {
       query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`)

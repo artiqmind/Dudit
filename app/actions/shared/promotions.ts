@@ -4,6 +4,7 @@ import { z } from "zod"
 import { requireUser, requireMinimumPlan } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex } from "@/lib/search/accent-insensitive"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { PromotionType, DiscountType, ApplyScope, PricingPromotion } from "@/lib/types/promotion"
 import { calculateOrderPricing } from "@/lib/services/pricing-engine"
@@ -269,7 +270,8 @@ export async function listCampaignsAction(
   }
 
   if (params?.search?.trim()) {
-    query = query.ilike("name", `%${params.search.trim()}%`)
+    const searchPattern = buildAccentInsensitiveRegex(params.search)
+    if (searchPattern) query = query.regexIMatch("name", searchPattern)
   }
   if (params?.isActive === "active") {
     query = query.eq("is_active", true)

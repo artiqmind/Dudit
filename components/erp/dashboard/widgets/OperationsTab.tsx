@@ -4,7 +4,7 @@ import React from "react"
 import type { OperationsDashboardData } from "@/lib/data/dashboard"
 import { SummaryCards } from "../LeftColumn"
 import { DashboardPieChart, DashboardLineChart, DashboardBarChart, CHART_COLORS } from "../charts/DashboardCharts"
-import { Dropdown, DropdownItem, Button } from "@/components/reusable"
+import { Dropdown, DropdownItem, Button, IconPlaceholder } from "@/components/reusable"
 import { TruckIcon, FileIcon, ChartIcon, AwardIcon } from "@/lib/icons"
 import { useRouter } from "next/navigation"
 
@@ -204,9 +204,12 @@ export function OperationsTab({ data }: { data: OperationsDashboardData }) {
             </div>
 
             {(!data.deliveriesToday || data.deliveriesToday.length === 0) ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhuma entrega agendada para hoje.</span>
-              </div>
+              <IconPlaceholder
+                icon={TruckIcon}
+                title="Sem Entregas"
+                subtitle="Nenhuma entrega agendada para hoje."
+                className="py-8"
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left whitespace-nowrap min-w-[500px]">
@@ -268,7 +271,12 @@ export function OperationsTab({ data }: { data: OperationsDashboardData }) {
                   <div className="absolute left-[15px] top-4 bottom-[-16px] w-[2px] bg-brand-green-light dark:bg-dark-border/50 z-0" />
 
                   {(!data.serviceOrders || data.serviceOrders.length === 0) ? (
-                    <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body px-2 block">Nenhuma OS em andamento.</span>
+                    <IconPlaceholder
+                      icon={FileIcon}
+                      title="Sem OS Ativas"
+                      subtitle="Nenhuma OS em andamento."
+                      className="py-6"
+                    />
                   ) : (
                     data.serviceOrders.slice(0, 5).map((item) => (
                       <div key={item.id} className="flex relative z-10 w-full">

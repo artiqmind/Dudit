@@ -324,13 +324,15 @@ export async function revalidateTeamMembers(partnerId: string) {
 /**
  * Revalida o Cache O(1) do Redis/Explore/Home no Next.js App Router
  */
-export async function revalidateExploreSearch(options?: { silent?: boolean }) {
+export async function revalidateExploreSearch(options?: { silent?: boolean; skipVersionBump?: boolean }) {
     // Clear the in-memory version cache on the Next.js server instance
-    try {
-        const { invalidateInMemoryVersionCache } = await import("@/app/actions/marketplace/search")
-        invalidateInMemoryVersionCache()
-    } catch {
-        // Silently ignore if import fails in non-server contexts
+    if (!options?.skipVersionBump) {
+        try {
+            const { invalidateInMemoryVersionCache } = await import("@/app/actions/marketplace/search")
+            invalidateInMemoryVersionCache()
+        } catch {
+            // Silently ignore if import fails in non-server contexts
+        }
     }
 
     // 2. Clear Next.js cache tags for lists

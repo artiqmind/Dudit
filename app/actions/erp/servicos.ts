@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
@@ -37,6 +38,20 @@ import { scheduleDeferredTextModeration } from "@/lib/moderation/deferred-modera
 import { scheduleDeferredImageModeration } from "@/lib/moderation/deferred-image-moderation"
 
 import { headers } from "next/headers"
+import { after } from "next/server"
+
+function scheduleInBackground(task: () => Promise<unknown>, label: string): void {
+    const run = () => {
+        task().catch((err) => {
+            console.error(`[BACKGROUND:${label}] Falha em tarefa assíncrona:`, err)
+        })
+    }
+    try {
+        after(run)
+    } catch {
+        run()
+    }
+}
 
 const getBrasiliaTime = () => new Date(new Date().getTime() - 3 * 60 * 60 * 1000).toISOString()
 
@@ -120,7 +135,10 @@ export async function getERPServicesPageAction(
                 } else {
                     q = scopeWithArchived(q)
                 }
-                if (search) q = q.or(`name.ilike.%${search}%,sku.ilike.%${search}%,description.ilike.%${search}%,short_id.ilike.%${search}%`)
+                if (search) {
+                    const searchOr = buildPostgrestImatchOr(["name", "sku", "description", "short_id"], search)
+                    if (searchOr) q = q.or(searchOr)
+                }
                 if (cursor) q = q.or(buildServicesKeysetOrFilter(cursor))
                 const { data, error } = await q
                     .order("created_at", { ascending: false })
@@ -176,38 +194,68 @@ export async function createServiceAction(data: any): Promise<ActionResponse<any
         if (!user) return errorResponse("Não autenticado")
 
         let finalPartnerId = data.partnerId
-        const ctx = await getCurrentPartnerContext(user)
+        let ctx: Awaited<ReturnType<typeof getCurrentPartnerContext>> = null
         if (!finalPartnerId) {
+            ctx = await getCurrentPartnerContext(user)
             if (ctx?.partnerId) finalPartnerId = ctx.partnerId
             else throw new Error("Acesso negado: ID do Parceiro não pôde ser resolvido.")
         }
 
-        await requirePermission(finalPartnerId, "services", "create", user)
+        const admin = getAdminClient()
 
-        const servicesLimitCheck = await checkLimit(finalPartnerId, "services")
+        // Paraleliza permissões, limite de plano, store fallback e contexto do parceiro
+        const [
+            _perm,
+            servicesLimitCheck,
+            finalStoreId,
+            resolvedCtx,
+            supabase,
+        ] = await Promise.all([
+            requirePermission(finalPartnerId, "services", "create", user),
+            checkLimit(finalPartnerId, "services"),
+            (async () => {
+                if (data.storeId) return data.storeId
+                const { data: stores } = await admin.from("stores").select("id").eq("partner_id", finalPartnerId).limit(1)
+                return stores && stores.length > 0 ? stores[0].id : undefined
+            })(),
+            ctx ? Promise.resolve(ctx) : getCurrentPartnerContext(user),
+            getSupabaseServerClient(),
+        ])
+
         if (!servicesLimitCheck.allowed) {
             return errorResponse(servicesLimitCheck.message || "Seu plano não permite criar mais serviços.")
         }
 
-        let finalStoreId = data.storeId
-        if (!finalStoreId) {
-            const admin = getAdminClient()
-            const { data: stores } = await admin.from("stores").select("id").eq("partner_id", finalPartnerId).limit(1)
-            if (stores && stores.length > 0) finalStoreId = stores[0].id
-        }
-
-        const supabase = await getSupabaseServerClient()
         const sku = data.sku?.trim() || generateSKUBase(data.name)
-        const businessInfo = normalizeBusinessInfo(ctx?.businessInfo)
+        const businessInfo = normalizeBusinessInfo(resolvedCtx?.businessInfo)
         const isQuick = businessInfo.mode === "quick"
 
-        const videoMetadata = await normalizeVideoMetadata({
-            video_type: data.video_type || data.videoType || (data.video_url || data.videoUrl ? "youtube" : null),
-            video_url: data.video_url || data.videoUrl || null,
-            video_thumbnail: data.video_thumbnail || data.videoThumbnail || null,
-            video_duration: data.video_duration || data.videoDuration || null,
-            video_provider_id: data.video_provider_id || data.videoProviderId || null,
-        })
+        // Normalização de vídeo + moderação de texto (asyncMode: blocklist pt-BR + cache Redis; IA em background) em paralelo
+        const [videoMetadata, moderation] = await Promise.all([
+            normalizeVideoMetadata({
+                video_type: data.video_type || data.videoType || (data.video_url || data.videoUrl ? "youtube" : null),
+                video_url: data.video_url || data.videoUrl || null,
+                video_thumbnail: data.video_thumbnail || data.videoThumbnail || null,
+                video_duration: data.video_duration || data.videoDuration || null,
+                video_provider_id: data.video_provider_id || data.videoProviderId || null,
+            }),
+            data.isDuplicate
+                ? Promise.resolve(null)
+                : moderateProductContent({
+                    name: data.name,
+                    description: data.description,
+                    userId: finalPartnerId,
+                    asyncMode: true,
+                }),
+        ])
+
+        let moderationDeferred = false
+        if (moderation) {
+            if (!moderation.valid) {
+                return errorResponse(moderation.error || "Conteúdo não aprovado pela moderação")
+            }
+            moderationDeferred = !!moderation.infraFailure
+        }
 
         // Duplicata: clona imagens e vídeos para arquivos independentes no R2,
         // para que excluir a mídia do serviço original não afete as cópias.
@@ -230,37 +278,15 @@ export async function createServiceAction(data: any): Promise<ActionResponse<any
         }
 
         if (videoMetadata.video_type === "upload" && !data.id) throw new Error("ID do serviço é obrigatório para upload de vídeo")
-        if (data.id) await assertUploadVideoOwnership(videoMetadata, user.id, data.id)
-
-        const admin = getAdminClient()
+        if (data.id && videoMetadata.video_type === "upload") await assertUploadVideoOwnership(videoMetadata, user.id, data.id)
 
         let finalServicePrice = data.price
         const numServiceCost = Number(data.costPrice || data.cost_price || 0)
         if ((finalServicePrice === undefined || finalServicePrice === null || Number(finalServicePrice) === 0) && numServiceCost > 0) {
-            try {
-                const { data: partnerRec } = await admin.from("partners").select("business_info").eq("id", finalPartnerId).single()
-                const defaultMargin = partnerRec?.business_info?.salesSettings?.defaultMarginPercent
-                if (typeof defaultMargin === "number" && defaultMargin > 0) {
-                    finalServicePrice = Math.round(numServiceCost * (1 + defaultMargin / 100) * 100) / 100
-                }
-            } catch {
-                // ignore
+            const defaultMargin = (resolvedCtx?.businessInfo as any)?.salesSettings?.defaultMarginPercent
+            if (typeof defaultMargin === "number" && defaultMargin > 0) {
+                finalServicePrice = Math.round(numServiceCost * (1 + defaultMargin / 100) * 100) / 100
             }
-        }
-
-        // Moderação de texto (nome + descrição) antes de gravar
-        let moderationDeferred = false
-        if (!data.isDuplicate) {
-            const moderation = await moderateProductContent({
-                name: data.name,
-                description: data.description,
-                userId: finalPartnerId,
-            })
-            if (!moderation.valid) {
-                return errorResponse(moderation.error || "Conteúdo não aprovado pela moderação")
-            }
-            // Timeout/queda da IA: não bloqueia; re-checa em background.
-            moderationDeferred = !!moderation.infraFailure
         }
 
         const serviceData: any = {
@@ -338,29 +364,37 @@ export async function createServiceAction(data: any): Promise<ActionResponse<any
 
         if (insertError) return errorResponse(insertError.message)
 
-        if (moderationDeferred && inserted?.id) {
-            await scheduleDeferredTextModeration({
-                entityType: "service",
-                entityId: inserted.id,
-                partnerId: finalPartnerId,
-                autoApprove: !(data.requiresManualModeration || data.requires_manual_moderation),
-                texts: [data.name, data.description],
-            })
-        }
-
         if (inserted?.id) {
-            await scheduleDeferredImageModeration({
-                entityType: "service",
-                entityId: inserted.id,
-                partnerId: finalPartnerId,
-                images: data.images || [],
-            })
-        }
+            // Invalidação de cache do serviço + agenda (evita duplicar tags já invalidadas em invalidateServiceCache)
+            await invalidateServiceCache(inserted.id, finalPartnerId, 'create')
+            revalidatePath("/erp/agendamentos")
 
-        if (inserted?.id) await invalidateServiceCache(inserted.id, finalPartnerId, 'create')
-        await revalidateServices(finalPartnerId, inserted?.id)
-        revalidatePath("/erp/servicos")
-        revalidatePath("/erp/agendamentos")
+            // Agendamento de moderação de texto/imagem em background via after() (não bloqueia a resposta)
+            const serviceImages = data.images || []
+            if (moderationDeferred || serviceImages.length > 0) {
+                scheduleInBackground(async () => {
+                    await Promise.all([
+                        moderationDeferred
+                            ? scheduleDeferredTextModeration({
+                                entityType: "service",
+                                entityId: inserted.id,
+                                partnerId: finalPartnerId,
+                                autoApprove: !(data.requiresManualModeration || data.requires_manual_moderation),
+                                texts: [data.name, data.description],
+                            })
+                            : Promise.resolve(),
+                        serviceImages.length > 0
+                            ? scheduleDeferredImageModeration({
+                                entityType: "service",
+                                entityId: inserted.id,
+                                partnerId: finalPartnerId,
+                                images: serviceImages,
+                            })
+                            : Promise.resolve(),
+                    ])
+                }, `service-create:${inserted.id}`)
+            }
+        }
         return successResponse(inserted)
     } catch (error: any) {
         return errorResponse(error.message)

@@ -1,15 +1,20 @@
 "use client"
 
 import { useState, useMemo, useCallback, useRef, useEffect } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button, Checkbox, IconPlaceholder, Badge, FormDropdown, MoneyInput, ThreeDotsLoader, InfoCard, FormSection, SavingStatusModal } from "@/components/reusable"
 import { KPICard } from "@/components/erp/dashboard/cards/KPICard"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import AlertModal from "@/components/reusable/AlertModal"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import Pagination from "@/components/reusable/Pagination"
 import { SkeletonLoader } from "@/components/reusable/SkeletonLoader"
+import ErpSkeletonLoader from "@/components/erp/SkeletonLoader"
+import { getFinancialPageMetadataAction } from "@/app/actions/erp/financial-metadata"
+import { erpFinancialMetaQueryKey, ERP_META_STALE_TIME_MS } from "@/lib/erp/route-prefetch"
 import { SelectionBanner } from "@/components/reusable/SelectionBanner"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -150,23 +155,24 @@ const getPaymentIcon = (paymentType: string) => {
 
 export default function TransactionsPage({
     initialItems,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     partnerId,
     storeId: storeIdProp,
-    categories = [],
-    accounts = [],
-    recurringOccurrences = [],
-    recurringTemplates = [],
-    paymentMethods = [],
+    categories: categoriesProp = [],
+    accounts: accountsProp = [],
+    recurringOccurrences: recurringOccurrencesProp = [],
+    recurringTemplates: recurringTemplatesProp = [],
+    paymentMethods: paymentMethodsProp = [],
+    deferMetadata = false,
     planGate,
     forcedTab,
     pageTitle,
     pageSubtitle,
 }: {
-    initialItems: ERPTransaction[]
-    initialNextCursor: FinancialTransactionCursor | null
-    initialHasMore: boolean
+    initialItems?: ERPTransaction[]
+    initialNextCursor?: FinancialTransactionCursor | null
+    initialHasMore?: boolean
     partnerId: string
     storeId?: string | null
     categories?: CategoryItem[]
@@ -174,6 +180,7 @@ export default function TransactionsPage({
     recurringOccurrences?: RecurringOccurrence[]
     recurringTemplates?: any[]
     paymentMethods?: any[]
+    deferMetadata?: boolean
     planGate?: { requiredPlanSlug: "crescer" | "escalar"; message: string }
     /** When set, locks the page to a specific tab and hides the tab selector */
     forcedTab?: TransactionTab
@@ -182,6 +189,23 @@ export default function TransactionsPage({
     /** Custom page subtitle */
     pageSubtitle?: string
 }) {
+    const { data: deferredMeta, isLoading: isMetaLoading } = useQuery({
+        queryKey: erpFinancialMetaQueryKey(partnerId),
+        queryFn: async () => {
+            const res = await getFinancialPageMetadataAction(partnerId)
+            if (!res.success) throw new Error(res.error || "Erro ao carregar metadados financeiros.")
+            return res.data
+        },
+        enabled: Boolean(deferMetadata && partnerId),
+        staleTime: ERP_META_STALE_TIME_MS,
+        refetchOnWindowFocus: false,
+    })
+
+    const categories: CategoryItem[] = deferMetadata ? (deferredMeta?.categories ?? categoriesProp) : categoriesProp
+    const accounts: AccountItem[] = deferMetadata ? (deferredMeta?.accounts ?? accountsProp) : accountsProp
+    const recurringOccurrences: RecurringOccurrence[] = deferMetadata ? (deferredMeta?.recurringOccurrences ?? recurringOccurrencesProp) : recurringOccurrencesProp
+    const recurringTemplates: any[] = deferMetadata ? (deferredMeta?.recurringTemplates ?? recurringTemplatesProp) : recurringTemplatesProp
+    const paymentMethods: any[] = deferMetadata ? (deferredMeta?.paymentMethods ?? paymentMethodsProp) : paymentMethodsProp
     const { openPlanUpgrade } = usePlanUpgrade()
     const { success: notifySuccess, error: notifyError } = useNotification()
     const tz = usePartnerTimezone()
@@ -245,9 +269,10 @@ export default function TransactionsPage({
         entityType: "transactions",
         partnerId,
         queryKey: financialTransactionsQueryKey(partnerId),
-        initialItems,
+        initialItems: initialItems ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialItems === undefined,
         fetchPageFn: async ({ cursor }) => {
             const res = await getFinancialTransactionsAction(partnerId, { cursor, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar transações.")
@@ -308,7 +333,7 @@ export default function TransactionsPage({
     })
 
     const {
-        items: loadedTransactions, fetchNextPage, hasNextPage, isFetchingNextPage,
+        items: loadedTransactions, fetchNextPage, hasNextPage, isFetchingNextPage, isListLoading,
         entityState, openEntity, closeEntity, isViewing, isEditing, isCreating,
         currentEntity, isLoadingDetail, getPrefetchProps,
         afterMutation, cache, queryClient: entityQueryClient,
@@ -383,7 +408,7 @@ export default function TransactionsPage({
 
     useEffect(() => {
         let active = true
-        if (paymentMethods?.length) return
+        if (paymentMethods?.length || (deferMetadata && isMetaLoading)) return
             ; (async () => {
                 const res = await getPaymentMethodsAction(partnerId)
                 if (!active) return
@@ -393,13 +418,14 @@ export default function TransactionsPage({
         return () => {
             active = false
         }
-    }, [paymentMethods, partnerId])
+    }, [paymentMethods, partnerId, deferMetadata, isMetaLoading])
 
     useEffect(() => {
         if (Array.isArray(accounts) && accounts.length > 0) {
             setFinanceAccounts(accounts.filter((a: any) => a?.is_active !== false))
             return
         }
+        if (deferMetadata && isMetaLoading) return
         let active = true
             ; (async () => {
                 const res = await getFinanceAccountsAction(partnerId)
@@ -409,7 +435,7 @@ export default function TransactionsPage({
                 }
             })()
         return () => { active = false }
-    }, [accounts, partnerId])
+    }, [accounts, partnerId, deferMetadata, isMetaLoading])
 
     const activePaymentMethodsList = useMemo(() => {
         const source = (paymentMethods && paymentMethods.length > 0) ? paymentMethods : fallbackPaymentMethods
@@ -551,7 +577,7 @@ export default function TransactionsPage({
     }, [accounts])
 
     const filteredTransactions = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const { startYmd, endYmd } = resolveDatePeriodBounds(filters.datePeriod)
         const dateBoundsActive = startYmd !== null || endYmd !== null
 
@@ -606,16 +632,16 @@ export default function TransactionsPage({
             const accountName = item.accountId ? (accountNameMap.get(item.accountId) || "") : ""
             const matchesSearch =
                 !term ||
-                item.description.toLowerCase().includes(term) ||
-                item.displayId.toLowerCase().includes(term) ||
-                item.contactName.toLowerCase().includes(term) ||
-                item.category.toLowerCase().includes(term) ||
-                (typeof item.details === "string" && item.details.toLowerCase().includes(term)) ||
-                (typeof item.paymentType === "string" && item.paymentType.toLowerCase().includes(term)) ||
-                (typeof item.notes === "string" && item.notes.toLowerCase().includes(term)) ||
-                (typeof item.referenceNote === "string" && item.referenceNote.toLowerCase().includes(term)) ||
-                (typeof item.installmentGroupDescription === "string" && item.installmentGroupDescription.toLowerCase().includes(term)) ||
-                accountName.toLowerCase().includes(term)
+                normalizeText(item.description).includes(term) ||
+                normalizeText(item.displayId).includes(term) ||
+                normalizeText(item.contactName).includes(term) ||
+                normalizeText(item.category).includes(term) ||
+                (typeof item.details === "string" && normalizeText(item.details).includes(term)) ||
+                (typeof item.paymentType === "string" && normalizeText(item.paymentType).includes(term)) ||
+                (typeof item.notes === "string" && normalizeText(item.notes).includes(term)) ||
+                (typeof item.referenceNote === "string" && normalizeText(item.referenceNote).includes(term)) ||
+                (typeof item.installmentGroupDescription === "string" && normalizeText(item.installmentGroupDescription).includes(term)) ||
+                normalizeText(accountName).includes(term)
 
             const isPrevisto = item.isRecurringOccurrence || item.status === "Pendente" || item.isOverdue || item.status === "Atrasado" || (item.transactionType !== 'adjustment' && item.transactionType !== 'transfer' && !['recebido', 'pago', 'paid'].includes(item.status.toLowerCase()))
             const isCancelled = isCancelledTransaction(item)
@@ -2373,7 +2399,11 @@ export default function TransactionsPage({
 
                 <div className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-2 px-4 md:px-8">
                     <AnimatePresence mode="wait">
-                        {!hasTransactions ? (
+                        {isListLoading && !hasTransactions ? (
+                            <FadeIn key="loading-transactions" className="w-full h-full">
+                                <ErpSkeletonLoader />
+                            </FadeIn>
+                        ) : !hasTransactions ? (
                             <FadeIn
                                 key="empty-no-data"
                                 className="flex flex-col items-center justify-center h-[600px] text-center p-8 w-full"

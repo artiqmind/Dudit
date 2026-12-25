@@ -52,17 +52,25 @@ export default function GlobalError({
 
     useEffect(() => {
         try {
-            const isChunkError =
+            const msg = (error.message || "").toLowerCase()
+            const isSkewError =
                 error.name === "ChunkLoadError" ||
-                error.message?.includes("ChunkLoadError") ||
-                error.message?.includes("Loading chunk") ||
-                error.message?.includes("Failed to fetch dynamically imported module")
+                error.name === "UnrecognizedActionError" ||
+                msg.includes("chunkloaderror") ||
+                msg.includes("loading chunk") ||
+                msg.includes("loading css chunk") ||
+                msg.includes("failed to fetch dynamically imported module") ||
+                msg.includes("importing a module script failed") ||
+                msg.includes("failed to find server action") ||
+                msg.includes("unrecognizedactionerror") ||
+                msg.includes("server reference id did not match") ||
+                (msg.includes("server action") && msg.includes("not found"))
 
-            if (isChunkError) {
-                const lastReload = sessionStorage.getItem("last-chunk-error-reload")
+            if (isSkewError) {
+                const lastReload = sessionStorage.getItem("dudit-skew-reload-at")
                 const now = Date.now()
-                if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
-                    sessionStorage.setItem("last-chunk-error-reload", now.toString())
+                if (!lastReload || now - parseInt(lastReload, 10) > 15000) {
+                    sessionStorage.setItem("dudit-skew-reload-at", now.toString())
                     window.location.reload()
                 }
             }

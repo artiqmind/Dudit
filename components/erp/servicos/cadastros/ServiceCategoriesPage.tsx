@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useCallback } from "react"
 import { useSearchParams } from "next/navigation"
 import { pushUrl } from "@/lib/navigation/history"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 
 import { motion, AnimatePresence } from "framer-motion"
 import { useNotification } from "@/hooks/use-notification"
@@ -119,8 +120,10 @@ export default function ServiceCategoriesPage({ initialMetadata, partnerId, plan
     }, [activeTab, metadata])
 
     const filteredItems = useMemo(() => {
+        const q = normalizeText(debouncedSearch).trim()
+        if (!q) return tabItems
         return tabItems.filter(item =>
-            item.name.toLowerCase().includes(debouncedSearch.toLowerCase())
+            normalizeText(item.name).includes(q)
         )
     }, [tabItems, debouncedSearch])
 

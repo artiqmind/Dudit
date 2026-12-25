@@ -1,5 +1,5 @@
 import type { DashboardListItem } from "@/lib/data/dashboard"
-import { Badge } from "@/components/reusable"
+import { Badge, IconPlaceholder } from "@/components/reusable"
 import { cn } from "@/lib/utils"
 
 const badgeVariant = (tone?: DashboardListItem["tone"]) => {
@@ -12,7 +12,7 @@ const badgeVariant = (tone?: DashboardListItem["tone"]) => {
 
 export function DashboardList({ items, empty = "Sem registros." }: { items: DashboardListItem[]; empty?: string }) {
   if (!items.length) {
-    return <div className="p-6 text-sm font-medium text-brand-inactive-text dark:text-dark-body">{empty}</div>
+    return <IconPlaceholder title="Sem Registros" subtitle={empty} className="py-8" />
   }
 
   return (

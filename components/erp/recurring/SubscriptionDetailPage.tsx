@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 
 import { FadeIn } from "@/components/animations/FadeIn"
 import { ERPDetailLoading } from "@/components/erp/shared/ERPDetailLoading"
@@ -618,14 +619,14 @@ export const SubscriptionDetailPage: React.FC<SubscriptionDetailPageProps> = ({
 
   // Mantido antes do early return de loading para preservar a ordem dos hooks.
   const filteredExecutions = useMemo(() => {
-    const term = historySearch.trim().toLowerCase()
+    const term = normalizeText(historySearch).trim()
     if (!term) return executions
     return executions.filter((execution: any) => {
-      const orderNumber = execution.orders?.order_number ? String(execution.orders.order_number) : ""
+      const orderNumber = execution.orders?.order_number ? normalizeText(execution.orders.order_number) : ""
       return (
         orderNumber.includes(term) ||
-        (execution.scheduled_for || "").toLowerCase().includes(term) ||
-        (execution.status || "").toLowerCase().includes(term)
+        normalizeText(execution.scheduled_for).includes(term) ||
+        normalizeText(execution.status).includes(term)
       )
     })
   }, [executions, historySearch])

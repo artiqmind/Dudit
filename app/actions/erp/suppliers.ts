@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { revalidatePath } from "next/cache"
 import { redirect } from 'next/navigation'
 import { requireUser, requirePartnerAccessWithPermission } from "@/lib/auth/authorization"
@@ -537,9 +538,11 @@ export async function getERPSuppliersPageAction(
         }
 
         if (search) {
-          q = q.or(
-            `name.ilike.%${search}%,nome_fantasia.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%,cpf.ilike.%${search}%,cnpj.ilike.%${search}%,supplier_code.ilike.%${search}%,notes.ilike.%${search}%`,
+          const searchOr = buildPostgrestImatchOr(
+            ["name", "nome_fantasia", "email", "phone", "cpf", "cnpj", "supplier_code", "notes"],
+            search,
           )
+          if (searchOr) q = q.or(searchOr)
         }
 
         if (cursor) q = q.or(buildSupplierKeysetOrFilter(cursor))

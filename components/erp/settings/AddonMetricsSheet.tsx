@@ -9,7 +9,7 @@ import {
   AnalyticsIcon,
   XIcon,
 } from "@/lib/icons"
-import { IconPlaceholder, Button, Spinner } from "@/components/reusable"
+import { Button, Spinner, ListItem } from "@/components/reusable"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
@@ -172,9 +172,32 @@ export function AddonMetricsSheet({
 
             {/* Comparison BarChart */}
             <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col">
-              <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading mb-6">
-                Comparativo: Histórico vs Últimos 30 dias
-              </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                    <TrendingUpIcon size={18} className="text-brand-dark dark:text-dark-heading" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                      Comparativo: Histórico vs Últimos 30 dias
+                    </h3>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3.5 sm:self-center">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: "var(--color-brand-green)" }} />
+                    <span className="text-[12px] font-bold text-brand-inactive-text dark:text-dark-body">
+                      Total Histórico
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: "var(--color-brand-dark)" }} />
+                    <span className="text-[12px] font-bold text-brand-inactive-text dark:text-dark-body">
+                      Últimos 30 Dias
+                    </span>
+                  </div>
+                </div>
+              </div>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={chartData} barGap={6} barCategoryGap="25%">
@@ -202,69 +225,13 @@ export function AddonMetricsSheet({
             </div>
 
             {/* Faturamento Extra / Recuperado */}
-            <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body uppercase tracking-wider">
-                  {addon.metricsLabels.revenueLabel}
-                </p>
-                <p className="text-3xl font-extrabold text-brand-dark dark:text-dark-heading mt-1">
-                  {formatCurrency(metrics?.revenueGenerated ?? 0)}
-                </p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center shrink-0">
-                <TrendingUpIcon className="w-6 h-6 text-brand-green" />
-              </div>
-            </div>
+            <ListItem
+              icon={<TrendingUpIcon />}
+              title={addon.metricsLabels.revenueLabel}
+              description={formatCurrency(metrics?.revenueGenerated ?? 0)}
+              className="px-4 py-3"
+            />
 
-            {/* Histórico Recente de Atividades */}
-            <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border flex flex-col gap-4">
-              <h3 className="text-xl font-bold text-brand-dark dark:text-dark-heading">
-                Atividades Recentes
-              </h3>
-
-              {!metrics?.recentEvents || metrics.recentEvents.length === 0 ? (
-                <div className="py-8">
-                  <IconPlaceholder
-                    icon={AnalyticsIcon}
-                    title="Nenhuma Métrica Disponível"
-                    subtitle="Assim que o aplicativo for acionado, as atividades aparecerão aqui."
-                  />
-                </div>
-              ) : (
-                <div className="divide-y divide-brand-border dark:divide-dark-border border border-brand-border dark:border-dark-border rounded-xl overflow-hidden">
-                  {metrics.recentEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="p-3.5 flex items-center justify-between hover:bg-brand-gray-light dark:hover:bg-dark-border/20 transition-colors"
-                    >
-                      <div className="truncate">
-                        <span className="text-xs font-bold text-brand-dark dark:text-dark-heading block truncate">
-                          {ev.label}
-                        </span>
-                        <span className="text-[11px] text-brand-inactive-text dark:text-dark-body block truncate">
-                          {ev.description}
-                        </span>
-                      </div>
-                      <div className="text-right shrink-0 pl-3">
-                        {ev.amount ? (
-                          <span className="text-xs font-bold text-brand-green block">
-                            +{formatCurrency(ev.amount)}
-                          </span>
-                        ) : null}
-                        <span className="text-[10px] text-brand-inactive-text block">
-                          {new Date(ev.createdAt).toLocaleTimeString("pt-BR", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            day: "2-digit",
-                            month: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </>
         )}
       </div>

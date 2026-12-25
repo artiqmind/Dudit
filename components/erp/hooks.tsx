@@ -136,12 +136,10 @@ export interface ProductBucketOptions {
   showAllWhenEmpty?: boolean
 }
 
+import { normalizeText } from "@/lib/search/accent-insensitive"
+
 function normalizeBucketSearch(value: unknown): string {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
+  return normalizeText(value).trim()
 }
 
 function getBucketVariants(item: any): any[] {
@@ -273,10 +271,10 @@ export function useCouponBucket(loadFn: () => Promise<CouponBucketItem[]>) {
   }, [loadFn, isLoaded, isLoading])
 
   const filteredResults = useMemo(() => {
-    if (!searchQuery.trim()) return []
-    const search = searchQuery.toLowerCase().trim()
+    const search = normalizeBucketSearch(searchQuery)
+    if (!search) return []
     return bucket
-      .filter((c) => c.code.toLowerCase().includes(search))
+      .filter((c) => normalizeBucketSearch(c.code).includes(search))
       .slice(0, 12)
   }, [bucket, searchQuery])
 
@@ -344,7 +342,7 @@ export function usePickerBucket<T extends { id: string }>(
   }, [])
 
   const baseFiltered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = normalizeBucketSearch(searchQuery)
     if (!q) return bucket
     return bucket.filter((item) => matchesSearch(item, q))
   }, [bucket, searchQuery, matchesSearch])

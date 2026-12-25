@@ -1,20 +1,20 @@
 import React from "react"
 import { SummaryCards, NeedsAttention } from "./LeftColumn"
-import { RecentActivities } from "./RightColumn"
 import { LatestOrdersCard, CriticalStockCard, NextAppointmentsCard } from "./BottomCards"
 import { InsightsRegister } from "./InsightsRegister"
 import {
   DashboardLineChart,
   DashboardDonutChart,
   DashboardBarChart,
+  HorizontalBarRankingList,
   CHART_COLORS_CATEGORY,
+  CHART_COLORS_VIVID,
 } from "./charts/DashboardCharts"
 import {
   getGeneralMetrics,
   getGeneralRevenueChart,
   getGeneralRevenueOrigin,
   getGeneralAlerts,
-  getGeneralActivity,
   getGeneralAbcCurve,
   getGeneralOrdersChart,
   getDashboardGeneralData
@@ -27,6 +27,7 @@ import {
   TrendingUpIcon,
   CreditCardIcon,
   ShoppingCartIcon,
+  AwardIcon,
 } from "@/lib/icons"
 
 interface DashboardProps {
@@ -91,7 +92,7 @@ function CardHeader({
   icon?: React.ElementType
   title: string
   subtitle?: string
-  legendItems?: Array<{ label: string; color: string }>
+  legendItems?: Array<{ label: string; color: string; opacity?: number }>
 }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -112,7 +113,7 @@ function CardHeader({
         <div className="flex flex-wrap items-center gap-3.5 sm:self-center">
           {legendItems.map((item, idx) => (
             <div key={idx} className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
+              <div className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color, opacity: item.opacity ?? 1 }} />
               <span className="text-[12px] font-bold text-brand-inactive-text dark:text-dark-body">
                 {item.label}
               </span>
@@ -139,27 +140,31 @@ export async function Dashboard({
     revenueChartData,
     revenueOriginData,
     alertsData,
-    activityData,
     abcCurveData,
     ordersChartData,
     compareMetricsData,
     compareRevenueData,
+    compareOriginData,
+    compareOrdersData,
+    compareAbcCurveData,
     generalData
   ] = await Promise.all([
     getGeneralMetrics(partnerId, period),
     getGeneralRevenueChart(partnerId, period),
     getGeneralRevenueOrigin(partnerId, period),
     getGeneralAlerts(partnerId, sells),
-    getGeneralActivity(partnerId),
     getGeneralAbcCurve(partnerId, period),
     getGeneralOrdersChart(partnerId, period),
     compareInfo ? getGeneralMetrics(partnerId, compareInfo.period, compareInfo.todayOverride) : Promise.resolve(null),
     compareInfo ? getGeneralRevenueChart(partnerId, compareInfo.period, compareInfo.todayOverride) : Promise.resolve(null),
+    compareInfo ? getGeneralRevenueOrigin(partnerId, compareInfo.period, compareInfo.todayOverride) : Promise.resolve(null),
+    compareInfo ? getGeneralOrdersChart(partnerId, compareInfo.period, compareInfo.todayOverride) : Promise.resolve(null),
+    compareInfo ? getGeneralAbcCurve(partnerId, compareInfo.period, compareInfo.todayOverride) : Promise.resolve(null),
     getDashboardGeneralData(partnerId),
   ])
 
   const showComparison = Boolean(compareInfo)
-  let metrics = showComparison
+  let metrics: Array<any> = showComparison
     ? metricsData.metrics
     : metricsData.metrics.map((m) => ({ ...m, trend: "" }))
   let revenueData = showComparison
@@ -179,7 +184,11 @@ export async function Dashboard({
       const currVal = parseMetricValue(m.value)
       const compVal = parseMetricValue(compareMetric.value)
       const trend = computePercent(currVal, compVal)
-      return { ...m, trend: `${trend} vs ${compareLabel}` }
+      return {
+        ...m,
+        trend: `${trend} vs ${compareLabel}`,
+        previousValue: compareMetric.value,
+      }
     })
   }
 
@@ -215,9 +224,27 @@ export async function Dashboard({
     ...(p.secondary !== undefined ? { secondary: p.secondary } : {}),
   }))
   const originDonutData = revenueOriginData.origins.map(o => ({ label: o.label, value: Number(o.value) }))
+  const compareOriginDonutData = showComparison && compareOriginData
+    ? compareOriginData.origins.map(o => ({ label: o.label, value: Number(o.value) }))
+    : undefined
   const totalOrigin = revenueOriginData.origins.reduce((s, o) => s + Number(o.value), 0)
-  const ordersBarData = ordersChartData.orders.map(p => ({ label: p.label, value: p.value }))
+  const ordersBarData = ordersChartData.orders.map((p, i) => ({
+    label: p.label,
+    value: p.value,
+    ...(showComparison && compareOrdersData ? { secondary: Number(compareOrdersData.orders[i]?.value || 0) } : {}),
+  }))
   const ordersTotal = ordersChartData.total
+  const compareAbcMap = new Map<string, number>()
+  if (showComparison && compareAbcCurveData?.abcCurve) {
+    for (const item of compareAbcCurveData.abcCurve) {
+      compareAbcMap.set(item.label, Number(item.value) || 0)
+    }
+  }
+  const topSellingItems = abcCategories.map(item => ({
+    label: item.label,
+    value: Number(item.value),
+    ...(showComparison ? { previousValue: compareAbcMap.get(item.label) ?? 0 } : {}),
+  }))
 
   return (
     <div className="flex flex-col gap-6">
@@ -237,9 +264,13 @@ export async function Dashboard({
             <CardHeader
               icon={TrendingUpIcon}
               title="Faturamento"
-              legendItems={[{ label: "Este Período", color: "#79c325" }, ...(compareLabel ? [{ label: compareLabel, color: "#94a3b8" }] : [])]}
+              legendItems={[{ label: "Este Período", color: "#79c325" }, ...(compareLabel ? [{ label: compareLabel, color: "#79c325", opacity: 0.35 }] : [])]}
             />
-            <DashboardLineChart data={evoData} format="currency" />
+            <DashboardLineChart
+              data={evoData}
+              format="currency"
+              legendLabels={compareLabel ? { value: "Este Período", secondary: compareLabel } : undefined}
+            />
           </div>
         </div>
         {originCount > 1 && (
@@ -248,6 +279,8 @@ export async function Dashboard({
               <CardHeader icon={CreditCardIcon} title="Origem da Receita" />
               <DashboardDonutChart
                 data={originDonutData}
+                compareData={compareOriginDonutData}
+                compareLabel={compareLabel}
                 totalValue={brl(totalOrigin)}
                 totalLabel="Receita Total"
                 colors={CHART_COLORS_CATEGORY}
@@ -258,20 +291,34 @@ export async function Dashboard({
         )}
       </div>
 
-      {/* Row 3: Total de Pedidos (8) + Atividades Recentes (4) */}
+      {/* Row 3: Total de Pedidos (8) + Mais Vendidos (4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full mx-auto">
         <div className="lg:col-span-8">
           <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border h-full flex flex-col justify-between">
             <CardHeader
               icon={ShoppingCartIcon}
               title="Total de Pedidos"
-              subtitle={`${ordersTotal} pedido${ordersTotal === 1 ? "" : "s"} no período`}
+              subtitle={`${ordersTotal} pedido${ordersTotal === 1 ? "" : "s"} no período${showComparison && compareOrdersData ? ` · vs ${compareOrdersData.total} (${compareLabel})` : ""}`}
+              legendItems={compareLabel ? [{ label: "Este Período", color: "#79c325" }, { label: compareLabel, color: "#79c325", opacity: 0.3 }] : undefined}
             />
-            <DashboardBarChart data={ordersBarData} colors={["#79c325"]} format="number" />
+            <DashboardBarChart data={ordersBarData} colors={["#79c325"]} compareLabel={compareLabel} format="number" />
           </div>
         </div>
         <div className="lg:col-span-4">
-          <RecentActivities activities={activityData.activity} />
+          <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border h-full flex flex-col justify-between">
+            <CardHeader
+              icon={AwardIcon}
+              title="Mais Vendidos"
+              subtitle={abcCategories.length > 0 ? `Top ${Math.min(abcCategories.length, 5)} itens no período` : undefined}
+            />
+            <HorizontalBarRankingList
+              items={topSellingItems}
+              colors={CHART_COLORS_VIVID}
+              maxItems={5}
+              format="currency"
+              compareLabel={compareLabel}
+            />
+          </div>
         </div>
       </div>
 

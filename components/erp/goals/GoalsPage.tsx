@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from "react"
 import { AlertModal, IconPlaceholder, Pagination, Button, ThreeDotsLoader } from "@/components/reusable"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import { FadeIn } from "@/components/animations/FadeIn"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import GoalsPageControls from "./GoalsPageControls"
 import GoalGridCard from "./GoalGridCard"
@@ -335,9 +336,9 @@ export default function GoalsPage(props: {
         let result = goals
 
         // 1. Search term filter
-        const term = search.trim().toLowerCase()
+        const term = normalizeText(search).trim()
         if (term) {
-            result = result.filter((goal) => goal.name.toLowerCase().includes(term))
+            result = result.filter((goal) => normalizeText(goal.name).includes(term))
         }
 
         // 2. Status filter
@@ -365,9 +366,9 @@ export default function GoalsPage(props: {
     const filteredRanking = useMemo(() => {
         let result = ranking
 
-        const term = search.trim().toLowerCase()
+        const term = normalizeText(search).trim()
         if (term) {
-            result = result.filter((row) => row.seller_name.toLowerCase().includes(term))
+            result = result.filter((row) => normalizeText(row.seller_name).includes(term))
         }
 
         const sorted = [...result].sort((a, b) => {

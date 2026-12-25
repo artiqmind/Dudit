@@ -78,12 +78,24 @@ function normalizeLocationText(value?: string | null): string {
     .toLowerCase()
 }
 
-async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string, limit = 16): Promise<{
+async function _fetchCommunityVideosUncached(
+  citySlug?: string,
+  cursor?: string,
+  limit = 16,
+  excludeIds?: string[],
+): Promise<{
   items: CommunityVideoItem[]
   nextCursor: string | null
   hasMore: boolean
 }> {
   const admin = getAdminClient()
+  const safeLimit = Math.min(Math.max(Math.floor(Number(limit) || 16), 1), 32)
+  const safeExcludeIds = Array.isArray(excludeIds)
+    ? [...new Set(excludeIds.filter((id): id is string => typeof id === "string" && isUuid(id)))].slice(0, 300)
+    : []
+  const excludeSet = new Set(safeExcludeIds)
+  const useNotInFilter = safeExcludeIds.length > 0 && safeExcludeIds.length <= 100
+  const useCursorFilter = Boolean(cursor) && !useNotInFilter
 
   // 1. Resolve target geography (city route, state route, or national)
   let targetCityNorm: string | null = null
@@ -102,8 +114,8 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
   }
 
   // 2. Fetch state stores (covers both city + state in 1 query) and national video pool in parallel
-  const nationalPoolSize = Math.max(limit * 3, 48)
-  const localPoolSize = Math.max(limit * 2, 32)
+  const nationalPoolSize = Math.max(safeLimit * 3, 48)
+  const localPoolSize = Math.max(safeLimit * 2, 32)
 
   let nationalQuery = admin
     .from("community_videos")
@@ -112,7 +124,9 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
     .order("published_at", { ascending: false })
     .limit(nationalPoolSize)
 
-  if (cursor) {
+  if (useNotInFilter) {
+    nationalQuery = nationalQuery.not("id", "in", `(${safeExcludeIds.join(",")})`)
+  } else if (useCursorFilter && cursor) {
     nationalQuery = nationalQuery.lt("published_at", cursor)
   }
 
@@ -160,7 +174,9 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
       .order("published_at", { ascending: false })
       .limit(localPoolSize)
 
-    if (cursor) {
+    if (useNotInFilter) {
+      localQuery = localQuery.not("id", "in", `(${safeExcludeIds.join(",")})`)
+    } else if (useCursorFilter && cursor) {
       localQuery = localQuery.lt("published_at", cursor)
     }
     const { data: localData } = await localQuery
@@ -170,10 +186,12 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
   // 3. Deduplicate candidate pool and tag geographic scope (city -> state -> national)
   const candidateMap = new Map<string, CommunityVideoItem>()
   for (const v of localVideos) {
-    candidateMap.set(v.id, v)
+    if (!excludeSet.has(v.id)) {
+      candidateMap.set(v.id, v)
+    }
   }
   for (const v of ((nationalVideosRes.data || []) as CommunityVideoItem[])) {
-    if (!candidateMap.has(v.id)) {
+    if (!excludeSet.has(v.id) && !candidateMap.has(v.id)) {
       candidateMap.set(v.id, v)
     }
   }
@@ -212,13 +230,27 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
 
   // 4. Fair meritocratic ranking + seller diversity, preserving geo tier priority
   const rankedAll = rankAndDiversifyCommunityVideos(candidates, {
-    limit: limit + 1,
+    limit: safeLimit + 1,
     maxConsecutive: 1,
     maxPerStore: 2,
   })
-  const hasMore = rankedAll.length > limit
-  const items = rankedAll.slice(0, limit)
-  const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].published_at : null
+  const hasMore = rankedAll.length > safeLimit
+  const items = rankedAll.slice(0, safeLimit)
+  let nextCursor: string | null = null
+  if (hasMore && items.length > 0) {
+    let oldestTs = cursor ? new Date(cursor).getTime() : Number.POSITIVE_INFINITY
+    let oldestIso: string | null = cursor || null
+    for (const item of items) {
+      const iso = item.published_at || item.created_at
+      if (!iso) continue
+      const ts = new Date(iso).getTime()
+      if (Number.isFinite(ts) && ts < oldestTs) {
+        oldestTs = ts
+        oldestIso = iso
+      }
+    }
+    nextCursor = oldestIso
+  }
 
   if (items.length === 0) {
     return { items: [], nextCursor: null, hasMore: false }
@@ -441,19 +473,26 @@ async function _fetchCommunityVideosUncached(citySlug?: string, cursor?: string,
 const getCachedCommunityVideosFirstPage = unstable_cache(
   (cityKey: string, limit: number) =>
     _fetchCommunityVideosUncached(cityKey === "__all__" ? undefined : cityKey, undefined, limit),
-  ["community-videos-first-page-v3"],
+  ["community-videos-first-page-v4"],
   { revalidate: 120, tags: ["community-videos"] }
 )
 
-export async function getCommunityVideos(citySlug?: string, cursor?: string, limit = 16): Promise<{
+export async function getCommunityVideos(
+  citySlug?: string,
+  cursor?: string,
+  limit = 16,
+  excludeIds?: string[],
+): Promise<{
   items: CommunityVideoItem[]
   nextCursor: string | null
   hasMore: boolean
 }> {
-  if (!cursor) {
-    return getCachedCommunityVideosFirstPage(citySlug || "__all__", limit)
+  const safeLimit = Math.min(Math.max(Math.floor(Number(limit) || 16), 1), 32)
+  const hasExcludeIds = Array.isArray(excludeIds) && excludeIds.length > 0
+  if (!cursor && !hasExcludeIds) {
+    return getCachedCommunityVideosFirstPage(citySlug || "__all__", safeLimit)
   }
-  return _fetchCommunityVideosUncached(citySlug, cursor, limit)
+  return _fetchCommunityVideosUncached(citySlug, cursor, safeLimit, excludeIds)
 }
 
 export async function getPartnerCommunityVideos(partnerId: string, cursor?: string, limit = 20): Promise<{

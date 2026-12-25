@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useStore } from "@/lib/store-context"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 
 // Components
 import { Button, IconPlaceholder, AlertModal, Checkbox, BadgeVariant, SelectionBanner, ThreeDotsLoader, DefaultModal, FormDropdown } from "@/components/reusable"
@@ -272,7 +273,7 @@ export default function QuotesPage({
     const filteredQuotes: Quote[] = useMemo(() => {
         if (!currentQuotes) return []
 
-        const term = debouncedSearch.toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const { startYmd, endYmd } = resolveDatePeriodBounds(filters.issuePeriod)
         const dateBoundsActive = startYmd !== null || endYmd !== null
 
@@ -331,15 +332,15 @@ export default function QuotesPage({
             })
             .filter((q: Quote) => {
                 const itemMatch = Array.isArray(q.item_keywords) && q.item_keywords.some((k: string) =>
-                    typeof k === "string" && k.toLowerCase().includes(term)
+                    typeof k === "string" && normalizeText(k).includes(term)
                 )
-                const emailMatch = typeof q.customer_email === "string" && q.customer_email.toLowerCase().includes(term)
-                const notesMatch = typeof q.notes === "string" && q.notes.toLowerCase().includes(term)
+                const emailMatch = typeof q.customer_email === "string" && normalizeText(q.customer_email).includes(term)
+                const notesMatch = typeof q.notes === "string" && normalizeText(q.notes).includes(term)
 
                 const searchMatch = !term || (
-                    q.displayId.toLowerCase().includes(term) ||
-                    q.customer_name.toLowerCase().includes(term) ||
-                    (q.customer_id || "").toLowerCase().includes(term) ||
+                    normalizeText(q.displayId).includes(term) ||
+                    normalizeText(q.customer_name).includes(term) ||
+                    normalizeText(q.customer_id).includes(term) ||
                     itemMatch ||
                     emailMatch ||
                     notesMatch

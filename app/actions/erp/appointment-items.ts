@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr } from "@/lib/search/accent-insensitive"
 import { requireStorePermission, requireUser } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
@@ -286,14 +287,15 @@ export async function searchProductsForAppointmentItems(query: string, storeId?:
 
         await requirePermission(ctx.partnerId, "stock_movements", "view")
         const supabase = createAdminClient()
-        const searchTerm = `%${query}%`
+        const searchOr = buildPostgrestImatchOr(["name", "sku"], query)
+        if (!searchOr) return []
 
         let sb = supabase
             .from("products")
             .select("id, name, sku, price, promotional_price, category_id, stock_available, images, product_variants(id, variant_name, sku, price_adjustment, stock_available)")
             .eq("partner_id", ctx.partnerId)
             .eq("is_active", true)
-            .or(`name.ilike.${searchTerm},sku.ilike.${searchTerm}`)
+            .or(searchOr)
 
         const storeFilter = storeId || ctx.activeStoreId
         if (storeFilter) {

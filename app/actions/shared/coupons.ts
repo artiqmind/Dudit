@@ -4,6 +4,7 @@ import { z } from "zod"
 import { requireUser, requireMinimumPlan } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex } from "@/lib/search/accent-insensitive"
 import { revalidateCoupons } from "@/lib/utils/revalidation"
 import { getErrorMessage } from "@/lib/utils/error-handlers"
 import { validateCoupon, validateCouponRow, type CouponValidationResult } from "@/lib/services/coupons"
@@ -84,7 +85,10 @@ export async function listCouponsAction(partnerId: string, params?: { search?: s
         .order("created_at", { ascending: false })
         .range(from, to)
 
-    if (params?.search?.trim()) query = query.ilike("code", `%${params.search.trim()}%`)
+    if (params?.search?.trim()) {
+        const searchPattern = buildAccentInsensitiveRegex(params.search)
+        if (searchPattern) query = query.regexIMatch("code", searchPattern)
+    }
     if (params?.isActive === "active") query = query.eq("is_active", true)
     if (params?.isActive === "inactive") query = query.eq("is_active", false)
     if (params?.type && ["percentage", "fixed", "free_shipping"].includes(params.type)) query = query.eq("discount_type", params.type)

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useNotification } from "@/hooks/use-notification"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useMediaQuery } from "../hooks"
 import { useStore } from "@/lib/store-context"
 import type { Product } from "@/lib/types/product"
@@ -41,6 +42,7 @@ import { createBatchStockMovementAction } from "@/app/actions/erp/stock-movement
 
 // Components
 import { Button, Checkbox, IconPlaceholder, SelectionBanner, ThreeDotsLoader, UndoGracePeriodToast } from "@/components/reusable"
+import ErpSkeletonLoader from "@/components/erp/SkeletonLoader"
 import { playBeepSound, vibrateMobile } from "@/lib/utils/barcode"
 import Dropdown from "../../reusable/Dropdown"
 import DropdownItem from "@/components/reusable/DropdownItem"
@@ -210,12 +212,12 @@ EmptyState.displayName = "EmptyState"
 
 export default function ProductsPage({
     products: initialProducts,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     partnerId,
     partner,
-    suppliers,
-}: { products: Product[]; initialNextCursor: ERPProductListCursor | null; initialHasMore: boolean; partnerId: string; partner?: any; suppliers: any[] }) {
+    suppliers = [],
+}: { products?: Product[]; initialNextCursor?: ERPProductListCursor | null; initialHasMore?: boolean; partnerId: string; partner?: any; suppliers?: any[] }) {
     const router = useRouter()
     const { error: notifyError, success: notifySuccess } = useNotification()
     const { selectedStore } = useStore()
@@ -232,11 +234,12 @@ export default function ProductsPage({
         entityType: 'products',
         partnerId,
         queryKey: productsQueryKey,
-        initialItems: initialProducts as (Product & { id: string })[],
+        initialItems: (initialProducts ?? []) as (Product & { id: string })[],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialProducts === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPProductsPageAction(partnerId, { cursor, limit: 100, storeId: storeId || undefined, filters: { includeArchived: true } })
+            const res = await getERPProductsPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId: storeId || undefined, filters: { includeArchived: true } })
             if (!res.success) throw new Error(res.error || "Erro ao carregar produtos.")
             return { items: res.items as (Product & { id: string })[], nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -254,7 +257,7 @@ export default function ProductsPage({
     })
 
     const {
-        items: effectiveBaseProducts, fetchNextPage, hasNextPage, isFetchingNextPage,
+        items: effectiveBaseProducts, fetchNextPage, hasNextPage, isFetchingNextPage, isListLoading,
         entityState, openEntity, closeEntity, isViewing, isEditing, isCreating, isDuplicating,
         currentEntity, isLoadingDetail,
         cache, getPrefetchProps,
@@ -530,7 +533,7 @@ export default function ProductsPage({
     const filteredProducts = useMemo(() => {
         return products.filter((p) => {
             if (p.status === "deleted" || p.status === "excluido" || (p.status as string) === "deletado" || (p as any).deleted_at != null) return false
-            const term = debouncedSearch.toLowerCase()
+            const term = normalizeText(debouncedSearch).trim()
             const stock = p.stock_quantity ?? (p as any).stock ?? 0
             const stockInfo = getStockStatus(stock, p.min_stock ?? undefined)
             const stockLabel = stockInfo.label
@@ -559,18 +562,18 @@ export default function ProductsPage({
             const isOnPromotionMatch = !filters.isOnPromotion || p.is_on_promotion === true
 
             const searchMatch = !term || (
-                (typeof p.name === "string" && p.name.toLowerCase().includes(term)) ||
-                (typeof p.sku === "string" && p.sku.toLowerCase().includes(term)) ||
-                (typeof p.brand === "string" && p.brand.toLowerCase().includes(term)) ||
-                (typeof p.category === "string" && p.category.toLowerCase().includes(term)) ||
-                (typeof (p as any).subcategory === "string" && (p as any).subcategory.toLowerCase().includes(term)) ||
-                (typeof p.location === "string" && p.location.toLowerCase().includes(term)) ||
-                (typeof p.gtin === "string" && p.gtin.toLowerCase().includes(term)) ||
-                (typeof (p as any).items_included === "string" && (p as any).items_included.toLowerCase().includes(term)) ||
-                (Array.isArray(p.tags) && p.tags.some((t: string) => typeof t === "string" && t.toLowerCase().includes(term))) ||
-                (Array.isArray((p as any).specs_keywords) && (p as any).specs_keywords.some((k: string) => typeof k === "string" && k.toLowerCase().includes(term))) ||
-                (Array.isArray((p as any).variant_names) && (p as any).variant_names.some((vn: string) => typeof vn === "string" && vn.toLowerCase().includes(term))) ||
-                (Array.isArray((p as any).variant_skus) && (p as any).variant_skus.some((vs: string) => typeof vs === "string" && vs.toLowerCase().includes(term)))
+                (typeof p.name === "string" && normalizeText(p.name).includes(term)) ||
+                (typeof p.sku === "string" && normalizeText(p.sku).includes(term)) ||
+                (typeof p.brand === "string" && normalizeText(p.brand).includes(term)) ||
+                (typeof p.category === "string" && normalizeText(p.category).includes(term)) ||
+                (typeof (p as any).subcategory === "string" && normalizeText((p as any).subcategory).includes(term)) ||
+                (typeof p.location === "string" && normalizeText(p.location).includes(term)) ||
+                (typeof p.gtin === "string" && normalizeText(p.gtin).includes(term)) ||
+                (typeof (p as any).items_included === "string" && normalizeText((p as any).items_included).includes(term)) ||
+                (Array.isArray(p.tags) && p.tags.some((t: string) => typeof t === "string" && normalizeText(t).includes(term))) ||
+                (Array.isArray((p as any).specs_keywords) && (p as any).specs_keywords.some((k: string) => typeof k === "string" && normalizeText(k).includes(term))) ||
+                (Array.isArray((p as any).variant_names) && (p as any).variant_names.some((vn: string) => typeof vn === "string" && normalizeText(vn).includes(term))) ||
+                (Array.isArray((p as any).variant_skus) && (p as any).variant_skus.some((vs: string) => typeof vs === "string" && normalizeText(vs).includes(term)))
             )
 
             return (
@@ -1246,7 +1249,11 @@ export default function ProductsPage({
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-0 px-4 md:px-8">
                                 <AnimatePresence mode="wait">
-                                    {!hasProducts ? (
+                                    {isListLoading && !hasProducts ? (
+                                        <FadeIn key="loading-products" className="w-full h-full">
+                                            <ErpSkeletonLoader />
+                                        </FadeIn>
+                                    ) : !hasProducts ? (
                                         <FadeIn key="empty-no-data" className="w-full h-full">
                                             <EmptyState
                                                 type="no-data"

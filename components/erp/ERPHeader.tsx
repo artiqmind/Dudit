@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useState, useEffect } from "react"
 import { useTheme } from "next-themes"
-import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, CreditCardIcon, HelpCircleIcon, MessageCircleIcon, ChevronsUpDown, ChevronRightIcon, CashierIcon } from "@/lib/icons"
+import { MenuIcon, MoonIcon, LogoutIcon, ChevronDownIcon, ChevronLeftIcon, UserIcon, CreditCardIcon, HelpCircleIcon, MessageCircleIcon, ChevronsUpDown, ChevronRightIcon, CashierIcon, CompassIcon } from "@/lib/icons"
 import { Button } from "@/components/reusable"
 import Dropdown from "../reusable/Dropdown"
 import { supabaseBrowser as supabase } from "@/lib/supabase/browser-client"
@@ -25,6 +25,7 @@ import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { cn } from "@/lib/utils"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
+import { useERPTour } from "@/components/erp/tour/ERPTourProvider"
 
 interface ERPHeaderProps {
     sidebarOpen?: boolean
@@ -68,6 +69,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
     const { partnerId, planSlug, role, businessInfo } = usePermissions()
     const isDesapego = normalizeBusinessInfo(businessInfo).mode === "desapego"
     const { setIsMobileOpen, headerOverride } = useSidebar()
+    const { startTour } = useERPTour()
     const searchParams = useSearchParams()
 
     // No active deletion status checked since deletion is immediate and logs user out
@@ -215,6 +217,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                             </button>
                         ) : (
                             <button
+                                data-tour="mobile-menu-trigger"
                                 className="text-brand-dark dark:text-dark-heading md:hidden"
                                 aria-controls="sidebar"
                                 aria-expanded={sidebarOpen}
@@ -233,6 +236,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
 
                             {/* Botão Unificado (Ícone + Nome + Setas) */}
                             <div
+                                data-tour={!isDesapego ? "header-store" : undefined}
                                 className={cn(
                                     "group flex items-center gap-2 pl-1 pr-2 py-1 rounded-full transition-colors select-none",
                                     !isDesapego && "hover:bg-gray-100 dark:hover:bg-dark-border cursor-pointer"
@@ -367,6 +371,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                                         { label: "Meu Perfil", href: "/perfil", icon: <UserIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Minha Assinatura", href: "/erp/configuracoes?tab=assinatura", icon: <CreditCardIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Central de Ajuda", href: "/ajuda", icon: <HelpCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                        ...(role !== "DELIVERY" && !isPDV ? [{ label: "Tour pelo painel", onClick: () => startTour("full"), icon: <CompassIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> }] : []),
                                         { label: "Enviar Feedback", onClick: () => setIsFeedbackOpen(true), icon: <MessageCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                         { label: "Sair da sessão", className: "brand-red", onClick: handleSignOut, icon: <LogoutIcon className="w-4 h-4 text-brand-red dark:text-brand-red" /> }
                                     ] as any[]).map((item, idx) => {
@@ -434,6 +439,7 @@ export function ERPHeader({ sidebarOpen, setSidebarOpen, pageTitle = "", backHre
                                 { label: "Meu Perfil", href: "/perfil", icon: <UserIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                 { label: "Minha Assinatura", href: "/erp/configuracoes?tab=assinatura", icon: <CreditCardIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                 { label: "Central de Ajuda", href: "/ajuda", icon: <HelpCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
+                                ...(role !== "DELIVERY" && !isPDV ? [{ label: "Tour pelo painel", onClick: () => { setIsProfileOpen(false); startTour("full"); }, icon: <CompassIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> }] : []),
                                 { label: "Enviar Feedback", onClick: () => { setIsProfileOpen(false); setIsFeedbackOpen(true); }, icon: <MessageCircleIcon className="w-4 h-4 text-brand-inactive-text dark:text-dark-body" /> },
                                 { label: "Sair da sessão", className: "brand-red", onClick: handleSignOut, icon: <LogoutIcon className="w-4 h-4 text-brand-red dark:text-brand-red" /> }
                             ] as any[]).map((item, idx) => {

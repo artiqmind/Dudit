@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo, useRef, useEffect } from "react"
 import { AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { useMediaQuery } from "../hooks"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useToast } from "@/hooks/use-toast"
 import { usePermissions } from "@/lib/permission-context"
 import { useEntityPage } from "@/hooks/use-entity-page"
@@ -622,7 +623,7 @@ export default function RecurringSubscriptionsPage({
 
   // Filtro local (status + busca + filtros da seção) sobre o cache - igual às outras páginas do ERP
   const filteredSubscriptions = useMemo(() => {
-    const term = debouncedSearch.toLowerCase()
+    const term = normalizeText(debouncedSearch).trim()
     return (rawSubscriptions || []).filter((sub: any) => {
       if (statusFilter !== "all") {
         if (statusFilter === "delinquent") {
@@ -647,10 +648,10 @@ export default function RecurringSubscriptionsPage({
       }
       if (!term) return true
       return (
-        (sub.customer?.name || "").toLowerCase().includes(term) ||
-        (sub.customer?.email || "").toLowerCase().includes(term) ||
-        (sub.plan?.name || "").toLowerCase().includes(term) ||
-        (sub.notes || "").toLowerCase().includes(term)
+        normalizeText(sub.customer?.name).includes(term) ||
+        normalizeText(sub.customer?.email).includes(term) ||
+        normalizeText(sub.plan?.name).includes(term) ||
+        normalizeText(sub.notes).includes(term)
       )
     })
   }, [rawSubscriptions, statusFilter, debouncedSearch, listFilters])
@@ -834,7 +835,7 @@ export default function RecurringSubscriptionsPage({
   const filteredBillingData = useMemo(() => {
     const active = isDatePeriodFilterActive(billingFilters.datePeriod)
     const { startYmd, endYmd } = resolveDatePeriodBounds(billingFilters.datePeriod)
-    const term = billingSearch.trim().toLowerCase()
+    const term = normalizeText(billingSearch).trim()
     const includeCycle = billingFilters.origin.includes("cycle")
     const includeCredits = billingFilters.origin.includes("credits")
     return billingData.filter((row: any) => {
@@ -848,7 +849,7 @@ export default function RecurringSubscriptionsPage({
       }
       if (active && !ymdInBounds(row.created_at, startYmd, endYmd)) return false
       if (term) {
-        const haystack = `${row.order_number || ""} ${row.customer_name || ""}`.toLowerCase()
+        const haystack = normalizeText(`${row.order_number || ""} ${row.customer_name || ""}`)
         if (!haystack.includes(term)) return false
       }
       return true
@@ -943,9 +944,9 @@ export default function RecurringSubscriptionsPage({
   }, [forecastData, forecastFilters.horizon])
 
   const filteredDemandRows = useMemo(() => {
-    const term = forecastSearch.trim().toLowerCase()
+    const term = normalizeText(forecastSearch).trim()
     if (!term) return demandRows
-    return demandRows.filter((p) => p.name.toLowerCase().includes(term))
+    return demandRows.filter((p) => normalizeText(p.name).includes(term))
   }, [demandRows, forecastSearch])
 
   const demandShortages = useMemo(

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { SearchIcon, UserIcon, PlusIcon, XIcon } from "@/lib/icons"
 import { Button, Input, IconPlaceholder, Spinner } from "@/components/reusable"
 import { formatBrazilPhone } from "@/lib/utils/phone-utils"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -67,12 +68,12 @@ export function SupplierSelectorSheet({
 
   const filtered = useMemo(() => {
     if (!search.trim()) return suppliers
-    const term = search.toLowerCase()
+    const term = normalizeText(search).trim()
     return suppliers.filter(
       (s) =>
         !selectedSupplierIds.includes(s.id) &&
-        (s.name.toLowerCase().includes(term) ||
-          s.email?.toLowerCase().includes(term) ||
+        (normalizeText(s.name).includes(term) ||
+          normalizeText(s.email).includes(term) ||
           s.cnpj?.includes(search) ||
           s.cpf?.includes(search))
     )

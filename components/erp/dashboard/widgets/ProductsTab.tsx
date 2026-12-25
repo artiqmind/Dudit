@@ -5,7 +5,7 @@ import type { ProductsDashboardData } from "@/lib/data/dashboard"
 import { SummaryCards } from "../LeftColumn"
 import { DashboardPieChart, DashboardLineChart, DashboardBarChart, CHART_COLORS } from "../charts/DashboardCharts"
 import { formatCurrency as brl, formatQuantityWithUnit } from "@/lib/utils"
-import { Dropdown, DropdownItem, Button } from "@/components/reusable"
+import { Dropdown, DropdownItem, Button, IconPlaceholder } from "@/components/reusable"
 import { ShoppingBagIcon, TagIcon, TrendingUpIcon, AwardIcon, PackageIcon, AlertCircleIcon } from "@/lib/icons"
 import { useRouter } from "next/navigation"
 
@@ -179,9 +179,12 @@ export function ProductsTab({ data }: { data: ProductsDashboardData }) {
             </div>
 
             {(!data.criticalStock || data.criticalStock.length === 0) ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhum produto com estoque crítico.</span>
-              </div>
+              <IconPlaceholder
+                icon={PackageIcon}
+                title="Estoque em Dia"
+                subtitle="Nenhum produto com estoque crítico."
+                className="py-8"
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left whitespace-nowrap min-w-[500px]">

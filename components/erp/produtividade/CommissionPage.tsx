@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback } from "react"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { IconPlaceholder } from "@/components/reusable"
 import { formatCurrency } from "@/lib/utils"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { usePermissions } from "@/lib/permission-context"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { HorizontalKPICard } from "@/components/erp/dashboard/cards/HorizontalKPICard"
@@ -94,9 +95,9 @@ export default function CommissionPage({ partnerId, overview }: Props) {
   }, [overview.sellers, sortConfig])
 
   const filteredSellers = useMemo(() => {
-    if (!search.trim()) return sortedSellers
-    const q = search.toLowerCase().trim()
-    return sortedSellers.filter((s) => s.name.toLowerCase().includes(q))
+    const q = normalizeText(search).trim()
+    if (!q) return sortedSellers
+    return sortedSellers.filter((s) => normalizeText(s.name).includes(q))
   }, [sortedSellers, search])
 
   const totalPages = Math.ceil(filteredSellers.length / PER_PAGE)

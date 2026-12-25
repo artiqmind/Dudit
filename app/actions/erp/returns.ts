@@ -5,6 +5,7 @@ import { after } from "next/server"
 import { headers } from "next/headers"
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/server"
+import { buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { verifyUserPassword } from "@/lib/auth/verify-password"
 import { requireUser, requireMinimumPlan, requireOrderAccess, requireStorePermission } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
@@ -540,7 +541,11 @@ export async function getReturnRequestsPageAction(
 
         const search = String(options?.search || "").trim()
         if (search) {
-            query = query.or(`order_number_snapshot.ilike.%${search}%,customer_name_snapshot.ilike.%${search}%,id.eq.${search}`)
+            const orParts = buildPostgrestImatchParts(["order_number_snapshot", "customer_name_snapshot"], search)
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
+                orParts.push(`id.eq.${search}`)
+            }
+            if (orParts.length > 0) query = query.or(orParts.join(","))
         }
 
         const cursor = options?.cursor

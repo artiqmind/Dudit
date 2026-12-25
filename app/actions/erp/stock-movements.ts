@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex, buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
@@ -75,7 +76,8 @@ export async function searchProductsForMovement(query: string, storeId?: string 
 
         await requirePermission(ctx.partnerId, "stock_movements", "view")
         const supabase = createAdminClient()
-        const searchTerm = `%${query}%`
+        const searchOr = buildPostgrestImatchOr(["name", "sku"], query)
+        if (!searchOr) return []
         const effectiveStoreId = storeId || ctx.activeStoreId
 
         if (effectiveStoreId) {
@@ -86,7 +88,7 @@ export async function searchProductsForMovement(query: string, storeId?: string 
                 .eq("store_id", effectiveStoreId)
                 .eq("partner_id", ctx.partnerId)
                 .eq("is_active", true)
-                .or(`name.ilike.${searchTerm},sku.ilike.${searchTerm}`)
+                .or(searchOr)
                 .limit(10)
 
             if (error) {
@@ -108,7 +110,7 @@ export async function searchProductsForMovement(query: string, storeId?: string 
             .select("id, name, sku, stock_quantity, images")
             .eq("partner_id", ctx.partnerId)
             .eq("is_active", true)
-            .or(`name.ilike.${searchTerm},sku.ilike.${searchTerm}`)
+            .or(searchOr)
             .limit(10)
 
         if (error) {
@@ -760,19 +762,25 @@ export async function getERPStockMovementsPageAction(
                 let matchedOrderIds: string[] = []
                 let matchedMovementIds: string[] = []
                 if (search) {
+                    const orderPattern = buildAccentInsensitiveRegex(search)
+                    const prodOr = buildPostgrestImatchOr(["name", "sku"], search)
                     const [orderRes, prodRes] = await Promise.all([
-                        supabase
-                            .from("orders")
-                            .select("id")
-                            .eq("partner_id", partnerId)
-                            .ilike("order_number", `%${search}%`)
-                            .limit(50),
-                        supabase
-                            .from("products")
-                            .select("id")
-                            .eq("partner_id", partnerId)
-                            .or(`name.ilike.%${search}%,sku.ilike.%${search}%`)
-                            .limit(50),
+                        orderPattern
+                            ? supabase
+                                .from("orders")
+                                .select("id")
+                                .eq("partner_id", partnerId)
+                                .regexIMatch("order_number", orderPattern)
+                                .limit(50)
+                            : Promise.resolve({ data: [] as any[] }),
+                        prodOr
+                            ? supabase
+                                .from("products")
+                                .select("id")
+                                .eq("partner_id", partnerId)
+                                .or(prodOr)
+                                .limit(50)
+                            : Promise.resolve({ data: [] as any[] }),
                     ])
                     matchedOrderIds = (orderRes.data || []).map((o: any) => String(o.id)).filter(Boolean)
                     const prodIds = (prodRes.data || []).map((p: any) => String(p.id)).filter(Boolean)
@@ -796,14 +804,10 @@ export async function getERPStockMovementsPageAction(
                     .eq("partner_id", partnerId)
                 if (storeId) q = q.eq("store_id", storeId)
                 if (search) {
-                    const orParts = [
-                        `reference_name.ilike.%${search}%`,
-                        `reason.ilike.%${search}%`,
-                        `notes.ilike.%${search}%`,
-                    ]
+                    const orParts = buildPostgrestImatchParts(["reference_name", "reason", "notes"], search)
                     if (matchedOrderIds.length > 0) orParts.push(`order_id.in.(${matchedOrderIds.join(",")})`)
                     if (matchedMovementIds.length > 0) orParts.push(`id.in.(${matchedMovementIds.join(",")})`)
-                    q = q.or(orParts.join(","))
+                    if (orParts.length > 0) q = q.or(orParts.join(","))
                 }
                 if (cursor) q = q.or(buildStockMovementKeysetOrFilter(cursor))
                 const { data, error } = await q

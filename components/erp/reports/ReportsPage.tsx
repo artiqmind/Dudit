@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Button, ListItem, FormDropdown, Badge } from "@/components/reusable"
+import { Button, ListItem, FormDropdown, Badge, IconPlaceholder } from "@/components/reusable"
 import { GlobalPeriodFilter } from "@/components/erp/GlobalPeriodFilter"
 import { SummaryCards } from "@/components/erp/dashboard/LeftColumn"
 import { InsightsRegister } from "@/components/erp/dashboard/InsightsRegister"
@@ -955,7 +955,12 @@ function ServicesSection({ servicesData }: { servicesData: ServicesDashboardData
                     <div className="bg-white dark:bg-dark-surface rounded-[24px] p-6 border border-brand-border dark:border-dark-border h-full flex flex-col justify-between">
                         <CardHeader icon={CalendarIcon} title="Agendamentos de Hoje" />
                         {todayCount === 0 ? (
-                            <p className="text-sm text-brand-inactive-text dark:text-dark-body py-10 text-center">Nenhum agendamento para hoje.</p>
+                            <IconPlaceholder
+                                icon={CalendarIcon}
+                                title="Agenda Livre"
+                                subtitle="Nenhum agendamento para hoje."
+                                className="flex-1 py-6"
+                            />
                         ) : (
                             <div className="space-y-2 my-auto">
                                 {(servicesData.todayAppointments || []).slice(0, 5).map(a => (
@@ -1962,7 +1967,12 @@ function FinancialSection({ financialData, compare = "none" }: { financialData: 
                         <CardHeader icon={AlertCircleIcon} title="Alertas e Pendências" />
                         <div className="flex-1 space-y-2">
                             {alertsList.length === 0 ? (
-                                <p className="text-sm text-brand-inactive-text dark:text-dark-body py-8 text-center">Nenhum alerta pendente.</p>
+                                <IconPlaceholder
+                                    icon={AlertCircleIcon}
+                                    title="Tudo em Dia"
+                                    subtitle="Nenhum alerta pendente."
+                                    className="flex-1 py-6"
+                                />
                             ) : (
                                 alertsList.slice(0, 4).map(item => {
                                     const isOverdue = item.statusLabel === "Vencido" || item.tone === "red"
@@ -2386,7 +2396,14 @@ function MarketingSection({ marketingData }: { marketingData: MarketingReportDat
                                     <p className={`text-[12px] font-bold mt-1 ${c.isActive ? "text-brand-green" : "text-brand-inactive-text"}`}>{c.isActive ? "● Ativa" : "○ Inativa"}</p>
                                 </div>
                             ))}
-                            {marketingData.campaigns.length === 0 && <p className="text-sm text-brand-inactive-text col-span-2 py-8 text-center">Nenhuma campanha cadastrada.</p>}
+                            {marketingData.campaigns.length === 0 && (
+                                <IconPlaceholder
+                                    icon={MegaphoneIcon}
+                                    title="Sem Campanhas"
+                                    subtitle="Nenhuma campanha cadastrada."
+                                    className="col-span-2 py-6"
+                                />
+                            )}
                         </div>
                     </div>
                 </div>
@@ -2608,7 +2625,12 @@ function ProductivitySection({ productivityData, goalData }: { productivityData:
                                 )
                             })}
                             {(!goalData || goalData.goals.length === 0) && (
-                                <p className="text-sm text-brand-inactive-text col-span-3 py-8 text-center">Nenhuma meta configurada no período.</p>
+                                <IconPlaceholder
+                                    icon={TargetIcon}
+                                    title="Sem Metas"
+                                    subtitle="Nenhuma meta configurada no período."
+                                    className="col-span-3 py-6"
+                                />
                             )}
                         </div>
                     </div>

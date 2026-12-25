@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { useMediaQuery } from "../hooks"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useToast } from "@/hooks/use-toast"
 import { getERPSuppliersPageAction, getSupplierByIdAction, type ERPSupplierListCursor } from "@/app/actions/erp/suppliers"
 import { useEntityPage } from "@/hooks/use-entity-page"
@@ -215,15 +216,19 @@ export default function SuppliersPage({
     const filteredSuppliers: Supplier[] = useMemo(() => {
         if (!rawSuppliers) return []
 
-        const term = debouncedSearch.toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
 
         const filtered = rawSuppliers
             .filter((s: any) => {
-                const nameMatch = (s.name || "").toLowerCase().includes(term)
-                const emailMatch = (s.email || "").toLowerCase().includes(term)
+                if (!term) return true
+                const nameMatch = normalizeText(s.name).includes(term)
+                const fantasyMatch = normalizeText(s.nome_fantasia).includes(term)
+                const emailMatch = normalizeText(s.email).includes(term)
                 const phoneMatch = (s.phone || "").includes(debouncedSearch)
                 const docMatch = (s.cnpj || s.cpf || "").includes(debouncedSearch)
-                return nameMatch || emailMatch || phoneMatch || docMatch
+                const codeMatch = normalizeText(s.supplier_code).includes(term)
+                const notesMatch = normalizeText(s.notes).includes(term)
+                return nameMatch || fantasyMatch || emailMatch || phoneMatch || docMatch || codeMatch || notesMatch
             })
             .filter((s: any) => {
                 const statusLabel = s.status === "ativo" ? "Ativo" : "Inativo"

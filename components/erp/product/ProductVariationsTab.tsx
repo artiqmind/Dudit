@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Checkbox, Button, IconPlaceholder, Input, ActionsDropdown, SelectionBanner } from "@/components/reusable"
 import { Switch } from "@/components/reusable/Switch"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Spinner } from "@/components/reusable/Spinner"
 import Pagination from "@/components/reusable/Pagination"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
@@ -417,8 +418,8 @@ export const ProductVariationsTab: React.FC<ProductVariationsTabProps> = ({
         return variations.filter(v => {
             // 1. Text Search
             if (debouncedSearch) {
-                const term = debouncedSearch.toLowerCase()
-                if (!v.name?.toLowerCase().includes(term) && !v.sku?.toLowerCase().includes(term)) return false
+                const term = normalizeText(debouncedSearch).trim()
+                if (term && !normalizeText(v.name).includes(term) && !normalizeText(v.sku).includes(term)) return false
             }
 
             // 2. Status

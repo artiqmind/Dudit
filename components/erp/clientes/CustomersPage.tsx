@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useToast } from "@/hooks/use-toast"
 import { useStore } from "@/lib/store-context"
 import { getERPCustomersPageAction, getCustomerByIdAction, type ERPCustomerListCursor } from "@/app/actions/erp/customers"
@@ -101,14 +102,14 @@ const COLUMNS: Column[] = [
 
 export default function CustomersPage({
     partnerId,
-    initialCustomers = [],
-    initialNextCursor,
-    initialHasMore,
+    initialCustomers,
+    initialNextCursor = null,
+    initialHasMore = false,
 }: {
     partnerId: string
     initialCustomers?: any[]
-    initialNextCursor: ERPCustomerListCursor | null
-    initialHasMore: boolean
+    initialNextCursor?: ERPCustomerListCursor | null
+    initialHasMore?: boolean
 }) {
     const router = useRouter()
     const { toast } = useToast()
@@ -126,11 +127,12 @@ export default function CustomersPage({
         entityType: 'customers',
         partnerId,
         queryKey,
-        initialItems: initialCustomers,
+        initialItems: initialCustomers ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialCustomers === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPCustomersPageAction(partnerId, { cursor, limit: 100, filters: { includeArchived: true } })
+            const res = await getERPCustomersPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, filters: { includeArchived: true } })
             if (!res.success) throw new Error(res.error || "Erro ao carregar clientes.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -236,7 +238,7 @@ export default function CustomersPage({
     const filteredCustomers: Customer[] = useMemo(() => {
         if (!rawCustomers) return []
 
-        const term = debouncedSearch.toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const { startYmd, endYmd } = resolveDatePeriodBounds(filters.createdPeriod)
         const dateBoundsActive = startYmd !== null || endYmd !== null
 
@@ -245,20 +247,20 @@ export default function CustomersPage({
         const filtered = rawCustomers
             .filter((c: any) => {
                 if (!term) return true
-                const nameMatch = (c.name || "").toLowerCase().includes(term)
-                const emailMatch = (c.email || "").toLowerCase().includes(term)
+                const nameMatch = normalizeText(c.name).includes(term)
+                const emailMatch = normalizeText(c.email).includes(term)
                 const phoneMatch = (c.phone || "").includes(debouncedSearch) || (cleanSearchDigits.length > 2 && (c.phone || "").replace(/\D/g, "").includes(cleanSearchDigits))
                 const phoneFixedMatch = (c.phone_fixed || "").includes(debouncedSearch) || (cleanSearchDigits.length > 2 && (c.phone_fixed || "").replace(/\D/g, "").includes(cleanSearchDigits))
                 const docMatch = (cleanSearchDigits.length > 2 && (
                     (c.cnpj && c.cnpj.replace(/\D/g, "").includes(cleanSearchDigits)) ||
                     (c.cpf && c.cpf.replace(/\D/g, "").includes(cleanSearchDigits))
-                )) || ((c.cnpj || "").toLowerCase().includes(term)) || ((c.cpf || "").toLowerCase().includes(term))
-                const fantasyMatch = (c.nome_fantasia || "").toLowerCase().includes(term)
-                const companyMatch = (c.razao_social || "").toLowerCase().includes(term)
-                const cityMatch = (c.city || "").toLowerCase().includes(term)
-                const stateMatch = (c.state || "").toLowerCase().includes(term)
-                const neighborhoodMatch = (c.neighborhood || "").toLowerCase().includes(term)
-                const notesMatch = (c.notes || "").toLowerCase().includes(term)
+                )) || normalizeText(c.cnpj).includes(term) || normalizeText(c.cpf).includes(term)
+                const fantasyMatch = normalizeText(c.nome_fantasia).includes(term)
+                const companyMatch = normalizeText(c.razao_social).includes(term)
+                const cityMatch = normalizeText(c.city).includes(term)
+                const stateMatch = normalizeText(c.state).includes(term)
+                const neighborhoodMatch = normalizeText(c.neighborhood).includes(term)
+                const notesMatch = normalizeText(c.notes).includes(term)
 
                 return nameMatch || emailMatch || phoneMatch || phoneFixedMatch || docMatch || fantasyMatch || companyMatch || cityMatch || stateMatch || neighborhoodMatch || notesMatch
             })

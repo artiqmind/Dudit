@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/reusable"
+import { Button, IconPlaceholder } from "@/components/reusable"
 import { useRouter } from "next/navigation"
 import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons"
 
@@ -177,7 +177,12 @@ export function ReportTableCard({
       ) : (
         <div className="py-6 flex flex-col items-center justify-center text-center">
           {typeof emptyMessage === "string" ? (
-            <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">{emptyMessage}</span>
+            <IconPlaceholder
+              icon={Icon}
+              title="Sem Dados"
+              subtitle={emptyMessage}
+              className="py-2"
+            />
           ) : (
             emptyMessage
           )}

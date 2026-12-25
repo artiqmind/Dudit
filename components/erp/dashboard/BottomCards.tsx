@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ShoppingCartIcon, PackageIcon, CalendarIcon } from "@/lib/icons";
 import { ChevronRightIcon } from "@/lib/icons";
-import { Button } from "@/components/reusable";
+import { Button, IconPlaceholder } from "@/components/reusable";
 
 interface ListItem {
   id: string;
@@ -31,9 +31,12 @@ export function LatestOrdersCard({ items }: CardProps) {
       </div>
 
       {!items || items.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-8">
-          <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhum pedido recente.</span>
-        </div>
+        <IconPlaceholder
+          icon={ShoppingCartIcon}
+          title="Sem Pedidos"
+          subtitle="Nenhum pedido recente no momento."
+          className="flex-1 py-4"
+        />
       ) : (
         <div className="flex-1 flex flex-col justify-between">
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
@@ -96,9 +99,12 @@ export function CriticalStockCard({ items }: CardProps) {
       </div>
 
       {!items || items.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-8">
-          <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Sem produtos com estoque crítico.</span>
-        </div>
+        <IconPlaceholder
+          icon={PackageIcon}
+          title="Estoque em Dia"
+          subtitle="Sem produtos com estoque crítico."
+          className="flex-1 py-4"
+        />
       ) : (
         <div className="flex-1 flex flex-col justify-between">
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">
@@ -160,9 +166,12 @@ export function NextAppointmentsCard({ items }: CardProps) {
       </div>
 
       {!items || items.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-8">
-          <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Sem agendamentos futuros.</span>
-        </div>
+        <IconPlaceholder
+          icon={CalendarIcon}
+          title="Agenda Livre"
+          subtitle="Sem agendamentos futuros."
+          className="flex-1 py-4"
+        />
       ) : (
         <div className="flex-1 flex flex-col justify-between">
           <div className="divide-y divide-brand-border/40 dark:divide-dark-border/40">

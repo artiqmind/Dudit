@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { SearchIcon, XIcon, ClockIcon } from "@/lib/icons"
 import { Button, Input, IconPlaceholder, RadioButton } from "@/components/reusable"
 import { UserProfileImage } from "@/lib/utils/UserProfileImage"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery, usePickerBucket } from "@/components/erp/hooks"
@@ -58,9 +59,9 @@ const SelectSellerSheet = ({ isOpen, onClose, onSelect, selectedSellerId: initia
 
   const matchesSearch = useCallback((member: PartnerTeamMemberBucketItem, q: string) => {
     return (
-      (member.fullName || "").toLowerCase().includes(q) ||
-      member.email.toLowerCase().includes(q) ||
-      (member.role || "").toLowerCase().includes(q)
+      normalizeText(member.fullName).includes(q) ||
+      normalizeText(member.email).includes(q) ||
+      normalizeText(member.role).includes(q)
     )
   }, [])
 

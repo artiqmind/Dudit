@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState, useEffect } from "react"
 import { SearchIcon, PlusIcon, XIcon, CheckCircleIcon, BoxIcon, ClockIcon } from "@/lib/icons"
-import { Button, Input, IconPlaceholder, FormDropdown, Tabs, TabsList, TabsTrigger, MoneyInput, DatePicker } from "@/components/reusable"
+import { Button, Input, IconPlaceholder, Tabs, TabsList, TabsTrigger, MoneyInput } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -57,8 +58,6 @@ export default function PlanItemFormSheet({
     const [selectedItem, setSelectedItem] = useState<any | null>(null)
     const [quantity, setQuantity] = useState(1)
     const [unitPrice, setUnitPrice] = useState<string>("")
-    const [staffId, setStaffId] = useState("")
-    const [preferredTime, setPreferredTime] = useState("")
 
     // Check if partner provides services
     const hasServices = formData.services.length > 0
@@ -74,8 +73,6 @@ export default function PlanItemFormSheet({
             setActiveTab(editingItem.itemType)
             setQuantity(editingItem.quantity || 1)
             setUnitPrice(editingItem.unitPrice != null ? String(editingItem.unitPrice) : "")
-            setStaffId(editingItem.staffPartnerUserId || "")
-            setPreferredTime(editingItem.preferredTime ? editingItem.preferredTime.slice(0, 5) : "")
 
             if (editingItem.itemType === "product") {
                 const prod = formData.products.find(p => p.id === editingItem.productId)
@@ -88,27 +85,22 @@ export default function PlanItemFormSheet({
             setSelectedItem(null)
             setQuantity(1)
             setUnitPrice("")
-            setStaffId("")
-            setPreferredTime("")
         }
     }, [editingItem, isOpen, formData])
 
     // Filter list of items to select
     const filteredItems = useMemo(() => {
         const list = activeTab === "product" ? formData.products : formData.services
-        const term = search.trim().toLowerCase()
+        const term = normalizeText(search).trim()
         if (!term) return list
 
-        return list.filter(item => item.name.toLowerCase().includes(term))
+        return list.filter(item => normalizeText(item.name).includes(term))
     }, [activeTab, formData, search])
 
     const handleSelectItem = (item: any) => {
         setSelectedItem(item)
         // Pre-populate price as placeholder or default if needed
         setUnitPrice("")
-        if (activeTab === "service" && formData.staff.length > 0) {
-            setStaffId(formData.staff[0].id)
-        }
     }
 
     const handleTabChange = (value: string) => {
@@ -130,8 +122,8 @@ export default function PlanItemFormSheet({
             serviceId: activeTab === "service" ? selectedItem.id : null,
             quantity,
             unitPrice: priceVal,
-            staffPartnerUserId: activeTab === "service" ? staffId : null,
-            preferredTime: activeTab === "service" && preferredTime ? preferredTime : null,
+            staffPartnerUserId: null,
+            preferredTime: null,
             durationMinutes: activeTab === "service" ? selectedItem.duration_minutes || null : null,
             name: selectedItem.name,
         })
@@ -207,23 +199,6 @@ export default function PlanItemFormSheet({
                             min={0}
                         />
                     </div>
-
-                    {activeTab === "service" && (
-                        <div className="space-y-4">
-                            <FormDropdown
-                                label="Profissional Preferencial"
-                                value={staffId}
-                                setValue={setStaffId}
-                                options={formData.staff.map(s => ({ value: s.id, label: s.display_name }))}
-                                placeholder="Selecione o profissional"
-                            />
-                            <DatePicker
-                                label="Horário Preferencial (Opcional)"
-                                value={preferredTime}
-                                onChange={(e) => setPreferredTime(e.target.value)}
-                            />
-                        </div>
-                    )}
                 </div>
             ) : (
                 /* Selection List Screen */

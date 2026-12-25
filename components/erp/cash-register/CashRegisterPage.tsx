@@ -3,6 +3,7 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
     Button,
     DefaultModal,
@@ -355,7 +356,7 @@ export default function CashRegisterPage({
     }, [history, activeSession])
 
     const filtered = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const statusValues = filters.status
         const openedBounds = resolveDatePeriodBounds(filters.dateOpenedPeriod)
         const closedBounds = resolveDatePeriodBounds(filters.dateClosedPeriod)
@@ -373,10 +374,10 @@ export default function CashRegisterPage({
             const statusMatch = statusValues.length === 0 || statusValues.includes(session.status)
             const searchMatch =
                 !term ||
-                session.id.toLowerCase().includes(term) ||
-                session.user_name?.toLowerCase().includes(term) ||
-                openedByName.toLowerCase().includes(term) ||
-                closedByName.toLowerCase().includes(term)
+                normalizeText(session.id).includes(term) ||
+                normalizeText(session.user_name).includes(term) ||
+                normalizeText(openedByName).includes(term) ||
+                normalizeText(closedByName).includes(term)
             const openedByMatch = filters.openedBy.length === 0 || filters.openedBy.includes(openedByName)
             const closedByMatch = filters.closedBy.length === 0 || filters.closedBy.includes(closedByName)
             const openedDateMatch =

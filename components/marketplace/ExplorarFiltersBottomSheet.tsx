@@ -9,6 +9,7 @@ import {
     CONDITION_OPTIONS,
     DELIVERY_OPTIONS,
     RATING_OPTIONS,
+    sortCategoriesOutrosLast,
     type DeliveryFilter,
 } from "./explorar-filters"
 import { motion, AnimatePresence, useMotionValue } from "framer-motion"
@@ -194,9 +195,9 @@ export function ExplorarFiltersBottomSheet({
     const isStoreMode = normalizedDraftType === "vitrines" || normalizedDraftType === "negocios"
 
     const draftCategoryList = useMemo(() => {
-        if (normalizedDraftType === "servicos") return serviceCategories
-        if (normalizedDraftType === "vitrines" || normalizedDraftType === "negocios") return partnerCategories
-        if (normalizedDraftType === "produtos") return productCategories
+        if (normalizedDraftType === "servicos") return sortCategoriesOutrosLast(serviceCategories)
+        if (normalizedDraftType === "vitrines" || normalizedDraftType === "negocios") return sortCategoriesOutrosLast(partnerCategories)
+        if (normalizedDraftType === "produtos") return sortCategoriesOutrosLast(productCategories)
         return []
     }, [normalizedDraftType, productCategories, serviceCategories, partnerCategories])
 

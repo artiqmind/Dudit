@@ -1,5 +1,13 @@
 export type BusinessMode = "desapego" | "quick" | "showcase" | "erp"
 
+export type PartnerTourState = {
+  /** IDs dos passos/áreas que o parceiro já viu ou pulou no tour guiado */
+  seenStepIds: string[]
+  /** Modos de negócio em que o parceiro já concluiu ou pulou o tour */
+  completedModes: BusinessMode[]
+  updatedAt?: string
+}
+
 export type PartnerBusinessInfo = {
   mode?: BusinessMode
   activeResources?: string[]
@@ -12,6 +20,8 @@ export type PartnerBusinessInfo = {
   onboardingCompleted?: boolean
   onboardingGoals?: string[]
   onboardingCompletedAt?: string
+  /** Estado persistido do tour guiado do painel ERP */
+  tourState?: PartnerTourState
 }
 
 export const DEFAULT_BUSINESS_INFO: Required<Pick<PartnerBusinessInfo, "mode" | "activeResources">> = {
@@ -102,6 +112,42 @@ export function normalizeBusinessInfo(input: unknown): Required<Pick<PartnerBusi
     ...(typeof raw.onboardingCompletedAt === "string"
       ? { onboardingCompletedAt: raw.onboardingCompletedAt }
       : {}),
+    ...(raw.tourState && typeof raw.tourState === "object" && !Array.isArray(raw.tourState)
+      ? { tourState: readTourState(raw) }
+      : {}),
+  }
+}
+
+const VALID_TOUR_MODES = new Set<BusinessMode>(["desapego", "quick", "showcase", "erp"])
+
+/**
+ * Lê o estado persistido do tour guiado a partir de `business_info`.
+ */
+export function readTourState(businessInfo: unknown): PartnerTourState {
+  const raw = toBusinessInfoRecord(businessInfo)
+  const rawTour =
+    raw.tourState && typeof raw.tourState === "object" && !Array.isArray(raw.tourState)
+      ? (raw.tourState as Record<string, unknown>)
+      : {}
+
+  const seenStepIds = Array.isArray(rawTour.seenStepIds)
+    ? Array.from(new Set(rawTour.seenStepIds.filter((v): v is string => typeof v === "string" && v.length > 0)))
+    : []
+
+  const completedModes = Array.isArray(rawTour.completedModes)
+    ? Array.from(
+        new Set(
+          rawTour.completedModes
+            .map((v) => (typeof v === "string" ? v.toLowerCase().trim() : ""))
+            .filter((v): v is BusinessMode => VALID_TOUR_MODES.has(v as BusinessMode)),
+        ),
+      )
+    : []
+
+  return {
+    seenStepIds,
+    completedModes,
+    ...(typeof rawTour.updatedAt === "string" ? { updatedAt: rawTour.updatedAt } : {}),
   }
 }
 

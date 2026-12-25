@@ -47,6 +47,10 @@ async function handleUpload(request: NextRequest) {
     // Rate limit (UPLOAD category: 20 req/hour per user)
     // =============================
     const uploadType = request.nextUrl.searchParams.get("uploadType") || "products"
+    // Quando o chamador já agenda moderação assíncrona no Trigger.dev (ex: criação/edição de
+    // produtos e serviços), consultamos apenas o cache rápido (SHA-256 + blacklist pHash) e
+    // deixamos a chamada externa ao Sightengine rodar em background sem travar o formulário.
+    const deferModeration = request.nextUrl.searchParams.get("deferModeration") === "1"
     const user = await getCurrentUser()
     if (user) {
       const { getAccountBlockReason } = await import("@/lib/auth/ban-check")
@@ -241,6 +245,15 @@ async function handleUpload(request: NextRequest) {
           : "Imagem aprovada.",
         shouldSaveToR2: true,
       }
+    } else if (deferModeration) {
+      // Cache miss em modo assíncrono: não grava APPROVED no cache de URL,
+      // garantindo que o job em background (moderation-image-job) analise no Sightengine.
+      moderationUnavailable = true
+      decision = {
+        status: "APPROVED",
+        message: "Imagem enviada.",
+        shouldSaveToR2: true,
+      }
     } else {
       // Moderação direta com Sightengine via base64 (bytes crus na memória)
       const base64Payload = buffer.toString("base64")
@@ -359,8 +372,10 @@ async function handleUpload(request: NextRequest) {
     // Registra status da imagem em cache de chave/URL (apenas se moderação foi executada com sucesso)
     if (!moderationUnavailable) {
       const finalModerationStatus = decision.status === "FLAGGED" ? "FLAGGED" : "APPROVED"
-      await cacheImageUrlStatus(signedUrl.key, finalModerationStatus)
-      if (signedUrl.publicUrl) await cacheImageUrlStatus(signedUrl.publicUrl, finalModerationStatus)
+      await Promise.all([
+        cacheImageUrlStatus(signedUrl.key, finalModerationStatus),
+        signedUrl.publicUrl ? cacheImageUrlStatus(signedUrl.publicUrl, finalModerationStatus) : Promise.resolve(),
+      ])
     }
 
     if (isDirect) {

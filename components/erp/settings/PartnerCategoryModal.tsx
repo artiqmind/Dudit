@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { createClient } from "@/lib/supabase/client"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { IconPlaceholder, Input, ListItem } from "@/components/reusable"
 import { Spinner } from "@/components/reusable/Spinner"
 import { ChevronRight, ChevronLeft, Tag } from "lucide-react"
@@ -74,8 +75,8 @@ export default function PartnerCategoryModal({
 
     const displayCategories = useMemo(() => {
         if (search.trim().length > 0) {
-            const q = search.toLowerCase()
-            return allCategories.filter(c => c.name.toLowerCase().includes(q))
+            const q = normalizeText(search).trim()
+            return allCategories.filter(c => normalizeText(c.name).includes(q))
         } else {
             return allCategories.filter(c => c.parent_id === currentParentId)
         }

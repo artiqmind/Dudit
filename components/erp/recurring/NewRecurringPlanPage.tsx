@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, type FC } from "react"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
     Tabs,
     TabsList,
@@ -137,8 +138,9 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
 
     const [formData, setFormData] = useState<FormData>({ products: [], services: [], staff: [] })
     const [isSaving, setIsSaving] = useState(false)
-    const [isLoadingData, setIsLoadingData] = useState(false)
+    const [isLoadingData, setIsLoadingData] = useState(Boolean(plan))
     const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set())
+    const [initialEditSnapshot, setInitialEditSnapshot] = useState<string | null>(null)
 
     // Load select options
     useEffect(() => {
@@ -161,20 +163,74 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
         return () => clearTimeout(handler)
     }, [itemSearch])
 
+    const serializeFormSnapshot = useCallback(
+        (state: {
+            name: string
+            description: string
+            status: string
+            frequencyType: string
+            frequencyInterval: number
+            startDate: string
+            endDate: string
+            showInMarketplace: boolean
+            billingMode: string
+            creditExpirationPolicy: string
+            creditExpirationDays: number | null
+            shippingMode: string
+            shippingFlatAmount: string
+            fulfillmentModes: FulfillmentMode[]
+            items: any[]
+            images: (string | File)[]
+        }) =>
+            JSON.stringify({
+                name: state.name,
+                description: state.description,
+                status: state.status,
+                frequencyType: state.frequencyType,
+                frequencyInterval: Number(state.frequencyInterval || 1),
+                startDate: state.startDate,
+                endDate: state.endDate,
+                showInMarketplace: Boolean(state.showInMarketplace),
+                billingMode: state.billingMode,
+                creditExpirationPolicy: state.creditExpirationPolicy,
+                creditExpirationDays: state.creditExpirationPolicy === "fixed_days" ? state.creditExpirationDays : null,
+                shippingMode: state.fulfillmentModes.includes("delivery") ? state.shippingMode : "included",
+                shippingFlatAmount:
+                    state.fulfillmentModes.includes("delivery") && state.shippingMode === "flat"
+                        ? Number(state.shippingFlatAmount || 0)
+                        : 0,
+                fulfillmentModes: [...state.fulfillmentModes].sort(),
+                items: state.items.map((item) => ({
+                    itemType: item.itemType,
+                    productId: item.productId ?? null,
+                    variantId: item.variantId ?? null,
+                    serviceId: item.serviceId ?? null,
+                    quantity: Number(item.quantity || 1),
+                    unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
+                })),
+                images: state.images.map((img) =>
+                    typeof img === "string" ? img : `file:${img.name}:${img.size}:${img.lastModified}`,
+                ),
+            }),
+        [],
+    )
+
     // Populate data when editing
     useEffect(() => {
         if (plan) {
-            setName(plan.name || "")
-            setDescription(plan.description || "")
-            setStatus(plan.status || "active")
-            setFrequencyType(plan.frequencyType || "monthly")
-            setFrequencyInterval(plan.frequencyInterval || 1)
-            setStartDate(plan.startDate ? plan.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10))
-            setEndDate(plan.endDate ? plan.endDate.slice(0, 10) : "")
-            setShowInMarketplace(plan.showInMarketplace !== false && plan.show_in_marketplace !== false)
-            if (plan.items && plan.items.length > 0) {
-                setItems(
-                    plan.items.map((item: any) => ({
+            const nextName = plan.name || ""
+            const nextDescription = plan.description || ""
+            const nextStatus = plan.status || "active"
+            const nextFrequencyType = plan.frequencyType || plan.frequency_type || "monthly"
+            const nextFrequencyInterval = Number(plan.frequencyInterval || plan.frequency_interval || 1)
+            const rawStart = plan.startDate || plan.start_date
+            const nextStartDate = rawStart ? String(rawStart).slice(0, 10) : new Date().toISOString().slice(0, 10)
+            const rawEnd = plan.endDate || plan.end_date
+            const nextEndDate = rawEnd ? String(rawEnd).slice(0, 10) : ""
+            const nextShowInMarketplace = plan.showInMarketplace !== false && plan.show_in_marketplace !== false
+            const nextItems =
+                plan.items && plan.items.length > 0
+                    ? plan.items.map((item: any) => ({
                         id: item.id,
                         itemType: item.itemType,
                         productId: item.productId,
@@ -182,64 +238,93 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
                         serviceId: item.serviceId,
                         quantity: item.quantity,
                         unitPrice: item.unitPrice,
-                        staffPartnerUserId: item.staffPartnerUserId,
-                        preferredTime: item.preferredTime,
+                        staffPartnerUserId: item.staffPartnerUserId ?? null,
+                        preferredTime: item.preferredTime ?? null,
                         durationMinutes: item.durationMinutes,
                         name: item.product?.name || item.service?.name || "Item",
                     }))
-                )
-            } else {
-                setItems([])
-            }
+                    : []
             const planImages = Array.isArray(plan.images) ? plan.images.filter((img: any) => typeof img === "string" && !img.startsWith("data:")) : []
-            setImages(planImages)
-            setBillingMode(plan.billingMode || plan.billing_mode || "manual")
-            setCreditExpirationPolicy(plan.creditExpirationPolicy || plan.credit_expiration_policy || "end_of_cycle")
-            setCreditExpirationDays(plan.creditExpirationDays != null ? Number(plan.creditExpirationDays) : (plan.credit_expiration_days != null ? Number(plan.credit_expiration_days) : null))
+            const nextBillingMode = plan.billingMode || plan.billing_mode || "manual"
+            const nextCreditExpirationPolicy = plan.creditExpirationPolicy || plan.credit_expiration_policy || "end_of_cycle"
+            const nextCreditExpirationDays = plan.creditExpirationDays != null ? Number(plan.creditExpirationDays) : (plan.credit_expiration_days != null ? Number(plan.credit_expiration_days) : null)
             const planShippingMode = plan.shippingMode || plan.shipping_mode || "included"
-            setShippingMode(planShippingMode)
             const planFlat = plan.shippingFlatAmount ?? plan.shipping_flat_amount
-            setShippingFlatAmount(planFlat != null ? String(Number(planFlat)) : "")
-            setFulfillmentModes(
-                normalizeFulfillmentModes(
-                    (plan.fulfillmentModes ?? plan.fulfillment_modes) as string[] | null | undefined,
-                    ["delivery", "pickup"],
-                ),
+            const nextShippingFlatAmount = planFlat != null ? String(Number(planFlat)) : ""
+            const nextFulfillmentModes = normalizeFulfillmentModes(
+                (plan.fulfillmentModes ?? plan.fulfillment_modes) as string[] | null | undefined,
+                ["delivery", "pickup"],
             )
+
+            setName(nextName)
+            setDescription(nextDescription)
+            setStatus(nextStatus)
+            setFrequencyType(nextFrequencyType)
+            setFrequencyInterval(nextFrequencyInterval)
+            setStartDate(nextStartDate)
+            setEndDate(nextEndDate)
+            setShowInMarketplace(nextShowInMarketplace)
+            setItems(nextItems)
+            setImages(planImages)
+            setBillingMode(nextBillingMode)
+            setCreditExpirationPolicy(nextCreditExpirationPolicy)
+            setCreditExpirationDays(nextCreditExpirationDays)
+            setShippingMode(planShippingMode)
+            setShippingFlatAmount(nextShippingFlatAmount)
+            setFulfillmentModes(nextFulfillmentModes)
+
+            setInitialEditSnapshot(
+                serializeFormSnapshot({
+                    name: nextName,
+                    description: nextDescription,
+                    status: nextStatus,
+                    frequencyType: nextFrequencyType,
+                    frequencyInterval: nextFrequencyInterval,
+                    startDate: nextStartDate,
+                    endDate: nextEndDate,
+                    showInMarketplace: nextShowInMarketplace,
+                    billingMode: nextBillingMode,
+                    creditExpirationPolicy: nextCreditExpirationPolicy,
+                    creditExpirationDays: nextCreditExpirationDays,
+                    shippingMode: planShippingMode,
+                    shippingFlatAmount: nextShippingFlatAmount,
+                    fulfillmentModes: nextFulfillmentModes,
+                    items: nextItems,
+                    images: planImages,
+                }),
+            )
+        } else {
+            setInitialEditSnapshot(null)
         }
-    }, [plan])
+    }, [plan, serializeFormSnapshot])
 
     const isDirty = useMemo(() => {
         if (!plan) {
             return name !== "" || description !== "" || items.length > 0 || images.length > 0
         }
-        return (
-            name !== (plan.name || "") ||
-            description !== (plan.description || "") ||
-            status !== (plan.status || "active") ||
-            frequencyType !== (plan.frequencyType || plan.frequency_type || "monthly") ||
-            frequencyInterval !== (plan.frequencyInterval || plan.frequency_interval || 1) ||
-            startDate !== (plan.startDate ? plan.startDate.slice(0, 10) : (plan.start_date ? plan.start_date.slice(0, 10) : "")) ||
-            endDate !== (plan.endDate ? plan.endDate.slice(0, 10) : (plan.end_date ? plan.end_date.slice(0, 10) : "")) ||
-            showInMarketplace !== (plan.showInMarketplace !== false && plan.show_in_marketplace !== false) ||
-            billingMode !== (plan.billingMode || plan.billing_mode || "manual") ||
-            creditExpirationPolicy !== (plan.creditExpirationPolicy || plan.credit_expiration_policy || "end_of_cycle") ||
-            creditExpirationDays !== (plan.creditExpirationDays != null ? Number(plan.creditExpirationDays) : (plan.credit_expiration_days != null ? Number(plan.credit_expiration_days) : null)) ||
-            shippingMode !== (plan.shippingMode || plan.shipping_mode || "included") ||
-            (shippingMode === "flat" ? shippingFlatAmount : "") !==
-            ((plan.shippingMode || plan.shipping_mode || "included") === "flat"
-                ? String(Number(plan.shippingFlatAmount ?? plan.shipping_flat_amount ?? 0))
-                : "") ||
-            JSON.stringify(fulfillmentModes) !== JSON.stringify(
-                normalizeFulfillmentModes(
-                    (plan.fulfillmentModes ?? plan.fulfillment_modes) as string[] | null | undefined,
-                    ["delivery", "pickup"],
-                ),
-            ) ||
-            JSON.stringify(items) !== JSON.stringify(plan.items) ||
-            JSON.stringify(images) !== JSON.stringify(plan.images || [])
-        )
-    }, [name, description, status, frequencyType, frequencyInterval, startDate, endDate, showInMarketplace, billingMode, creditExpirationPolicy, creditExpirationDays, shippingMode, shippingFlatAmount, fulfillmentModes, items, images, plan])
+        if (isLoadingData || initialEditSnapshot === null) {
+            return false
+        }
+        const currentSnapshot = serializeFormSnapshot({
+            name,
+            description,
+            status,
+            frequencyType,
+            frequencyInterval,
+            startDate,
+            endDate,
+            showInMarketplace,
+            billingMode,
+            creditExpirationPolicy,
+            creditExpirationDays,
+            shippingMode,
+            shippingFlatAmount,
+            fulfillmentModes,
+            items,
+            images,
+        })
+        return currentSnapshot !== initialEditSnapshot
+    }, [name, description, status, frequencyType, frequencyInterval, startDate, endDate, showInMarketplace, billingMode, creditExpirationPolicy, creditExpirationDays, shippingMode, shippingFlatAmount, fulfillmentModes, items, images, plan, isLoadingData, initialEditSnapshot, serializeFormSnapshot])
 
     const { showConfirmDialog, confirmNavigation, cancelNavigation, handleNavigation } = useUnsavedChanges(isDirty)
 
@@ -525,11 +610,11 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
     // Filter and sort items locally
     const filteredAndSortedItems = useMemo(() => {
         const list = items.map((item, index) => ({ ...item, originalIndex: index }))
-        const term = debouncedItemSearch.toLowerCase()
+        const term = normalizeText(debouncedItemSearch).trim()
 
         const filtered = list.filter(item => {
             if (!term) return true
-            return item.name.toLowerCase().includes(term)
+            return normalizeText(item.name).includes(term)
         })
 
         if (itemSortConfig) {
@@ -644,13 +729,13 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
                         </div>
 
                         {/* Content Body */}
-                        <div className={`px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px] relative ${isEditLoadingLocked ? "pointer-events-none" : ""}`}>
-                            {isEditLoadingLocked && (
-                                <div className="flex items-center justify-center h-full min-h-[200px] w-full">
+                        <div className="px-3 md:px-6 py-6 max-w-[1300px] mx-auto min-h-[400px] relative">
+                            {isEditLoadingLocked ? (
+                                <div className="flex items-center justify-center min-h-[360px] w-full">
                                     <ThreeDotsLoader />
                                 </div>
-                            )}
-
+                            ) : (
+                                <>
                             <TabsContent value="general" className="mt-0">
                                 <FadeIn key="general">
                                     <div className="grid grid-cols-12 gap-y-8 md:gap-y-0">
@@ -1032,11 +1117,6 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
                                                                                 <span className="font-bold text-[13px] text-brand-dark dark:text-dark-heading mb-0.5">
                                                                                     {item.name}
                                                                                 </span>
-                                                                                {item.itemType === "service" && item.staffPartnerUserId && (
-                                                                                    <span className="text-xs text-brand-inactive-text">
-                                                                                        Profissional: {formData.staff.find(s => s.id === item.staffPartnerUserId)?.display_name || "N/A"}
-                                                                                    </span>
-                                                                                )}
                                                                             </div>
                                                                         </div>
                                                                     </td>
@@ -1074,6 +1154,8 @@ export const NewRecurringPlanPage: FC<NewRecurringPlanPageProps> = ({
                                     <FadeIn key={tab.value}>{tab.content}</FadeIn>
                                 </TabsContent>
                             ))}
+                                </>
+                            )}
 
                         </div>
 

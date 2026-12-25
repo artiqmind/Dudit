@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { AnimatePresence } from "framer-motion"
 import { useMediaQuery } from "../hooks"
 import { useToast } from "@/hooks/use-toast"
@@ -45,7 +46,6 @@ import {
     PartiallyPaidIcon,
     StarIcon,
     ShieldIcon,
-    TruckIcon,
 } from "@/lib/icons"
 import { checkOrderDeliveryOtpRequirementAction } from "@/app/actions/delivery-otp"
 
@@ -246,14 +246,14 @@ function doesTransitionRequireReason(currentStatus: string, nextStatus: string):
 
 export default function OrdersPage({
     orders: rawOrders,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     partnerId,
     initialStoreId
 }: {
-    orders: any[]
-    initialNextCursor: ERPOrderListCursor | null
-    initialHasMore: boolean
+    orders?: any[]
+    initialNextCursor?: ERPOrderListCursor | null
+    initialHasMore?: boolean
     partnerId: string
     initialStoreId?: string
 }) {
@@ -284,11 +284,12 @@ export default function OrdersPage({
         entityType: 'orders',
         partnerId,
         queryKey: ordersQueryKey,
-        initialItems: rawOrders,
+        initialItems: rawOrders ?? [],
         initialNextCursor: initialNextCursor,
         initialHasMore: initialHasMore,
+        skipInitialData: rawOrders === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPOrdersPageAction(partnerId, { cursor, limit: 100, storeId: effectiveStoreId })
+            const res = await getERPOrdersPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId: effectiveStoreId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar pedidos.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -492,7 +493,7 @@ export default function OrdersPage({
     const filteredOrders: Order[] = useMemo(() => {
         if (!effectiveOrders) return []
 
-        const term = debouncedSearch.toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         const { startYmd, endYmd } = resolveDatePeriodBounds(filters.datePeriod)
         const dateBoundsActive = startYmd !== null || endYmd !== null
 
@@ -656,24 +657,24 @@ export default function OrdersPage({
             })
             .filter((o: Order) => {
                 const itemMatch = Array.isArray(o.order_items) && o.order_items.some((item: any) =>
-                    (typeof item?.product_name === "string" && item.product_name.toLowerCase().includes(term)) ||
-                    (typeof item?.name === "string" && item.name.toLowerCase().includes(term))
+                    (typeof item?.product_name === "string" && normalizeText(item.product_name).includes(term)) ||
+                    (typeof item?.name === "string" && normalizeText(item.name).includes(term))
                 )
-                const emailMatch = typeof (o as any).customer_email === "string" && (o as any).customer_email.toLowerCase().includes(term)
-                const phoneMatch = typeof (o as any).customer_phone === "string" && (o as any).customer_phone.toLowerCase().includes(term)
+                const emailMatch = typeof (o as any).customer_email === "string" && normalizeText((o as any).customer_email).includes(term)
+                const phoneMatch = typeof (o as any).customer_phone === "string" && normalizeText((o as any).customer_phone).includes(term)
                 const paymentMatch = (
-                    (typeof o.payment_method_label === "string" && o.payment_method_label.toLowerCase().includes(term)) ||
-                    (typeof o.payment_method === "string" && o.payment_method.toLowerCase().includes(term)) ||
-                    (typeof o.payment_provider === "string" && o.payment_provider.toLowerCase().includes(term))
+                    (typeof o.payment_method_label === "string" && normalizeText(o.payment_method_label).includes(term)) ||
+                    (typeof o.payment_method === "string" && normalizeText(o.payment_method).includes(term)) ||
+                    (typeof o.payment_provider === "string" && normalizeText(o.payment_provider).includes(term))
                 )
-                const storeMatch = typeof o.store_name === "string" && o.store_name.toLowerCase().includes(term)
-                const notesMatch = typeof o.notes === "string" && o.notes.toLowerCase().includes(term)
+                const storeMatch = typeof o.store_name === "string" && normalizeText(o.store_name).includes(term)
+                const notesMatch = typeof o.notes === "string" && normalizeText(o.notes).includes(term)
 
                 const searchMatch = !term || (
-                    o.displayId.toLowerCase().includes(term) ||
-                    o.customer_name.toLowerCase().includes(term) ||
-                    (o.customer_id || "").toLowerCase().includes(term) ||
-                    (o.tracking_number || "").toLowerCase().includes(term) ||
+                    normalizeText(o.displayId).includes(term) ||
+                    normalizeText(o.customer_name).includes(term) ||
+                    normalizeText(o.customer_id).includes(term) ||
+                    normalizeText(o.tracking_number).includes(term) ||
                     itemMatch ||
                     emailMatch ||
                     phoneMatch ||
@@ -1808,15 +1809,6 @@ export default function OrdersPage({
                 selectedCount={selection.ids.size}
                 onClearSelection={() => setSelection({ ids: new Set() })}
             >
-                <Button
-                    variant="ghost"
-                    onClick={handleCreateDeliveryFromSelected}
-                    leftIcon={<TruckIcon size={18} />}
-                    className="h-10 px-3"
-                >
-                    Criar Entrega
-                </Button>
-
                 <Button
                     variant="ghost"
                     onClick={() => setBulkEditModal({ isOpen: true })}

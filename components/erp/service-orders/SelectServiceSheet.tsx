@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { Input, Button, ThreeDotsLoader } from "@/components/reusable"
 import { SearchIcon, WrenchIcon } from "@/lib/icons"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { getERPServicesPageAction } from "@/app/actions/erp/servicos"
 import { formatCurrency } from "@/lib/utils"
 
@@ -31,10 +32,10 @@ export default function SelectServiceSheet({ open, onOpenChange, onSelect, partn
   }, [open, partnerId, storeId])
 
   const filtered = useMemo(() => {
-    const term = search.toLowerCase()
+    const term = normalizeText(search).trim()
     if (!term) return services
     return services.filter((s: any) =>
-      s.name?.toLowerCase().includes(term) || s.sku?.toLowerCase().includes(term)
+      normalizeText(s.name).includes(term) || normalizeText(s.sku).includes(term)
     )
   }, [services, search])
 

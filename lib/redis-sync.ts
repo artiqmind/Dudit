@@ -20,6 +20,7 @@ export interface SyncItemOptions {
   removeFromRedis?: boolean
   silent?: boolean
   throwOnError?: boolean
+  skipVersionBump?: boolean
 }
 
 /** Redis ZSET score: higher marketplace_score ranks first; created_at breaks ties. */
@@ -44,9 +45,10 @@ export async function syncToExploreRedis({
   type,
   silent = false,
   throwOnError = false,
+  skipVersionBump = false,
 }: SyncItemOptions): Promise<boolean> {
   try {
-    await revalidateExploreSearch({ silent })
+    await revalidateExploreSearch({ silent, skipVersionBump })
     return true
   } catch (error) {
     console.error(`[RedisSync] Erro ao revalidar cache do marketplace (${type}:${id}):`, error)
@@ -63,8 +65,9 @@ export async function removeFromExploreRedis(
   type: ItemType,
   silent: boolean = false,
   throwOnError: boolean = false,
+  skipVersionBump: boolean = false,
 ): Promise<boolean> {
-  return syncToExploreRedis({ id, type, data: {}, removeFromRedis: true, silent, throwOnError })
+  return syncToExploreRedis({ id, type, data: {}, removeFromRedis: true, silent, throwOnError, skipVersionBump })
 }
 
 /**

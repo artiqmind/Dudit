@@ -42,8 +42,9 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
-  // Rota dedicada de captura de indicação (/r/CODIGO): não precisa passar pelo middleware do Supabase
-  if (path.startsWith("/r/")) {
+  // Rota dedicada de captura de indicação (/r/CODIGO) e lookups públicos leves (/api/cep, /api/cnpj):
+  // não precisam passar pelo middleware do Supabase (sem sessão/manutenção/roundtrip extra)
+  if (path.startsWith("/r/") || path === "/api/cep" || path === "/api/cnpj") {
     return applyBaselineSecurityHeaders(NextResponse.next())
   }
 

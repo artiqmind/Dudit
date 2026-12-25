@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Button, DefaultModal, Input as FormInput, Checkbox, Dropdown, DropdownItem, DatePicker, TimePicker, FormTextarea, RadioButton, FormDropdown, IconPlaceholder } from '@/components/reusable';
 import AlertModal from "@/components/reusable/AlertModal"
 import { Appointment } from '../types';
+import { normalizeText } from '@/lib/search/accent-insensitive';
 import { AppointmentListCard } from '../AppointmentListCard';
 import { getEndTime, formatDateStr } from '../utils';
 import Portal from '@/components/Portal';
@@ -630,9 +631,11 @@ export const MoreAppointmentsSheet = ({ date, appointments, onClose, onViewAppoi
     const [searchQuery, setSearchQuery] = useState('');
     const dateObj = new Date(date + 'T00:00:00');
 
+    const normalizedQuery = normalizeText(searchQuery).trim();
     const filteredAppointments = appointments.filter(apt =>
-        (apt.customer || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (apt.service || '').toLowerCase().includes(searchQuery.toLowerCase())
+        !normalizedQuery ||
+        normalizeText(apt.customer).includes(normalizedQuery) ||
+        normalizeText(apt.service).includes(normalizedQuery)
     );
 
     const sheetContent = (

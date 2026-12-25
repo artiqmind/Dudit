@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
 import Pagination from "@/components/reusable/Pagination"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Button, Checkbox, IconPlaceholder, ThreeDotsLoader, AlertModal, SavingStatusModal, Badge } from "@/components/reusable"
 import { ArrowUpDownIcon, ExportFileIcon, PlusIcon, TagIcon, SparklesIcon } from "@/lib/icons"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -693,13 +694,13 @@ export default function CouponsPage({
     }, [form, partnerId, refreshCoupons, relations, resetRelations, selectedCouponId, toast])
 
     const filteredCoupons = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
 
         const mapped = coupons.filter((coupon) => {
             const searchMatch =
                 !term ||
-                coupon.code.toLowerCase().includes(term) ||
-                getCouponPrimaryMeta(coupon).toLowerCase().includes(term)
+                normalizeText(coupon.code).includes(term) ||
+                normalizeText(getCouponPrimaryMeta(coupon)).includes(term)
 
             const tabMatch =
                 activeTab === "Todos" ||

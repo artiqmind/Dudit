@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import DefaultModal from "@/components/reusable/DefaultModal"
 import { getMarketplaceCategoriesClient, getMarketplaceServiceCategoriesClient } from "@/lib/data/marketplace-categories-client"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Button, IconPlaceholder, Input, ListItem } from "@/components/reusable"
 import { Spinner } from "@/components/reusable/Spinner"
 import { ChevronRight, ChevronLeft, Search, Package } from "lucide-react"
@@ -98,8 +99,9 @@ export default function MarketplaceCategoryModal({
         loadCategories(parentId)
     }
 
+    const normalizedSearch = normalizeText(search).trim()
     const filteredCategories = categories.filter(c =>
-        c.name.toLowerCase().includes(search.toLowerCase())
+        !normalizedSearch || normalizeText(c.name).includes(normalizedSearch)
     )
 
     return (

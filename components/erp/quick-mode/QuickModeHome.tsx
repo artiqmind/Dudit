@@ -8,7 +8,6 @@ import {
     RocketIcon,
     HelpCircleIcon,
     MailIcon,
-    LinkIcon,
     CopyIcon,
     SparklesIcon,
     WhatsappIcon,
@@ -17,15 +16,14 @@ import {
     WrenchIcon,
     Store,
     BriefcaseIcon,
-    QRCodeIcon,
 } from "@/lib/icons";
-import { Button, ListItem, FormSection, DefaultModal, InfoCard, RadioButton } from "@/components/reusable";
+import { Button, ListItem, FormSection, DefaultModal, InfoCard, RadioButton, Input } from "@/components/reusable";
 import { useToast } from "@/hooks/use-toast";
 import { deleteProductAction } from "@/app/actions/erp/products";
 import { deleteServiceAction } from "@/app/actions/erp/servicos";
 import AlertModal from "@/components/reusable/AlertModal";
 import { ERPPageHeader } from "@/components/erp/page-header-state";
-import { DashboardAlert, DashboardLayout } from "@/lib/dashboard-engine/types";
+import { DashboardLayout } from "@/lib/dashboard-engine/types";
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal";
 import { ERPOnboardingFeedbackModal } from "@/components/erp/ERPOnboardingFeedbackModal";
 import { ERPOnboardingWizard } from "@/components/erp/onboarding/ERPOnboardingWizard";
@@ -132,15 +130,15 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
         <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-5 sm:p-6 h-full flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-10 h-10 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
-                        <Store size={20} />
+                    <span className="w-12 h-12 rounded-full bg-brand-slate dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
+                        <Store size={20} className="text-brand-green" />
                     </span>
                     <div className="min-w-0">
-                        <h3 className="text-base sm:text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                        <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
                             Sua Vitrine &amp; Catálogo Online
                         </h3>
-                        <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
-                            Compartilhe o link para seus clientes navegarem e pedirem pelo WhatsApp.
+                        <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                            Compartilhe seu link exclusivo para clientes navegarem pelo seu catálogo e pedirem no WhatsApp.
                         </p>
                     </div>
                 </div>
@@ -154,52 +152,17 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
                 </Button>
             </div>
 
-            {/* Link + ações rápidas */}
-            <div className="flex flex-col sm:flex-row gap-2">
-                <div className="flex flex-1 min-w-0 items-center gap-2 rounded-xl border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-background/40 pl-3 pr-1.5 py-1">
-                    <LinkIcon size={14} className="text-brand-inactive-text shrink-0" />
-                    <span
-                        className="flex-1 min-w-0 truncate text-sm font-medium text-brand-dark dark:text-dark-heading"
-                        title={profileUrl}
-                    >
-                        {profileUrl}
-                    </span>
-                    <Button
-                        variant="outline"
-                        onClick={copyLink}
-                        className="gap-1.5 shrink-0 h-8 px-3 text-xs rounded-lg"
-                        leftIcon={copied ? <CheckIcon size={14} className="text-brand-green" /> : <CopyIcon size={14} />}
-                    >
-                        {copied ? "Copiado!" : "Copiar"}
-                    </Button>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                        variant="outline"
-                        onClick={openStore}
-                        className="flex-1 sm:flex-none h-10 px-3 text-xs gap-1.5"
-                        leftIcon={<EyeIcon size={15} />}
-                    >
-                        Abrir vitrine
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={openWhatsAppShare}
-                        className="flex-1 sm:flex-none h-10 px-3 text-xs gap-1.5"
-                        leftIcon={<WhatsappIcon size={15} />}
-                    >
-                        WhatsApp
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={() => setShowOptionsModal(true)}
-                        className="h-10 w-10 p-0 shrink-0"
-                        aria-label="QR Code e materiais da vitrine"
-                    >
-                        <QRCodeIcon size={16} />
-                    </Button>
-                </div>
+            {/* Link Box */}
+            <div className="flex gap-2 w-full mt-auto">
+                <Input value={profileUrl} readOnly onChange={() => { }} className="flex-1" />
+                <Button
+                    variant="outline"
+                    onClick={copyLink}
+                    className="gap-2 shrink-0 h-10 w-10"
+                    aria-label="Copiar link da vitrine"
+                >
+                    {copied ? <CheckIcon size={16} className="text-brand-green" /> : <CopyIcon size={16} />}
+                </Button>
             </div>
 
             {/* Modal de Opções da Vitrine & QR Code */}
@@ -278,22 +241,22 @@ function HelpCard({ storeName }: { storeName?: string }) {
     const router = useRouter();
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full flex flex-col gap-3">
-            <div className="flex items-start gap-3">
-                <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
-                    <HelpCircleIcon size={18} />
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-5 h-full flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+                <span className="w-12 h-12 rounded-full bg-brand-slate dark:bg-dark-border/50 border border-brand-border dark:border-dark-border flex items-center justify-center shrink-0">
+                    <HelpCircleIcon size={20} className="text-brand-green" />
                 </span>
                 <div className="min-w-0">
-                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
                         Ajuda e Suporte
-                    </p>
-                    <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
-                        Estamos aqui para ajudar você a vender mais.
+                    </h3>
+                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-snug">
+                        Estamos aqui para ajudar você e sua empresa a crescer e vender mais.
                     </p>
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {helpItems.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -301,10 +264,12 @@ function HelpCard({ storeName }: { storeName?: string }) {
                             key={item.label}
                             type="button"
                             onClick={() => router.push(item.href)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-dark dark:text-dark-heading hover:text-brand-green transition-colors cursor-pointer"
+                            className="flex items-center gap-2.5 rounded-xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2.5 text-left hover:border-brand-green/60 transition-colors cursor-pointer"
                         >
-                            <Icon size={15} className="text-brand-green shrink-0" />
-                            {item.label}
+                            <Icon size={16} className="text-brand-green shrink-0" />
+                            <span className="text-sm font-semibold text-brand-dark dark:text-dark-heading truncate">
+                                {item.label}
+                            </span>
                         </button>
                     );
                 })}
@@ -314,13 +279,22 @@ function HelpCard({ storeName }: { storeName?: string }) {
                 href={getCatalogAssistWhatsAppUrl(storeName)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-auto flex items-center justify-between gap-2 rounded-xl border border-brand-green/25 bg-brand-green/5 px-3 py-2 hover:bg-brand-green/10 transition-colors"
+                className="mt-auto flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
             >
-                <span className="flex items-center gap-2 min-w-0 text-xs font-semibold text-brand-dark dark:text-dark-heading">
-                    <WhatsappIcon size={14} className="text-brand-green shrink-0" />
-                    <span className="truncate">A gente cadastra seu catálogo pra você</span>
-                </span>
-                <ChevronRightIcon size={14} className="text-brand-green shrink-0" />
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
+                        <WhatsappIcon size={18} />
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                            A gente cadastra pra você
+                        </p>
+                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                            Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
+                        </p>
+                    </div>
+                </div>
+                <ChevronRightIcon size={16} className="text-brand-green shrink-0" />
             </a>
         </div>
     );
@@ -347,24 +321,43 @@ function ProgressCard({
     if (pendingItems.length === 0) return null;
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-5 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <h3 className="text-base font-bold text-brand-dark dark:text-dark-heading leading-tight">
+        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-0 h-full flex flex-col md:flex-row overflow-hidden">
+            {/* Lado Esquerdo - Cinza */}
+            <div className="md:w-[44%] bg-brand-gray dark:bg-dark-border/50 p-5 flex flex-col gap-4">
+                <div>
+                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
                         Próximos passos para o seu negócio 🚀
                     </h3>
-                    <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
+                    <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-snug mt-1">
                         {pendingItems.length === 1
                             ? "Falta só 1 passo para sua vitrine ficar pronta para vender."
                             : `Faltam ${pendingItems.length} passos para sua vitrine ficar pronta para vender.`}
                     </p>
                 </div>
+
+                <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
+                            Progresso geral
+                        </span>
+                        <span className="text-xs font-bold text-brand-green">
+                            {completedItems}/{totalItems} ({progressPercent}%)
+                        </span>
+                    </div>
+                    <div className="w-full h-2 bg-brand-border dark:bg-dark-border rounded-full overflow-hidden">
+                        <div
+                            className="h-full bg-brand-green rounded-full transition-all duration-500"
+                            style={{ width: `${progressPercent}%` }}
+                        />
+                    </div>
+                </div>
+
                 {showGuideButton && (
                     <Button
                         variant="outline"
                         size="sm"
                         onClick={onOpenGuide}
-                        className="gap-1.5 border-brand-green/30 text-brand-green hover:bg-brand-green/10 shrink-0 text-xs"
+                        className="gap-2 self-start border-brand-green/30 text-brand-green hover:bg-brand-green/10"
                     >
                         <SparklesIcon size={14} />
                         Guia de Configuração
@@ -372,19 +365,8 @@ function ProgressCard({
                 )}
             </div>
 
-            <div className="flex items-center gap-3">
-                <div className="flex-1 h-1.5 bg-brand-border dark:bg-dark-border rounded-full overflow-hidden">
-                    <div
-                        className="h-full bg-brand-green rounded-full transition-all duration-500"
-                        style={{ width: `${progressPercent}%` }}
-                    />
-                </div>
-                <span className="text-xs font-bold text-brand-green shrink-0">
-                    {completedItems}/{totalItems}
-                </span>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
+            {/* Lado Direito - Itens pendentes */}
+            <div className="flex-1 min-w-0 p-5 flex flex-col justify-center gap-2">
                 {pendingItems.map((item, idx) => (
                     <ListItem
                         key={item.id}
@@ -401,7 +383,7 @@ function ProgressCard({
                         right={
                             <ChevronRightIcon size={16} className="text-brand-inactive-text shrink-0" />
                         }
-                        className="border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-green/50 rounded-xl transition-all cursor-pointer px-3 py-2.5 gap-3"
+                        className="border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-green/50 rounded-2xl transition-all cursor-pointer p-3 gap-3"
                     />
                 ))}
             </div>
@@ -555,18 +537,10 @@ function ImportOptionsModal({
 }
 
 // ============================================
-// UPGRADE BANNER (alerta de limite + teste grátis)
+// PLAN UPGRADE CARD
 // ============================================
 
-function UpgradeBanner({
-    planSlug,
-    limitAlert,
-    onUpgrade,
-}: {
-    planSlug: string;
-    limitAlert?: DashboardAlert;
-    onUpgrade: (target: "crescer" | "escalar") => void;
-}) {
+function PlanUpgradeCard({ planSlug, onUpgrade }: { planSlug: string; onUpgrade: (target: "crescer" | "escalar") => void }) {
     const nextSlug = planSlug === "free" ? "crescer" : planSlug === "crescer" ? "escalar" : null;
 
     const descriptions: Record<string, string> = {
@@ -576,44 +550,20 @@ function UpgradeBanner({
 
     if (!nextSlug) return null;
 
-    const isLimit = Boolean(limitAlert);
-    const title = isLimit && limitAlert ? limitAlert.title : "Teste grátis";
-    const description = isLimit && limitAlert ? limitAlert.description : descriptions[nextSlug];
-
     return (
-        <div
-            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${isLimit
-                ? "border-orange-200 bg-[#fff7ed] dark:border-orange-900/30 dark:bg-orange-900/20"
-                : "border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface"
-                }`}
-        >
-            <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isLimit
-                ? "bg-orange-500/10 text-orange-600 dark:text-orange-300"
-                : "bg-brand-green/10 text-brand-green"
-                }`}>
-                <SparklesIcon size={18} />
-            </span>
-            <div className="min-w-0 flex-1">
-                <p className={`text-sm font-bold leading-tight ${isLimit
-                    ? "text-orange-700 dark:text-orange-300"
-                    : "text-brand-dark dark:text-dark-heading"
-                    }`}>
-                    {title}
-                </p>
-                <p className={`text-xs mt-0.5 leading-snug ${isLimit
-                    ? "text-orange-700/90 dark:text-orange-300/80"
-                    : "text-brand-inactive-text dark:text-dark-body"
-                    }`}>
-                    {description}
-                </p>
-            </div>
-            <Button
-                onClick={() => onUpgrade(nextSlug)}
-                className="shrink-0 h-9 px-4 text-xs"
-            >
-                {isLimit ? "Fazer Upgrade" : "Ativar plano"}
-            </Button>
-        </div>
+        <ListItem
+            title="Teste grátis"
+            description={descriptions[nextSlug]}
+            icon={<SparklesIcon className="text-brand-green w-5 h-5 shrink-0" />}
+            className="px-4 py-3 h-full"
+            right={
+                <Button
+                    onClick={() => onUpgrade(nextSlug as "crescer" | "escalar")}
+                >
+                    Ativar plano
+                </Button>
+            }
+        />
     );
 }
 
@@ -663,19 +613,14 @@ function ModeCard({
             <>
                 <ListItem
                     title="Evoluir negócio"
-                    description="Ative a Vitrine Online ou o Gestor para vender e gerir seu negócio."
+                    description="Ative a Vitrine Online ou o Gestor para desbloquear pedidos, financeiro e muito mais."
                     icon={<RocketIcon className="text-brand-green w-5 h-5 shrink-0" />}
-                    iconContainerClassName="w-9 h-9 rounded-xl border-0 bg-brand-green/10 group-hover:bg-brand-green/15"
-                    className="px-4 py-4 h-full gap-3"
-                    titleClassName="text-sm"
-                    descriptionClassName="text-xs leading-snug"
+                    className="px-4 py-3 h-full"
                     right={
                         <Button
-                            size="sm"
                             onClick={() => setSelectorOpen(true)}
-                            className="h-9 px-3 text-xs"
                         >
-                            Evoluir
+                            Evoluir negócio
                         </Button>
                     }
                 />
@@ -756,17 +701,12 @@ function ModeCard({
         <>
             <ListItem
                 title="Gestão completa"
-                description="Financeiro, equipe e relatórios em um só lugar."
+                description="Controle completo do seu negócio, financeiro, equipe e relatórios."
                 icon={<BriefcaseIcon className="text-brand-green w-5 h-5 shrink-0" />}
-                iconContainerClassName="w-9 h-9 rounded-xl border-0 bg-brand-green/10 group-hover:bg-brand-green/15"
-                className="px-4 py-4 h-full gap-3"
-                titleClassName="text-sm"
-                descriptionClassName="text-xs leading-snug"
+                className="px-4 py-3 h-full"
                 right={
                     <Button
-                        size="sm"
                         onClick={() => setKnowMoreMode("erp")}
-                        className="h-9 px-3 text-xs"
                     >
                         Ativar
                     </Button>
@@ -851,19 +791,12 @@ function TipsCard({ mode }: { mode?: string }) {
     const currentTip = tipsList[tipIdx] || tipsList[0];
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full flex items-start gap-3">
-            <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
-                <SparklesIcon size={18} />
-            </span>
-            <div className="min-w-0">
-                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                    Dica
-                </p>
-                <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
-                    {currentTip}
-                </p>
-            </div>
-        </div>
+        <ListItem
+            title="Dica"
+            description={currentTip}
+            icon={<SparklesIcon className="text-brand-green w-5 h-5 shrink-0" />}
+            className="px-4 py-3 h-full"
+        />
     );
 }
 
@@ -873,24 +806,16 @@ function TipsCard({ mode }: { mode?: string }) {
 
 function FeedbackCard({ onOpen }: { onOpen: () => void }) {
     return (
-        <button
-            type="button"
+        <ListItem
+            title="Feedback"
+            description="Conte como está sendo sua experiência na Dudit e nos ajude a evoluir a plataforma."
+            icon={<MessageSquare size={20} className="text-brand-green" />}
+            className="px-4 py-3 h-full"
+            right={
+                <ChevronRightIcon className="text-brand-inactive-text w-5 h-5 shrink-0" />
+            }
             onClick={onOpen}
-            className="group bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[20px] p-4 h-full w-full flex items-start gap-3 text-left hover:border-brand-green/60 transition-colors cursor-pointer"
-        >
-            <span className="w-9 h-9 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
-                <MessageSquare size={18} />
-            </span>
-            <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                    Feedback
-                </p>
-                <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-snug mt-0.5">
-                    Conte como está sendo sua experiência na Dudit.
-                </p>
-            </div>
-            <ChevronRightIcon className="text-brand-inactive-text group-hover:text-brand-green w-5 h-5 shrink-0 transition-colors" />
-        </button>
+        />
     );
 }
 
@@ -956,11 +881,27 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
     const limitAlert = data.alerts.find(
         (alert) => alert.id === "alert-product-limit" || alert.id === "alert-orders-limit"
     );
-    const otherAlerts = data.alerts.filter(
-        (alert) => alert.id !== "alert-product-limit" && alert.id !== "alert-orders-limit"
-    );
     const showModeCard = Boolean(data.isQuickMode || data.isDesapego);
     const tipsMode = data.businessMode || (data.isDesapego ? "desapego" : data.isQuickMode ? "quick" : "erp");
+    const pendingChecklistCount = data.checklist?.items.filter((item) => !item.completed).length ?? 0;
+    const showChecklist = !data.isDesapego && pendingChecklistCount > 0;
+    const hasUpgradeCard = !limitAlert && (data.planSlug === "free" || data.planSlug === "crescer");
+
+    const utilityCards: { key: string; node: React.ReactNode }[] = [];
+    if (!showChecklist) {
+        utilityCards.push({ key: "help", node: <HelpCard storeName={data.storeName || undefined} /> });
+    }
+    if (hasUpgradeCard) {
+        utilityCards.push({ key: "upgrade", node: <PlanUpgradeCard planSlug={data.planSlug} onUpgrade={openPlanUpgrade} /> });
+    }
+    if (showModeCard) {
+        utilityCards.push({
+            key: "mode",
+            node: <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />,
+        });
+    }
+    utilityCards.push({ key: "tips", node: <TipsCard mode={tipsMode} /> });
+    utilityCards.push({ key: "feedback", node: <FeedbackCard onOpen={() => setShowFeedbackModal(true)} /> });
 
     return (
         <>
@@ -981,10 +922,10 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                 {/* Aviso amigável de vitrine pausada (ex: SLA de devoluções vencido) */}
                 <ShowcaseSuspendedBanner />
 
-                {/* Alertas Críticos (os de limite de plano viram o banner de upgrade) */}
-                {otherAlerts.length > 0 && (
+                {/* Alertas Críticos */}
+                {data.alerts.length > 0 && (
                     <div className="flex flex-col gap-3">
-                        {otherAlerts.map((alert) => (
+                        {data.alerts.map((alert) => (
                             <InfoCard
                                 key={alert.id ?? alert.title}
                                 title={alert.title}
@@ -1038,37 +979,39 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     </div>
                 )}
 
-                {/* Hero: Vitrine (+ próximos passos) à esquerda; indicação + upgrade à direita */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-8 flex flex-col gap-4 min-w-0">
-                        <VitrineHeroCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
-                        {!data.isDesapego && data.checklist && (
+                {/* Vitrine + Indique e ganhe */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    <VitrineHeroCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
+                    <ReferralHomeBanner />
+                </div>
+
+                {/* Próximos passos + Ajuda e Suporte */}
+                {showChecklist && data.checklist && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                        <div className="lg:col-span-7 min-w-0">
                             <ProgressCard
                                 checklist={data.checklist}
                                 onItemClick={handleChecklistItemClick}
                                 onOpenGuide={() => setShowOnboardingWizard(true)}
                                 showGuideButton={!onboardingCompleted}
                             />
-                        )}
+                        </div>
+                        <div className="lg:col-span-5 min-w-0">
+                            <HelpCard storeName={data.storeName || undefined} />
+                        </div>
                     </div>
-                    <div className="lg:col-span-4 flex flex-col gap-4 min-w-0">
-                        <ReferralHomeBanner />
-                        <UpgradeBanner
-                            planSlug={data.planSlug}
-                            limitAlert={limitAlert}
-                            onUpgrade={openPlanUpgrade}
-                        />
-                    </div>
-                </div>
+                )}
 
-                {/* Faixa de utilitários */}
-                <div className={`grid grid-cols-1 md:grid-cols-2 ${showModeCard ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 items-stretch`}>
-                    <HelpCard storeName={data.storeName || undefined} />
-                    {showModeCard && (
-                        <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />
-                    )}
-                    <TipsCard mode={tipsMode} />
-                    <FeedbackCard onOpen={() => setShowFeedbackModal(true)} />
+                {/* Utilitários: upgrade, modo, dica e feedback */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                    {utilityCards.map((card, idx) => {
+                        const isFirstOdd = idx === 0 && utilityCards.length % 2 === 1;
+                        return (
+                            <div key={card.key} className={`min-w-0 ${isFirstOdd ? "md:col-span-2" : ""}`}>
+                                {card.node}
+                            </div>
+                        );
+                    })}
                 </div>
 
                 {/* Import Modal */}

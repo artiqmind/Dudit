@@ -46,6 +46,7 @@ import { listStoresAction } from "@/app/actions/erp/stores"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getUserFullNameCached } from "@/lib/data/user"
 import { ERPOnboardingFeedbackModal } from "@/components/erp/ERPOnboardingFeedbackModal"
+import { ERPTourProvider } from "@/components/erp/tour/ERPTourProvider"
 
 export default async function ERPLayout({
   children,
@@ -247,6 +248,7 @@ export default async function ERPLayout({
             <PlanUpgradeProvider>
               <StoreProvider partnerId={context.partnerId} activeStoreId={effectiveActiveStoreId} initialStores={initialStores}>
                 <SidebarProvider initialExpanded={initialExpanded}>
+                  <ERPTourProvider>
                   <div className="flex h-screen overflow-hidden bg-brand-page-bg dark:bg-brand-page-bg text-brand-dark dark:text-white transition-colors duration-200">
                     <ERPSidebar />
                     <div className="relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
@@ -285,6 +287,7 @@ export default async function ERPLayout({
                     partnerPlan={partnerPlan.slug}
                     userRole={role}
                   />
+                  </ERPTourProvider>
                 </SidebarProvider>
               </StoreProvider>
             </PlanUpgradeProvider>

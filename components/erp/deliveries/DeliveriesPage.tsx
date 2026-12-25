@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEntityState } from "@/hooks/use-entity-state"
 import { motion, AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Button, IconPlaceholder, AlertModal, FormDropdown, Input, Badge, ActionsDropdown, DropdownItem } from "@/components/reusable"
 import Pagination from "@/components/reusable/Pagination"
 import FilterSheet, { type FilterSectionConfig } from "@/components/reusable/FilterSheet"
@@ -516,15 +517,15 @@ export default function DeliveriesPage({
     }, [statusOverrides])
 
     const mapped = useMemo(() => {
-        const term = debouncedSearch.toLowerCase().trim()
+        const term = normalizeText(debouncedSearch).trim()
         let list = mapDeliveryRows(items || [])
 
         list = list.filter((d: any) => {
             const matchSearch = !term ||
-                d.orderDisplayId.toLowerCase().includes(term) ||
-                d.customerName.toLowerCase().includes(term) ||
-                (d.customerAddress && d.customerAddress.toLowerCase().includes(term)) ||
-                (d.deliveryPersonName && d.deliveryPersonName.toLowerCase().includes(term))
+                normalizeText(d.orderDisplayId).includes(term) ||
+                normalizeText(d.customerName).includes(term) ||
+                (d.customerAddress && normalizeText(d.customerAddress).includes(term)) ||
+                (d.deliveryPersonName && normalizeText(d.deliveryPersonName).includes(term))
 
             const statusLabel = getDeliveryStatusMeta(d.status).label
             const matchStatus = filters.status.length === 0 || filters.status.includes(statusLabel) || filters.status.includes(d.status)
@@ -621,11 +622,11 @@ export default function DeliveriesPage({
     const isListLoading = isLoading
 
     const filteredCarrierShipments = useMemo(() => {
-        const term = debouncedSearch.toLowerCase().trim()
+        const term = normalizeText(debouncedSearch).trim()
         let list = carrierShipments || []
         if (term) {
             list = list.filter((shipment: any) => {
-                const haystack = [
+                const haystack = normalizeText([
                     shipment.orderNumber,
                     shipment.customerName,
                     shipment.customerAddress,
@@ -634,8 +635,7 @@ export default function DeliveriesPage({
                     shipment.serviceName,
                 ]
                     .filter(Boolean)
-                    .join(" ")
-                    .toLowerCase()
+                    .join(" "))
                 return haystack.includes(term)
             })
         }

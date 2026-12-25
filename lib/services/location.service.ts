@@ -271,7 +271,10 @@ export function buildBoundingBox(center: LocationPoint, radiusKm: number) {
     }
 }
 
-export async function geocodeAddress(address: string): Promise<GeocodeResult> {
+export async function geocodeAddress(
+  address: string,
+  options?: { skipCepApi?: boolean },
+): Promise<GeocodeResult> {
   const raw = String(address || "").trim().toLowerCase()
   if (!raw) return null
 
@@ -289,7 +292,7 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult> {
 
   const promise = (async () => {
     try {
-      const result = await _executeGeocode(address)
+      const result = await _executeGeocode(address, options)
       geocodeCache.set(raw, {
         result,
         expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
@@ -304,12 +307,15 @@ export async function geocodeAddress(address: string): Promise<GeocodeResult> {
   return promise
 }
 
-async function _executeGeocode(address: string): Promise<GeocodeResult> {
+async function _executeGeocode(
+  address: string,
+  options?: { skipCepApi?: boolean },
+): Promise<GeocodeResult> {
   const raw = String(address || "").trim()
   if (!raw) return null
 
   // 1. If address contains an 8-digit CEP, try resolving coordinates via fast CEP API
-  const cepMatch = raw.match(/\b(\d{5})-?(\d{3})\b/)
+  const cepMatch = !options?.skipCepApi ? raw.match(/\b(\d{5})-?(\d{3})\b/) : null
   if (cepMatch) {
     const cleanCep = `${cepMatch[1]}${cepMatch[2]}`
     try {

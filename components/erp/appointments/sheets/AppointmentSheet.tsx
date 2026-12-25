@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { ChevronLeftIcon, XIcon, SearchIcon, ChevronRightIcon, PlusIcon, CalendarIcon, CheckIcon, ClockIcon, RepeatIcon, ArrowRightIcon, ChevronDownIcon, UserIcon, ThreeDotsIcon, Package, AlertCircleIcon, ServiceIcon } from '@/lib/icons';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
+import { normalizeText } from "@/lib/search/accent-insensitive";
 import { Button, Input, Dropdown, DropdownItem, AlertModal, DatePicker, TimePicker, FormTextarea, ThreeDotsLoader, IconPlaceholder, Spinner, EmailInput, PhoneInput, Checkbox, MoneyInput, InfoCard, Badge, Tabs, TabsList, TabsTrigger, TabsContent, QuantitySelector, DefaultModal, Tooltip, RadioButton, SkeletonLoader } from '@/components/reusable';
 import { getAvailableTimeSlotsAction, getAppointmentDetailsDataAction, getAppointmentHistoryAction } from '@/app/actions/erp/appointments';
 import { listActivePromotionsForMarketplaceAction } from "@/app/actions/shared/promotions"
@@ -596,12 +597,12 @@ export const AppointmentSheet = ({
     }, [partnerId, mode, staffCatalog]);
 
     const filteredClients = useMemo(() => {
-        if (!clientSearch) return localClients;
-        const q = clientSearch.toLowerCase();
+        const q = normalizeText(clientSearch).trim();
+        if (!q) return localClients;
         return localClients.filter(c =>
-            (c.name || '').toLowerCase().includes(q) ||
-            (c.email || '').toLowerCase().includes(q) ||
-            (c.phone || '').toLowerCase().includes(q)
+            normalizeText(c.name).includes(q) ||
+            normalizeText(c.email).includes(q) ||
+            normalizeText(c.phone).includes(q)
         );
     }, [clientSearch, localClients]);
 
@@ -620,11 +621,11 @@ export const AppointmentSheet = ({
 
     const [serviceSearch, setServiceSearch] = useState('');
     const filteredServices = useMemo(() => {
-        if (!serviceSearch) return localServices;
-        const q = serviceSearch.toLowerCase();
+        const q = normalizeText(serviceSearch).trim();
+        if (!q) return localServices;
         return localServices.map(group => {
             const filteredItems = (group.items || []).filter((item: any) =>
-                (item.name || '').toLowerCase().includes(q)
+                normalizeText(item.name).includes(q)
             );
             return {
                 ...group,

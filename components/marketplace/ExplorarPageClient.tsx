@@ -74,6 +74,7 @@ import {
     matchesShippingFilter,
     matchesInStockFilter,
     mergeCategoryLists,
+    sortCategoriesOutrosLast,
     parseFiltersFromParams,
     resolveExploreRouteParts,
     serializeFiltersToParams,
@@ -88,8 +89,8 @@ import { trackEvent, getAcquisitionContext } from "@/lib/analytics"
 // Clica num grupo -> mostra as categorias daquele tipo no mesmo lugar.
 const CATEGORY_GROUPS = [
     { name: "Produtos", groupType: "produtos", icon_url: "/images/categories/products/Tecnologia-e-eletronicos.png" },
-    { name: "Serviços", groupType: "servicos", icon_url: null },
-    { name: "Lojas", groupType: "vitrines", icon_url: null },
+    { name: "Serviços", groupType: "servicos", icon_url: "https://img.dudit.com.br/static/categories/Servicos.png" },
+    { name: "Lojas", groupType: "vitrines", icon_url: "https://img.dudit.com.br/static/categories/Lojas.png" },
 ]
 
 /** UF (estado) de um slug de cidade ("sao-paulo-sp" -> "sp") ou "brasil". */
@@ -127,6 +128,8 @@ interface ExplorarPageClientProps {
     searchAds?: SponsoredAd[]
     isStateRoute?: boolean
     communityVideos?: any[]
+    communityVideosNextCursor?: string | null
+    communityVideosHasMore?: boolean
     deferDistantResults?: boolean
 }
 
@@ -152,6 +155,8 @@ export function ExplorarPageClient({
     searchAds = [],
     isStateRoute = false,
     communityVideos = [],
+    communityVideosNextCursor = null,
+    communityVideosHasMore = false,
     deferDistantResults = false,
 }: ExplorarPageClientProps & { hideHeaderAndFooter?: boolean }) {
     const activeAds = useMemo(() => {
@@ -1168,12 +1173,12 @@ export function ExplorarPageClient({
         // As categorias vêm do banco via client-side fetch. Enquanto não
         // carregaram, não faz sentido oferecer "Outros" (a lista viria só com
         // ele e pareceria errada no primeiro paint).
-        if (filterCategoriesList.length === 0) return all
+        if (filterCategoriesList.length === 0) return sortCategoriesOutrosLast(all)
         const hasOutros = dataToFilter.some(isUncategorized)
         if (hasOutros && !all.some(c => c.name === OUTROS_CATEGORY)) {
             all.push({ name: OUTROS_CATEGORY, icon_url: null })
         }
-        return all
+        return sortCategoriesOutrosLast(all)
     }, [filterCategoriesList, dataToFilter, isUncategorized])
 
     const categoryCircles = useMemo(
@@ -2286,6 +2291,9 @@ export function ExplorarPageClient({
                                 <CommunityVideosCarousel
                                     videos={communityVideos}
                                     title="Vídeos da comunidade"
+                                    citySlug={selectedCitySlug || cidade || undefined}
+                                    initialNextCursor={communityVideosNextCursor}
+                                    initialHasMore={communityVideosHasMore}
                                 />
                             )}
 
@@ -2689,9 +2697,9 @@ export function ExplorarPageClient({
                     <div className="flex flex-col gap-4 py-2 max-h-[400px] overflow-y-auto pr-1">
                         {currentType === "tudo" ? (
                             [
-                                { key: "produtos", label: "Produtos", emoji: "📦", items: productCategories },
-                                { key: "servicos", label: "Serviços", emoji: "🔧", items: dbServiceCategories },
-                                { key: "vitrines", label: "Lojas", emoji: "🏪", items: dbPartnerCategories },
+                                { key: "produtos", label: "Produtos", emoji: "📦", items: sortCategoriesOutrosLast(productCategories) },
+                                { key: "servicos", label: "Serviços", emoji: "🔧", items: sortCategoriesOutrosLast(dbServiceCategories) },
+                                { key: "vitrines", label: "Lojas", emoji: "🏪", items: sortCategoriesOutrosLast(dbPartnerCategories) },
                             ]
                                 .filter((g) => g.items.length > 0)
                                 .map((group) => (

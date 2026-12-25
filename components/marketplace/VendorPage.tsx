@@ -1148,7 +1148,7 @@ function DeliveryCalculatorModal({
         setCalcError(null)
         setCalcResult(null)
         try {
-            const res = await fetch(`/api/cep?cep=${targetCep}`)
+            const res = await fetch(`/api/cep?cep=${targetCep}&geocode=1`)
             if (!res.ok) {
                 throw new Error("CEP não encontrado")
             }
@@ -1220,7 +1220,7 @@ function DeliveryCalculatorModal({
             if (addr.latitude != null && addr.longitude != null && !isNaN(Number(addr.latitude)) && !isNaN(Number(addr.longitude)) && (Number(addr.latitude) !== 0 || Number(addr.longitude) !== 0)) {
                 coords = { lat: Number(addr.latitude), lng: Number(addr.longitude) }
             } else if (addr.zip_code) {
-                const res = await fetch(`/api/cep?cep=${addr.zip_code.replace(/\D/g, "")}`)
+                const res = await fetch(`/api/cep?cep=${addr.zip_code.replace(/\D/g, "")}&geocode=1`)
                 if (res.ok) {
                     const data = await res.json()
                     if (data.latitude && data.longitude) {
@@ -1540,7 +1540,7 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
                 const cleanCep = activeAddr.zip_code.replace(/\D/g, "")
                 if (cleanCep.length === 8) {
                     try {
-                        const cepRes = await fetch(`/api/cep?cep=${cleanCep}`)
+                        const cepRes = await fetch(`/api/cep?cep=${cleanCep}&geocode=1`)
                         if (cepRes.ok) {
                             const cepData = await cepRes.json()
                             if (cepData.latitude && cepData.longitude) {

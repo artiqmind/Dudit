@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { recoverFromDeploymentSkew } from "@/lib/deployment-skew"
 
 export default function Error({
     error,
@@ -29,21 +30,7 @@ export default function Error({
                 .catch(() => { })
         } catch { }
 
-        const isChunkError =
-            error.name === "ChunkLoadError" ||
-            error.message?.includes("ChunkLoadError") ||
-            error.message?.includes("Loading chunk") ||
-            error.message?.includes("Failed to fetch dynamically imported module")
-
-        if (isChunkError) {
-            const lastReload = sessionStorage.getItem("last-chunk-error-reload")
-            const now = Date.now()
-            // Only reload if we haven't reloaded in the last 10 seconds to prevent infinite reload loops
-            if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
-                sessionStorage.setItem("last-chunk-error-reload", now.toString())
-                window.location.reload()
-            }
-        }
+        recoverFromDeploymentSkew(error)
     }, [error])
 
     const digest = typeof error?.digest === "string" ? error.digest : undefined

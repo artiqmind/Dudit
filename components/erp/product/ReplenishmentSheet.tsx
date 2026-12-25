@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { Package, ShoppingCartIcon, AlertTriangleIcon, XIcon, ClockIcon, ArrowLeftIcon, SparklesIcon, TagIcon, SearchIcon, CheckCircleIcon, TrendingUpIcon } from "@/lib/icons"
 import { Button, MoneyInput, IconPlaceholder, Spinner, Badge, InfoCard, Tabs, TabsList, TabsTrigger, ThreeDotsLoader, Input, PeriodDropdown } from "@/components/reusable"
 import AlertModal from "@/components/reusable/AlertModal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import Portal from "@/components/Portal"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
@@ -187,12 +188,12 @@ export function ReplenishmentSheet({ isOpen, onClose, partnerId, storeId }: Repl
 
     const filteredStagnantProducts = useMemo(() => {
         if (!searchQuery.trim()) return stagnantProducts
-        const term = searchQuery.toLowerCase().trim()
+        const term = normalizeText(searchQuery).trim()
         return stagnantProducts.filter(
             (p) =>
-                p.name.toLowerCase().includes(term) ||
-                (p.sku || "").toLowerCase().includes(term) ||
-                (p.gtin || "").toLowerCase().includes(term)
+                normalizeText(p.name).includes(term) ||
+                normalizeText(p.sku).includes(term) ||
+                normalizeText(p.gtin).includes(term)
         )
     }, [stagnantProducts, searchQuery])
 

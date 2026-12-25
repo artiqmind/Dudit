@@ -4,6 +4,7 @@ import React, { useMemo, useState, useEffect } from "react"
 import { SearchIcon, PlusIcon, XIcon, CheckCircleIcon, TagIcon } from "@/lib/icons"
 import { Badge, Button, Input, IconPlaceholder } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -60,7 +61,7 @@ export default function SelectCouponCategoriesSheet({
   }, [isOpen, selectedIds])
 
   const filteredCategories = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = normalizeText(search).trim()
     const sorted = [...categories].sort((a, b) => {
       const aInactive = a.isActive === false ? 1 : 0
       const bInactive = b.isActive === false ? 1 : 0
@@ -69,7 +70,7 @@ export default function SelectCouponCategoriesSheet({
     })
 
     if (!term) return sorted
-    return sorted.filter((item) => item.name.toLowerCase().includes(term))
+    return sorted.filter((item) => normalizeText(item.name).includes(term))
   }, [categories, search])
 
   const toggleCategory = (id: string) => {

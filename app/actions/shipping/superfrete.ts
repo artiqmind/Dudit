@@ -74,6 +74,75 @@ import {
 // e precisam recriar o webhook para voltar a receber eventos.
 const SUPERFRETE_WEBHOOK_SETUP_VERSION = 2
 
+// Cache curto em memória para chamadas frequentes no ERP (status/saldo e cotação
+// de frete), com deduplicação in-flight. Invalidado ao reconectar/alterar config.
+const ERP_USER_INFO_TTL_MS = 30_000
+const ERP_QUOTE_TTL_MS = 90_000
+const ERP_QUOTE_CACHE_MAX = 100
+
+const erpUserInfoCache = new Map<string, { at: number; data: Awaited<ReturnType<SuperFreteClient["getUserInfo"]>> }>()
+const erpUserInfoInflight = new Map<string, Promise<Awaited<ReturnType<SuperFreteClient["getUserInfo"]>>>>()
+const erpQuoteCache = new Map<string, { at: number; quotes: any[] }>()
+const erpQuoteInflight = new Map<string, Promise<any[]>>()
+
+async function getCachedSuperFreteUserInfo(
+  partnerId: string,
+  client: SuperFreteClient,
+): Promise<Awaited<ReturnType<SuperFreteClient["getUserInfo"]>>> {
+  const cached = erpUserInfoCache.get(partnerId)
+  if (cached && Date.now() - cached.at <= ERP_USER_INFO_TTL_MS) {
+    return cached.data
+  }
+  const inflight = erpUserInfoInflight.get(partnerId)
+  if (inflight) return inflight
+
+  const req = client
+    .getUserInfo()
+    .then((data) => {
+      erpUserInfoCache.set(partnerId, { at: Date.now(), data })
+      return data
+    })
+    .finally(() => {
+      erpUserInfoInflight.delete(partnerId)
+    })
+
+  erpUserInfoInflight.set(partnerId, req)
+  return req
+}
+
+async function getCachedSuperFreteQuote(
+  partnerId: string,
+  client: SuperFreteClient,
+  params: SuperFreteQuoteParams,
+): Promise<any[]> {
+  const key = `${partnerId}|${params.fromPostalCode}|${params.toPostalCode}|${params.services.join(",")}|${params.package.height}x${params.package.width}x${params.package.length}x${params.package.weight}|${params.options?.own_hand ? 1 : 0}:${params.options?.receipt ? 1 : 0}:${params.options?.insurance_value ?? 0}`
+  const now = Date.now()
+  const cached = erpQuoteCache.get(key)
+  if (cached && now - cached.at <= ERP_QUOTE_TTL_MS) {
+    return cached.quotes
+  }
+  const inflight = erpQuoteInflight.get(key)
+  if (inflight) return inflight
+
+  const req = client
+    .calculateFreight(params)
+    .then((quotes) => {
+      const normalized = Array.isArray(quotes) ? quotes : []
+      if (erpQuoteCache.size >= ERP_QUOTE_CACHE_MAX) {
+        const oldest = erpQuoteCache.keys().next().value
+        if (oldest !== undefined) erpQuoteCache.delete(oldest)
+      }
+      erpQuoteCache.set(key, { at: Date.now(), quotes: normalized })
+      return normalized
+    })
+    .finally(() => {
+      erpQuoteInflight.delete(key)
+    })
+
+  erpQuoteInflight.set(key, req)
+  return req
+}
+
 // Limpa todos os caches em memória que dependem do estado da integração
 // SuperFrete (conexão, configurações e capabilities de entrega).
 function invalidateSuperFreteCaches(partnerId: string): void {
@@ -83,6 +152,10 @@ function invalidateSuperFreteCaches(partnerId: string): void {
   invalidateStoreCapabilityCache(partnerId)
   invalidateCarrierFreeShippingRulesCache(partnerId)
   clearCarrierQuoteCache(partnerId)
+  erpUserInfoCache.delete(partnerId)
+  for (const key of erpQuoteCache.keys()) {
+    if (key.startsWith(`${partnerId}|`)) erpQuoteCache.delete(key)
+  }
 }
 
 export interface SuperFreteStatus {
@@ -120,9 +193,10 @@ export async function getSuperFreteStatusAction(): Promise<{
 
   try {
     const supabase = getAdminClient()
-    const integration = await getSuperFreteIntegration(supabase, ctx.partnerId)
-
-    const plan = await getPartnerPlan(ctx.partnerId)
+    const [integration, plan] = await Promise.all([
+      getSuperFreteIntegration(supabase, ctx.partnerId),
+      getPartnerPlan(ctx.partnerId),
+    ])
     const planSlug = plan?.slug || "free"
     const planAllowed = await hasSuperFreteAccess(ctx.partnerId, planSlug)
 
@@ -134,7 +208,7 @@ export async function getSuperFreteStatusAction(): Promise<{
     const statusClient = createClientFromIntegration(integration)
     if (connected && statusClient) {
       try {
-        const userInfo = await statusClient.getUserInfo()
+        const userInfo = await getCachedSuperFreteUserInfo(ctx.partnerId, statusClient)
         balance = userInfo.balance
         if (userInfo.email && !userEmail) userEmail = userInfo.email
       } catch (err) {
@@ -629,7 +703,7 @@ export async function quoteSuperFreteAction(payload: {
       options: payload.options,
     }
 
-    const quotes = await client.calculateFreight(quoteParams)
+    const quotes = await getCachedSuperFreteQuote(payload.partnerId, client, quoteParams)
 
     return { success: true, quotes }
   } catch (err: any) {
@@ -1015,6 +1089,7 @@ async function performLabelCheckout(
     }
 
     const checkout = await client.checkoutOrders([labelId])
+    erpUserInfoCache.delete(partnerId)
 
     const orderData = checkout.purchase.orders.find((o: any) => o.id === labelId)
 
@@ -1979,7 +2054,7 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
       : ([1, 2] as SuperFreteServiceId[])
 
     const [quotes, userInfo, stateEligibility] = await Promise.all([
-      client.calculateFreight({
+      getCachedSuperFreteQuote(ctx.partnerId, client, {
         fromPostalCode: originPostalCode,
         toPostalCode: destinationPostalCode,
         services,
@@ -1991,7 +2066,7 @@ export async function getOrderShippingQuoteAction(payload: { orderId: string }):
           use_insurance_value: Number(config.insuranceValue || 0) > 0,
         },
       }),
-      client.getUserInfo().catch(() => undefined),
+      getCachedSuperFreteUserInfo(ctx.partnerId, client).catch(() => undefined),
       getCarrierStateEligibility(supabase, {
         partnerId: ctx.partnerId,
         storeId: order.store_id || null,

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import {
   Button,
   Input,
@@ -297,11 +298,11 @@ export default function PromotionsPage({
     let result = campaigns
 
     // 1. Search term filter
-    const term = debouncedSearch.toLowerCase().trim()
+    const term = normalizeText(debouncedSearch).trim()
     if (term) {
       result = result.filter(c =>
-        c.name.toLowerCase().includes(term) ||
-        (c.description && c.description.toLowerCase().includes(term))
+        normalizeText(c.name).includes(term) ||
+        (c.description && normalizeText(c.description).includes(term))
       )
     }
 

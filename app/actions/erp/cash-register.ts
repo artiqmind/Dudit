@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildAccentInsensitiveRegex, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
 import { getCurrentPartnerContext } from "@/lib/auth/partner-context"
 import { requirePermission } from "@/lib/permissions/access"
@@ -1100,12 +1101,15 @@ export async function getCashSessionsHistoryPageAction(
       const cachedSupabase = createAdminClient()
       let matchedUserIds: string[] = []
       if (search) {
-        const { data: userRows } = await cachedSupabase
-          .from("user_profiles")
-          .select("user_id")
-          .ilike("full_name", `%${search}%`)
-          .limit(50)
-        matchedUserIds = (userRows || []).map((u: any) => String(u.user_id)).filter(Boolean)
+        const searchPattern = buildAccentInsensitiveRegex(search)
+        if (searchPattern) {
+          const { data: userRows } = await cachedSupabase
+            .from("user_profiles")
+            .select("user_id")
+            .regexIMatch("full_name", searchPattern)
+            .limit(50)
+          matchedUserIds = (userRows || []).map((u: any) => String(u.user_id)).filter(Boolean)
+        }
       }
       let q = cachedSupabase
         .from("cash_sessions")
@@ -1113,12 +1117,12 @@ export async function getCashSessionsHistoryPageAction(
         .eq("partner_id", partnerId)
       if (storeId) q = q.eq("store_id", storeId)
       if (search) {
-        const orParts = [`notes.ilike.%${search}%`]
+        const orParts = buildPostgrestImatchParts(["notes"], search)
         if (matchedUserIds.length > 0) {
           orParts.push(`opened_by_user_id.in.(${matchedUserIds.join(",")})`)
           orParts.push(`closed_by_user_id.in.(${matchedUserIds.join(",")})`)
         }
-        q = q.or(orParts.join(","))
+        if (orParts.length > 0) q = q.or(orParts.join(","))
       }
       if (cursor) q = q.or(buildCashSessionsKeysetOrFilter(cursor))
       return q.order("opened_at", { ascending: false }).order("id", { ascending: false }).limit(fetchLimit)

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react"
 import { SearchIcon, PlusIcon, XIcon, CheckCircleIcon, BoxIcon } from "@/lib/icons"
 import { Badge, Button, Input, IconPlaceholder, Tabs, TabsList, TabsTrigger } from "@/components/reusable"
 import Portal from "@/components/Portal"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import BottomSheet from "@/components/BottomSheet"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
@@ -78,7 +79,7 @@ export default function SelectPromotionServicesSheet({
   }, [stores, selectedStoreIds])
 
   const filteredServices = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = normalizeText(search).trim()
 
     let list = services.filter((item) => {
       if (selectedStoreIds && selectedStoreIds.length > 0) {
@@ -110,9 +111,9 @@ export default function SelectPromotionServicesSheet({
 
     return sorted.filter((item) => {
       return (
-        item.name.toLowerCase().includes(term) ||
-        String(item.category || "").toLowerCase().includes(term) ||
-        String(item.sku || "").toLowerCase().includes(term)
+        normalizeText(item.name).includes(term) ||
+        normalizeText(item.category).includes(term) ||
+        normalizeText(item.sku).includes(term)
       )
     })
   }, [services, search, storeTab, selectedStoreIds])

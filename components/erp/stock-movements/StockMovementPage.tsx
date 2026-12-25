@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
+import { normalizeText } from '@/lib/search/accent-insensitive';
 
 import {
     PlusIcon,
@@ -332,12 +333,12 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
             : formattedMovements;
 
         if (debouncedSearch) {
-            const lower = debouncedSearch.toLowerCase();
+            const lower = normalizeText(debouncedSearch).trim();
             result = result.filter(mov =>
-                mov.childProductNames.toLowerCase().includes(lower) ||
-                mov.childProductSkus.toLowerCase().includes(lower) ||
-                mov.reason.toLowerCase().includes(lower) ||
-                mov.displayId.toLowerCase().includes(lower)
+                normalizeText(mov.childProductNames).includes(lower) ||
+                normalizeText(mov.childProductSkus).includes(lower) ||
+                normalizeText(mov.reason).includes(lower) ||
+                normalizeText(mov.displayId).includes(lower)
             );
         }
 

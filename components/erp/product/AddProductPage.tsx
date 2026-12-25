@@ -66,10 +66,10 @@ const DECIMAL_FIELDS = new Set([
     "weight_gross", "weight_net", "width", "height", "length",
 ])
 
-// Campos de preço são controlados pelo MoneyInput, que emite o valor em reais
-// já dividido por 100 (ex.: 0.05). O separador decimal precisa ser preservado;
-// caso contrário "0.05" vira "005" e o campo passa a digitar da esquerda pra direita.
+// Campos de preço (MoneyInput) e peso (WeightInput) emitem o valor numérico
+// já escalado (ex.: 0.05 em reais, 0.08 em kg). O separador decimal precisa ser preservado.
 const MONEY_FIELDS = new Set(["price", "costPrice", "promotional_price"])
+const WEIGHT_FIELDS = new Set(["weight_gross", "weight_net"])
 
 const BOOLEAN_FIELDS = new Set(["is_active", "allow_sell_without_stock", "show_in_marketplace", "show_price_in_store"])
 
@@ -304,6 +304,20 @@ const AddProductPage: FC<AddProductPageProps> = ({
     const lastNcmSearchRef = useRef<string>("")
     const csrfTokenCache = useRef<{ token: string; timestamp: number } | null>(null)
 
+    // Pré-carrega o token CSRF ao abrir o formulário para evitar 1 round-trip extra no clique de Salvar
+    useEffect(() => {
+        let cancelled = false
+        fetchWithCSRF("/api/csrf-token", { method: "GET" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!cancelled && data?.token) {
+                    csrfTokenCache.current = { token: data.token, timestamp: Date.now() }
+                }
+            })
+            .catch(() => {})
+        return () => { cancelled = true }
+    }, [])
+
     const isDirty = useMemo(() => {
         for (const key in productData) {
             // @ts-ignore
@@ -447,8 +461,8 @@ const AddProductPage: FC<AddProductPageProps> = ({
                 let raw = String(value)
                 if (raw === "") return { ...prev, [name]: "" }
 
-                // Preços vindos do MoneyInput já são números em reais (ex.: 0.05)
-                if (MONEY_FIELDS.has(name)) {
+                // Preços (MoneyInput) e pesos (WeightInput) já são números (ex.: 0.05, 0.08)
+                if (MONEY_FIELDS.has(name) || WEIGHT_FIELDS.has(name)) {
                     return { ...prev, [name]: typeof value === "number" ? value : raw.replace(/[^\d,.-]/g, "") }
                 }
 
@@ -845,7 +859,7 @@ const AddProductPage: FC<AddProductPageProps> = ({
                         const formData = new FormData()
                         const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
                         formData.append("file", file, `product-image.${extension}`)
-                        const response = await fetchWithCSRF("/api/upload-image", { method: "POST", body: formData })
+                        const response = await fetchWithCSRF("/api/upload-image?deferModeration=1", { method: "POST", body: formData })
                         const result = await response.json()
                         return { result, file, index }
                     })

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useInfiniteList, useServerSearchMerge } from "@/hooks/use-infinite-list"
 import { AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { Button, IconPlaceholder, Pagination, Tabs, TabsList, TabsTrigger, ThreeDotsLoader, DefaultModal, Checkbox, SelectionBanner } from "@/components/reusable"
 import FloatingActionBar from "@/components/reusable/FloatingActionBar"
 import { FadeIn } from "@/components/animations/FadeIn"
@@ -463,14 +464,14 @@ export default function ReturnsPage({
     }
 
     const filteredReturns = useMemo(() => {
-        const term = debouncedSearch.trim().toLowerCase()
+        const term = normalizeText(debouncedSearch).trim()
         let result = (returnsData ?? []).filter((item) => {
             if (deletedReturnIds.has(item.id)) return false
             const matchesSearch =
                 !term ||
-                item.orderNumber.toLowerCase().includes(term) ||
-                item.customerName.toLowerCase().includes(term) ||
-                `ret-${item.id}`.toLowerCase().includes(term)
+                normalizeText(item.orderNumber).includes(term) ||
+                normalizeText(item.customerName).includes(term) ||
+                normalizeText(`ret-${item.id}`).includes(term)
 
             let matchesTab = true
             if (activeTab === "Pendentes") matchesTab = item.status === "PENDING_REVIEW"

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useDebouncedRefresh } from "@/hooks/use-debounced-refresh"
 import { motion, AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useNotification } from "@/hooks/use-notification"
 import { PlusIcon } from "@/lib/icons"
 import { Button, IconPlaceholder, Combobox, Input, Checkbox, FormDropdown, MoneyInput } from "@/components/reusable"
@@ -248,27 +249,31 @@ export default function FinancialCategoriesPage({
     }, [activeTab, categories])
 
     const filteredCategoryItems = useMemo(() => {
-        return tabCategoryItems.filter((item) => item.name.toLowerCase().includes(debouncedSearch.toLowerCase()))
+        const q = normalizeText(debouncedSearch).trim()
+        if (!q) return tabCategoryItems
+        return tabCategoryItems.filter((item) => normalizeText(item.name).includes(q))
     }, [tabCategoryItems, debouncedSearch])
 
     const filteredAccounts = useMemo(() => {
-        const q = debouncedSearch.toLowerCase()
+        const q = normalizeText(debouncedSearch).trim()
+        if (!q) return accounts
         return accounts.filter((a) => {
             const typeLabel = ACCOUNT_TYPE_OPTIONS.find((o) => o.value === a.type)?.label ?? a.type
             return (
-                a.name.toLowerCase().includes(q) ||
-                typeLabel.toLowerCase().includes(q)
+                normalizeText(a.name).includes(q) ||
+                normalizeText(typeLabel).includes(q)
             )
         })
     }, [accounts, debouncedSearch])
 
     const filteredContacts = useMemo(() => {
-        const q = debouncedSearch.toLowerCase()
+        const q = normalizeText(debouncedSearch).trim()
+        if (!q) return contacts
         return contacts.filter(
             (c) =>
-                c.name.toLowerCase().includes(q) ||
-                c.type.toLowerCase().includes(q) ||
-                (c.description && c.description.toLowerCase().includes(q)),
+                normalizeText(c.name).includes(q) ||
+                normalizeText(c.type).includes(q) ||
+                (c.description && normalizeText(c.description).includes(q)),
         )
     }, [contacts, debouncedSearch])
 

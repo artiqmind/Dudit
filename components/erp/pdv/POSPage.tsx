@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
+import { normalizeText } from "@/lib/search/accent-insensitive"
 import { ChevronRightIcon, XIcon, MoneyIcon, TagIcon, FileIcon, PackageIcon, StarIcon } from "@/lib/icons"
 import { formatCurrency } from "@/lib/utils"
 import { getPromotionDisplayName } from "@/lib/utils/promotion-name"
@@ -337,25 +338,25 @@ export default function POSPage({ partnerId, activeStoreId, initialData, initial
     }, [serviceSubtotal, depositSettings])
 
     const filteredPreSales = useMemo(() => {
-        const query = preSaleSearch.trim().toLowerCase()
+        const query = normalizeText(preSaleSearch).trim()
         if (!query) return preSales
 
         return preSales.filter((preSale, index) => {
-            const numberMatch = `nº ${index + 1}`.includes(query) || `${index + 1}` === query
+            const numberMatch = normalizeText(`nº ${index + 1}`).includes(query) || `${index + 1}` === query
 
-            const valStr = formatCurrency(Number(preSale.total_amount || 0)).toLowerCase()
+            const valStr = normalizeText(formatCurrency(Number(preSale.total_amount || 0)))
             const valueMatch = valStr.includes(query) || String(preSale.total_amount).includes(query)
 
-            const customerName = (customers.find((c) => c.id === preSale.customer_id)?.name || "Consumidor final").toLowerCase()
+            const customerName = normalizeText(customers.find((c) => c.id === preSale.customer_id)?.name || "Consumidor final")
             const clientMatch = customerName.includes(query)
 
-            const dateStr = new Date(preSale.created_at).toLocaleString("pt-BR", {
+            const dateStr = normalizeText(new Date(preSale.created_at).toLocaleString("pt-BR", {
                 day: "2-digit",
                 month: "2-digit",
                 year: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",
-            }).toLowerCase()
+            }))
             const dateMatch = dateStr.includes(query)
 
             return numberMatch || valueMatch || clientMatch || dateMatch

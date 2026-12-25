@@ -1,6 +1,7 @@
 "use server"
 
 import { getSupabaseServerClient } from "@/lib/supabase/request-client"
+import { buildPostgrestImatchOr, buildPostgrestImatchParts } from "@/lib/search/accent-insensitive"
 import { requireUser, requireStorePermission } from "@/lib/auth/authorization"
 import { requirePermission } from "@/lib/permissions/access"
 import { getCurrentUser } from "@/lib/auth/server-user"
@@ -117,23 +118,26 @@ export async function getERPQuotesPageAction(
                     const cachedSupabase = getAdminClient()
                     let matchedCustomerIds: string[] = []
                     if (search) {
-                        const { data: custMatches } = await cachedSupabase
-                            .from("customers")
-                            .select("id")
-                            .eq("partner_id", partnerId)
-                            .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-                            .limit(50)
-                        matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                        const custOr = buildPostgrestImatchOr(["name", "email"], search)
+                        if (custOr) {
+                            const { data: custMatches } = await cachedSupabase
+                                .from("customers")
+                                .select("id")
+                                .eq("partner_id", partnerId)
+                                .or(custOr)
+                                .limit(50)
+                            matchedCustomerIds = (custMatches || []).map((c: any) => String(c.id)).filter(Boolean)
+                        }
                     }
                     const runQuotesPageQuery = async (selectClause: string) => {
                         let query = cachedSupabase.from("quotes").select(selectClause).eq("partner_id", partnerId)
                         if (storeId) query = query.eq("store_id", storeId)
                         if (search) {
-                            const orParts = [`quote_number.ilike.%${search}%`, `notes.ilike.%${search}%`]
+                            const orParts = buildPostgrestImatchParts(["quote_number", "notes"], search)
                             if (matchedCustomerIds.length > 0) {
                                 orParts.push(`customer_id.in.(${matchedCustomerIds.join(",")})`)
                             }
-                            query = query.or(orParts.join(","))
+                            if (orParts.length > 0) query = query.or(orParts.join(","))
                         }
                         if (cursor) query = query.or(buildQuotesKeysetOrFilter(cursor))
                         return query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(fetchLimit)
@@ -1567,14 +1571,15 @@ export async function searchProductsForQuote(query: string) {
         if (!ctx?.partnerId) return []
 
         const supabase = await getSupabaseServerClient()
-        const searchTerm = `%${query}%`
+        const searchOr = buildPostgrestImatchOr(["name", "sku"], query)
+        if (!searchOr) return []
 
         const { data, error } = await supabase
             .from("products")
             .select("id, name, sku, price, images")
             .eq("partner_id", ctx.partnerId)
             .eq("is_active", true)
-            .or(`name.ilike.${searchTerm},sku.ilike.${searchTerm}`)
+            .or(searchOr)
             .limit(10)
 
         if (error) {
@@ -1611,8 +1616,8 @@ export async function searchCustomersForQuote(query?: string) {
             .limit(10)
 
         if (query && query.trim().length >= 2) {
-            const searchTerm = `%${query}%`
-            queryBuilder = queryBuilder.or(`name.ilike.${searchTerm},email.ilike.${searchTerm}`)
+            const searchOr = buildPostgrestImatchOr(["name", "email"], query)
+            if (searchOr) queryBuilder = queryBuilder.or(searchOr)
         } else {
             queryBuilder = queryBuilder.order('created_at', { ascending: false })
         }
@@ -1642,7 +1647,8 @@ export async function searchProductsForQuotes(query: string) {
         if (!ctx?.partnerId) return []
 
         const supabase = await getSupabaseServerClient()
-        const searchTerm = `%${query}%`
+        const searchOr = buildPostgrestImatchOr(["name", "sku"], query)
+        if (!searchOr) return []
 
         const { data, error } = await supabase
             .from("products")
@@ -1652,7 +1658,7 @@ export async function searchProductsForQuotes(query: string) {
             `)
             .eq("partner_id", ctx.partnerId)
             .eq("is_active", true)
-            .or(`name.ilike.${searchTerm},sku.ilike.${searchTerm}`)
+            .or(searchOr)
             .limit(10)
 
         if (error) {

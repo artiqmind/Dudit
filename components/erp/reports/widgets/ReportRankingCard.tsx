@@ -4,6 +4,7 @@ import React from "react"
 import { cn } from "@/lib/utils"
 import { AwardIcon } from "@/lib/icons"
 import { CHART_COLORS } from "@/components/erp/dashboard/charts/DashboardCharts"
+import { IconPlaceholder } from "@/components/reusable"
 
 export interface RankingItem {
   id: string
@@ -107,9 +108,12 @@ export function ReportRankingCard({
       </div>
 
       {items.length === 0 && (
-        <div className="py-8 text-center">
-          <span className="text-sm font-medium text-brand-inactive-text dark:text-dark-body">Nenhum dado disponível.</span>
-        </div>
+        <IconPlaceholder
+          icon={Icon}
+          title="Sem Dados"
+          subtitle="Nenhum dado disponível no período."
+          className="py-6"
+        />
       )}
     </div>
   )
