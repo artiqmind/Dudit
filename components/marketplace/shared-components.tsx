@@ -32,6 +32,7 @@ const HOME_CATEGORIES = [
 const HERO_BANNERS: Array<{
     id: string
     src: string
+    mobileSrc: string
     alt: string
     href?: string
     guestHref?: string
@@ -39,12 +40,14 @@ const HERO_BANNERS: Array<{
 }> = [
         {
             id: "banner-comprar",
-            src: "/images/banners/BannerComprar.png",
+            src: "/images/banners/BannerComprar.webp",
+            mobileSrc: "/images/banners/BannerComprar-mobile.webp",
             alt: "Dudit - Encontre lojas, produtos e serviços perto de você ou com entrega para todo o Brasil",
         },
         {
             id: "banner-vender",
-            src: "/images/banners/BannerVender.png",
+            src: "/images/banners/BannerVender.webp",
+            mobileSrc: "/images/banners/BannerVender-mobile.webp",
             alt: "Dudit - Anuncie seus produtos e comece a vender para todo o Brasil",
             href: "/erp/produtos?create=true&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
             guestHref: "/auth/login?mode=partner&announce=product&utm_source=home_banner&utm_medium=banner&utm_campaign=anuncie_produto&utm_content=banner-2",
@@ -59,15 +62,30 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
     const { user } = useSupabase()
     const [activeIndex, setActiveIndex] = useState(0)
     const [isPaused, setIsPaused] = useState(false)
+    const [loadSecondarySlides, setLoadSecondarySlides] = useState(false)
     const touchStartX = useRef<number | null>(null)
     const total = HERO_BANNERS.length
 
     const goTo = useCallback((index: number) => {
+        setLoadSecondarySlides(true)
         setActiveIndex(((index % total) + total) % total)
     }, [total])
 
-    const goNext = useCallback(() => setActiveIndex((prev) => (prev + 1) % total), [total])
-    const goPrev = useCallback(() => setActiveIndex((prev) => (prev - 1 + total) % total), [total])
+    const goNext = useCallback(() => {
+        setLoadSecondarySlides(true)
+        setActiveIndex((prev) => (prev + 1) % total)
+    }, [total])
+
+    const goPrev = useCallback(() => {
+        setLoadSecondarySlides(true)
+        setActiveIndex((prev) => (prev - 1 + total) % total)
+    }, [total])
+
+    useEffect(() => {
+        if (total <= 1 || loadSecondarySlides) return
+        const preloadTimer = setTimeout(() => setLoadSecondarySlides(true), HERO_BANNER_INTERVAL - 1500)
+        return () => clearTimeout(preloadTimer)
+    }, [total, loadSecondarySlides])
 
     useEffect(() => {
         if (isPaused || total <= 1) return
@@ -126,9 +144,12 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
                         const bannerHref = banner.href
                             ? (user ? banner.href : (banner.guestHref || banner.href))
                             : href
-                        const image = (
+                        const shouldRenderImage = index === 0 || loadSecondarySlides || isActive
+                        const image = shouldRenderImage ? (
                             <img
                                 src={banner.src}
+                                srcSet={`${banner.mobileSrc} 750w, ${banner.src} 1400w`}
+                                sizes="(max-width: 768px) 100vw, 1400px"
                                 alt={banner.alt}
                                 width={1400}
                                 height={300}
@@ -138,6 +159,8 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
                                 decoding="async"
                                 draggable={false}
                             />
+                        ) : (
+                            <div className="w-full h-full bg-gray-100 dark:bg-dark-border/50" aria-hidden="true" />
                         )
 
                         return (
@@ -185,7 +208,7 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
                             <ChevronRightIcon size={18} />
                         </button>
 
-                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center">
+                        <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1">
                             {HERO_BANNERS.map((banner, index) => (
                                 <button
                                     key={banner.src}
@@ -193,7 +216,7 @@ export const HeroBanner: React.FC<{ height?: number; href?: string }> = ({ href 
                                     onClick={() => goTo(index)}
                                     aria-label={`Ir para o banner ${index + 1}`}
                                     aria-current={index === activeIndex}
-                                    className="group/dot flex items-center px-1 py-2"
+                                    className="group/dot flex items-center justify-center min-w-[28px] min-h-[28px] p-1.5"
                                 >
                                     <span className={`block h-2 rounded-full shadow-sm transition-all duration-300 ${index === activeIndex
                                         ? "w-5 bg-white"
@@ -328,6 +351,8 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                 <img
                     src={bannerImage}
                     alt={storeName}
+                    width={320}
+                    height={69}
                     className="w-full h-full object-cover object-center transition-transform duration-500"
                     loading={priority ? "eager" : "lazy"}
                     decoding={priority ? "sync" : "async"}
@@ -413,7 +438,7 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                                     </>
                                 )}
                                 {deliveryFeeLabel && (
-                                    <span className={`shrink-0 font-semibold ${isFreeDelivery ? "text-brand-green dark:text-emerald-400 font-bold" : "text-brand-dark dark:text-dark-heading"}`}>
+                                    <span className={`shrink-0 font-semibold ${isFreeDelivery ? "text-[#25600e] dark:text-emerald-400 font-bold" : "text-brand-dark dark:text-dark-heading"}`}>
                                         {deliveryFeeLabel}
                                     </span>
                                 )}
@@ -952,6 +977,8 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                     <img
                         src={imageUrl || "/images/Placeholder.png"}
                         alt={product.name}
+                        width={230}
+                        height={230}
                         className="w-full h-full object-cover transition-transform duration-500"
                         loading={priority ? "eager" : "lazy"}
                         decoding={priority ? "sync" : "async"}
@@ -1080,7 +1107,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                             {itemType === "produto" && deliveryFeeLabel && isFreeDelivery && (
                                                 <>
                                                     {locationLabel && <span className="w-0.5 h-0.5 rounded-full bg-gray-400 dark:bg-gray-500 shrink-0" />}
-                                                    <span className="shrink-0 font-medium text-brand-green font-bold">{deliveryFeeLabel}</span>
+                                                    <span className="shrink-0 font-bold text-[#25600e] dark:text-emerald-400">{deliveryFeeLabel}</span>
                                                 </>
                                             )}
                                             {!locationLabel && !serviceDuration && (!deliveryFeeLabel || !isFreeDelivery) && (
@@ -1108,6 +1135,8 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                                             src="/images/Capacate.png"
                                                             alt=""
                                                             aria-hidden="true"
+                                                            width={14}
+                                                            height={14}
                                                             loading="lazy"
                                                             decoding="async"
                                                             className="w-3.5 h-3.5 object-contain shrink-0"
@@ -1119,7 +1148,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                                     <span className="w-0.5 h-0.5 rounded-full bg-gray-400 dark:bg-gray-500 shrink-0" />
                                                 )}
                                                 {deliveryFeeLabel ? (
-                                                    <span className={`shrink-0 font-medium ${isFreeDelivery ? "text-brand-green font-bold" : ""}`}>
+                                                    <span className={`shrink-0 font-medium ${isFreeDelivery ? "text-[#25600e] dark:text-emerald-400 font-bold" : ""}`}>
                                                         {deliveryFeeLabel}
                                                     </span>
                                                 ) : !deliveryTime ? (
@@ -1401,7 +1430,11 @@ export const HorizontalCarousel = ({
                                 variant="link"
                                 className="text-xs px-2 py-1 select-none"
                             >
-                                <Link href={seeAllHref} prefetch={false}>
+                                <Link
+                                    href={seeAllHref}
+                                    prefetch={false}
+                                    aria-label={title ? `Ver tudo em ${title}` : "Ver tudo"}
+                                >
                                     Ver tudo
                                 </Link>
                             </Button>
@@ -1409,6 +1442,7 @@ export const HorizontalCarousel = ({
                             <Button
                                 variant="link"
                                 onClick={onSeeAll}
+                                aria-label={title ? `Ver tudo em ${title}` : "Ver tudo"}
                                 className="text-xs px-2 py-1 select-none"
                             >
                                 Ver tudo
@@ -1445,7 +1479,7 @@ export const HorizontalCarousel = ({
             <div className="relative">
                 <div
                     ref={scrollContainerRef}
-                    className="flex gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-3 px-1"
+                    className="flex gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-pl-1 scroll-pr-1 scroll-smooth pb-3 px-1"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
                 >
                     {banner && (

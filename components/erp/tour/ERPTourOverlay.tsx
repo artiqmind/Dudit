@@ -419,36 +419,33 @@ export function ERPTourOverlay({
                 <div className="flex items-center gap-2">
                   {!isFirst && (
                     <Button
-                      type="button"
                       variant="outline"
                       size="sm"
                       onClick={onPrev}
-                      className="h-8 px-3 text-xs gap-1"
+                      rightIcon={<ArrowLeftIcon />}
+                      className="h-8"
                     >
-                      <ArrowLeftIcon className="w-3.5 h-3.5" />
                       <span>Voltar</span>
                     </Button>
                   )}
 
                   {isLast ? (
                     <Button
-                      type="button"
                       size="sm"
                       onClick={onComplete}
-                      className="h-8 px-3.5 text-xs gap-1.5"
+                      leftIcon={<CheckIcon />}
+                      className="h-8"
                     >
-                      <CheckIcon className="w-3.5 h-3.5" />
                       <span>Entendi!</span>
                     </Button>
                   ) : (
                     <Button
-                      type="button"
                       size="sm"
                       onClick={onNext}
-                      className="h-8 px-3.5 text-xs gap-1"
+                      rightIcon={<ArrowRightIcon />}
+                      className="h-8"
                     >
                       <span>Próximo</span>
-                      <ArrowRightIcon className="w-3.5 h-3.5" />
                     </Button>
                   )}
                 </div>

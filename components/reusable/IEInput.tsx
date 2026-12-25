@@ -2,8 +2,6 @@
 
 import { cn } from "@/lib/utils"
 import React, { forwardRef, useId } from "react"
-import { Checkbox } from "@/components/reusable/Checkbox"
-import { Tooltip } from "@/components/reusable/Tooltip"
 
 interface IEInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
@@ -42,15 +40,16 @@ export const IEInput = forwardRef<HTMLInputElement, IEInputProps>(
     },
     ref
   ) => {
-    const inputId = id || name || useId()
+    const generatedId = useId()
+    const inputId = id || name || generatedId
     const checkboxId = `${inputId}-isento`
     const isLocked = disabled || isExempt
 
     const handleCheckboxChange = (checked: boolean) => {
-      onExemptChange?.(checked)
       if (checked && onChange) {
         onChange("", true)
       }
+      onExemptChange?.(checked)
     }
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,11 +79,11 @@ export const IEInput = forwardRef<HTMLInputElement, IEInputProps>(
             name={name}
             type="text"
             value={isExempt ? "" : value}
-            placeholder={placeholder}
+            placeholder={isExempt ? "Isento" : placeholder}
             onChange={handleInputChange}
             disabled={isLocked}
             readOnly={isExempt}
-            required={required}
+            required={required && !isExempt}
             autoComplete="off"
             className={cn(
               `
@@ -101,37 +100,38 @@ export const IEInput = forwardRef<HTMLInputElement, IEInputProps>(
               focus:bg-white dark:focus:bg-dark-surface
               transition-colors
               ${isLocked ? "cursor-not-allowed pointer-events-none opacity-80" : ""}
-              pr-28
+              pl-4 pr-24
               py-2
             `
             )}
             {...props}
           />
 
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-            <Tooltip text="Inscrição Estadual isenta">
-              <span className="inline-flex pointer-events-auto">
-                <Checkbox
-                  id={checkboxId}
-                  checked={isExempt}
-                  onChange={handleCheckboxChange}
-                  disabled={disabled}
-                  className="shrink-0"
-                  aria-label="Marcar como isento de Inscrição Estadual"
-                />
-              </span>
-            </Tooltip>
-            <span
+          <label
+            htmlFor={checkboxId}
+            className={cn(
+              "absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-brand-dark dark:text-dark-heading select-none",
+              disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+            )}
+          >
+            <input
+              id={checkboxId}
+              name={`${name}-isento`}
+              type="checkbox"
+              checked={isExempt}
+              onChange={(e) => handleCheckboxChange(e.target.checked)}
+              disabled={disabled}
+              aria-label="Marcar como isento de Inscrição Estadual"
               className={cn(
-                "text-[11px] font-medium whitespace-nowrap transition-opacity",
+                "custom-checkbox !border",
                 isExempt
-                  ? "text-brand-primary opacity-100"
-                  : "text-brand-inactive-text opacity-60"
+                  ? "!border-brand-green"
+                  : "!border-brand-border dark:!border-dark-border",
+                disabled ? "cursor-not-allowed" : "cursor-pointer"
               )}
-            >
-              Isento
-            </span>
-          </div>
+            />
+            <span>Isento</span>
+          </label>
         </div>
 
         <div className="flex justify-between mt-1">

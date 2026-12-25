@@ -376,14 +376,14 @@ const ForecastFilterChips = ({
 
 export default function RecurringSubscriptionsPage({
   partnerId,
-  initialSubscriptions = [],
-  initialHasMore,
-  initialNextCursor,
+  initialSubscriptions,
+  initialHasMore = false,
+  initialNextCursor = null,
 }: {
   partnerId: string
-  initialSubscriptions: RecurringSubscription[]
-  initialHasMore: boolean
-  initialNextCursor: string | null
+  initialSubscriptions?: RecurringSubscription[]
+  initialHasMore?: boolean
+  initialNextCursor?: string | null
 }) {
   const { toast } = useToast()
   const { planSlug, canEdit, role, hasSpecific, canRbac } = usePermissions()
@@ -428,9 +428,10 @@ export default function RecurringSubscriptionsPage({
     entityType: "recurring_subscriptions",
     partnerId,
     queryKey,
-    initialItems: initialSubscriptions,
+    initialItems: initialSubscriptions ?? [],
     initialNextCursor,
     initialHasMore,
+    skipInitialData: initialSubscriptions === undefined,
     fetchPageFn: async ({ cursor }) => {
       const res = await listRecurringSubscriptionsAction(partnerId, { cursor, storeId: selectedStore?.id || undefined })
       if (!res.success || !res.data) throw new Error(res.error || "Erro ao carregar assinaturas.")

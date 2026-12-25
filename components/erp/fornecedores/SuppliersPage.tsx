@@ -77,16 +77,16 @@ const COLUMNS = [
 export default function SuppliersPage({
     partnerId,
     storeId,
-    initialSuppliers = [],
-    initialNextCursor,
-    initialHasMore,
+    initialSuppliers,
+    initialNextCursor = null,
+    initialHasMore = false,
     planGate,
 }: {
     partnerId: string
     storeId?: string | null
     initialSuppliers?: any[]
-    initialNextCursor: ERPSupplierListCursor | null
-    initialHasMore: boolean
+    initialNextCursor?: ERPSupplierListCursor | null
+    initialHasMore?: boolean
     planGate?: { requiredPlanSlug: "crescer" | "escalar" }
 }) {
     const { toast } = useToast()
@@ -102,11 +102,13 @@ export default function SuppliersPage({
         entityType: "suppliers",
         partnerId,
         queryKey,
-        initialItems: initialSuppliers,
+        initialItems: initialSuppliers ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialSuppliers === undefined,
+        enabled: !planGate,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPSuppliersPageAction(partnerId, { cursor, limit: 100, storeId: storeId || undefined })
+            const res = await getERPSuppliersPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId: storeId || undefined })
             if (!res.success) throw new Error(res.error || "Erro ao carregar fornecedores.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },

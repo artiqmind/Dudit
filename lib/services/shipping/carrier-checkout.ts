@@ -1,7 +1,6 @@
 import { createHash } from "crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { captureError } from "@/lib/monitoring/sentry"
-import { redis } from "@/lib/redis"
 import { CircuitOpenError, withCircuitBreaker } from "@/lib/resilience/circuit-breaker"
 import { hasSuperFreteAccess } from "@/lib/services/addon.service"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
@@ -182,41 +181,9 @@ export function carrierReasonMessage(reason: CarrierUnavailableReason): string {
 // Se a API falhar depois, servimos o último resultado de até 15min.
 const CARRIER_QUOTE_TTL_MS = 3 * 60 * 1000
 const CARRIER_QUOTE_STALE_MS = 15 * 60 * 1000
-const CARRIER_QUOTE_REDIS_TTL_SECONDS = 15 * 60
 const CARRIER_QUOTE_CACHE_MAX = 200
 const carrierQuoteCache = new Map<string, { at: number; result: CarrierQuoteResult }>()
 const carrierQuoteInflight = new Map<string, Promise<CarrierQuoteResult>>()
-
-function isRedisAvailable(): boolean {
-  return Boolean(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)
-}
-
-function buildRedisQuoteKey(cacheKey: string): string {
-  const digest = createHash("sha256").update(cacheKey).digest("hex").slice(0, 24)
-  return `carrier:quote:v2:${digest}`
-}
-
-async function readCarrierQuoteFromRedis(cacheKey: string): Promise<CarrierQuoteResult | null> {
-  if (!isRedisAvailable()) return null
-  try {
-    const cached = await redis.get<CarrierQuoteResult>(buildRedisQuoteKey(cacheKey))
-    if (cached && typeof cached === "object" && "available" in cached) {
-      return cached
-    }
-  } catch {
-    // Fallback silencioso: Redis nunca pode derrubar a cotação de frete
-  }
-  return null
-}
-
-function writeCarrierQuoteToRedis(cacheKey: string, result: CarrierQuoteResult): void {
-  if (!isRedisAvailable()) return
-  const cacheable = result.available === true || result.reason === "no_options"
-  if (!cacheable) return
-  void redis
-    .set(buildRedisQuoteKey(cacheKey), result, { ex: CARRIER_QUOTE_REDIS_TTL_SECONDS })
-    .catch(() => {})
-}
 
 export function clearCarrierQuoteCache(partnerId?: string): void {
   if (partnerId) {
@@ -735,15 +702,6 @@ export async function quoteCarrierFreightOptions(
 
     const pending = (async (): Promise<CarrierQuoteResult> => {
       try {
-        const redisCached = await readCarrierQuoteFromRedis(cacheKey)
-        if (redisCached) {
-          pruneCarrierQuoteCache(Date.now())
-          carrierQuoteCache.delete(cacheKey)
-          carrierQuoteCache.set(cacheKey, { at: Date.now(), result: redisCached })
-          storeCarrierFastResult(fastKey, redisCached)
-          return redisCached
-        }
-
         const shouldTripBreaker = (err: any) => {
           const status = Number(err?.status)
           return !Number.isFinite(status) || status === 429 || status >= 500
@@ -860,7 +818,6 @@ export async function quoteCarrierFreightOptions(
         carrierQuoteCache.delete(cacheKey)
         carrierQuoteCache.set(cacheKey, { at: Date.now(), result })
         storeCarrierFastResult(fastKey, result)
-        writeCarrierQuoteToRedis(cacheKey, result)
         return result
       } catch (err) {
         const stale = carrierQuoteCache.get(cacheKey)

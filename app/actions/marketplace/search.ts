@@ -1,7 +1,6 @@
 "use server"
 
 import { getAdminClient } from "@/lib/supabase/admin"
-import { redis } from "@/lib/redis"
 import { RateLimitCategory } from "@/lib/rate-limiter"
 import { requireRateLimit } from "@/lib/security/require-rate-limit"
 import { unstable_cache } from "next/cache"
@@ -1016,145 +1015,7 @@ export const searchMarketplace = async (
     return { items, nextCursor, hasMore, moreDistantSellers, moreDistantItems, searchIntent, proximityRings }
 }
 
-const SEARCH_REDIS_VERSION_TTL_MS = 3_000
-const SEARCH_REDIS_VERSION_FAILURE_BACKOFF_MS = 15_000
-const SEARCH_REDIS_ENTRY_TTL_SECONDS = 30
-const SEARCH_REDIS_MAX_ENTRY_BYTES = 256 * 1024
-const SEARCH_REDIS_CONFIGURED = Boolean(
-    (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)
-    && (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)
-)
-const SEARCH_REDIS_DATABASE_NAMESPACE = (() => {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-    if (supabaseUrl) {
-        try {
-            return new URL(supabaseUrl).host
-        } catch { }
-    }
-    return "default-db"
-})()
-const SEARCH_REDIS_ENVIRONMENT_NAMESPACE = process.env.RAILWAY_ENVIRONMENT_ID
-    || process.env.VERCEL_GIT_COMMIT_REF
-    || process.env.VERCEL_ENV
-    || process.env.NODE_ENV
-    || "default-env"
-const SEARCH_REDIS_DEPLOYMENT_NAMESPACE = process.env.RAILWAY_DEPLOYMENT_ID || "shared-deployment"
-const SEARCH_REDIS_NAMESPACE = `${SEARCH_REDIS_DATABASE_NAMESPACE}:${SEARCH_REDIS_ENVIRONMENT_NAMESPACE}:${SEARCH_REDIS_DEPLOYMENT_NAMESPACE}`
-const SEARCH_REDIS_VERSION_KEY = `dudit:marketplace-search:v1:${SEARCH_REDIS_DATABASE_NAMESPACE}:version`
-const SEARCH_REDIS_TIMEOUT_MS = 150
-const SEARCH_REDIS_MAX_CONCURRENT_CACHE_OPS = 3
-const SEARCH_REDIS_CACHE_QUEUE_TIMEOUT_MS = 50
-const SEARCH_REDIS_MAX_CACHE_QUEUE = 6
-
-class SearchRedisBusyError extends Error {
-    constructor() {
-        super("Marketplace Redis cache queue is saturated")
-        this.name = "SearchRedisBusyError"
-    }
-}
-
-type SearchRedisWaiter = {
-    grant: () => void
-    reject: (error: Error) => void
-    timer: ReturnType<typeof setTimeout>
-}
-
-let activeSearchRedisCacheOps = 0
-const queuedSearchRedisCacheOps: SearchRedisWaiter[] = []
-
-function withSearchRedisTimeout<T>(operation: Promise<T>, label: string): Promise<T> {
-    let timeout: ReturnType<typeof setTimeout> | undefined
-    const timeoutPromise = new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error(`Marketplace Redis ${label} timed out`)), SEARCH_REDIS_TIMEOUT_MS)
-    })
-    return Promise.race([operation, timeoutPromise]).finally(() => {
-        if (timeout) clearTimeout(timeout)
-    })
-}
-
-async function withSearchRedisCacheSlot<T>(operation: () => Promise<T>, label: string): Promise<T> {
-    if (activeSearchRedisCacheOps >= SEARCH_REDIS_MAX_CONCURRENT_CACHE_OPS) {
-        if (queuedSearchRedisCacheOps.length >= SEARCH_REDIS_MAX_CACHE_QUEUE) {
-            throw new SearchRedisBusyError()
-        }
-        await new Promise<void>((resolve, reject) => {
-            const waiter: SearchRedisWaiter = {
-                grant: resolve,
-                reject,
-                timer: setTimeout(() => {
-                    const index = queuedSearchRedisCacheOps.indexOf(waiter)
-                    if (index !== -1) queuedSearchRedisCacheOps.splice(index, 1)
-                    reject(new SearchRedisBusyError())
-                }, SEARCH_REDIS_CACHE_QUEUE_TIMEOUT_MS),
-            }
-            queuedSearchRedisCacheOps.push(waiter)
-        })
-    } else {
-        activeSearchRedisCacheOps++
-    }
-
-    try {
-        return await withSearchRedisTimeout(operation(), label)
-    } finally {
-        const next = queuedSearchRedisCacheOps.shift()
-        if (next) {
-            clearTimeout(next.timer)
-            next.grant()
-        } else {
-            activeSearchRedisCacheOps = Math.max(0, activeSearchRedisCacheOps - 1)
-        }
-    }
-}
-
 let localGlobalVersion = 0
-let cachedGlobalVersion = 0
-let cachedGlobalVersionExpiresAt = 0
-let cachedGlobalVersionDistributed = false
-let globalVersionGeneration = 0
-let globalVersionRefresh: Promise<{ version: number; distributed: boolean }> | null = null
-
-async function getCachedGlobalVersion(): Promise<{ version: number; distributed: boolean }> {
-    if (!SEARCH_REDIS_CONFIGURED) return { version: localGlobalVersion, distributed: false }
-    if (Date.now() < cachedGlobalVersionExpiresAt) {
-        return { version: cachedGlobalVersion, distributed: cachedGlobalVersionDistributed }
-    }
-    if (globalVersionRefresh) return globalVersionRefresh
-
-    const generation = globalVersionGeneration
-    const refresh = (async () => {
-        try {
-            const rawVersion = await withSearchRedisTimeout(
-                redis.get<number | string>(SEARCH_REDIS_VERSION_KEY),
-                "version read"
-            )
-            const parsedVersion = rawVersion == null ? 0 : Number(rawVersion)
-            if (!Number.isFinite(parsedVersion)) throw new Error("Invalid marketplace search cache version")
-
-            if (generation !== globalVersionGeneration) {
-                return { version: localGlobalVersion, distributed: false }
-            }
-
-            localGlobalVersion = parsedVersion
-            cachedGlobalVersion = parsedVersion
-            cachedGlobalVersionDistributed = true
-            cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_TTL_MS
-            return { version: parsedVersion, distributed: true }
-        } catch (error) {
-            if (generation === globalVersionGeneration) {
-                cachedGlobalVersionDistributed = false
-                cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_FAILURE_BACKOFF_MS
-            }
-            console.warn("[MarketplaceSearch] Shared cache version unavailable; using local cache only", error)
-            return { version: localGlobalVersion, distributed: false }
-        }
-    })()
-    globalVersionRefresh = refresh
-    try {
-        return await refresh
-    } finally {
-        if (globalVersionRefresh === refresh) globalVersionRefresh = null
-    }
-}
 
 const SEARCH_CATALOG_REFRESH_TTL_MS = 10_000
 const refreshedCatalogCache = new Map<string, { results: any[]; filteredIds: string[]; expiresAt: number }>()
@@ -1368,35 +1229,13 @@ function setSearchMemoryCache(key: string, value: { results: any[]; filteredIds:
 }
 
 export async function invalidateInMemoryVersionCache(): Promise<void> {
-    globalVersionGeneration++
     localGlobalVersion++
-    cachedGlobalVersionDistributed = false
-    cachedGlobalVersionExpiresAt = 0
-    globalVersionRefresh = null
     searchMemoryCache.clear()
     refreshedCatalogCache.clear()
     cityStoreScopeCache.clear()
     inFlightSearches.clear()
     ftsRpcCache.clear()
     hydratedSearchRecordCache.clear()
-
-    if (!SEARCH_REDIS_CONFIGURED) return
-    try {
-        const sharedVersion = Number(await withSearchRedisTimeout(
-            redis.incr(SEARCH_REDIS_VERSION_KEY),
-            "version increment"
-        ))
-        if (Number.isFinite(sharedVersion)) {
-            localGlobalVersion = sharedVersion
-            cachedGlobalVersion = sharedVersion
-            cachedGlobalVersionDistributed = true
-            cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_TTL_MS
-        }
-    } catch (error) {
-        cachedGlobalVersionDistributed = false
-        cachedGlobalVersionExpiresAt = Date.now() + SEARCH_REDIS_VERSION_TTL_MS
-        console.warn("[MarketplaceSearch] Could not invalidate shared search cache", error)
-    }
 }
 
 const SEARCH_MEMORY_TTL_MS = 60_000 // 60s in-memory SWR cache
@@ -1446,16 +1285,13 @@ async function _searchMarketplaceCore(
 ): Promise<{ results: any[], filteredIds: string[] }> {
     const isPagination = limits.cursor !== undefined || limits.lastId !== undefined
 
-    // Shared and process-local caches contain ranking/static fields only. Stock,
+    // Process-local cache contains ranking/static fields only. Stock,
     // price, active state, and visibility are re-read from Postgres on every hit.
-    const versionInfo = isPagination
-        ? { version: localGlobalVersion, distributed: false }
-        : await getCachedGlobalVersion()
-    const version = versionInfo.version
+    const version = localGlobalVersion
 
     const queryHash = serializeSearchKey(query, type, limits)
     const safeHash = Buffer.from(queryHash).toString('base64').replace(/=/g, '')
-    const cacheKey = `mp:cache:v${version}:${SEARCH_REDIS_NAMESPACE}:ids:${safeHash}`
+    const cacheKey = `mp:cache:v${version}:ids:${safeHash}`
 
     // 0. IN-MEMORY CACHE (0ms latency, ZERO Redis network roundtrips)
     if (!isPagination) {
@@ -1472,58 +1308,17 @@ async function _searchMarketplaceCore(
 
         const inFlightHit = inFlightSearches.get(cacheKey)
         if (inFlightHit) return inFlightHit
-
-        if (versionInfo.distributed) {
-            const sharedCacheStartedAt = performance.now()
-            try {
-                const sharedHit = await withSearchRedisCacheSlot(
-                    () => redis.get<{ results: any[]; filteredIds: string[] }>(cacheKey),
-                    "result read"
-                )
-                if (sharedHit && Array.isArray(sharedHit.results) && Array.isArray(sharedHit.filteredIds)) {
-                    setSearchMemoryCache(cacheKey, {
-                        results: sharedHit.results,
-                        filteredIds: sharedHit.filteredIds,
-                        expiresAt: Date.now() + SEARCH_MEMORY_TTL_MS,
-                    })
-                    const fresh = await refreshCachedSearchEntry(cacheKey, sharedHit.results)
-                    await traceRequestPhase("search.distributed_cache", sharedCacheStartedAt, {
-                        status: fresh ? "hit" : "stale",
-                        resultCount: fresh?.results.length || 0,
-                    })
-                    if (fresh) return fresh
-                    searchMemoryCache.delete(cacheKey)
-                } else {
-                    await traceRequestPhase("search.distributed_cache", sharedCacheStartedAt, { status: "miss" })
-                }
-            } catch (error) {
-                const queueSaturated = error instanceof SearchRedisBusyError
-                await traceRequestPhase("search.distributed_cache", sharedCacheStartedAt, {
-                    status: queueSaturated ? "skipped_busy" : "error",
-                })
-                if (!queueSaturated) {
-                    console.warn("[MarketplaceSearch] Shared cache read failed; querying Postgres", error)
-                }
-            }
-        }
-    }
-
-    // A concurrent request may have passed the first in-flight check while its
-    // Redis read was pending. Re-check before starting another Postgres search.
-    if (!isPagination) {
-        const pendingSearch = inFlightSearches.get(cacheKey)
-        if (pendingSearch) return pendingSearch
     }
 
     const searchPromise = (async () => {
-        // 1. Indexed Postgres FTS search; distributed cache misses use this path.
+        // 1. Indexed Postgres FTS search.
         let { results, filteredIds } = await _searchMarketplaceInternal(query, type, limits)
 
         // 2. Apply showcase penalty for items from inactive vitrines
         results = applyShowcasePenalty(results)
         filteredIds = results.map(r => `${r.itemType}:${r.id}`)
 
-        // 3. Save locally for fast repeat hits and in Redis for other instances.
+        // 3. Save locally for fast repeat hits.
         if (!isPagination && filteredIds && filteredIds.length > 0) {
             const cacheEntry = {
                 results: results.map(stripFreshCatalogFields),
@@ -1534,23 +1329,6 @@ async function _searchMarketplaceCore(
                 expiresAt: Date.now() + SEARCH_MEMORY_TTL_MS,
             })
             setRefreshedCatalogCache(cacheKey, { results, filteredIds })
-            if (versionInfo.distributed) {
-                try {
-                    const entryBytes = Buffer.byteLength(JSON.stringify(cacheEntry))
-                    if (entryBytes <= SEARCH_REDIS_MAX_ENTRY_BYTES) {
-                        void withSearchRedisCacheSlot(
-                            () => redis.set(cacheKey, cacheEntry, { ex: SEARCH_REDIS_ENTRY_TTL_SECONDS }),
-                            "result write"
-                        ).catch((error) => {
-                            if (!(error instanceof SearchRedisBusyError)) {
-                                console.warn("[MarketplaceSearch] Shared cache write failed", error)
-                            }
-                        })
-                    }
-                } catch (error) {
-                    console.warn("[MarketplaceSearch] Could not serialize shared search cache entry", error)
-                }
-            }
         }
 
         return { results, filteredIds }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     ChevronLeftIcon,
     CancelCircleIcon,
@@ -48,6 +49,7 @@ interface QuoteDetailProps {
     onEditQuote?: (quote: any) => void;
     onDuplicateQuote?: (quote: any) => void;
     initialQuote?: any;
+    detailLoading?: boolean;
 }
 
 const getStatusInfo = (s: string) => {
@@ -99,7 +101,7 @@ const QuoteItem = ({ image, name, sku, qty, price, total, unit }: any) => (
     </div>
 );
 
-const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote, initialQuote }: QuoteDetailProps) => {
+const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote, initialQuote, detailLoading = false }: QuoteDetailProps) => {
     const [isScrolled, setIsScrolled] = useState(false);
 
     const refreshQuote = async () => {
@@ -181,50 +183,59 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
 
     const storeId = selectedStore?.id || quote?.store_id;
 
-    useEffect(() => {
-        if (!partnerId) return;
-        const hasLogo = Boolean(selectedStore?.logo_url || selectedStore?.image_url || partnerImage);
-        const hasPhone = Boolean(selectedStore?.phone);
-        const hasAddress = Boolean(selectedStore?.street || selectedStore?.city);
-        if (hasLogo && hasPhone && hasAddress) return;
+    const needsStoreFallback = Boolean(
+        partnerId && (
+            !Boolean(selectedStore?.logo_url || selectedStore?.image_url || partnerImage) ||
+            !Boolean(selectedStore?.phone) ||
+            !Boolean(selectedStore?.street || selectedStore?.city)
+        )
+    );
 
-        let active = true;
-        (async () => {
-            const tasks: Promise<void>[] = [];
-            if (!hasAddress) {
-                tasks.push(
-                    getPartnerAddressAction(partnerId, storeId).then((res) => {
-                        if (active && res.success && res.data?.formatted) {
-                            setPartnerAddress(res.data.formatted);
-                        }
-                    }).catch(() => { }),
-                );
-            }
-            if (!hasLogo || !hasPhone) {
-                tasks.push(
-                    (async () => {
-                        const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
-                        const storeQuery = storeId
-                            ? supabase.from("stores").select("logo_url, phone").eq("id", storeId).maybeSingle()
-                            : supabase.from("stores").select("logo_url, phone").eq("partner_id", partnerId).limit(1).maybeSingle();
-                        const { data: store } = await storeQuery;
-                        if (!active || !store) return;
-                        if (!hasLogo && store.logo_url) setPartnerImage(store.logo_url);
-                        if (!hasPhone && store.phone) setPartnerPhone(store.phone);
-                    })().catch(() => { }),
-                );
-            }
-            await Promise.all(tasks);
-        })();
-        return () => { active = false; };
+    const { data: partnerStoreFallback } = useQuery({
+        queryKey: ["erp", "quote-partner-store-fallback", partnerId, storeId || null],
+        enabled: needsStoreFallback,
+        staleTime: 5 * 60_000,
+        gcTime: 10 * 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
+            const [addrRes, storeRes] = await Promise.all([
+                getPartnerAddressAction(partnerId, storeId).catch(() => null),
+                (async () => {
+                    const supabase = (await import("@/lib/supabase/browser-client")).supabaseBrowser;
+                    const storeQuery = storeId
+                        ? supabase.from("stores").select("logo_url, phone").eq("id", storeId).maybeSingle()
+                        : supabase.from("stores").select("logo_url, phone").eq("partner_id", partnerId).limit(1).maybeSingle();
+                    const { data } = await storeQuery;
+                    return data;
+                })().catch(() => null),
+            ]);
+            return {
+                formattedAddress: addrRes && addrRes.success ? addrRes.data?.formatted || null : null,
+                logoUrl: storeRes?.logo_url || null,
+                phone: storeRes?.phone || null,
+            };
+        },
+    });
+
+    useEffect(() => {
+        if (!partnerStoreFallback) return;
+        if (!selectedStore?.street && !selectedStore?.city && partnerStoreFallback.formattedAddress) {
+            setPartnerAddress(partnerStoreFallback.formattedAddress);
+        }
+        if (!selectedStore?.logo_url && !selectedStore?.image_url && !partnerImage && partnerStoreFallback.logoUrl) {
+            setPartnerImage(partnerStoreFallback.logoUrl);
+        }
+        if (!selectedStore?.phone && partnerStoreFallback.phone) {
+            setPartnerPhone(partnerStoreFallback.phone);
+        }
     }, [
-        partnerId,
-        storeId,
+        partnerStoreFallback,
         selectedStore?.logo_url,
         selectedStore?.image_url,
         selectedStore?.phone,
         selectedStore?.street,
         selectedStore?.city,
+        partnerImage,
     ]);
 
     const [activeTab, setActiveTab] = useState('Dados Gerais');
@@ -256,6 +267,7 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
     }, [initialQuote, quoteId, quote]);
 
     useEffect(() => {
+        if (detailLoading) return;
         if (lastLoadedQuoteId.current === quoteId) return;
         if (initialQuote && initialQuote.items && !initialQuote.__partial) {
             setQuote(initialQuote);
@@ -288,35 +300,39 @@ const QuoteDetail = ({ quoteId, partnerId, onBack, onEditQuote, onDuplicateQuote
         load();
         return () => { mounted = false; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [quoteId, partnerId]);
+    }, [detailLoading, initialQuote, quoteId, partnerId]);
 
     useEffect(() => {
         setItemsPage(1);
     }, [quoteId]);
 
-    // Lazy load history only when Histórico tab is active
-    useEffect(() => {
-        if (activeTab !== 'Histórico' || lastLoadedHistoryQuoteId.current === quoteId) return;
-        let cancelled = false;
-        async function loadHistory() {
-            setHistoryLoading(true);
+    // Lazy load & cache history only when Histórico tab is active
+    const { data: quoteHistoryData, isLoading: isQuoteHistoryLoading } = useQuery({
+        queryKey: ["erp", "quote-history", partnerId, quoteId],
+        enabled: Boolean(activeTab === 'Histórico' && partnerId && quoteId),
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
             const res = await getQuoteHistoryAction(quoteId, partnerId);
-            if (!cancelled && res.success && res.data) {
-                setHistoryEntries(
-                    (res.data as any[]).map((e) => ({
-                        id: e.id,
-                        actor_name: e.actor_name,
-                        change_lines: e.change_lines,
-                        created_at: e.created_at,
-                    }))
-                );
-                lastLoadedHistoryQuoteId.current = quoteId;
-            }
-            if (!cancelled) setHistoryLoading(false);
-        }
-        loadHistory();
-        return () => { cancelled = true; };
-    }, [activeTab, quoteId, partnerId]);
+            if (!res.success || !res.data) return [];
+            return (res.data as any[]).map((e) => ({
+                id: e.id,
+                actor_name: e.actor_name,
+                change_lines: e.change_lines,
+                created_at: e.created_at,
+            }));
+        },
+    });
+
+    useEffect(() => {
+        setHistoryLoading(isQuoteHistoryLoading);
+    }, [isQuoteHistoryLoading]);
+
+    useEffect(() => {
+        if (!quoteHistoryData) return;
+        setHistoryEntries(quoteHistoryData);
+        lastLoadedHistoryQuoteId.current = quoteId;
+    }, [quoteHistoryData, quoteId]);
 
     const runConvert = async (acknowledgeUnapprovedConversion: boolean) => {
         setIsConverting(true);

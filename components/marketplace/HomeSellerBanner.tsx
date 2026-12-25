@@ -22,7 +22,7 @@ export function HomeSellerBanner() {
                             Crie sua vitrine em minutos, coloque o link na bio e receba pedidos organizados no WhatsApp com 0% de comissão. Em pagamentos online, valem apenas as taxas do meio de pagamento.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 justify-center md:justify-start">
-                            <Button asChild className="h-11">
+                            <Button asChild className="h-11 !text-brand-dark font-bold">
                                 <Link href="/institucional/vender" prefetch={false}>
                                     Criar minha loja
                                 </Link>
@@ -33,7 +33,7 @@ export function HomeSellerBanner() {
                     {/* Dino */}
                     <div className="w-[160px] md:w-[220px] shrink-0 flex items-center justify-center relative z-10">
                         <img
-                            src="/images/mascots/Carousel2.png"
+                            src="/images/mascots/Carousel2.webp"
                             alt="Venda na Dudit"
                             width={220}
                             height={220}

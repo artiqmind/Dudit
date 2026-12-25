@@ -1,7 +1,8 @@
 "use client"
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { EditIcon, ChevronLeftIcon, ThreeDotsIcon, FileTextIcon } from '@/lib/icons';
+import { EditIcon, ChevronLeftIcon, ThreeDotsIcon, FileTextIcon, EyeIcon, EyeOffIcon } from '@/lib/icons';
 import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal, InfoCard } from '@/components/reusable';
 import { formatBrazilPhone } from "@/lib/utils/phone-utils";
 import Pagination from '@/components/reusable/Pagination';
@@ -11,7 +12,7 @@ import { UserProfileImage } from '@/lib/utils/UserProfileImage';
 import IconPlaceholder from '@/components/reusable/IconPlaceholder';
 import { useMediaQuery } from '@/components/erp/hooks';
 import { useRouter } from 'next/navigation';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, formatCPF, formatCNPJ } from '@/lib/utils';
 import { FadeIn } from '@/components/animations/FadeIn';
 import { useSidebar } from '@/lib/sidebar-context';
 import SavingStatusModal from '@/components/reusable/SavingStatusModal';
@@ -78,6 +79,7 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
     const [isLoadingImports, setIsLoadingImports] = useState(true);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [showCpf, setShowCpf] = useState(false);
 
     const router = useRouter();
     const [page, setPage] = useState(1);
@@ -113,38 +115,28 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
         }
     }, [checkScroll]);
 
-    const [hasLoadedImports, setHasLoadedImports] = useState(false);
+    const shouldFetchImports = Boolean(realSupplierId && (!isTablet || activeTab === "Imports"));
+
+    const { data: supplierImportsData, isLoading: isImportsQueryLoading } = useQuery({
+        queryKey: ["erp", "supplier-xml-imports", realSupplierId],
+        enabled: shouldFetchImports,
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
+            const res = await getSupplierXmlImportsAction(realSupplierId);
+            return res.xmlImports || [];
+        },
+    });
 
     useEffect(() => {
-        setHasLoadedImports(false);
-        setFetchedImports([]);
-    }, [realSupplierId]);
+        setIsLoadingImports(isImportsQueryLoading);
+    }, [isImportsQueryLoading]);
 
     useEffect(() => {
-        const shouldFetch = (!isTablet || activeTab === "Imports") && !hasLoadedImports;
-        if (!shouldFetch) return;
-
-        let isCurrent = true;
-        const fetchImports = async () => {
-            setIsLoadingImports(true);
-            try {
-                const res = await getSupplierXmlImportsAction(realSupplierId);
-                if (isCurrent && res.xmlImports) {
-                    setFetchedImports(res.xmlImports);
-                    setHasLoadedImports(true);
-                }
-            } catch (e) {
-                console.error(e);
-            } finally {
-                if (isCurrent) setIsLoadingImports(false);
-            }
-        };
-        fetchImports();
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [realSupplierId, isTablet, activeTab, hasLoadedImports]);
+        if (supplierImportsData) {
+            setFetchedImports(supplierImportsData);
+        }
+    }, [supplierImportsData]);
 
     const stats = useMemo(() => {
         const xml_count = fetchedImports.length;
@@ -329,9 +321,35 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
                                                                 <span className="text-sm text-brand-inactive-text dark:text-dark-body font-medium">
                                                                     {supplier.cnpj ? 'CNPJ' : 'CPF'}
                                                                 </span>
-                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
-                                                                    {supplier.cnpj || supplier.cpf}
-                                                                </span>
+                                                                {showCpf ? (
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                            {supplier.cnpj ? formatCNPJ(supplier.cnpj) : formatCPF(supplier.cpf)}
+                                                                        </span>
+                                                                        <Button
+                                                                            variant="link"
+                                                                            size="sm"
+                                                                            className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                            onClick={() => setShowCpf(false)}
+                                                                            aria-label={`Esconder ${supplier.cnpj ? 'CNPJ' : 'CPF'}`}
+                                                                        >
+                                                                            <EyeOffIcon size={16} />
+                                                                        </Button>
+                                                                    </div>
+                                                                ) : (
+                                                                    <Button
+                                                                        variant="link"
+                                                                        size="sm"
+                                                                        className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                        onClick={() => setShowCpf(true)}
+                                                                        aria-label={`Mostrar ${supplier.cnpj ? 'CNPJ' : 'CPF'}`}
+                                                                    >
+                                                                        <span className="flex items-center gap-1">
+                                                                            Mostrar {supplier.cnpj ? 'CNPJ' : 'CPF'}
+                                                                            <EyeIcon size={14} />
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
                                                             </div>
                                                         )}
                                                         {supplier.phone && (
@@ -459,7 +477,7 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
                                                         </div>
                                                     </div>
 
-                                                    <div>
+                                                    <div className="space-y-2">
                                                         <div className="flex justify-between items-center">
                                                             <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">Fornecedor desde</span>
                                                             <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
@@ -476,7 +494,33 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
                                                                 {supplier.cnpj && (
                                                                     <div className="flex justify-between items-center">
                                                                         <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">CNPJ</span>
-                                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{supplier.cnpj}</span>
+                                                                        {showCpf ? (
+                                                                            <div className="flex items-center gap-2">
+                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCNPJ(supplier.cnpj)}</span>
+                                                                                <Button
+                                                                                    variant="link"
+                                                                                    size="sm"
+                                                                                    className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                                    onClick={() => setShowCpf(false)}
+                                                                                    aria-label="Esconder CNPJ"
+                                                                                >
+                                                                                    <EyeOffIcon size={16} />
+                                                                                </Button>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <Button
+                                                                                variant="link"
+                                                                                size="sm"
+                                                                                className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                                onClick={() => setShowCpf(true)}
+                                                                                aria-label="Mostrar CNPJ"
+                                                                            >
+                                                                                <span className="flex items-center gap-1">
+                                                                                    Mostrar CNPJ
+                                                                                    <EyeIcon size={14} />
+                                                                                </span>
+                                                                            </Button>
+                                                                        )}
                                                                     </div>
                                                                 )}
                                                                 {supplier.nome_fantasia && (
@@ -494,7 +538,33 @@ export const SupplierDetailPage = ({ supplier, onBack, onEdit }: Props) => {
                                                             supplier.cpf && (
                                                                 <div className="flex justify-between items-center">
                                                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">CPF</span>
-                                                                    <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{supplier.cpf}</span>
+                                                                    {showCpf ? (
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCPF(supplier.cpf)}</span>
+                                                                            <Button
+                                                                                variant="link"
+                                                                                size="sm"
+                                                                                className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                                onClick={() => setShowCpf(false)}
+                                                                                aria-label="Esconder CPF"
+                                                                            >
+                                                                                <EyeOffIcon size={16} />
+                                                                            </Button>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <Button
+                                                                            variant="link"
+                                                                            size="sm"
+                                                                            className="p-1 text-brand-inactive-text dark:text-dark-body hover:text-brand-dark dark:hover:text-dark-heading"
+                                                                            onClick={() => setShowCpf(true)}
+                                                                            aria-label="Mostrar CPF"
+                                                                        >
+                                                                            <span className="flex items-center gap-1">
+                                                                                Mostrar CPF
+                                                                                <EyeIcon size={14} />
+                                                                            </span>
+                                                                        </Button>
+                                                                    )}
                                                                 </div>
                                                             )
                                                         )}

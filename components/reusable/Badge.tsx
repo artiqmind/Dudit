@@ -27,11 +27,11 @@ interface BadgeProps {
 
 const variantStyles: Record<BadgeVariant, string> = {
     green:
-        "bg-brand-green-secondary text-brand-green dark:bg-emerald-900/30 dark:text-emerald-400",
+        "bg-brand-green-secondary text-[#25600e] dark:bg-emerald-900/30 dark:text-emerald-400",
     red:
         "bg-brand-red-secondary text-brand-red dark:bg-red-900/30 dark:text-red-400",
     orange:
-        "bg-brand-orange-secondary text-brand-orange dark:bg-orange-900/30 dark:text-orange-400",
+        "bg-brand-orange-secondary text-[#9a4d00] dark:bg-orange-900/30 dark:text-orange-400",
     blue:
         "bg-brand-blue-secondary text-brand-blue dark:bg-blue-900/30 dark:text-blue-400",
     cyan:
@@ -53,9 +53,9 @@ const defaultIcons: Partial<Record<BadgeVariant, React.ElementType>> = {
 }
 
 const defaultIconStyles: Partial<Record<BadgeVariant, string>> = {
-    green: "text-brand-green dark:text-green-400 fill-green-600/10",
+    green: "text-[#25600e] dark:text-green-400 fill-green-600/10",
     red: "text-brand-red dark:text-red-400 fill-red-600/10",
-    orange: "text-brand-orange dark:text-orange-400 fill-orange-600/10",
+    orange: "text-[#9a4d00] dark:text-orange-400 fill-orange-600/10",
     blue: "text-brand-blue dark:text-blue-400",
     cyan: "text-brand-cyan dark:text-cyan-400",
     purple: "text-brand-purple dark:text-purple-400",

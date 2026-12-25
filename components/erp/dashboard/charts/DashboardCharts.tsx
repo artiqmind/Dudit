@@ -39,7 +39,7 @@ export type ChartEmptyVariant = "line" | "bar" | "donut" | "horizontal-bar"
  */
 export function ChartEmptyState({
   variant = "line",
-  label = "Nenhum dado",
+  label = "Nada por aqui...",
   className,
 }: {
   variant?: ChartEmptyVariant
@@ -516,12 +516,12 @@ export function DashboardDonutChart({
   const hasComparison = Boolean(compareData && compareData.some(c => Number(c.value || 0) > 0))
   const alignedCompare = hasComparison
     ? sortedData
-        .map((item, idx) => ({
-          label: `${item.label} (${compareLabel || "Anterior"})`,
-          value: compareMap.get(String(item.label)) || 0,
-          fill: (item.fill as string) || colors[idx % colors.length],
-        }))
-        .filter(item => item.value > 0)
+      .map((item, idx) => ({
+        label: `${item.label} (${compareLabel || "Anterior"})`,
+        value: compareMap.get(String(item.label)) || 0,
+        fill: (item.fill as string) || colors[idx % colors.length],
+      }))
+      .filter(item => item.value > 0)
     : []
 
   if (sortedData.length === 0 || sumTotal <= 0) {

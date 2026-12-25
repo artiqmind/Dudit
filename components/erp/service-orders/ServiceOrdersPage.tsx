@@ -7,6 +7,7 @@ import { useMediaQuery } from "../hooks"
 import { normalizeText } from "@/lib/search/accent-insensitive"
 import { useToast } from "@/hooks/use-toast"
 import { useEntityPage } from "@/hooks/use-entity-page"
+import ErpSkeletonLoader from "@/components/erp/SkeletonLoader"
 import { Button, Checkbox, DefaultModal, FormDropdown, IconPlaceholder, Input, SelectionBanner, ThreeDotsLoader } from "@/components/reusable"
 import FilterChip from "@/components/reusable/FilterChip"
 import FilterSheet, { FilterSectionConfig } from "@/components/reusable/FilterSheet"
@@ -87,17 +88,17 @@ const COLUMNS: { id: string; label: string; align: "left" | "center" | "right"; 
 ]
 
 interface ServiceOrdersPageProps {
-  orders: any[]
-  initialNextCursor: any
-  initialHasMore: boolean
+  orders?: any[]
+  initialNextCursor?: any
+  initialHasMore?: boolean
   partnerId: string
   storeId?: string | null
 }
 
 export default function ServiceOrdersPage({
   orders: rawOrders,
-  initialNextCursor,
-  initialHasMore,
+  initialNextCursor = null,
+  initialHasMore = false,
   partnerId,
   storeId,
 }: ServiceOrdersPageProps) {
@@ -137,14 +138,14 @@ export default function ServiceOrdersPage({
     entityType: "service_orders",
     partnerId,
     queryKey: ["service-orders", partnerId, storeId, activeTab, debouncedSearch],
-    initialItems: rawOrders,
+    initialItems: rawOrders ?? [],
     initialNextCursor,
     initialHasMore,
-    skipInitialData: !isDefaultView,
+    skipInitialData: rawOrders === undefined || !isDefaultView,
     fetchPageFn: async ({ cursor }) => {
       const res = await getERPServiceOrdersPageAction(partnerId, {
         cursor,
-        limit: 100,
+        limit: cursor ? 100 : 40,
         storeId,
         statuses: TAB_STATUSES[activeTab] || [],
         search: debouncedSearch || undefined,
@@ -159,12 +160,12 @@ export default function ServiceOrdersPage({
       return null
     },
     listToDetail: (item) => ({ ...item, __partial: true }),
-    staleTime: 30_000,
+    staleTime: 60_000,
   })
 
   const {
     items: effectiveOrders,
-    fetchNextPage, hasNextPage, isFetchingNextPage,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isListLoading,
     entityState, openEntity, closeEntity,
     currentEntity, isLoadingDetail,
     search: searchVal, setSearch: setSearchVal,
@@ -723,7 +724,11 @@ export default function ServiceOrdersPage({
 
             <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-4">
               <AnimatePresence mode="wait">
-                {paginated.length === 0 ? (
+                {isListLoading && effectiveOrders.length === 0 ? (
+                  <FadeIn key="loading-service-orders" className="w-full h-full">
+                    <ErpSkeletonLoader />
+                  </FadeIn>
+                ) : paginated.length === 0 ? (
                   <FadeIn key="empty-state" className="w-full h-full">
                     <IconPlaceholder
                       placeholderType="image"

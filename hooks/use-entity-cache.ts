@@ -211,7 +211,7 @@ export function useEntityCache<TListItem extends { id: string }, TDetail extends
         (id: string) => {
             if (!id) return
             const entry = cacheMap.get(id)
-            if (entry && Date.now() - entry.timestamp < staleTime) return // Already fresh
+            if (entry && !entry.partial && Date.now() - entry.timestamp < staleTime) return // Already fresh and complete
 
             const flightKey = `${cacheKey}:${id}`
             if (inFlightRequests.has(flightKey)) return // Already fetching
@@ -219,7 +219,7 @@ export function useEntityCache<TListItem extends { id: string }, TDetail extends
             const promise = withTimeout(getDetailFnRef.current(id), FETCH_TIMEOUT_MS)
                 .then((detail) => {
                     if (detail) {
-                        cacheMap.set(id, { data: detail, timestamp: Date.now() })
+                        cacheMap.set(id, { data: detail, timestamp: Date.now(), partial: false })
                         notifySubscribers(cacheKey)
                     }
                 })

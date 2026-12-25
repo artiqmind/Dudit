@@ -176,6 +176,9 @@ export default function ReturnsPage({
         isFetchingNextPage,
     } = useInfiniteList<ReturnRequest, ReturnListCursor>({
         queryKey: returnsQueryKey,
+        enabled: !planGate,
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
         initialPage: initialReturns !== undefined
             ? {
                 items: initialReturns,
@@ -184,7 +187,7 @@ export default function ReturnsPage({
             }
             : undefined,
         fetchFn: async ({ cursor }) => {
-            const res = await getReturnRequestsPageAction(partnerId, { cursor, limit: 100 })
+            const res = await getReturnRequestsPageAction(partnerId, { cursor, limit: cursor ? 100 : 40 })
             if (res.success) {
                 return {
                     items: res.items as ReturnRequest[],
@@ -195,8 +198,6 @@ export default function ReturnsPage({
             throw new Error(res.error || "Erro ao carregar devoluções")
         },
         dedupeKey: useCallback((r: ReturnRequest) => String(r?.id || ""), []),
-        staleTime: 30000,
-        refetchOnWindowFocus: false,
     })
 
     const { items: returnsData } = useServerSearchMerge<ReturnRequest>({

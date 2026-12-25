@@ -56,8 +56,6 @@ export function AdminRefundDetailLoader({
             <div className="flex flex-col items-center justify-center min-h-[400px] p-6 text-center">
                 <IconPlaceholder
                     icon={FileIcon}
-                    containerSize="w-16 h-16 mb-2"
-                    iconSize="w-6 h-6"
                     title="Solicitação não encontrada"
                     subtitle="A solicitação pode ter sido removida ou o link está incorreto."
                     itemButton={{

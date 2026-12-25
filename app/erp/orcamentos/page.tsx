@@ -4,7 +4,6 @@ import { checkPermission } from "@/lib/permissions/access"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
-import { getERPQuotesPageAction } from "@/app/actions/erp/quotes"
 
 export const dynamic = "force-dynamic"
 
@@ -16,25 +15,14 @@ export default async function QuotesPageServer() {
     const partnerId = context.partnerId
     const activeStoreId = context.activeStoreId || null
 
-    // Parallelize permission check and data fetch
-    const [{ allowed }, page] = await Promise.all([
-        checkPermission(partnerId, "quotes", "view"),
-        getERPQuotesPageAction(partnerId, { cursor: null, limit: 40, storeId: activeStoreId }),
-    ])
-
+    const { allowed } = await checkPermission(partnerId, "quotes", "view")
     if (!allowed) return <AccessDenied />
-    if (!page.success) {
-        throw new Error(page.error || "Erro ao carregar orçamentos.")
-    }
 
     return (
         <>
             <ERPPageHeader title="Orçamentos" />
             <FadeIn className="p-4">
                 <QuotesPage
-                    quotes={page.items || []}
-                    initialNextCursor={page.nextCursor}
-                    initialHasMore={page.hasMore}
                     partnerId={partnerId}
                     storeId={activeStoreId}
                 />

@@ -226,14 +226,13 @@ const nextConfig = {
         ],
       },
       {
-        // Assets de UI versionados pelo nome (public/images). Como os nomes
-        // são estáveis, 7 dias + SWR evita que um logo atualizado fique
-        // preso no cache do navegador por um ano.
+        // Assets de UI versionados pelo nome (public/images). 30 dias + SWR
+        // melhora cache de retorno sem travar atualizações por um ano.
         source: '/images/:path*',
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=604800, stale-while-revalidate=86400',
+            value: 'public, max-age=2592000, stale-while-revalidate=604800',
           },
         ],
       },

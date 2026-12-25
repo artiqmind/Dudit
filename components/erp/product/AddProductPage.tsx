@@ -221,18 +221,15 @@ const AddProductPage: FC<AddProductPageProps> = ({
     const shippingPlanBlocked = !hasPlanShippingAccess && !hasShippingAddon
     const variantsPlanBlocked = !hasMinimumPlan(planSlug, "crescer") && !hasSellingPackAddon
 
-    const [storeFulfillmentCaps, setStoreFulfillmentCaps] = useState<StoreFulfillmentCapabilities>(
-        DEFAULT_STORE_FULFILLMENT_CAPABILITIES,
-    )
+    const { data: storeFulfillmentCaps = DEFAULT_STORE_FULFILLMENT_CAPABILITIES } = useQuery<StoreFulfillmentCapabilities>({
+        queryKey: ["erp", "store-fulfillment-caps", partnerId, storeId || null],
+        queryFn: () => getStoreFulfillmentCapabilitiesAction(partnerId, storeId || null),
+        enabled: Boolean(partnerId),
+        staleTime: 5 * 60_000,
+        gcTime: 10 * 60_000,
+        refetchOnWindowFocus: false,
+    })
     const fulfillmentDefaultsAppliedRef = useRef(false)
-    useEffect(() => {
-        let cancelled = false
-        if (!partnerId) return
-        getStoreFulfillmentCapabilitiesAction(partnerId, storeId || null)
-            .then((caps) => { if (!cancelled) setStoreFulfillmentCaps(caps) })
-            .catch(() => { })
-        return () => { cancelled = true }
-    }, [partnerId, storeId])
 
     // Sidebar hiding logic removed per user plan (using specific mobile header)
 

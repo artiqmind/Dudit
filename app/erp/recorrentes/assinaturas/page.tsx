@@ -5,7 +5,6 @@ import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { PlanGatePage } from "@/components/erp/PlanGatePage"
-import { listRecurringSubscriptionsAction } from "@/app/actions/erp/recurring-subscriptions"
 import RecurringSubscriptionsPage from "@/components/erp/recurring/RecurringSubscriptionsPage"
 import { canAccessRoute, normalizeToRoutePermissions } from "@/lib/permissions/route-permissions"
 import type { PartnerRole } from "@/lib/permissions/types"
@@ -23,10 +22,7 @@ export default async function RecurringSubscriptionsRoute() {
     if (!canAccessRoute(routePermissions, "recurring_subscriptions")) return <AccessDenied />
 
     const partnerId = context.partnerId
-    const [plan, result] = await Promise.all([
-        getPartnerPlan(partnerId),
-        listRecurringSubscriptionsAction(partnerId, { status: "all", storeId: context.activeStoreId }),
-    ])
+    const plan = await getPartnerPlan(partnerId)
 
     if (!hasMinimumPlan(plan.slug, "escalar")) {
         return (
@@ -38,20 +34,11 @@ export default async function RecurringSubscriptionsRoute() {
         )
     }
 
-    if (!result.success || !result.data) {
-        throw new Error(result.error || "Erro ao carregar assinaturas")
-    }
-
     return (
         <>
             <ERPPageHeader title="Assinaturas Recorrentes" />
             <FadeIn className="p-4">
-                <RecurringSubscriptionsPage
-                    partnerId={partnerId}
-                    initialSubscriptions={result.data.items}
-                    initialHasMore={result.data.hasMore}
-                    initialNextCursor={result.data.nextCursor}
-                />
+                <RecurringSubscriptionsPage partnerId={partnerId} />
             </FadeIn>
         </>
     )

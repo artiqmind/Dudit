@@ -5,7 +5,6 @@ import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { PlanGatePage } from "@/components/erp/PlanGatePage"
-import { listRecurringPlansAction } from "@/app/actions/erp/recurring-plans"
 import RecurringPlansPage from "@/components/erp/recurring/RecurringPlansPage"
 import { canAccessRoute, normalizeToRoutePermissions } from "@/lib/permissions/route-permissions"
 import type { PartnerRole } from "@/lib/permissions/types"
@@ -23,10 +22,7 @@ export default async function RecurringPlansRoute() {
     if (!canAccessRoute(routePermissions, "recurring_plans")) return <AccessDenied />
 
     const partnerId = context.partnerId
-    const [plan, result] = await Promise.all([
-        getPartnerPlan(partnerId),
-        listRecurringPlansAction(partnerId, { status: "all", storeId: context.activeStoreId }),
-    ])
+    const plan = await getPartnerPlan(partnerId)
 
     if (!hasMinimumPlan(plan.slug, "escalar")) {
         return (
@@ -38,20 +34,11 @@ export default async function RecurringPlansRoute() {
         )
     }
 
-    if (!result.success || !result.data) {
-        throw new Error(result.error || "Erro ao carregar planos recorrentes")
-    }
-
     return (
         <>
             <ERPPageHeader title="Planos Recorrentes" />
             <FadeIn className="p-4">
-                <RecurringPlansPage
-                    partnerId={partnerId}
-                    initialPlans={result.data.items}
-                    initialHasMore={result.data.hasMore}
-                    initialNextCursor={result.data.nextCursor}
-                />
+                <RecurringPlansPage partnerId={partnerId} />
             </FadeIn>
         </>
     )

@@ -462,58 +462,23 @@ export class AccountDeletionService {
   }
 
   /**
-   * Clear Redis keys and indexes.
+   * Clear active Redis session keys and revalidate marketplace search cache.
+   * Legacy explore ZSET/data:v2 keys were retired when search moved to Postgres FTS.
    */
   static async purgeRedis(partnerId: string | null, userId: string): Promise<void> {
     if (!redis) return
 
     try {
-      const admin = getAdminClient()
       const pipeline = redis.pipeline()
 
-      // 1. Queue deletion of partner import sessions
+      // Delete active partner import sessions
       pipeline.del(`import_session:${userId}:produtos`)
       pipeline.del(`import_session:${userId}:clientes`)
       pipeline.del(`import_session:${userId}:servicos`)
 
-      if (partnerId) {
-        // 2. Delete Vitrine cache
-        pipeline.del(`data:v2:loja:${partnerId}`)
-        pipeline.zrem("explore:index:vitrines", `loja:${partnerId}`)
-        pipeline.zrem("explore:index:all", `loja:${partnerId}`)
-
-        // 3. Find and queue deletion of all products
-        const { data: products } = await admin
-          .from("products")
-          .select("id")
-          .eq("partner_id", partnerId)
-
-        if (products) {
-          for (const prod of products) {
-            pipeline.del(`data:v2:produto:${prod.id}`)
-            pipeline.zrem("explore:index:produtos", `produto:${prod.id}`)
-            pipeline.zrem("explore:index:all", `produto:${prod.id}`)
-          }
-        }
-
-        // 4. Find and queue deletion of all services
-        const { data: services } = await admin
-          .from("services")
-          .select("id")
-          .eq("partner_id", partnerId)
-
-        if (services) {
-          for (const serv of services) {
-            pipeline.del(`data:v2:servico:${serv.id}`)
-            pipeline.zrem("explore:index:servicos", `servico:${serv.id}`)
-            pipeline.zrem("explore:index:all", `servico:${serv.id}`)
-          }
-        }
-      }
-
       await pipeline.exec()
 
-      // 5. Invalidate marketplace search cache
+      // Invalidate marketplace search cache
       try {
         const { revalidateExploreSearch } = await import("@/lib/utils/revalidation")
         await revalidateExploreSearch()

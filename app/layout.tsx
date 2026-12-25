@@ -1,7 +1,7 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import Script from "next/script"
 import { Plus_Jakarta_Sans, Libre_Barcode_128_Text } from "next/font/google"
+import { DeferredAdSenseScript } from "@/components/marketplace/ads/DeferredAdSenseScript"
 import { headers } from "next/headers"
 import "./globals.css"
 import { SupabaseProvider } from "@/providers/supabase-provider"
@@ -223,14 +223,7 @@ export default async function RootLayout({
                     </PostHogProvider>
                 </ThemeProvider>
 
-                {!isNoAdRoute && (
-                    <Script
-                        id="google-adsense"
-                        strategy="lazyOnload"
-                        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8357337871781593"
-                        crossOrigin="anonymous"
-                    />
-                )}
+                {!isNoAdRoute && <DeferredAdSenseScript />}
             </body>
         </html>
     )

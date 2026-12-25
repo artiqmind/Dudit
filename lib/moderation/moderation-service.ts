@@ -19,16 +19,17 @@ const CF_TIMEOUT_MS = Number(process.env.MODERATION_AI_TIMEOUT_MS) || 3_000
 export const MODERATION_BACKGROUND_TIMEOUT_MS = 20_000
 
 const CACHE_VERSION = "v2"
-const CACHE_TTL = 60 * 60 * 24 * 7 // 7 dias
+const TEXT_CACHE_TTL_MS = 60 * 60 * 1000 // 1 hora em memória (evita GET/SETEX no Redis para textos únicos)
+const TEXT_CACHE_MAX_ENTRIES = 500
 const MAX_TEXT_LENGTH = 10_000
 
-// 40 textos/min por usuário. O valor anterior (10/min) era compartilhado por
-// TODOS os usuários através da chave fixa "system-internal", o que desligava a
-// moderação do app inteiro assim que alguém publicava 10 itens.
+// 40 textos/min por usuário usando fixedWindow + ephemeralCache para reduzir comandos no Redis.
 const ratelimiter = new Ratelimit({
   redis,
   analytics: false,
-  limiter: Ratelimit.slidingWindow(40, "1 m"),
+  limiter: Ratelimit.fixedWindow(40, "1 m"),
+  prefix: "@rl/MODERATION_TEXT",
+  ephemeralCache: new Map(),
 })
 
 // Taxonomia oficial do Llama Guard 3 (S1..S14).
@@ -244,27 +245,36 @@ async function classifyTexts(pending: PendingText[], timeoutMs: number): Promise
 }
 
 // ============================================================================
-// CACHE (por texto - reaproveita entre produtos, reviews e lojas)
+// CACHE (em memória local por texto - evita comandos no Redis para textos únicos)
 // ============================================================================
 
 type CachedVerdict = { safe: boolean; categories: string[] }
 
-async function readCache(key: string): Promise<CachedVerdict | null> {
-  try {
-    return await redis.get<CachedVerdict>(key)
-  } catch (err: any) {
-    // Cache indisponível não pode derrubar a moderação.
-    console.warn("[MODERATION] Cache read falhou:", err?.message || err)
-    return null
-  }
+const textModerationCache = new Map<string, { verdict: CachedVerdict; expiresAt: number }>()
+
+export function clearTextModerationMemoryCache(): void {
+  textModerationCache.clear()
 }
 
-async function writeCache(key: string, verdict: CachedVerdict): Promise<void> {
-  try {
-    await redis.setex(key, CACHE_TTL, verdict)
-  } catch (err: any) {
-    console.warn("[MODERATION] Cache write falhou:", err?.message || err)
+function readCache(key: string): CachedVerdict | null {
+  const entry = textModerationCache.get(key)
+  if (!entry) return null
+  if (entry.expiresAt <= Date.now()) {
+    textModerationCache.delete(key)
+    return null
   }
+  return entry.verdict
+}
+
+function writeCache(key: string, verdict: CachedVerdict): void {
+  if (textModerationCache.size >= TEXT_CACHE_MAX_ENTRIES) {
+    const oldestKey = textModerationCache.keys().next().value
+    if (oldestKey) textModerationCache.delete(oldestKey)
+  }
+  textModerationCache.set(key, {
+    verdict,
+    expiresAt: Date.now() + TEXT_CACHE_TTL_MS,
+  })
 }
 
 // ============================================================================
@@ -366,12 +376,12 @@ export async function checkTextSafety(
   }
 
   if (pending.length > 0) {
-    // 1. Cache em paralelo (1 GET por texto).
+    // 1. Cache local em memória (0ms, zero comandos no Redis).
     const verdicts = new Map<string, AiVerdict>()
     await Promise.all(
       pending.map(async ({ normalized }) => {
         const cacheKey = `moderation:text:${CACHE_VERSION}:${await sha256(normalized)}`
-        const cached = await readCache(cacheKey)
+        const cached = readCache(cacheKey)
         if (cached) verdicts.set(normalized, { safe: cached.safe, categories: cached.categories, degraded: false })
       })
     )
@@ -393,7 +403,7 @@ export async function checkTextSafety(
             verdicts.set(item.normalized, verdict)
             if (!verdict.degraded) {
               const cacheKey = `moderation:text:${CACHE_VERSION}:${await sha256(item.normalized)}`
-              await writeCache(cacheKey, { safe: verdict.safe, categories: verdict.categories })
+              writeCache(cacheKey, { safe: verdict.safe, categories: verdict.categories })
             }
           })
         )

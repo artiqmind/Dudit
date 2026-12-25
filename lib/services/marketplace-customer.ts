@@ -184,9 +184,8 @@ async function resolveMarketplaceProfileCpf(
 
   try {
     const rawCpf = String(cpf)
-    const decrypted = rawCpf.startsWith("v1:") || rawCpf.startsWith("v2:")
-      ? await (await import("@/lib/crypto")).decryptCPF(rawCpf)
-      : rawCpf
+    const decrypted = await (await import("@/lib/crypto")).decryptCpfIfEncrypted(rawCpf)
+    if (!decrypted) return null
     const cleanCpf = decrypted.replace(/\D/g, "")
     return validateCPF(cleanCpf) ? cleanCpf : null
   } catch (error) {

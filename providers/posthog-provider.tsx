@@ -147,12 +147,26 @@ async function initializePostHog(): Promise<void> {
                 if (isAnalyticsAllowed()) {
                     ph.opt_in_capturing()
                     flushQueuedPostHogEvents()
-                    // Defer rrweb DOM snapshot so session recording never competes with LCP/hydration.
-                    setTimeout(() => {
+                    // Defer rrweb DOM snapshot until first user interaction (or a
+                    // late idle fallback) so session recording never competes with
+                    // LCP, hydration, or TBT on slow mobile devices.
+                    let recordingStarted = false
+                    const startRecording = () => {
+                        if (recordingStarted) return
+                        recordingStarted = true
+                        window.removeEventListener("pointerdown", startRecording)
+                        window.removeEventListener("keydown", startRecording)
+                        window.removeEventListener("scroll", startRecording)
+                        window.removeEventListener("touchstart", startRecording)
                         if (isAnalyticsAllowed()) {
                             ph.startSessionRecording()
                         }
-                    }, 1500)
+                    }
+                    window.addEventListener("pointerdown", startRecording, { passive: true, once: true })
+                    window.addEventListener("keydown", startRecording, { passive: true, once: true })
+                    window.addEventListener("scroll", startRecording, { passive: true, once: true })
+                    window.addEventListener("touchstart", startRecording, { passive: true, once: true })
+                    setTimeout(startRecording, 6000)
                     try {
                         const sessionId = ph.get_session_id()
                         if (sessionId) Sentry.setTag("posthog_session_id", sessionId)
@@ -183,9 +197,9 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
                 if (isAnalyticsAllowed()) initializePostHog()
             }
             if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-                idleId = (window as any).requestIdleCallback(start, { timeout: 2500 })
+                idleId = (window as any).requestIdleCallback(start, { timeout: 4000 })
             } else {
-                timeoutId = setTimeout(start, 1500)
+                timeoutId = setTimeout(start, 3000)
             }
         }
 

@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { normalizeText } from "@/lib/search/accent-insensitive"
@@ -228,14 +229,35 @@ export const SubscriptionDetailPage: React.FC<SubscriptionDetailPageProps> = ({
     }
   }, [partnerId, subscriptionId, toast])
 
-  const loadExecutions = useCallback(async () => {
-    setLoadingExecutions(true)
-    const res = await getRecurringSubscriptionExecutionsAction(partnerId, subscriptionId)
-    setLoadingExecutions(false)
-    if (res.success) {
-      setExecutions(res.data || [])
+  const {
+    data: cachedExecutions,
+    isLoading: isExecutionsQueryLoading,
+    refetch: refetchExecutions,
+  } = useQuery({
+    queryKey: ["erp", "recurring-subscription-executions", partnerId, subscriptionId],
+    enabled: Boolean(activeTab === "history" && partnerId && subscriptionId),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const res = await getRecurringSubscriptionExecutionsAction(partnerId, subscriptionId)
+      if (!res.success) return []
+      return res.data || []
+    },
+  })
+
+  useEffect(() => {
+    setLoadingExecutions(isExecutionsQueryLoading)
+  }, [isExecutionsQueryLoading])
+
+  useEffect(() => {
+    if (cachedExecutions) {
+      setExecutions(cachedExecutions)
     }
-  }, [partnerId, subscriptionId])
+  }, [cachedExecutions])
+
+  const loadExecutions = useCallback(async () => {
+    await refetchExecutions()
+  }, [refetchExecutions])
 
   // Itens do plano unidos às linhas de crédito: todo item contratado aparece
   // sempre (mesmo sem crédito liberado ainda - saldo 0).
@@ -366,12 +388,7 @@ export const SubscriptionDetailPage: React.FC<SubscriptionDetailPageProps> = ({
     if (!isLoadingInitial) void loadDetail()
   }, [initialDetail, isLoadingInitial, loadDetail])
 
-  // Histórico de execuções só é carregado quando a aba é aberta
-  useEffect(() => {
-    if (activeTab !== "history" || executionsRequestedRef.current) return
-    executionsRequestedRef.current = true
-    void loadExecutions()
-  }, [activeTab, loadExecutions])
+  // Histórico de execuções é carregado e cacheado sob demanda via useQuery acima quando activeTab === "history"
 
   useEffect(() => {
     checkTableScroll()

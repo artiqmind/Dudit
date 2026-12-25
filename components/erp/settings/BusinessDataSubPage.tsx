@@ -992,9 +992,9 @@ export const BusinessDataSubPage = ({
                                                                     label="Inscrição Estadual (IE)"
                                                                     placeholder="Ex: 110.042.490.114"
                                                                     value={fiscalInfo.inscricaoEstadual}
-                                                                    onChange={(val) => setFiscalInfo({ ...fiscalInfo, inscricaoEstadual: val })}
+                                                                    onChange={(val) => setFiscalInfo((prev) => ({ ...prev, inscricaoEstadual: val }))}
                                                                     isExempt={fiscalInfo.ieIsento}
-                                                                    onExemptChange={(exempt) => setFiscalInfo({ ...fiscalInfo, ieIsento: exempt })}
+                                                                    onExemptChange={(exempt) => setFiscalInfo((prev) => ({ ...prev, ieIsento: exempt }))}
                                                                     name="inscricaoEstadual"
                                                                 />
                                                                 <Input

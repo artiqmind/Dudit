@@ -39,6 +39,7 @@ import { useNotification } from "@/hooks/use-notification"
 import { usePartnerTimezone } from "@/lib/store-context"
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useInfiniteList, useServerSearchMerge } from "@/hooks/use-infinite-list"
+import ErpSkeletonLoader from "@/components/erp/SkeletonLoader"
 import { useErpExport } from "@/hooks/use-erp-export"
 import { usePermissions } from "@/lib/permission-context"
 import ExportColumnSelectionModal from "@/components/erp/export/ExportColumnSelectionModal"
@@ -112,16 +113,16 @@ export default function CashRegisterPage({
     partnerId,
     storeId,
     initialHistory,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     initialActiveSession,
     initialViewId,
 }: {
     partnerId: string
     storeId?: string
-    initialHistory: SessionItem[]
-    initialNextCursor: ERPCashSessionListCursor | null
-    initialHasMore: boolean
+    initialHistory?: SessionItem[]
+    initialNextCursor?: ERPCashSessionListCursor | null
+    initialHasMore?: boolean
     initialActiveSession: any | null
     initialViewId?: string | null
 }) {
@@ -241,11 +242,15 @@ export default function CashRegisterPage({
     const [scrollState, setScrollState] = useState({ left: false, right: false })
 
     const queryKey = useMemo(() => ["erp", "cash-sessions", partnerId, storeId] as const, [partnerId, storeId])
-    const { items: rawHistory, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteList<SessionItem, ERPCashSessionListCursor>({
+    const { items: rawHistory, isLoading: isHistoryLoading, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteList<SessionItem, ERPCashSessionListCursor>({
         queryKey,
-        initialPage: { items: initialHistory || [], nextCursor: initialNextCursor, hasMore: initialHasMore },
+        initialPage: initialHistory !== undefined
+            ? { items: initialHistory, nextCursor: initialNextCursor, hasMore: initialHasMore }
+            : undefined,
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
         fetchFn: async ({ cursor }) => {
-            const res = await getCashSessionsHistoryPageAction(partnerId, { cursor, limit: 100, storeId })
+            const res = await getCashSessionsHistoryPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar histórico do caixa.")
             return { items: res.items || [], nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -698,7 +703,11 @@ export default function CashRegisterPage({
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-2 px-4 md:px-8">
                                 <AnimatePresence mode="wait">
-                                    {paginated.length === 0 ? (
+                                    {isHistoryLoading && rawHistory.length === 0 ? (
+                                        <FadeIn key="loading-cash-history" className="w-full h-full">
+                                            <ErpSkeletonLoader />
+                                        </FadeIn>
+                                    ) : paginated.length === 0 ? (
                                         <FadeIn
                                             key="empty"
                                             className="flex flex-col items-center justify-center h-[600px] text-center p-8 w-full"

@@ -15,6 +15,10 @@ const mockDecryptCPF = vi.hoisted(() => vi.fn((enc: string) => Promise.resolve(e
 vi.mock("@/lib/crypto", () => ({
   encryptCPF: ((cpf: string) => mockEncryptCPF(cpf)) as any,
   decryptCPF: ((enc: string) => mockDecryptCPF(enc)) as any,
+  decryptCpfIfEncrypted: ((enc: string | null | undefined) => {
+    if (!enc) return Promise.resolve(null)
+    return /^v\d+:/.test(enc) ? mockDecryptCPF(enc) : Promise.resolve(enc)
+  }) as any,
 }))
 
 vi.mock("@/lib/input-validator", () => ({

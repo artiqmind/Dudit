@@ -271,7 +271,7 @@ export default function OrderDetailView({
     !initialOrder.__partial,
   );
   const [order, setOrder] = useState<any>(initialOrder || null);
-  const [loading, setLoading] = useState(!initialOrder || detailLoading);
+  const [loading, setLoading] = useState(!initialOrder);
   const [activeTab, setActiveTab] = useState(initialTab || "summary");
 
   useEffect(() => {

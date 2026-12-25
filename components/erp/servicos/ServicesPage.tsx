@@ -11,6 +11,7 @@ import { FadeIn } from "@/components/animations/FadeIn"
 import { AnimatePresence } from "framer-motion"
 import { getERPServicesPageAction, type ERPServiceListCursor } from "@/app/actions/erp/servicos"
 import { useEntityPage } from "@/hooks/use-entity-page"
+import ErpSkeletonLoader from "@/components/erp/SkeletonLoader"
 import { usePermissions } from "@/lib/permission-context"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
@@ -164,11 +165,11 @@ EmptyState.displayName = "EmptyState"
 
 export default function ServicesPage({
     services: initialServices,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     partnerId,
     partner,
-}: { services: any[]; initialNextCursor: ERPServiceListCursor | null; initialHasMore: boolean; partnerId: string; partner?: any; }) {
+}: { services?: any[]; initialNextCursor?: ERPServiceListCursor | null; initialHasMore?: boolean; partnerId: string; partner?: any; }) {
     const router = useRouter()
     const { toast } = useToast()
     const { planSlug, businessInfo } = usePermissions()
@@ -187,11 +188,12 @@ export default function ServicesPage({
         entityType: 'services',
         partnerId,
         queryKey: servicesQueryKey,
-        initialItems: initialServices,
+        initialItems: initialServices ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialServices === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPServicesPageAction(partnerId, { cursor, limit: 100, storeId: storeId || undefined, filters: { includeArchived: true } })
+            const res = await getERPServicesPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId: storeId || undefined, filters: { includeArchived: true } })
             if (!res.success) throw new Error(res.error || "Erro ao carregar serviços.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -209,7 +211,7 @@ export default function ServicesPage({
     })
 
     const {
-        items: effectiveBaseServices, fetchNextPage, hasNextPage, isFetchingNextPage,
+        items: effectiveBaseServices, fetchNextPage, hasNextPage, isFetchingNextPage, isListLoading,
         entityState, openEntity, closeEntity, isViewing, isEditing, isCreating, isDuplicating,
         currentEntity, isLoadingDetail,
         cache, getPrefetchProps,
@@ -954,7 +956,11 @@ export default function ServicesPage({
 
                             <div ref={containerRef} className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-0 px-4 md:px-8">
                                 <AnimatePresence mode="wait">
-                                    {!hasServices ? (
+                                    {isListLoading && !hasServices ? (
+                                        <FadeIn key="loading-services" className="w-full h-full">
+                                            <ErpSkeletonLoader />
+                                        </FadeIn>
+                                    ) : !hasServices ? (
                                         <FadeIn key="empty-no-data" className="w-full h-full">
                                             <EmptyState
                                                 type="no-data"

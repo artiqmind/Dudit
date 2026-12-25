@@ -91,7 +91,7 @@ const CustomerGridCard = React.memo(
                                             text={bdayInfo.isToday ? "Cliente faz aniversário hoje" : `Cliente faz aniversário em ${bdayInfo.daysUntil} dias`}
                                         >
                                             <Badge variant={bdayInfo.isToday ? "purple" : "blue"} icon={null} className="select-none scale-90 shrink-0">
-                                                🎂 {bdayInfo.isToday ? "Aniversário Hoje" : `Em ${bdayInfo.daysUntil} dias`}
+                                                🎂
                                             </Badge>
                                         </Tooltip>
                                     ) : null

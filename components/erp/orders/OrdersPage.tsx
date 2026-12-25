@@ -304,7 +304,7 @@ export default function OrdersPage({
             return null
         },
         listToDetail: (item) => ({ ...item, __partial: true }),
-        staleTime: 30_000,
+        staleTime: 60_000,
     })
 
     const {

@@ -8,7 +8,7 @@ import { revalidateCustomers } from "@/lib/utils/revalidation"
 import { redirect } from "next/navigation"
 import { formatDate, formatTime } from "@/lib/utils"
 import { getCarrierBrandIcon } from "@/lib/utils/carrier-brand"
-import { decryptCPF, encryptCPF } from "@/lib/crypto"
+import { decryptCPF, decryptCpfIfEncrypted, encryptCPF } from "@/lib/crypto"
 import { generateCpfLookupHash } from "@/lib/services/cpf-hash"
 import { getDeliveryStatusMeta, getDeliveryStatusLabelForType } from "@/lib/orders/status"
 import { requireUser, requireCustomerOwnership, requireStorePermission } from "@/lib/auth/authorization"
@@ -700,16 +700,13 @@ export async function getCustomerByIdAction(customerId: string) {
 
   const customer = await resolveRecordImage(customerData)
 
-  // Decrypt CPF if present
+  // Decrypt CPF if present (supports all versioned keys: v1, v2, v3, ...)
   if (customer.cpf) {
-    const rawCpf = String(customer.cpf)
-    if (rawCpf.startsWith("v1:") || rawCpf.startsWith("v2:")) {
-      try {
-        customer.cpf = await decryptCPF(rawCpf)
-      } catch (e) {
-        console.error("[getCustomerByIdAction] Failed to decrypt CPF:", e)
-        customer.cpf = null
-      }
+    try {
+      customer.cpf = await decryptCpfIfEncrypted(String(customer.cpf))
+    } catch (e) {
+      console.error("[getCustomerByIdAction] Failed to decrypt CPF:", e)
+      customer.cpf = null
     }
   }
 
@@ -728,16 +725,14 @@ export async function getCustomerByIdAction(customerId: string) {
 
         if (profile?.cpf) {
           const rawProfileCpf = String(profile.cpf)
-          const decryptedCpf = rawProfileCpf.startsWith("v1:") || rawProfileCpf.startsWith("v2:")
-            ? await decryptCPF(rawProfileCpf)
-            : rawProfileCpf
+          const decryptedCpf = await decryptCpfIfEncrypted(rawProfileCpf)
 
           if (decryptedCpf) {
             customer.cpf = decryptedCpf
 
             const cleanCpf = decryptedCpf.replace(/\D/g, "")
             if (validateCPF(cleanCpf)) {
-              const encryptedCpf = rawProfileCpf.startsWith("v1:") || rawProfileCpf.startsWith("v2:")
+              const encryptedCpf = /^v\d+:/.test(rawProfileCpf)
                 ? rawProfileCpf
                 : await encryptCPF(cleanCpf)
               const cpfLookupHash = generateCpfLookupHash(cleanCpf)

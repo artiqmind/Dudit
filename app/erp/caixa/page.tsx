@@ -4,7 +4,7 @@ import { FadeIn } from "@/components/animations/FadeIn"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { PlanGatePage } from "@/components/erp/PlanGatePage"
-import { getActiveCashSessionAction, getCashSessionsHistoryPageAction } from "@/app/actions/erp/cash-register"
+import { getActiveCashSessionAction } from "@/app/actions/erp/cash-register"
 import CashRegisterPage from "@/components/erp/cash-register/CashRegisterPage"
 
 export const dynamic = "force-dynamic"
@@ -21,9 +21,8 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
 
   const { partnerId, activeStoreId } = context
   const storeId = activeStoreId || undefined
-  const [plan, historyResult, activeSessionResult] = await Promise.all([
+  const [plan, activeSessionResult] = await Promise.all([
     getPartnerPlan(partnerId),
-    getCashSessionsHistoryPageAction(partnerId, { cursor: null, limit: 40, storeId }),
     getActiveCashSessionAction(partnerId, storeId),
   ])
   if (plan.slug.toLowerCase() === "free") {
@@ -36,7 +35,7 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
     )
   }
 
-  if (!historyResult.success || !activeSessionResult.success) return <AccessDenied />
+  if (!activeSessionResult.success) return <AccessDenied />
 
   return (
     <>
@@ -45,9 +44,6 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
         <CashRegisterPage
           partnerId={partnerId}
           storeId={storeId}
-          initialHistory={historyResult.items || []}
-          initialNextCursor={historyResult.nextCursor}
-          initialHasMore={historyResult.hasMore}
           initialActiveSession={activeSessionResult.data || null}
           initialViewId={viewId}
         />

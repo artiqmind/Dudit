@@ -743,7 +743,7 @@ function CampaignSection({ name, onSeeAll, children }: { name: string; onSeeAll:
             </div>
 
             <div className="relative">
-                <div ref={scrollRef} className="flex gap-4 overflow-x-auto scrollbar-hide pb-3 px-1 snap-x snap-mandatory">
+                <div ref={scrollRef} className="flex gap-4 overflow-x-auto scrollbar-hide pb-3 px-1 snap-x snap-mandatory scroll-pl-1 scroll-pr-1">
                     {children}
                 </div>
             </div>

@@ -2,7 +2,6 @@ import "server-only"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { SecureLogger } from "@/lib/secure-logger"
 import { auditLog } from "@/lib/security/audit-logger"
-import { redis } from "@/lib/redis"
 import {
   countActiveStoreRecurringSubscriptions,
   cancelStoreMarketplaceSubscriptions,
@@ -233,7 +232,8 @@ export class StoreDeletionService {
   }
 
   /**
-   * Purge Redis keys and invalidate all Marketplace & ERP Next.js caches for the deleted store.
+   * Invalidate all Marketplace & ERP Next.js/RAM caches for the deleted store.
+   * Legacy explore ZSET/data:v2 Redis keys were retired when search moved to Postgres FTS.
    */
   static async purgeStoreCaches(params: {
     partnerId: string
@@ -245,37 +245,7 @@ export class StoreDeletionService {
   }): Promise<void> {
     const { partnerId, storeId, slug, productIds, serviceIds, affectedUserIds } = params
 
-    // 1. Purge Redis keys (store, products, services)
-    if (redis) {
-      try {
-        const pipeline = redis.pipeline()
-        pipeline.del(`data:v2:loja:${storeId}`)
-        pipeline.zrem("explore:index:vitrines", `loja:${storeId}`)
-        pipeline.zrem("explore:index:all", `loja:${storeId}`)
-
-        for (const prodId of productIds) {
-          pipeline.del(`data:v2:produto:${prodId}`)
-          pipeline.zrem("explore:index:produtos", `produto:${prodId}`)
-          pipeline.zrem("explore:index:all", `produto:${prodId}`)
-        }
-
-        for (const servId of serviceIds) {
-          pipeline.del(`data:v2:servico:${servId}`)
-          pipeline.zrem("explore:index:servicos", `servico:${servId}`)
-          pipeline.zrem("explore:index:all", `servico:${servId}`)
-        }
-
-        await pipeline.exec()
-      } catch (err) {
-        SecureLogger.error("Failed to purge Redis keys during store deletion", {
-          partnerId,
-          storeId,
-          error: err,
-        })
-      }
-    }
-
-    // 2. Invalidate Next.js / RAM caches (Marketplace + ERP)
+    // Invalidate Next.js / RAM caches (Marketplace + ERP)
     try {
       const { invalidateStoreCache } = await import("@/lib/cache/invalidation")
       await invalidateStoreCache(storeId, partnerId, slug || undefined, { silent: false })

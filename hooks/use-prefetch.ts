@@ -13,13 +13,16 @@ export interface UsePrefetchOptions {
     hoverDelay?: number
     /** Enable hover prefetch. Default: false (prevents excessive Server Action calls) */
     enableHover?: boolean
-    /** Enable touch prefetch. Default: false */
+    /** Enable pointerdown prefetch. Default: true (0% wasted fetches, ~100ms head start on real clicks) */
+    enablePointerDown?: boolean
+    /** Enable touch prefetch. Default: true */
     enableTouch?: boolean
 }
 
 export interface PrefetchProps {
     onMouseEnter: () => void
     onMouseLeave: () => void
+    onPointerDown: (e?: { button?: number }) => void
     onTouchStart: () => void
 }
 
@@ -40,7 +43,7 @@ export interface PrefetchProps {
  * ```
  */
 export function usePrefetch(options: UsePrefetchOptions): PrefetchProps {
-    const { prefetchFn, enabled = true, hoverDelay = 150, enableHover = false, enableTouch = false } = options
+    const { prefetchFn, enabled = true, hoverDelay = 150, enableHover = false, enablePointerDown = true, enableTouch = true } = options
     const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const hasPrefetchedRef = useRef(false)
 
@@ -68,6 +71,12 @@ export function usePrefetch(options: UsePrefetchOptions): PrefetchProps {
         }
     }, [])
 
+    const onPointerDown = useCallback((e?: { button?: number }) => {
+        if (!enablePointerDown) return
+        if (e?.button !== undefined && e.button !== 0) return
+        doPrefetch()
+    }, [enablePointerDown, doPrefetch])
+
     const onTouchStart = useCallback(() => {
         if (!enableTouch) return
         doPrefetch()
@@ -80,7 +89,7 @@ export function usePrefetch(options: UsePrefetchOptions): PrefetchProps {
         }
     }, [])
 
-    return { onMouseEnter, onMouseLeave, onTouchStart }
+    return { onMouseEnter, onMouseLeave, onPointerDown, onTouchStart }
 }
 
 /**
@@ -98,21 +107,19 @@ export function createPrefetchPropsFactory(
     prefetchEntity: (id: string) => void,
     hoverDelay = 150,
     enableHover = false,
-    enableTouch = false,
+    enableTouch = true,
+    enablePointerDown = true,
 ): (id: string) => PrefetchProps {
     const timers = new Map<string, ReturnType<typeof setTimeout>>()
-    const prefetched = new Set<string>()
 
     return (id: string): PrefetchProps => ({
         onMouseEnter: () => {
             if (!enableHover) return
-            if (prefetched.has(id)) return
             const existing = timers.get(id)
             if (existing) clearTimeout(existing)
             timers.set(
                 id,
                 setTimeout(() => {
-                    prefetched.add(id)
                     timers.delete(id)
                     prefetchEntity(id)
                 }, hoverDelay),
@@ -125,10 +132,13 @@ export function createPrefetchPropsFactory(
                 timers.delete(id)
             }
         },
+        onPointerDown: (e?: { button?: number }) => {
+            if (!enablePointerDown) return
+            if (e?.button !== undefined && e.button !== 0) return
+            prefetchEntity(id)
+        },
         onTouchStart: () => {
             if (!enableTouch) return
-            if (prefetched.has(id)) return
-            prefetched.add(id)
             prefetchEntity(id)
         },
     })

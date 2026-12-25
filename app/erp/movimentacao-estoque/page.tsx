@@ -3,7 +3,6 @@ import StockMovementPageContent from "@/components/erp/stock-movements/StockMove
 import { FadeIn } from "@/components/animations/FadeIn"
 import { redirect } from "next/navigation"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
-import { getERPStockMovementsPageAction } from "@/app/actions/erp/stock-movements"
 
 export default async function StockMovementsPage() {
   // Layout already guarantees auth + valid context - just read cached data
@@ -12,10 +11,6 @@ export default async function StockMovementsPage() {
 
   const { partnerId, activeStoreId } = context
   const storeId = activeStoreId || undefined
-  const page = await getERPStockMovementsPageAction(partnerId, { cursor: null, limit: 40, storeId })
-  if (!page.success) {
-    throw new Error(page.error || "Erro ao carregar movimentações de estoque.")
-  }
 
   return (
     <>
@@ -24,9 +19,6 @@ export default async function StockMovementsPage() {
         <StockMovementPageContent
           partnerId={partnerId}
           storeId={storeId}
-          movements={page.items || []}
-          initialNextCursor={page.nextCursor}
-          initialHasMore={page.hasMore}
         />
       </FadeIn>
     </>

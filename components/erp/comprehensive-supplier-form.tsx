@@ -490,9 +490,9 @@ state: supplier?.state || "",
                     label="Inscrição Estadual"
                     placeholder="Número da IE"
                     value={formData.inscricaoEstadual}
-                    onChange={(val) => setFormData({ ...formData, inscricaoEstadual: val })}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, inscricaoEstadual: val }))}
                     isExempt={formData.ieIsento}
-                    onExemptChange={(exempt) => setFormData({ ...formData, ieIsento: exempt })}
+                    onExemptChange={(exempt) => setFormData((prev) => ({ ...prev, ieIsento: exempt }))}
                     name="inscricaoEstadual"
                   />
 

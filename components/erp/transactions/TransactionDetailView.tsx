@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { ChevronLeftIcon, EditIcon, ThreeDotsIcon } from "@/lib/icons"
 import { Button, Badge, ActionsDropdown, DropdownItem, ThreeDotsLoader, Tabs, TabsContent, TabsList, TabsTrigger, CustomerCard, InfoCard, FormSection } from "@/components/reusable"
 import { getTransactionHistoryAction, type TransactionDetailPayload } from "@/app/actions/erp/transactions"
@@ -76,21 +77,34 @@ export default function TransactionDetailView({ transactionId, partnerId, onBack
         }
     }, [initialDetail])
 
-    useEffect(() => {
-        async function loadHistory() {
-            if (activeTab !== "history" || historyLoaded) return
-            setHistoryLoading(true)
+    const {
+        data: txHistoryData,
+        isLoading: isTxHistoryLoading,
+    } = useQuery({
+        queryKey: ["erp", "transaction-history", partnerId, transactionId],
+        enabled: Boolean(activeTab === "history" && partnerId && transactionId),
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
             const res = await getTransactionHistoryAction(transactionId, partnerId)
-            if (res.success) {
-                setHistoryEntries(res.data || [])
-                setHistoryLoaded(true)
-            } else {
+            if (!res.success) {
                 notifyError("Erro", res.error)
+                throw new Error(res.error || "Erro ao carregar histórico.")
             }
-            setHistoryLoading(false)
+            return res.data || []
+        },
+    })
+
+    useEffect(() => {
+        setHistoryLoading(isTxHistoryLoading)
+    }, [isTxHistoryLoading])
+
+    useEffect(() => {
+        if (txHistoryData) {
+            setHistoryEntries(txHistoryData)
+            setHistoryLoaded(true)
         }
-        loadHistory()
-    }, [activeTab, historyLoaded, transactionId, partnerId, notifyError])
+    }, [txHistoryData])
 
     if (loading) {
         return (

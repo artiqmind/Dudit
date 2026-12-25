@@ -104,78 +104,20 @@ export async function getImageFromCache(hash: string): Promise<ImageCache | null
 }
 
 /**
- * Busca por imagem visualmente similar no Redis usando Perceptual Hash (pHash/dHash).
- * Camada 2: Utiliza o Princípio da Casa dos Pombos (8 chunks de 8 bits) para encontrar
- * candidatos em O(1) e verifica a Distância de Hamming.
- * Evita chamadas repetidas à API do Sightengine para variações da mesma imagem.
+ * Busca por imagem visualmente similar (pHash) no Redis foi desativada para
+ * evitar 8x SMEMBERS por upload e 16x comandos de escrita (8 chunks) por imagem.
+ * O cache exato por SHA-256 (getImageFromCache) continua ativo.
  */
 export async function findSimilarImageInCache(
-  phash: string,
-  maxDistance: number = DEFAULT_MAX_HAMMING_DISTANCE
+  _phash: string,
+  _maxDistance: number = DEFAULT_MAX_HAMMING_DISTANCE
 ): Promise<{ cached: ImageCache; distance: number } | null> {
-  try {
-    if (!phash || phash.length !== 16 || phash === '0000000000000000' || phash === 'ffffffffffffffff') return null
-
-    // Consulta os 8 chunks em pipeline no Redis
-    const pipeline = redis.pipeline()
-    for (let i = 0; i < 8; i++) {
-      const chunk = phash.slice(i * 2, i * 2 + 2)
-      pipeline.smembers(`moderation:phash:${PHASH_CACHE_VERSION}:c${i}:${chunk}`)
-    }
-    const results = await pipeline.exec<string[][]>()
-
-    const candidates = new Set<string>()
-    for (const res of results) {
-      if (Array.isArray(res)) {
-        for (const item of res) {
-          if (typeof item === 'string' && item.includes(':')) {
-            candidates.add(item)
-          }
-        }
-      }
-    }
-
-    if (candidates.size === 0) {
-      return null
-    }
-
-    let bestCandidateSha256: string | null = null
-    let lowestDistance = maxDistance + 1
-
-    for (const candidate of candidates) {
-      const [candPhash, candSha256] = candidate.split(':')
-      if (!candPhash || !candSha256) continue
-
-      const distance = calculateHammingDistance(phash, candPhash)
-      if (distance <= maxDistance && distance < lowestDistance) {
-        lowestDistance = distance
-        bestCandidateSha256 = candSha256
-      }
-    }
-
-    if (bestCandidateSha256) {
-      const cached = await getImageFromCache(bestCandidateSha256)
-      if (cached) {
-        console.log('[MODERATION] Visual match found in Redis via pHash:', {
-          distance: lowestDistance,
-          maxAllowed: maxDistance,
-          matchedHash: bestCandidateSha256.slice(0, 12) + '...',
-          status: cached.status,
-        })
-        return { cached, distance: lowestDistance }
-      }
-    }
-
-    return null
-  } catch (error) {
-    console.error('[PERCEPTUAL CACHE] Error searching similar image in Redis:', error)
-    return null
-  }
+  return null
 }
 
 /**
- * Salva resultado de moderação no Redis com TTL (GLOBAL por hash SHA-256 e opcionalmente pHash)
- * Qualquer upload futuro da mesma imagem ou de variações visuais reaproveita o resultado
+ * Salva resultado de moderação no Redis com TTL (GLOBAL por hash SHA-256).
+ * Qualquer upload futuro da mesma imagem reaproveita o resultado com 1 único comando.
  */
 export async function cacheImageModeration(
   hash: string,
@@ -197,27 +139,7 @@ export async function cacheImageModeration(
       status,
     }
 
-    const pipeline = redis.pipeline()
-    pipeline.setex(cacheKey, CACHE_TTL, cacheData)
-
-    // Se temos o pHash e não é degenerado (plano/monocromático), indexamos os 8 chunks no Redis
-    if (phash && phash.length === 16 && phash !== '0000000000000000' && phash !== 'ffffffffffffffff') {
-      const candidateValue = `${phash}:${hash}`
-      for (let i = 0; i < 8; i++) {
-        const chunk = phash.slice(i * 2, i * 2 + 2)
-        const chunkKey = `moderation:phash:${PHASH_CACHE_VERSION}:c${i}:${chunk}`
-        pipeline.sadd(chunkKey, candidateValue)
-        pipeline.expire(chunkKey, CACHE_TTL)
-      }
-    }
-
-    await pipeline.exec()
-
-    console.log('Image moderation cached in Redis:', {
-      status,
-      hasPHash: !!(phash && phash.length === 16),
-      ttl: CACHE_TTL
-    })
+    await redis.setex(cacheKey, CACHE_TTL, cacheData)
   } catch (error) {
     console.error('Error writing to Redis cache:', error)
     // Se falhar, não quebra o upload - apenas não cacheou

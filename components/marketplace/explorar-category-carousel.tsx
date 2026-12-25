@@ -90,7 +90,7 @@ export const CategoryCarousel = ({
 
             <div
                 ref={scrollContainerRef}
-                className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 px-1"
+                className="flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-pl-1 scroll-pr-1 scroll-smooth pb-2 px-1"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             >
                 <div className="snap-start shrink-0 w-[110px]">

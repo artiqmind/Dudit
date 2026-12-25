@@ -4,7 +4,6 @@ import ReturnsPage from "@/components/erp/returns/ReturnsPage"
 import { getErpRequestContext } from "@/lib/auth/erp-context"
 import { getPartnerPlan } from "@/lib/services/subscription.service"
 import { hasReturnsAccess } from "@/lib/services/addon.service"
-import { getReturnRequestsPageAction } from "@/app/actions/erp/returns"
 import { AccessDenied } from "@/components/erp/access-denied"
 import { FadeIn } from "@/components/animations/FadeIn"
 import { can } from "@/lib/permissions/can"
@@ -22,15 +21,9 @@ export default async function ReturnsPageServer() {
     return <AccessDenied />
   }
 
-  const [plan, returnsRes] = await Promise.all([
-    getPartnerPlan(partnerId),
-    getReturnRequestsPageAction(partnerId, { cursor: null, limit: 40 }),
-  ])
+  const plan = await getPartnerPlan(partnerId)
   const returnsAllowed = await hasReturnsAccess(partnerId, plan.slug).catch(() => false)
   const planGate = !returnsAllowed ? { requiredPlanSlug: "crescer" as const } : undefined
-  const initialReturns = returnsAllowed && returnsRes.success ? returnsRes.items : undefined
-  const initialNextCursor = returnsAllowed && returnsRes.success ? returnsRes.nextCursor : null
-  const initialHasMore = returnsAllowed && returnsRes.success ? returnsRes.hasMore : false
 
   return (
     <>
@@ -41,9 +34,6 @@ export default async function ReturnsPageServer() {
           roleId={roleId}
           storeId={activeStoreId || undefined}
           planGate={planGate}
-          initialReturns={initialReturns}
-          initialNextCursor={initialNextCursor}
-          initialHasMore={initialHasMore}
         />
       </FadeIn>
     </>

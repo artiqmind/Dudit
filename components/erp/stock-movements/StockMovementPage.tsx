@@ -24,6 +24,7 @@ import { undoStockMovementAction, undoBatchStockMovementsAction, getStockMovemen
 import { useNotification } from '@/hooks/use-notification';
 import { useMediaQuery } from '@/components/erp/hooks';
 import { useEntityPage } from '@/hooks/use-entity-page';
+import ErpSkeletonLoader from '@/components/erp/SkeletonLoader';
 import { useErpExport } from '@/hooks/use-erp-export';
 import { usePermissions } from '@/lib/permission-context';
 import ExportSelectionModal from '@/components/erp/export/ExportSelectionModal';
@@ -41,9 +42,9 @@ import {
 interface StockMovementPageProps {
     partnerId: string;
     storeId?: string;
-    movements: any[];
-    initialNextCursor: ERPStockMovementListCursor | null;
-    initialHasMore: boolean;
+    movements?: any[];
+    initialNextCursor?: ERPStockMovementListCursor | null;
+    initialHasMore?: boolean;
 }
 
 type TabType = 'all' | 'in' | 'out' | 'adjustment';
@@ -61,7 +62,7 @@ const MOVEMENT_TYPE_LABELS: Record<string, string> = {
     'lost': 'Perda',
 };
 
-const StockMovementPageContent = ({ partnerId, storeId, movements: initialMovements, initialNextCursor, initialHasMore }: StockMovementPageProps) => {
+const StockMovementPageContent = ({ partnerId, storeId, movements: initialMovements, initialNextCursor = null, initialHasMore = false }: StockMovementPageProps) => {
     const { error: notifyError, success: notifySuccess } = useNotification();
     const isTabletOrMobile = useMediaQuery("(max-width: 1023px)");
     const { planSlug } = usePermissions();
@@ -73,11 +74,12 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
         entityType: 'stock-movements',
         partnerId,
         queryKey,
-        initialItems: initialMovements,
+        initialItems: initialMovements ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialMovements === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPStockMovementsPageAction(partnerId, { cursor, limit: 100, storeId })
+            const res = await getERPStockMovementsPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId })
             if (!res.success) throw new Error(res.error || 'Erro ao carregar movimentações.')
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -95,7 +97,7 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
     })
 
     const {
-        items: loadedMovements, fetchNextPage, hasNextPage, isFetchingNextPage,
+        items: loadedMovements, fetchNextPage, hasNextPage, isFetchingNextPage, isListLoading,
         entityState, openEntity, closeEntity, isViewing, isCreating: isCreatingEntity,
         currentEntity, isLoadingDetail,
         cache, getPrefetchProps,
@@ -501,7 +503,11 @@ const StockMovementPageContent = ({ partnerId, storeId, movements: initialMoveme
 
                         <div className="flex-1 overflow-y-auto custom-scrollbar relative pb-20 md:pb-2 px-4 md:px-8">
                             <AnimatePresence mode="wait">
-                                {paginatedMovements.length === 0 ? (
+                                {isListLoading && loadedMovements.length === 0 ? (
+                                    <FadeIn key="loading-movements" className="w-full h-full">
+                                        <ErpSkeletonLoader />
+                                    </FadeIn>
+                                ) : paginatedMovements.length === 0 ? (
                                     <FadeIn
                                         key="empty"
                                         className="flex flex-col items-center justify-center h-[600px] text-center p-8 w-full"

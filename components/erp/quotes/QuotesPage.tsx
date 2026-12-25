@@ -104,14 +104,14 @@ const COLUMNS: { id: string; label: string; align: "left" | "center" | "right"; 
 
 export default function QuotesPage({
     quotes: rawQuotes,
-    initialNextCursor,
-    initialHasMore,
+    initialNextCursor = null,
+    initialHasMore = false,
     partnerId,
     storeId: storeIdProp,
 }: {
-    quotes: any[]
-    initialNextCursor: ERPQuoteListCursor | null
-    initialHasMore: boolean
+    quotes?: any[]
+    initialNextCursor?: ERPQuoteListCursor | null
+    initialHasMore?: boolean
     partnerId: string
     storeId?: string | null
 }) {
@@ -131,11 +131,12 @@ export default function QuotesPage({
         entityType: 'quotes',
         partnerId,
         queryKey,
-        initialItems: rawQuotes,
+        initialItems: rawQuotes ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: rawQuotes === undefined,
         fetchPageFn: async ({ cursor }) => {
-            const res = await getERPQuotesPageAction(partnerId, { cursor, limit: 100, storeId })
+            const res = await getERPQuotesPageAction(partnerId, { cursor, limit: cursor ? 100 : 40, storeId })
             if (!res.success) throw new Error(res.error || "Erro ao carregar orçamentos.")
             return { items: res.items, nextCursor: res.nextCursor, hasMore: res.hasMore }
         },
@@ -596,6 +597,7 @@ export default function QuotesPage({
                             onEditQuote={handleEditQuote}
                             onDuplicateQuote={handleDuplicateQuote}
                             initialQuote={activeQuote}
+                            detailLoading={isLoadingDetail}
                         />
                     </FadeIn>
                 ) : (isCreating || isEditing || isDuplicating) ? (

@@ -8,6 +8,7 @@ import {
   Checkbox,
   FormSection,
   FormTextarea,
+  IconPlaceholder,
   InfoCard,
   Input,
   ListItem,
@@ -27,7 +28,7 @@ import {
   HistoryIcon,
   MoneyIcon,
   ReloadIcon,
-  ShieldIcon,
+  ReturnIcon,
 } from "@/lib/icons"
 import { formatCurrency, formatDateTime } from "@/lib/utils"
 import { useToast } from "@/hooks/use-toast"
@@ -935,12 +936,10 @@ export function SellerMpRefundPanel({
   partnerId,
   orderId,
   returnRequestId = null,
-  onRefundCompleted,
 }: SellerMpRefundPanelProps) {
   const [preflight, setPreflight] = useState<SellerOrderMpRefundPreflight | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
   const [refundsPage, setRefundsPage] = useState(1)
   const refunds = useMemo(
     () =>
@@ -1071,11 +1070,9 @@ export function SellerMpRefundPanel({
                         {SELLER_REFUND_COLUMNS.map((col, index) => (
                           <th
                             key={col.id}
-                            className={`px-2 py-3 text-[13px] font-medium text-gray-500 dark:text-dark-body ${
-                              index === 0 ? "rounded-l-lg pl-4" : ""
-                            } ${index === SELLER_REFUND_COLUMNS.length - 1 ? "rounded-r-lg pr-4" : ""} ${
-                              col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left"
-                            }`}
+                            className={`px-2 py-3 text-[13px] font-medium text-gray-500 dark:text-dark-body ${index === 0 ? "rounded-l-lg pl-4" : ""
+                              } ${index === SELLER_REFUND_COLUMNS.length - 1 ? "rounded-r-lg pr-4" : ""} ${col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left"
+                              }`}
                           >
                             {col.label}
                           </th>
@@ -1100,7 +1097,11 @@ export function SellerMpRefundPanel({
                 )}
               </div>
             ) : (
-              <InfoCard color="gray" message="Nenhum reembolso registrado até o momento." />
+              <IconPlaceholder
+                icon={ReturnIcon}
+                title="Nenhum reembolso registrado até o momento."
+                subtitle="Nenhum reembolso foi registrado para este pedido."
+              />
             )}
           </FormSection>
         </div>
@@ -1123,28 +1124,9 @@ export function SellerMpRefundPanel({
           />
 
           <SidebarCard
-            title={
-              <span className="flex items-center gap-2">
-                Meios de pagamento
-                <Badge variant={preflight.eligible ? "green" : "red"}>
-                  {preflight.eligible ? "Elegível" : "Indisponível"}
-                </Badge>
-              </span>
-            }
+            title="Meios de pagamento"
             hasSeparator
             hasTopStrip
-            headerRight={
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setModalOpen(true)}
-                disabled={!preflight.eligible || !preflight.smtp2goConfigured}
-                leftIcon={<ShieldIcon size={14} />}
-              >
-                Iniciar Reembolso
-              </Button>
-            }
           >
             <div className="space-y-3">
               <p className="text-xs font-medium text-brand-inactive-text dark:text-dark-body">
@@ -1165,11 +1147,10 @@ export function SellerMpRefundPanel({
                           : "bg-brand-orange-secondary border-brand-orange/20 dark:bg-orange-950/30 dark:border-orange-900/40"
                       }
                       title={leg.label}
-                      description={`${isMp ? "Mercado Pago" : "Manual"} • Pago ${formatCurrency(leg.paidAmount)}${
-                        leg.alreadyRefundedAmount > 0.009
-                          ? ` • Reembolsado ${formatCurrency(leg.alreadyRefundedAmount)}`
-                          : ""
-                      }`}
+                      description={`${isMp ? "Mercado Pago" : "Manual"} • Pago ${formatCurrency(leg.paidAmount)}${leg.alreadyRefundedAmount > 0.009
+                        ? ` • Reembolsado ${formatCurrency(leg.alreadyRefundedAmount)}`
+                        : ""
+                        }`}
                       right={
                         leg.eligible ? (
                           <div className="text-right">
@@ -1202,19 +1183,6 @@ export function SellerMpRefundPanel({
           </SidebarCard>
         </div>
       </div>
-
-      <SellerMpRefundModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        partnerId={partnerId}
-        orderId={orderId}
-        returnRequestId={returnRequestId}
-        preflightData={preflight}
-        onRefundCompleted={(res) => {
-          void loadPreflight()
-          onRefundCompleted?.(res)
-        }}
-      />
     </div>
   )
 }

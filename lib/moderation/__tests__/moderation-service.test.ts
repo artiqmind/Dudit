@@ -21,6 +21,9 @@ vi.mock("@upstash/ratelimit", () => ({
     static slidingWindow() {
       return {}
     }
+    static fixedWindow() {
+      return {}
+    }
     async limit() {
       return { success: true }
     }
@@ -44,6 +47,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   h.store.clear()
+  mod.clearTextModerationMemoryCache()
   vi.restoreAllMocks()
 })
 
@@ -128,11 +132,15 @@ describe("checkTextSafety", () => {
   })
 
   it("não grava cache quando a resposta é degradada", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("boom", { status: 500 }))
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }))
+      .mockResolvedValueOnce(aiResponse("safe"))
 
     await mod.checkTextSafety(["texto cacheavel"])
+    await mod.checkTextSafety(["texto cacheavel"])
 
-    expect(h.store.size).toBe(0)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 
   it("reaproveita o cache por texto (não chama a IA duas vezes)", async () => {

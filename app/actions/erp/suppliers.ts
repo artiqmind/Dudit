@@ -620,7 +620,7 @@ export async function getERPSuppliersPageAction(
     // Decrypt CPFs
     await Promise.all(items.map(async (item: any) => {
       if (item.cpf) {
-        try { item.cpf = await decryptCpfIfEncrypted(item.cpf) } catch { /* keep encrypted */ }
+        try { item.cpf = await decryptCpfIfEncrypted(item.cpf) } catch { item.cpf = null }
       }
     }))
 
@@ -645,8 +645,10 @@ export async function getSupplierByIdAction(supplierId: string) {
 
   if (supplier.cpf) {
     try {
-    supplier.cpf = await decryptCpfIfEncrypted(supplier.cpf)
-    } catch { /* keep encrypted */ }
+      supplier.cpf = await decryptCpfIfEncrypted(supplier.cpf)
+    } catch {
+      supplier.cpf = null
+    }
   }
 
   // Pull address fields from addresses table (legacy columns on suppliers were dropped)

@@ -1030,7 +1030,7 @@ export function ExplorarPageClient({
         }
     }, [canExpandSearch, distantLoadingScope, normalizedInitialResults.length, regionalLoaded, nationalLoaded, loadDistantScope])
 
-    const productCategories = useMemo(
+    const productCategories = useMemo<{ id?: string; name: string; slug?: string; icon_url: string | null }[]>(
         () => (dbCategories.length > 0 ? dbCategories : FALLBACK_CATEGORIES),
         [dbCategories]
     )

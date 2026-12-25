@@ -161,14 +161,14 @@ const COLUMNS: PlanColumn[] = [
 
 export default function RecurringPlansPage({
     partnerId,
-    initialPlans = [],
-    initialHasMore,
-    initialNextCursor,
+    initialPlans,
+    initialHasMore = false,
+    initialNextCursor = null,
 }: {
     partnerId: string
-    initialPlans: RecurringPlan[]
-    initialHasMore: boolean
-    initialNextCursor: string | null
+    initialPlans?: RecurringPlan[]
+    initialHasMore?: boolean
+    initialNextCursor?: string | null
 }) {
     const { toast } = useToast()
     const { success: notifySuccess, error: notifyError } = useNotification()
@@ -185,9 +185,10 @@ export default function RecurringPlansPage({
         entityType: "recurring_plans",
         partnerId,
         queryKey,
-        initialItems: initialPlans,
+        initialItems: initialPlans ?? [],
         initialNextCursor,
         initialHasMore,
+        skipInitialData: initialPlans === undefined,
         fetchPageFn: async ({ cursor }) => {
             const res = await listRecurringPlansAction(partnerId, { cursor, storeId: selectedStore?.id || undefined })
             if (!res.success || !res.data) throw new Error(res.error || "Erro ao carregar planos.")

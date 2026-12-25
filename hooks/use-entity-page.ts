@@ -9,8 +9,8 @@ import { useInfiniteList, useServerSearchMerge } from "./use-infinite-list"
 import type { DataPriority } from "@/components/erp/hooks"
 
 const PRIORITY_STALE_TIME: Record<DataPriority, number> = {
-  live: 5000,
-  normal: 30000,
+  live: 10000,
+  normal: 60000,
   low: 120000,
 }
 
@@ -92,7 +92,7 @@ export function useEntityPage<
         searchPageFn,
     } = options
 
-    const staleTime = staleTimeProp ?? (priority ? PRIORITY_STALE_TIME[priority] : 30000)
+    const staleTime = staleTimeProp ?? (priority ? PRIORITY_STALE_TIME[priority] : 60000)
 
     const queryClient = useQueryClient()
 

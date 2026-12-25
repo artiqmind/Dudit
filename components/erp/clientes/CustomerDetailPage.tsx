@@ -1,5 +1,6 @@
 "use client"
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EditIcon, ChevronLeftIcon, ThreeDotsIcon, StarIcon, ShoppingCartIcon, MoneyIcon, TruckIcon, StoreIcon, Users, CreditCardIcon, ExportFileIcon, EyeIcon, EyeOffIcon } from '@/lib/icons';
 import { Button, Badge, Tabs, TabsList, TabsTrigger, TabsContent, ActionsDropdown, ThreeDotsLoader, AlertModal, InfoCard } from '@/components/reusable';
@@ -14,7 +15,7 @@ import OrderGridCard from '@/components/erp/orders/OrderGridCard';
 import { UserProfileImage } from '@/lib/utils/UserProfileImage';
 import { useMediaQuery } from '../hooks';
 import { useRouter } from 'next/navigation';
-import { formatCurrency, formatDate, checkBirthday, formatDateToBR } from '@/lib/utils';
+import { formatCurrency, formatDate, checkBirthday, formatDateToBR, formatCPF, formatCNPJ } from '@/lib/utils';
 import { FadeIn } from '@/components/animations/FadeIn';
 import { getBirthdayCouponCodeAction, sendBirthdayNotificationAction, canCustomerReceiveNotificationAction } from '@/app/actions/erp/birthday';
 import { usePlanUpgrade, planStarIconForTarget } from '@/components/erp/subscription/PlanUpgradeModal';
@@ -253,119 +254,102 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
         }
     }, [checkScroll]);
 
-    const [hasLoadedStoreCredits, setHasLoadedStoreCredits] = useState(false);
+    const {
+        data: customerDetailBundle,
+        isLoading: isBundleLoading,
+    } = useQuery({
+        queryKey: ["erp", "customer-detail-bundle", realCustomerId],
+        enabled: Boolean(realCustomerId),
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
+            const [ordersRes, addressRes, notifyRes] = await Promise.all([
+                getCustomerOrdersAction(realCustomerId),
+                getAddressesAction(realCustomerId, "customer"),
+                canCustomerReceiveNotificationAction(realCustomerId).catch(() => ({ canReceive: false })),
+            ]);
+            return { ordersRes, addressRes, canReceive: Boolean(notifyRes?.canReceive) };
+        },
+    });
 
     useEffect(() => {
-        setHasLoadedStoreCredits(false);
-        setStoreCredits([]);
-        setStoreCreditsError(null);
-    }, [realCustomerId]);
+        setIsLoadingOrders(isBundleLoading);
+    }, [isBundleLoading]);
 
     useEffect(() => {
-        let isCurrent = true;
-        setIsLoadingOrders(true);
+        if (!customerDetailBundle) return;
+        const { ordersRes, addressRes, canReceive } = customerDetailBundle;
 
-        const loadInitialData = async () => {
-            try {
-                const [ordersRes, addressRes] = await Promise.all([
-                    getCustomerOrdersAction(realCustomerId),
-                    getAddressesAction(realCustomerId, "customer"),
-                ]);
+        setCanReceiveNotification(canReceive);
 
-                if (!isCurrent) return;
+        if (ordersRes && "orders" in ordersRes && Array.isArray((ordersRes as any).orders)) {
+            setFetchedOrders((ordersRes as any).orders);
+        }
+        if (ordersRes && "stats" in ordersRes && (ordersRes as any).stats) {
+            setOrderStats((ordersRes as any).stats);
+        }
 
-                if (ordersRes && "orders" in ordersRes && Array.isArray((ordersRes as any).orders)) {
-                    setFetchedOrders((ordersRes as any).orders);
-                }
-                if (ordersRes && "stats" in ordersRes && (ordersRes as any).stats) {
-                    setOrderStats((ordersRes as any).stats);
-                }
+        if (addressRes?.addresses && addressRes.addresses.length > 0) {
+            setCustomerAddresses(addressRes.addresses);
+            const primaryAddr = addressRes.addresses.find((a: any) => a.address_type === "primary" || a.is_default) || addressRes.addresses[0];
+            const billingAddr = addressRes.addresses.find((a: any) => a.address_type === "billing");
 
-                if (addressRes.addresses && addressRes.addresses.length > 0) {
-                    setCustomerAddresses(addressRes.addresses);
-                    const primaryAddr = addressRes.addresses.find((a: any) => a.address_type === "primary" || a.is_default) || addressRes.addresses[0];
-                    const billingAddr = addressRes.addresses.find((a: any) => a.address_type === "billing");
+            const format = (addr: any) => [
+                addr.street,
+                addr.number,
+                addr.complement,
+                addr.neighborhood,
+                addr.city,
+                addr.state,
+                addr.zip_code
+            ].filter(Boolean).join(", ");
 
-                    const format = (addr: any) => [
-                        addr.street,
-                        addr.number,
-                        addr.complement,
-                        addr.neighborhood,
-                        addr.city,
-                        addr.state,
-                        addr.zip_code
-                    ].filter(Boolean).join(", ");
+            setCustomerAddress(format(primaryAddr));
+            if (billingAddr) setBillingAddress(format(billingAddr));
+        }
+    }, [customerDetailBundle]);
 
-                    setCustomerAddress(format(primaryAddr));
-                    if (billingAddr) setBillingAddress(format(billingAddr));
-                }
-            } catch (e) {
-                console.error("[CustomerDetailPage DEBUG] loadInitialData error:", e);
-            } finally {
-                if (isCurrent) setIsLoadingOrders(false);
-            }
-        };
+    const {
+        data: storeCreditsResult,
+        isLoading: isStoreCreditsQueryLoading,
+        error: storeCreditsQueryError,
+        refetch: refetchStoreCredits,
+    } = useQuery({
+        queryKey: ["erp", "customer-store-credits", realCustomerId],
+        enabled: Boolean(realCustomerId && activeTab === "StoreCredits"),
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+        queryFn: async () => getCustomerStoreCreditsAction(realCustomerId),
+    });
 
-        loadInitialData();
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [realCustomerId]);
-
-    // Lazy load store credits only when tab is accessed. `isLoadingStoreCredits`
-    // must stay OUT of the dependency list: toggling it inside the effect would
-    // trigger its cleanup, cancel `isCurrent`, and leave the loader stuck forever.
     useEffect(() => {
-        if (activeTab !== "StoreCredits" || hasLoadedStoreCredits) return;
+        setIsLoadingStoreCredits(isStoreCreditsQueryLoading);
+    }, [isStoreCreditsQueryLoading]);
 
-        let isCurrent = true;
-        setIsLoadingStoreCredits(true);
-        setStoreCreditsError(null);
-
-        getCustomerStoreCreditsAction(realCustomerId)
-            .then((res) => {
-                if (!isCurrent) return;
-                if (res.success) {
-                    setStoreCredits(res.storeCredits || []);
-                } else {
-                    setStoreCredits([]);
-                    setStoreCreditsError(res.error || "Erro ao carregar os vales-compra.");
-                }
-            })
-            .catch((e) => {
-                if (!isCurrent) return;
-                console.error("Error fetching store credits:", e);
-                setStoreCredits([]);
-                setStoreCreditsError("Não foi possível carregar os vales-compra.");
-            })
-            .finally(() => {
-                if (!isCurrent) return;
-                setHasLoadedStoreCredits(true);
-                setIsLoadingStoreCredits(false);
-            });
-
-        return () => {
-            isCurrent = false;
-        };
-    }, [activeTab, hasLoadedStoreCredits, realCustomerId]);
+    useEffect(() => {
+        if (storeCreditsQueryError) {
+            setStoreCredits([]);
+            setStoreCreditsError("Não foi possível carregar os vales-compra.");
+            return;
+        }
+        if (!storeCreditsResult) return;
+        if (storeCreditsResult.success) {
+            setStoreCredits(storeCreditsResult.storeCredits || []);
+            setStoreCreditsError(null);
+        } else {
+            setStoreCredits([]);
+            setStoreCreditsError(storeCreditsResult.error || "Erro ao carregar os vales-compra.");
+        }
+    }, [storeCreditsResult, storeCreditsQueryError]);
 
     const handleRetryStoreCredits = useCallback(() => {
         setStoreCreditsError(null);
-        setHasLoadedStoreCredits(false);
-    }, []);
+        void refetchStoreCredits();
+    }, [refetchStoreCredits]);
 
     const [fetchedReviews, setFetchedReviews] = useState<any[] | null>(null);
     const [isLoadingReviews, setIsLoadingReviews] = useState(false);
     const [reviewsError, setReviewsError] = useState<string | null>(null);
-
-    useEffect(() => {
-        canCustomerReceiveNotificationAction(realCustomerId).then(res => {
-            setCanReceiveNotification(res.canReceive);
-        }).catch(() => {
-            setCanReceiveNotification(false);
-        });
-    }, [realCustomerId]);
 
     useEffect(() => {
         setFetchedReviews(null);
@@ -687,8 +671,8 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
                                                                 </span>
                                                                 {showCpf ? (
                                                                     <div className="flex items-center gap-2">
-                                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading font-mono">
-                                                                            {customer.cnpj || customer.cpf}
+                                                                        <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                                            {customer.cnpj ? formatCNPJ(customer.cnpj) : formatCPF(customer.cpf)}
                                                                         </span>
                                                                         <Button
                                                                             variant="link"
@@ -914,7 +898,7 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
                                                                         <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">CNPJ</span>
                                                                         {showCpf ? (
                                                                             <div className="flex items-center gap-2">
-                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading font-mono">{customer.cnpj}</span>
+                                                                                <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCNPJ(customer.cnpj)}</span>
                                                                                 <Button
                                                                                     variant="link"
                                                                                     size="sm"
@@ -958,7 +942,7 @@ export const CustomerDetailPage = ({ customer, onBack, onEdit }: Props) => {
                                                                     <span className="text-sm text-brand-inactive-text dark:text-dark-body font-semibold">CPF</span>
                                                                     {showCpf ? (
                                                                         <div className="flex items-center gap-2">
-                                                                            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading font-mono">{customer.cpf}</span>
+                                                                            <span className="text-sm font-bold text-brand-dark dark:text-dark-heading">{formatCPF(customer.cpf)}</span>
                                                                             <Button
                                                                                 variant="link"
                                                                                 size="sm"

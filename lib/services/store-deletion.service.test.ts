@@ -214,9 +214,7 @@ describe("StoreDeletionService", () => {
         p_actor_user_id: "owner-1",
       })
       expect(mockProcessR2Batch).toHaveBeenCalledWith(100)
-      expect(mockPipelineDel).toHaveBeenCalledWith("data:v2:loja:store-branch")
-      expect(mockPipelineDel).toHaveBeenCalledWith("data:v2:produto:prod-1")
-      expect(mockPipelineDel).toHaveBeenCalledWith("data:v2:servico:serv-1")
+      expect(mockPipelineDel).not.toHaveBeenCalled()
       expect(mockInvalidateStoreCache).toHaveBeenCalledWith("store-branch", "partner-1", "filial-sul", { silent: false })
       expect(mockRemoveFromExploreRedis).toHaveBeenCalledWith("store-branch", "loja", false)
       expect(mockRevalidateExploreSearch).toHaveBeenCalledWith({ silent: false })
