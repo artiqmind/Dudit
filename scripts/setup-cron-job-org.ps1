@@ -48,12 +48,18 @@
   # === DEPOIS DE TROCAR/ROTACIONAR SECRETS NO RAILWAY ===
   powershell -ExecutionPolicy Bypass -File .\scripts\setup-cron-job-org.ps1 -UpdateSecret -DryRun
   powershell -ExecutionPolicy Bypass -File .\scripts\setup-cron-job-org.ps1 -UpdateSecret
+
+.EXAMPLE
+  # === ESCALONAR OS HORARIOS DOS JOBS EXISTENTES (SEM DELETAR/RECRIAR) ===
+  powershell -ExecutionPolicy Bypass -File .\scripts\setup-cron-job-org.ps1 -UpdateSchedule -DryRun
+  powershell -ExecutionPolicy Bypass -File .\scripts\setup-cron-job-org.ps1 -UpdateSchedule
 #>
 param(
   [string]$AppUrl = $env:APP_URL,
   [switch]$DryRun,
   [switch]$IncludeOptional,
-  [switch]$UpdateSecret
+  [switch]$UpdateSecret,
+  [switch]$UpdateSchedule
 )
 
 $ErrorActionPreference = "Stop"
@@ -173,74 +179,159 @@ if ($UpdateSecret) {
   exit 0
 }
 
-$every10 = @(0, 10, 20, 30, 40, 50)
-$every15 = @(0, 15, 30, 45)
-$every30 = @(0, 30)
-$hourly  = @(0)
+# Horarios escalonados para evitar que varios crons disparem no mesmo segundo
+# (minutos 0, 15, 30, 45 ficam livres para superfrete-reconcile e process-r2-cleanup).
+$every10_a = @(2, 12, 22, 32, 42, 52)
+$every10_b = @(4, 14, 24, 34, 44, 54)
+$every10_c = @(7, 17, 27, 37, 47, 57)
+$every5_a  = @(1, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 56)
+$every5_b  = @(3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58)
+$every30_a = @(8, 38)
 
 # requestMethod: 0 = GET, 1 = POST
 $jobs = @(
   @{ Title = "Dudit - Expirar pedidos"
      Path  = "/api/cron/expire-orders"
-     Method = 0; Minutes = $every10; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = $every10_a; Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Libera estoque/pedidos vencidos (so Mercado Pago)." }
 
   @{ Title = "Dudit - Expirar banimentos e suspensoes"
      Path  = "/api/cron/expire-enforcements"
-     Method = 0; Minutes = $every10; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = $every10_b; Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Desbane usuarios e reativa parceiros/lojas/ERP cuja data final de suspensao ja venceu." }
 
   @{ Title = "Dudit - Lembretes e notificacoes"
      Path  = "/api/cron/notification-reminders"
-     Method = 0; Minutes = @(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55); Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = $every5_a; Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Envia notificacoes agendadas (lote 100)." }
 
   @{ Title = "Dudit - Carrinho abandonado"
      Path  = "/api/cron/cart-abandonment-sweep"
-     Method = 0; Minutes = $every30; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = $every30_a; Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Detecta carrinho parado ha 4h e cria notificacao." }
 
   @{ Title = "Dudit - Assinaturas recorrentes"
      Path  = "/api/cron/recurring-subscriptions"
-     Method = 0; Minutes = $hourly; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = @(18); Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Cobra execucoes vencidas + congela janelas de mudanca de preco." }
 
   @{ Title = "Dudit - Auto-confirmar entregas (48h)"
      Path  = "/api/cron/auto-confirm-deliveries"
-     Method = 0; Minutes = $hourly; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = @(28); Hours = @(-1); SecretName = "CRON_SECRET"
      Note  = "Confirma automaticamente entregas sinalizadas ha 48h sem manifestacao do cliente (pula pedidos com devolucao ativa)." }
 
   @{ Title = "Dudit - Processar SLAs e sancoes de devolucoes"
      Path  = "/api/internal/jobs/process-return-slas"
-     Method = 1; Minutes = @(15); Hours = @(-1); SecretName = "INTERNAL_CRON_SECRET"
-     Note  = "A cada hora (minuto 15): vence SLAs de 2 dias uteis, congela vitrines com pendencias criticas e reabilita vitrines regularizadas." }
+     Method = 1; Minutes = @(48); Hours = @(-1); SecretName = "INTERNAL_CRON_SECRET"
+     Note  = "A cada hora (minuto 48): vence SLAs de 2 dias uteis, congela vitrines com pendencias criticas e reabilita vitrines regularizadas." }
 
   @{ Title = "Dudit - Conciliar assinaturas (MP)"
      Path  = "/api/cron/reconcile-subscriptions"
-     Method = 0; Minutes = @(0); Hours = @(6); SecretName = "CRON_SECRET"
-     Note  = "Diario 06:00 UTC (03:00 BRT): relê status no Mercado Pago." }
+     Method = 0; Minutes = @(23); Hours = @(6); SecretName = "CRON_SECRET"
+     Note  = "Diario 06:23 UTC (03:23 BRT): rele status no Mercado Pago." }
 
   @{ Title = "Dudit - Backup do banco"
      Path  = "/api/internal/jobs/backup-database"
-     Method = 1; Minutes = @(30); Hours = @(6); SecretName = "BACKUP_CRON_SECRET"
-     Note  = "Diario 06:30 UTC (03:30 BRT). Requer R2 + BACKUP_ENCRYPTION_KEY_BASE64." }
+     Method = 1; Minutes = @(35); Hours = @(6); SecretName = "BACKUP_CRON_SECRET"
+     Note  = "Diario 06:35 UTC (03:35 BRT). Requer R2 + BACKUP_ENCRYPTION_KEY_BASE64." }
 
   # ---- Opcionais (so com -IncludeOptional) ----
   @{ Title = "Dudit - Outbox de webhooks"
      Path  = "/api/internal/jobs/process-pending-webhooks"
-     Method = 1; Minutes = @(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55); Hours = @(-1); SecretName = "INTERNAL_CRON_SECRET"
+     Method = 1; Minutes = $every5_b; Hours = @(-1); SecretName = "INTERNAL_CRON_SECRET"
      Optional = $true; Note = "So se usar Mercado Pago com outbox de webhook." }
 
   @{ Title = "Dudit - Sync busca (Redis/FTS)"
      Path  = "/api/cron/sync-redis"
-     Method = 0; Minutes = @(0); Hours = @(7); SecretName = "CRON_SECRET"
+     Method = 0; Minutes = @(19); Hours = @(7); SecretName = "CRON_SECRET"
      Optional = $true; Note = "Quase no-op hoje; util se voce esquecer de rodar manual." }
 
   @{ Title = "Dudit - Moderacao"
      Path  = "/api/moderation/process"
-     Method = 1; Minutes = $every10; Hours = @(-1); SecretName = "CRON_SECRET"
+     Method = 1; Minutes = $every10_c; Hours = @(-1); SecretName = "CRON_SECRET"
      Optional = $true; Note = "So se usar a fila de moderacao." }
 )
+
+if ($UpdateSchedule) {
+  if (-not $env:CRONJOB_API_KEY) {
+    throw "Defina `$env:CRONJOB_API_KEY para atualizar os horarios dos jobs."
+  }
+
+  $existingJobs = @((Invoke-RestMethod -Uri $apiUrl -Method Get -Headers $apiHeaders -UseBasicParsing).jobs)
+  if ($existingJobs.Count -eq 0) {
+    Write-Host "Nenhum job encontrado na conta." -ForegroundColor Yellow
+    exit 0
+  }
+
+  $byPath = @{}
+  foreach ($j in $jobs) { $byPath[$j.Path] = $j }
+
+  $updated = 0
+  $skipped = 0
+  $failed = 0
+  $first = $true
+
+  foreach ($job in $existingJobs | Sort-Object jobId) {
+    if (-not $first) { Start-Sleep -Milliseconds 500 }
+    $first = $false
+
+    $path = ([uri]$job.url).AbsolutePath
+    $target = $byPath[$path]
+    if (-not $target) {
+      Write-Host "SKIP (sem regra de escalonamento) $($job.jobId) $path" -ForegroundColor DarkGray
+      $skipped++
+      continue
+    }
+
+    $desiredMinutes = ($target.Minutes -join ",")
+    $desiredHours = ($target.Hours -join ",")
+    $currentMinutes = (@($job.schedule.minutes) -join ",")
+    $currentHours = (@($job.schedule.hours) -join ",")
+
+    if ($currentMinutes -eq $desiredMinutes -and $currentHours -eq $desiredHours) {
+      Write-Host "OK (ja escalonado) $($job.jobId) | $path | min=[$desiredMinutes] h=[$desiredHours]" -ForegroundColor DarkGray
+      $skipped++
+      continue
+    }
+
+    if ($DryRun) {
+      Write-Host "WOULD PATCH $($job.jobId) | $path | min [$currentMinutes] -> [$desiredMinutes] | h [$currentHours] -> [$desiredHours]" -ForegroundColor Cyan
+      continue
+    }
+
+    try {
+      $payload = @{
+        job = @{
+          schedule = @{
+            timezone  = "UTC"
+            expiresAt = 0
+            hours     = $target.Hours
+            mdays     = @(-1)
+            minutes   = $target.Minutes
+            months    = @(-1)
+            wdays     = @(-1)
+          }
+        }
+      } | ConvertTo-Json -Depth 6 -Compress
+
+      Invoke-RestMethod -Uri "$apiUrl/$($job.jobId)" -Method Patch -Headers $apiHeaders `
+        -ContentType "application/json" -Body $payload -UseBasicParsing | Out-Null
+
+      Write-Host "OK   $($job.jobId) | $path | min=[$desiredMinutes] h=[$desiredHours]" -ForegroundColor Green
+      $updated++
+    } catch {
+      Write-Host "FAIL $($job.jobId) ($path): $($_.Exception.Message)" -ForegroundColor Red
+      $failed++
+    }
+  }
+
+  if ($DryRun) {
+    Write-Host "`nDry run: nada foi alterado." -ForegroundColor Yellow
+  } else {
+    Write-Host "`nAtualizados: $updated | Ja estavam ok: $skipped | Falharam: $failed" -ForegroundColor Green
+  }
+  exit 0
+}
 
 $created = 0
 $failed = 0

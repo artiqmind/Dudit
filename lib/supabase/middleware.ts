@@ -99,6 +99,171 @@ function isPublicPath(pathname: string): boolean {
 }
 
 // ============================================================================
+// PRECOMPUTED CSP HEADER (Computed once at module load instead of per-request)
+// ============================================================================
+const PRECOMPUTED_CSP_HEADER = (() => {
+  const r2MediaOrigins = [process.env.NEXT_PUBLIC_R2_CDN_URL, process.env.NEXT_PUBLIC_R2_PUBLIC_DEV_URL]
+    .filter(Boolean)
+    .map((raw) => {
+      try {
+        const href = String(raw).startsWith("http") ? String(raw) : `https://${raw}`
+        return new URL(href).origin
+      } catch {
+        return null
+      }
+    })
+    .filter((origin, index, list): origin is string => !!origin && list.indexOf(origin) === index)
+    .join(" ")
+
+  const sentryDsnOrigin = (() => {
+    const rawDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN
+    if (!rawDsn) return ""
+
+    try {
+      const origin = new URL(rawDsn).origin
+      return new URL(rawDsn).hostname.endsWith(".sentry.io") ? origin : ""
+    } catch {
+      return ""
+    }
+  })()
+
+  const sentryConnectOrigins = [
+    sentryDsnOrigin,
+    "https://*.ingest.us.sentry.io",
+    "https://*.ingest.sentry.io",
+  ]
+    .filter(Boolean)
+    .join(" ")
+
+  const posthogOrigins = [
+    "https://*.posthog.com",
+    "https://us.i.posthog.com",
+    "https://us-assets.i.posthog.com",
+    "https://eu.i.posthog.com",
+    "https://eu-assets.i.posthog.com",
+  ].join(" ")
+
+  const cspHeader = `
+    default-src 'self';
+    worker-src 'self' blob:;
+    child-src 'self' blob: https://*.googlesyndication.com https://*.doubleclick.net https://googleads.g.doubleclick.net https://*.google https://challenges.cloudflare.com;
+    media-src 'self' blob: ${r2MediaOrigins} https://*.r2.cloudflarestorage.com;
+    script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === 'development' ? "'unsafe-eval'" : ''} https://challenges.cloudflare.com
+        ${posthogOrigins}
+        https://sdk.mercadopago.com 
+        https://www.mercadopago.com 
+        https://*.mercadopago.com 
+        https://maps.googleapis.com 
+        https://*.googleapis.com 
+        https://*.google.com 
+        https://*.google
+        https://*.gstatic.com 
+        https://api.mapbox.com 
+        https://cdn.jsdelivr.net 
+        https://va.vercel-scripts.com 
+        https://http2.mlstatic.com 
+        https://*.mlstatic.com 
+        https://secure.mlstatic.com
+        https://static.cloudflareinsights.com 
+        https://*.cloudflare.com 
+        https://accounts.google.com 
+        https://apis.google.com
+        https://connect.facebook.net
+        https://www.facebook.com
+        https://*.facebook.com
+        https://pagead2.googlesyndication.com
+        https://*.googlesyndication.com
+        https://*.doubleclick.net
+        https://googleads.g.doubleclick.net
+        https://*.adtrafficquality.google
+        https://*.googletagservices.com
+        https://www.googletagservices.com
+        https://dudit.com.br
+        https://www.dudit.com.br;
+    connect-src 'self' data: blob: 
+        ${sentryConnectOrigins}
+        ${posthogOrigins}
+        https://*.supabase.co wss://*.supabase.co ${process.env.NEXT_PUBLIC_SUPABASE_URL || ''} wss://${process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/^https:\/\//, '') || ''} 
+        https://dudit.com.br
+        https://www.dudit.com.br
+        https://api.mercadopago.com 
+        https://checkout.mercadopago.com
+        https://*.mercadopago.com 
+        https://events.mercadopago.com 
+        https://maps.googleapis.com 
+        https://*.googleapis.com 
+        https://*.google.com 
+        https://*.google
+        https://*.adtrafficquality.google
+        https://*.adservice.google.com
+        https://*.adservice.google.com.br
+        https://*.googletagservices.com
+        https://api.mapbox.com 
+        https://events.mapbox.com 
+        https://*.tiles.mapbox.com 
+        https://http2.mlstatic.com 
+        https://*.mlstatic.com 
+        https://www.mercadolibre.com 
+        https://api.mercadolibre.com
+        https://www.google-analytics.com 
+        https://stats.g.doubleclick.net 
+        https://pagead2.googlesyndication.com
+        https://*.googlesyndication.com
+        https://googleads.g.doubleclick.net
+        https://*.doubleclick.net
+        https://cloudflareinsights.com 
+        https://*.cloudflare.com
+        https://*.r2.cloudflarestorage.com
+        https://img.dudit.com.br
+        https://nominatim.openstreetmap.org
+        https://vimeo.com
+        https://www.facebook.com
+        https://web.facebook.com
+        https://*.facebook.com
+        https://graph.facebook.com
+        https://connect.facebook.net;
+    frame-src 'self' https://challenges.cloudflare.com 
+        https://sdk.mercadopago.com 
+        https://www.mercadopago.com 
+        https://*.mercadopago.com 
+        https://checkout.mercadopago.com
+        https://accounts.google.com
+        https://*.google.com
+        https://*.google
+        https://*.adtrafficquality.google
+        https://googleads.g.doubleclick.net
+        https://*.doubleclick.net
+        https://pagead2.googlesyndication.com
+        https://tpc.googlesyndication.com
+        https://*.googlesyndication.com
+        https://www.mercadolibre.com
+        https://www.youtube.com
+        https://www.youtube-nocookie.com
+        https://player.vimeo.com
+        https://www.facebook.com
+        https://web.facebook.com
+        https://*.facebook.com;
+    img-src 'self' data: https: blob: 
+        https://*.googleapis.com 
+        https://*.gstatic.com 
+        https://maps.gstatic.com 
+        https://api.mapbox.com 
+        https://*.tiles.mapbox.com 
+        https://http2.mlstatic.com 
+        https://*.mlstatic.com 
+        https://*.r2.cloudflarestorage.com
+        https://www.google-analytics.com 
+        https://stats.g.doubleclick.net;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://api.mapbox.com;
+    font-src 'self' https://fonts.gstatic.com https://fonts.cdnfonts.com data:;
+    frame-ancestors 'none';
+    base-uri 'self';
+    form-action 'self';
+  `
+  return cspHeader.replace(/\s{2,}/g, ' ').trim()
+})()
+
+// ============================================================================
 // MIDDLEWARE PRINCIPAL
 // ============================================================================
 export async function middleware(request: NextRequest) {
@@ -328,171 +493,8 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 2. SECURITY: CSP headers
-  // Note: We use 'unsafe-inline' for script-src because Next.js App Router
-  // generates inline scripts for hydration that cannot receive a nonce
-  // without complex per-component propagation. This is the standard
-  // approach for Next.js apps in production.
-
-  const r2MediaOrigins = [process.env.NEXT_PUBLIC_R2_CDN_URL, process.env.NEXT_PUBLIC_R2_PUBLIC_DEV_URL]
-    .filter(Boolean)
-    .map((raw) => {
-      try {
-        const href = String(raw).startsWith("http") ? String(raw) : `https://${raw}`
-        return new URL(href).origin
-      } catch {
-        return null
-      }
-    })
-    .filter((origin, index, list): origin is string => !!origin && list.indexOf(origin) === index)
-    .join(" ")
-
-  const sentryDsnOrigin = (() => {
-    const rawDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN
-    if (!rawDsn) return ""
-
-    try {
-      const origin = new URL(rawDsn).origin
-      return new URL(rawDsn).hostname.endsWith(".sentry.io") ? origin : ""
-    } catch {
-      return ""
-    }
-  })()
-
-  const sentryConnectOrigins = [
-    sentryDsnOrigin,
-    "https://*.ingest.us.sentry.io",
-    "https://*.ingest.sentry.io",
-  ]
-    .filter(Boolean)
-    .join(" ")
-
-  const posthogOrigins = [
-    "https://*.posthog.com",
-    "https://us.i.posthog.com",
-    "https://us-assets.i.posthog.com",
-    "https://eu.i.posthog.com",
-    "https://eu-assets.i.posthog.com",
-  ].join(" ")
-
-  const cspHeader = `
-    default-src 'self';
-    worker-src 'self' blob:;
-    child-src 'self' blob: https://*.googlesyndication.com https://*.doubleclick.net https://googleads.g.doubleclick.net https://*.google https://challenges.cloudflare.com;
-    media-src 'self' blob: ${r2MediaOrigins} https://*.r2.cloudflarestorage.com;
-    script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === 'development' ? "'unsafe-eval'" : ''} https://challenges.cloudflare.com
-        ${posthogOrigins}
-        https://sdk.mercadopago.com 
-        https://www.mercadopago.com 
-        https://*.mercadopago.com 
-        https://maps.googleapis.com 
-        https://*.googleapis.com 
-        https://*.google.com 
-        https://*.google
-        https://*.gstatic.com 
-        https://api.mapbox.com 
-        https://cdn.jsdelivr.net 
-        https://va.vercel-scripts.com 
-        https://http2.mlstatic.com 
-        https://*.mlstatic.com 
-        https://secure.mlstatic.com
-        https://static.cloudflareinsights.com 
-        https://*.cloudflare.com 
-        https://accounts.google.com 
-        https://apis.google.com
-        https://connect.facebook.net
-        https://www.facebook.com
-        https://*.facebook.com
-        https://pagead2.googlesyndication.com
-        https://*.googlesyndication.com
-        https://*.doubleclick.net
-        https://googleads.g.doubleclick.net
-        https://*.adtrafficquality.google
-        https://*.googletagservices.com
-        https://www.googletagservices.com
-        https://dudit.com.br
-        https://www.dudit.com.br;
-    connect-src 'self' data: blob: 
-        ${sentryConnectOrigins}
-        ${posthogOrigins}
-        https://*.supabase.co wss://*.supabase.co ${process.env.NEXT_PUBLIC_SUPABASE_URL || ''} wss://${process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/^https:\/\//, '') || ''} 
-        https://dudit.com.br
-        https://www.dudit.com.br
-        https://api.mercadopago.com 
-        https://checkout.mercadopago.com
-        https://*.mercadopago.com 
-        https://events.mercadopago.com 
-        https://maps.googleapis.com 
-        https://*.googleapis.com 
-        https://*.google.com 
-        https://*.google
-        https://*.adtrafficquality.google
-        https://*.adservice.google.com
-        https://*.adservice.google.com.br
-        https://*.googletagservices.com
-        https://api.mapbox.com 
-        https://events.mapbox.com 
-        https://*.tiles.mapbox.com 
-        https://http2.mlstatic.com 
-        https://*.mlstatic.com 
-        https://www.mercadolibre.com 
-        https://api.mercadolibre.com
-        https://www.google-analytics.com 
-        https://stats.g.doubleclick.net 
-        https://pagead2.googlesyndication.com
-        https://*.googlesyndication.com
-        https://googleads.g.doubleclick.net
-        https://*.doubleclick.net
-        https://cloudflareinsights.com 
-        https://*.cloudflare.com
-        https://*.r2.cloudflarestorage.com
-        https://img.dudit.com.br
-        https://nominatim.openstreetmap.org
-        https://vimeo.com
-        https://www.facebook.com
-        https://web.facebook.com
-        https://*.facebook.com
-        https://graph.facebook.com
-        https://connect.facebook.net;
-    frame-src 'self' https://challenges.cloudflare.com 
-        https://sdk.mercadopago.com 
-        https://www.mercadopago.com 
-        https://*.mercadopago.com 
-        https://checkout.mercadopago.com
-        https://accounts.google.com
-        https://*.google.com
-        https://*.google
-        https://*.adtrafficquality.google
-        https://googleads.g.doubleclick.net
-        https://*.doubleclick.net
-        https://pagead2.googlesyndication.com
-        https://tpc.googlesyndication.com
-        https://*.googlesyndication.com
-        https://www.mercadolibre.com
-        https://www.youtube.com
-        https://www.youtube-nocookie.com
-        https://player.vimeo.com
-        https://www.facebook.com
-        https://web.facebook.com
-        https://*.facebook.com;
-    img-src 'self' data: https: blob: 
-        https://*.googleapis.com 
-        https://*.gstatic.com 
-        https://maps.gstatic.com 
-        https://api.mapbox.com 
-        https://*.tiles.mapbox.com 
-        https://http2.mlstatic.com 
-        https://*.mlstatic.com 
-        https://*.r2.cloudflarestorage.com
-        https://www.google-analytics.com 
-        https://stats.g.doubleclick.net;
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://api.mapbox.com;
-    font-src 'self' https://fonts.gstatic.com https://fonts.cdnfonts.com data:;
-    frame-ancestors 'none';
-    base-uri 'self';
-    form-action 'self';
-  `
-  const contentSecurityPolicyHeaderValue = cspHeader.replace(/\s{2,}/g, ' ').trim()
+  // 2. SECURITY: CSP headers (precomputed once at module load)
+  const contentSecurityPolicyHeaderValue = PRECOMPUTED_CSP_HEADER
 
   // Prepara os headers iniciais
   const requestHeaders = new Headers(request.headers)

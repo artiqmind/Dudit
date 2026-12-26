@@ -42,6 +42,14 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
+  // Fast-path health probe: skip CSP string building, UUID generation, and Supabase middleware
+  if (path === "/api/health") {
+    const res = NextResponse.next()
+    res.headers.set("X-Content-Type-Options", "nosniff")
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate")
+    return res
+  }
+
   // Rota dedicada de captura de indicação (/r/CODIGO) e lookups públicos leves (/api/cep, /api/cnpj):
   // não precisam passar pelo middleware do Supabase (sem sessão/manutenção/roundtrip extra)
   if (path.startsWith("/r/") || path === "/api/cep" || path === "/api/cnpj") {

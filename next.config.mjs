@@ -486,10 +486,10 @@ const sentryConfig = withSentryConfig(withSerwist(nextConfig), {
   // Keep source-map upload bounded for the MVP build while preserving stack traces.
   widenClientFileUpload: false,
 
-  // Route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers and CORS issues.
-  // This can increase your server load as well as your hosting bill.
-  // Note: The configured route is excluded from Next.js middleware to avoid interfering with client-side error reporting.
-  tunnelRoute: "/monitoring",
+  // Disabled tunnelRoute ("/monitoring"): proxying browser Sentry envelopes through
+  // the single Railway Next.js replica added 47 slow requests (>=2s, up to 10.5s) and
+  // 500/502s. Browser errors go directly to *.ingest.us.sentry.io (already in CSP).
+  // Server-side error capture is completely unaffected.
 
   webpack: {
     // Keep automatic capture enabled for App Router pages, route handlers and server actions.

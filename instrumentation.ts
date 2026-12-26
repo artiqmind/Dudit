@@ -41,45 +41,19 @@ export async function register() {
 
     await import("./sentry.server.config");
 
-    // Optional, low-overhead memory diagnostics for correlating Railway RSS
-    // peaks with Node.js heap and native allocations. Disabled unless explicitly
-    // enabled in the deployment environment; emits no request or user data.
-    if (process.env.DUDIT_MEMORY_DIAGNOSTICS === "true") {
+    // Optional, low-overhead runtime diagnostics (memory, V8 GC, Event Loop delay,
+    // and CPU utilization) for correlating Railway latency spikes with Node.js runtime
+    // behavior. Emits no request, user, token, or payload data.
+    if (
+      process.env.DUDIT_MEMORY_DIAGNOSTICS === "true" ||
+      process.env.DUDIT_RUNTIME_TELEMETRY === "true"
+    ) {
       const parsedInterval = Number(process.env.DUDIT_MEMORY_DIAGNOSTICS_INTERVAL_MS);
       const intervalMs = Number.isFinite(parsedInterval) && parsedInterval >= 1_000
         ? parsedInterval
         : 10_000;
-      // pid + replica tornam visível quando duas amostras intercaladas são, na
-      // verdade, dois processos diferentes (réplicas ou deploy antigo drenando)
-      // em vez de um único processo oscilando.
-      const replica = process.env.RAILWAY_REPLICA_ID
-        || process.env.RAILWAY_DEPLOYMENT_ID
-        || process.env.HOSTNAME
-        || null;
-      const { getHeapStatistics } = await import("node:v8");
-      const toMiB = (bytes: number) => Math.round((bytes / 1_048_576) * 10) / 10;
-
-      const memorySampleInterval = setInterval(() => {
-        const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
-        // heapLimitMiB é o teto efetivo do V8 neste processo: com
-        // --max-old-space-size=320 fica ~350; sem a flag passa de 2000. É como
-        // confirmar, pelo log, que o start realmente aplicou o teto.
-        const heapLimit = getHeapStatistics().heap_size_limit;
-        console.info("[DUDIT_MEMORY]", JSON.stringify({
-          timestamp: new Date().toISOString(),
-          pid: process.pid,
-          replica,
-          uptimeSeconds: Math.round(process.uptime()),
-          rssMiB: toMiB(rss),
-          heapTotalMiB: toMiB(heapTotal),
-          heapUsedMiB: toMiB(heapUsed),
-          heapLimitMiB: toMiB(heapLimit),
-          externalMiB: toMiB(external),
-          arrayBuffersMiB: toMiB(arrayBuffers),
-        }));
-      }, intervalMs);
-
-      memorySampleInterval.unref();
+      const { startRuntimeDiagnostics } = await import("./lib/observability/runtime-metrics");
+      startRuntimeDiagnostics(intervalMs);
     }
 
     // Catch and safely ignore client disconnection / abort events
