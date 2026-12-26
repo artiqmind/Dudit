@@ -78,14 +78,19 @@ export function ReferralHomeBanner() {
             </div>
 
             {/* Bloco do Meio: Código de Convite */}
-            <div className="lg:col-span-3 rounded-2xl bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-brand-dark dark:text-dark-heading">
-                        Seu código de convite
-                    </span>
-                    <span className="w-7 h-7 rounded-lg border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/30 flex items-center justify-center text-brand-inactive-text dark:text-dark-body shrink-0">
-                        <LinkIcon size={14} />
-                    </span>
+            <div className="lg:col-span-3 rounded-[24px] bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-5 flex flex-col justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                        <LinkIcon size={18} />
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                            Seu código de convite
+                        </h3>
+                        <p className="text-[13px] font-medium text-brand-inactive-text dark:text-dark-body mt-0.5">
+                            Ganhe {percentLabel} recorrente por indicado
+                        </p>
+                    </div>
                 </div>
 
                 <div className="rounded-xl border border-dashed border-brand-border dark:border-dark-border bg-brand-gray/30 dark:bg-dark-background/40 py-3 px-3 text-center">
@@ -122,15 +127,20 @@ export function ReferralHomeBanner() {
                         router.push("/erp/configuracoes?tab=assinatura&subtab=indicacoes")
                     }
                 }}
-                className="lg:col-span-3 rounded-2xl bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-4 flex flex-col justify-between gap-3 cursor-pointer hover:border-brand-green/60 transition-colors"
+                className="lg:col-span-3 rounded-[24px] bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border p-5 flex flex-col justify-between gap-4 cursor-pointer hover:border-brand-green/60 transition-colors"
             >
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-brand-dark dark:text-dark-heading">
-                        Sua rede de convidados
-                    </span>
-                    <span className="w-7 h-7 rounded-lg border border-brand-border dark:border-dark-border bg-brand-gray/40 dark:bg-dark-border/30 flex items-center justify-center text-brand-inactive-text dark:text-dark-body shrink-0">
-                        <Users size={14} />
-                    </span>
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-brand-green-light dark:bg-dark-border/50 flex items-center justify-center text-brand-dark dark:text-dark-heading shrink-0">
+                        <Users size={18} />
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                            Sua rede de convidados
+                        </h3>
+                        <p className="text-[13px] font-medium text-brand-inactive-text dark:text-dark-body mt-0.5">
+                            {loading ? "Carregando..." : `${totalReferrals} negócio${totalReferrals === 1 ? "" : "s"} na sua rede`}
+                        </p>
+                    </div>
                 </div>
 
                 <div>

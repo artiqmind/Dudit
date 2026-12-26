@@ -778,7 +778,6 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, onNavigate
                                                                         setCarrierStatesDraft(carrierAllowedStates)
                                                                         setIsCarrierStatesModalOpen(true)
                                                                     }}
-                                                                    leftIcon={<SettingsConfigIcon />}
                                                                 >
                                                                     Gerenciar estados
                                                                 </Button>
@@ -912,7 +911,7 @@ export function DeliverySettingsSubPage({ partnerId, storeId, onBack, onNavigate
                                                                         })
                                                                         setIsCarrierRuleModalOpen(true)
                                                                     }}
-                                                                    leftIcon={<PlusIcon />}
+                                                                    leftIcon={<PlusIcon size={14} />}
                                                                 >
                                                                     Adicionar regra
                                                                 </Button>

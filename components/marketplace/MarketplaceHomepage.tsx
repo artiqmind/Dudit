@@ -7,7 +7,6 @@ import { HeroBanner, HorizontalCarousel, ItemCard, VitrineCard } from "./shared-
 import dynamic from "next/dynamic"
 import type { PersonalizedLoadedPayload } from "./PersonalizedRecommendationsSection"
 import { SponsoredAdsCarousel } from "@/components/marketplace/ads/SponsoredAdsCarousel"
-import { HomeSellerBanner } from "./HomeSellerBanner"
 import { IndiqueEGanheBanner } from "./IndiqueEGanheBanner"
 import type { SponsoredAd } from "@/lib/ads/types"
 import type { HomeSection } from "@/app/actions/marketplace/discover"
@@ -16,15 +15,39 @@ import { useLocationRedirect } from "@/hooks/use-location-redirect"
 import { useNotification } from "@/hooks/use-notification"
 import { Button } from "@/components/reusable/Button"
 import { Input } from "@/components/reusable/Input"
-import { AddressFormModal } from "@/components/reusable/AddressFormModal"
-import DefaultModal from "@/components/reusable/DefaultModal"
 import { formatCitySlugWithAccents, getCitiesData } from "@/lib/data/cities-loader"
-import { MarketplaceLandingView } from "./MarketplaceLandingView"
 import { XIcon, SearchIcon, WhatsappIcon, MapPinIcon, CheckIcon, ChevronDownIcon, GlobeIcon, CalendarIcon, TruckIcon } from "@/lib/icons"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import type { LocationContext } from "@/lib/utils/location-label"
-import { QuickAnnounceModal } from "@/components/marketplace/QuickAnnounceModal"
 import { InfoCard } from "../reusable"
+
+const HomeSellerBanner = dynamic(
+    () => import("./HomeSellerBanner").then((mod) => mod.HomeSellerBanner),
+    {
+        ssr: false,
+        loading: () => <div className="py-10 min-h-[340px] md:min-h-[300px]" aria-hidden="true" />,
+    },
+)
+
+const AddressFormModal = dynamic(
+    () => import("@/components/reusable/AddressFormModal").then((mod) => mod.AddressFormModal),
+    { ssr: false, loading: () => null },
+)
+
+const DefaultModal = dynamic(
+    () => import("@/components/reusable/DefaultModal"),
+    { ssr: false, loading: () => null },
+)
+
+const MarketplaceLandingView = dynamic(
+    () => import("./MarketplaceLandingView").then((mod) => mod.MarketplaceLandingView),
+    { ssr: false, loading: () => null },
+)
+
+const QuickAnnounceModal = dynamic(
+    () => import("@/components/marketplace/QuickAnnounceModal").then((mod) => mod.QuickAnnounceModal),
+    { ssr: false, loading: () => null },
+)
 
 interface MarketplaceHomeProps {
     sections?: HomeSection[]
@@ -448,11 +471,13 @@ export default function MarketplaceHome({
                     userCoords={userCoords}
                 />
 
-                <QuickAnnounceModal
-                    isOpen={isAnnounceModalOpen}
-                    onClose={() => setIsAnnounceModalOpen(false)}
-                    userProfile={userProfile}
-                />
+                {isAnnounceModalOpen && (
+                    <QuickAnnounceModal
+                        isOpen={isAnnounceModalOpen}
+                        onClose={() => setIsAnnounceModalOpen(false)}
+                        userProfile={userProfile}
+                    />
+                )}
 
                 {renderAddressModal()}
                 {renderVisitorModal()}
@@ -674,11 +699,13 @@ export default function MarketplaceHome({
                     })}
                 </div>
 
-                <QuickAnnounceModal
-                    isOpen={isAnnounceModalOpen}
-                    onClose={() => setIsAnnounceModalOpen(false)}
-                    userProfile={userProfile}
-                />
+                {isAnnounceModalOpen && (
+                    <QuickAnnounceModal
+                        isOpen={isAnnounceModalOpen}
+                        onClose={() => setIsAnnounceModalOpen(false)}
+                        userProfile={userProfile}
+                    />
+                )}
 
                 {renderAddressModal()}
                 {renderVisitorModal()}

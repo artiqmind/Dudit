@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useRef, useEffect, useMemo, memo, useCallback, useTransition } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { useRouter, usePathname } from "next/navigation"
@@ -18,17 +19,33 @@ import { useUserSession } from "@/hooks/use-user-session"
 import { useAddressSync } from "@/lib/utils/address-sync"
 import { useTransitionDirection } from "@/providers/transition-provider"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
-import { NotificationsSheet } from "@/components/notifications/NotificationsSheet"
 import { useNotifications } from "@/hooks/use-notifications"
 import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
 import { formatCitySlugWithAccents, getCachedCityNamesMap, getCityNamesMap } from "@/lib/data/cities-loader"
 import { IconPlaceholder } from "../reusable"
-import { GeneralFeedbackModal } from "@/components/feedback/GeneralFeedbackModal"
-import { QuickAnnounceModal } from "@/components/marketplace/QuickAnnounceModal"
 import { SearchRegionSelector } from "@/components/marketplace/SearchRegionSelector"
-import { DeliveryAddressModal } from "@/components/marketplace/DeliveryAddressModal"
 import { useModalLayer } from "@/lib/modal-stack"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
+
+const NotificationsSheet = dynamic(
+    () => import("@/components/notifications/NotificationsSheet").then((mod) => mod.NotificationsSheet),
+    { ssr: false, loading: () => null },
+)
+
+const GeneralFeedbackModal = dynamic(
+    () => import("@/components/feedback/GeneralFeedbackModal").then((mod) => mod.GeneralFeedbackModal),
+    { ssr: false, loading: () => null },
+)
+
+const QuickAnnounceModal = dynamic(
+    () => import("@/components/marketplace/QuickAnnounceModal").then((mod) => mod.QuickAnnounceModal),
+    { ssr: false, loading: () => null },
+)
+
+const DeliveryAddressModal = dynamic(
+    () => import("@/components/marketplace/DeliveryAddressModal").then((mod) => mod.DeliveryAddressModal),
+    { ssr: false, loading: () => null },
+)
 
 const COMMON_CITY_ACCENTS: Record<string, string> = {
     "sao-paulo": "São Paulo",
@@ -1394,32 +1411,41 @@ const Header: React.FC<HeaderProps> = ({
                 </div>
             </header>
 
-            <NotificationsSheet
-                isOpen={notifications.panelOpen}
-                onClose={() => notifications.setPanelOpen(false)}
-                notifications={notifications}
-            />
+            {notifications.panelOpen && (
+                <NotificationsSheet
+                    isOpen={notifications.panelOpen}
+                    onClose={() => notifications.setPanelOpen(false)}
+                    notifications={notifications}
+                />
+            )}
 
-            <QuickAnnounceModal
-                isOpen={isAnnounceModalOpen}
-                onClose={() => setIsAnnounceModalOpen(false)}
-                userProfile={profile}
-            />
+            {isAnnounceModalOpen && (
+                <QuickAnnounceModal
+                    isOpen={isAnnounceModalOpen}
+                    onClose={() => setIsAnnounceModalOpen(false)}
+                    userProfile={profile}
+                />
+            )}
 
-            <DeliveryAddressModal
-                isOpen={isAddressModalOpen}
-                onClose={() => setIsAddressModalOpen(false)}
-                user={user}
-                onAddressSelected={(addr, nextCitySlug) => {
-                    if (addr) setActiveDeliveryAddress(addr)
-                    if (nextCitySlug) setCitySlug(nextCitySlug)
-                    void mutateSession()
-                }}
-            />
-            <GeneralFeedbackModal
-                isOpen={isFeedbackOpen}
-                onClose={() => setIsFeedbackOpen(false)}
-            />
+            {isAddressModalOpen && (
+                <DeliveryAddressModal
+                    isOpen={isAddressModalOpen}
+                    onClose={() => setIsAddressModalOpen(false)}
+                    user={user}
+                    onAddressSelected={(addr, nextCitySlug) => {
+                        if (addr) setActiveDeliveryAddress(addr)
+                        if (nextCitySlug) setCitySlug(nextCitySlug)
+                        void mutateSession()
+                    }}
+                />
+            )}
+
+            {isFeedbackOpen && (
+                <GeneralFeedbackModal
+                    isOpen={isFeedbackOpen}
+                    onClose={() => setIsFeedbackOpen(false)}
+                />
+            )}
         </>
     )
 }

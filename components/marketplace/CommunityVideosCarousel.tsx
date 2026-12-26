@@ -46,6 +46,8 @@ export function CommunityVideosCarousel({
   const searchParams = useSearchParams()
   const videoParam = searchParams?.get("video") || null
   const deepLinkedRef = useRef<string | null>(null)
+  const openedViaPushStateRef = useRef(false)
+  const viewedInSessionRef = useRef<Set<string>>(new Set())
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null)
   const [videoDataCache, setVideoDataCache] = useState<Map<string, any>>(new Map())
   const [interestSummary, setInterestSummary] = useState<UserInterestSummary | null>(null)
@@ -210,26 +212,94 @@ export function CommunityVideosCarousel({
       if (video) {
         setVideoDataCache((prev) => new Map(prev).set(videoId, video))
       }
+      viewedInSessionRef.current.add(videoId)
+      deepLinkedRef.current = videoId
       setSelectedVideoId(videoId)
       if (typeof window !== "undefined") {
         const url = new URL(window.location.href)
         url.searchParams.set("video", videoId)
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`
+        if (!openedViaPushStateRef.current) {
+          openedViaPushStateRef.current = true
+          window.history.pushState(
+            { ...(window.history.state || {}), duditVideoModal: true, videoId },
+            "",
+            nextUrl,
+          )
+        } else {
+          window.history.replaceState(
+            { ...(window.history.state || {}), duditVideoModal: true, videoId },
+            "",
+            nextUrl,
+          )
+        }
       }
     },
     [orderedVideos],
   )
 
+  const handleSelectVideo = useCallback(
+    (videoId: string) => {
+      const video = orderedVideos.find((v) => v.id === videoId)
+      if (video) {
+        setVideoDataCache((prev) => new Map(prev).set(videoId, video))
+      }
+      if (!viewedInSessionRef.current.has(videoId)) {
+        viewedInSessionRef.current.add(videoId)
+        recordVideoView(videoId).catch(() => { })
+      }
+      deepLinkedRef.current = videoId
+      setSelectedVideoId(videoId)
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href)
+        if (url.searchParams.get("video") !== videoId) {
+          url.searchParams.set("video", videoId)
+          window.history.replaceState(
+            { ...(window.history.state || {}), duditVideoModal: openedViaPushStateRef.current, videoId },
+            "",
+            `${url.pathname}${url.search}${url.hash}`,
+          )
+        }
+      }
+    },
+    [orderedVideos],
+  )
+
+  // Close video modal when user taps browser/mobile Back button
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const handlePopState = () => {
+      const urlVideo = new URLSearchParams(window.location.search).get("video")
+      if (!urlVideo) {
+        openedViaPushStateRef.current = false
+        deepLinkedRef.current = null
+        setSelectedVideoId(null)
+      } else {
+        deepLinkedRef.current = urlVideo
+        setSelectedVideoId(urlVideo)
+      }
+    }
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+  }, [])
+
   // Auto-open video when accessed via shared link (?video=<id>)
   useEffect(() => {
-    if (!videoParam || deepLinkedRef.current === videoParam) return
+    if (!videoParam) {
+      deepLinkedRef.current = null
+      return
+    }
+    if (deepLinkedRef.current === videoParam) return
     deepLinkedRef.current = videoParam
 
-    const found = videos.find((v) => v.id === videoParam)
+    const found = orderedVideos.find((v) => v.id === videoParam)
     if (found) {
       setVideoDataCache((prev) => new Map(prev).set(found.id, found))
       setSelectedVideoId(found.id)
-      recordVideoView(found.id).catch(() => { })
+      if (!viewedInSessionRef.current.has(found.id)) {
+        viewedInSessionRef.current.add(found.id)
+        recordVideoView(found.id).catch(() => { })
+      }
       return
     }
 
@@ -239,7 +309,10 @@ export function CommunityVideosCarousel({
         if (cancelled || !fetched) return
         setVideoDataCache((prev) => new Map(prev).set(fetched.id, fetched))
         setSelectedVideoId(fetched.id)
-        recordVideoView(fetched.id).catch(() => { })
+        if (!viewedInSessionRef.current.has(fetched.id)) {
+          viewedInSessionRef.current.add(fetched.id)
+          recordVideoView(fetched.id).catch(() => { })
+        }
         if (user?.id) {
           getUserLikedCommunityVideoIds([fetched.id])
             .then((liked) => {
@@ -255,15 +328,20 @@ export function CommunityVideosCarousel({
     return () => {
       cancelled = true
     }
-  }, [videoParam, videos, user?.id])
+  }, [videoParam, orderedVideos, user?.id])
 
   const handleClose = useCallback(() => {
     setSelectedVideoId(null)
     if (typeof window !== "undefined") {
-      const url = new URL(window.location.href)
-      if (url.searchParams.has("video")) {
-        url.searchParams.delete("video")
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`)
+      if (openedViaPushStateRef.current) {
+        openedViaPushStateRef.current = false
+        window.history.back()
+      } else {
+        const url = new URL(window.location.href)
+        if (url.searchParams.has("video")) {
+          url.searchParams.delete("video")
+          window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`)
+        }
       }
     }
   }, [])
@@ -302,10 +380,17 @@ export function CommunityVideosCarousel({
       )}
       <VideoModal
         video={selectedVideo}
+        videos={orderedVideos}
         isOpen={!!selectedVideoId}
         onClose={handleClose}
+        onSelectVideo={handleSelectVideo}
         initialLiked={selectedVideo ? likedIds.has(selectedVideo.id) : false}
+        likedIds={likedIds}
+        likesCountOverrides={likesCountOverrides}
         onLikeChanged={handleLikeChanged}
+        hasMore={hasMore}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={handleLoadMore}
       />
     </>
   )

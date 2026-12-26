@@ -380,6 +380,13 @@ async function HomePageContent({
 
     return (
         <>
+            <link
+                rel="preload"
+                as="image"
+                imageSrcSet="/images/banners/BannerComprar-mobile.webp 750w, /images/banners/BannerComprar.webp 1400w"
+                imageSizes="(max-width: 768px) 100vw, 1400px"
+                fetchPriority="high"
+            />
             <MarketplaceHeader currentView="home" userProfile={userProfile} cartCount={cartCount} />
 
             <main className="flex-grow flex flex-col">

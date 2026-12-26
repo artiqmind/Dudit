@@ -2254,7 +2254,7 @@ export function ExplorarPageClient({
                 {hasAnyRawResults && <div className="lg:hidden h-[46px]" />}
 
                 {/* MAIN CONTENT */}
-                <div className={`container mx-auto max-w-[1400px] flex-grow pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing ? 'mt-12' : ''
+                <div className={`container mx-auto max-w-[1400px] flex-grow mt-4 pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing ? 'mt-12' : ''
                     }`}>
                     {/* CATEGORIAS EM CÍRCULOS (type-aware) - sempre visíveis (inclusive quando não há resultados) */}
                     {!query && categoryCircles.length > 0 && !isLandingPage && selectedSection !== "for-you" && (

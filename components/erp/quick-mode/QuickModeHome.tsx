@@ -119,18 +119,25 @@ function buildStages(items: DashboardChecklistItem[]): Stage[] {
         .filter((st) => st.items.length > 0);
 }
 
-function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeName: string }) {
+function ShowcaseOptionsModal({
+    isOpen,
+    onClose,
+    profileUrl,
+    storeName,
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    profileUrl: string;
+    storeName: string;
+}) {
     const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
     const [copied, setCopied] = useState(false);
-    const [showOptionsModal, setShowOptionsModal] = useState(false);
     const { toast } = useToast();
 
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://dudit.com.br";
-    const profileUrl = `${origin}${partnerUrl}`;
-
-    React.useEffect(() => {
-        setQrCodeUrl(`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(profileUrl)}`);
-    }, [profileUrl]);
+    useEffect(() => {
+        if (!isOpen || !profileUrl) return;
+        setQrCodeUrl(`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(profileUrl)}`);
+    }, [isOpen, profileUrl]);
 
     const copyLink = async () => {
         try {
@@ -154,99 +161,80 @@ function VitrineHeroCard({ partnerUrl, storeName }: { partnerUrl: string; storeN
     };
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between">
-            <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                    <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                        Sua Vitrine & Catálogo Online
-                    </h3>
-                    <Button
-                        variant="link"
-                        size="sm"
-                        onClick={() => setShowOptionsModal(true)}
-                        className="text-xs p-0 h-auto hover:underline"
-                    >
-                        Opções da Vitrine
-                    </Button>
+        <DefaultModal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Opções da Vitrine Online"
+            description="Compartilhe seu link, divulgue no WhatsApp ou baixe a placa para o balcão"
+            maxWidth="xl"
+        >
+            <div className="space-y-5 py-1">
+                {/* Link da vitrine + copiar */}
+                <div>
+                    <label className="block text-xs font-semibold text-brand-inactive-text dark:text-dark-body mb-1.5">
+                        Link da sua vitrine
+                    </label>
+                    <div className="flex gap-2">
+                        <Input value={profileUrl} readOnly onChange={() => { }} className="flex-1 min-w-0" />
+                        <Button
+                            variant="outline"
+                            onClick={copyLink}
+                            disabled={!profileUrl}
+                            className="gap-2 shrink-0 h-10"
+                            leftIcon={copied ? <CheckCircleIcon size={16} className="text-brand-green" /> : <CopyIcon size={16} />}
+                        >
+                            {copied ? "Copiado!" : "Copiar"}
+                        </Button>
+                    </div>
                 </div>
 
-                <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">
-                    Compartilhe seu link exclusivo para clientes navegarem pelo seu catálogo e pedirem no WhatsApp.
-                </p>
-
-                {/* Link Box */}
-                <div className="flex gap-2 w-full">
-                    <Input value={profileUrl} readOnly onChange={() => { }} className="flex-1" />
-                    <Button
-                        variant="outline"
-                        onClick={copyLink}
-                        className="gap-2 shrink-0 h-10 w-10"
-                    >
-                        {copied ? <CheckCircleIcon size={16} className="text-brand-green" /> : <CopyIcon size={16} />}
-                    </Button>
-                </div>
-            </div>
-
-            {/* Modal de Opções da Vitrine & QR Code */}
-            {showOptionsModal && (
-                <DefaultModal
-                    isOpen={showOptionsModal}
-                    onClose={() => setShowOptionsModal(false)}
-                    title="Opções da Vitrine Online"
-                    description="Compartilhe seu link, divulgue no WhatsApp ou baixe a placa para o balcão"
-                    maxWidth="xl"
-                >
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center py-2">
-                        {/* QR Code e Link */}
-                        <div className="md:col-span-6 flex flex-col items-center gap-3">
-                            <div className="p-4 bg-white rounded-2xl border border-brand-border">
-                                {qrCodeUrl ? (
-                                    <img
-                                        src={qrCodeUrl}
-                                        alt="QR Code da Loja"
-                                        className="w-44 h-44 object-contain rounded-lg"
-                                    />
-                                ) : (
-                                    <div className="w-44 h-44 bg-brand-gray animate-pulse rounded-lg" />
-                                )}
-                            </div>
-                            <p className="text-xs text-center text-brand-inactive-text dark:text-dark-body max-w-xs font-mono break-all">
-                                {profileUrl}
-                            </p>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                    {/* QR Code */}
+                    <div className="md:col-span-6 flex flex-col items-center gap-2">
+                        <div className="p-4 bg-white rounded-2xl border border-brand-border">
+                            {qrCodeUrl ? (
+                                <img
+                                    src={qrCodeUrl}
+                                    alt="QR Code da Loja"
+                                    className="w-44 h-44 object-contain rounded-lg"
+                                />
+                            ) : (
+                                <div className="w-44 h-44 bg-brand-gray animate-pulse rounded-lg" />
+                            )}
                         </div>
+                        <p className="text-[11px] text-center text-brand-inactive-text dark:text-dark-body">
+                            Aponte a câmera do celular para abrir sua vitrine
+                        </p>
+                    </div>
 
-                        {/* Botões de Ação */}
-                        <div className="md:col-span-6 flex flex-col gap-3">
-                            <Button
-                                className="w-full"
-                                onClick={openWhatsAppShare}
-                                leftIcon={<WhatsappIcon size={16} />}
-                            >
-                                Testar no WhatsApp
-                            </Button>
+                    {/* Botões de Ação */}
+                    <div className="md:col-span-6 flex flex-col gap-3">
+                        <Button
+                            className="w-full"
+                            onClick={openWhatsAppShare}
+                            leftIcon={<WhatsappIcon size={16} />}
+                        >
+                            Enviar no WhatsApp
+                        </Button>
 
-                            <Button
-                                variant="outline"
-                                className="w-full"
-                                onClick={openStore}
-                                leftIcon={<EyeIcon size={16} />}
-                            >
-                                Abrir Vitrine
-                            </Button>
+                        <Button
+                            variant="outline"
+                            className="w-full"
+                            onClick={openStore}
+                            leftIcon={<EyeIcon size={16} />}
+                        >
+                            Abrir Vitrine
+                        </Button>
 
-                            <div className="w-full pt-1">
-                                <QRCodePoster profileUrl={profileUrl} storeName={storeName} />
-                            </div>
+                        <div className="w-full pt-1">
+                            <QRCodePoster profileUrl={profileUrl} storeName={storeName} />
                         </div>
                     </div>
-                </DefaultModal>
-            )}
-        </div>
+                </div>
+            </div>
+        </DefaultModal>
     );
 }
-
-// Alias for backwards compatibility
-const QRCodeCard = VitrineHeroCard;
 
 const DUDIT_SUPPORT_WHATSAPP = "5518996229347";
 
@@ -263,7 +251,15 @@ const helpIconMap: Record<string, React.ComponentType<any>> = {
     InfoIcon,
 };
 
-function HelpCard({ storeName }: { storeName?: string }) {
+function HelpSupportModal({
+    isOpen,
+    onClose,
+    storeName,
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    storeName?: string;
+}) {
     const router = useRouter();
 
     const helpItems = [
@@ -272,51 +268,53 @@ function HelpCard({ storeName }: { storeName?: string }) {
     ];
 
     return (
-        <div className="bg-white dark:bg-dark-surface border border-brand-border dark:border-dark-border rounded-[24px] p-6 h-full flex flex-col justify-between gap-4">
-            <div>
-                <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading leading-tight mb-1">
-                    Ajuda e Suporte
-                </h3>
-                <p className="text-sm text-brand-inactive-text dark:text-dark-body leading-relaxed mb-4">
-                    Estamos aqui para ajudar você e sua empresa a crescer e vender mais.
-                </p>
+        <DefaultModal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Ajuda e Suporte"
+            description="Estamos aqui para ajudar você e sua empresa a crescer e vender mais."
+            maxWidth="md"
+        >
+            <div className="space-y-3 py-1">
+                {helpItems.map((item) => (
+                    <ListItem
+                        key={item.label}
+                        icon={helpIconMap[item.icon] || HelpCircleIcon}
+                        title={item.label}
+                        description={item.description}
+                        onClick={() => {
+                            onClose();
+                            router.push(item.href);
+                        }}
+                        showChevron
+                        className="px-4 py-3 border border-brand-border dark:border-dark-border rounded-2xl hover:border-brand-green/60 transition-colors cursor-pointer"
+                    />
+                ))}
 
-                <div className="space-y-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {helpItems.map((item) => (
-                        <ListItem
-                            key={item.label}
-                            icon={helpIconMap[item.icon] || HelpCircleIcon}
-                            title={item.label}
-                            description={item.description}
-                            onClick={() => router.push(item.href)}
-                            className="border-0 !px-0 !py-0"
-                        />
-                    ))}
-                </div>
+                <a
+                    href={getCatalogAssistWhatsAppUrl(storeName)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onClose}
+                    className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
+                >
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
+                            <WhatsappIcon size={20} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
+                                A gente cadastra pra você
+                            </p>
+                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
+                            </p>
+                        </div>
+                    </div>
+                    <ChevronRightIcon size={18} className="text-brand-green shrink-0" />
+                </a>
             </div>
-
-            <a
-                href={getCatalogAssistWhatsAppUrl(storeName)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
-            >
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
-                        <WhatsappIcon size={18} />
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                            A gente cadastra pra você
-                        </p>
-                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                            Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
-                        </p>
-                    </div>
-                </div>
-                <ChevronRightIcon size={16} className="text-brand-green shrink-0" />
-            </a>
-        </div>
+        </DefaultModal>
     );
 }
 
@@ -324,10 +322,14 @@ function ProgressCard({
     checklist,
     onItemClick,
     onImportClick,
+    showGuide,
+    onOpenGuide,
 }: {
     checklist: DashboardLayout["checklist"];
     onItemClick: (item: DashboardChecklistItem) => void;
     onImportClick: () => void;
+    showGuide?: boolean;
+    onOpenGuide?: () => void;
 }) {
     const [currentStageIdx, setCurrentStageIdx] = useState(0);
 
@@ -368,6 +370,18 @@ function ProgressCard({
                             />
                         </div>
                     </div>
+
+                    {showGuide && onOpenGuide && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={onOpenGuide}
+                            className="mt-4 gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
+                            leftIcon={<SparklesIcon size={14} />}
+                        >
+                            Guia de Configuração
+                        </Button>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-3 mt-4">
@@ -586,15 +600,12 @@ function PlanUpgradeCard({ planSlug, onUpgrade }: { planSlug: string; onUpgrade:
     if (!nextSlug) return null;
 
     return (
-        <ListItem
+        <InfoCard
+            color="green"
             title="Teste grátis"
-            description={descriptions[nextSlug]}
-            icon={<SparklesIcon className="text-brand-green w-5 h-5 shrink-0" />}
-            className="px-4 py-3"
-            right={
-                <Button
-                    onClick={() => onUpgrade(nextSlug as "crescer" | "escalar")}
-                >
+            message={descriptions[nextSlug]}
+            rightElement={
+                <Button onClick={() => onUpgrade(nextSlug as "crescer" | "escalar")}>
                     Ativar plano
                 </Button>
             }
@@ -871,6 +882,14 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
     const [showDeleteModal, setShowDeleteModal] = useState<{ id: string; itemType: 'product' | 'service'; name: string } | null>(null);
     const [showImportModal, setShowImportModal] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+    const [showShowcaseOptions, setShowShowcaseOptions] = useState(false);
+    const [showHelpModal, setShowHelpModal] = useState(false);
+    const [profileUrl, setProfileUrl] = useState("");
+
+    useEffect(() => {
+        const origin = typeof window !== "undefined" ? window.location.origin : "https://dudit.com.br";
+        setProfileUrl(`${origin}${data.partnerUrl || ""}`);
+    }, [data.partnerUrl]);
     const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
         return Boolean(data.onboardingCompleted || data.businessInfo?.onboardingCompleted);
     });
@@ -936,23 +955,33 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                             {data.greeting.subtitle}
                         </p>
                     </div>
-                    {!onboardingCompleted && (
-                        <div className="flex items-center gap-2 shrink-0">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setShowOnboardingWizard(true)}
-                                className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
-                            >
-                                <SparklesIcon size={14} />
-                                Guia de Configuração
-                            </Button>
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowShowcaseOptions(true)}
+                            className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
+                            leftIcon={<LinkIcon size={14} />}
+                        >
+                            Opções da Vitrine
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowHelpModal(true)}
+                            className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
+                            leftIcon={<HelpCircleIcon size={14} />}
+                        >
+                            Ajuda e Suporte
+                        </Button>
+                    </div>
                 </header>
 
                 {/* Aviso amigável de vitrine pausada (ex: SLA de devoluções vencido) */}
                 <ShowcaseSuspendedBanner />
+
+                {/* Teste grátis / Upgrade de plano */}
+                <PlanUpgradeCard planSlug={data.planSlug} onUpgrade={openPlanUpgrade} />
 
                 {/* Banner Indique e Ganhe */}
                 <ReferralHomeBanner />
@@ -970,9 +999,9 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                                         ? "orange"
                                         : alert.type === "warning"
                                             ? "red"
-                                            : undefined
+                                            : "green"
                                 }
-                                bottomElement={
+                                rightElement={
                                     alert.actionLabel &&
                                     alert.actionHref && (
                                         <Button
@@ -1021,19 +1050,14 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                                 checklist={data.checklist}
                                 onItemClick={handleChecklistItemClick}
                                 onImportClick={handleImportClick}
+                                showGuide={!onboardingCompleted}
+                                onOpenGuide={() => setShowOnboardingWizard(true)}
                             />
                         )
                     )}
 
-                    {/* Perfil de Vendedor + Ajuda e Suporte - 2 columns */}
+                    {/* Modo ERP + Dicas + Feedback - 2 columns banners */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <QRCodeCard partnerUrl={data.partnerUrl} storeName={data.storeName || "Sua Loja"} />
-                        <HelpCard storeName={data.storeName || undefined} />
-                    </div>
-
-                    {/* Plano + Modo ERP + Dicas + Feedback - 2 columns banners */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <PlanUpgradeCard planSlug={data.planSlug} onUpgrade={openPlanUpgrade} />
                         {(data.isQuickMode || data.isDesapego) && (
                             <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />
                         )}
@@ -1041,6 +1065,19 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                         <FeedbackCard onOpen={() => setShowFeedbackModal(true)} />
                     </div>
                 </div>
+
+                <ShowcaseOptionsModal
+                    isOpen={showShowcaseOptions}
+                    onClose={() => setShowShowcaseOptions(false)}
+                    profileUrl={profileUrl}
+                    storeName={data.storeName || "Sua Loja"}
+                />
+
+                <HelpSupportModal
+                    isOpen={showHelpModal}
+                    onClose={() => setShowHelpModal(false)}
+                    storeName={data.storeName || undefined}
+                />
 
                 {/* Import Modal */}
                 <ImportOptionsModal

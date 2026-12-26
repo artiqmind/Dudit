@@ -438,7 +438,7 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                                     </>
                                 )}
                                 {deliveryFeeLabel && (
-                                    <span className={`shrink-0 font-semibold ${isFreeDelivery ? "text-[#25600e] dark:text-emerald-400 font-bold" : "text-brand-dark dark:text-dark-heading"}`}>
+                                    <span className={`shrink-0 font-semibold ${isFreeDelivery ? "text-brand-green font-bold" : "text-brand-dark dark:text-dark-heading"}`}>
                                         {deliveryFeeLabel}
                                     </span>
                                 )}
@@ -1020,7 +1020,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                             {showPrice && (referencePrice || showDiscountBadge) && (
                                 <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                                     {referencePrice && (
-                                        <span className="text-[9px] md:text-sm text-brand-inactive-text line-through dark:text-dark-body">
+                                        <span className="text-[9px] md:text-xs text-brand-inactive-text line-through dark:text-dark-body">
                                             {formatCurrency(referencePrice)}
                                         </span>
                                     )}
@@ -1107,7 +1107,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                             {itemType === "produto" && deliveryFeeLabel && isFreeDelivery && (
                                                 <>
                                                     {locationLabel && <span className="w-0.5 h-0.5 rounded-full bg-gray-400 dark:bg-gray-500 shrink-0" />}
-                                                    <span className="shrink-0 font-bold text-[#25600e] dark:text-emerald-400">{deliveryFeeLabel}</span>
+                                                    <span className="shrink-0 font-bold text-brand-green">{deliveryFeeLabel}</span>
                                                 </>
                                             )}
                                             {!locationLabel && !serviceDuration && (!deliveryFeeLabel || !isFreeDelivery) && (
@@ -1148,7 +1148,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                                     <span className="w-0.5 h-0.5 rounded-full bg-gray-400 dark:bg-gray-500 shrink-0" />
                                                 )}
                                                 {deliveryFeeLabel ? (
-                                                    <span className={`shrink-0 font-medium ${isFreeDelivery ? "text-[#25600e] dark:text-emerald-400 font-bold" : ""}`}>
+                                                    <span className={`shrink-0 font-medium ${isFreeDelivery ? "text-brand-green font-bold" : ""}`}>
                                                         {deliveryFeeLabel}
                                                     </span>
                                                 ) : !deliveryTime ? (

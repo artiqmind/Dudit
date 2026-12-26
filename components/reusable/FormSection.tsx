@@ -28,7 +28,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 <div className="flex items-center justify-between mb-6">
                     <div className="min-w-0 flex-1">
                         {title && (
-                            <div className="flex items-center gap-3">
+                            <div className={`flex gap-3 ${titleRight ? "justify-between" : "items-center"}  `}>
                                 <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading">{title}</h2>
                                 {titleRight && <div className="shrink-0">{titleRight}</div>}
                             </div>

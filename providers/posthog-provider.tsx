@@ -108,7 +108,10 @@ async function initializePostHog(): Promise<void> {
             capture_dead_clicks: false,
             capture_heatmaps: false,
             opt_out_capturing_by_default: false,
-            disable_session_recording: false,
+            // Keep session recording disabled at init so posthog-js does not
+            // eagerly download/execute posthog-recorder.js (rrweb) during initial
+            // load. Recording is started explicitly on first user interaction.
+            disable_session_recording: true,
             disable_surveys: true,
             // Client-side error tracking is kept here so every $exception can be
             // watched next to its session replay. Sentry stays responsible for
@@ -147,9 +150,9 @@ async function initializePostHog(): Promise<void> {
                 if (isAnalyticsAllowed()) {
                     ph.opt_in_capturing()
                     flushQueuedPostHogEvents()
-                    // Defer rrweb DOM snapshot until first user interaction (or a
-                    // late idle fallback) so session recording never competes with
-                    // LCP, hydration, or TBT on slow mobile devices.
+                    // Defer rrweb DOM snapshot until first real user interaction
+                    // so posthog-recorder.js never competes with LCP, hydration,
+                    // or TBT during initial page load.
                     let recordingStarted = false
                     const startRecording = () => {
                         if (recordingStarted) return
@@ -166,7 +169,6 @@ async function initializePostHog(): Promise<void> {
                     window.addEventListener("keydown", startRecording, { passive: true, once: true })
                     window.addEventListener("scroll", startRecording, { passive: true, once: true })
                     window.addEventListener("touchstart", startRecording, { passive: true, once: true })
-                    setTimeout(startRecording, 6000)
                     try {
                         const sessionId = ph.get_session_id()
                         if (sessionId) Sentry.setTag("posthog_session_id", sessionId)
