@@ -19,6 +19,9 @@ const PUBLIC_PATHS = [
   "/",
   "/auth", // Cobre /auth/login, /auth/sign-up, etc   
   "/explorar",
+  "/delivery",
+  "/produtos",
+  "/servicos",
   "/partners",
   "/services",
   "/payment",

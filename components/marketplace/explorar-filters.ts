@@ -418,16 +418,26 @@ export interface ExplorePathParts {
     category: string | null
 }
 
+const EXPLORE_ROOT_SEGMENTS = new Set(["explorar", "delivery", "produtos", "servicos"])
+
 /**
- * Extrai cidade e categoria do caminho vivo da URL (`/explorar/[cidade]/[categoria]`).
- * Retorna `null` quando o pathname não pertence à rota `/explorar`.
+ * Extrai cidade e categoria do caminho vivo da URL (`/{explorar|delivery|produtos|servicos}/[cidade]/[categoria]`).
+ * Retorna `null` quando o pathname não pertence a uma rota de exploração/vertical.
  */
 export function getExplorePathParts(pathname: string | null | undefined): ExplorePathParts | null {
     const parts = (pathname || "").split("/").filter(Boolean)
-    if (parts[0] !== "explorar") return null
+    if (!parts[0] || !EXPLORE_ROOT_SEGMENTS.has(parts[0])) return null
+    const seg1 = parts[1] || null
+    const seg2 = parts[2] || null
+    if (seg1 && !seg2 && parts[0] !== "explorar" && seg1 !== "brasil" && !seg1.startsWith("estado-") && !/^[a-z0-9-]+-[a-z]{2}$/i.test(seg1)) {
+        return {
+            city: parts[0] === "produtos" ? "brasil" : null,
+            category: seg1,
+        }
+    }
     return {
-        city: parts[1] || null,
-        category: parts[2] || null,
+        city: seg1,
+        category: seg2,
     }
 }
 
