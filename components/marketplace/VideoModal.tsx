@@ -859,32 +859,63 @@ export function VideoModal({
   const activeTogglePlayRef = useRef<(() => void) | null>(null)
   const lastWheelNavRef = useRef(0)
   const didInitScrollRef = useRef(false)
+  const isInitializingScrollRef = useRef(false)
+  const [sessionVideos, setSessionVideos] = useState<VideoData[]>([])
+  const sessionVideosRef = useRef<VideoData[]>([])
+  sessionVideosRef.current = sessionVideos
 
-  // Build deduplicated feed list ensuring the opened video is always present
-  const feedVideos = useMemo<VideoData[]>(() => {
+  // Snapshot feed order when the modal opens, and only append new infinite-scroll items at the end
+  useEffect(() => {
+    if (!isOpen) {
+      setSessionVideos([])
+      return
+    }
+
     const baseList = Array.isArray(videos) && videos.length > 0 ? videos : []
-    const merged: VideoData[] = []
-    const seen = new Set<string>()
+    setSessionVideos((prev) => {
+      if (prev.length === 0) {
+        const initial: VideoData[] = []
+        const seen = new Set<string>()
+        if (video && !baseList.some((v) => v.id === video.id)) {
+          initial.push(video)
+          seen.add(video.id)
+        }
+        for (const item of baseList) {
+          if (!item?.id || seen.has(item.id)) continue
+          seen.add(item.id)
+          initial.push(item)
+        }
+        if (initial.length === 0 && video) {
+          initial.push(video)
+        }
+        return initial
+      }
 
-    if (video && !baseList.some((v) => v.id === video.id)) {
-      merged.push(video)
-      seen.add(video.id)
-    }
+      // Already open: only append newly loaded items (never reorder existing slides)
+      const existingIds = new Set(prev.map((v) => v.id))
+      const appended: VideoData[] = []
+      for (const item of baseList) {
+        if (item?.id && !existingIds.has(item.id)) {
+          existingIds.add(item.id)
+          appended.push(item)
+        }
+      }
+      return appended.length > 0 ? [...prev, ...appended] : prev
+    })
+  }, [isOpen, videos, video])
 
-    for (const item of baseList) {
-      if (!item?.id || seen.has(item.id)) continue
-      seen.add(item.id)
-      const overrideCount = likesCountOverrides?.get(item.id)
-      merged.push(
-        overrideCount !== undefined ? { ...item, likes_count: overrideCount } : item,
-      )
-    }
+  // Apply latest likes_count overrides without changing slide order
+  const feedVideos = useMemo<VideoData[]>(() => {
+    const source = sessionVideos.length > 0
+      ? sessionVideos
+      : (Array.isArray(videos) && videos.length > 0 ? videos : (video ? [video] : []))
 
-    if (merged.length === 0 && video) {
-      merged.push(video)
-    }
-    return merged
-  }, [videos, video, likesCountOverrides])
+    if (!likesCountOverrides || likesCountOverrides.size === 0) return source
+    return source.map((item) => {
+      const overrideCount = likesCountOverrides.get(item.id)
+      return overrideCount !== undefined ? { ...item, likes_count: overrideCount } : item
+    })
+  }, [sessionVideos, videos, video, likesCountOverrides])
 
   const initialIndex = useMemo(() => {
     if (!video?.id) return 0
@@ -907,6 +938,7 @@ export function VideoModal({
     if (!isOpen) {
       setReportVideo(null)
       didInitScrollRef.current = false
+      isInitializingScrollRef.current = false
     }
   }, [isOpen])
 
@@ -921,18 +953,47 @@ export function VideoModal({
     }
   }, [isOpen])
 
-  // Position scroll container immediately on open to the clicked video
+  // Position scroll container immediately on open to the exact clicked video
   useLayoutEffect(() => {
-    if (!isOpen || !mounted) return
+    if (!isOpen || !mounted || feedVideos.length === 0) return
     const el = feedRef.current
     if (!el || didInitScrollRef.current) return
 
-    setActiveIndex(initialIndex)
-    activeIndexRef.current = initialIndex
-    const targetTop = initialIndex * el.clientHeight
-    el.scrollTo({ top: targetTop, behavior: "instant" as ScrollBehavior })
+    const targetIdx = video?.id
+      ? Math.max(0, feedVideos.findIndex((v) => v.id === video.id))
+      : 0
+
     didInitScrollRef.current = true
-  }, [isOpen, mounted, initialIndex])
+    isInitializingScrollRef.current = true
+    setActiveIndex(targetIdx)
+    activeIndexRef.current = targetIdx
+
+    // Temporarily disable scroll-snap so synchronous scrollTop assignment lands on the exact slide
+    el.style.scrollSnapType = "none"
+    el.scrollTop = targetIdx * el.clientHeight
+
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      if (feedRef.current) {
+        feedRef.current.scrollTop = targetIdx * feedRef.current.clientHeight
+      }
+      raf2 = requestAnimationFrame(() => {
+        if (feedRef.current) {
+          feedRef.current.style.scrollSnapType = ""
+        }
+        isInitializingScrollRef.current = false
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (feedRef.current) {
+        feedRef.current.style.scrollSnapType = ""
+      }
+      isInitializingScrollRef.current = false
+    }
+  }, [isOpen, mounted, feedVideos.length, video?.id])
 
   // Trigger infinite load when user approaches the end of the vertical feed
   useEffect(() => {
@@ -961,8 +1022,10 @@ export function VideoModal({
 
     let rafId = 0
     const handleScroll = () => {
+      if (isInitializingScrollRef.current) return
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
+        if (isInitializingScrollRef.current) return
         const h = el.clientHeight
         if (h <= 0) return
         const idx = Math.max(0, Math.min(Math.round(el.scrollTop / h), feedVideos.length - 1))

@@ -1,6 +1,5 @@
 import MarketplaceHome from "@/components/marketplace/MarketplaceHomepage"
 import { HeroBanner } from "@/components/marketplace/shared-components"
-import { VerticalSwitcher } from "@/components/marketplace/VerticalSwitcher"
 import { getHomeSections, type HomeSection } from "@/app/actions/marketplace/discover"
 import { resolveCityAndStateFromSlug } from "@/app/actions/marketplace/products"
 import { getCurrentUser } from "@/lib/auth/authorization"
@@ -100,8 +99,7 @@ function HomeFeedSkeleton({
 }) {
     return (
         <div className="w-full min-h-screen bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
-            <VerticalSwitcher activeVertical={activeVertical} />
-            {activeVertical === "all" && <HeroBanner href={exploreHref} />}
+            {(activeVertical === "all" || activeVertical === "produtos") && <HeroBanner href={exploreHref} />}
             <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-10 pb-12">
                 <div className="space-y-4">
                     <div className="h-6 w-48 bg-gray-200 rounded animate-pulse dark:bg-dark-border" />
@@ -123,7 +121,7 @@ function HomeFeedSkeleton({
 function HomePageInitialSkeleton({ activeVertical }: { activeVertical: MarketplaceVertical }) {
     return (
         <>
-            <div className="fixed inset-x-0 top-0 z-40 h-[80px] bg-white dark:bg-dark-background lg:h-[108px]" aria-hidden="true" />
+            <div className="fixed inset-x-0 top-0 z-40 h-[118px] bg-white dark:bg-dark-background lg:h-[108px]" aria-hidden="true" />
             <HomeFeedSkeleton exploreHref="/explorar" activeVertical={activeVertical} />
         </>
     )
@@ -331,7 +329,7 @@ export function MarketplaceHomePageServer({
     jsonLdScript?: string
 }) {
     return (
-        <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[80px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
+        <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[118px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
             {jsonLdScript && (
                 <script
                     type="application/ld+json"

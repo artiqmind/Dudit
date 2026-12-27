@@ -2225,7 +2225,7 @@ const getSharedHomeSections = (
     ctx: DiscoverCtx,
 ) => unstable_cache(
     async () => getHomeSectionsUncached({ ...ctx, userId: null, coords: null }),
-    [`discover:home:shared:v6:${scope}:${citySlug}:${stateOnly ? "state" : "city"}`],
+    [`discover:home:shared:v7:${scope}:${citySlug}:${stateOnly ? "state" : "city"}`],
     {
         revalidate: 300, // Cache for 5 minutes (was 60s)
         tags: [TAGS.marketplace, TAGS.products(), "services", "campaigns", TAGS.advertisements],
@@ -2295,49 +2295,205 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
         }
     }
 
-    // Deriva seção dedicada de lojas com delivery local ativo (zero queries extras)
+    // Deriva seções dedicadas para a vertical Delivery (lojas com entrega ativa + produtos com entrega)
     if (ctx.vertical === "delivery") {
         const vitrinesSection = sections.find((s) => s.id === "topVitrines")
-        const rawCandidates = vitrinesSection
+        const nationalVitrinesSection = sections.find((s) => s.id === "brasilTodoVitrines")
+        const rawLocalCandidates = vitrinesSection
             ? ((vitrinesSection._allItems && vitrinesSection._allItems.length > 0) ? vitrinesSection._allItems : vitrinesSection.items)
+            : []
+        const rawNationalCandidates = nationalVitrinesSection
+            ? ((nationalVitrinesSection._allItems && nationalVitrinesSection._allItems.length > 0) ? nationalVitrinesSection._allItems : nationalVitrinesSection.items)
             : []
 
         const nowDate = new Date()
-        const deliveryCandidates = rawCandidates
-            .filter((item: any) => {
-                const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
-                if (!isStoreDeliveryActive(ds)) return false
+        const filterAndSortDeliveryStores = (list: any[], checkRadius: boolean) =>
+            list
+                .filter((item: any) => {
+                    const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
+                    if (!isStoreDeliveryActive(ds)) return false
+                    if (checkRadius) {
+                        const d = item?.distance_km ?? item?.partners?.distance_km
+                        if (typeof d === "number" && Number.isFinite(d)) {
+                            const maxKm = getEffectiveDeliveryRadiusLimit(ds)
+                            if (d > maxKm) return false
+                        }
+                    }
+                    return true
+                })
+                .map((item: any, index: number) => {
+                    const openInfo = getOpenNowStatus(item?.opening_hours, nowDate, item?.timezone || undefined)
+                    const isOpenNow = openInfo?.status === "open" || openInfo?.status === "closing_soon"
+                    return { item, index, isOpenNow }
+                })
+                .sort((a, b) => {
+                    if (a.isOpenNow !== b.isOpenNow) return a.isOpenNow ? -1 : 1
+                    const dA = a.item?.distance_km ?? a.item?.partners?.distance_km
+                    const dB = b.item?.distance_km ?? b.item?.partners?.distance_km
+                    const hasDA = typeof dA === "number" && Number.isFinite(dA)
+                    const hasDB = typeof dB === "number" && Number.isFinite(dB)
+                    if (hasDA && hasDB && Math.abs(dA - dB) >= 0.5) return dA - dB
+                    return a.index - b.index
+                })
+                .map((entry) => entry.item)
+
+        const localDeliveryStores = filterAndSortDeliveryStores(rawLocalCandidates, ctx.scope === "city")
+        const fallbackDeliveryStores = localDeliveryStores.length === 0
+            ? filterAndSortDeliveryStores(rawNationalCandidates, false)
+            : []
+
+        if (localDeliveryStores.length > 0) {
+            sections.push({
+                id: "deliveryStores",
+                title: ctx.scope === "city" ? `Lojas com entrega em ${ctx.city}` : "Lojas com entrega rápida",
+                subtitle: "Lojas com entrega local ativa perto de você",
+                gatilho: "proximidade",
+                items: localDeliveryStores.slice(0, 30),
+                seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+            })
+        } else if (fallbackDeliveryStores.length > 0) {
+            sections.push({
+                id: "deliveryStoresBrasil",
+                title: "Lojas com delivery na Dudit",
+                subtitle: "Lojas com entrega local ativa em outras regiões",
+                gatilho: "proximidade",
+                items: fallbackDeliveryStores.slice(0, 20),
+                seeMoreLink: "/explorar/brasil?type=vitrines",
+            })
+        }
+
+        // Produtos de lojas com entrega local ativa (para a aba Delivery ter lojas + produtos)
+        const productSource = sections.find((s) => s.id === "trending" || s.id === "allProducts")
+        const productCandidates = productSource
+            ? ((productSource._allItems && productSource._allItems.length > 0) ? productSource._allItems : productSource.items)
+            : []
+        const deliveryProducts = productCandidates.filter((item: any) => {
+            const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
+            if (!isStoreDeliveryActive(ds)) return false
+            if (ctx.scope === "city") {
                 const d = item?.distance_km ?? item?.partners?.distance_km
                 if (typeof d === "number" && Number.isFinite(d)) {
                     const maxKm = getEffectiveDeliveryRadiusLimit(ds)
                     if (d > maxKm) return false
                 }
-                return true
-            })
-            .map((item: any, index: number) => {
-                const openInfo = getOpenNowStatus(item?.opening_hours, nowDate, item?.timezone || undefined)
-                const isOpenNow = openInfo?.status === "open" || openInfo?.status === "closing_soon"
-                return { item, index, isOpenNow }
-            })
-            .sort((a, b) => {
-                if (a.isOpenNow !== b.isOpenNow) return a.isOpenNow ? -1 : 1
-                const dA = a.item?.distance_km ?? a.item?.partners?.distance_km
-                const dB = b.item?.distance_km ?? b.item?.partners?.distance_km
-                const hasDA = typeof dA === "number" && Number.isFinite(dA)
-                const hasDB = typeof dB === "number" && Number.isFinite(dB)
-                if (hasDA && hasDB && Math.abs(dA - dB) >= 0.5) return dA - dB
-                return a.index - b.index
-            })
-            .map((entry) => entry.item)
-
-        sections.push({
-            id: "deliveryStores",
-            title: ctx.scope === "city" ? `Delivery em ${ctx.city}` : "Lojas com entrega rápida",
-            subtitle: "Lojas com entrega local ativa perto de você",
-            gatilho: "proximidade",
-            items: deliveryCandidates.slice(0, 40),
-            seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+            }
+            return true
         })
+        if (deliveryProducts.length > 0) {
+            sections.push({
+                id: "deliveryProducts",
+                title: ctx.scope === "city" ? `Produtos para receber hoje em ${ctx.city}` : "Produtos com entrega rápida",
+                subtitle: "Compre agora e receba por entrega local",
+                gatilho: "proximidade",
+                items: applySellerDiversity(deliveryProducts).slice(0, 20),
+                seeMoreLink: `/explorar/${ctx.citySlug}?type=produtos`,
+            })
+        }
+    }
+
+    // Deriva seções em camadas estilo OLX para a vertical Serviços:
+    // 1) Perto de você (cidade) → 2) No seu estado (outras cidades) → 3) Em todo o Brasil
+    if (ctx.vertical === "servicos" && ctx.scope !== "country") {
+        const tiers = await getPartnerIdsByTier(ctx.city, ctx.state, ctx.stateOnly).catch(() => null)
+        if (tiers && tiers.allIds.size > 0) {
+            const existingServicesSection = sections.find((s) => s.id === "services")
+            const shownServiceIds = new Set<string>(
+                (existingServicesSection?.items || []).map((it: any) => String(it?.id))
+            )
+
+            const allServicesRaw = await getSharedHomeServicesPool([...tiers.allIds].join(",")).catch(() => [])
+            const mapServiceQuick = (item: any) => {
+                const rawPartner = Array.isArray(item.partners) ? item.partners[0] : item.partners
+                const rawStore: any = Array.isArray(item.stores) ? item.stores[0] : item.stores
+                const storeName = rawStore?.name || "Vendedor"
+                const storeImage = rawStore?.logo_url
+                const addr = pickBestAddress(rawStore?.addresses, rawPartner?.addresses)
+                const rawDelivery = Array.isArray(rawStore?.delivery_settings) ? rawStore.delivery_settings[0] : rawStore?.delivery_settings
+                const rawCategory: any = Array.isArray(item.marketplace_category)
+                    ? item.marketplace_category[0]
+                    : item.marketplace_category
+                const basePrice = Number(item.promotional_price || item.price || 0)
+                const originalPrice = item.promotional_price && Number(item.price) > Number(item.promotional_price)
+                    ? Number(item.price)
+                    : undefined
+                return {
+                    id: item.id,
+                    short_id: item.short_id || null,
+                    store_id: item.store_id || rawStore?.id || null,
+                    partner_id: item.partner_id || rawPartner?.id || null,
+                    name: item.name,
+                    price: basePrice,
+                    originalPrice,
+                    images: item.images || [],
+                    video_thumbnail: item.video_thumbnail || null,
+                    rating: item.rating,
+                    category: rawCategory?.parent?.name || rawCategory?.name || null,
+                    subcategoryName: rawCategory?.parent ? rawCategory?.name : null,
+                    partners: rawPartner || rawStore ? {
+                        id: rawPartner?.id || rawStore?.partner_id,
+                        store_id: rawStore?.id || rawPartner?.id,
+                        short_id: rawStore?.short_id || null,
+                        slug: rawStore?.slug || null,
+                        store_name: storeName,
+                        store_image_url: storeImage,
+                        store_avatar: storeImage || "/images/Placeholder.png",
+                        latitude: addr?.latitude ?? null,
+                        longitude: addr?.longitude ?? null,
+                        city: addr?.city || rawStore?.city || null,
+                        state: addr?.state || rawStore?.state || null,
+                        neighborhood: addr?.neighborhood ?? null,
+                        delivery_settings: rawDelivery || null,
+                    } : null,
+                    itemType: "servico" as const,
+                    duration_minutes: item.duration_minutes ?? null,
+                    price_type: item.price_type ?? null,
+                    billing_unit: item.billing_unit ?? null,
+                    delivery_settings: rawDelivery || null,
+                    created_at: item.created_at,
+                    show_price_in_store: item.show_price_in_store !== false,
+                }
+            }
+
+            if (allServicesRaw.length > 0) {
+                const stateCode = (ctx.state || "").toUpperCase()
+                const stateName = ESTADOS[stateCode] || stateCode
+
+                // Serviços de outras cidades do mesmo estado (estilo OLX)
+                const otherCitiesInState = allServicesRaw.filter((item: any) => {
+                    const pid = getPartnerId(item)
+                    if (!pid || !tiers.stateIds.has(pid)) return false
+                    if (ctx.scope === "city" && tiers.cityIds.has(pid)) return false
+                    return !shownServiceIds.has(String(item.id))
+                })
+
+                if (otherCitiesInState.length > 0) {
+                    const stateItems = applySellerDiversity(otherCitiesInState).slice(0, 20).map(mapServiceQuick)
+                    for (const it of stateItems) shownServiceIds.add(String(it.id))
+                    sections.push({
+                        id: "servicesState",
+                        title: `Serviços em ${stateName}`,
+                        subtitle: `Profissionais em outras cidades de ${stateName}`,
+                        gatilho: "proximidade",
+                        items: stateItems,
+                        seeMoreLink: stateCode ? `/explorar/estado-${stateCode.toLowerCase()}?type=servicos` : "/explorar/brasil?type=servicos",
+                    })
+                }
+
+                // Serviços em todo o Brasil (outros estados)
+                const brasilServices = allServicesRaw.filter((item: any) => !shownServiceIds.has(String(item.id)))
+                if (brasilServices.length > 0) {
+                    const brasilItems = applySellerDiversity(brasilServices).slice(0, 20).map(mapServiceQuick)
+                    sections.push({
+                        id: "servicesBrasil",
+                        title: "Serviços em todo o Brasil",
+                        subtitle: "Profissionais e serviços em destaque pelo país",
+                        gatilho: "validacao",
+                        items: brasilItems,
+                        seeMoreLink: "/explorar/brasil?type=servicos",
+                    })
+                }
+            }
+        }
     }
 
     // Filtrar itens pertinho (até 20km ou mesma cidade sem lat/lng) no escopo de cidade

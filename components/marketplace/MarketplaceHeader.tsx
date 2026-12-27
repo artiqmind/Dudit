@@ -26,7 +26,7 @@ import { IconPlaceholder } from "../reusable"
 import { SearchRegionSelector } from "@/components/marketplace/SearchRegionSelector"
 import { useModalLayer } from "@/lib/modal-stack"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
-import { resolveVerticalFromPathname, VERTICAL_MAP, type MarketplaceVertical } from "@/lib/marketplace/verticals"
+import { MARKETPLACE_VERTICALS, resolveVerticalFromPathname, VERTICAL_MAP, type MarketplaceVertical } from "@/lib/marketplace/verticals"
 
 const NotificationsSheet = dynamic(
     () => import("@/components/notifications/NotificationsSheet").then((mod) => mod.NotificationsSheet),
@@ -243,7 +243,15 @@ const Header: React.FC<HeaderProps> = ({
     const verticalConfig = VERTICAL_MAP[resolvedVertical]
 
     const { setDirection } = useTransitionDirection()
-    const isHome = useMemo(() => currentView === "home" || pathname === "/", [currentView, pathname])
+    const isHome = useMemo(
+        () =>
+            currentView === "home" ||
+            pathname === "/" ||
+            pathname === "/delivery" ||
+            pathname === "/produtos" ||
+            pathname === "/servicos",
+        [currentView, pathname]
+    )
     const showDeliveryInfo = useMemo(() => isHome || ["/perfil", "/pedidos", "/sacola"].includes(pathname) || pathname.startsWith("/explorar"), [isHome, pathname])
 
     const [searchValue, setSearchValue] = useState("")
@@ -657,12 +665,12 @@ const Header: React.FC<HeaderProps> = ({
     }, [citySlug])
 
     const desktopNavigationLinks = useMemo(() => {
-        const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
-        return [
-            { label: "Produtos", href: `${exploreBase}?type=produtos` },
-            { label: "Serviços", href: `${exploreBase}?type=servicos` },
-        ]
-    }, [citySlug])
+        return MARKETPLACE_VERTICALS.map((v) => ({
+            id: v.id,
+            label: v.label,
+            href: v.href,
+        }))
+    }, [])
 
     const handleSignOut = useCallback(async () => {
         const clearLocation = () => {
@@ -917,6 +925,32 @@ const Header: React.FC<HeaderProps> = ({
                                 </button>
                             </div>
                         </div>
+                    )}
+
+                    {/* Abas de Verticais no Header Mobile (nativo no estilo escuro da Dudit) */}
+                    {isHome && !isProductDetail && (
+                        <nav
+                            aria-label="Verticais da Dudit"
+                            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-white/10"
+                        >
+                            {desktopNavigationLinks.map((link) => {
+                                const isActiveTab = resolvedVertical === link.id
+                                return (
+                                    <IntentPrefetchLink
+                                        key={link.id}
+                                        href={link.href}
+                                        aria-current={isActiveTab ? "page" : undefined}
+                                        className={`px-3 py-1 whitespace-nowrap rounded-full text-[12px] transition-all ${
+                                            isActiveTab
+                                                ? "bg-white/15 text-white font-bold"
+                                                : "text-white/75 hover:bg-white/10 hover:text-white font-normal"
+                                        }`}
+                                    >
+                                        {link.label}
+                                    </IntentPrefetchLink>
+                                )
+                            })}
+                        </nav>
                     )}
                 </div>
             </header >
@@ -1395,15 +1429,23 @@ const Header: React.FC<HeaderProps> = ({
 
                 <div className="w-full h-[40px] bg-brand-dark dark:bg-dark-surface flex items-center max-w-[1400px] mx-auto text-white text-[13px] border-t border-white/10">
                     <div className="flex items-center gap-1 h-full overflow-x-auto no-scrollbar">
-                        {desktopNavigationLinks.map((link) => (
-                            <IntentPrefetchLink
-                                key={link.label}
-                                href={link.href}
-                                className="px-3 py-1.5 whitespace-nowrap rounded-full hover:bg-white/10 transition-all font-normal"
-                            >
-                                {link.label}
-                            </IntentPrefetchLink>
-                        ))}
+                        {desktopNavigationLinks.map((link) => {
+                            const isActiveTab = isHome && resolvedVertical === link.id
+                            return (
+                                <IntentPrefetchLink
+                                    key={link.id}
+                                    href={link.href}
+                                    aria-current={isActiveTab ? "page" : undefined}
+                                    className={`px-3 py-1.5 whitespace-nowrap rounded-full transition-all ${
+                                        isActiveTab
+                                            ? "bg-white/15 text-white font-bold"
+                                            : "text-white/80 hover:bg-white/10 hover:text-white font-normal"
+                                    }`}
+                                >
+                                    {link.label}
+                                </IntentPrefetchLink>
+                            )
+                        })}
                     </div>
 
                     <button

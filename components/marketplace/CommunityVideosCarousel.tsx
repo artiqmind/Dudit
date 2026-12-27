@@ -8,7 +8,6 @@ import { CommunityVideoCard } from "./CommunityVideoCard"
 import {
   getUserInterestSummary,
   rankCommunityVideosForUser,
-  USER_INTERESTS_UPDATED_EVENT,
   type UserInterestSummary,
 } from "@/lib/marketplace/user-interests"
 import { rerankVideosPreservingGeoTier } from "@/lib/marketplace/video-ranking"
@@ -74,12 +73,10 @@ export function CommunityVideosCarousel({
     setIsLoadingMore(false)
   }, [initialIdsKey, citySlug, initialNextCursor, initialHasMore])
 
+  // Read user interest summary once per carousel dataset (do NOT reshuffle live while browsing/watching videos)
   useEffect(() => {
-    const refresh = () => setInterestSummary(getUserInterestSummary())
-    refresh()
-    window.addEventListener(USER_INTERESTS_UPDATED_EVENT, refresh)
-    return () => window.removeEventListener(USER_INTERESTS_UPDATED_EVENT, refresh)
-  }, [])
+    setInterestSummary(getUserInterestSummary())
+  }, [initialIdsKey, citySlug])
 
   useEffect(() => {
     if (!user?.id || !initialIdsKey) {

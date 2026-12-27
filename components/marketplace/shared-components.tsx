@@ -21,6 +21,7 @@ import { computeItemDisplayPrice, findApplicableBuyXPayYPromotion } from "@/lib/
 import { getLocationLabel, normalizeStateUf, type LocationContext } from "@/lib/utils/location-label"
 import { calculateDistance, formatDistanceLabel, estimateAverageDeliveryTime, formatAverageDeliveryTimeFromRange, estimateDeliveryFeeLabel, formatServiceDuration, isStoreDeliveryActive } from "@/lib/services/location.service"
 import { getEffectiveDeliveryRadiusLimit } from "@/lib/delivery/fee"
+import { getOpenNowStatus } from "@/lib/utils/opening-hours"
 import { trackEvent } from "@/lib/analytics"
 import Button from "../reusable/Button"
 import { Badge, FormSection } from "../reusable"
@@ -242,9 +243,10 @@ interface VitrineCardProps {
     preferCityLabel?: boolean
     locationOnly?: boolean
     priority?: boolean
+    showOpenStatus?: boolean
 }
 
-export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity = false, hideCategory = false, className = "w-[280px] md:w-[320px]", locationContext = null, userCoords = null, preferCityLabel = false, locationOnly = false, priority = false }) => {
+export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity = false, hideCategory = false, className = "w-[280px] md:w-[320px]", locationContext = null, userCoords = null, preferCityLabel = false, locationOnly = false, priority = false, showOpenStatus = false }) => {
     // Resolve partner object (handle array or object)
     const rawPartner = Array.isArray(vitrine.partners) ? vitrine.partners[0] : vitrine.partners
     const partner = rawPartner || {}
@@ -342,6 +344,10 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
         createdAt: vitrine.created_at || partner?.created_at || null,
     })
 
+    const openStatus = showOpenStatus
+        ? getOpenNowStatus(vitrine.opening_hours, new Date(), vitrine.timezone || undefined)
+        : null
+
     return (
         <IntentPrefetchLink
             href={getStoreUrl({ ...vitrine })}
@@ -353,11 +359,24 @@ export const VitrineCard: React.FC<VitrineCardProps> = memo(({ vitrine, hideCity
                     alt={storeName}
                     width={320}
                     height={69}
-                    className="w-full h-full object-cover object-center transition-transform duration-500"
+                    className={`w-full h-full object-cover object-center transition-transform duration-500 ${openStatus?.status === "closed" && !vitrine.accept_orders_when_closed ? "opacity-75" : ""}`}
                     loading={priority ? "eager" : "lazy"}
                     decoding={priority ? "sync" : "async"}
                     fetchPriority={priority ? "high" : "auto"}
                 />
+                {openStatus && (
+                    <span
+                        className={`absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm ${
+                            openStatus.status === "open"
+                                ? "bg-brand-green text-white"
+                                : openStatus.status === "closing_soon"
+                                    ? "bg-brand-orange text-white"
+                                    : "bg-brand-dark/80 text-white"
+                        }`}
+                    >
+                        {openStatus.label}
+                    </span>
+                )}
                 <div className="absolute inset-0" />
             </div>
 
@@ -1480,7 +1499,7 @@ export const HorizontalCarousel = ({
                 <div
                     ref={scrollContainerRef}
                     className="flex gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-pl-1 scroll-pr-1 scroll-smooth pb-3 px-1"
-                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
+                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch', overflowAnchor: 'none' }}
                 >
                     {banner && (
                         <div className="snap-start shrink-0 w-[170px] h-auto">
@@ -1502,7 +1521,7 @@ export const HorizontalCarousel = ({
                         </div>
                     )}
                     {items.map((item, idx) => (
-                        <div key={item?.id ?? idx} className={`snap-start shrink-0 ${itemWidthClass}`}>
+                        <div key={idx} className={`snap-start shrink-0 ${itemWidthClass}`}>
                             {renderItem(item, idx)}
                         </div>
                     ))}
