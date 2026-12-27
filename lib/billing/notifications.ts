@@ -174,6 +174,73 @@ function buildPaymentFailedEmailHtml(
     })
 }
 
+function buildSubscriptionCancelledEmailHtml(params: {
+    planName: string
+    isEscalar: boolean
+    cancellationReason?: string | null
+    nextPlanName?: string | null
+    nextPlanSlug?: string | null
+}): string {
+    const { planName, isEscalar, cancellationReason, nextPlanName, nextPlanSlug } = params
+    const isDowngrade = cancellationReason === "downgrade"
+    const isPaymentFailure = cancellationReason === "payment_failure"
+    const isExpired = cancellationReason === "expired"
+    const targetPlanLabel = nextPlanName || "Começar"
+
+    const introText = isDowngrade
+        ? `Sua assinatura foi alterada do plano <strong>${escapeHtml(planName)}</strong> para o plano <strong>${escapeHtml(targetPlanLabel)}</strong>.`
+        : isPaymentFailure
+            ? `A assinatura do plano <strong>${escapeHtml(planName)}</strong> foi cancelada por falta de pagamento e sua conta retornou ao plano <strong>Começar</strong>.`
+            : isExpired
+                ? `A assinatura do plano <strong>${escapeHtml(planName)}</strong> expirou e foi encerrada. Sua conta retornou ao plano <strong>Começar</strong>.`
+                : `Sua assinatura do plano <strong>${escapeHtml(planName)}</strong> foi cancelada e sua conta retornou ao plano <strong>Começar</strong>.`
+
+    const escalarDeactivationHtml = isEscalar
+        ? `
+      ${infoCardHtml({
+          color: "yellow",
+          title: "Aplicativos e Venda Online e Entregas desativados",
+          message:
+              nextPlanSlug === "crescer"
+                  ? "Os aplicativos aceleradores de vendas (Lembrete de Sacola, Order Bump, Lembrete de Retorno e Aniversário com Cupom) e o Frete Nacional (SuperFrete) que eram inclusos no plano Escalar foram desativados automaticamente."
+                  : "Todos os aplicativos aceleradores de vendas (Lembrete de Sacola, Order Bump, Lembrete de Retorno e Aniversário com Cupom) e os recursos de Venda Online e Entregas (checkout online, delivery local e Frete Nacional) inclusos no plano Escalar foram desativados automaticamente.",
+      })}
+
+      <p style="text-align: left;">
+        Se quiser reativar tudo de uma vez, você pode assinar o plano <strong>Escalar</strong> novamente a qualquer momento, ou contratar os aplicativos e o pacote de Venda Online individualmente em <strong>Configurações &gt; Integrações e Aplicativos</strong>.
+      </p>`
+        : `
+      ${infoCardHtml({
+          color: "yellow",
+          title: "Recursos ajustados",
+          message: `Os recursos da sua loja foram ajustados para os limites do plano ${escapeHtml(targetPlanLabel)}.`,
+      })}`
+
+    const contentHtml = `
+      <p style="text-align: left; margin-top: 0;">
+        ${introText}
+      </p>
+
+      ${escalarDeactivationHtml}
+
+      <p style="text-align: left; font-size: 14px; color: #6B7280; margin-bottom: 0;">
+        Caso tenha alguma dúvida, entre em contato com o nosso suporte.
+      </p>
+      <p style="margin-top: 35px;">Conte com a gente,<br /><strong>Equipe Dudit</strong></p>`
+
+    return renderDuditEmailLayout({
+        title: isDowngrade
+            ? `Dudit - Plano ${planName} encerrado`
+            : `Dudit - Assinatura do plano ${planName} cancelada`,
+        heading: isDowngrade ? "Plano Escalar Encerrado" : "Assinatura Cancelada",
+        mascot: "Ops.png",
+        mascotAlt: "Dudit",
+        contentHtml,
+        footerHtml: `<p style="margin: 0 0 8px;">Caso não tenha sido você, entre em contato com o suporte.</p>
+          <p style="margin: 0;">© ${new Date().getFullYear()} Dudit - Comprou, Vendeu, Resolveu!</p>`,
+    })
+}
+
 export async function sendBillingNotification(
     type: BillingNotificationType,
     userId: string,
@@ -222,8 +289,8 @@ export async function sendBillingNotification(
             console.error("[Billing Push Notification] Error sending push to user:", userId, pushErr)
         }
 
-        // 3. Email (apenas para planos pagos)
-        if (metadata.plan_price > 0) {
+        // 3. Email (apenas para planos pagos; subscription_activated nunca envia email)
+        if (metadata.plan_price > 0 || metadata.plan_slug === "escalar") {
             try {
                 if (type === "billing.subscription_renewed") {
                     await sendBillingEmail(
@@ -245,6 +312,25 @@ export async function sendBillingNotification(
                             metadata.plan_name || "Pago",
                             3,
                         ),
+                    )
+                } else if (type === "billing.subscription_cancelled") {
+                    const planName = metadata.plan_name || "Escalar"
+                    const isEscalar = String(metadata.plan_slug || "").toLowerCase() === "escalar"
+                    const isDowngrade = metadata.cancellation_reason === "downgrade"
+                    await sendBillingEmail(
+                        userId,
+                        isDowngrade
+                            ? `Dudit - Plano ${planName} encerrado e recursos desativados`
+                            : isEscalar
+                                ? "Dudit - Plano Escalar cancelado e aplicativos desativados"
+                                : `Dudit - Assinatura do plano ${planName} cancelada`,
+                        buildSubscriptionCancelledEmailHtml({
+                            planName,
+                            isEscalar,
+                            cancellationReason: metadata.cancellation_reason || null,
+                            nextPlanName: metadata.next_plan_name || null,
+                            nextPlanSlug: metadata.next_plan_slug || null,
+                        }),
                     )
                 }
             } catch (emailErr) {

@@ -113,7 +113,7 @@ export async function applyScheduledPlanChange(
   const { data: sub, error } = await admin
     .from("subscriptions")
     .select(
-      "id, partner_id, status, plan_id, pending_plan_id, cancel_at_period_end, current_period_start, current_period_end, billing_anchor_day, mercado_pago_subscription_id, created_at",
+      "id, partner_id, status, plan_id, plan_snapshot, pending_plan_id, cancel_at_period_end, current_period_start, current_period_end, billing_anchor_day, mercado_pago_subscription_id, created_at",
     )
     .eq("id", subscriptionId)
     .maybeSingle()
@@ -210,6 +210,65 @@ export async function applyScheduledPlanChange(
     await enforcePlanLimitsAndArchiveExcess(sub.partner_id, nextPlan.limits_json)
   } catch (archErr: any) {
     console.error("[PlanChange] Archiving after plan change failed:", archErr?.message)
+  }
+
+  const previousPlanSlug = String((sub as any).plan_snapshot?.slug || "").toLowerCase()
+  const nextPlanSlug = String(nextPlan.slug || "").toLowerCase()
+
+  if (previousPlanSlug === "escalar" && nextPlanSlug !== "escalar") {
+    try {
+      const { data: partnerRow } = await admin
+        .from("partners")
+        .select("user_id")
+        .eq("id", sub.partner_id)
+        .maybeSingle()
+
+      if (partnerRow?.user_id) {
+        const { sendBillingNotification } = await import("./notifications")
+        await sendBillingNotification("billing.subscription_cancelled", partnerRow.user_id, sub.partner_id, {
+          message:
+            nextPlanSlug === "crescer"
+              ? `Seu plano Escalar foi encerrado e alterado para o plano ${nextPlan.name}. Os aplicativos e o Frete Nacional inclusos no Escalar foram desativados.`
+              : `Seu plano Escalar foi encerrado e sua conta voltou para o plano ${nextPlan.name}. Os aplicativos e recursos de Venda Online e Entregas inclusos no Escalar foram desativados.`,
+          subscription_id: sub.id,
+          plan_name: "Escalar",
+          plan_slug: "escalar",
+          plan_price: Number((sub as any).plan_snapshot?.price || 49.9),
+          cancellation_reason: "downgrade",
+          next_plan_name: nextPlan.name,
+          next_plan_slug: nextPlanSlug,
+          idempotency_bucket: `downgrade_${nextPlanSlug}_${now.toISOString().slice(0, 10)}`,
+        })
+      }
+    } catch (notifyErr: any) {
+      console.error("[PlanChange] Escalar downgrade notification failed:", notifyErr?.message)
+    }
+  } else if (previousPlanSlug && previousPlanSlug !== "escalar" && nextPlanSlug === "escalar") {
+    try {
+      const { activateIncludedFeaturesForEscalar } = await import("@/lib/services/addon.service")
+      await activateIncludedFeaturesForEscalar(sub.partner_id)
+
+      const { data: partnerRow } = await admin
+        .from("partners")
+        .select("user_id")
+        .eq("id", sub.partner_id)
+        .maybeSingle()
+
+      if (partnerRow?.user_id) {
+        const { sendBillingNotification } = await import("./notifications")
+        await sendBillingNotification("billing.subscription_activated", partnerRow.user_id, sub.partner_id, {
+          message:
+            "Seu plano Escalar foi ativado! Todos os aplicativos e recursos de Venda Online e Entregas foram liberados e ativados.",
+          subscription_id: sub.id,
+          plan_name: nextPlan.name,
+          plan_slug: "escalar",
+          plan_price: Number(nextPlan.price || 0),
+          idempotency_bucket: `activated_${now.toISOString().slice(0, 10)}`,
+        })
+      }
+    } catch (escalarErr: any) {
+      console.error("[PlanChange] Escalar activation sync failed:", escalarErr?.message)
+    }
   }
 
   return { applied: true, kind: "plan_change", nextPlanId: nextPlan.id }

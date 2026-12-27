@@ -321,9 +321,15 @@ export async function adminGrantPartnerPlanAction(
         // Cancela assinaturas ativas/pendentes/past_due anteriores para evitar conflito com idx_subscriptions_active_partner
         const { data: existingSubs } = await supabase
             .from("subscriptions")
-            .select("id, mercado_pago_subscription_id")
+            .select("id, status, mercado_pago_subscription_id, plan_snapshot, plan:plan_id(slug)")
             .eq("partner_id", effectivePartnerId)
             .in("status", ["active", "trialing", "past_due", "pending"])
+
+        const wasOnEscalar = (existingSubs || []).some((sub: any) => {
+            if (!["active", "trialing"].includes(String(sub.status))) return false
+            const slug = String(sub.plan?.slug || sub.plan_snapshot?.slug || "").toLowerCase()
+            return slug === "escalar"
+        })
 
         if (existingSubs && existingSubs.length > 0) {
             const { cancelMpPreapproval } = await import("@/lib/services/mercadopago/subscriptions")
@@ -372,6 +378,56 @@ export async function adminGrantPartnerPlanAction(
         // Invalida o cache do plano para surtir efeito imediato no ERP
         const { invalidatePartnerPlanCache } = await import("@/lib/services/subscription.service")
         invalidatePartnerPlanCache(effectivePartnerId)
+
+        // Ativa ou desativa add-ons e Venda Online e Entregas quando entrar/sair do Escalar
+        try {
+            const { data: partnerRow } = await supabase
+                .from("partners")
+                .select("user_id")
+                .eq("id", effectivePartnerId)
+                .maybeSingle()
+
+            if (normalizedSlug === "escalar") {
+                const { activateIncludedFeaturesForEscalar } = await import("@/lib/services/addon.service")
+                await activateIncludedFeaturesForEscalar(effectivePartnerId)
+
+                if (partnerRow?.user_id && !wasOnEscalar) {
+                    const { sendBillingNotification } = await import("@/lib/billing/notifications")
+                    await sendBillingNotification("billing.subscription_activated", partnerRow.user_id, effectivePartnerId, {
+                        message:
+                            "Seu plano Escalar foi ativado! Todos os aplicativos e recursos de Venda Online e Entregas foram liberados e ativados.",
+                        subscription_id: newSub.id,
+                        plan_name: plan.name,
+                        plan_slug: "escalar",
+                        plan_price: Number(plan.price || 0),
+                        idempotency_bucket: `admin_grant_${newSub.id}`,
+                    })
+                }
+            } else if (wasOnEscalar) {
+                const { deactivateEscalarIncludedFeatures } = await import("@/lib/services/addon.service")
+                await deactivateEscalarIncludedFeatures(effectivePartnerId, normalizedSlug)
+
+                if (partnerRow?.user_id) {
+                    const { sendBillingNotification } = await import("@/lib/billing/notifications")
+                    await sendBillingNotification("billing.subscription_cancelled", partnerRow.user_id, effectivePartnerId, {
+                        message:
+                            normalizedSlug === "crescer"
+                                ? `Seu plano Escalar foi encerrado e alterado para o plano ${plan.name}. Os aplicativos e o Frete Nacional inclusos no Escalar foram desativados.`
+                                : `Seu plano Escalar foi encerrado e sua conta voltou para o plano ${plan.name}. Os aplicativos e recursos de Venda Online e Entregas inclusos no Escalar foram desativados.`,
+                        subscription_id: newSub.id,
+                        plan_name: "Escalar",
+                        plan_slug: "escalar",
+                        plan_price: 49.9,
+                        cancellation_reason: "downgrade",
+                        next_plan_name: plan.name,
+                        next_plan_slug: normalizedSlug,
+                        idempotency_bucket: `admin_downgrade_${newSub.id}`,
+                    })
+                }
+            }
+        } catch (addonSyncErr: any) {
+            console.error("[adminGrantPartnerPlanAction] Escalar addon sync/notification error:", addonSyncErr?.message)
+        }
 
         return { success: true, subscriptionId: newSub.id }
     } catch (err: any) {

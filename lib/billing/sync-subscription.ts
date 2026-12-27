@@ -92,7 +92,13 @@ function isLaterCycle(a: Date, b: Date | null | undefined): boolean {
 }
 
 async function notifyTransition(params: {
-  type: "billing.payment_failed" | "billing.payment_reminder" | "billing.payment_received" | "billing.subscription_cancelled" | "billing.subscription_renewed"
+  type:
+    | "billing.payment_failed"
+    | "billing.payment_reminder"
+    | "billing.payment_received"
+    | "billing.subscription_activated"
+    | "billing.subscription_cancelled"
+    | "billing.subscription_renewed"
   sub: any
   cycleKey?: string | null
   cancellationReason?: "payment_failure" | "user" | "expired" | null
@@ -104,16 +110,27 @@ async function notifyTransition(params: {
 
   try {
     const planName = sub?.plan?.name || "seu plano"
+    const planSlug = String(sub?.plan?.slug || "").toLowerCase()
+    const isEscalar = planSlug === "escalar"
     const planPrice = Number(sub?.plan?.price || 0)
-    const cancellationMessages: Record<string, string> = {
-      payment_failure: `A assinatura do plano ${planName} foi cancelada por falta de pagamento. Seus recursos foram ajustados para o plano Começar.`,
-      expired: `A assinatura do plano ${planName} expirou e foi encerrada. Seus recursos foram ajustados para o plano Começar.`,
-      user: `Sua assinatura do plano ${planName} foi cancelada. Seus recursos foram ajustados para o plano Começar.`,
-    }
+    const cancellationMessages: Record<string, string> = isEscalar
+      ? {
+          payment_failure: `A assinatura do plano ${planName} foi cancelada por falta de pagamento. Os aplicativos e recursos de Venda Online e Entregas inclusos no plano foram desativados.`,
+          expired: `A assinatura do plano ${planName} expirou e foi encerrada. Os aplicativos e recursos de Venda Online e Entregas inclusos no plano foram desativados.`,
+          user: `Sua assinatura do plano ${planName} foi cancelada. Os aplicativos e recursos de Venda Online e Entregas inclusos no plano foram desativados.`,
+        }
+      : {
+          payment_failure: `A assinatura do plano ${planName} foi cancelada por falta de pagamento. Seus recursos foram ajustados para o plano Começar.`,
+          expired: `A assinatura do plano ${planName} expirou e foi encerrada. Seus recursos foram ajustados para o plano Começar.`,
+          user: `Sua assinatura do plano ${planName} foi cancelada. Seus recursos foram ajustados para o plano Começar.`,
+        }
     const messages: Record<string, string> = {
       "billing.payment_failed": `Não conseguimos cobrar a assinatura do plano ${planName}. Você tem ${PAST_DUE_GRACE_PERIOD_DAYS} dias para regularizar antes da suspensão dos recursos.`,
       "billing.payment_reminder": `O pagamento da assinatura do plano ${planName} continua pendente. Faltam poucos dias antes da suspensão dos recursos.`,
       "billing.payment_received": `Pagamento confirmado! A assinatura do plano ${planName} foi reativada.`,
+      "billing.subscription_activated": isEscalar
+        ? `Seu plano ${planName} foi ativado! Todos os aplicativos e recursos de Venda Online e Entregas foram liberados e ativados.`
+        : `Sua assinatura do plano ${planName} foi ativada com sucesso!`,
       "billing.subscription_cancelled": cancellationMessages[cancellationReason || "user"],
       "billing.subscription_renewed": `Sua assinatura do plano ${planName} foi renovada com sucesso.`,
     }
@@ -124,8 +141,10 @@ async function notifyTransition(params: {
       subscription_id: sub.id,
       mp_subscription_id: sub.mercado_pago_subscription_id || null,
       plan_name: planName,
+      plan_slug: planSlug || null,
       plan_price: planPrice,
       is_paid: planPrice > 0,
+      cancellation_reason: cancellationReason || null,
       next_billing_date: sub.current_period_end || null,
       cycle_key: cycle || null,
       ...(extra || {}),
@@ -333,20 +352,30 @@ export async function syncSubscriptionToBilling(
     }
   }
 
-  // The Escalar plan natively includes all add-ons: immediately stop any
-  // standalone add-on recurring charges on Mercado Pago as soon as Escalar is active.
+  // The Escalar plan natively includes all add-ons and Venda Online e Entregas:
+  // on fresh activation, stop standalone add-on recurring charges AND enable all
+  // included add-ons/online sales automatically. On subsequent syncs (e.g. renewals),
+  // only ensure standalone charges are cancelled without overriding manual toggles.
   // On Crescer activation, stop only the free-only "national_selling_pack" (R$ 19,90)
   // so the partner is not double-billed for Mercado Pago / delivery / returns.
   const activePlanSlug = String(sub.plan?.slug || "").toLowerCase()
+  const isFreshActivation =
+    ["active", "trialing"].includes(String(sub.status)) &&
+    !["active", "trialing"].includes(String(previousStatus))
   if (["active", "trialing"].includes(String(sub.status)) && activePlanSlug === "escalar") {
     try {
-      const { cancelPartnerAddonSubscriptionsForPlanInclusion } = await import(
-        "@/lib/services/addon.service"
-      )
-      await cancelPartnerAddonSubscriptionsForPlanInclusion(sub.partner_id)
+      if (isFreshActivation) {
+        const { activateIncludedFeaturesForEscalar } = await import("@/lib/services/addon.service")
+        await activateIncludedFeaturesForEscalar(sub.partner_id)
+      } else {
+        const { cancelPartnerAddonSubscriptionsForPlanInclusion } = await import(
+          "@/lib/services/addon.service"
+        )
+        await cancelPartnerAddonSubscriptionsForPlanInclusion(sub.partner_id)
+      }
     } catch (addonCancelErr: any) {
       console.error(
-        `[BillingSync] Failed to cancel add-on subscriptions after Escalar activation for partner ${sub.partner_id}:`,
+        `[BillingSync] Failed to sync add-ons after Escalar activation for partner ${sub.partner_id}:`,
         addonCancelErr?.message,
       )
     }
@@ -505,6 +534,17 @@ export async function syncSubscriptionToBilling(
         sub,
         cycleKey: transitionCycle,
         extra: { idempotency_bucket: "reactivated" },
+      })
+    } else if (
+      ["active", "trialing"].includes(String(sub.status)) &&
+      !["active", "trialing", "past_due"].includes(String(previousStatus)) &&
+      activePlanSlug === "escalar"
+    ) {
+      await notifyTransition({
+        type: "billing.subscription_activated",
+        sub,
+        cycleKey: transitionCycle,
+        extra: { idempotency_bucket: "activated" },
       })
     } else if (
       sub.status === "active" &&

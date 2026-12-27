@@ -1393,6 +1393,183 @@ export async function cancelPartnerAddonSubscriptionsForPlanInclusion(
 }
 
 /**
+ * Ativa automaticamente todos os aplicativos (Aceleradores de Vendas) e recursos
+ * de Venda Online e Entregas inclusos no plano Escalar ao assinar/ativar o plano.
+ * Também cancela eventuais assinaturas avulsas de add-ons no Mercado Pago para
+ * evitar cobrança duplicada.
+ */
+export async function activateIncludedFeaturesForEscalar(
+  partnerId: string,
+): Promise<{
+  activatedAddons: AddonSlug[]
+  cancelledCount: number
+  cancelledPreapprovalIds: string[]
+}> {
+  const cancellation = await cancelPartnerAddonSubscriptionsForPlanInclusion(partnerId)
+  const activatedAddons: AddonSlug[] = []
+
+  try {
+    for (const slug of ALL_ADDON_SLUGS) {
+      await persistPartnerAddonRecord(partnerId, slug, {
+        is_enabled: true,
+      })
+      activatedAddons.push(slug)
+    }
+
+    await ensureLogisticsAddonOrderFlow(partnerId)
+
+    invalidatePartnerAddonCache(partnerId)
+    try {
+      const { invalidateMarketplaceCapabilitiesCache } = await import(
+        "@/lib/marketplace-capabilities"
+      )
+      invalidateMarketplaceCapabilitiesCache(partnerId)
+    } catch {
+      // ignore
+    }
+    invalidatePartnerDeliveryConfigCache(partnerId)
+    invalidateStoreCapabilityCache(partnerId)
+
+    SecureLogger.info("[addon.service] Activated all Escalar included add-ons and online sales", {
+      partnerId,
+      activatedAddonsCount: activatedAddons.length,
+      cancelledStandaloneAddons: cancellation.cancelledCount,
+    })
+  } catch (err: any) {
+    SecureLogger.error("[addon.service] Error activating Escalar included features", {
+      partnerId,
+      error: err?.message || "Unknown error",
+    })
+  }
+
+  return {
+    activatedAddons,
+    cancelledCount: cancellation.cancelledCount,
+    cancelledPreapprovalIds: cancellation.cancelledPreapprovalIds,
+  }
+}
+
+/**
+ * Desativa todos os aplicativos (add-ons) e recursos de Venda Online e Entregas
+ * que estavam inclusos no plano Escalar quando o plano é cancelado, expira ou
+ * sofre downgrade. Preserva qualquer add-on que tenha assinatura avulsa paga ativa.
+ */
+export async function deactivateEscalarIncludedFeatures(
+  partnerId: string,
+  newPlanSlug: string = "free",
+): Promise<{
+  deactivatedAddons: AddonSlug[]
+  disabledOrderFlow: boolean
+  disabledDelivery: boolean
+}> {
+  const targetPlanSlug = String(newPlanSlug || "free").toLowerCase()
+  if (targetPlanSlug === "escalar") {
+    return { deactivatedAddons: [], disabledOrderFlow: false, disabledDelivery: false }
+  }
+
+  invalidatePartnerAddonCache(partnerId)
+  const admin = getAdminClient()
+  const deactivatedAddons: AddonSlug[] = []
+  let disabledOrderFlow = false
+  let disabledDelivery = false
+
+  try {
+    const recordsMap = await loadAllPartnerAddonRecords(partnerId)
+
+    for (const slug of ALL_ADDON_SLUGS) {
+      const record = recordsMap.get(slug) ?? null
+      // Mantém ativo se o parceiro possui assinatura avulsa paga vigente para este add-on.
+      if (hasPaidAddonAccess(record)) {
+        continue
+      }
+
+      if (record && record.is_enabled !== false) {
+        await persistPartnerAddonRecord(partnerId, slug, {
+          is_enabled: false,
+        })
+        deactivatedAddons.push(slug)
+      }
+    }
+
+    // Ao cair para o plano Começar (free) sem Pacote Venda Online avulso pago,
+    // desativa também o checkout online (volta para WhatsApp) e o delivery local.
+    if (targetPlanSlug === "free") {
+      const sellingPackRecord = recordsMap.get("national_selling_pack") ?? null
+      if (!hasPaidAddonAccess(sellingPackRecord)) {
+        try {
+          const { data: partnerRow } = await admin
+            .from("partners")
+            .select("order_flow")
+            .eq("id", partnerId)
+            .maybeSingle()
+
+          if (partnerRow?.order_flow === "dudit") {
+            const { error: flowErr } = await admin
+              .from("partners")
+              .update({ order_flow: "whatsapp" })
+              .eq("id", partnerId)
+            if (!flowErr) {
+              disabledOrderFlow = true
+            }
+          }
+        } catch (flowErr: any) {
+          SecureLogger.warn("[addon.service] Failed to reset order_flow on Escalar deactivation", {
+            partnerId,
+            error: flowErr?.message || "Unknown",
+          })
+        }
+
+        try {
+          const { data: updatedDeliveries, error: deliveryErr } = await admin
+            .from("delivery_settings")
+            .update({ is_delivery_enabled: false, updated_at: new Date().toISOString() })
+            .eq("partner_id", partnerId)
+            .eq("is_delivery_enabled", true)
+            .select("id")
+
+          if (!deliveryErr && Array.isArray(updatedDeliveries) && updatedDeliveries.length > 0) {
+            disabledDelivery = true
+          }
+        } catch (deliveryErr: any) {
+          SecureLogger.warn("[addon.service] Failed to disable delivery_settings on Escalar deactivation", {
+            partnerId,
+            error: deliveryErr?.message || "Unknown",
+          })
+        }
+      }
+    }
+
+    invalidatePartnerAddonCache(partnerId)
+    try {
+      const { invalidateMarketplaceCapabilitiesCache } = await import(
+        "@/lib/marketplace-capabilities"
+      )
+      invalidateMarketplaceCapabilitiesCache(partnerId)
+    } catch {
+      // ignore
+    }
+    invalidatePartnerDeliveryConfigCache(partnerId)
+    invalidateStoreCapabilityCache(partnerId)
+
+    SecureLogger.info("[addon.service] Deactivated Escalar included add-ons and online sales", {
+      partnerId,
+      targetPlanSlug,
+      deactivatedAddons,
+      disabledOrderFlow,
+      disabledDelivery,
+    })
+  } catch (err: any) {
+    SecureLogger.error("[addon.service] Error deactivating Escalar included features", {
+      partnerId,
+      targetPlanSlug,
+      error: err?.message || "Unknown error",
+    })
+  }
+
+  return { deactivatedAddons, disabledOrderFlow, disabledDelivery }
+}
+
+/**
  * Ao fazer upgrade para o plano Crescer, cancela a cobrança recorrente do
  * `national_selling_pack` (Pacote Venda Online, R$ 19,90 — exclusivo do Grátis)
  * para evitar cobrança duplicada de Mercado Pago, delivery local e trocas/devoluções.

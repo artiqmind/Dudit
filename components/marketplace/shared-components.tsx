@@ -1005,7 +1005,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                         </div>
                     )}
 
-                    <h3 className="text-sm font-normal text-brand-dark line-clamp-2 min-h-[2.5em] mb-1.5 dark:text-dark-heading">
+                    <h3 className="text-sm font-normal text-brand-dark line-clamp-2 min-h-[2.5em] mb-3 dark:text-dark-heading">
                         {product.name}
                     </h3>
 
@@ -1036,7 +1036,7 @@ export const ItemCard: React.FC<ItemCardProps> = memo(({ product, userCoords, sh
                                 </div>
                             )}
                             <div className="flex items-center gap-1.5">
-                                <span className="text-base font-bold text-brand-dark leading-tight dark:text-dark-heading">
+                                <span className="text-base font-semibold text-brand-dark leading-tight dark:text-dark-heading">
                                     {!showPrice ? (
                                         "Preço sob consulta"
                                     ) : (

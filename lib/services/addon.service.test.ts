@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const mockPartnerAddonsState: Record<string, any> = {}
 let mockPartnerPlanSlug = "crescer"
+let mockPartnerOrderFlow = "dudit"
+let mockDeliveryEnabled = true
 
 const mockCancelMpPreapproval = vi.fn().mockResolvedValue({ success: true })
 const mockGetMpPlatformAccessToken = vi.fn().mockResolvedValue("mp-test-token")
@@ -76,11 +78,37 @@ vi.mock("@/lib/supabase/admin", () => ({
         return {
           select: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: { business_info: {} }, error: null }),
+              maybeSingle: async () => ({
+                data: { business_info: {}, order_flow: mockPartnerOrderFlow },
+                error: null,
+              }),
             }),
           }),
-          update: () => ({
-            eq: async () => ({ error: null }),
+          update: (payload: any) => ({
+            eq: async () => {
+              if (payload?.order_flow) {
+                mockPartnerOrderFlow = payload.order_flow
+              }
+              return { error: null }
+            },
+          }),
+        }
+      }
+
+      if (table === "delivery_settings") {
+        return {
+          update: (payload: any) => ({
+            eq: () => ({
+              eq: () => ({
+                select: async () => {
+                  if (mockDeliveryEnabled && payload?.is_delivery_enabled === false) {
+                    mockDeliveryEnabled = false
+                    return { data: [{ id: "ds-1" }], error: null }
+                  }
+                  return { data: [], error: null }
+                },
+              }),
+            }),
           }),
         }
       }
@@ -96,6 +124,8 @@ import {
   createAddonMpSubscription,
   cancelAddonMpSubscription,
   cancelPartnerAddonSubscriptionsForPlanInclusion,
+  activateIncludedFeaturesForEscalar,
+  deactivateEscalarIncludedFeatures,
   syncAddonSubscriptionFromMp,
   getAllPartnerAddons,
   hasSuperFreteAccess,
@@ -115,6 +145,8 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     }
     invalidatePartnerAddonCache(partnerId)
     mockPartnerPlanSlug = "crescer"
+    mockPartnerOrderFlow = "dudit"
+    mockDeliveryEnabled = true
     mockCancelMpPreapproval.mockClear()
     mockRecordAddonBundleCharge.mockClear()
     vi.restoreAllMocks()
@@ -333,5 +365,96 @@ describe("Consolidated Add-on Billing & Escalar Cancellation", () => {
     expect(await getAddonLimitFloor(packPartner, "items", "free")).toBe(30)
     expect(await getAddonLimitFloor(packPartner, "monthly_orders", "free")).toBe(50)
     expect(await getAddonLimitFloor(packPartner, "images_per_item", "free")).toBe(5)
+  })
+
+  it("activates all add-ons and cancels standalone MP preapprovals when subscribing to Escalar", async () => {
+    mockPartnerPlanSlug = "escalar"
+    mockPartnerAddonsState[`${partnerId}:cart_abandonment`] = {
+      partner_id: partnerId,
+      addon_slug: "cart_abandonment",
+      is_enabled: false,
+      subscription_status: "none",
+      mp_preapproval_id: null,
+    }
+    mockPartnerAddonsState[`${partnerId}:order_bump`] = {
+      partner_id: partnerId,
+      addon_slug: "order_bump",
+      is_enabled: true,
+      subscription_status: "active",
+      mp_preapproval_id: "mp-standalone-1",
+      current_period_end: futurePeriodEnd,
+    }
+
+    const res = await activateIncludedFeaturesForEscalar(partnerId)
+
+    expect(res.cancelledPreapprovalIds).toEqual(["mp-standalone-1"])
+    expect(mockCancelMpPreapproval).toHaveBeenCalledTimes(1)
+    expect(mockCancelMpPreapproval).toHaveBeenCalledWith("mp-standalone-1")
+    expect(res.activatedAddons).toHaveLength(6)
+    expect(mockPartnerAddonsState[`${partnerId}:cart_abandonment`].is_enabled).toBe(true)
+    expect(mockPartnerAddonsState[`${partnerId}:order_bump`].is_enabled).toBe(true)
+    expect(mockPartnerAddonsState[`${partnerId}:national_selling_pack`].is_enabled).toBe(true)
+    expect(mockPartnerAddonsState[`${partnerId}:national_shipping`].is_enabled).toBe(true)
+  })
+
+  it("deactivates Escalar add-ons, order_flow and delivery when plan ends to free (while keeping standalone paid add-ons)", async () => {
+    mockPartnerPlanSlug = "free"
+    mockPartnerOrderFlow = "dudit"
+    mockDeliveryEnabled = true
+
+    mockPartnerAddonsState[`${partnerId}:cart_abandonment`] = {
+      partner_id: partnerId,
+      addon_slug: "cart_abandonment",
+      is_enabled: true,
+      subscription_status: "none",
+    }
+    mockPartnerAddonsState[`${partnerId}:national_shipping`] = {
+      partner_id: partnerId,
+      addon_slug: "national_shipping",
+      is_enabled: true,
+      subscription_status: "none",
+    }
+    mockPartnerAddonsState[`${partnerId}:order_bump`] = {
+      partner_id: partnerId,
+      addon_slug: "order_bump",
+      is_enabled: true,
+      subscription_status: "active",
+      mp_preapproval_id: "mp-paid-keep",
+      current_period_end: futurePeriodEnd,
+    }
+
+    const res = await deactivateEscalarIncludedFeatures(partnerId, "free")
+
+    expect(res.deactivatedAddons).toContain("cart_abandonment")
+    expect(res.deactivatedAddons).toContain("national_shipping")
+    expect(res.deactivatedAddons).not.toContain("order_bump")
+    expect(res.disabledOrderFlow).toBe(true)
+    expect(res.disabledDelivery).toBe(true)
+    expect(mockPartnerAddonsState[`${partnerId}:cart_abandonment`].is_enabled).toBe(false)
+    expect(mockPartnerAddonsState[`${partnerId}:national_shipping`].is_enabled).toBe(false)
+    expect(mockPartnerAddonsState[`${partnerId}:order_bump`].is_enabled).toBe(true)
+    expect(mockPartnerOrderFlow).toBe("whatsapp")
+    expect(mockDeliveryEnabled).toBe(false)
+  })
+
+  it("keeps order_flow and local delivery intact when downgrading from Escalar to Crescer", async () => {
+    mockPartnerPlanSlug = "crescer"
+    mockPartnerOrderFlow = "dudit"
+    mockDeliveryEnabled = true
+
+    mockPartnerAddonsState[`${partnerId}:national_shipping`] = {
+      partner_id: partnerId,
+      addon_slug: "national_shipping",
+      is_enabled: true,
+      subscription_status: "none",
+    }
+
+    const res = await deactivateEscalarIncludedFeatures(partnerId, "crescer")
+
+    expect(res.deactivatedAddons).toEqual(["national_shipping"])
+    expect(res.disabledOrderFlow).toBe(false)
+    expect(res.disabledDelivery).toBe(false)
+    expect(mockPartnerOrderFlow).toBe("dudit")
+    expect(mockDeliveryEnabled).toBe(true)
   })
 })

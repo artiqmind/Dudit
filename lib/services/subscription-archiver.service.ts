@@ -168,6 +168,8 @@ export async function enforcePlanLimitsAndArchiveExcess(
   // 5. Assinaturas recorrentes: modulo exclusivo do Escalar. Ao cair de plano,
   //    pausa as assinaturas vivas + preapprovals do MP (reversivel; nao corta
   //    o vinculo de cobranca do cliente final).
+  // 6. Add-ons e Venda Online e Entregas inclusos no Escalar: desativa tudo
+  //    que nao possuir assinatura avulsa paga vigente.
   try {
     const currentPlan = await getPartnerPlan(partnerId)
     if (currentPlan?.slug && !hasMinimumPlan(currentPlan.slug, "escalar")) {
@@ -176,6 +178,16 @@ export async function enforcePlanLimitsAndArchiveExcess(
       if (paused > 0) {
         console.warn(
           `[SUBSCRIPTION-ARCHIVER] Partner ${partnerId} (plano ${currentPlan.slug}): ${paused} assinatura(s) recorrente(s) pausada(s) por downgrade.`,
+        )
+      }
+
+      try {
+        const { deactivateEscalarIncludedFeatures } = await import("@/lib/services/addon.service")
+        await deactivateEscalarIncludedFeatures(partnerId, currentPlan.slug)
+      } catch (addonErr: any) {
+        console.error(
+          "[SUBSCRIPTION-ARCHIVER] Error deactivating Escalar add-ons/delivery on downgrade:",
+          addonErr?.message,
         )
       }
     }

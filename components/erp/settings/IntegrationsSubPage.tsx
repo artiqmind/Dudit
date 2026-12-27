@@ -4610,26 +4610,12 @@ export const IntegrationsSubPage = ({
                     >
                         {selectedAddonForModal && (
                             <div className="flex flex-col">
-                                <div className="bg-brand-gray dark:bg-dark-border/50 rounded-2xl p-8 flex items-center justify-center gap-6 mb-6">
-                                    <div className="w-20 h-20 bg-white dark:bg-dark-surface rounded-2xl p-3 flex items-center justify-center">
-                                        <img
-                                            src={selectedAddonForModal.imageSrc}
-                                            alt={selectedAddonForModal.name}
-                                            className="w-full h-full object-contain"
-                                        />
-                                    </div>
-                                    <div className="flex flex-col items-center gap-1">
-                                        <div className="w-10 h-6 bg-white dark:bg-dark-surface rounded-full flex items-center justify-center border border-brand-border/50 dark:border-dark-border/50">
-                                            <ArrowLeftRightIcon size={14} className="text-brand-dark dark:text-dark-heading" />
-                                        </div>
-                                    </div>
-                                    <div className="w-20 h-20 bg-white dark:bg-dark-surface rounded-2xl p-3 flex items-center justify-center">
-                                        <img
-                                            src="/images/icons/payments/MercadoPago.png"
-                                            alt="Mercado Pago"
-                                            className="w-full h-full object-contain"
-                                        />
-                                    </div>
+                                <div className="bg-brand-gray dark:bg-dark-border/50 rounded-2xl p-6 flex items-center justify-center mb-6 h-[160px]">
+                                    <img
+                                        src={selectedAddonForModal.imageSrc}
+                                        alt={selectedAddonForModal.name}
+                                        className="w-full h-full object-contain"
+                                    />
                                 </div>
 
                                 <div className="px-2">
