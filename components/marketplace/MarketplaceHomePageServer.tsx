@@ -200,31 +200,19 @@ async function HomePageContent({
             .replace(/(^-|-$)/g, "")}-${dbProfile.state.toLowerCase()}`
         : null
 
-    // Regras claras de localização por vertical (evita conflito entre endereço salvo e cidade de navegação):
-    // - Delivery e Serviços: SEMPRE ancoram no endereço salvo do usuário (ex.: Lucélia),
-    //   ignorando qualquer cidade aleatória deixada no cookie do marketplace.
-    //   (Só usam o cookie se for visitante sem endereço salvo.)
-    // - Produtos (Marketplace): sempre escopo Brasil todo, nunca trava em cidade vazia.
+    // Fonte única de verdade: endereço salvo do usuário!
+    // - Produtos (Marketplace): sempre mostra Brasil todo.
+    // - Início, Delivery e Serviços: se o usuário tem endereço salvo, usa SEMPRE esse endereço
+    //   (sem conflito com cidade aleatória de cookie). Visitantes sem endereço usam o cookie/GPS ou Brasil.
     if (activeVertical === "produtos") {
         citySlug = "brasil"
         cityName = "Brasil"
-    } else if (activeVertical === "delivery" || activeVertical === "servicos") {
-        if (savedCitySlug && dbProfile?.city && dbProfile?.state) {
-            cityName = dbProfile.city
-            citySlug = savedCitySlug
-        } else if (!citySlug || !cityName) {
-            citySlug = "brasil"
-            cityName = "Brasil"
-        }
-    } else {
-        if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
-            cityName = dbProfile.city
-            citySlug = savedCitySlug
-        }
-        if (!citySlug || !cityName) {
-            citySlug = "brasil"
-            cityName = "Brasil"
-        }
+    } else if (savedCitySlug && dbProfile?.city && dbProfile?.state) {
+        cityName = dbProfile.city
+        citySlug = savedCitySlug
+    } else if (!citySlug || !cityName) {
+        citySlug = "brasil"
+        cityName = "Brasil"
     }
 
     if (citySlug !== "brasil") {
