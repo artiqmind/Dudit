@@ -287,32 +287,20 @@ function HelpSupportModal({
                             router.push(item.href);
                         }}
                         showChevron
-                        className="px-4 py-3 border border-brand-border dark:border-dark-border rounded-2xl hover:border-brand-green/60 transition-colors cursor-pointer"
+                        className="px-4 py-3"
                     />
                 ))}
 
-                <a
-                    href={getCatalogAssistWhatsAppUrl(storeName)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={onClose}
-                    className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
-                >
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
-                            <WhatsappIcon size={20} />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                                A gente cadastra pra você
-                            </p>
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                                Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça
-                            </p>
-                        </div>
-                    </div>
-                    <ChevronRightIcon size={18} className="text-brand-green shrink-0" />
-                </a>
+                <ListItem
+                    icon={<WhatsappIcon />}
+                    title="A gente cadastra pra você"
+                    description="Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça"
+                    onClick={() => {
+                        getCatalogAssistWhatsAppUrl(storeName)
+                    }}
+                    showChevron
+                    className="px-4 py-3"
+                />
             </div>
         </DefaultModal>
     );
@@ -558,28 +546,17 @@ function ImportOptionsModal({
                     </FormSection>
                 )}
 
-                <a
-                    href={getCatalogAssistWhatsAppUrl(storeName)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={onClose}
-                    className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-brand-green/30 bg-brand-green/5 hover:bg-brand-green/10 transition-colors"
-                >
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-brand-green/15 text-brand-green flex items-center justify-center shrink-0">
-                            <WhatsappIcon size={20} />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading leading-tight">
-                                A gente cadastra pra você de graça
-                            </p>
-                            <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
-                                Tem catálogo no Instagram, PDF ou planilha? Manda no WhatsApp que a gente sobe tudo.
-                            </p>
-                        </div>
-                    </div>
-                    <ChevronRightIcon size={18} className="text-brand-green shrink-0" />
-                </a>
+
+                <ListItem
+                    icon={<WhatsappIcon />}
+                    title="A gente cadastra pra você"
+                    description="Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça"
+                    onClick={() => {
+                        getCatalogAssistWhatsAppUrl(storeName)
+                    }}
+                    showChevron
+                    className="px-4 py-3"
+                />
             </div>
         </DefaultModal>
     );

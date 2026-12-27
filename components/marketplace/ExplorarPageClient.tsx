@@ -131,6 +131,7 @@ interface ExplorarPageClientProps {
     communityVideosNextCursor?: string | null
     communityVideosHasMore?: boolean
     deferDistantResults?: boolean
+    forcedVertical?: "delivery" | "produtos" | "servicos"
 }
 
 export function ExplorarPageClient({
@@ -158,7 +159,9 @@ export function ExplorarPageClient({
     communityVideosNextCursor = null,
     communityVideosHasMore = false,
     deferDistantResults = false,
+    forcedVertical,
 }: ExplorarPageClientProps & { hideHeaderAndFooter?: boolean }) {
+    const routeBase = forcedVertical ? `/${forcedVertical}` : "/explorar"
     const activeAds = useMemo(() => {
         if (query && searchAds && searchAds.length > 0) return searchAds
         if (exploreAds && exploreAds.length > 0) return exploreAds
@@ -377,7 +380,9 @@ export function ExplorarPageClient({
     const [onlyShipping, setOnlyShipping] = useState(false)
     const [onlyInStock, setOnlyInStock] = useState(false)
     const [minRating, setMinRating] = useState<number | null>(null)
-    const [deliveryFilter, setDeliveryFilter] = useState<DeliveryFilter>("")
+    const [deliveryFilter, setDeliveryFilter] = useState<DeliveryFilter>(() =>
+        forcedVertical === "delivery" ? "entrega" : ""
+    )
     const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null)
     const [showcaseOnly, setShowcaseOnly] = useState(false)
     const [groupByProximity, setGroupByProximity] = useState(true)
@@ -504,7 +509,7 @@ export function ExplorarPageClient({
         const impliedCategoryType = firstCategory
             ? getCategoryImpliedTypeByName(firstCategory, typeStr)
             : null
-        const effectiveType = impliedCategoryType ? "" : typeStr
+        const effectiveType = forcedVertical || impliedCategoryType ? "" : typeStr
         if (effectiveType && effectiveType !== "tudo") queryParams.set("type", effectiveType)
 
         const sVal = sectionVal !== undefined ? sectionVal : selectedSection
@@ -526,15 +531,19 @@ export function ExplorarPageClient({
         const catSlug = firstCategory ? getCanonicalCategorySlug(firstCategory, typeStr) : ""
 
         let targetUrl = ""
-        if (city && catSlug) {
-            targetUrl = `/explorar/${city}/${catSlug}${queryPart}`
+        if (forcedVertical === "produtos" && (!city || city === "brasil")) {
+            targetUrl = catSlug
+                ? `${routeBase}/${catSlug}${queryPart}`
+                : `${routeBase}${queryPart}`
+        } else if (city && catSlug) {
+            targetUrl = `${routeBase}/${city}/${catSlug}${queryPart}`
         } else if (city) {
-            targetUrl = `/explorar/${city}${queryPart}`
+            targetUrl = `${routeBase}/${city}${queryPart}`
         } else if (catSlug) {
             queryParams.set("categoria", catSlug)
-            targetUrl = `/explorar?${queryParams.toString()}`
+            targetUrl = `${routeBase}?${queryParams.toString()}`
         } else {
-            targetUrl = `/explorar${queryPart}`
+            targetUrl = `${routeBase}${queryPart}`
         }
 
         if (typeof window !== "undefined") {
@@ -1209,10 +1218,11 @@ export function ExplorarPageClient({
         const base = getFilterConfig(selectedSection, pageMode, currentType)
         return {
             ...base,
-            ...(isCategoryTypeImplied ? { showType: false } : {}),
+            ...(isCategoryTypeImplied || forcedVertical ? { showType: false } : {}),
+            ...(forcedVertical === "delivery" ? { showCondition: false, showShipping: false } : {}),
             showDistance: isSpecificCityScope,
         }
-    }, [selectedSection, pageMode, currentType, isCategoryTypeImplied, isSpecificCityScope])
+    }, [selectedSection, pageMode, currentType, isCategoryTypeImplied, forcedVertical, isSpecificCityScope])
 
     const contextualSortOptions = useMemo(() => {
         return getSortOptionsForMode(pageMode, selectedSection, currentType)
@@ -1639,7 +1649,9 @@ export function ExplorarPageClient({
         currentType !== "vitrines" &&
         normalizedNationalFallback.length > 0
 
-    const seeAllLocationHref = selectedCitySlug ? `/explorar/${selectedCitySlug}` : "/explorar/brasil"
+    const seeAllLocationHref = forcedVertical === "produtos" && (!selectedCitySlug || selectedCitySlug === "brasil")
+        ? "/produtos"
+        : (selectedCitySlug ? `${routeBase}/${selectedCitySlug}` : `${routeBase}/brasil`)
     const seeAllLocationLabel = !selectedCitySlug || selectedCitySlug === "brasil"
         ? "Ver tudo no Brasil"
         : `Ver tudo em ${formatCitySlug(selectedCitySlug).split(" - ")[0]}`
@@ -2324,7 +2336,11 @@ export function ExplorarPageClient({
                                     itemWidthClass="w-[150px] md:w-[230px]"
                                     onSeeAll={() => {
                                         const catSlug = Object.keys(CATEGORY_SLUG_MAP).find(key => CATEGORY_SLUG_MAP[key] === theme.category) || theme.slug
-                                        router.push(`/explorar/${selectedCitySlug || "brasil"}/${catSlug}`)
+                                        router.push(
+                                            forcedVertical === "produtos" && (!selectedCitySlug || selectedCitySlug === "brasil")
+                                                ? `/produtos/${catSlug}`
+                                                : `${routeBase}/${selectedCitySlug || "brasil"}/${catSlug}`
+                                        )
                                     }}
                                 />
                             ))}

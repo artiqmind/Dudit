@@ -247,8 +247,11 @@ const Header: React.FC<HeaderProps> = ({
             currentView === "home" ||
             pathname === "/" ||
             pathname === "/delivery" ||
+            pathname.startsWith("/delivery/") ||
             pathname === "/produtos" ||
-            pathname === "/servicos",
+            pathname.startsWith("/produtos/") ||
+            pathname === "/servicos" ||
+            pathname.startsWith("/servicos/"),
         [currentView, pathname]
     )
     const showDeliveryInfo = useMemo(() => isHome || ["/perfil", "/pedidos", "/sacola"].includes(pathname) || pathname.startsWith("/explorar"), [isHome, pathname])
@@ -639,29 +642,44 @@ const Header: React.FC<HeaderProps> = ({
         })
     }, [isThemeTransitioning, theme, setTheme])
 
-    const handleSearch = useCallback((query: string = searchValue) => {
+    const handleSearch = useCallback((query: string = searchValue, targetVertical?: MarketplaceVertical) => {
         const trimmed = query.trim()
         if (!trimmed) return
         setIsSearchInputFocused(false)
         setIsMobileSearchOpen(false)
         setIsRegionDropdownOpen(false)
         setDirection("forward")
-        const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
-        const typeParam = verticalConfig.exploreType ? `&type=${verticalConfig.exploreType}` : ""
+        const effectiveVertical = targetVertical ?? resolvedVertical
+        const effectiveCity = savedCitySlug || (citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-") ? citySlug : null)
+        let targetUrl = ""
+        if (effectiveVertical === "delivery") {
+            targetUrl = effectiveCity
+                ? `/delivery/${effectiveCity}?q=${encodeURIComponent(trimmed)}`
+                : `/delivery?q=${encodeURIComponent(trimmed)}`
+        } else if (effectiveVertical === "produtos") {
+            targetUrl = `/produtos?q=${encodeURIComponent(trimmed)}`
+        } else if (effectiveVertical === "servicos") {
+            targetUrl = effectiveCity
+                ? `/servicos/${effectiveCity}?q=${encodeURIComponent(trimmed)}`
+                : `/servicos?q=${encodeURIComponent(trimmed)}`
+        } else {
+            const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
+            targetUrl = `${exploreBase}?q=${encodeURIComponent(trimmed)}`
+        }
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("dudit:explore-search-start", { detail: { query: trimmed } }))
         }
-        router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}${typeParam}`)
-    }, [searchValue, citySlug, router, setDirection, verticalConfig.exploreType])
+        router.push(targetUrl)
+    }, [searchValue, citySlug, savedCitySlug, router, setDirection, resolvedVertical])
 
-    // Get navigation links with city included
+    // Get navigation links (alinhados com as 4 verticais)
     const navigationLinks = useMemo(() => {
-        const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
-        return [
-            { label: "Produtos", href: `${exploreBase}?type=produtos` },
-            { label: "Serviços", href: `${exploreBase}?type=servicos` },
-        ]
-    }, [citySlug])
+        return MARKETPLACE_VERTICALS.map((v) => ({
+            id: v.id,
+            label: v.label,
+            href: v.href,
+        }))
+    }, [])
 
     const desktopNavigationLinks = useMemo(() => {
         return MARKETPLACE_VERTICALS.map((v) => ({
@@ -1026,19 +1044,28 @@ const Header: React.FC<HeaderProps> = ({
                         </div>
 
                         <div className="flex-1 overflow-y-auto">
-                            {/* Linha de ação rápida: Buscar pelo termo digitado */}
+                            {/* Atalhos explícitos para buscar por vertical */}
                             {searchValue.trim().length > 0 && (
-                                <button
-                                    type="button"
-                                    className="w-full flex items-center gap-3 px-5 py-3.5 bg-brand-green/5 dark:bg-brand-green/10 hover:bg-brand-green/10 transition-colors text-left border-b border-gray-100 dark:border-dark-border"
-                                    onClick={() => handleSearch(searchValue)}
-                                >
-                                    <SearchIcon size={18} className="text-brand-green shrink-0" />
-                                    <span className="text-[15px] font-medium text-brand-green flex-1 min-w-0 truncate">
-                                        Buscar por &ldquo;{searchValue.trim()}&rdquo;
-                                    </span>
-                                    <ChevronRightIcon size={16} className="text-brand-green shrink-0" />
-                                </button>
+                                <div className="border-b border-gray-100 dark:border-dark-border">
+                                    {MARKETPLACE_VERTICALS.map((v) => {
+                                        const scopeLabel = v.id === "all" ? "em Tudo" : `em ${v.label}`
+                                        return (
+                                            <button
+                                                key={v.id}
+                                                type="button"
+                                                className="w-full flex items-center gap-3 px-5 py-3 hover:bg-brand-gray dark:hover:bg-dark-border/30 transition-colors text-left"
+                                                onClick={() => handleSearch(searchValue, v.id)}
+                                            >
+                                                <SearchIcon size={16} className="text-brand-green shrink-0" />
+                                                <span className="text-[14px] text-brand-dark dark:text-dark-heading flex-1 min-w-0 truncate">
+                                                    Buscar <strong className="font-bold">&ldquo;{searchValue.trim()}&rdquo;</strong>{" "}
+                                                    <span className="text-brand-inactive-text dark:text-dark-body">{scopeLabel}</span>
+                                                </span>
+                                                <ChevronRightIcon size={15} className="text-gray-400 shrink-0" />
+                                            </button>
+                                        )
+                                    })}
+                                </div>
                             )}
 
                             {filteredSuggestions.length > 0 ? (
@@ -1244,8 +1271,29 @@ const Header: React.FC<HeaderProps> = ({
                             </Button>
                         </form>
 
-                        {showSearchDropdown && (
+                        {(showSearchDropdown || (isSearchInputFocused && searchValue.trim().length > 0)) && (
                             <div className="absolute top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-dark-surface rounded-[16px] shadow-xl border border-gray-100 dark:border-dark-border overflow-hidden animate-fade-in z-[120]">
+                                {searchValue.trim().length > 0 && (
+                                    <div className="border-b border-gray-100 dark:border-dark-border py-1">
+                                        {MARKETPLACE_VERTICALS.map((v) => {
+                                            const scopeLabel = v.id === "all" ? "em Tudo" : `em ${v.label}`
+                                            return (
+                                                <button
+                                                    key={v.id}
+                                                    type="button"
+                                                    className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-brand-gray dark:hover:bg-dark-border/30 cursor-pointer text-left transition-colors"
+                                                    onClick={() => handleSearch(searchValue, v.id)}
+                                                >
+                                                    <SearchIcon size={15} className="text-brand-green shrink-0" />
+                                                    <span className="text-[14px] text-brand-dark dark:text-dark-heading truncate">
+                                                        Buscar <strong className="font-bold">&ldquo;{searchValue.trim()}&rdquo;</strong>{" "}
+                                                        <span className="text-brand-inactive-text dark:text-dark-body">{scopeLabel}</span>
+                                                    </span>
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                )}
                                 {filteredSuggestions.map((suggestion, index) => (
                                     <div
                                         key={index}
