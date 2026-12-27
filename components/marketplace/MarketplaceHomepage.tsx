@@ -496,7 +496,7 @@ export default function MarketplaceHome({
             s.id !== "servicesBrasil" &&
             s.id !== "topVitrines" &&
             s.id !== "deliveryStores" &&
-            s.id !== "deliveryStoresBrasil" &&
+            s.id !== "deliveryStoresFurther" &&
             s.id !== "deliveryProducts" &&
             s.id !== "brasilTodo" &&
             s.id !== "brasilTodoVitrines"
@@ -506,7 +506,7 @@ export default function MarketplaceHome({
         const servicesBrasilSection = sections.find(s => s.id === "servicesBrasil")
         const vitrineSection = sections.find(s => s.id === "topVitrines")
         const deliveryStoresSection = sections.find(s => s.id === "deliveryStores")
-        const deliveryStoresBrasilSection = sections.find(s => s.id === "deliveryStoresBrasil")
+        const deliveryStoresFurtherSection = sections.find(s => s.id === "deliveryStoresFurther")
         const deliveryProductsSection = sections.find(s => s.id === "deliveryProducts")
         const rawOtherSections = sections.filter(s =>
             s !== rawProductSection &&
@@ -515,7 +515,7 @@ export default function MarketplaceHome({
             s !== servicesBrasilSection &&
             s !== vitrineSection &&
             s !== deliveryStoresSection &&
-            s !== deliveryStoresBrasilSection &&
+            s !== deliveryStoresFurtherSection &&
             s !== deliveryProductsSection &&
             s !== brasilTodoSection &&
             s !== brasilTodoVitrinesSection
@@ -599,13 +599,8 @@ export default function MarketplaceHome({
                 : `/explorar${typeSuffix}`
 
         const isStateScope = Boolean(selectedCitySlug?.startsWith("estado-"))
-        const allDeliveryStores = deliveryStoresSection?.items && deliveryStoresSection.items.length > 0
-            ? deliveryStoresSection.items
-            : (vitrineSection?.items
-                ? vitrineSection.items.filter((v: any) =>
-                    isStoreDeliveryActive(v?.delivery_settings ?? v?.partners?.delivery_settings)
-                )
-                : [])
+        const allDeliveryStores = deliveryStoresSection?.items || []
+        const furtherDeliveryStores = deliveryStoresFurtherSection?.items || []
 
         const filteredDeliveryStores = deliveryFilter === "all"
             ? allDeliveryStores
@@ -634,109 +629,170 @@ export default function MarketplaceHome({
             })()
 
         if (activeVertical === "delivery") {
+            const hasDeliveryCity = !isCountryScope && !isStateScope && Boolean(selectedCityName)
+            const deliveryAddressText = userProfile?.street
+                ? `${userProfile.street}${userProfile.number ? `, ${userProfile.number}` : ""} • ${selectedCityName}`
+                : selectedCityName
+
             content = (
                 <div className="w-full bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
                     <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-10">
-                        {/* Aviso nativo quando o usuário está vendo Brasil ou Estado */}
-                        {(isCountryScope || isStateScope) && (
+                        {!hasDeliveryCity ? (
                             <InfoCard
                                 color="gray"
-                                title="Informe sua cidade para ver tempo e taxa de entrega"
-                                message="O delivery usa sua localização para mostrar lojas abertas e dentro do raio de entrega."
-                                rightElement={
-                                    <Button onClick={() => setIsVisitorModalOpen(true)} size="sm">
-                                        Escolher cidade
-                                    </Button>
+                                title="Informe seu endereço para usar o Delivery"
+                                message="O Delivery mostra apenas lojas da sua cidade que entregam no seu endereço, com tempo estimado e taxa calculada."
+                                bottomElement={
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        <Button
+                                            size="sm"
+                                            onClick={() => user ? setIsAddressModalOpen(true) : setIsVisitorModalOpen(true)}
+                                        >
+                                            Informar meu endereço
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={requestLocation}
+                                            disabled={isLocationLoading}
+                                        >
+                                            {isLocationLoading ? "Localizando..." : "Usar minha localização"}
+                                        </Button>
+                                    </div>
                                 }
                             />
-                        )}
-
-                        {/* 1. Lojas com entrega rápida (usando VitrineCard nativo da Dudit) */}
-                        {allDeliveryStores.length > 0 ? (
-                            <section className="space-y-4">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <h2 className="text-xl md:text-2xl font-bold text-brand-dark dark:text-dark-heading">
-                                        {deliveryStoresSection?.title || (isCountryScope ? "Lojas com delivery" : `Delivery em ${selectedCityName}`)}
-                                    </h2>
-                                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-                                        {[
-                                            { id: "all" as const, label: `Todas (${allDeliveryStores.length})` },
-                                            { id: "open" as const, label: "Abertas agora" },
-                                            { id: "free" as const, label: "Entrega grátis" },
-                                        ].map((pill) => {
-                                            const active = deliveryFilter === pill.id
-                                            return (
-                                                <button
-                                                    key={pill.id}
-                                                    type="button"
-                                                    onClick={() => setDeliveryFilter(pill.id)}
-                                                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                                                        active
-                                                            ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
-                                                            : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
-                                                    }`}
-                                                >
-                                                    {pill.label}
-                                                </button>
-                                            )
-                                        })}
+                        ) : (
+                            <>
+                                {/* Contexto claro do endereço de entrega ativo */}
+                                <div className="flex items-center justify-between gap-3 pb-3 border-b border-brand-border dark:border-dark-border">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <MapPinIcon size={16} className="text-brand-green shrink-0" />
+                                        <span className="text-sm text-brand-inactive-text dark:text-dark-body truncate">
+                                            Entregando em{" "}
+                                            <strong className="text-brand-dark dark:text-dark-heading font-bold">
+                                                {deliveryAddressText}
+                                            </strong>
+                                        </span>
                                     </div>
+                                    <Button
+                                        variant="link"
+                                        size="sm"
+                                        onClick={() => user ? setIsAddressModalOpen(true) : setIsVisitorModalOpen(true)}
+                                        className="shrink-0 text-xs"
+                                    >
+                                        Alterar
+                                    </Button>
                                 </div>
 
-                                {filteredDeliveryStores.length > 0 ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                                        {filteredDeliveryStores.map((store: any, idx: number) => (
-                                            <VitrineCard
-                                                key={store.id}
-                                                vitrine={store}
+                                {/* 1. Lojas que entregam no endereço (dentro do raio) */}
+                                {allDeliveryStores.length > 0 ? (
+                                    <section className="space-y-4">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <h2 className="text-xl md:text-2xl font-bold text-brand-dark dark:text-dark-heading">
+                                                {deliveryStoresSection?.title || `Entregam em ${selectedCityName}`}
+                                            </h2>
+                                            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                                                {[
+                                                    { id: "all" as const, label: `Todas (${allDeliveryStores.length})` },
+                                                    { id: "open" as const, label: "Abertas agora" },
+                                                    { id: "free" as const, label: "Entrega grátis" },
+                                                ].map((pill) => {
+                                                    const active = deliveryFilter === pill.id
+                                                    return (
+                                                        <button
+                                                            key={pill.id}
+                                                            type="button"
+                                                            onClick={() => setDeliveryFilter(pill.id)}
+                                                            className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                                                active
+                                                                    ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
+                                                                    : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
+                                                            }`}
+                                                        >
+                                                            {pill.label}
+                                                        </button>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        {filteredDeliveryStores.length > 0 ? (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                                                {filteredDeliveryStores.map((store: any, idx: number) => (
+                                                    <VitrineCard
+                                                        key={store.id}
+                                                        vitrine={store}
+                                                        userCoords={userCoords}
+                                                        locationContext={locationContext}
+                                                        className="w-full"
+                                                        priority={idx < 4}
+                                                        showOpenStatus={true}
+                                                    />
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-2xl border border-brand-border dark:border-dark-border p-6 text-center">
+                                                <p className="text-sm text-brand-inactive-text dark:text-dark-body">
+                                                    Nenhuma loja encontrada com esse filtro agora.
+                                                </p>
+                                                <Button onClick={() => setDeliveryFilter("all")} variant="link" size="sm" className="mt-2">
+                                                    Ver todas as lojas
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </section>
+                                ) : (
+                                    <InfoCard
+                                        color="gray"
+                                        title={`Ainda não há lojas com entrega no seu endereço em ${selectedCityName}`}
+                                        message="Assim que lojas ativarem a entrega rápida na sua região elas aparecem aqui. Você pode alterar o endereço ou explorar produtos com envio para todo o Brasil."
+                                        bottomElement={
+                                            <div className="flex flex-wrap gap-2 mt-2">
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => user ? setIsAddressModalOpen(true) : setIsVisitorModalOpen(true)}
+                                                >
+                                                    Alterar endereço
+                                                </Button>
+                                                <Button size="sm" variant="outline" onClick={() => setIsAnnounceModalOpen(true)}>
+                                                    Cadastrar minha loja
+                                                </Button>
+                                            </div>
+                                        }
+                                    />
+                                )}
+
+                                {/* 2. Produtos para receber hoje (das lojas dentro do raio) */}
+                                {deliveryProductsSection && deliveryProductsSection.items.length > 0 && (
+                                    <HorizontalCarousel
+                                        key={deliveryProductsSection.id}
+                                        title={deliveryProductsSection.title}
+                                        items={deliveryProductsSection.items}
+                                        seeAllHref={deliveryProductsSection.seeMoreLink || undefined}
+                                        renderItem={(item: any) => (
+                                            <ItemCard
+                                                product={item}
                                                 userCoords={userCoords}
                                                 locationContext={locationContext}
                                                 className="w-full"
-                                                priority={idx < 4}
-                                                showOpenStatus={true}
                                             />
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="rounded-2xl border border-brand-border dark:border-dark-border p-6 text-center">
-                                        <p className="text-sm text-brand-inactive-text dark:text-dark-body">
-                                            Nenhuma loja encontrada com esse filtro agora.
-                                        </p>
-                                        <Button onClick={() => setDeliveryFilter("all")} variant="link" size="sm" className="mt-2">
-                                            Ver todas as lojas
-                                        </Button>
-                                    </div>
+                                        )}
+                                        itemWidthClass="w-[150px] md:w-[230px]"
+                                    />
                                 )}
-                            </section>
-                        ) : (
-                            <div className="space-y-8">
-                                <InfoCard
-                                    color="gray"
-                                    title={`Ainda não há lojas com delivery em ${selectedCityName || "sua cidade"}`}
-                                    message="Você pode escolher outra cidade, explorar produtos com envio para todo o Brasil ou cadastrar sua loja grátis."
-                                    bottomElement={
-                                        <div className="flex flex-wrap gap-2 mt-2">
-                                            <Button size="sm" onClick={() => setIsVisitorModalOpen(true)}>
-                                                Trocar cidade
-                                            </Button>
-                                            <Button size="sm" variant="outline" onClick={() => setIsAnnounceModalOpen(true)}>
-                                                Cadastrar minha loja
-                                            </Button>
-                                        </div>
-                                    }
-                                />
 
-                                {deliveryStoresBrasilSection && deliveryStoresBrasilSection.items.length > 0 && (
+                                {/* 3. Mais lojas da mesma cidade (fora do raio padrão de entrega) */}
+                                {furtherDeliveryStores.length > 0 && (
                                     <HorizontalCarousel
-                                        key={deliveryStoresBrasilSection.id}
-                                        title={deliveryStoresBrasilSection.title}
-                                        items={deliveryStoresBrasilSection.items}
-                                        seeAllHref={deliveryStoresBrasilSection.seeMoreLink || undefined}
+                                        key={deliveryStoresFurtherSection?.id || "deliveryStoresFurther"}
+                                        title={deliveryStoresFurtherSection?.title || `Mais lojas em ${selectedCityName}`}
+                                        items={furtherDeliveryStores}
+                                        seeAllHref={deliveryStoresFurtherSection?.seeMoreLink || undefined}
                                         renderItem={(item: any) => (
                                             <VitrineCard
                                                 vitrine={item}
                                                 userCoords={userCoords}
-                                                locationContext={{ scope: "country" }}
+                                                locationContext={locationContext}
                                                 className="w-full"
                                                 showOpenStatus={true}
                                             />
@@ -744,26 +800,7 @@ export default function MarketplaceHome({
                                         itemWidthClass="w-[270px] sm:w-[320px]"
                                     />
                                 )}
-                            </div>
-                        )}
-
-                        {/* 2. Produtos com entrega local rápida */}
-                        {deliveryProductsSection && deliveryProductsSection.items.length > 0 && (
-                            <HorizontalCarousel
-                                key={deliveryProductsSection.id}
-                                title={deliveryProductsSection.title}
-                                items={deliveryProductsSection.items}
-                                seeAllHref={deliveryProductsSection.seeMoreLink || undefined}
-                                renderItem={(item: any) => (
-                                    <ItemCard
-                                        product={item}
-                                        userCoords={userCoords}
-                                        locationContext={locationContext}
-                                        className="w-full"
-                                    />
-                                )}
-                                itemWidthClass="w-[150px] md:w-[230px]"
-                            />
+                            </>
                         )}
 
                         <SponsoredAdsCarousel ads={homeAds || []} slot="home" title="Patrocinados na sua região" className="!mb-0 !px-0" />

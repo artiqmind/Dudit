@@ -200,7 +200,17 @@ async function HomePageContent({
             .replace(/(^-|-$)/g, "")}-${dbProfile.state.toLowerCase()}`
         : null
 
-    if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
+    // Em Delivery e Serviços, se o usuário estava navegando em "Brasil" ou "Estado" no marketplace,
+    // ancora automaticamente na cidade do endereço salvo dele (evita mostrar delivery/serviços do Brasil todo).
+    const shouldAnchorToSavedCity =
+        (activeVertical === "delivery" || activeVertical === "servicos") &&
+        Boolean(savedCitySlug && dbProfile?.city && dbProfile?.state) &&
+        (!citySlug || citySlug === "brasil" || citySlug.startsWith("estado-"))
+
+    if (shouldAnchorToSavedCity && dbProfile?.city && savedCitySlug) {
+        cityName = dbProfile.city
+        citySlug = savedCitySlug
+    } else if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
         cityName = dbProfile.city
         citySlug = savedCitySlug
     }

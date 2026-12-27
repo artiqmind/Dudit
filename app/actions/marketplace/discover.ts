@@ -2295,32 +2295,36 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
         }
     }
 
-    // Deriva seções dedicadas para a vertical Delivery (lojas com entrega ativa + produtos com entrega)
-    if (ctx.vertical === "delivery") {
+    // Deriva seções dedicadas para a vertical Delivery:
+    // Ancora estritamente na CIDADE do endereço do usuário (nunca mistura outros estados/Brasil):
+    // 1) deliveryStores: lojas da cidade dentro do raio de entrega
+    // 2) deliveryStoresFurther: lojas da mesma cidade fora do raio padrão
+    // 3) deliveryProducts: produtos das lojas que entregam no endereço
+    if (ctx.vertical === "delivery" && ctx.scope === "city") {
         const vitrinesSection = sections.find((s) => s.id === "topVitrines")
-        const nationalVitrinesSection = sections.find((s) => s.id === "brasilTodoVitrines")
         const rawLocalCandidates = vitrinesSection
             ? ((vitrinesSection._allItems && vitrinesSection._allItems.length > 0) ? vitrinesSection._allItems : vitrinesSection.items)
             : []
-        const rawNationalCandidates = nationalVitrinesSection
-            ? ((nationalVitrinesSection._allItems && nationalVitrinesSection._allItems.length > 0) ? nationalVitrinesSection._allItems : nationalVitrinesSection.items)
-            : []
 
         const nowDate = new Date()
-        const filterAndSortDeliveryStores = (list: any[], checkRadius: boolean) =>
+        const normCity = (val?: string | null) =>
+            String(val || "")
+                .trim()
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+        const targetCityNorm = normCity(ctx.city)
+
+        const sameCityDelivery = rawLocalCandidates.filter((item: any) => {
+            const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
+            if (!isStoreDeliveryActive(ds)) return false
+            const itemCity = normCity(item?.city || item?.partners?.city)
+            if (targetCityNorm && itemCity && itemCity !== targetCityNorm) return false
+            return true
+        })
+
+        const sortDeliveryStores = (list: any[]) =>
             list
-                .filter((item: any) => {
-                    const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
-                    if (!isStoreDeliveryActive(ds)) return false
-                    if (checkRadius) {
-                        const d = item?.distance_km ?? item?.partners?.distance_km
-                        if (typeof d === "number" && Number.isFinite(d)) {
-                            const maxKm = getEffectiveDeliveryRadiusLimit(ds)
-                            if (d > maxKm) return false
-                        }
-                    }
-                    return true
-                })
                 .map((item: any, index: number) => {
                     const openInfo = getOpenNowStatus(item?.opening_hours, nowDate, item?.timezone || undefined)
                     const isOpenNow = openInfo?.status === "open" || openInfo?.status === "closing_soon"
@@ -2337,32 +2341,51 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
                 })
                 .map((entry) => entry.item)
 
-        const localDeliveryStores = filterAndSortDeliveryStores(rawLocalCandidates, ctx.scope === "city")
-        const fallbackDeliveryStores = localDeliveryStores.length === 0
-            ? filterAndSortDeliveryStores(rawNationalCandidates, false)
-            : []
+        const inRadius: any[] = []
+        const furtherSameCity: any[] = []
 
-        if (localDeliveryStores.length > 0) {
+        for (const item of sameCityDelivery) {
+            const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
+            const d = item?.distance_km ?? item?.partners?.distance_km
+            if (typeof d === "number" && Number.isFinite(d)) {
+                const maxKm = getEffectiveDeliveryRadiusLimit(ds)
+                if (d <= maxKm) {
+                    inRadius.push(item)
+                } else {
+                    furtherSameCity.push(item)
+                }
+            } else {
+                inRadius.push(item)
+            }
+        }
+
+        const sortedInRadius = sortDeliveryStores(inRadius)
+        const sortedFurther = sortDeliveryStores(furtherSameCity)
+
+        if (sortedInRadius.length > 0) {
             sections.push({
                 id: "deliveryStores",
-                title: ctx.scope === "city" ? `Lojas com entrega em ${ctx.city}` : "Lojas com entrega rápida",
-                subtitle: "Lojas com entrega local ativa perto de você",
+                title: `Entregam em ${ctx.city}`,
+                subtitle: "Lojas abertas e dentro do raio de entrega",
                 gatilho: "proximidade",
-                items: localDeliveryStores.slice(0, 30),
+                items: sortedInRadius.slice(0, 30),
                 seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
-            })
-        } else if (fallbackDeliveryStores.length > 0) {
-            sections.push({
-                id: "deliveryStoresBrasil",
-                title: "Lojas com delivery na Dudit",
-                subtitle: "Lojas com entrega local ativa em outras regiões",
-                gatilho: "proximidade",
-                items: fallbackDeliveryStores.slice(0, 20),
-                seeMoreLink: "/explorar/brasil?type=vitrines",
             })
         }
 
-        // Produtos de lojas com entrega local ativa (para a aba Delivery ter lojas + produtos)
+        if (sortedFurther.length > 0) {
+            sections.push({
+                id: "deliveryStoresFurther",
+                title: `Mais lojas em ${ctx.city}`,
+                subtitle: "Outras lojas com entrega na sua cidade (mais distantes)",
+                gatilho: "proximidade",
+                items: sortedFurther.slice(0, 20),
+                seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+            })
+        }
+
+        // Produtos das lojas dentro do raio de entrega na cidade
+        const inRadiusStoreIds = new Set(sortedInRadius.map((s: any) => String(s?.id)))
         const productSource = sections.find((s) => s.id === "trending" || s.id === "allProducts")
         const productCandidates = productSource
             ? ((productSource._allItems && productSource._allItems.length > 0) ? productSource._allItems : productSource.items)
@@ -2370,19 +2393,18 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
         const deliveryProducts = productCandidates.filter((item: any) => {
             const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
             if (!isStoreDeliveryActive(ds)) return false
-            if (ctx.scope === "city") {
-                const d = item?.distance_km ?? item?.partners?.distance_km
-                if (typeof d === "number" && Number.isFinite(d)) {
-                    const maxKm = getEffectiveDeliveryRadiusLimit(ds)
-                    if (d > maxKm) return false
-                }
+            const storeId = String(item?.store_id || item?.partners?.store_id || "")
+            if (inRadiusStoreIds.size > 0 && storeId) {
+                return inRadiusStoreIds.has(storeId)
             }
+            const itemCity = normCity(item?.partners?.city)
+            if (targetCityNorm && itemCity && itemCity !== targetCityNorm) return false
             return true
         })
         if (deliveryProducts.length > 0) {
             sections.push({
                 id: "deliveryProducts",
-                title: ctx.scope === "city" ? `Produtos para receber hoje em ${ctx.city}` : "Produtos com entrega rápida",
+                title: `Produtos para receber hoje em ${ctx.city}`,
                 subtitle: "Compre agora e receba por entrega local",
                 gatilho: "proximidade",
                 items: applySellerDiversity(deliveryProducts).slice(0, 20),

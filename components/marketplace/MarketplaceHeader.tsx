@@ -817,14 +817,16 @@ const Header: React.FC<HeaderProps> = ({
                                         <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
                                         <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">{verticalConfig.searchPlaceholder}</span>
                                     </button>
-                                    <SearchRegionSelector
-                                        citySlug={citySlug}
-                                        savedCitySlug={savedCitySlug}
-                                        savedCityLabel={savedCityLabel}
-                                        onSelectSlug={handleSelectCitySlug}
-                                        variant="mobile-pill"
-                                        formatCitySlugForDisplay={formatCitySlugForDisplay}
-                                    />
+                                    {resolvedVertical !== "delivery" && (
+                                        <SearchRegionSelector
+                                            citySlug={citySlug}
+                                            savedCitySlug={savedCitySlug}
+                                            savedCityLabel={savedCityLabel}
+                                            onSelectSlug={handleSelectCitySlug}
+                                            variant="mobile-pill"
+                                            formatCitySlugForDisplay={formatCitySlugForDisplay}
+                                        />
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -1252,21 +1254,23 @@ const Header: React.FC<HeaderProps> = ({
                                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                             />
 
-                            <SearchRegionSelector
-                                citySlug={citySlug}
-                                savedCitySlug={savedCitySlug}
-                                savedCityLabel={savedCityLabel}
-                                onSelectSlug={handleSelectCitySlug}
-                                variant="desktop-bar"
-                                formatCitySlugForDisplay={formatCitySlugForDisplay}
-                                onOpenChange={(open) => {
-                                    setIsRegionDropdownOpen(open)
-                                    if (open) {
-                                        setIsSearchInputFocused(false)
-                                        setIsUserMenuOpen(false)
-                                    }
-                                }}
-                            />
+                            {resolvedVertical !== "delivery" && (
+                                <SearchRegionSelector
+                                    citySlug={citySlug}
+                                    savedCitySlug={savedCitySlug}
+                                    savedCityLabel={savedCityLabel}
+                                    onSelectSlug={handleSelectCitySlug}
+                                    variant="desktop-bar"
+                                    formatCitySlugForDisplay={formatCitySlugForDisplay}
+                                    onOpenChange={(open) => {
+                                        setIsRegionDropdownOpen(open)
+                                        if (open) {
+                                            setIsSearchInputFocused(false)
+                                            setIsUserMenuOpen(false)
+                                        }
+                                    }}
+                                />
+                            )}
 
                             <Button
                                 type="submit"
