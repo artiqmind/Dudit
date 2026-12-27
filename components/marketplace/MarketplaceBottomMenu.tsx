@@ -110,7 +110,7 @@ export function MarketplaceBottomMenu() {
                 stored = parts[1]
             } else if (
                 parts.length >= 1 &&
-                !['auth', 'erp', 'ddt-admin', 'pedidos', 'perfil', 'checkout', 'quote', 'print', 'entregadores', 'sacola', 'favoritos', 'colecoes', 'assinaturas', 'mapa', 'invite', 'institucional', 'ajuda', 'banned', 'brasil'].includes(parts[0]) &&
+                !['auth', 'erp', 'ddt-admin', 'pedidos', 'perfil', 'checkout', 'quote', 'print', 'entregadores', 'sacola', 'favoritos', 'colecoes', 'assinaturas', 'mapa', 'invite', 'institucional', 'ajuda', 'banned', 'brasil', 'delivery', 'produtos', 'servicos'].includes(parts[0]) &&
                 /^[a-z0-9-]+-[a-z]{2}$/.test(parts[0])
             ) {
                 stored = parts[0]

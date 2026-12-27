@@ -1,0 +1,347 @@
+import MarketplaceHome from "@/components/marketplace/MarketplaceHomepage"
+import { HeroBanner } from "@/components/marketplace/shared-components"
+import { VerticalSwitcher } from "@/components/marketplace/VerticalSwitcher"
+import { getHomeSections, type HomeSection } from "@/app/actions/marketplace/discover"
+import { resolveCityAndStateFromSlug } from "@/app/actions/marketplace/products"
+import { getCurrentUser } from "@/lib/auth/authorization"
+import { getMarketplaceHomeSessionData } from "@/lib/data/user"
+import { MarketplaceHeader } from "@/components/marketplace/MarketplaceHeader"
+import MarketplaceFooter from "@/components/marketplace/MarketplaceFooter"
+import { Suspense } from "react"
+import { getSponsoredAdsForSlot } from "@/app/actions/marketplace/ads"
+import type { SponsoredAd } from "@/lib/ads/types"
+import { cookies } from "next/headers"
+import { ESTADO_MAP } from "@/components/marketplace/explorar-constants"
+import { getCityNamesMap } from "@/lib/data/cities-loader"
+import { isValidCitySlug } from "@/lib/validation/city"
+import type { MarketplaceVertical } from "@/lib/marketplace/verticals"
+import * as Sentry from "@sentry/nextjs"
+
+async function ProductFeedWrapper({
+    user,
+    userProfile,
+    cartCount,
+    citySlug,
+    cityName,
+    savedCitySlug,
+    cookieCoords,
+    activeVertical,
+}: any) {
+    let sections: HomeSection[] = []
+    let homeAds: SponsoredAd[] = []
+    let displayCityName: string | null = cityName
+
+    if (cityName && citySlug) {
+        const state = citySlug.split("-").pop()?.toUpperCase() || ""
+        const isCountryScope = citySlug === "brasil" || cityName === "Brasil"
+        const isStateScope = citySlug.startsWith("estado-")
+
+        const matchesSavedAddress = Boolean(savedCitySlug && savedCitySlug === citySlug)
+        const scope = isCountryScope ? "country" : (isStateScope ? "state" : "city")
+
+        const coords = scope === "city"
+            ? (matchesSavedAddress && userProfile?.latitude && userProfile?.longitude
+                ? { lat: Number(userProfile.latitude), lng: Number(userProfile.longitude) }
+                : (cookieCoords || null))
+            : null
+
+        const ctxCity = scope === "country" ? "Brasil" : cityName
+        const ctxState = scope === "country" ? "BR" : (isStateScope ? citySlug.replace("estado-", "").toUpperCase() : state)
+        const ctxStateOnly = isStateScope
+        const ctxCitySlug = scope === "country" ? "brasil" : citySlug
+
+        displayCityName = ctxCity
+
+        const [sectionsResult, adsResult] = await Promise.all([
+            Sentry.startSpan({ name: "homepage.feed", op: "function" }, () => getHomeSections({
+                city: ctxCity,
+                state: ctxState,
+                stateOnly: ctxStateOnly,
+                citySlug: ctxCitySlug,
+                coords,
+                userId: user?.id ?? null,
+                scope,
+                vertical: activeVertical,
+            })),
+            Sentry.startSpan({ name: "homepage.ads", op: "function" }, () => getSponsoredAdsForSlot("home", {
+                lat: coords?.lat ?? null,
+                lng: coords?.lng ?? null,
+                citySlug: ctxCitySlug,
+                city: ctxCity,
+                state: ctxState,
+            })),
+        ])
+
+        sections = sectionsResult
+        homeAds = adsResult
+    }
+
+    return (
+        <MarketplaceHome
+            sections={sections}
+            user={user}
+            userProfile={userProfile}
+            cartCount={cartCount}
+            selectedCitySlug={citySlug}
+            selectedCityName={displayCityName}
+            hideHeaderAndFooter={true}
+            homeAds={homeAds}
+            activeVertical={activeVertical}
+        />
+    )
+}
+
+function HomeFeedSkeleton({
+    exploreHref,
+    activeVertical,
+}: {
+    exploreHref: string
+    activeVertical: MarketplaceVertical
+}) {
+    return (
+        <div className="w-full min-h-screen bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
+            <VerticalSwitcher activeVertical={activeVertical} />
+            {activeVertical === "all" && <HeroBanner href={exploreHref} />}
+            <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-10 pb-12">
+                <div className="space-y-4">
+                    <div className="h-6 w-48 bg-gray-200 rounded animate-pulse dark:bg-dark-border" />
+                    <div className="flex gap-4 overflow-hidden">
+                        {[1, 2, 3, 4, 5, 6].map((i) => (
+                            <div key={i} className="w-[150px] md:w-[230px] shrink-0 space-y-3">
+                                <div className="w-full aspect-square bg-gray-100 rounded-2xl animate-pulse dark:bg-dark-border/50" />
+                                <div className="h-4 bg-gray-100 rounded w-3/4 animate-pulse dark:bg-dark-border/50" />
+                                <div className="h-4 bg-gray-100 rounded w-1/2 animate-pulse dark:bg-dark-border/50" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+function HomePageInitialSkeleton({ activeVertical }: { activeVertical: MarketplaceVertical }) {
+    return (
+        <>
+            <div className="fixed inset-x-0 top-0 z-40 h-[80px] bg-white dark:bg-dark-background lg:h-[108px]" aria-hidden="true" />
+            <HomeFeedSkeleton exploreHref="/explorar" activeVertical={activeVertical} />
+        </>
+    )
+}
+
+async function HomePageContent({
+    searchParams,
+    activeVertical,
+}: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
+    activeVertical: MarketplaceVertical
+}) {
+    const [user, cookieStore, resolvedSearchParams] = await Promise.all([
+        getCurrentUser(),
+        cookies(),
+        searchParams ?? Promise.resolve({} as Record<string, string | string[] | undefined>),
+    ])
+
+    const rawQueryCity = typeof resolvedSearchParams?.cidade === "string"
+        ? resolvedSearchParams.cidade.trim().toLowerCase()
+        : null
+    const validQueryCity = rawQueryCity && (
+        rawQueryCity === "brasil" ||
+        (rawQueryCity.startsWith("estado-") && Boolean(ESTADO_MAP[rawQueryCity.replace("estado-", "")])) ||
+        isValidCitySlug(rawQueryCity)
+    )
+        ? rawQueryCity
+        : null
+
+    const rawCookieCity = cookieStore.get("dudit_city")?.value
+    const cookieCity = validQueryCity || (rawCookieCity ? decodeURIComponent(rawCookieCity).trim().toLowerCase() : null)
+
+    const rawCookieCoords = cookieStore.get("dudit_coords")?.value
+    let cookieCoords: { lat: number; lng: number } | null = null
+    if (rawCookieCoords) {
+        const [latStr, lngStr] = decodeURIComponent(rawCookieCoords).split(",")
+        const lat = Number(latStr)
+        const lng = Number(lngStr)
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            cookieCoords = { lat, lng }
+        }
+    }
+
+    const sessionDataPromise = user
+        ? Sentry.startSpan({ name: "homepage.session-data", op: "function" }, () => getMarketplaceHomeSessionData(user.id))
+        : Promise.resolve(null)
+    const resolvedCookieCityPromise = cookieCity && cookieCity !== "brasil" && !cookieCity.startsWith("estado-")
+        ? resolveCityAndStateFromSlug(cookieCity)
+        : Promise.resolve(null)
+    const [sessionData, resolvedCookieCity] = await Promise.all([sessionDataPromise, resolvedCookieCityPromise])
+    const dbProfile = sessionData?.profile
+
+    let citySlug: string | null = null
+    let cityName: string | null = null
+
+    if (cookieCity === "brasil") {
+        citySlug = "brasil"
+        cityName = "Brasil"
+    } else if (cookieCity?.startsWith("estado-")) {
+        const uf = cookieCity.replace("estado-", "").toLowerCase()
+        citySlug = cookieCity
+        cityName = ESTADO_MAP[uf] || `Estado de ${uf.toUpperCase()}`
+    } else if (cookieCity) {
+        if (resolvedCookieCity) {
+            citySlug = cookieCity
+            cityName = resolvedCookieCity.city
+        }
+    }
+
+    const savedCitySlug = dbProfile?.city && dbProfile?.state
+        ? `${dbProfile.city
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "")}-${dbProfile.state.toLowerCase()}`
+        : null
+
+    if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
+        cityName = dbProfile.city
+        citySlug = savedCitySlug
+    }
+
+    if (!citySlug || !cityName) {
+        citySlug = "brasil"
+        cityName = "Brasil"
+    }
+
+    if (citySlug !== "brasil") {
+        const cityNamesMap = await getCityNamesMap()
+        const officialName = cityNamesMap[citySlug.toLowerCase()]
+        if (officialName) {
+            cityName = officialName
+        } else if (citySlug.startsWith("estado-")) {
+            const uf = citySlug.replace("estado-", "").toLowerCase()
+            cityName = ESTADO_MAP[uf] || cityName
+        }
+    }
+
+    const isCountry = citySlug === "brasil" || cityName === "Brasil"
+    const isState = citySlug.startsWith("estado-")
+    const isCity = !isCountry && !isState
+
+    const resolvedHeaderAddress = isCountry
+        ? "Brasil"
+        : (isState
+            ? cityName
+            : `${cityName} - ${citySlug.split("-").pop()?.toUpperCase()}`)
+
+    const resolvedHeaderState = isCountry
+        ? "BR"
+        : (isState
+            ? citySlug.replace("estado-", "").toUpperCase()
+            : citySlug.split("-").pop()?.toUpperCase() || dbProfile?.state || null)
+
+    const effectiveLat = isCity
+        ? ((savedCitySlug && savedCitySlug === citySlug && dbProfile?.latitude != null) ? dbProfile.latitude : (cookieCoords?.lat ?? null))
+        : null
+    const effectiveLng = isCity
+        ? ((savedCitySlug && savedCitySlug === citySlug && dbProfile?.longitude != null) ? dbProfile.longitude : (cookieCoords?.lng ?? null))
+        : null
+
+    const savedDeliveryAddress = dbProfile?.city && dbProfile?.state
+        ? `${dbProfile.city} - ${dbProfile.state}`
+        : null
+
+    const userProfile = dbProfile
+        ? {
+            full_name: dbProfile.full_name,
+            latitude: effectiveLat,
+            longitude: effectiveLng,
+            address: savedDeliveryAddress,
+            street: dbProfile.street || null,
+            number: dbProfile.number || null,
+            zip_code: dbProfile.zip_code || null,
+            city: dbProfile.city || null,
+            state: dbProfile.state || null,
+            citySlug: savedCitySlug,
+        }
+        : {
+            full_name: null,
+            latitude: effectiveLat,
+            longitude: effectiveLng,
+            address: isCity ? resolvedHeaderAddress : null,
+            street: null,
+            number: null,
+            zip_code: null,
+            city: isCity ? cityName : null,
+            state: isCity ? resolvedHeaderState : null,
+            citySlug: isCity ? citySlug : null,
+        }
+
+    const cartCount = sessionData?.cartCount || 0
+    const exploreHref = isCountry
+        ? "/explorar/brasil"
+        : `/explorar/${citySlug}`
+
+    return (
+        <>
+            {activeVertical === "all" && (
+                <link
+                    rel="preload"
+                    as="image"
+                    imageSrcSet="/images/banners/BannerComprar-mobile.webp 750w, /images/banners/BannerComprar.webp 1400w"
+                    imageSizes="(max-width: 768px) 100vw, 1400px"
+                    fetchPriority="high"
+                />
+            )}
+            <MarketplaceHeader
+                currentView="home"
+                userProfile={userProfile}
+                cartCount={cartCount}
+                activeVertical={activeVertical}
+            />
+
+            <main className="flex-grow flex flex-col">
+                <Suspense fallback={<HomeFeedSkeleton exploreHref={exploreHref} activeVertical={activeVertical} />}>
+                    <ProductFeedWrapper
+                        user={user}
+                        userProfile={userProfile}
+                        cartCount={cartCount}
+                        citySlug={citySlug}
+                        cityName={cityName}
+                        savedCitySlug={savedCitySlug}
+                        cookieCoords={cookieCoords}
+                        activeVertical={activeVertical}
+                    />
+                </Suspense>
+            </main>
+
+            <MarketplaceFooter />
+        </>
+    )
+}
+
+export function MarketplaceHomePageServer({
+    activeVertical = "all",
+    searchParams,
+    srHeading,
+    jsonLdScript,
+}: {
+    activeVertical?: MarketplaceVertical
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
+    srHeading: string
+    jsonLdScript?: string
+}) {
+    return (
+        <div className="bg-white min-h-screen font-sans text-brand-dark flex flex-col pt-[80px] lg:pt-[108px] dark:bg-dark-background dark:text-dark-heading overflow-x-clip">
+            {jsonLdScript && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: jsonLdScript }}
+                />
+            )}
+            <h1 className="sr-only">{srHeading}</h1>
+            <Suspense fallback={<HomePageInitialSkeleton activeVertical={activeVertical} />}>
+                <HomePageContent searchParams={searchParams} activeVertical={activeVertical} />
+            </Suspense>
+        </div>
+    )
+}

@@ -26,6 +26,7 @@ import { IconPlaceholder } from "../reusable"
 import { SearchRegionSelector } from "@/components/marketplace/SearchRegionSelector"
 import { useModalLayer } from "@/lib/modal-stack"
 import { sendLogoutAudit } from "@/lib/utils/send-logout-audit"
+import { resolveVerticalFromPathname, VERTICAL_MAP, type MarketplaceVertical } from "@/lib/marketplace/verticals"
 
 const NotificationsSheet = dynamic(
     () => import("@/components/notifications/NotificationsSheet").then((mod) => mod.NotificationsSheet),
@@ -154,6 +155,7 @@ interface HeaderProps {
     onVendorCategorySearchChange?: (value: string) => void
     onVendorCategorySearchOpenChange?: (open: boolean) => void
     onVendorCategoryBack?: () => void
+    activeVertical?: MarketplaceVertical
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -176,6 +178,7 @@ const Header: React.FC<HeaderProps> = ({
     onVendorCategorySearchChange,
     onVendorCategorySearchOpenChange,
     onVendorCategoryBack,
+    activeVertical,
 }) => {
     const { user, supabase, isLoading: isSupabaseLoading } = useSupabase()
 
@@ -236,6 +239,8 @@ const Header: React.FC<HeaderProps> = ({
     const isLoading = isSupabaseLoading || isSessionLoading
     const router = useRouter()
     const pathname = usePathname()
+    const resolvedVertical = activeVertical ?? resolveVerticalFromPathname(pathname)
+    const verticalConfig = VERTICAL_MAP[resolvedVertical]
 
     const { setDirection } = useTransitionDirection()
     const isHome = useMemo(() => currentView === "home" || pathname === "/", [currentView, pathname])
@@ -635,11 +640,12 @@ const Header: React.FC<HeaderProps> = ({
         setIsRegionDropdownOpen(false)
         setDirection("forward")
         const exploreBase = citySlug ? `/explorar/${citySlug}` : "/explorar"
+        const typeParam = verticalConfig.exploreType ? `&type=${verticalConfig.exploreType}` : ""
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("dudit:explore-search-start", { detail: { query: trimmed } }))
         }
-        router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}`)
-    }, [searchValue, citySlug, router, setDirection])
+        router.push(`${exploreBase}?q=${encodeURIComponent(trimmed)}${typeParam}`)
+    }, [searchValue, citySlug, router, setDirection, verticalConfig.exploreType])
 
     // Get navigation links with city included
     const navigationLinks = useMemo(() => {
@@ -801,7 +807,7 @@ const Header: React.FC<HeaderProps> = ({
                                         className="flex-1 flex items-center min-w-0 h-full cursor-text text-left"
                                     >
                                         <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
-                                        <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">Busque o que quiser...</span>
+                                        <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">{verticalConfig.searchPlaceholder}</span>
                                     </button>
                                     <SearchRegionSelector
                                         citySlug={citySlug}
@@ -964,7 +970,7 @@ const Header: React.FC<HeaderProps> = ({
                                     autoCapitalize="none"
                                     autoCorrect="off"
                                     spellCheck={false}
-                                    placeholder="Buscar na Dudit"
+                                    placeholder={verticalConfig.searchPlaceholder}
                                     className="marketplace-search-input bg-transparent border-none outline-none text-brand-dark dark:text-dark-heading text-[15px] w-full placeholder-gray-400 dark:placeholder-gray-500 font-normal py-0"
                                     value={searchValue}
                                     onFocus={handleSearchFocus}
@@ -1205,7 +1211,7 @@ const Header: React.FC<HeaderProps> = ({
                             <input
                                 type="search"
                                 className="marketplace-search-input flex-1 h-full bg-transparent border-none outline-none text-brand-dark placeholder-gray-400 text-[15px] px-5 w-full font-normal rounded-l-full min-w-0"
-                                placeholder="Busque o que quiser..."
+                                placeholder={verticalConfig.searchPlaceholder}
                                 onFocus={handleSearchFocus}
                                 value={searchValue}
                                 onChange={(e) => setSearchValue(e.target.value)}

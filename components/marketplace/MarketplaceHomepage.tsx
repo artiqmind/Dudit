@@ -4,6 +4,12 @@ import { useState, useMemo, useEffect, useRef } from "react"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import MarketplaceFooter from "./MarketplaceFooter"
 import { HeroBanner, HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
+import { VerticalSwitcher } from "./VerticalSwitcher"
+import { DeliveryStoreCard } from "./DeliveryStoreCard"
+import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
+import type { MarketplaceVertical } from "@/lib/marketplace/verticals"
+import { getOpenNowStatus } from "@/lib/utils/opening-hours"
+import { isStoreDeliveryActive, estimateDeliveryFeeLabel } from "@/lib/services/location.service"
 import dynamic from "next/dynamic"
 import type { PersonalizedLoadedPayload } from "./PersonalizedRecommendationsSection"
 import { SponsoredAdsCarousel } from "@/components/marketplace/ads/SponsoredAdsCarousel"
@@ -58,6 +64,7 @@ interface MarketplaceHomeProps {
     selectedCitySlug?: string | null
     selectedCityName?: string | null
     homeAds?: SponsoredAd[]
+    activeVertical?: MarketplaceVertical
 }
 
 // Seção "Recomendados para você" (personalizada) na homepage.
@@ -90,6 +97,7 @@ export default function MarketplaceHome({
     selectedCitySlug,
     selectedCityName,
     homeAds = [],
+    activeVertical = "all",
 }: MarketplaceHomeProps) {
     const router = useRouter()
     const { requestLocation, loading: isLocationLoading, error: locationError } = useLocationRedirect('/')
@@ -103,6 +111,7 @@ export default function MarketplaceHome({
         : localSections.length === 0
 
     const [activeTrend, setActiveTrend] = useState(TRENDS[0])
+    const [deliveryFilter, setDeliveryFilter] = useState<"all" | "open" | "free">("all")
     const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false)
     const [isAddressModalOpen, setIsAddressModalOpen] = useState(false)
 
@@ -452,6 +461,7 @@ export default function MarketplaceHome({
     if (hasNoLocation || hasNoProductsOrVitrines) {
         content = (
             <div className="w-full flex-grow flex flex-col pb-28 lg:pb-12">
+                <VerticalSwitcher activeVertical={activeVertical} />
                 <MarketplaceLandingView
                     user={user}
                     userProfile={userProfile}
@@ -484,10 +494,11 @@ export default function MarketplaceHome({
             </div>
         )
     } else {
-        const rawProductSection = sections.find(s => s.id !== "services" && s.id !== "topVitrines" && s.id !== "brasilTodo" && s.id !== "brasilTodoVitrines")
+        const rawProductSection = sections.find(s => s.id !== "services" && s.id !== "topVitrines" && s.id !== "deliveryStores" && s.id !== "brasilTodo" && s.id !== "brasilTodoVitrines")
         const rawServiceSection = sections.find(s => s.id === "services")
         const vitrineSection = sections.find(s => s.id === "topVitrines")
-        const rawOtherSections = sections.filter(s => s !== rawProductSection && s !== rawServiceSection && s !== vitrineSection && s !== brasilTodoSection && s !== brasilTodoVitrinesSection)
+        const deliveryStoresSection = sections.find(s => s.id === "deliveryStores")
+        const rawOtherSections = sections.filter(s => s !== rawProductSection && s !== rawServiceSection && s !== vitrineSection && s !== deliveryStoresSection && s !== brasilTodoSection && s !== brasilTodoVitrinesSection)
 
         const dedupeHomeSection = (
             sec: HomeSection | undefined,
@@ -553,14 +564,349 @@ export default function MarketplaceHome({
             },
         ]
 
-        const exploreHref = useMemo(() => {
-            if (selectedCityName === "Brasil") return "/explorar/brasil"
-            if (selectedCitySlug) return `/explorar/${selectedCitySlug}`
-            return "/explorar"
-        }, [selectedCitySlug, selectedCityName])
+        const typeSuffix = activeVertical === "produtos"
+            ? "?type=produtos"
+            : activeVertical === "servicos"
+                ? "?type=servicos"
+                : activeVertical === "delivery"
+                    ? "?type=vitrines"
+                    : ""
+        const exploreHref = selectedCityName === "Brasil"
+            ? `/explorar/brasil${typeSuffix}`
+            : selectedCitySlug
+                ? `/explorar/${selectedCitySlug}${typeSuffix}`
+                : `/explorar${typeSuffix}`
 
+        const isStateScope = Boolean(selectedCitySlug?.startsWith("estado-"))
+        const allDeliveryStores = deliveryStoresSection?.items && deliveryStoresSection.items.length > 0
+            ? deliveryStoresSection.items
+            : (vitrineSection?.items
+                ? vitrineSection.items.filter((v: any) =>
+                    isStoreDeliveryActive(v?.delivery_settings ?? v?.partners?.delivery_settings)
+                )
+                : [])
+
+        const filteredDeliveryStores = deliveryFilter === "all"
+            ? allDeliveryStores
+            : (() => {
+                const now = new Date()
+                return allDeliveryStores.filter((store: any) => {
+                    if (deliveryFilter === "open") {
+                        const st = getOpenNowStatus(store.opening_hours, now, store.timezone || undefined)
+                        return st?.status === "open" || st?.status === "closing_soon"
+                    }
+                    if (deliveryFilter === "free") {
+                        const ds = store.delivery_settings ?? store.partners?.delivery_settings
+                        const fee = estimateDeliveryFeeLabel({
+                            distanceKm: typeof store.distance_km === "number" ? store.distance_km : null,
+                            baseFee: ds?.base_fee,
+                            includedKm: ds?.included_km,
+                            extraKmPrice: ds?.extra_km_price,
+                            maxDeliveryKm: ds?.max_delivery_km,
+                            isDeliveryEnabled: true,
+                            deliveryPayer: ds?.delivery_payer,
+                        })
+                        return Boolean(fee && (fee.toLowerCase().includes("grátis") || fee.toLowerCase().includes("gratis")))
+                    }
+                    return true
+                })
+            })()
+
+        if (activeVertical === "delivery") {
+            content = (
+                <div className="w-full bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
+                    <VerticalSwitcher activeVertical={activeVertical} />
+
+                    <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-6">
+                        {/* Cabeçalho da vertical Delivery */}
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                            <div>
+                                <h2 className="text-2xl md:text-3xl font-extrabold text-brand-dark dark:text-dark-heading tracking-tight">
+                                    {isCountryScope || isStateScope
+                                        ? "Delivery na Dudit"
+                                        : `Delivery em ${selectedCityName}`}
+                                </h2>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1">
+                                    Lojas com entrega rápida local direto para o seu endereço.
+                                </p>
+                            </div>
+
+                            {/* Filtros rápidos do Delivery */}
+                            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+                                {[
+                                    { id: "all" as const, label: `Todas (${allDeliveryStores.length})` },
+                                    { id: "open" as const, label: "Abertas agora" },
+                                    { id: "free" as const, label: "Entrega grátis" },
+                                ].map((pill) => {
+                                    const active = deliveryFilter === pill.id
+                                    return (
+                                        <button
+                                            key={pill.id}
+                                            type="button"
+                                            onClick={() => setDeliveryFilter(pill.id)}
+                                            className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                                                active
+                                                    ? "bg-brand-green text-white border-brand-green shadow-sm"
+                                                    : "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading border-gray-200 dark:border-dark-border hover:border-brand-green/60"
+                                            }`}
+                                        >
+                                            {pill.label}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Aviso amigável quando está em escopo Brasil/Estado */}
+                        {(isCountryScope || isStateScope) && (
+                            <div className="rounded-2xl border border-brand-green/25 bg-brand-green/5 dark:bg-brand-green/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-brand-green/15 flex items-center justify-center shrink-0 mt-0.5">
+                                        <MapPinIcon size={18} className="text-brand-green" />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                            Informe sua cidade para ver tempo e taxa exatos
+                                        </p>
+                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body mt-0.5">
+                                            O delivery calcula o raio de entrega e lojas abertas perto de você.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Button
+                                    onClick={() => setIsVisitorModalOpen(true)}
+                                    size="sm"
+                                    className="shrink-0"
+                                >
+                                    Escolher cidade
+                                </Button>
+                            </div>
+                        )}
+
+                        {/* Grade de lojas com Delivery */}
+                        {filteredDeliveryStores.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                {filteredDeliveryStores.map((store: any, idx: number) => (
+                                    <DeliveryStoreCard
+                                        key={store.id}
+                                        store={store}
+                                        userCoords={userCoords}
+                                        locationContext={locationContext}
+                                        priority={idx < 4}
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="rounded-2xl border border-dashed border-gray-200 dark:border-dark-border p-8 md:p-12 text-center max-w-xl mx-auto my-6">
+                                <div className="w-12 h-12 rounded-full bg-brand-green/10 flex items-center justify-center mx-auto mb-3">
+                                    <TruckIcon size={24} className="text-brand-green" />
+                                </div>
+                                <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading">
+                                    {deliveryFilter !== "all"
+                                        ? "Nenhuma loja encontrada com esse filtro"
+                                        : `Delivery chegando em ${selectedCityName || "sua cidade"}`}
+                                </h3>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1.5">
+                                    {deliveryFilter !== "all"
+                                        ? "Limpe o filtro para ver todas as lojas com entrega local disponíveis."
+                                        : "Ainda não há lojas com entrega rápida ativa por aqui. Você pode explorar produtos com envio para todo o Brasil ou cadastrar sua loja."}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+                                    {deliveryFilter !== "all" ? (
+                                        <Button onClick={() => setDeliveryFilter("all")} size="sm">
+                                            Ver todas as lojas
+                                        </Button>
+                                    ) : (
+                                        <>
+                                            <IntentPrefetchLink href="/produtos">
+                                                <Button size="sm">Explorar Produtos</Button>
+                                            </IntentPrefetchLink>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => setIsAnnounceModalOpen(true)}
+                                            >
+                                                Cadastrar minha loja
+                                            </Button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <SponsoredAdsCarousel ads={homeAds || []} slot="home" title="Patrocinados na sua região" className="!mb-0 !px-0" />
+                    </div>
+
+                    {isAnnounceModalOpen && (
+                        <QuickAnnounceModal
+                            isOpen={isAnnounceModalOpen}
+                            onClose={() => setIsAnnounceModalOpen(false)}
+                            userProfile={userProfile}
+                        />
+                    )}
+
+                    {renderAddressModal()}
+                    {renderVisitorModal()}
+                </div>
+            )
+        } else if (activeVertical === "produtos") {
+            content = (
+                <div className="w-full bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
+                    <VerticalSwitcher activeVertical={activeVertical} />
+
+                    <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-10">
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                            <div>
+                                <h2 className="text-2xl md:text-3xl font-extrabold text-brand-dark dark:text-dark-heading tracking-tight">
+                                    {isCountryScope
+                                        ? "Produtos em todo o Brasil"
+                                        : `Produtos em ${selectedCityName}`}
+                                </h2>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1">
+                                    Compre de lojas perto de você ou com envio para todo o país.
+                                </p>
+                            </div>
+                            <IntentPrefetchLink
+                                href={exploreHref}
+                                className="text-sm font-bold text-brand-green hover:underline shrink-0"
+                            >
+                                Ver catálogo completo →
+                            </IntentPrefetchLink>
+                        </div>
+
+                        <SponsoredAdsCarousel ads={homeAds || []} slot="home" title="Patrocinados na sua região" className="!mb-0 !px-0" />
+
+                        {productSection && productSection.items.length > 0 && (
+                            <HorizontalCarousel
+                                key={productSection.id}
+                                title={productSection.title}
+                                items={productSection.items}
+                                seeAllHref={productSection.seeMoreLink || undefined}
+                                renderItem={(item: any) => <ItemCard product={item} userCoords={userCoords} locationContext={locationContext} className="w-full" />}
+                                itemWidthClass="w-[150px] md:w-[230px]"
+                            />
+                        )}
+
+                        {vitrineSection && vitrineSection.items.length > 0 && (
+                            <HorizontalCarousel
+                                key={vitrineSection.id}
+                                title={vitrineSection.title}
+                                items={vitrineSection.items}
+                                seeAllHref={vitrineSection.seeMoreLink || undefined}
+                                renderItem={(item: any) => <VitrineCard vitrine={item} userCoords={userCoords} locationContext={locationContext} className="w-full" />}
+                                itemWidthClass="w-[270px] sm:w-[320px]"
+                            />
+                        )}
+
+                        {showBrasilTodoSection && dedupedBrasilTodo && (
+                            <HorizontalCarousel
+                                key={dedupedBrasilTodo.id}
+                                title={dedupedBrasilTodo.title}
+                                items={dedupedBrasilTodo.items}
+                                seeAllHref={dedupedBrasilTodo.seeMoreLink || undefined}
+                                renderItem={(item: any) => (
+                                    <ItemCard
+                                        product={item}
+                                        userCoords={userCoords}
+                                        locationContext={{ scope: "country" }}
+                                        className="w-full"
+                                    />
+                                )}
+                                itemWidthClass="w-[150px] md:w-[230px]"
+                            />
+                        )}
+
+                        <HomeSellerBanner />
+                    </div>
+
+                    {isAnnounceModalOpen && (
+                        <QuickAnnounceModal
+                            isOpen={isAnnounceModalOpen}
+                            onClose={() => setIsAnnounceModalOpen(false)}
+                            userProfile={userProfile}
+                        />
+                    )}
+
+                    {renderAddressModal()}
+                    {renderVisitorModal()}
+                </div>
+            )
+        } else if (activeVertical === "servicos") {
+            content = (
+                <div className="w-full bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
+                    <VerticalSwitcher activeVertical={activeVertical} />
+
+                    <div className="mx-auto max-w-[1400px] px-4 xl:px-0 pt-6 space-y-10">
+                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                            <div>
+                                <h2 className="text-2xl md:text-3xl font-extrabold text-brand-dark dark:text-dark-heading tracking-tight">
+                                    {isCountryScope
+                                        ? "Serviços e Profissionais"
+                                        : `Serviços em ${selectedCityName}`}
+                                </h2>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1">
+                                    Agende horários online ou peça orçamento direto com quem resolve.
+                                </p>
+                            </div>
+                            <IntentPrefetchLink
+                                href={exploreHref}
+                                className="text-sm font-bold text-brand-green hover:underline shrink-0"
+                            >
+                                Explorar todos os serviços →
+                            </IntentPrefetchLink>
+                        </div>
+
+                        {serviceSection && serviceSection.items.length > 0 ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                                {serviceSection.items.map((item: any) => (
+                                    <ItemCard
+                                        key={item.id}
+                                        product={item}
+                                        userCoords={userCoords}
+                                        locationContext={locationContext}
+                                        className="w-full"
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="rounded-2xl border border-dashed border-gray-200 dark:border-dark-border p-8 md:p-12 text-center max-w-xl mx-auto">
+                                <h3 className="text-lg font-bold text-brand-dark dark:text-dark-heading">
+                                    Ainda não há serviços cadastrados por aqui
+                                </h3>
+                                <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1.5">
+                                    Você é prestador de serviço ou tem um salão, oficina ou assistência? Cadastre-se grátis na Dudit.
+                                </p>
+                                <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+                                    <Button size="sm" onClick={() => setIsAnnounceModalOpen(true)}>
+                                        Oferecer meus serviços
+                                    </Button>
+                                    <IntentPrefetchLink href="/explorar/brasil?type=servicos">
+                                        <Button variant="outline" size="sm">Ver serviços no Brasil</Button>
+                                    </IntentPrefetchLink>
+                                </div>
+                            </div>
+                        )}
+
+                        <IndiqueEGanheBanner />
+                        <HomeSellerBanner />
+                    </div>
+
+                    {isAnnounceModalOpen && (
+                        <QuickAnnounceModal
+                            isOpen={isAnnounceModalOpen}
+                            onClose={() => setIsAnnounceModalOpen(false)}
+                            userProfile={userProfile}
+                        />
+                    )}
+
+                    {renderAddressModal()}
+                    {renderVisitorModal()}
+                </div>
+            )
+        } else {
         content = (
             <div className="w-full bg-white flex-grow dark:bg-dark-surface pb-28 lg:pb-12">
+                <VerticalSwitcher activeVertical={activeVertical} />
                 <HeroBanner href={exploreHref} />
 
                 <div className="mx-auto max-w-[1400px] px-4 xl:px-0 space-y-10">
@@ -711,6 +1057,7 @@ export default function MarketplaceHome({
                 {renderVisitorModal()}
             </div>
         )
+        }
     }
     if (hideHeaderAndFooter) {
         return content
@@ -719,7 +1066,7 @@ export default function MarketplaceHome({
     return (
         <div className="min-h-screen bg-white pt-[40px] lg:pt-[110px] font-sans flex flex-col dark:bg-dark-background">
             {/* Header com setView opcional para evitar erros */}
-            <MarketplaceHeader currentView="home" userProfile={userProfile} cartCount={cartCount} />
+            <MarketplaceHeader currentView="home" userProfile={userProfile} cartCount={cartCount} activeVertical={activeVertical} />
 
             {/* Espaçador para o Header Fixo */}
             <div className="pt-[50px]" />

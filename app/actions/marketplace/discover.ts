@@ -4,7 +4,9 @@ import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import { getAdminClient } from "@/lib/supabase/admin"
 import { TAGS } from "@/lib/utils/revalidation-tags"
-import { calculateDistance, enrichMarketplaceDistance, formatDistanceLabel } from "@/lib/services/location.service"
+import { calculateDistance, enrichMarketplaceDistance, formatDistanceLabel, isStoreDeliveryActive } from "@/lib/services/location.service"
+import { getEffectiveDeliveryRadiusLimit } from "@/lib/delivery/fee"
+import { getOpenNowStatus } from "@/lib/utils/opening-hours"
 import { applySellerDiversity, calcCategoryBrowseScore, calcTrendingScore } from "@/lib/marketplace/ranking"
 import { applyMarketplaceBadges } from "@/lib/marketplace/badges"
 import { enrichServicesWithAvailability } from "@/lib/search/service-availability"
@@ -66,6 +68,7 @@ export interface DiscoverCtx {
     coords: { lat: number; lng: number } | null
     userId: string | null
     scope: "country" | "state" | "city"
+    vertical?: "all" | "delivery" | "produtos" | "servicos"
 }
 
 interface PartnerTiers {
@@ -729,9 +732,10 @@ const getSharedHomeStoresPool = cache(async (allIdsKey: string): Promise<any[]> 
         .from("stores")
         .select(`
             id, short_id, name, slug, description, logo_url, banner_url,
-            phone, rating, is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation, is_manually_verified, created_at,
+            phone, rating, opening_hours, timezone, accept_orders_when_closed,
+            is_showcase_active, showcase_suspended_at, showcase_suspended_until, partner_id, marketplace_reputation, is_manually_verified, created_at,
             addresses!store_id!left(city, state, neighborhood, latitude, longitude, is_default),
-            delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer),
+            delivery_settings!store_id!left(base_fee, included_km, extra_km_price, max_delivery_km, is_delivery_enabled, delivery_payer, free_delivery_threshold, is_pickup_enabled),
             partners!inner(id, business_info, category_id, showcase_suspended_at, showcase_suspended_until, addresses!partner_id!left(city, state, neighborhood, latitude, longitude, is_default), partner_integrations(provider_slug, status, metadata), category:marketplace_partner_categories!category_id(name, slug, parent:marketplace_partner_categories!parent_id(name)), reviews(count))
         `)
         .eq("is_active", true)
@@ -1744,6 +1748,9 @@ function mapVitrineItem(store: any) {
         rating: store.rating,
         reviewsCount,
         category: categoryName,
+        opening_hours: store.opening_hours || null,
+        timezone: store.timezone || null,
+        accept_orders_when_closed: Boolean(store.accept_orders_when_closed),
         delivery_settings: rawDelivery || null,
         partners: {
             id: store.id,
@@ -2267,8 +2274,8 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
     }
 
     // Clone section objects so per-user enrichment/filtering never mutates cached entries in memory.
-    // Skip copying `_allItems` when neither coords nor userId are present (it is stripped before RSC serialization).
-    const needsAllItems = Boolean(ctx.coords || ctx.userId)
+    // Skip copying `_allItems` when neither coords, userId, nor delivery vertical are present (it is stripped before RSC serialization).
+    const needsAllItems = Boolean(ctx.coords || ctx.userId || ctx.vertical === "delivery")
     const sections: HomeSection[] = shared.map((section) => ({
         ...section,
         items: Array.isArray(section.items) ? [...section.items] : [],
@@ -2286,6 +2293,51 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
                 section._allItems = enrichMarketplaceDistance(section._allItems, ctx.coords)
             }
         }
+    }
+
+    // Deriva seção dedicada de lojas com delivery local ativo (zero queries extras)
+    if (ctx.vertical === "delivery") {
+        const vitrinesSection = sections.find((s) => s.id === "topVitrines")
+        const rawCandidates = vitrinesSection
+            ? ((vitrinesSection._allItems && vitrinesSection._allItems.length > 0) ? vitrinesSection._allItems : vitrinesSection.items)
+            : []
+
+        const nowDate = new Date()
+        const deliveryCandidates = rawCandidates
+            .filter((item: any) => {
+                const ds = item?.delivery_settings ?? item?.partners?.delivery_settings ?? null
+                if (!isStoreDeliveryActive(ds)) return false
+                const d = item?.distance_km ?? item?.partners?.distance_km
+                if (typeof d === "number" && Number.isFinite(d)) {
+                    const maxKm = getEffectiveDeliveryRadiusLimit(ds)
+                    if (d > maxKm) return false
+                }
+                return true
+            })
+            .map((item: any, index: number) => {
+                const openInfo = getOpenNowStatus(item?.opening_hours, nowDate, item?.timezone || undefined)
+                const isOpenNow = openInfo?.status === "open" || openInfo?.status === "closing_soon"
+                return { item, index, isOpenNow }
+            })
+            .sort((a, b) => {
+                if (a.isOpenNow !== b.isOpenNow) return a.isOpenNow ? -1 : 1
+                const dA = a.item?.distance_km ?? a.item?.partners?.distance_km
+                const dB = b.item?.distance_km ?? b.item?.partners?.distance_km
+                const hasDA = typeof dA === "number" && Number.isFinite(dA)
+                const hasDB = typeof dB === "number" && Number.isFinite(dB)
+                if (hasDA && hasDB && Math.abs(dA - dB) >= 0.5) return dA - dB
+                return a.index - b.index
+            })
+            .map((entry) => entry.item)
+
+        sections.push({
+            id: "deliveryStores",
+            title: ctx.scope === "city" ? `Delivery em ${ctx.city}` : "Lojas com entrega rápida",
+            subtitle: "Lojas com entrega local ativa perto de você",
+            gatilho: "proximidade",
+            items: deliveryCandidates.slice(0, 40),
+            seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+        })
     }
 
     // Filtrar itens pertinho (até 20km ou mesma cidade sem lat/lng) no escopo de cidade
