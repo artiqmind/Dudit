@@ -431,7 +431,7 @@ export async function renderVerticalExplorePage({
 
     const query = typeof resolvedSearchParams.q === "string" ? resolvedSearchParams.q : ""
     const forcedMarketplaceType = forcedVertical === "delivery"
-        ? "vitrines"
+        ? "produtos"
         : forcedVertical === "produtos"
             ? "produtos"
             : forcedVertical === "servicos"

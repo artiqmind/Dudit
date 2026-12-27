@@ -162,6 +162,11 @@ export function ExplorarPageClient({
     forcedVertical,
 }: ExplorarPageClientProps & { hideHeaderAndFooter?: boolean }) {
     const routeBase = forcedVertical ? `/${forcedVertical}` : "/explorar"
+    const lockedType = forcedVertical === "servicos"
+        ? "servicos"
+        : (forcedVertical === "produtos" || forcedVertical === "delivery")
+            ? "produtos"
+            : null
     const activeAds = useMemo(() => {
         if (query && searchAds && searchAds.length > 0) return searchAds
         if (exploreAds && exploreAds.length > 0) return exploreAds
@@ -582,7 +587,7 @@ export function ExplorarPageClient({
         setSelectedCondition(parsed.condition)
         setOnlyShipping(parsed.shipping)
         setMinRating(parsed.minRating)
-        setDeliveryFilter(parsed.delivery)
+        setDeliveryFilter(parsed.delivery || (forcedVertical === "delivery" ? "entrega" : ""))
         setMaxDistanceKm(parsed.maxDistanceKm)
         setShowcaseOnly(parsed.showcaseOnly)
         setGroupByProximity(parsed.groupByProximity !== false)
@@ -590,7 +595,7 @@ export function ExplorarPageClient({
         const ord = urlParams.get("ord") as SortOption | null
         setSortBy(ord && VALID_SORT_OPTIONS.includes(ord) ? ord : "relevancia")
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+    }, [forcedVertical])
 
     useEffect(() => {
         const livePathname = typeof window !== "undefined" ? window.location.pathname : null
@@ -628,9 +633,10 @@ export function ExplorarPageClient({
             }
         }
 
-        // Categoria com tipo implícito não traz `?type=` na URL canônica.
+        // Categoria com tipo implícito ou rota vertical fixa não traz `?type=` na URL canônica.
         const explicitType = searchParams.get("type")
-        const urlType = explicitType
+        const urlType = lockedType
+            || explicitType
             || (pathCategorySlug ? getCategoryImpliedTypeBySlug(pathCategorySlug) : null)
             || (urlCat ? getCategoryImpliedTypeBySlug(urlCat) : null)
             || (nextCats.length === 1 ? getCategoryImpliedTypeByName(nextCats[0], explicitType || "tudo") : null)
@@ -649,7 +655,7 @@ export function ExplorarPageClient({
             prevParamsKeyRef.current = currentFilterKey
             triggerFilterLoading()
         }
-    }, [pathname, searchParams, params, triggerFilterLoading, applyFiltersFromUrl])
+    }, [pathname, searchParams, params, lockedType, triggerFilterLoading, applyFiltersFromUrl])
 
     // Popstate listener to guarantee 0ms responsive Back/Forward sync with window.history.pushState
     useEffect(() => {
@@ -674,7 +680,8 @@ export function ExplorarPageClient({
                 nextCats = catParam.split(",").map(c => CATEGORY_SLUG_MAP[c.toLowerCase()] || c)
             }
 
-            const resolvedType = explicitType
+            const resolvedType = lockedType
+                || explicitType
                 || (pCatSlug ? getCategoryImpliedTypeBySlug(pCatSlug) : null)
                 || (catParam ? getCategoryImpliedTypeBySlug(catParam) : null)
                 || (nextCats.length === 1 ? getCategoryImpliedTypeByName(nextCats[0], explicitType || "tudo") : null)
@@ -689,7 +696,7 @@ export function ExplorarPageClient({
 
         window.addEventListener("popstate", onPopState)
         return () => window.removeEventListener("popstate", onPopState)
-    }, [triggerFilterLoading, applyFiltersFromUrl])
+    }, [lockedType, triggerFilterLoading, applyFiltersFromUrl])
 
 
 
@@ -1822,7 +1829,7 @@ export function ExplorarPageClient({
         setSelectedCondition("")
         setOnlyShipping(false)
         setMinRating(null)
-        setDeliveryFilter("")
+        setDeliveryFilter(forcedVertical === "delivery" ? "entrega" : "")
         setMaxDistanceKm(null)
         setShowcaseOnly(false)
         setGroupByProximity(true)
