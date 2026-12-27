@@ -200,24 +200,31 @@ async function HomePageContent({
             .replace(/(^-|-$)/g, "")}-${dbProfile.state.toLowerCase()}`
         : null
 
-    // Em Delivery e Serviços, se o usuário estava navegando em "Brasil" ou "Estado" no marketplace,
-    // ancora automaticamente na cidade do endereço salvo dele (evita mostrar delivery/serviços do Brasil todo).
-    const shouldAnchorToSavedCity =
-        (activeVertical === "delivery" || activeVertical === "servicos") &&
-        Boolean(savedCitySlug && dbProfile?.city && dbProfile?.state) &&
-        (!citySlug || citySlug === "brasil" || citySlug.startsWith("estado-"))
-
-    if (shouldAnchorToSavedCity && dbProfile?.city && savedCitySlug) {
-        cityName = dbProfile.city
-        citySlug = savedCitySlug
-    } else if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
-        cityName = dbProfile.city
-        citySlug = savedCitySlug
-    }
-
-    if (!citySlug || !cityName) {
+    // Regras claras de localização por vertical (evita conflito entre endereço salvo e cidade de navegação):
+    // - Delivery e Serviços: SEMPRE ancoram no endereço salvo do usuário (ex.: Lucélia),
+    //   ignorando qualquer cidade aleatória deixada no cookie do marketplace.
+    //   (Só usam o cookie se for visitante sem endereço salvo.)
+    // - Produtos (Marketplace): sempre escopo Brasil todo, nunca trava em cidade vazia.
+    if (activeVertical === "produtos") {
         citySlug = "brasil"
         cityName = "Brasil"
+    } else if (activeVertical === "delivery" || activeVertical === "servicos") {
+        if (savedCitySlug && dbProfile?.city && dbProfile?.state) {
+            cityName = dbProfile.city
+            citySlug = savedCitySlug
+        } else if (!citySlug || !cityName) {
+            citySlug = "brasil"
+            cityName = "Brasil"
+        }
+    } else {
+        if ((!citySlug || !cityName) && dbProfile?.city && dbProfile?.state && savedCitySlug) {
+            cityName = dbProfile.city
+            citySlug = savedCitySlug
+        }
+        if (!citySlug || !cityName) {
+            citySlug = "brasil"
+            cityName = "Brasil"
+        }
     }
 
     if (citySlug !== "brasil") {

@@ -817,7 +817,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <SearchIcon size={18} className="text-brand-green mr-2 shrink-0" />
                                         <span className="text-brand-dark text-[14px] placeholder-gray-400 font-normal truncate">{verticalConfig.searchPlaceholder}</span>
                                     </button>
-                                    {resolvedVertical !== "delivery" && (
+                                    {resolvedVertical !== "delivery" && resolvedVertical !== "servicos" && (
                                         <SearchRegionSelector
                                             citySlug={citySlug}
                                             savedCitySlug={savedCitySlug}
@@ -1254,7 +1254,7 @@ const Header: React.FC<HeaderProps> = ({
                                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                             />
 
-                            {resolvedVertical !== "delivery" && (
+                            {resolvedVertical !== "delivery" && resolvedVertical !== "servicos" && (
                                 <SearchRegionSelector
                                     citySlug={citySlug}
                                     savedCitySlug={savedCitySlug}

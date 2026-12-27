@@ -130,6 +130,7 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  cacheMaxMemorySize: 16 * 1024 * 1024, // 16 MB (default: 50 MB)
   // Reativa o cache do webpack em produção. O cache filesystem nativo
   // da versão anterior acumulava mais de 10 GB entre server/client.
   // Aqui configuramos com expiração (7 dias) e geração de memória limitada
