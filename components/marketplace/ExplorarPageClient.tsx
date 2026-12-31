@@ -24,6 +24,7 @@ import { getProductDisplayImages } from "@/lib/utils/product-display-images"
 import { getStoreUrl, getPlanUrl, getProductUrl, getServiceUrl } from "@/lib/utils/url-generator"
 import { formatCurrency } from "@/lib/utils"
 import { SponsoredAdsCarousel } from "@/components/marketplace/ads/SponsoredAdsCarousel"
+import { CityOffersCarousel } from "@/components/marketplace/CityOffersCarousel"
 import type { SponsoredAd } from "@/lib/ads/types"
 import { fetchAllMarketplaceCategoriesClient } from "@/lib/data/marketplace-categories-client"
 import { ExplorarMobileControls } from "./ExplorarMobileControls"
@@ -524,7 +525,12 @@ export function ExplorarPageClient({
 
         // Filtros ativos vão para a URL: o link fica compartilhável e o botão
         // voltar do navegador volta ao estado anterior dos filtros.
-        const filtersToPersist: ExploreFilterState = { ...filterState, ...(overrides ?? {}) }
+        // Em /delivery, "entrega" já é o padrão — não poluir a URL com `?entrega=entrega`.
+        const rawFiltersToPersist: ExploreFilterState = { ...filterState, ...(overrides ?? {}) }
+        const filtersToPersist: ExploreFilterState =
+            forcedVertical === "delivery" && rawFiltersToPersist.delivery === "entrega"
+                ? { ...rawFiltersToPersist, delivery: "" }
+                : rawFiltersToPersist
         serializeFiltersToParams(filtersToPersist, queryParams)
 
         const sortToPersist = overrides?.sortBy ?? sortBy
@@ -1217,9 +1223,10 @@ export function ExplorarPageClient({
         if (query) return "search"
         if (selectedSection) return "section-detail"
         if (selectedCategories.length > 0) return "category"
+        if (forcedVertical) return "sections"
         if (currentType !== 'tudo' && currentType !== 'em-alta' && currentType !== 'novos-anunciados') return "search"
         return "sections"
-    }, [query, currentType, selectedSection, selectedCategories])
+    }, [query, currentType, selectedSection, selectedCategories, forcedVertical])
 
     const filterConfig = useMemo(() => {
         const base = getFilterConfig(selectedSection, pageMode, currentType)
@@ -1499,7 +1506,7 @@ export function ExplorarPageClient({
         if (selectedCondition) count++
         if (onlyShipping) count++
         if (minRating) count++
-        if (deliveryFilter) count++
+        if (deliveryFilter && !(forcedVertical === "delivery" && deliveryFilter === "entrega")) count++
         if (maxDistanceKm && isSpecificCityScope) count++
         if (showcaseOnly) count++
         if (!groupByProximity) count++
@@ -1972,7 +1979,7 @@ export function ExplorarPageClient({
                 onRemove: () => patchFilters({ minRating: null }),
             })
         }
-        if (deliveryFilter) {
+        if (deliveryFilter && !(forcedVertical === "delivery" && deliveryFilter === "entrega")) {
             const deliveryLabel = DELIVERY_OPTIONS.find(o => o.value === deliveryFilter)?.label || deliveryFilter
             chips.push({
                 key: "delivery",
@@ -2370,13 +2377,44 @@ export function ExplorarPageClient({
                                     } else if (isCategoryMode) {
                                         triggerFilterLoading()
                                         setSelectedCategories([])
-                                        setCurrentType("tudo")
-                                        updateUrl(selectedCitySlug, [], query, "tudo")
+                                        setCurrentType(lockedType || "tudo")
+                                        updateUrl(selectedCitySlug, [], query, lockedType || "tudo")
                                     } else {
                                         router.back()
                                     }
                                 }}
                             />
+                        )}
+
+                        {/* Switch rápido Entrega | Retirada no modo Delivery (estilo iFood/DoorDash) */}
+                        {forcedVertical === "delivery" && (
+                            <div className="flex items-center gap-2 mb-4">
+                                {([
+                                    { id: "entrega" as const, label: "Entrega" },
+                                    { id: "retirada" as const, label: "Retirada" },
+                                ]).map((opt) => {
+                                    const active = (deliveryFilter || "entrega") === opt.id
+                                    return (
+                                        <button
+                                            key={opt.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setDeliveryFilter(opt.id)
+                                                updateUrl(selectedCitySlug, selectedCategories, query, currentType, selectedSection, {
+                                                    delivery: opt.id,
+                                                })
+                                            }}
+                                            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                                active
+                                                    ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
+                                                    : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
+                                            }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    )
+                                })}
+                            </div>
                         )}
 
                         {/* Filtros / Ordenar - fixos logo abaixo do título - Hide when completely empty */}
@@ -2630,6 +2668,14 @@ export function ExplorarPageClient({
                                             nationalLoaded={nationalLoaded}
                                         />
                                     )}
+
+                                    {/* Cupons e Cashback disponíveis na cidade */}
+                                    <CityOffersCarousel
+                                        citySlug={selectedCitySlug}
+                                        cityLabel={resolvedCityName || (selectedCitySlug && selectedCitySlug !== "brasil" ? formatCitySlug(selectedCitySlug).split(" - ")[0] : null)}
+                                        vertical={forcedVertical ?? "all"}
+                                        className="mt-10 pt-6 border-t border-gray-100 dark:border-dark-border"
+                                    />
 
                                     {/* Seção Patrocinados na sua região */}
                                     <SponsoredAdsCarousel

@@ -1956,6 +1956,17 @@ export async function checkoutCartAction(
     finalSituation = "paid"
   }
 
+  let acquisitionSource: string | null = null
+  try {
+    const { cookies } = await import("next/headers")
+    const { QR_SOURCE_COOKIE_NAME, parseQrSourceCookie } = await import("@/lib/growth/qr-growth")
+    const cookieStore = await cookies()
+    const rawQrCookie = cookieStore.get(QR_SOURCE_COOKIE_NAME)?.value
+    acquisitionSource = parseQrSourceCookie(rawQrCookie, partnerId)
+  } catch {
+    // Non-blocking cookie read
+  }
+
   const { data: order, error: orderError } = await supabase
     .from("orders")
     .insert({
@@ -1997,6 +2008,7 @@ export async function checkoutCartAction(
       promotions_applied: promotionsAppliedSnapshot,
       checkout_fulfillment: fulfillmentPayload,
       order_source: "Vitrine Online",
+      ...(acquisitionSource ? { acquisition_source: acquisitionSource } : {}),
       pricing_version: pricingResult.pricingVersion,
       ...preparationPayload,
     })

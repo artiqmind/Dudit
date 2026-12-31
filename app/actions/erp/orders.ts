@@ -7948,6 +7948,19 @@ export async function updateOrdersStatusInBatchAction(payload: {
       const deliveryStatus = effectiveDeliveryStatus;
       const firstDeliveryOrder = deliveryOrders[0];
 
+      if (deliveryStatus === "delivered") {
+        void (async () => {
+          try {
+            const { grantOrderCashback } = await import("@/lib/services/cashback.service")
+            await Promise.all(
+              deliveryOrders.map((ord: any) => grantOrderCashback(String(ord.id)))
+            )
+          } catch (cbErr) {
+            console.error("[erp/orders] Cashback grant error on delivery:", cbErr)
+          }
+        })()
+      }
+
       if (deliveryStatus && firstDeliveryOrder) {
         const orderCount = deliveryOrders.length;
         const isBatch = orderCount > 1;

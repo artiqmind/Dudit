@@ -493,6 +493,16 @@ export async function confirmOrderFulfillmentAction(orderId: string) {
     }
   }
 
+  // 5b. Grant automatic store cashback if eligible (idempotent, non-blocking)
+  if (isFullyDelivered) {
+    try {
+      const { grantOrderCashback } = await import("@/lib/services/cashback.service")
+      await grantOrderCashback(orderId)
+    } catch (cbErr) {
+      console.error("[confirmOrderFulfillmentAction] Cashback grant error:", cbErr)
+    }
+  }
+
   // 6. Log audit event with order history (avoid duplicate log if buyer already confirmed)
   if (!confirmResult.alreadyConfirmed) {
     let logMessage = "Cliente confirmou a conclusão do pedido."

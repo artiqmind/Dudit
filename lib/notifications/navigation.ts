@@ -76,6 +76,16 @@ export function getNotificationHref(params: {
     return "/erp/configuracoes?tab=dados-do-negocio&fiscal=1"
   }
 
+  if (type === "cashback_earned" || type === "store_credit_expiring") {
+    const storeSlug = typeof data?.store_slug === "string" && data.store_slug ? data.store_slug : null
+    if (storeSlug) return `/loja/${encodeURIComponent(storeSlug)}`
+    return "/pedidos"
+  }
+
+  if (type === "qr_boost_unlocked") {
+    return "/erp/configuracoes"
+  }
+
   if (type === "delivery_available" || entityType === "delivery_assignment") {
     if (typeof data?.href === "string" && data.href.startsWith("/entregadores")) {
       return data.href

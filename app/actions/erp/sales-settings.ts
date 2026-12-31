@@ -63,6 +63,25 @@ function sanitizeSalesSettings(input: Partial<SalesSettings>): Partial<SalesSett
     sanitized.cancelExpiredDepositOrders = Boolean(input.cancelExpiredDepositOrders)
   }
 
+  if (input.cashbackEnabled !== undefined) {
+    sanitized.cashbackEnabled = Boolean(input.cashbackEnabled)
+  }
+
+  if (input.cashbackPercentage !== undefined) {
+    const pct = Number(input.cashbackPercentage)
+    sanitized.cashbackPercentage = isNaN(pct) ? 5 : Math.max(0, Math.min(50, Math.round(pct * 100) / 100))
+  }
+
+  if (input.cashbackValidityDays !== undefined) {
+    const days = Math.floor(Number(input.cashbackValidityDays))
+    sanitized.cashbackValidityDays = isNaN(days) ? 30 : Math.max(1, Math.min(365, days))
+  }
+
+  if (input.cashbackMinOrderValue !== undefined) {
+    const minVal = Number(input.cashbackMinOrderValue)
+    sanitized.cashbackMinOrderValue = isNaN(minVal) ? 0 : Math.max(0, Math.round(minVal * 100) / 100)
+  }
+
   return sanitized
 }
 
@@ -84,7 +103,7 @@ export async function getSalesSettingsAction(partnerId: string) {
 
     const { data: partnerData, error } = await supabase
       .from("partners")
-      .select("business_info")
+      .select("business_info, cashback_enabled, cashback_percentage, cashback_validity_days, cashback_min_order_value")
       .eq("id", partnerId)
       .single()
 
@@ -121,6 +140,12 @@ export async function getSalesSettingsAction(partnerId: string) {
        cancelExpiredDepositOrders: typeof rawSettings?.cancelExpiredDepositOrders === "boolean"
          ? rawSettings.cancelExpiredDepositOrders
          : DEFAULT_SALES_SETTINGS.cancelExpiredDepositOrders,
+       cashbackEnabled: typeof (partnerData as any)?.cashback_enabled === "boolean"
+         ? (partnerData as any).cashback_enabled
+         : Boolean(rawSettings?.cashbackEnabled ?? DEFAULT_SALES_SETTINGS.cashbackEnabled),
+       cashbackPercentage: Number((partnerData as any)?.cashback_percentage ?? rawSettings?.cashbackPercentage ?? DEFAULT_SALES_SETTINGS.cashbackPercentage),
+       cashbackValidityDays: Number((partnerData as any)?.cashback_validity_days ?? rawSettings?.cashbackValidityDays ?? DEFAULT_SALES_SETTINGS.cashbackValidityDays),
+       cashbackMinOrderValue: Number((partnerData as any)?.cashback_min_order_value ?? rawSettings?.cashbackMinOrderValue ?? DEFAULT_SALES_SETTINGS.cashbackMinOrderValue),
      }
 
     return { success: true as const, data: settings }
@@ -176,6 +201,10 @@ export async function updateSalesSettingsAction(
           ...currentPartnerInfo,
           salesSettings: updatedPartnerSalesSettings,
         },
+        cashback_enabled: Boolean(updatedPartnerSalesSettings.cashbackEnabled),
+        cashback_percentage: Number(updatedPartnerSalesSettings.cashbackPercentage ?? 0),
+        cashback_validity_days: Number(updatedPartnerSalesSettings.cashbackValidityDays ?? 30),
+        cashback_min_order_value: Number(updatedPartnerSalesSettings.cashbackMinOrderValue ?? 0),
       })
       .eq("id", partnerId)
 

@@ -1445,6 +1445,14 @@ async function processWebhookWithRetry(
         } catch (auditErr: any) {
           console.error("[WEBHOOK] Error logging payment audit event:", auditErr.message)
         }
+
+        // Evaluate verified QR Code plaque growth boost (non-blocking)
+        try {
+          const { evaluateQrBoostForOrder } = await import("@/lib/services/qr-growth.service")
+          await evaluateQrBoostForOrder(orderId)
+        } catch (qrErr: any) {
+          console.error("[WEBHOOK] Error evaluating QR boost:", qrErr?.message || qrErr)
+        }
       }
     }
 

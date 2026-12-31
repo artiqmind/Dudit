@@ -90,6 +90,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // --- Static institutional & hub pages ---
     const staticUrls: MetadataRoute.Sitemap = [
         { url: "https://dudit.com.br", lastModified: now, changeFrequency: "daily", priority: 1 },
+        { url: "https://dudit.com.br/delivery", lastModified: now, changeFrequency: "daily", priority: 0.95 },
+        { url: "https://dudit.com.br/produtos", lastModified: now, changeFrequency: "daily", priority: 0.95 },
+        { url: "https://dudit.com.br/servicos", lastModified: now, changeFrequency: "daily", priority: 0.95 },
         { url: "https://dudit.com.br/explorar", lastModified: now, changeFrequency: "daily", priority: 0.9 },
         { url: "https://dudit.com.br/ferramentas", lastModified: now, changeFrequency: "daily", priority: 0.9 },
         { url: "https://dudit.com.br/ajuda", lastModified: now, changeFrequency: "daily", priority: 0.9 },
@@ -362,12 +365,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             const citySlug = toCitySlug(addr?.city, addr?.state)
             if (citySlug && !seenCities.has(citySlug)) {
                 seenCities.add(citySlug)
-                citiesSitemap.push({
-                    url: `https://dudit.com.br/explorar/${citySlug}`,
-                    lastModified: now,
-                    changeFrequency: "daily",
-                    priority: 0.8,
-                })
+                citiesSitemap.push(
+                    {
+                        url: `https://dudit.com.br/explorar/${citySlug}`,
+                        lastModified: now,
+                        changeFrequency: "daily",
+                        priority: 0.8,
+                    },
+                    {
+                        url: `https://dudit.com.br/delivery/${citySlug}`,
+                        lastModified: now,
+                        changeFrequency: "daily",
+                        priority: 0.85,
+                    },
+                    {
+                        url: `https://dudit.com.br/servicos/${citySlug}`,
+                        lastModified: now,
+                        changeFrequency: "daily",
+                        priority: 0.85,
+                    }
+                )
             }
         }
 

@@ -1,13 +1,20 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { motion } from "framer-motion"
 import { ChevronLeftIcon } from "@/lib/icons"
 import { Button, InfoCard, SkeletonLoader, FormSection, Checkbox } from "@/components/reusable"
 import { getNotificationPreferencesAction, updateNotificationPreferencesAction, checkUserSellerStatusAction } from "@/app/actions/notification-preferences"
 import { fade, View } from "./profile-shared"
-import type { NotificationPreference, NotificationPreferenceInput } from "@/lib/notifications/preferences-types"
-import { NOTIFICATION_CATEGORIES } from "@/lib/notifications/preferences-types"
+import {
+  NOTIFICATION_CATEGORIES,
+  SELLER_ONLY_NOTIFICATION_TYPES,
+  getPreferenceStorageKey,
+  type NotificationCategory,
+  type NotificationCategoryAudience,
+  type NotificationPreference,
+  type NotificationPreferenceInput,
+} from "@/lib/notifications/preferences-types"
 import type { NotificationType } from "@/lib/notifications/types"
 import { useNotification } from "@/hooks/use-notification"
 
@@ -15,9 +22,31 @@ interface NotificationsViewProps {
   navigate: (view: View) => void
 }
 
-function getPref(preferences: NotificationPreference[], type: NotificationType): { enabled: boolean; push_enabled: boolean; whatsapp_enabled: boolean } {
-  const p = preferences.find((p) => p.type === type)
-  return { enabled: p?.enabled ?? true, push_enabled: p?.push_enabled ?? true, whatsapp_enabled: p?.whatsapp_enabled ?? true }
+function getEffectivePref(
+  preferences: NotificationPreference[],
+  type: NotificationType,
+  audience: NotificationCategoryAudience,
+): { push_enabled: boolean; whatsapp_enabled: boolean } {
+  const primaryKey = getPreferenceStorageKey(type, audience)
+  const record =
+    preferences.find((p) => p.type === primaryKey) ??
+    (audience === "seller" && SELLER_ONLY_NOTIFICATION_TYPES.has(type)
+      ? preferences.find((p) => p.type === type)
+      : undefined)
+
+  if (!record) {
+    return { push_enabled: true, whatsapp_enabled: true }
+  }
+
+  // Registros legados com `enabled: false` bloqueavam todos os canais externos.
+  if (record.enabled === false) {
+    return { push_enabled: false, whatsapp_enabled: false }
+  }
+
+  return {
+    push_enabled: record.push_enabled !== false,
+    whatsapp_enabled: record.whatsapp_enabled !== false,
+  }
 }
 
 export function NotificationsView({ navigate }: NotificationsViewProps) {
@@ -26,13 +55,14 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [isSeller, setIsSeller] = useState(false)
+  const [isDriver, setIsDriver] = useState(false)
   const { success: notifySuccess, error: notifyError } = useNotification()
 
   const fetchPreferences = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
-      const [prefRes, sellerRes] = await Promise.all([
+      const [prefRes, rolesRes] = await Promise.all([
         getNotificationPreferencesAction(),
         checkUserSellerStatusAction(),
       ])
@@ -41,7 +71,8 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
       } else {
         setError("error" in prefRes ? prefRes.error || "Erro ao carregar preferências" : "Erro ao carregar preferências")
       }
-      setIsSeller(sellerRes.isSeller)
+      setIsSeller(Boolean(rolesRes.isSeller))
+      setIsDriver(Boolean(rolesRes.isDriver))
     } catch {
       setError("Erro interno ao buscar preferências.")
     } finally {
@@ -53,52 +84,70 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
     fetchPreferences()
   }, [fetchPreferences])
 
-  const toggle = useCallback((type: NotificationType, field: "enabled" | "push_enabled" | "whatsapp_enabled") => {
-    setPreferences((prev) => {
-      const existing = prev.find((p) => p.type === type)
-      if (existing) {
-        return prev.map((p) =>
-          p.type === type ? { ...p, [field]: !p[field] } : p,
-        )
-      }
-      const defaults = { enabled: true, push_enabled: true, whatsapp_enabled: true }
-      return [...prev, { ...defaults, [field]: !defaults[field], id: "", user_id: "", type, created_at: "", updated_at: "" } as NotificationPreference]
-    })
-  }, [])
+  const visibleCategories = useMemo(
+    () =>
+      Object.values(NOTIFICATION_CATEGORIES).filter((category) => {
+        if (category.audience === "seller") return isSeller
+        if (category.audience === "driver") return isDriver
+        return true
+      }),
+    [isSeller, isDriver],
+  )
 
-  const toggleSection = useCallback((types: NotificationType[], field: "enabled" | "push_enabled" | "whatsapp_enabled") => {
-    const allOn = types.every((type) => {
-      const pref = getPref(preferences, type)
-      return pref[field]
-    })
-    const newValue = !allOn
-    setPreferences((prev) => {
-      const newPrefs = [...prev]
-      for (const type of types) {
-        const idx = newPrefs.findIndex((p) => p.type === type)
-        if (idx >= 0) {
-          newPrefs[idx] = { ...newPrefs[idx], [field]: newValue }
-        } else {
-          newPrefs.push({
-            id: "", user_id: "", type, created_at: "", updated_at: "",
-            enabled: true, push_enabled: true, whatsapp_enabled: true,
-            [field]: newValue,
-          } as NotificationPreference)
+  const toggleCategoryChannel = useCallback(
+    (category: NotificationCategory, field: "push_enabled" | "whatsapp_enabled") => {
+      setPreferences((prev) => {
+        const allOn = category.types.every(
+          (type) => getEffectivePref(prev, type, category.audience)[field],
+        )
+        const newValue = !allOn
+        const next = [...prev]
+
+        for (const type of category.types) {
+          const storageKey = getPreferenceStorageKey(type, category.audience)
+          const current = getEffectivePref(prev, type, category.audience)
+          const updated = {
+            enabled: true,
+            push_enabled: field === "push_enabled" ? newValue : current.push_enabled,
+            whatsapp_enabled: field === "whatsapp_enabled" ? newValue : current.whatsapp_enabled,
+          }
+
+          const idx = next.findIndex((p) => p.type === storageKey)
+          if (idx >= 0) {
+            next[idx] = { ...next[idx], ...updated }
+          } else {
+            next.push({
+              id: "",
+              user_id: "",
+              type: storageKey,
+              created_at: "",
+              updated_at: "",
+              ...updated,
+            })
+          }
         }
-      }
-      return newPrefs
-    })
-  }, [preferences])
+
+        return next
+      })
+    },
+    [],
+  )
 
   const handleSave = useCallback(async () => {
     setSaving(true)
     try {
-      const inputs: NotificationPreferenceInput[] = preferences.map((p) => ({
-        type: p.type,
-        enabled: p.enabled,
-        push_enabled: p.push_enabled,
-        whatsapp_enabled: p.whatsapp_enabled,
-      }))
+      const inputs: NotificationPreferenceInput[] = visibleCategories.flatMap((category) =>
+        category.types.map((type) => {
+          const effective = getEffectivePref(preferences, type, category.audience)
+          return {
+            type: getPreferenceStorageKey(type, category.audience),
+            enabled: true,
+            push_enabled: effective.push_enabled,
+            whatsapp_enabled: effective.whatsapp_enabled,
+          }
+        }),
+      )
+
       const res = await updateNotificationPreferencesAction(inputs)
       if (res.success) {
         notifySuccess("Preferências salvas", "Suas preferências de notificação foram atualizadas.")
@@ -110,11 +159,7 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
     } finally {
       setSaving(false)
     }
-  }, [preferences, notifySuccess, notifyError])
-
-  const entries = Object.entries(NOTIFICATION_CATEGORIES).filter(
-    ([key]) => key !== "seller" || isSeller,
-  )
+  }, [preferences, visibleCategories, notifySuccess, notifyError])
 
   return (
     <motion.div key="notifications-view" {...fade} className="w-full pb-24 lg:pb-0">
@@ -133,7 +178,7 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
               Notificações
             </h1>
             <p className="text-md text-brand-inactive-text dark:text-dark-body mt-1">
-              Escolha quais notificações você deseja receber.
+              As notificações no aplicativo ficam sempre salvas como histórico. Escolha o que deseja receber por Push ou WhatsApp.
             </p>
           </div>
         </div>
@@ -162,34 +207,40 @@ export function NotificationsView({ navigate }: NotificationsViewProps) {
         <InfoCard message={error} color="red" />
       ) : (
         <div className="space-y-8">
-          {entries.map(([key, category], idx) => {
-            const pushOn = category.types.every((type) => getPref(preferences, type).push_enabled)
-            const enabledOn = category.types.every((type) => getPref(preferences, type).enabled)
-            const whatsappOn = category.types.every((type) => getPref(preferences, type).whatsapp_enabled)
+          <p className="lg:hidden text-sm text-brand-inactive-text dark:text-dark-body">
+            As notificações no aplicativo ficam sempre salvas como histórico. Escolha o que deseja receber por Push ou WhatsApp.
+          </p>
+
+          {visibleCategories.map((category, idx) => {
+            const pushOn = category.types.every(
+              (type) => getEffectivePref(preferences, type, category.audience).push_enabled,
+            )
+            const whatsappOn = category.types.every(
+              (type) => getEffectivePref(preferences, type, category.audience).whatsapp_enabled,
+            )
 
             return (
               <FormSection
-                key={key}
+                key={category.key}
                 title={category.label}
                 description={category.description}
                 hasSeparator={idx > 0}
               >
-                <div className="flex items-center mt-6 gap-3">
-                  <Checkbox
-                    checked={pushOn}
-                    onChange={() => toggleSection(category.types, "push_enabled")}
-                    label="Push"
-                  />
-                  <Checkbox
-                    checked={enabledOn}
-                    onChange={() => toggleSection(category.types, "enabled")}
-                    label="In-app"
-                  />
-                  <Checkbox
-                    checked={whatsappOn}
-                    onChange={() => toggleSection(category.types, "whatsapp_enabled")}
-                    label="WhatsApp"
-                  />
+                <div className="flex items-center mt-6 gap-4">
+                  {category.channels.includes("push") && (
+                    <Checkbox
+                      checked={pushOn}
+                      onChange={() => toggleCategoryChannel(category, "push_enabled")}
+                      label="Push"
+                    />
+                  )}
+                  {category.channels.includes("whatsapp") && (
+                    <Checkbox
+                      checked={whatsappOn}
+                      onChange={() => toggleCategoryChannel(category, "whatsapp_enabled")}
+                      label="WhatsApp"
+                    />
+                  )}
                 </div>
               </FormSection>
             )

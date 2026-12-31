@@ -7,6 +7,10 @@ export interface SalesSettings {
   quoteValidityDays: number
   autoCancelManualOrdersHours: number // 0 = never, 24, 48, 72, 168
   cancelExpiredDepositOrders: boolean // when true, orders with expired sinal are auto-cancelled
+  cashbackEnabled: boolean
+  cashbackPercentage: number // 0..50
+  cashbackValidityDays: number // 1..365
+  cashbackMinOrderValue: number // >= 0
 }
 
 export const DEFAULT_SALES_SETTINGS: SalesSettings = {
@@ -18,6 +22,10 @@ export const DEFAULT_SALES_SETTINGS: SalesSettings = {
   quoteValidityDays: 15,
   autoCancelManualOrdersHours: 0, // 0 = never cancel manual orders
   cancelExpiredDepositOrders: false,
+  cashbackEnabled: false,
+  cashbackPercentage: 5,
+  cashbackValidityDays: 30,
+  cashbackMinOrderValue: 0,
 }
 
 export interface ReceiptSettings {

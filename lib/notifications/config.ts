@@ -53,6 +53,11 @@ export const NOTIFICATION_TYPE_URGENCY_MAP: Record<NotificationType, Notificatio
 
   // Entregadores (Push como canal primário, sem WhatsApp)
   delivery_available: "medium",
+
+  // Cashback / crédito de cliente e destaque por QR Code (PWA/In-App)
+  cashback_earned: "medium",
+  store_credit_expiring: "medium",
+  qr_boost_unlocked: "low",
 }
 
 export function getNotificationUrgency(type: NotificationType): NotificationUrgency {

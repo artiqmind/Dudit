@@ -7,11 +7,12 @@ export type RankableItem = {
   partner_id?: string
   store_id?: string
   itemType?: string
-  partners?: { id?: string; store_id?: string; marketplace_reputation?: number; seller_reputation?: number } | null
+  partners?: { id?: string; store_id?: string; marketplace_reputation?: number; seller_reputation?: number; qr_boost_until?: string | null } | null
   stores?: { id?: string; partner_id?: string; marketplace_reputation?: number } | null
   marketplace_score?: number
   seller_reputation?: number
   marketplace_reputation?: number
+  qr_boost_until?: string | null
   rating?: number
   created_at?: string
   _searchRank?: number
@@ -166,10 +167,15 @@ export function calcCategoryBrowseScore(
   )
   const ratingNorm = Math.min(Math.max(Number(item.rating ?? 0), 0), 5) / 5
 
+  const qrBoostRaw = item.qr_boost_until ?? (item.partners as any)?.qr_boost_until ?? null
+  const qrBoostBonus =
+    qrBoostRaw && new Date(qrBoostRaw).getTime() > Date.now() ? 0.12 : 0
+
   // Stores/vitrines rank strictly by store reputation + real rating (never penalized for being established)
   if (item.itemType === "loja" || item.itemType === "vitrine") {
     const rep = Math.max(sellerRep, Math.min(Math.max(Number(item.marketplace_score ?? 0), 0), 1))
-    return Math.min(Math.max(rep > 0 ? rep * 0.8 + ratingNorm * 0.2 : ratingNorm * 0.2, 0), 1)
+    const baseStoreScore = rep > 0 ? rep * 0.8 + ratingNorm * 0.2 : ratingNorm * 0.2
+    return Math.min(Math.max(baseStoreScore + qrBoostBonus, 0), 1)
   }
 
   const dbScore = Math.min(Math.max(Number(item.marketplace_score ?? 0), 0), 1)

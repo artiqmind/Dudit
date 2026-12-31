@@ -8,6 +8,7 @@ import type { MarketplaceVertical } from "@/lib/marketplace/verticals"
 import dynamic from "next/dynamic"
 import type { PersonalizedLoadedPayload } from "./PersonalizedRecommendationsSection"
 import { SponsoredAdsCarousel } from "@/components/marketplace/ads/SponsoredAdsCarousel"
+import { CityOffersCarousel } from "@/components/marketplace/CityOffersCarousel"
 import { IndiqueEGanheBanner } from "./IndiqueEGanheBanner"
 import type { SponsoredAd } from "@/lib/ads/types"
 import type { HomeSection } from "@/app/actions/marketplace/discover"
@@ -607,6 +608,14 @@ export default function MarketplaceHome({
                             itemWidthClass="w-[270px] sm:w-[320px]"
                         />
                     )}
+
+                    {/* Cupons e Cashback disponíveis na cidade */}
+                    <CityOffersCarousel
+                        citySlug={selectedCitySlug}
+                        cityLabel={selectedCityName}
+                        vertical={activeVertical}
+                        subtitle="Economize direto com cupons e crédito de volta nas lojas da sua região"
+                    />
 
                     {/* Recomendações personalizadas estilo OLX (produtos e serviços) */}
                     {HOME_PERSONALIZED_RECOMMENDATIONS_ENABLED && (

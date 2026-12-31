@@ -1,6 +1,8 @@
 ﻿import { Suspense } from "react"
 import { safeJsonLdStringify } from "@/lib/utils/safe-json-ld"
 import { ExplorarPageClient } from "@/components/marketplace/ExplorarPageClient"
+import { ExploreDiscoveryClient } from "@/components/marketplace/ExploreDiscoveryClient"
+import { getHomeSections } from "@/app/actions/marketplace/discover"
 import { getCachedExploreCategories, getCachedExploreProducts, resolveCityAndStateFromSlug } from "@/app/actions/marketplace/products"
 import { resolveCityCoordsFromSlug } from "@/app/actions/marketplace/search"
 import { getCommunityVideos, getCommunityVideoById } from "@/app/actions/marketplace/community-videos"
@@ -30,7 +32,7 @@ import {
 import { matchesShippingFilter } from "@/components/marketplace/explorar-filters"
 import { FormSection } from "@/components/reusable/FormSection"
 import { ListItem } from "@/components/reusable/ListItem"
-import { notFound, permanentRedirect } from "next/navigation"
+import { notFound, permanentRedirect, redirect } from "next/navigation"
 import { isValidCitySlug } from "@/lib/validation/city"
 import { IntentPrefetchLink } from "@/components/navigation/IntentPrefetchLink"
 import { Button } from "@/components/reusable/Button"
@@ -317,16 +319,23 @@ export async function generateVerticalExploreMetadata({
         const title = categoryName && cityDisplay
             ? `${categoryName} com Delivery em ${cityDisplay} | Dudit`
             : cityDisplay
-                ? `Delivery em ${cityDisplay} | Lojas com entrega rápida na Dudit`
-                : "Dudit Delivery | Lojas com entrega rápida perto de você"
+                ? `Delivery em ${cityDisplay} | Entrega rápida na Dudit`
+                : "Dudit Delivery | Entrega rápida perto de você"
         const description = cityDisplay
-            ? `Peça com entrega rápida em ${cityDisplay}. Veja lojas abertas agora, tempo estimado e taxa de entrega na Dudit.`
-            : "Peça com entrega rápida nas lojas locais da sua cidade na Dudit."
+            ? `Peça ${categoryName ? categoryName.toLowerCase() : "produtos"} com entrega rápida ou retirada em ${cityDisplay}. Lojas locais abertas, tempo estimado e taxa de entrega na Dudit.`
+            : "Peça produtos com entrega rápida ou retirada nas lojas locais da sua cidade na Dudit."
         return {
             title,
             description,
+            keywords: [
+                cityDisplay ? `delivery em ${cityDisplay}` : "delivery perto de mim",
+                cityDisplay ? `entrega rápida ${cityDisplay}` : "entrega rápida",
+                ...(categoryName && cityDisplay ? [`${categoryName.toLowerCase()} delivery ${cityDisplay}`] : []),
+                "dudit delivery",
+            ],
             alternates: { canonical: canonicalUrl },
             openGraph: { title, description, url: canonicalUrl, siteName: "Dudit", locale: "pt_BR", type: "website" },
+            twitter: { card: "summary_large_image", title, description },
         }
     }
 
@@ -339,13 +348,19 @@ export async function generateVerticalExploreMetadata({
                     ? `Produtos em ${cityDisplay} | Dudit`
                     : "Dudit Produtos | Marketplace para todo o Brasil"
         const description = categoryName
-            ? `Encontre ${categoryName.toLowerCase()} com envio para todo o Brasil ou retirada local na Dudit.`
+            ? `Compre ${categoryName.toLowerCase()} direto de lojas verificadas com envio para todo o Brasil ou retirada local na Dudit.`
             : "Compre produtos de lojas perto de você ou com envio para todo o Brasil na Dudit."
         return {
             title,
             description,
+            keywords: [
+                categoryName ? `comprar ${categoryName.toLowerCase()}` : "comprar produtos online",
+                "marketplace brasil",
+                "dudit produtos",
+            ],
             alternates: { canonical: canonicalUrl },
             openGraph: { title, description, url: canonicalUrl, siteName: "Dudit", locale: "pt_BR", type: "website" },
+            twitter: { card: "summary_large_image", title, description },
         }
     }
 
@@ -357,13 +372,20 @@ export async function generateVerticalExploreMetadata({
                 ? `Serviços em ${cityDisplay} | Profissionais e agendamentos na Dudit`
                 : "Dudit Serviços | Profissionais e agendamentos perto de você"
     const description = cityDisplay
-        ? `Encontre profissionais, salões, oficinas e serviços em ${cityDisplay}. Agende online ou peça orçamento na Dudit.`
+        ? `Encontre ${categoryName ? categoryName.toLowerCase() : "profissionais, salões, oficinas e serviços"} em ${cityDisplay}. Agende online ou peça orçamento direto na Dudit.`
         : "Encontre profissionais e prestadores de serviço perto de você na Dudit."
     return {
         title,
         description,
+        keywords: [
+            cityDisplay ? `serviços em ${cityDisplay}` : "serviços perto de mim",
+            cityDisplay ? `profissionais em ${cityDisplay}` : "agendar serviços online",
+            ...(categoryName && cityDisplay ? [`${categoryName.toLowerCase()} em ${cityDisplay}`] : []),
+            "dudit serviços",
+        ],
         alternates: { canonical: canonicalUrl },
         openGraph: { title, description, url: canonicalUrl, siteName: "Dudit", locale: "pt_BR", type: "website" },
+        twitter: { card: "summary_large_image", title, description },
     }
 }
 
@@ -514,16 +536,85 @@ export async function renderVerticalExplorePage({
 
         const cartCount = sessionData?.cartCount || 0
 
-        // Resolve city for category links (cookie → profile → brasil)
+        // Resolve city for discovery hub (endereço salvo → cookie → brasil)
         let landingCitySlug = "brasil"
         const cookieStore = await cookies()
-        const savedCity = cookieStore.get("dudit_city")?.value
-        if (savedCity) {
-            landingCitySlug = savedCity
-        } else if (userProfile?.city && userProfile?.state) {
+        if (userProfile?.city && userProfile?.state) {
             landingCitySlug = normalizeCityToSlug(userProfile.city, userProfile.state)
+        } else {
+            const savedCity = cookieStore.get("dudit_city")?.value
+            if (savedCity) landingCitySlug = savedCity
         }
         const landingCityDisplay = slugToCityDisplay(landingCitySlug)
+
+        const isLandingCountry = landingCitySlug === "brasil"
+        const isLandingState = landingCitySlug.startsWith("estado-")
+        const landingScope = isLandingCountry ? "country" : isLandingState ? "state" : "city"
+        const landingState = isLandingCountry
+            ? "BR"
+            : isLandingState
+                ? landingCitySlug.replace("estado-", "").toUpperCase()
+                : (landingCitySlug.split("-").pop()?.toUpperCase() || "")
+        const landingCityName = isLandingCountry
+            ? "Brasil"
+            : isLandingState
+                ? (ESTADO_MAP[landingState.toLowerCase()] || landingState)
+                : (userProfile?.city || landingCityDisplay.split(",")[0].trim())
+
+        let centerCoords: { lat: number; lng: number } | null = null
+        if (landingScope === "city") {
+            if (userProfile?.latitude != null && userProfile?.longitude != null) {
+                centerCoords = { lat: Number(userProfile.latitude), lng: Number(userProfile.longitude) }
+            } else {
+                const rawCookieCoords = cookieStore.get("dudit_coords")?.value
+                if (rawCookieCoords) {
+                    const [latStr, lngStr] = decodeURIComponent(rawCookieCoords).split(",")
+                    const lat = Number(latStr)
+                    const lng = Number(lngStr)
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                        centerCoords = { lat, lng }
+                    }
+                }
+                if (!centerCoords) {
+                    const cityCoords = await resolveCityCoordsFromSlug(landingCitySlug).catch(() => null)
+                    if (cityCoords) centerCoords = cityCoords
+                }
+            }
+        }
+
+        const [homeSections, plansResult, communityVideosRes] = await Promise.all([
+            getHomeSections({
+                city: landingCityName,
+                state: landingState,
+                stateOnly: isLandingState,
+                citySlug: landingCitySlug,
+                coords: centerCoords,
+                userId: user?.id ?? null,
+                scope: landingScope,
+            }).catch(() => []),
+            getCachedExploreProducts("", "planos", landingCitySlug, undefined, undefined, undefined, false).catch(() => ({ items: [] })),
+            getCommunityVideos(landingCitySlug || undefined).catch(() => ({ items: [] })),
+        ])
+
+        const discoveryStores = (
+            homeSections.find((s) => s.id === "topVitrines")?.items ||
+            homeSections.find((s) => s.id === "brasilTodoVitrines")?.items ||
+            []
+        )
+        const discoveryProducts = (
+            homeSections.find((s) => s.id === "trending" || s.id === "allProducts")?.items ||
+            homeSections.find((s) => s.id === "brasilTodo")?.items ||
+            []
+        )
+        const discoveryServices = homeSections.find((s) => s.id === "services")?.items || []
+        const discoveryPlans = centerCoords && plansResult.items?.length
+            ? enrichMarketplaceDistance(plansResult.items, centerCoords)
+            : (plansResult.items || [])
+        const discoveryLocationContext = landingScope === "country"
+            ? ({ scope: "country" } as const)
+            : landingScope === "state"
+                ? ({ scope: "state", state: landingState } as const)
+                : ({ scope: "city", city: landingCityName, state: landingState } as const)
 
         await traceRequestPhase("page.explore.data_ready", pageStartedAt, { route: "landing" })
         return (
@@ -544,44 +635,27 @@ export async function renderVerticalExplorePage({
 
                 <main className="container mx-auto px-4 max-w-[1400px] mt-16 lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 space-y-10">
                     <div>
-                        {/* Título e subtítulo: apenas desktop. Em tablet/mobile seguimos
-                            o mesmo padrão da página de resultados, que oculta o cabeçalho. */}
                         <div className="hidden lg:block">
-                            <h1 className="text-2xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading mb-2">
-                                Explorar na Dudit
+                            <h1 className="text-2xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading mb-1">
+                                {landingScope === "city" ? `Explorar em ${landingCityName}` : "Explorar na Dudit"}
                             </h1>
                             <p className="text-sm lg:text-base text-brand-inactive-text dark:text-dark-body max-w-2xl">
-                                Encontre produtos, serviços e lojas na sua cidade ou com envio para todo o Brasil.
+                                Descubra lojas, vídeos, novidades e negócios perto de você.
                             </p>
                         </div>
-
-                        <div className="flex flex-wrap gap-2.5 mt-0 lg:mt-6">
-                            <IntentPrefetchLink
-                                href="/explorar/brasil"
-                                className="px-4 py-2 rounded-full bg-brand-dark text-white dark:bg-brand-green text-sm font-semibold hover:opacity-90 transition-opacity"
-                            >
-                                Ver tudo no Brasil
-                            </IntentPrefetchLink>
-                            <IntentPrefetchLink
-                                href="/delivery"
-                                className="px-4 py-2 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-sm font-semibold text-brand-dark dark:text-dark-heading hover:border-brand-green transition-colors"
-                            >
-                                Delivery
-                            </IntentPrefetchLink>
-                            <IntentPrefetchLink
-                                href="/produtos"
-                                className="px-4 py-2 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-sm font-semibold text-brand-dark dark:text-dark-heading hover:border-brand-green transition-colors"
-                            >
-                                Produtos
-                            </IntentPrefetchLink>
-                            <IntentPrefetchLink
-                                href="/servicos"
-                                className="px-4 py-2 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-sm font-semibold text-brand-dark dark:text-dark-heading hover:border-brand-green transition-colors"
-                            >
-                                Serviços
-                            </IntentPrefetchLink>
-                        </div>
                     </div>
+
+                    <ExploreDiscoveryClient
+                        citySlug={landingCitySlug}
+                        cityDisplay={landingCityName}
+                        centerCoords={centerCoords}
+                        stores={discoveryStores}
+                        items={discoveryProducts}
+                        services={discoveryServices}
+                        plans={discoveryPlans}
+                        communityVideos={communityVideosRes.items || []}
+                        locationContext={discoveryLocationContext}
+                    />
 
                     {(() => {
                         const productCategories = FALLBACK_CATEGORIES.filter(cat => cat.slug !== "servicos")
@@ -740,6 +814,29 @@ export async function renderVerticalExplorePage({
                 const savedCity = cookieStore.get("dudit_city")?.value
                 if (savedCity) scopeSlug = savedCity
             }
+        }
+
+        // Em /delivery e /servicos sem cidade na URL, redireciona para a URL canônica com cidade
+        // (ex.: /delivery/lucelia-sp ou /servicos/lucelia-sp) para SEO/GEO local e compartilhamento limpo.
+        if (
+            (forcedVertical === "delivery" || forcedVertical === "servicos") &&
+            scopeSlug &&
+            scopeSlug !== "brasil" &&
+            !scopeSlug.startsWith("estado-")
+        ) {
+            const nextParams = new URLSearchParams()
+            for (const [key, value] of Object.entries(resolvedSearchParams)) {
+                if (value === undefined) continue
+                if (forcedVertical === "delivery" && key === "entrega" && value === "entrega") continue
+                if (Array.isArray(value)) {
+                    value.forEach((v) => nextParams.append(key, v))
+                } else {
+                    nextParams.append(key, value)
+                }
+            }
+            const qs = nextParams.toString()
+            const catPart = routeCategorySlug ? `/${routeCategorySlug}` : ""
+            redirect(`/${forcedVertical}/${scopeSlug}${catPart}${qs ? `?${qs}` : ""}`)
         }
 
         firstSlug = scopeSlug || "brasil"
@@ -1036,9 +1133,18 @@ export async function renderVerticalExplorePage({
     })
 
     // BreadcrumbList Schema
+    const ldRouteBase = forcedVertical ? `/${forcedVertical}` : "/explorar"
+    const ldRootLabel = forcedVertical === "delivery"
+        ? "Delivery"
+        : forcedVertical === "produtos"
+            ? "Produtos"
+            : forcedVertical === "servicos"
+                ? "Serviços"
+                : "Explorar"
+
     const breadcrumbItems: { name: string; item: string }[] = [
         { name: "Home", item: "https://dudit.com.br" },
-        { name: "Explorar", item: "https://dudit.com.br/explorar" },
+        { name: ldRootLabel, item: `https://dudit.com.br${ldRouteBase}` },
     ]
 
     if (isStateRoute && stateSlug) {
@@ -1046,14 +1152,14 @@ export async function renderVerticalExplorePage({
         const estadoNome = ESTADO_MAP[uf] || uf.toUpperCase()
         breadcrumbItems.push({
             name: estadoNome,
-            item: `https://dudit.com.br/explorar/${stateSlug}`,
+            item: `https://dudit.com.br${ldRouteBase}/${stateSlug}`,
         })
-    } else if (cidade === "brasil") {
+    } else if (cidade === "brasil" && !forcedVertical) {
         breadcrumbItems.push({
             name: "Brasil",
             item: "https://dudit.com.br/explorar/brasil",
         })
-    } else if (routeFirstSlug && cidade) {
+    } else if (routeFirstSlug && cidade && cidade !== "brasil") {
         const cidadeNome = resolvedCityName || cidade
             .split("-")
             .slice(0, -1)
@@ -1064,19 +1170,22 @@ export async function renderVerticalExplorePage({
         if (ufRaw && ESTADO_MAP[ufRaw]) {
             breadcrumbItems.push({
                 name: ESTADO_MAP[ufRaw],
-                item: `https://dudit.com.br/explorar/estado-${ufRaw}`,
+                item: `https://dudit.com.br${ldRouteBase}/estado-${ufRaw}`,
             })
         }
         breadcrumbItems.push({
             name: `${cidadeNome}, ${uf}`,
-            item: `https://dudit.com.br/explorar/${cidade}`,
+            item: `https://dudit.com.br${ldRouteBase}/${cidade}`,
         })
     }
 
     if (categoria) {
+        const catPath = forcedVertical === "produtos" && (!cidade || cidade === "brasil")
+            ? `${ldRouteBase}/${categorySlug || slug[slug.length - 1]}`
+            : `${ldRouteBase}/${slug.join("/")}`
         breadcrumbItems.push({
             name: categoria,
-            item: `https://dudit.com.br/explorar/${slug.join("/")}`,
+            item: `https://dudit.com.br${catPath}`,
         })
     }
 
@@ -1092,7 +1201,10 @@ export async function renderVerticalExplorePage({
     }
 
     // CollectionPage + ItemList JSON-LD para SEO local e GEO (Google / IA)
-    const canonicalPageUrl = `https://dudit.com.br${slug.length > 0 ? `/explorar/${slug.join("/")}` : "/explorar"}`
+    const canonicalPagePath = forcedVertical === "produtos" && (!cidade || cidade === "brasil")
+        ? (categorySlug ? `${ldRouteBase}/${categorySlug}` : ldRouteBase)
+        : (slug.length > 0 ? `${ldRouteBase}/${slug.join("/")}` : ldRouteBase)
+    const canonicalPageUrl = `https://dudit.com.br${canonicalPagePath}`
     const locationDisplayForLd = isStateRoute && stateSlug
         ? (ESTADO_MAP[stateSlug.replace("estado-", "").toLowerCase()] || stateSlug.replace("estado-", "").toUpperCase())
         : cidade === "brasil"
@@ -1142,10 +1254,18 @@ export async function renderVerticalExplorePage({
     const collectionPageLd = {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
-        name: categoria ? `${categoria} em ${locationDisplayForLd} | Dudit` : `Explorar em ${locationDisplayForLd} | Dudit`,
-        description: categoria
-            ? `Produtos, serviços, lojas e assinaturas de ${categoria} em ${locationDisplayForLd} na Dudit.`
-            : `Produtos, serviços, lojas, vitrines e assinaturas em ${locationDisplayForLd} na Dudit.`,
+        name: categoria
+            ? `${categoria} — ${ldRootLabel} em ${locationDisplayForLd} | Dudit`
+            : `${ldRootLabel} em ${locationDisplayForLd} | Dudit`,
+        description: forcedVertical === "delivery"
+            ? `Peça ${categoria ? categoria.toLowerCase() : "produtos"} com entrega rápida ou retirada em ${locationDisplayForLd} na Dudit.`
+            : forcedVertical === "servicos"
+                ? `Encontre ${categoria ? categoria.toLowerCase() : "profissionais e serviços"} em ${locationDisplayForLd}. Agende online ou peça orçamento na Dudit.`
+                : forcedVertical === "produtos"
+                    ? `Compre ${categoria ? categoria.toLowerCase() : "produtos"} com envio para todo o Brasil ou retirada local na Dudit.`
+                    : (categoria
+                        ? `Produtos, serviços, lojas e assinaturas de ${categoria} em ${locationDisplayForLd} na Dudit.`
+                        : `Produtos, serviços, lojas, vitrines e assinaturas em ${locationDisplayForLd} na Dudit.`),
         url: canonicalPageUrl,
         inLanguage: "pt-BR",
         ...(categoria ? { about: { "@type": "Thing", name: categoria } } : {}),
@@ -1153,7 +1273,15 @@ export async function renderVerticalExplorePage({
             ? { "@type": "State", name: locationDisplayForLd }
             : cidade === "brasil" || !cidade
                 ? { "@type": "Country", name: "Brasil" }
-                : { "@type": "City", name: locationDisplayForLd },
+                : {
+                    "@type": "City",
+                    name: locationDisplayForLd,
+                    address: {
+                        "@type": "PostalAddress",
+                        addressLocality: locationDisplayForLd,
+                        addressCountry: "BR",
+                    },
+                },
         ...(listItemsForLd.length > 0
             ? {
                 mainEntity: {

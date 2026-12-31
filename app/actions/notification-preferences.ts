@@ -1,8 +1,10 @@
 "use server"
 
 import { requireUser } from "@/lib/auth/authorization"
-import type { NotificationType } from "@/lib/notifications/types"
-import type { NotificationPreferenceInput } from "@/lib/notifications/preferences-types"
+import {
+  isValidNotificationPreferenceKey,
+  type NotificationPreferenceInput,
+} from "@/lib/notifications/preferences-types"
 import {
   getNotificationPreferences,
   upsertNotificationPreferences,
@@ -28,11 +30,10 @@ export async function updateNotificationPreferencesAction(
     return { success: true as const }
   }
 
-  const validTypes = new Set<string>(await import("@/lib/notifications/types").then(m => m.NOTIFICATION_TYPES))
   const sanitized = inputs.filter(
     (i): i is NotificationPreferenceInput =>
       typeof i.type === "string" &&
-      validTypes.has(i.type) &&
+      isValidNotificationPreferenceKey(i.type) &&
       typeof i.enabled === "boolean" &&
       typeof i.push_enabled === "boolean" &&
       typeof i.whatsapp_enabled === "boolean",
@@ -45,14 +46,16 @@ export async function updateNotificationPreferencesAction(
 
 export async function checkUserSellerStatusAction() {
   const user = await requireUser()
-  if (!user) return { isSeller: false }
+  if (!user) return { isSeller: false, isDriver: false }
 
   const admin = (await import("@/lib/supabase/admin")).getAdminClient()
-  const [partnerRes, partnerUserRes] = await Promise.all([
+  const [partnerRes, partnerUserRes, driverRes] = await Promise.all([
     admin.from("partners").select("id").eq("user_id", user.id).limit(1),
     admin.from("partner_users").select("id").eq("user_id", user.id).limit(1),
+    admin.from("delivery_drivers").select("user_id").eq("user_id", user.id).eq("is_active", true).limit(1),
   ])
 
   const isSeller = !!(partnerRes.data?.length || partnerUserRes.data?.length)
-  return { isSeller }
+  const isDriver = !!(driverRes.data?.length)
+  return { isSeller, isDriver }
 }

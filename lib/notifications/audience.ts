@@ -74,6 +74,13 @@ export const NOTIFICATION_RECIPIENT_ROLES: Record<NotificationType, PartnerRole[
 
   // Entregas disponíveis vão apenas para entregadores elegíveis, nunca para o time da loja.
   delivery_available: [],
+
+  // Cashback e lembrete de crédito são apenas para o cliente comprador.
+  cashback_earned: [],
+  store_credit_expiring: [],
+
+  // Destaque desbloqueado via QR Code vai para a gestão da loja.
+  qr_boost_unlocked: MANAGEMENT_ROLES,
 }
 
 /**

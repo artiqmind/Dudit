@@ -1,8 +1,9 @@
 import "server-only"
 
 import { getAdminClient } from "@/lib/supabase/admin"
-import type { NotificationType } from "@/lib/notifications/types"
+import type { NotificationAudience, NotificationType } from "@/lib/notifications/types"
 import { getChannelPriorityForType, getNotificationUrgency, type NotificationChannel } from "@/lib/notifications/config"
+import { getPreferenceForDelivery } from "./notification-preferences.service"
 import { sendPushToUser } from "./fcm.service"
 import { getActiveWhatsappConnection } from "./whatsapp-connection.service"
 import { normalizePhoneToE164 } from "@/lib/whatsapp/phone"
@@ -73,15 +74,10 @@ export async function resolveAndDeliverNotification(input: DeliveryResolverInput
   }
 
   const urgency = getNotificationUrgency(input.type)
-  const audience = (input.data?.audience as string | undefined) || "customer"
+  const audience = ((input.data?.audience as NotificationAudience | undefined) || "customer")
 
-  // 1. Check user global & channel preferences
-  const { data: pref } = await adminDb
-    .from("notification_preferences")
-    .select("enabled, push_enabled, whatsapp_enabled")
-    .eq("user_id", input.userId)
-    .eq("type", input.type)
-    .maybeSingle()
+  // 1. Check user global & channel preferences (audience-aware so seller & customer never collide)
+  const pref = await getPreferenceForDelivery(input.userId, input.type, audience)
 
   if (pref && pref.enabled === false) {
     await adminDb.from("notification_delivery_log").insert({

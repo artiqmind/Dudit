@@ -204,6 +204,7 @@ const PRECOMPUTED_CSP_HEADER = (() => {
         https://api.mapbox.com 
         https://events.mapbox.com 
         https://*.tiles.mapbox.com 
+        https://tiles.openfreemap.org 
         https://http2.mlstatic.com 
         https://*.mlstatic.com 
         https://www.mercadolibre.com 
@@ -252,6 +253,7 @@ const PRECOMPUTED_CSP_HEADER = (() => {
         https://maps.gstatic.com 
         https://api.mapbox.com 
         https://*.tiles.mapbox.com 
+        https://tiles.openfreemap.org 
         https://http2.mlstatic.com 
         https://*.mlstatic.com 
         https://*.r2.cloudflarestorage.com

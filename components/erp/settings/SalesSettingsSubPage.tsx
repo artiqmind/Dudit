@@ -297,6 +297,62 @@ export function SalesSettingsSubPage({
                                                         </div>
                                                     </div>
                                                 </FormSection>
+
+                                                {/* Cashback da Loja (Crédito de Cliente) */}
+                                                <FormSection title="Cashback da Loja (Crédito para Recompra)" hasSeparator>
+                                                    <div className="space-y-4">
+                                                        <Checkbox
+                                                            label="Ativar cashback automático em pedidos concluídos (devolve % como crédito na sua loja)"
+                                                            checked={Boolean(settings.cashbackEnabled)}
+                                                            onCheckedChange={(v) => updateField("cashbackEnabled", Boolean(v))}
+                                                        />
+                                                        <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
+                                                            Quando ativo, sua loja exibe o selo de cashback no marketplace. O saldo é creditado automaticamente quando o pedido pago for entregue e só pode ser usado na sua loja antes do vencimento (frete e pagamentos com crédito não geram cashback).
+                                                        </p>
+                                                        {settings.cashbackEnabled && (
+                                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                                                                <Input
+                                                                    label="Cashback (%)"
+                                                                    type="number"
+                                                                    min="1"
+                                                                    max="50"
+                                                                    step="0.5"
+                                                                    value={String(settings.cashbackPercentage ?? 5)}
+                                                                    onChange={(e) => {
+                                                                        const val = Math.min(50, Math.max(0, Number(e.target.value || 0)))
+                                                                        updateField("cashbackPercentage", val)
+                                                                    }}
+                                                                    placeholder="Ex: 5"
+                                                                    suffix={<span className="text-brand-inactive-text text-sm font-medium">%</span>}
+                                                                />
+                                                                <Input
+                                                                    label="Validade do crédito (dias)"
+                                                                    type="number"
+                                                                    min="1"
+                                                                    max="365"
+                                                                    value={String(settings.cashbackValidityDays ?? 30)}
+                                                                    onChange={(e) => {
+                                                                        const val = Math.min(365, Math.max(1, Math.floor(Number(e.target.value || 30))))
+                                                                        updateField("cashbackValidityDays", val)
+                                                                    }}
+                                                                    placeholder="30"
+                                                                />
+                                                                <Input
+                                                                    label="Pedido mínimo (R$)"
+                                                                    type="number"
+                                                                    min="0"
+                                                                    step="1"
+                                                                    value={String(settings.cashbackMinOrderValue ?? 0)}
+                                                                    onChange={(e) => {
+                                                                        const val = Math.max(0, Number(e.target.value || 0))
+                                                                        updateField("cashbackMinOrderValue", val)
+                                                                    }}
+                                                                    placeholder="0"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </FormSection>
                                             </div>
 
                                             {/* Right Column / Sidebar */}

@@ -672,22 +672,24 @@ const Header: React.FC<HeaderProps> = ({
         router.push(targetUrl)
     }, [searchValue, citySlug, savedCitySlug, router, setDirection, resolvedVertical])
 
-    // Get navigation links (alinhados com as 4 verticais)
-    const navigationLinks = useMemo(() => {
-        return MARKETPLACE_VERTICALS.map((v) => ({
-            id: v.id,
-            label: v.label,
-            href: v.href,
-        }))
-    }, [])
+    // Links das 4 verticais já resolvendo a cidade do endereço salvo para Delivery e Serviços
+    const verticalNavigationLinks = useMemo(() => {
+        const effectiveCity = savedCitySlug || (citySlug && citySlug !== "brasil" && !citySlug.startsWith("estado-") ? citySlug : null)
+        return MARKETPLACE_VERTICALS.map((v) => {
+            let href = v.href
+            if ((v.id === "delivery" || v.id === "servicos") && effectiveCity) {
+                href = `${v.href}/${effectiveCity}`
+            }
+            return {
+                id: v.id,
+                label: v.label,
+                href,
+            }
+        })
+    }, [savedCitySlug, citySlug])
 
-    const desktopNavigationLinks = useMemo(() => {
-        return MARKETPLACE_VERTICALS.map((v) => ({
-            id: v.id,
-            label: v.label,
-            href: v.href,
-        }))
-    }, [])
+    const navigationLinks = verticalNavigationLinks
+    const desktopNavigationLinks = verticalNavigationLinks
 
     const handleSignOut = useCallback(async () => {
         const clearLocation = () => {

@@ -507,7 +507,7 @@ export default function AuthView({
                                 </div>
                                 <div>
                                     <h2 className="text-2xl font-bold text-brand-dark dark:text-dark-heading mb-2">
-                                        {verifyContext === "signup" ? "Verifique seu email" : "Link enviado!"}
+                                        {verifyContext === "signup" ? "Verifique seu email" : "Email enviado!"}
                                     </h2>
                                     <p className="text-brand-inactive-text dark:text-dark-body text-sm">
                                         {verifyContext === "signup"

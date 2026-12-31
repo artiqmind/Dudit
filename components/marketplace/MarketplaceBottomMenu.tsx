@@ -154,7 +154,7 @@ export function MarketplaceBottomMenu() {
         pathname.startsWith("/entregadores")
 
     const homePath = "/"
-    const explorePath = citySlug ? `/explorar/${citySlug}` : "/explorar/brasil"
+    const explorePath = "/explorar"
 
     const isCollectionDetailOwner = !!collectionMenu?.isOwner && pathname?.startsWith("/colecoes/")
 

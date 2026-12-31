@@ -33,6 +33,7 @@ import { useR2Upload } from '@/hooks/use-r2-upload';
 import { canRequestOrderCancellation, canRequestPostFulfillmentResolution } from '@/lib/returns/calculations';
 import { getPrimaryProductDisplayImage } from '@/lib/utils/product-display-images';
 import { useRouter } from 'next/navigation';
+import { CityOffersCarousel } from './CityOffersCarousel';
 import { useToast } from '@/components/ui/use-toast';
 import { formatCurrency, formatDate, formatFullDate, formatTime, formatQuantityWithUnit, formatUnitPriceWithUnit, isStoreDeleted, resolveTimelineActorName, humanizeTimelineChangeLine, isInternalStockTimelineLine, isInternalErpIntegrationTimelineEntry, isInternalErpIntegrationTimelineLine, isInternalMpStatusLine } from '@/lib/utils';
 import { formatPaymentMethodLabel } from '@/lib/utils/payment-method-label';
@@ -3297,6 +3298,65 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                             </TabsContent>
                         )}
                     </Tabs>
+
+                    {/* Pós-pedido: Cashback previsto/recebido + Outras ofertas na cidade (sem concorrentes diretos) */}
+                    {order.situation !== "cancelled" && (() => {
+                        const partnerMeta = Array.isArray(order.partners) ? order.partners[0] : order.partners;
+                        const partnerAddr = Array.isArray(partnerMeta?.addresses) ? partnerMeta.addresses[0] : partnerMeta?.addresses;
+                        const orderCity = partnerAddr?.city || null;
+                        const orderState = partnerAddr?.state || null;
+                        const storeCategory = partnerMeta?.category || store?.category || null;
+
+                        const cashbackEnabled = Boolean(partnerMeta?.cashback_enabled);
+                        const cashbackPct = Number(partnerMeta?.cashback_percentage || 0);
+                        const cashbackDays = Number(partnerMeta?.cashback_validity_days || 30);
+                        const cashbackMinOrder = Number(partnerMeta?.cashback_min_order_value || 0);
+                        const eligibleBase = Math.max(
+                            0,
+                            Number(order.total_amount || 0) -
+                                Number(order.delivery_fee || 0) -
+                                Number(order.store_credit_amount || 0)
+                        );
+                        const estimatedCashback =
+                            cashbackEnabled && cashbackPct > 0 && eligibleBase >= cashbackMinOrder
+                                ? Math.round(eligibleBase * (cashbackPct / 100) * 100) / 100
+                                : 0;
+
+                        return (
+                            <div className="mt-8 space-y-6">
+                                {estimatedCashback >= 0.5 && (
+                                    <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                                                {order.delivery_status === "delivered"
+                                                    ? `Você ganhou ${formatCurrency(estimatedCashback)} de cashback nesta loja!`
+                                                    : `Você vai ganhar ${formatCurrency(estimatedCashback)} de cashback neste pedido!`}
+                                            </p>
+                                            <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
+                                                {order.delivery_status === "delivered"
+                                                    ? `O crédito (${cashbackPct}% de volta) já está disponível para usar na sua próxima compra em ${store?.name || "esta loja"} por até ${cashbackDays} dias.`
+                                                    : `Assim que o pedido pago for concluído, ${cashbackPct}% volta como crédito para usar em ${store?.name || "esta loja"} por até ${cashbackDays} dias.`}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="pt-4 border-t border-brand-border/60 dark:border-dark-border">
+                                    <CityOffersCarousel
+                                        city={orderCity}
+                                        state={orderState}
+                                        cityLabel={orderCity}
+                                        excludePartnerId={order.partner_id}
+                                        excludeCategory={storeCategory}
+                                        title={orderCity ? `Outras ofertas com cupom em ${orderCity}` : "Outras ofertas com cupom perto de você"}
+                                        subtitle="Cupons e cashback em outras categorias da sua cidade"
+                                        limit={8}
+                                        compact
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
 
                 {(pixData || boletoData) && (

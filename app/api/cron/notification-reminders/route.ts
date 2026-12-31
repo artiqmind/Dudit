@@ -1,6 +1,7 @@
 import { isValidBearerToken } from "@/lib/security/timing-safe"
 import { NextResponse } from "next/server"
 import { sweepDueNotificationJobs } from "@/lib/services/notification.service"
+import { sweepExpiringStoreCredits } from "@/lib/services/cashback.service"
 
 export async function GET(req: Request) {
   try {
@@ -10,8 +11,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const processed = await sweepDueNotificationJobs(100)
-    return NextResponse.json({ success: true, processed })
+    const [processed, expiringCreditsNotified] = await Promise.all([
+      sweepDueNotificationJobs(100),
+      sweepExpiringStoreCredits(100),
+    ])
+    return NextResponse.json({ success: true, processed, expiringCreditsNotified })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Internal error"
     return NextResponse.json({ error: message }, { status: 500 })

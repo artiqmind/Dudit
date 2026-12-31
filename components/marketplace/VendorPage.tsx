@@ -55,6 +55,12 @@ import { PromotionType, DiscountType } from "@/lib/types/promotion"
 import { sortByVendorRelevance, calcVendorItemScore } from "@/lib/marketplace/ranking"
 import { buildVendorLocationPopupHtml } from "@/lib/map/mapbox-popup"
 import { applyVendorUrgencyBadges } from "@/lib/marketplace/badges"
+import {
+    isValidQrSource,
+    QR_SOURCE_COOKIE_MAX_AGE_SECONDS,
+    QR_SOURCE_COOKIE_NAME,
+    serializeQrSourceCookie,
+} from "@/lib/growth/qr-growth"
 
 type VendorContext = "produtos" | "servicos" | "planos"
 
@@ -1457,6 +1463,23 @@ export function VendorPageClient({ partner, products, services, plans = [], revi
     const isShowcaseActive = propIsShowcaseActive !== undefined
         ? propIsShowcaseActive
         : (partner?.isShowcaseActive ?? partner?.is_showcase_active ?? true)
+
+    // Capture QR plaque attribution (?src=qr_placa|qr_display|qr_cartao) scoped to this partner
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const resolvedPartnerId = partner?.partner_id || partner?.partnerId || partner?.id
+        if (!resolvedPartnerId) return
+        try {
+            const params = new URLSearchParams(window.location.search)
+            const src = params.get("src")
+            if (isValidQrSource(src)) {
+                const value = encodeURIComponent(serializeQrSourceCookie(src, resolvedPartnerId))
+                document.cookie = `${QR_SOURCE_COOKIE_NAME}=${value}; path=/; max-age=${QR_SOURCE_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`
+            }
+        } catch {
+            // Non-blocking attribution capture
+        }
+    }, [partner?.id, partner?.partner_id, partner?.partnerId])
     const openStatus = useMemo(() => {
         return getOpenNowStatus(partner?.openingHours, undefined, partner?.timezone || "America/Sao_Paulo")
     }, [partner?.openingHours, partner?.timezone])

@@ -25,6 +25,12 @@ import {
 import { useMediaQuery } from "@/components/erp/hooks"
 import { useModalLayer } from "@/lib/modal-stack"
 import { useToast } from "@/hooks/use-toast"
+import {
+    appendQrSourceToUrl,
+    QR_BOOST_COOLDOWN_DAYS,
+    QR_BOOST_DURATION_DAYS,
+    QR_BOOST_UNIQUE_BUYERS_TARGET,
+} from "@/lib/growth/qr-growth"
 
 export type PlaqueTemplateId = "placa-porta" | "display-acrilico" | "cartao-pedido"
 
@@ -266,7 +272,8 @@ export function StorePlaqueModal({
             const qrX = Math.round(centerX - qrSize / 2)
             const qrY = Math.round(centerY - qrSize / 2)
 
-            drawCrispQRCode(ctx, profileUrl, qrX, qrY, qrSize, "#0B241E")
+            const trackedQrUrl = appendQrSourceToUrl(profileUrl, template.id)
+            drawCrispQRCode(ctx, trackedQrUrl, qrX, qrY, qrSize, "#0B241E")
         } catch (err) {
             console.error("Erro na renderização do canvas:", err)
         } finally {
@@ -461,6 +468,35 @@ export function StorePlaqueModal({
                                                     />
                                                 ))}
                                             </div>
+                                        </div>
+
+                                        <div className="rounded-xl border border-brand-primary/25 bg-brand-primary/5 dark:bg-brand-primary/10 p-4 space-y-2">
+                                            <p className="text-sm font-bold text-brand-dark dark:text-dark-heading">
+                                                Ganhe destaque grátis na sua cidade com o QR Code
+                                            </p>
+                                            <p className="text-xs text-brand-inactive-text dark:text-dark-body leading-relaxed">
+                                                Cada material gera um QR Code rastreado automaticamente. Quando{" "}
+                                                <strong className="text-brand-dark dark:text-dark-heading">
+                                                    {QR_BOOST_UNIQUE_BUYERS_TARGET} clientes diferentes
+                                                </strong>{" "}
+                                                comprarem pela sua vitrine vindo do QR Code dentro de 30 dias, sua loja ganha{" "}
+                                                <strong className="text-brand-dark dark:text-dark-heading">
+                                                    {QR_BOOST_DURATION_DAYS} dias de destaque automático
+                                                </strong>{" "}
+                                                nas buscas da sua cidade.
+                                            </p>
+                                            <ul className="text-[11px] text-brand-inactive-text dark:text-dark-body space-y-1 list-disc pl-4">
+                                                <li>
+                                                    <strong className="text-brand-dark dark:text-dark-heading">Regra anti-fraude:</strong>{" "}
+                                                    apenas pedidos com pagamento online confirmado via Mercado Pago contam (pedidos marcados como pagos manualmente no sistema não entram).
+                                                </li>
+                                                <li>
+                                                    Cada cliente diferente conta uma única vez e membros da equipe da loja não participam.
+                                                </li>
+                                                <li>
+                                                    O destaque pode ser renovado a cada {QR_BOOST_COOLDOWN_DAYS} dias — você recebe aviso direto no app da Dudit quando desbloquear.
+                                                </li>
+                                            </ul>
                                         </div>
 
                                         <div className="hidden lg:flex gap-3 pt-2">

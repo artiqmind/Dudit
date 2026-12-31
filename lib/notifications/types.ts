@@ -22,6 +22,9 @@ export const NOTIFICATION_TYPES = [
   "cart_abandoned",
   "revenue_limit_alert",
   "delivery_available",
+  "cashback_earned",
+  "store_credit_expiring",
+  "qr_boost_unlocked",
 ] as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
