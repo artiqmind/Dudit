@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Sabores, tamanhos e adicionais organizados com 0% de comissão.",
         pills: ["Cardápio digital", "0% de comissão", "Sem fidelidade"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "Funcionarios.png",
+        ctaLabel: "Começar grátis",
     });
 }

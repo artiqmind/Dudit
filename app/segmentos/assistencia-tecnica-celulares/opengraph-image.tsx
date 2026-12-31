@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Orçamento pelo WhatsApp, baixa de peças e histórico de garantia.",
         pills: ["Fotos de entrada", "Orçamento WhatsApp", "Baixa de peças"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "OrdemServico.png",
+        ctaLabel: "Começar grátis",
     });
 }

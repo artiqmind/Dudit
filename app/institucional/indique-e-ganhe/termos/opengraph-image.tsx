@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Regras de participação, indicações, comissões e pagamentos por Pix.",
         pills: ["Participação", "Comissões", "Pagamento"],
         urlPath: "dudit.com.br/institucional/indique-e-ganhe/termos",
+        mascot: "IndiqueEGanhe.png",
+        ctaLabel: "Ler termos",
     });
 }

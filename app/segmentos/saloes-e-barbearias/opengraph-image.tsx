@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Cliente marca horário sozinho, controle de equipe e vendas no caixa.",
         pills: ["Agendamento 24h", "Caixa e produtos", "0% de comissão"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "Agendamentos.png",
+        ctaLabel: "Começar grátis",
     });
 }

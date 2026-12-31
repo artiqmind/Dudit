@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Venda na sua cidade e pro Brasil inteiro sem precisar trocar de sistema.",
         pills: ["0% de comissão", "Local e Brasil inteiro", "Comece grátis"],
         urlPath: "dudit.com.br/institucional/vender",
+        mascot: "Vendas.png",
+        ctaLabel: "Anunciar agora",
     });
 }

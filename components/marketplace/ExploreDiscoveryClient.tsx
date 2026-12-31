@@ -1,11 +1,11 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import React, { useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 import { HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
 import { CommunityVideosCarousel } from "./CommunityVideosCarousel"
-import { Button, InfoCard } from "@/components/reusable"
-import { MapPinIcon, XIcon } from "@/lib/icons"
+import { Button, FormSection, InfoCard } from "@/components/reusable"
+import { XIcon } from "@/lib/icons"
 import { isStoreDeliveryActive } from "@/lib/services/location.service"
 import type { LocationContext } from "@/lib/utils/location-label"
 import type { ExploreMapStore } from "@/components/map/ExploreMapLibre"
@@ -15,7 +15,7 @@ const ExploreMapLibre = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="w-full h-[420px] md:h-[520px] rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface animate-pulse flex items-center justify-center text-xs font-semibold text-brand-inactive-text">
+            <div className="w-full h-full min-h-[55vh] lg:min-h-0 rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface animate-pulse flex items-center justify-center text-xs font-semibold text-brand-inactive-text">
                 Carregando mapa...
             </div>
         ),
@@ -37,6 +37,7 @@ interface ExploreDiscoveryClientProps {
     plans: any[]
     communityVideos: any[]
     locationContext: LocationContext | null
+    categoriesSlot?: React.ReactNode
 }
 
 export function ExploreDiscoveryClient({
@@ -49,10 +50,11 @@ export function ExploreDiscoveryClient({
     plans,
     communityVideos,
     locationContext,
+    categoriesSlot,
 }: ExploreDiscoveryClientProps) {
     const [radiusKm, setRadiusKm] = useState<RadiusOption>(10)
     const [activeFilter, setActiveFilter] = useState<DiscoveryFilter>("tudo")
-    const [showMap, setShowMap] = useState(false)
+    const [mobileTab, setMobileTab] = useState<"explorar" | "mapa">("explorar")
     const [selectedMapStore, setSelectedMapStore] = useState<ExploreMapStore | null>(null)
 
     const hasPlans = plans.length > 0
@@ -149,128 +151,89 @@ export function ExploreDiscoveryClient({
         filteredPlans.length > 0
 
     return (
-        <div className="space-y-8">
-            {/* Barra de controles: Filtros + Raio fixo (5/10/15/20 km) + Toggle Mapa */}
-            <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    {/* Filtros rápidos */}
-                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-                        {filterPills.map((pill) => {
-                            const active = activeFilter === pill.id
-                            return (
-                                <button
-                                    key={pill.id}
-                                    type="button"
-                                    onClick={() => {
-                                        setActiveFilter(pill.id)
-                                        setSelectedMapStore(null)
-                                    }}
-                                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                                        active
-                                            ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
-                                            : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
-                                    }`}
-                                >
-                                    {pill.label}
-                                </button>
-                            )
-                        })}
-                    </div>
+        <section className="flex min-h-[calc(100dvh-110px)] flex-col bg-white dark:bg-dark-background">
+            {/* Abas mobile (mesmo padrão do AvailableDeliveryMapLayout do ERP) */}
+            <div className="grid grid-cols-2 border-b border-brand-border dark:border-dark-border lg:hidden">
+                {([
+                    ["explorar", `Explorar (${filteredStores.length})`],
+                    ["mapa", `Mapa (${mapStores.length})`],
+                ] as const).map(([tab, label]) => (
+                    <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setMobileTab(tab)}
+                        className={`py-3 text-sm font-semibold transition-colors ${
+                            mobileTab === tab
+                                ? "border-b-2 border-brand-green text-brand-green"
+                                : "text-brand-inactive-text dark:text-dark-body"
+                        }`}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
 
-                    {/* Raio + Botão Ver no mapa */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                        {hasCoords && (
-                            <div className="flex items-center gap-1 bg-brand-gray dark:bg-dark-border/40 p-1 rounded-full">
-                                {RADIUS_OPTIONS.map((km) => {
-                                    const active = radiusKm === km
+            {/* Split-screen meio a meio no desktop (padrão Airbnb / DoorDash / ERP Dudit) */}
+            <div className="grid min-h-0 flex-1 lg:grid-cols-2">
+                {/* Coluna esquerda: Descoberta + Filtros + Raio + Categorias */}
+                <div
+                    className={`${mobileTab === "mapa" ? "hidden lg:block" : ""} min-h-0 border-r border-brand-border dark:border-dark-border px-4 py-5 md:px-6 pb-24 lg:pb-12 space-y-8`}
+                >
+                    <FormSection
+                        title={citySlug === "brasil" ? "Explorar na Dudit" : `Explorar em ${cityDisplay}`}
+                        description="Filtre por tipo ou raio de distância para descobrir o que há perto de você."
+                    >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                                {filterPills.map((pill) => {
+                                    const active = activeFilter === pill.id
                                     return (
                                         <button
-                                            key={km}
+                                            key={pill.id}
                                             type="button"
                                             onClick={() => {
-                                                setRadiusKm(km)
+                                                setActiveFilter(pill.id)
                                                 setSelectedMapStore(null)
                                             }}
-                                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                                            className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                                                 active
-                                                    ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-sm"
-                                                    : "text-brand-inactive-text dark:text-dark-body hover:text-brand-dark"
+                                                    ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
+                                                    : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
                                             }`}
                                         >
-                                            {km} km
+                                            {pill.label}
                                         </button>
                                     )
                                 })}
                             </div>
-                        )}
 
-                        <Button
-                            size="sm"
-                            variant={showMap ? "filled" : "outline"}
-                            onClick={() => {
-                                setShowMap((prev) => !prev)
-                                setSelectedMapStore(null)
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-full"
-                        >
-                            <MapPinIcon size={14} />
-                            <span>{showMap ? "Ver em lista" : "Ver no mapa"}</span>
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Mapa interativo sob demanda (MapLibre + OpenFreeMap, 100% gratuito) */}
-            {showMap ? (
-                <div className="space-y-4">
-                    <div className="relative">
-                        <ExploreMapLibre
-                            centerLat={effectiveCenter.lat}
-                            centerLng={effectiveCenter.lng}
-                            stores={mapStores}
-                            selectedStoreId={selectedMapStore?.id ?? null}
-                            onSelectStore={setSelectedMapStore}
-                            radiusKm={radiusKm}
-                        />
-
-                        {selectedMapStore && (
-                            <div className="mt-3 lg:mt-0 lg:absolute lg:bottom-4 lg:left-4 lg:w-[340px] z-30 bg-white dark:bg-dark-surface rounded-2xl p-3 shadow-lg border border-brand-border dark:border-dark-border">
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-[11px] font-bold text-brand-inactive-text dark:text-dark-body">
-                                        Loja selecionada
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelectedMapStore(null)}
-                                        className="p-1 rounded-full hover:bg-brand-gray dark:hover:bg-dark-border/40 text-brand-inactive-text"
-                                        aria-label="Fechar"
-                                    >
-                                        <XIcon size={14} />
-                                    </button>
+                            {hasCoords && (
+                                <div className="flex items-center gap-1 bg-brand-gray dark:bg-dark-border/40 p-1 rounded-full">
+                                    {RADIUS_OPTIONS.map((km) => {
+                                        const active = radiusKm === km
+                                        return (
+                                            <button
+                                                key={km}
+                                                type="button"
+                                                onClick={() => {
+                                                    setRadiusKm(km)
+                                                    setSelectedMapStore(null)
+                                                }}
+                                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                                                    active
+                                                        ? "bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-sm"
+                                                        : "text-brand-inactive-text dark:text-dark-body hover:text-brand-dark"
+                                                }`}
+                                            >
+                                                {km} km
+                                            </button>
+                                        )
+                                    })}
                                 </div>
-                                <VitrineCard
-                                    vitrine={selectedMapStore.raw}
-                                    userCoords={centerCoords}
-                                    locationContext={locationContext}
-                                    className="w-full"
-                                    showOpenStatus={true}
-                                />
-                            </div>
-                        )}
-                    </div>
+                            )}
+                        </div>
+                    </FormSection>
 
-                    {mapStores.length === 0 && (
-                        <InfoCard
-                            color="gray"
-                            title={`Nenhuma loja no mapa em até ${radiusKm} km`}
-                            message={radiusKm < 20
-                                ? "Tente aumentar o raio acima para 15 km ou 20 km para ver mais negócios da região."
-                                : `Ainda não há lojas com localização no mapa em ${cityDisplay}.`}
-                        />
-                    )}
-                </div>
-            ) : (
-                <div className="space-y-10">
                     {/* 1. Vídeos da Comunidade */}
                     {communityVideos.length > 0 && activeFilter === "tudo" && (
                         <CommunityVideosCarousel
@@ -279,26 +242,28 @@ export function ExploreDiscoveryClient({
                         />
                     )}
 
-                    {/* 2. Lojas e negócios perto de você */}
+                    {/* 2. Lojas perto de você */}
                     {filteredStores.length > 0 && (
-                        <HorizontalCarousel
-                            title={citySlug === "brasil" ? "Lojas em destaque na Dudit" : `Lojas perto de você em ${cityDisplay}`}
-                            items={filteredStores}
-                            seeAllHref={`/explorar/${citySlug}?type=vitrines`}
-                            renderItem={(item: any) => (
-                                <VitrineCard
-                                    vitrine={item}
-                                    userCoords={centerCoords}
-                                    locationContext={locationContext}
-                                    className="w-full"
-                                    showOpenStatus={activeFilter === "delivery"}
-                                />
-                            )}
-                            itemWidthClass="w-[270px] sm:w-[320px]"
-                        />
+                        <FormSection
+                            title={citySlug === "brasil" ? "Lojas em destaque" : `Lojas perto de você (${filteredStores.length})`}
+                            hasSeparator
+                        >
+                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                                {filteredStores.slice(0, 12).map((store: any) => (
+                                    <VitrineCard
+                                        key={store.id}
+                                        vitrine={store}
+                                        userCoords={centerCoords}
+                                        locationContext={locationContext}
+                                        className="w-full"
+                                        showOpenStatus={activeFilter === "delivery"}
+                                    />
+                                ))}
+                            </div>
+                        </FormSection>
                     )}
 
-                    {/* 3. Assinaturas (só aparece quando existir pelo menos 1 ativa!) */}
+                    {/* 3. Assinaturas (só aparece quando existir pelo menos 1 ativa) */}
                     {filteredPlans.length > 0 && (
                         <HorizontalCarousel
                             title="Assinaturas e clubes"
@@ -312,14 +277,14 @@ export function ExploreDiscoveryClient({
                                     className="w-full"
                                 />
                             )}
-                            itemWidthClass="w-[150px] md:w-[230px]"
+                            itemWidthClass="w-[150px] md:w-[200px]"
                         />
                     )}
 
                     {/* 4. Produtos em destaque perto de você */}
                     {filteredItems.length > 0 && (
                         <HorizontalCarousel
-                            title={activeFilter === "delivery" ? `Delivery perto de você` : `Destaques perto de você`}
+                            title={activeFilter === "delivery" ? "Delivery perto de você" : "Destaques perto de você"}
                             items={filteredItems}
                             seeAllHref={activeFilter === "delivery" ? `/delivery/${citySlug}` : "/produtos"}
                             renderItem={(item: any) => (
@@ -330,14 +295,14 @@ export function ExploreDiscoveryClient({
                                     className="w-full"
                                 />
                             )}
-                            itemWidthClass="w-[150px] md:w-[230px]"
+                            itemWidthClass="w-[150px] md:w-[200px]"
                         />
                     )}
 
                     {/* 5. Serviços perto de você */}
                     {filteredServices.length > 0 && (
                         <HorizontalCarousel
-                            title={`Serviços perto de você`}
+                            title="Serviços perto de você"
                             items={filteredServices}
                             seeAllHref={`/servicos/${citySlug}`}
                             renderItem={(item: any) => (
@@ -348,7 +313,7 @@ export function ExploreDiscoveryClient({
                                     className="w-full"
                                 />
                             )}
-                            itemWidthClass="w-[150px] md:w-[230px]"
+                            itemWidthClass="w-[150px] md:w-[200px]"
                         />
                     )}
 
@@ -372,8 +337,55 @@ export function ExploreDiscoveryClient({
                             }
                         />
                     )}
+
+                    {/* Categorias e estados (SEO + navegação) */}
+                    {categoriesSlot && (
+                        <div className="space-y-8 pt-2">
+                            {categoriesSlot}
+                        </div>
+                    )}
                 </div>
-            )}
-        </div>
+
+                {/* Coluna direita: Mapa fixo (sticky) meio a meio no desktop */}
+                <div
+                    className={`${mobileTab === "explorar" ? "hidden lg:block" : ""} relative bg-brand-gray p-3 dark:bg-dark-border/20 lg:sticky lg:top-[108px] lg:h-[calc(100dvh-108px)]`}
+                >
+                    <ExploreMapLibre
+                        centerLat={effectiveCenter.lat}
+                        centerLng={effectiveCenter.lng}
+                        stores={mapStores}
+                        selectedStoreId={selectedMapStore?.id ?? null}
+                        onSelectStore={setSelectedMapStore}
+                        radiusKm={radiusKm}
+                        className="h-[calc(100dvh-195px)] lg:h-full"
+                    />
+
+                    {selectedMapStore && (
+                        <div className="absolute bottom-6 left-6 right-6 lg:right-auto lg:w-[340px] z-30 bg-white dark:bg-dark-surface rounded-2xl p-3 shadow-lg border border-brand-border dark:border-dark-border">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="text-[11px] font-bold text-brand-inactive-text dark:text-dark-body">
+                                    Loja selecionada
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedMapStore(null)}
+                                    className="p-1 rounded-full hover:bg-brand-gray dark:hover:bg-dark-border/40 text-brand-inactive-text"
+                                    aria-label="Fechar"
+                                >
+                                    <XIcon size={14} />
+                                </button>
+                            </div>
+                            <VitrineCard
+                                vitrine={selectedMapStore.raw}
+                                userCoords={centerCoords}
+                                locationContext={locationContext}
+                                className="w-full"
+                                showOpenStatus={true}
+                            />
+                        </div>
+                    )}
+                </div>
+            </div>
+        </section>
     )
 }

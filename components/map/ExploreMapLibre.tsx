@@ -23,9 +23,11 @@ interface ExploreMapLibreProps {
     selectedStoreId: string | null
     onSelectStore: (store: ExploreMapStore) => void
     radiusKm: number
+    className?: string
 }
 
 const OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+const MAPLIBRE_WORKER_URL = "/maplibre-gl-worker.js"
 
 export function ExploreMapLibre({
     centerLat,
@@ -34,6 +36,7 @@ export function ExploreMapLibre({
     selectedStoreId,
     onSelectStore,
     radiusKm,
+    className = "h-full min-h-[55vh] lg:min-h-0",
 }: ExploreMapLibreProps) {
     const containerRef = useRef<HTMLDivElement>(null)
     const mapRef = useRef<any>(null)
@@ -41,7 +44,7 @@ export function ExploreMapLibre({
     const [mapReady, setMapReady] = useState(false)
     const [mapError, setMapError] = useState(false)
 
-    // Inicializa MapLibre + OpenFreeMap (100% gratuito, sem token)
+    // Inicializa MapLibre + OpenFreeMap usando worker estático em /public (evita erro de MIME/chunk no Next.js)
     useEffect(() => {
         let cancelled = false
 
@@ -50,6 +53,10 @@ export function ExploreMapLibre({
             try {
                 const maplibregl = await import("maplibre-gl")
                 if (cancelled || !containerRef.current) return
+
+                if (typeof maplibregl.setWorkerUrl === "function") {
+                    maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL)
+                }
 
                 const zoomByRadius = radiusKm <= 5 ? 13 : radiusKm <= 10 ? 12 : radiusKm <= 15 ? 11.2 : 10.5
 
@@ -103,7 +110,7 @@ export function ExploreMapLibre({
         })
     }, [centerLat, centerLng, radiusKm, mapReady])
 
-    // Renderiza pins de forma 100% segura contra XSS (sem innerHTML)
+    // Renderiza pins via DOM seguro (sem innerHTML)
     useEffect(() => {
         const map = mapRef.current
         if (!map || !mapReady) return
@@ -117,7 +124,6 @@ export function ExploreMapLibre({
             markersRef.current.forEach(({ marker }) => marker.remove())
             markersRef.current = []
 
-            // Pin da localização do usuário
             const userDot = document.createElement("div")
             userDot.className = "w-4 h-4 rounded-full bg-brand-green border-2 border-white shadow-md"
             userDot.title = "Seu endereço"
@@ -189,14 +195,14 @@ export function ExploreMapLibre({
 
     if (mapError) {
         return (
-            <div className="w-full h-[420px] md:h-[520px] rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface flex items-center justify-center text-sm text-brand-inactive-text dark:text-dark-body">
+            <div className={`w-full rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface flex items-center justify-center text-sm text-brand-inactive-text dark:text-dark-body ${className}`}>
                 Não foi possível carregar o mapa agora. Tente novamente em instantes.
             </div>
         )
     }
 
     return (
-        <div className="relative w-full h-[420px] md:h-[520px] rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface">
+        <div className={`relative w-full rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface ${className}`}>
             <div ref={containerRef} className="w-full h-full" />
             {!mapReady && (
                 <div className="absolute inset-0 flex items-center justify-center bg-brand-gray/80 dark:bg-dark-surface/80 text-xs font-semibold text-brand-inactive-text dark:text-dark-body">

@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Vitrine online com mensalidade fixa, contato direto e 0% de comissão.",
         pills: ["0% de comissão", "Contato direto", "Sem fidelidade"],
         urlPath: "dudit.com.br/institucional/sobre",
+        mascot: "Funcionarios.png",
+        ctaLabel: "Conhecer a Dudit",
     });
 }

@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Aprovação pelo WhatsApp, controle de peças e comissões da equipe.",
         pills: ["OS digital", "Aprovação WhatsApp", "Controle de peças"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "Manutencao.png",
+        ctaLabel: "Começar grátis",
     });
 }

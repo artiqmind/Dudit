@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Descubra lojas, peça delivery e agende serviços direto com quem faz.",
         pills: ["100% grátis pra comprar", "Delivery e envio nacional", "Agendamento online"],
         urlPath: "dudit.com.br/institucional/comprar",
+        mascot: "Funcionarios.png",
+        ctaLabel: "Descobrir",
     });
 }

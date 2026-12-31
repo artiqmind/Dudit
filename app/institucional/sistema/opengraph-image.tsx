@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Caixa, estoque, agenda online, orçamentos em PDF e ordens de serviço sem complicação.",
         pills: ["Para lojas e serviços", "Comece grátis", "0% de comissão"],
         urlPath: "dudit.com.br/institucional/sistema",
+        mascot: "GestaoCompleta.png",
+        ctaLabel: "Conhecer sistema",
     });
 }

@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Vitrine na bio, grade de cor e tamanho, etiquetas e caixa no celular.",
         pills: ["0% de comissão", "Grade P/M/G", "Vitrine + Caixa"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "CadastrosProdutos.png",
+        ctaLabel: "Começar grátis",
     });
 }

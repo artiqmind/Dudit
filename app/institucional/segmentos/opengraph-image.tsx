@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Lojas de roupas, salões, barbearias, oficinas, confeitarias e autônomos.",
         pills: ["Comércios e serviços", "0% de comissão", "Comece grátis"],
         urlPath: "dudit.com.br/institucional/segmentos",
+        mascot: "Segmentos.png",
+        ctaLabel: "Ver segmentos",
     });
 }

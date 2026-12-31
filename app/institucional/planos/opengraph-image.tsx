@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Grátis (R$ 0), Crescer (R$ 29,90) e Escalar (R$ 49,90). Sem fidelidade.",
         pills: ["Grátis · R$ 0", "Crescer · R$ 29,90", "Escalar · R$ 49,90"],
         urlPath: "dudit.com.br/institucional/planos",
+        mascot: "PlanoEscalar.png",
+        ctaLabel: "Ver planos",
     });
 }

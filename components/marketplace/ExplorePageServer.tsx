@@ -506,8 +506,10 @@ export async function renderVerticalExplorePage({
         })
         .catch(() => null)
 
-    // Landing page: sem slug na rota e sem intenção de busca → renderiza cards de categorias
-    if (!routeFirstSlug && !hasSearchIntent) {
+    // Discovery Hub + Split-Screen Map:
+    // Ativa em /explorar OU /explorar/[cidade-uf] quando NÃO há busca (?q=), categoria, filtro ou forcedVertical.
+    const isDiscoveryHub = !forcedVertical && !routeCategorySlug && !hasSearchIntent
+    if (isDiscoveryHub) {
         const landingSessionStartedAt = performance.now()
         const sessionResult = await userSessionPromise
         await traceRequestPhase("page.explore.landing_session", landingSessionStartedAt, {
@@ -536,14 +538,21 @@ export async function renderVerticalExplorePage({
 
         const cartCount = sessionData?.cartCount || 0
 
-        // Resolve city for discovery hub (endereço salvo → cookie → brasil)
-        let landingCitySlug = "brasil"
+        // Padroniza /explorar → /explorar/[cidade-uf] quando há cidade resolvida (endereço salvo → cookie)
+        let landingCitySlug = routeFirstSlug || "brasil"
         const cookieStore = await cookies()
-        if (userProfile?.city && userProfile?.state) {
-            landingCitySlug = normalizeCityToSlug(userProfile.city, userProfile.state)
-        } else {
-            const savedCity = cookieStore.get("dudit_city")?.value
-            if (savedCity) landingCitySlug = savedCity
+        if (!routeFirstSlug) {
+            let resolvedSlug: string | null = null
+            if (userProfile?.city && userProfile?.state) {
+                resolvedSlug = normalizeCityToSlug(userProfile.city, userProfile.state)
+            } else {
+                const savedCity = cookieStore.get("dudit_city")?.value
+                if (savedCity) resolvedSlug = savedCity
+            }
+            if (resolvedSlug && resolvedSlug !== "brasil" && !resolvedSlug.startsWith("estado-")) {
+                redirect(`/explorar/${resolvedSlug}`)
+            }
+            landingCitySlug = resolvedSlug || "brasil"
         }
         const landingCityDisplay = slugToCityDisplay(landingCitySlug)
 
@@ -617,34 +626,27 @@ export async function renderVerticalExplorePage({
                 : ({ scope: "city", city: landingCityName, state: landingState } as const)
 
         await traceRequestPhase("page.explore.data_ready", pageStartedAt, { route: "landing" })
+        const productCategories = FALLBACK_CATEGORIES.filter(cat => cat.slug !== "servicos")
+        const serviceCategories = FALLBACK_SERVICE_CATEGORIES
+        const partnerCategories = FALLBACK_PARTNER_CATEGORIES
+
         return (
-            <div className="min-h-screen bg-white dark:bg-dark-background pt-[40px] lg:pt-[110px] font-sans flex flex-col">
+            <div className="min-h-screen bg-white dark:bg-dark-background pt-[80px] lg:pt-[108px] font-sans flex flex-col">
                 <script
                     type="application/ld+json"
                     dangerouslySetInnerHTML={{
                         __html: safeJsonLdStringify({
                             "@context": "https://schema.org",
                             "@type": "CollectionPage",
-                            name: "Explorar | Dudit",
-                            description: "Descubra produtos, serviços e negócios perto de você.",
-                            url: "https://dudit.com.br/explorar",
+                            name: landingScope === "city" ? `Explorar em ${landingCityName} | Dudit` : "Explorar | Dudit",
+                            description: `Descubra lojas, produtos, serviços e negócios perto de você${landingScope === "city" ? ` em ${landingCityName}` : ""}.`,
+                            url: landingCitySlug !== "brasil" ? `https://dudit.com.br/explorar/${landingCitySlug}` : "https://dudit.com.br/explorar",
                         })
                     }}
                 />
                 <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />
 
-                <main className="container mx-auto px-4 max-w-[1400px] mt-16 lg:mt-6 mb-6 flex-grow pb-24 lg:pb-12 space-y-10">
-                    <div>
-                        <div className="hidden lg:block">
-                            <h1 className="text-2xl lg:text-4xl font-bold text-brand-dark dark:text-dark-heading mb-1">
-                                {landingScope === "city" ? `Explorar em ${landingCityName}` : "Explorar na Dudit"}
-                            </h1>
-                            <p className="text-sm lg:text-base text-brand-inactive-text dark:text-dark-body max-w-2xl">
-                                Descubra lojas, vídeos, novidades e negócios perto de você.
-                            </p>
-                        </div>
-                    </div>
-
+                <main className="flex-grow">
                     <ExploreDiscoveryClient
                         citySlug={landingCitySlug}
                         cityDisplay={landingCityName}
@@ -655,19 +657,12 @@ export async function renderVerticalExplorePage({
                         plans={discoveryPlans}
                         communityVideos={communityVideosRes.items || []}
                         locationContext={discoveryLocationContext}
-                    />
-
-                    {(() => {
-                        const productCategories = FALLBACK_CATEGORIES.filter(cat => cat.slug !== "servicos")
-                        const serviceCategories = FALLBACK_SERVICE_CATEGORIES
-                        const partnerCategories = FALLBACK_PARTNER_CATEGORIES
-
-                        return (
+                        categoriesSlot={
                             <>
-                                <FormSection title="Categorias de Produtos">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <FormSection title="Categorias de Produtos" hasSeparator>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {productCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "produtos")} className="block">
+                                            <IntentPrefetchLink key={cat.slug} href={`/produtos/${cat.slug}`} className="block">
                                                 <ListItem
                                                     icon={
                                                         cat.icon_url ? (
@@ -690,9 +685,13 @@ export async function renderVerticalExplorePage({
                                 </FormSection>
 
                                 <FormSection title="Categorias de Serviços" hasSeparator>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {serviceCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "servicos")} className="block">
+                                            <IntentPrefetchLink
+                                                key={cat.slug}
+                                                href={landingCitySlug !== "brasil" ? `/servicos/${landingCitySlug}/${cat.slug}` : `/servicos/${cat.slug}`}
+                                                className="block"
+                                            >
                                                 <ListItem
                                                     icon={
                                                         <img
@@ -711,9 +710,13 @@ export async function renderVerticalExplorePage({
                                 </FormSection>
 
                                 <FormSection title="Tipos de Lojas e Negócios" hasSeparator>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {partnerCategories.map((cat) => (
-                                            <IntentPrefetchLink key={cat.slug} href={buildExploreCategoryHref(landingCitySlug, cat.name, "vitrines")} className="block">
+                                            <IntentPrefetchLink
+                                                key={cat.slug}
+                                                href={landingCitySlug !== "brasil" ? `/delivery/${landingCitySlug}/${cat.slug}` : `/delivery/${cat.slug}`}
+                                                className="block"
+                                            >
                                                 <ListItem
                                                     icon={
                                                         <img
@@ -736,7 +739,7 @@ export async function renderVerticalExplorePage({
                                         {Object.entries(ESTADO_MAP).map(([uf, nome]) => (
                                             <IntentPrefetchLink
                                                 key={uf}
-                                                href={`/explorar/estado-${uf}`}
+                                                href={`/servicos/estado-${uf}`}
                                                 className="px-3 py-1.5 rounded-full border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface text-xs font-medium text-brand-dark dark:text-dark-heading hover:border-brand-green hover:text-brand-green transition-colors"
                                             >
                                                 {nome} ({uf.toUpperCase()})
@@ -760,8 +763,8 @@ export async function renderVerticalExplorePage({
                                     </Button>
                                 </div>
                             </>
-                        )
-                    })()}
+                        }
+                    />
                 </main>
 
                 <div className="[overflow-anchor:none]">

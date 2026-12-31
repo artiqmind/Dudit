@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Vitrine de serviços, propostas no WhatsApp e histórico de clientes.",
         pills: ["Orçamento PDF", "Agenda online", "0% de comissão"],
         urlPath: "dudit.com.br/segmentos",
+        mascot: "Servicos.png",
+        ctaLabel: "Começar grátis",
     });
 }

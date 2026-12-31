@@ -12,5 +12,7 @@ export default async function Image() {
         subtitle: "Indique lojistas e prestadores de serviço. Quem chega ganha 15 dias grátis no primeiro plano pago elegível.",
         pills: ["Link exclusivo", "15 dias grátis", "Pagamento por Pix"],
         urlPath: "dudit.com.br/institucional/indique-e-ganhe",
+        mascot: "IndiqueEGanhe.png",
+        ctaLabel: "Indique & Ganhe",
     });
 }
