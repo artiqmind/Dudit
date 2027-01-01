@@ -28,14 +28,11 @@ import AlertModal from "@/components/reusable/AlertModal";
 import { ERPPageHeader } from "@/components/erp/page-header-state";
 import { DashboardLayout } from "@/lib/dashboard-engine/types";
 import { usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal";
-import { ERPOnboardingFeedbackModal } from "@/components/erp/ERPOnboardingFeedbackModal";
 import { ERPOnboardingWizard } from "@/components/erp/onboarding/ERPOnboardingWizard";
 import { StorePlaqueModal } from "@/components/erp/shared/StorePlaqueModal";
-import { usePermissions } from "@/lib/permission-context";
 import { ReferralHomeBanner } from "./ReferralHomeBanner";
 import { ShowcaseSuspendedBanner } from "./ShowcaseSuspendedBanner";
 import { ModeUpgradeModal, type UpgradeTargetMode } from "@/components/erp/quick-mode/ModeUpgradeModal";
-import { MessageSquare } from "lucide-react";
 
 interface QuickModeHomeProps {
     data: DashboardLayout;
@@ -296,7 +293,7 @@ function HelpSupportModal({
                     title="A gente cadastra pra você"
                     description="Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça"
                     onClick={() => {
-                        getCatalogAssistWhatsAppUrl(storeName)
+                        window.open(getCatalogAssistWhatsAppUrl(storeName), "_blank", "noopener,noreferrer");
                     }}
                     showChevron
                     className="px-4 py-3"
@@ -358,42 +355,44 @@ function ProgressCard({
                             />
                         </div>
                     </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
+                            Etapa {currentStageIdx + 1} de {stages.length}
+                        </span>
+                        <div className="flex items-center gap-1">
+                            <button
+                                onClick={() => setCurrentStageIdx((p) => Math.max(0, p - 1))}
+                                disabled={currentStageIdx === 0}
+                                className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
+                                aria-label="Etapa anterior"
+                            >
+                                <ChevronLeftIcon size={14} className="text-brand-dark dark:text-dark-heading" />
+                            </button>
+                            <button
+                                onClick={() => setCurrentStageIdx((p) => Math.min(stages.length - 1, p + 1))}
+                                disabled={currentStageIdx >= stages.length - 1}
+                                className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
+                                aria-label="Próxima etapa"
+                            >
+                                <ChevronRightIcon size={14} className="text-brand-dark dark:text-dark-heading" />
+                            </button>
+                        </div>
+                    </div>
 
                     {showGuide && onOpenGuide && (
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={onOpenGuide}
-                            className="mt-4 gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
+                            className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
                             leftIcon={<SparklesIcon size={14} />}
                         >
                             Guia de Configuração
                         </Button>
                     )}
-                </div>
-
-                <div className="flex items-center gap-3 mt-4">
-                    <span className="text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
-                        Etapa {currentStageIdx + 1} de {stages.length}
-                    </span>
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => setCurrentStageIdx((p) => Math.max(0, p - 1))}
-                            disabled={currentStageIdx === 0}
-                            className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
-                            aria-label="Etapa anterior"
-                        >
-                            <ChevronLeftIcon size={14} className="text-brand-dark dark:text-dark-heading" />
-                        </button>
-                        <button
-                            onClick={() => setCurrentStageIdx((p) => Math.min(stages.length - 1, p + 1))}
-                            disabled={currentStageIdx >= stages.length - 1}
-                            className="w-8 h-8 rounded-full flex items-center justify-center border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface disabled:opacity-30 hover:bg-brand-gray/70 dark:hover:bg-dark-border/70 transition-colors cursor-pointer"
-                            aria-label="Próxima etapa"
-                        >
-                            <ChevronRightIcon size={14} className="text-brand-dark dark:text-dark-heading" />
-                        </button>
-                    </div>
                 </div>
             </div>
 
@@ -552,7 +551,7 @@ function ImportOptionsModal({
                     title="A gente cadastra pra você"
                     description="Mande seu Instagram, PDF ou planilha no WhatsApp que subimos de graça"
                     onClick={() => {
-                        getCatalogAssistWhatsAppUrl(storeName)
+                        window.open(getCatalogAssistWhatsAppUrl(storeName), "_blank", "noopener,noreferrer");
                     }}
                     showChevron
                     className="px-4 py-3"
@@ -827,15 +826,15 @@ function TipsCard({ mode }: { mode?: string }) {
 }
 
 // ============================================
-// FEEDBACK CARD
+// HELP & SUPPORT CARD
 // ============================================
 
-function FeedbackCard({ onOpen }: { onOpen: () => void }) {
+function HelpSupportCard({ onOpen }: { onOpen: () => void }) {
     return (
         <ListItem
-            title="Feedback"
-            description="Conte como está sendo sua experiência na Dudit e nos ajude a evoluir a plataforma."
-            icon={<MessageSquare size={20} className="text-brand-green" />}
+            title="Ajuda e Suporte"
+            description="Estamos aqui para ajudar você e sua empresa a crescer e vender mais."
+            icon={<HelpCircleIcon size={20} className="text-brand-green" />}
             className="px-4 py-3"
             right={
                 <ChevronRightIcon className="text-brand-inactive-text w-5 h-5 shrink-0" />
@@ -852,13 +851,11 @@ function FeedbackCard({ onOpen }: { onOpen: () => void }) {
 export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
     const router = useRouter();
     const { toast } = useToast();
-    const { partnerId: permPartnerId, planSlug: permPlanSlug, role: permRole } = usePermissions();
     const { openPlanUpgrade } = usePlanUpgrade();
 
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [showDeleteModal, setShowDeleteModal] = useState<{ id: string; itemType: 'product' | 'service'; name: string } | null>(null);
     const [showImportModal, setShowImportModal] = useState(false);
-    const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [showShowcaseOptions, setShowShowcaseOptions] = useState(false);
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [profileUrl, setProfileUrl] = useState("");
@@ -942,15 +939,6 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                         >
                             Opções da Vitrine
                         </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowHelpModal(true)}
-                            className="gap-2 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
-                            leftIcon={<HelpCircleIcon size={14} />}
-                        >
-                            Ajuda e Suporte
-                        </Button>
                     </div>
                 </header>
 
@@ -1033,13 +1021,13 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                         )
                     )}
 
-                    {/* Modo ERP + Dicas + Feedback - 2 columns banners */}
+                    {/* Modo ERP + Dicas + Ajuda e Suporte - 2 columns banners */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {(data.isQuickMode || data.isDesapego) && (
                             <ModeCard partnerId={partnerId} isDesapego={data.isDesapego} onSuccess={() => router.refresh()} />
                         )}
                         <TipsCard mode={data.businessMode || (data.isDesapego ? "desapego" : data.isQuickMode ? "quick" : "erp")} />
-                        <FeedbackCard onOpen={() => setShowFeedbackModal(true)} />
+                        <HelpSupportCard onOpen={() => setShowHelpModal(true)} />
                     </div>
                 </div>
 
@@ -1076,14 +1064,6 @@ export function QuickModeHome({ data, partnerId }: QuickModeHomeProps) {
                     confirmText={isDeleting ? "Excluindo..." : "Sim, excluir"}
                     cancelText="Cancelar"
                     variant="danger"
-                />
-
-                <ERPOnboardingFeedbackModal
-                    isOpen={showFeedbackModal}
-                    onClose={() => setShowFeedbackModal(false)}
-                    partnerId={permPartnerId}
-                    partnerPlan={permPlanSlug}
-                    userRole={permRole}
                 />
 
                 <ERPOnboardingWizard

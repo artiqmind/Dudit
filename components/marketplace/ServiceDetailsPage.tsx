@@ -28,7 +28,9 @@ import {
     FileTextIcon,
     FlagIcon,
     ShieldIcon,
+    PlayIcon,
 } from "@/lib/icons"
+import { GalleryVideoItem, resolveGalleryVideoPoster } from "./GalleryVideoItem"
 import { MarketplaceHeader } from "./MarketplaceHeader"
 import { recordUserInterest } from "@/lib/marketplace/user-interests"
 import { trackMarketplaceViewOnce } from "@/lib/marketplace/view-tracking"
@@ -224,9 +226,12 @@ export function ServiceDetailsPageClient({
     const [slideDirection, setSlideDirection] = useState<1 | -1>(1)
     const [isLightboxOpen, setIsLightboxOpen] = useState(false)
     const [lightboxActiveImg, setLightboxActiveImg] = useState(0)
+    const [isLightboxVideoPlaying, setIsLightboxVideoPlaying] = useState(false)
     const lightboxJustOpened = useRef(false)
     const touchStartX = useRef(0)
+    const touchStartY = useRef(0)
     const didSwipeGallery = useRef(false)
+    const didSwipeLightbox = useRef(false)
     const galleryContainerRef = useRef<HTMLDivElement>(null)
     const zoomOriginX = useMotionValue(50)
     const zoomOriginY = useMotionValue(50)
@@ -801,35 +806,38 @@ export function ServiceDetailsPageClient({
         item: (typeof galleryItems)[number] | undefined,
         className: string,
         alt: string,
-        layout: "inline" | "lightbox" = "inline",
+        layout: "inline-desktop" | "inline-mobile" | "lightbox-desktop" | "lightbox-mobile" = "inline-desktop",
     ) => {
         if (!item) {
             return <motion.img key="placeholder" src={PLACEHOLDER} className={className} alt={alt} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }} />
         }
         if (item.type === "video") {
             const shellClass =
-                layout === "lightbox"
+                layout === "lightbox-desktop"
                     ? "w-full h-full min-h-[50vh] max-h-[85vh] max-w-[min(96vw,1100px)] flex items-center justify-center"
-                    : "absolute inset-0 w-full h-full"
-            const mediaClass = layout === "lightbox" ? "w-full h-full min-h-[50vh] max-h-[85vh] aspect-video border-0" : "absolute inset-0 w-full h-full border-0"
+                    : layout === "lightbox-mobile"
+                        ? "w-full px-3 flex items-center justify-center"
+                        : "absolute inset-0 w-full h-full"
 
-            if (item.provider === "youtube" && item.providerId) {
-                return (
-                    <motion.div key={item.src} className={shellClass} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }}>
-                        <iframe src={`https://www.youtube.com/embed/${item.providerId}`} title={alt} loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen className={mediaClass} />
-                    </motion.div>
-                )
-            }
-            if (item.provider === "vimeo" && item.providerId) {
-                return (
-                    <motion.div key={item.src} className={shellClass} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }}>
-                        <iframe src={`https://player.vimeo.com/video/${item.providerId}`} title={alt} loading="lazy" allow="fullscreen; picture-in-picture" allowFullScreen className={mediaClass} />
-                    </motion.div>
-                )
-            }
             return (
                 <motion.div key={item.src} className={shellClass} custom={slideDirection} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.2 }}>
-                    <video src={item.src} poster={item.poster} controls preload="metadata" playsInline className={mediaClass} />
+                    <GalleryVideoItem
+                        item={item}
+                        alt={alt}
+                        layout={layout}
+                        isPlaying={layout === "lightbox-mobile" && isLightboxVideoPlaying}
+                        onActivate={
+                            layout === "lightbox-mobile"
+                                ? () => {
+                                    if (didSwipeLightbox.current) {
+                                        didSwipeLightbox.current = false
+                                        return
+                                    }
+                                    setIsLightboxVideoPlaying(true)
+                                }
+                                : undefined
+                        }
+                    />
                 </motion.div>
             )
         }
@@ -853,15 +861,23 @@ export function ServiceDetailsPageClient({
 
     const lightboxNav = useCallback((dir: 1 | -1) => {
         lightboxJustOpened.current = false
+        setIsLightboxVideoPlaying(false)
         setSlideDirection(dir)
         setLightboxActiveImg((p: number) => (p + dir + galleryItems.length) % galleryItems.length)
     }, [galleryItems.length])
 
-    const openLightbox = useCallback((index: number) => {
+    const openLightbox = useCallback((index: number, autoplayVideo = false) => {
         lightboxJustOpened.current = true
         setLightboxActiveImg(index)
+        setIsLightboxVideoPlaying(autoplayVideo && galleryItems[index]?.type === "video")
         setIsLightboxOpen(true)
-    }, [])
+    }, [galleryItems])
+
+    useEffect(() => {
+        if (!isLightboxOpen) {
+            setIsLightboxVideoPlaying(false)
+        }
+    }, [isLightboxOpen])
 
     const durationMinutes = Number(service.duration_minutes || 60)
     const bufferMinutes = Number(service.buffer_minutes || 0)
@@ -2014,7 +2030,7 @@ export function ServiceDetailsPageClient({
                 !(user?.id && user.id === partner.user_id) && (
                     <button
                         onClick={() => setShowReportModal(true)}
-                        className="w-full mt-4 flex items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
+                        className="hidden lg:flex w-full mt-4 items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
                     >
                         <FlagIcon size={14} />
                         Comunicar algo errado
@@ -2274,10 +2290,17 @@ export function ServiceDetailsPageClient({
 
                                 <div className="flex flex-col gap-2 w-[120px] shrink-0 overflow-y-auto px-5 py-6">
                                     {galleryItems.map((item, i: number) => (
-                                        <div key={i} onClick={() => { lightboxJustOpened.current = false; setSlideDirection(i > lightboxActiveImg ? 1 : -1); setLightboxActiveImg(i) }}
-                                            className={`w-full aspect-square rounded-md border-2 cursor-pointer overflow-hidden shrink-0 transition-all
+                                        <div key={i} onClick={() => { lightboxJustOpened.current = false; setIsLightboxVideoPlaying(false); setSlideDirection(i > lightboxActiveImg ? 1 : -1); setLightboxActiveImg(i) }}
+                                            className={`relative w-full aspect-square rounded-md border-2 cursor-pointer overflow-hidden shrink-0 transition-all
                             ${lightboxActiveImg === i ? "border-white" : "border-white/20 hover:border-white/50"}`}>
-                                            <img src={item.type === "video" ? (item.poster || PLACEHOLDER) : item.src} className="w-full h-full object-cover" alt={`Foto de ${service.name} em ${partner.city} - ${partner.state}`} />
+                                            <img src={item.type === "video" ? (resolveGalleryVideoPoster(item) || PLACEHOLDER) : item.src} className="w-full h-full object-cover" alt={`Foto de ${service.name} em ${partner.city} - ${partner.state}`} />
+                                            {item.type === "video" && (
+                                                <div className="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none">
+                                                    <div className="w-7 h-7 rounded-full bg-black/65 flex items-center justify-center text-white">
+                                                        <PlayIcon size={13} className="ml-0.5 fill-white text-white" />
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -2285,7 +2308,7 @@ export function ServiceDetailsPageClient({
                                 <div className="relative flex-1 flex items-center justify-center min-w-0 p-8">
                                     <AnimatePresence mode="wait" custom={slideDirection}
                                         onExitComplete={() => { lightboxJustOpened.current = false }}>
-                                        {renderGalleryItem(galleryItems[lightboxActiveImg], "max-w-full max-h-full object-contain", `Foto principal de ${service.name} em ${partner.city} - ${partner.state}`, "lightbox")}
+                                        {renderGalleryItem(galleryItems[lightboxActiveImg], "max-w-full max-h-full object-contain", `Foto principal de ${service.name} em ${partner.city} - ${partner.state}`, "lightbox-desktop")}
                                     </AnimatePresence>
                                     {galleryItems.length > 1 && (
                                         <>
@@ -2303,19 +2326,75 @@ export function ServiceDetailsPageClient({
                             </div>
 
                             <div className="flex lg:hidden flex-1 min-h-0 relative items-center justify-center"
-                                onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX }}
+                                onTouchStart={(e) => {
+                                    touchStartX.current = e.touches[0].clientX
+                                    touchStartY.current = e.touches[0].clientY
+                                    didSwipeLightbox.current = false
+                                }}
                                 onTouchEnd={(e) => {
-                                    const diff = e.changedTouches[0].clientX - touchStartX.current
-                                    if (Math.abs(diff) > 50) {
-                                        lightboxNav(diff > 0 ? -1 : 1)
+                                    if (galleryItems.length <= 1) return
+                                    const dx = e.changedTouches[0].clientX - touchStartX.current
+                                    const dy = e.changedTouches[0].clientY - touchStartY.current
+                                    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                                        didSwipeLightbox.current = true
+                                        lightboxNav(dx > 0 ? -1 : 1)
                                     }
                                 }}
                             >
                                 <AnimatePresence mode="wait" custom={slideDirection}
                                     onExitComplete={() => { lightboxJustOpened.current = false }}>
-                                    {renderGalleryItem(galleryItems[lightboxActiveImg], "max-w-full max-h-full object-contain px-4", `Foto de ${service.name} em ${partner.city} - ${partner.state}`, "lightbox")}
+                                    {renderGalleryItem(galleryItems[lightboxActiveImg], "max-w-full max-h-full object-contain px-4", `Foto de ${service.name} em ${partner.city} - ${partner.state}`, "lightbox-mobile")}
                                 </AnimatePresence>
                             </div>
+
+                            {galleryItems.length > 1 && (
+                                <div className="flex lg:hidden items-center gap-3 px-4 pb-6 pt-3 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => lightboxNav(-1)}
+                                        aria-label="Mídia anterior"
+                                        className="w-9 h-9 shrink-0 bg-white/15 hover:bg-white/25 rounded-full flex items-center justify-center text-white transition-colors"
+                                    >
+                                        <ChevronLeftIcon size={18} />
+                                    </button>
+                                    <div className="flex-1 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                                        {galleryItems.map((item, i: number) => (
+                                            <button
+                                                type="button"
+                                                key={i}
+                                                onClick={() => {
+                                                    lightboxJustOpened.current = false
+                                                    setIsLightboxVideoPlaying(false)
+                                                    setSlideDirection(i > lightboxActiveImg ? 1 : -1)
+                                                    setLightboxActiveImg(i)
+                                                }}
+                                                className={`relative w-12 h-12 rounded-md border-2 overflow-hidden shrink-0 transition-all ${lightboxActiveImg === i ? "border-white" : "border-white/25 opacity-70"}`}
+                                            >
+                                                <img
+                                                    src={item.type === "video" ? (resolveGalleryVideoPoster(item) || PLACEHOLDER) : item.src}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="w-full h-full object-cover"
+                                                    alt={`Miniatura ${i + 1} de ${service.name}`}
+                                                />
+                                                {item.type === "video" && (
+                                                    <div className="absolute inset-0 bg-black/35 flex items-center justify-center pointer-events-none">
+                                                        <PlayIcon size={14} className="ml-0.5 fill-white text-white" />
+                                                    </div>
+                                                )}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => lightboxNav(1)}
+                                        aria-label="Próxima mídia"
+                                        className="w-9 h-9 shrink-0 bg-white/15 hover:bg-white/25 rounded-full flex items-center justify-center text-white transition-colors"
+                                    >
+                                        <ChevronRightIcon size={18} />
+                                    </button>
+                                </div>
+                            )}
                         </motion.div>
                     )}
                 </AnimatePresence>,
@@ -2369,9 +2448,16 @@ export function ServiceDetailsPageClient({
                                 <div className="hidden lg:flex flex-col gap-2 w-[70px] shrink-0">
                                     {galleryItems.map((item, i: number) => (
                                         <div key={i} onClick={() => goToImage(i)}
-                                            className={`w-full aspect-square rounded-md border cursor-pointer overflow-hidden transition-all
+                                            className={`relative w-full aspect-square rounded-md border cursor-pointer overflow-hidden transition-all
                         ${activeImgIndex === i ? "border-brand-green ring-1 ring-brand-green" : "border-brand-border hover:border-brand-border"}`}>
-                                            <img src={item.type === "video" ? (item.poster || PLACEHOLDER) : item.src} className="w-full h-full object-cover" alt={`Foto de ${service.name} em ${partner.city}`} loading="lazy" decoding="async" />
+                                            <img src={item.type === "video" ? (resolveGalleryVideoPoster(item) || PLACEHOLDER) : item.src} className="w-full h-full object-cover" alt={`Foto de ${service.name} em ${partner.city}`} loading="lazy" decoding="async" />
+                                            {item.type === "video" && (
+                                                <div className="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none">
+                                                    <div className="w-6 h-6 rounded-full bg-black/65 flex items-center justify-center text-white">
+                                                        <PlayIcon size={11} className="ml-0.5 fill-white text-white" />
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -2428,14 +2514,16 @@ export function ServiceDetailsPageClient({
                                                 style={{ aspectRatio: "1/1" }}
                                                 onTouchStart={(e) => {
                                                     touchStartX.current = e.touches[0].clientX
+                                                    touchStartY.current = e.touches[0].clientY
                                                     didSwipeGallery.current = false
                                                 }}
                                                 onTouchEnd={(e) => {
                                                     if (galleryItems.length <= 1) return
-                                                    const diff = e.changedTouches[0].clientX - touchStartX.current
-                                                    if (Math.abs(diff) > 40) {
+                                                    const dx = e.changedTouches[0].clientX - touchStartX.current
+                                                    const dy = e.changedTouches[0].clientY - touchStartY.current
+                                                    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
                                                         didSwipeGallery.current = true
-                                                        if (diff > 0) goToPrev()
+                                                        if (dx > 0) goToPrev()
                                                         else goToNext()
                                                     }
                                                 }}
@@ -2444,11 +2532,11 @@ export function ServiceDetailsPageClient({
                                                         didSwipeGallery.current = false
                                                         return
                                                     }
-                                                    openLightbox(activeImgIndex)
+                                                    openLightbox(activeImgIndex, galleryItems[activeImgIndex]?.type === "video")
                                                 }}
                                             >
                                                 <AnimatePresence initial={false} mode="wait" custom={slideDirection}>
-                                                    {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${service.name} em ${partner.city} - ${partner.state}`)}
+                                                    {renderGalleryItem(galleryItems[activeImgIndex], "absolute inset-0 w-full h-full object-contain", `Foto de ${service.name} em ${partner.city} - ${partner.state}`, "inline-mobile")}
                                                 </AnimatePresence>
                                                 {galleryItems.length > 1 && (
                                                     <div className="absolute bottom-3 right-3 z-10 bg-black/55 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full pointer-events-none select-none">
@@ -2594,6 +2682,16 @@ export function ServiceDetailsPageClient({
                                     <ReviewsSection reviews={reviews} />
                                 </FormSection>
                             )}
+
+                            {!(user?.id && user.id === partner.user_id) && (
+                                <button
+                                    onClick={() => setShowReportModal(true)}
+                                    className="lg:hidden w-full mt-6 flex items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
+                                >
+                                    <FlagIcon size={14} />
+                                    Comunicar algo errado
+                                </button>
+                            )}
                         </div>
 
                         {/* ── Right Column: Booking Panel (Desktop) ── */}
@@ -2648,7 +2746,7 @@ export function ServiceDetailsPageClient({
                                         Agendar no WhatsApp
                                     </Button>
                                 ) : (
-                                    <span className="text-xs text-brand-inactive-text dark:text-dark-body">
+                                    <span className="block text-center text-xs text-brand-inactive-text dark:text-dark-body">
                                         Agendamento disponível somente pelo WhatsApp do vendedor.
                                     </span>
                                 )}

@@ -1082,7 +1082,7 @@ export function PlanDetailsPageClient({
             {!isPlanOwner && (
                 <button
                     onClick={() => setShowReportModal(true)}
-                    className="w-full mt-4 flex items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
+                    className="hidden lg:flex w-full mt-4 items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
                 >
                     <FlagIcon size={14} />
                     Comunicar algo errado
@@ -1626,6 +1626,16 @@ export function PlanDetailsPageClient({
                                     ))}
                                 </div>
                             </div>
+
+                            {!isPlanOwner && (
+                                <button
+                                    onClick={() => setShowReportModal(true)}
+                                    className="lg:hidden w-full mt-6 flex items-center justify-center gap-2 py-2 text-xs font-medium text-brand-inactive-text dark:text-dark-body hover:text-[#d32f2f] transition-colors"
+                                >
+                                    <FlagIcon size={14} />
+                                    Comunicar algo errado
+                                </button>
+                            )}
                         </div>
 
                         {/* Desktop Buy Panel */}

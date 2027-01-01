@@ -76,6 +76,26 @@ function zIndexOf(layerId: number) {
   return index === -1 ? LAYER_BASE_Z : LAYER_BASE_Z + (index + 1) * LAYER_Z_STEP
 }
 
+/**
+ * Retorna `true` se houver pelo menos uma camada modal/sheet/wizard aberta
+ * registrada na pilha global.
+ */
+export function hasOpenModalLayers(): boolean {
+  return openLayers.length > 0
+}
+
+/**
+ * Hook reativo que indica se há alguma camada modal/sheet/wizard aberta.
+ * Útil para overlays auxiliares (ex.: Tour guiado) evitarem sobreposição.
+ */
+export function useHasOpenModalLayer(): boolean {
+  return React.useSyncExternalStore(
+    subscribe,
+    hasOpenModalLayers,
+    () => false,
+  )
+}
+
 // Layout effect no cliente (aplica antes do paint, sem "pisca" do z-index),
 // effect no servidor (no-op) para não avisar em SSR.
 const useIsomorphicLayoutEffect =

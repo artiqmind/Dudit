@@ -57,7 +57,10 @@ async function DashboardContent({ partnerId }: { partnerId: string }) {
 
 function QuickModeLoadingSkeleton() {
     return (
-        <div className="mx-auto w-full pt-4 flex flex-col gap-8 pb-20 px-4 md:px-8">
+        <div
+            data-erp-page-loading="true"
+            className="mx-auto w-full pt-4 flex flex-col gap-8 pb-20 px-4 md:px-8"
+        >
             <div className="flex flex-col gap-2">
                 <SkeletonLoader className="h-10 w-64" />
                 <SkeletonLoader className="h-6 w-96" />

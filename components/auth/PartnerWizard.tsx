@@ -779,7 +779,7 @@ export const PartnerWizard = ({ onBack, isUserLoggedIn }: { onBack: () => void; 
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     <Input name="storeName" label="Nome da Loja ou Marca" placeholder="Ex: Doce Sabor Confeitaria" value={partnerData.storeName} onChange={e => setPartnerData(p => ({ ...p, storeName: e.target.value }))} required />
-                                    <PhoneInput name="phone" label="WhatsApp Comercial" value={partnerData.phone} onChange={e => setPartnerData(p => ({ ...p, phone: e.target.value }))} required />
+                                    <PhoneInput name="phone" label="WhatsApp" value={partnerData.phone} onChange={e => setPartnerData(p => ({ ...p, phone: e.target.value }))} required />
                                 </div>
                                 <Input name="description" label="Descrição / Bio da Loja" placeholder="Ex: Bolos artesanais, doces para festas e encomendas." type="textarea" value={partnerData.description} onChange={e => setPartnerData(p => ({ ...p, description: e.target.value }))} rows={2} />
                             </div>

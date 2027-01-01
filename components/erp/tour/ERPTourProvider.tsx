@@ -24,6 +24,7 @@ import {
   type TourPlan,
 } from "@/lib/erp/tour-steps"
 import { savePartnerTourStateAction } from "@/app/actions/erp/tour"
+import { hasOpenModalLayers, useHasOpenModalLayer } from "@/lib/modal-stack"
 import { ERPTourOverlay } from "./ERPTourOverlay"
 
 interface ERPTourContextValue {
@@ -77,18 +78,25 @@ function collectAvailableTourTargets(): string[] {
 }
 
 function hasBlockingDialogOpen(): boolean {
+  if (hasOpenModalLayers()) return true
   if (typeof document === "undefined") return false
   return Boolean(
     document.querySelector(
-      '[role="dialog"][data-state="open"], [data-radix-dialog-content]',
+      '[role="dialog"][data-state="open"], [data-radix-dialog-content], [data-onboarding-wizard="open"]',
     ),
   )
+}
+
+function isErpPageLoading(): boolean {
+  if (typeof document === "undefined") return false
+  return Boolean(document.querySelector('[data-erp-page-loading="true"]'))
 }
 
 export function ERPTourProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { partnerId, businessInfo: rawBusinessInfo, role } = usePermissions()
+  const hasOpenModalLayer = useHasOpenModalLayer()
 
   const normalizedBusinessInfo = useMemo(
     () => normalizeBusinessInfo(rawBusinessInfo),
@@ -103,6 +111,7 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
   const [activePlan, setActivePlan] = useState<TourPlan | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const autoCheckedKeyRef = useRef<string | null>(null)
+  const activePlanSourceRef = useRef<"auto" | "full" | null>(null)
 
   const getMergedState = useCallback((): PartnerTourState => {
     const localState = readLocalTourState(partnerId)
@@ -141,6 +150,7 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
   const startTour = useCallback(
     (variant: "auto" | "full" = "full") => {
       if (typeof window === "undefined" || !partnerId) return
+      if (hasBlockingDialogOpen()) return
       const targets = collectAvailableTourTargets()
       if (targets.length === 0) return
 
@@ -167,6 +177,7 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
         return
       }
 
+      activePlanSourceRef.current = variant
       setActivePlan(plan)
       setCurrentIndex(0)
     },
@@ -177,6 +188,7 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
     if (activePlan) {
       persistProgress(activePlan, true)
     }
+    activePlanSourceRef.current = null
     setActivePlan(null)
     setCurrentIndex(0)
   }, [activePlan, persistProgress])
@@ -203,6 +215,7 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
     if (!partnerId) return
     if (role === "DELIVERY") return
     if (!pathname || pathname === "/erp/pdv") return
+    if (hasOpenModalLayer) return
 
     // Não interrompe fluxos de criação/edição/visualização de entidade
     const hasEntityParam =
@@ -215,21 +228,52 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
     const checkKey = `${partnerId}:${currentMode}`
     if (autoCheckedKeyRef.current === checkKey) return
 
-    const timer = window.setTimeout(() => {
+    let cancelled = false
+    let timerId: number | null = null
+
+    const attemptAutoStart = () => {
+      if (cancelled) return
       if (hasBlockingDialogOpen()) return
+
+      // Aguarda o conteúdo principal da página sair do skeleton de Suspense
+      // (ex: /erp/inicio pode abrir automaticamente o Guia de configuração assim que carregar).
+      if (isErpPageLoading()) {
+        timerId = window.setTimeout(attemptAutoStart, 400)
+        return
+      }
+
       const targets = collectAvailableTourTargets()
       if (targets.length === 0) return
 
       autoCheckedKeyRef.current = checkKey
       startTour("auto")
-    }, 750)
+    }
 
-    return () => window.clearTimeout(timer)
-  }, [partnerId, role, pathname, searchParams, currentMode, startTour])
+    timerId = window.setTimeout(attemptAutoStart, 750)
+
+    return () => {
+      cancelled = true
+      if (timerId !== null) window.clearTimeout(timerId)
+    }
+  }, [partnerId, role, pathname, searchParams, currentMode, hasOpenModalLayer, startTour])
+
+  // Nunca sobrepor o tour a modais/guias abertos (ex: Guia de configuração).
+  // Se um modal abrir enquanto o tour estava ativo, fecha o tour imediatamente;
+  // se foi disparo automático, permite reavaliar após o modal fechar (com a sidebar já atualizada).
+  useEffect(() => {
+    if (!hasOpenModalLayer || !activePlan) return
+    if (activePlanSourceRef.current === "auto") {
+      autoCheckedKeyRef.current = null
+    }
+    activePlanSourceRef.current = null
+    setActivePlan(null)
+    setCurrentIndex(0)
+  }, [hasOpenModalLayer, activePlan])
 
   // Fecha o tour se o usuário navegar para o PDV
   useEffect(() => {
     if (pathname === "/erp/pdv" && activePlan) {
+      activePlanSourceRef.current = null
       setActivePlan(null)
     }
   }, [pathname, activePlan])
@@ -238,16 +282,16 @@ export function ERPTourProvider({ children }: { children: React.ReactNode }) {
     () => ({
       startTour,
       skipTour,
-      isTourOpen: Boolean(activePlan),
+      isTourOpen: Boolean(activePlan && !hasOpenModalLayer),
     }),
-    [startTour, skipTour, activePlan],
+    [startTour, skipTour, activePlan, hasOpenModalLayer],
   )
 
   return (
     <ERPTourContext.Provider value={contextValue}>
       {children}
       <ERPTourOverlay
-        isOpen={Boolean(activePlan && activePlan.steps.length > 0)}
+        isOpen={Boolean(activePlan && activePlan.steps.length > 0 && !hasOpenModalLayer)}
         steps={activePlan?.steps || []}
         currentIndex={currentIndex}
         badgeLabel={activePlan?.badgeLabel || ""}

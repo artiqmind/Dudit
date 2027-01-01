@@ -614,7 +614,7 @@ const CardFavoriteButton = memo(({ productId, itemType, partnerUserId }: CardFav
     return (
         <button
             onClick={handleFavoriteClick}
-            className={`absolute top-2 right-2 z-10 transition-opacity w-8 h-8 rounded-full flex items-center justify-center
+            className={`absolute top-2 right-2 z-10 transition-opacity w-8 h-8 rounded-full hidden lg:flex items-center justify-center
                 ${favorited ? "opacity-100 bg-white dark:bg-dark-border" : "opacity-0 group-hover/card:opacity-100 bg-white/90 hover:bg-white dark:bg-dark-border/90 dark:hover:bg-dark-border"}`}
             aria-label={favorited ? "Remover dos favoritos" : "Adicionar aos favoritos"}
             title={favorited ? "Remover dos favoritos" : "Adicionar aos favoritos"}

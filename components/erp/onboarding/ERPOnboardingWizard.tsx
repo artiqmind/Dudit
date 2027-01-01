@@ -410,6 +410,11 @@ export function ERPOnboardingWizard({
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Guia de configuração"
+            data-state="open"
+            data-onboarding-wizard="open"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

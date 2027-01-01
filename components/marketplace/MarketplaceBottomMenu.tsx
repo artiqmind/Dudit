@@ -218,7 +218,7 @@ export function MarketplaceBottomMenu() {
                             }`}
                     >
                         <HomeIcon size={22} className={isHomeActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"} />
-                        <span className="text-[11px] mt-1">Início</span>
+                        <span className={`text-[11px] mt-1 ${isHomeActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"}`}>Início</span>
                     </IntentPrefetchLink>
 
                     <IntentPrefetchLink
@@ -227,7 +227,7 @@ export function MarketplaceBottomMenu() {
                             }`}
                     >
                         <SearchIcon size={22} className={isExploreActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"} />
-                        <span className="text-[11px] mt-1">Explorar</span>
+                        <span className={`text-[11px] mt-1 ${isExploreActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"}`}>Explorar</span>
                     </IntentPrefetchLink>
 
                     <IntentPrefetchLink
@@ -236,7 +236,7 @@ export function MarketplaceBottomMenu() {
                             }`}
                     >
                         <Package size={22} className={isOrdersActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"} />
-                        <span className="text-[11px] mt-1">Pedidos</span>
+                        <span className={`text-[11px] mt-1 ${isOrdersActive ? "text-brand-green" : "text-brand-dark dark:text-dark-body"}`}>Pedidos</span>
                     </IntentPrefetchLink>
 
                     <button
@@ -245,7 +245,7 @@ export function MarketplaceBottomMenu() {
                             }`}
                     >
                         <MenuIcon size={22} className={isMenuOpen ? "text-brand-green" : "text-brand-dark dark:text-dark-body"} />
-                        <span className="text-[11px] mt-1">Menu</span>
+                        <span className={`text-[11px] mt-1 ${isMenuOpen ? "text-brand-green" : "text-brand-dark dark:text-dark-body"}`}>Menu</span>
                     </button>
                 </nav>
             )}
