@@ -12,53 +12,57 @@ export function j(v) {
 }
 
 export const DUDIT = {
-  partner: "1834ac23-2b97-438f-8f9d-061b2f0defd8",
-  store: "efd46f2c-9da8-4f99-b43b-e469e3573855",
-  user: "b0edac1c-3417-41ae-a1f9-1087da42f976",
-  subscription: "018dc562-716f-4222-8060-b25cf7dd84ca",
+  partner: "9bbe8343-2080-4ce0-9cb9-eecf013f96df",
+  store: "b34edb47-f3cb-464b-b69d-029409d01df7",
+  user: "f35e1466-5e49-4e41-afcd-beb8a11a476a",
+  subscription: "ba39ed46-3134-4834-9394-7ad6e5d56c05",
 }
 export const JONAS = {
-  partner: "0c63cd12-e24e-4b0d-8cd7-c452c3d5fdce",
-  store: "3323090e-758d-4145-b8ba-6f23ab8bfda8",
-  user: "ef687660-2391-49a1-8ffe-4460653cd0ec",
+  partner: sid("partner:jonas"),
+  store: sid("store:jonas"),
 }
-export const ADRIAN_USER = "05d192a3-7f5f-4c7d-8e02-2bb1ba93cd0e"
-export const ESCALAR_PLAN_ID = "222d4d50-3567-4dd3-b373-68102ec5d0ef"
+export const ESCALAR_PLAN_ID = "2c8f1b5d-f473-44d5-8128-14e267ec2e7c"
+
+export const DEFAULT_COMMUNITY_VIDEO = {
+  video_url: "https://img.dudit.com.br/users/b0edac1c-3417-41ae-a1f9-1087da42f976/community-videos/221c48c2-1ff7-47ba-a324-eaa229371295.mp4",
+  video_thumbnail: "https://img.dudit.com.br/users/b0edac1c-3417-41ae-a1f9-1087da42f976/community-videos/221c48c2-1ff7-47ba-a324-eaa229371295-thumbnail.jpg",
+  duration: 20,
+}
 
 export const MP = {
-  alimentacao: "91ed7d7d-4a8c-49a1-b6f0-a21c0bed7aa0",
-  automotivo: "be8466e6-fb29-461b-98b7-47839b409b23",
-  beleza: "72b6f68b-c3e9-4f50-834b-45a2a64e703a",
-  casa: "456d2608-ef75-47ec-a14d-698abd9823d9",
-  construcao: "de6ed4f8-d1d2-43bb-a138-e22c8af3e699",
-  esporte: "218eea2d-31a5-4187-983c-f80b04dd288a",
-  moda: "d09a66c3-62ce-4f1a-a831-7e309c1c9686",
-  outros: "3bc3573f-ae62-49d6-8d02-fb0fefa532be",
-  pets: "7b28b1c9-70f3-4724-be79-c9715b073a18",
-  saude: "ffca5d18-c567-4cb6-bb0e-3f11e7e354ef",
-  tech: "1eac0c53-fd86-448d-a26a-cbe269066d6d",
+  alimentacao: "d1e2506c-1073-4a1e-8e90-30978a489b35",
+  automotivo: "0846c8a9-1cd2-424d-bd90-2cd38b8340af",
+  beleza: "6967bd78-636a-4ee4-9a5d-f1aa0d5a1680",
+  casa: "d300b81b-417f-457d-b6a5-fa57cbf5e3d9",
+  construcao: "e3cea9d7-c8ca-4e2d-ae56-c359cda883b5",
+  esporte: "9a8b60eb-0e96-4cf6-acbf-16f16eae3e7a",
+  moda: "61548072-dbae-447c-9c19-96d373a78204",
+  outros: "a47d8bd2-8207-4d9c-aa47-725387b1e12e",
+  pets: "27206867-2a8c-444c-9c68-a51fa98c65e9",
+  saude: "83b46a9a-0418-44d0-bffb-7e7ad106774f",
+  tech: "c6207d5c-8169-4708-bcf6-acbbca19edf9",
 }
 
 export const MS = {
-  assistencia: "9899a06f-b8ba-4394-ad91-887be5210812",
-  aulas: "ce027d1b-1643-4fe9-ba4a-62be36958251",
-  automotivo: "3d1870a5-133e-4422-991e-f86b4835302c",
-  beleza: "326cbbb5-b21e-44b8-8ec3-b0279170aada",
-  fretes: "9f6a2447-1af7-48a6-a216-1006a81a7dcf",
-  outros: "d92aaad7-f01a-4b05-bc85-b14053e96095",
-  pets: "b14bf5e8-57a9-474a-a249-ae8ce9a210c9",
-  reformas: "1a63e34c-b0e3-42d8-92a8-e47108dff4d6",
-  saude: "5fc6b2ff-dbe3-4e83-8010-538db3c904f0",
+  assistencia: "7dce0381-01de-4c7c-bd3e-ce98d5b0c370",
+  aulas: "f3776c7d-6f90-43c4-9a49-e11bcc0be359",
+  automotivo: "762ec964-2335-4c76-80d5-a23660335433",
+  beleza: "cf8bdba3-0d29-4c21-8a8a-d7a46b2f4c60",
+  fretes: "5172ee90-d9c3-4dd0-a005-7829279a0f02",
+  outros: "34a1f109-4eaa-488f-b8c1-b7a2702d2f37",
+  pets: "72a359f5-5498-4157-a0ec-4b12ab3b110d",
+  reformas: "6191f996-7d2a-4ea4-a3c8-b2dbae879949",
+  saude: "7a035839-eea2-4523-9f95-8096c34e0c68",
 }
 
 export const PCAT = {
-  casa: "bc6529de-f1dd-4401-ac24-8c6a780e7b98",
-  tech: "650a2d54-0117-494a-8539-b9f00fbfebf7",
-  auto: "b6529fd1-9afe-46d3-956f-49e4611b3f55",
-  estetica: "46d8401f-32c6-482d-8f65-84c74abd11c9",
-  saude: "1a166838-dbfe-411e-9822-3737feb7de31",
-  moda: "8398c4e1-82fd-4207-b02c-2e4c8ff89b14",
-  outros: "ea209465-e274-4e06-88b2-c305136ae4ad",
+  casa: "e585887a-8f11-4bff-9ddd-bba85fe65b13",
+  tech: "eed908ac-a2d4-4fc6-99d4-d408df5d2a45",
+  auto: "f997a9aa-0d83-477e-a312-5457ed63a294",
+  estetica: "675c0ab6-e3c3-45d4-9a9b-fe68591ae8a2",
+  saude: "995e53d7-5143-420f-a242-29f4db86baf9",
+  moda: "3d55c980-037d-45a5-a8f0-a6bcbc61ac9f",
+  outros: "d03d6ce7-8b08-4058-925c-a753aa44639b",
 }
 
 export const IMG = {
@@ -67,6 +71,13 @@ export const IMG = {
 }
 
 export const USERS = [
+  {
+    key: "jonas",
+    email: "jonas@exemplo-dudit.com.br",
+    name: "Jonas João Oliveira Borges da Silva",
+    partner: true,
+    plan: "escalar",
+  },
   {
     key: "aroma",
     email: "aroma.vida@exemplo-dudit.com.br",
@@ -88,6 +99,7 @@ export const USERS = [
     partner: true,
     plan: "escalar",
   },
+  { key: "adrian", email: "adrian.murilo83@gmail.com", name: "Adrian Murilo", buyer: true },
   { key: "ana", email: "ana.souza@exemplo-dudit.com.br", name: "Ana Souza", buyer: true },
   { key: "elisa", email: "elisa.prado@exemplo-dudit.com.br", name: "Elisa Prado", buyer: true },
   { key: "bruno", email: "bruno.lima@exemplo-dudit.com.br", name: "Bruno Lima", buyer: true },
@@ -96,7 +108,7 @@ export const USERS = [
 ]
 
 export const BUYERS = [
-  { key: "adrian", user: ADRIAN_USER, name: "Adrian Murilo", email: "adrian.murilo83@gmail.com" },
+  { key: "adrian", name: "Adrian Murilo", email: "adrian.murilo83@gmail.com" },
   { key: "ana", email: "ana.souza@exemplo-dudit.com.br", name: "Ana Souza" },
   { key: "elisa", email: "elisa.prado@exemplo-dudit.com.br", name: "Elisa Prado" },
   { key: "bruno", email: "bruno.lima@exemplo-dudit.com.br", name: "Bruno Lima" },
@@ -111,7 +123,9 @@ export const PARTNERS = [
     userId: DUDIT.user,
     ownerName: "Dudit",
     email: "usedudit@gmail.com",
+    orderFlow: "dudit",
     deposit: { enabled: true, percent: 20 },
+    cashback: { enabled: true, percent: 5, validityDays: 60, minOrder: 100 },
     stores: [
       {
         key: "dudit",
@@ -127,6 +141,8 @@ export const PARTNERS = [
           neighborhood: "Lado Sul",
           city: "Lucélia",
           state: "SP",
+          latitude: -21.7236155,
+          longitude: -51.0236244,
         },
       },
       {
@@ -143,6 +159,8 @@ export const PARTNERS = [
           neighborhood: "Centro",
           city: "Adamantina",
           state: "SP",
+          latitude: -21.6853,
+          longitude: -51.0736,
         },
       },
     ],
@@ -150,10 +168,11 @@ export const PARTNERS = [
   {
     key: "jonas",
     partnerId: JONAS.partner,
-    userId: JONAS.user,
     ownerName: "Jonas João Oliveira Borges da Silva",
     email: "jonas@exemplo-dudit.com.br",
+    orderFlow: "dudit",
     deposit: { enabled: true, percent: 30 },
+    cashback: { enabled: false, percent: 0, validityDays: 30, minOrder: 0 },
     stores: [
       {
         key: "jonas",
@@ -170,6 +189,8 @@ export const PARTNERS = [
           neighborhood: "Bela Vista",
           city: "São Paulo",
           state: "SP",
+          latitude: -23.5614,
+          longitude: -46.6559,
         },
       },
       {
@@ -186,6 +207,8 @@ export const PARTNERS = [
           neighborhood: "Pinheiros",
           city: "São Paulo",
           state: "SP",
+          latitude: -23.5674,
+          longitude: -46.6825,
         },
       },
     ],
@@ -196,7 +219,9 @@ export const PARTNERS = [
     userIdEmail: "aroma.vida@exemplo-dudit.com.br",
     ownerName: "Marina Azevedo",
     email: "aroma.vida@exemplo-dudit.com.br",
+    orderFlow: "dudit",
     deposit: { enabled: true, percent: 50 },
+    cashback: { enabled: true, percent: 3, validityDays: 45, minOrder: 80 },
     stores: [
       {
         key: "aroma",
@@ -212,6 +237,8 @@ export const PARTNERS = [
           neighborhood: "Cambuí",
           city: "Campinas",
           state: "SP",
+          latitude: -22.8999,
+          longitude: -47.0537,
         },
       },
     ],
@@ -222,7 +249,9 @@ export const PARTNERS = [
     userIdEmail: "techfix.pro@exemplo-dudit.com.br",
     ownerName: "Rafael Nogueira",
     email: "techfix.pro@exemplo-dudit.com.br",
-    deposit: { enabled: true, percent: 10 },
+    orderFlow: "dudit",
+    deposit: { enabled: false, percent: 20 },
+    cashback: { enabled: false, percent: 0, validityDays: 30, minOrder: 0 },
     stores: [
       {
         key: "techfix",
@@ -238,6 +267,8 @@ export const PARTNERS = [
           neighborhood: "Centro",
           city: "Curitiba",
           state: "PR",
+          latitude: -25.4284,
+          longitude: -49.2733,
         },
       },
     ],
@@ -248,7 +279,9 @@ export const PARTNERS = [
     userIdEmail: "atelier.bella@exemplo-dudit.com.br",
     ownerName: "Bella Martins",
     email: "atelier.bella@exemplo-dudit.com.br",
-    deposit: { enabled: true, percent: 30 },
+    orderFlow: "whatsapp",
+    deposit: { enabled: false, percent: 30 },
+    cashback: { enabled: false, percent: 0, validityDays: 30, minOrder: 0 },
     stores: [
       {
         key: "atelier",
@@ -264,6 +297,8 @@ export const PARTNERS = [
           neighborhood: "Lourdes",
           city: "Belo Horizonte",
           state: "MG",
+          latitude: -19.9271,
+          longitude: -43.9386,
         },
       },
     ],

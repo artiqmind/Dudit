@@ -9,7 +9,7 @@
  * Usuários Auth são criados via Supabase Admin API (sem envio de e-mail).
  */
 import { createPgClient, createSupabaseAdmin, ensureAuthUser } from "./seed-marketplace/db.mjs"
-import { DUDIT, JONAS, ADRIAN_USER, USERS, PARTNERS } from "./seed-marketplace/config.mjs"
+import { DUDIT, USERS, PARTNERS } from "./seed-marketplace/config.mjs"
 import { seedPartners } from "./seed-marketplace/seed-partners.mjs"
 import { seedCatalog } from "./seed-marketplace/seed-catalog.mjs"
 import { seedServices } from "./seed-marketplace/seed-services.mjs"
@@ -29,12 +29,9 @@ async function main() {
   console.log("→ Garantindo usuários de autenticação (Supabase Auth)...")
   const userIds = {
     dudit: DUDIT.user,
-    jonas: JONAS.user,
-    adrian: ADRIAN_USER,
   }
   const userIdByEmail = {
     "usedudit@gmail.com": DUDIT.user,
-    "adrian.murilo83@gmail.com": ADRIAN_USER,
   }
   for (const u of USERS) {
     const row = await ensureAuthUser(pg, supabase, { email: u.email, name: u.name, partner: Boolean(u.partner) })
@@ -88,7 +85,8 @@ async function main() {
         (SELECT count(*)::int FROM delivery_settings) AS delivery_settings,
         (SELECT count(*)::int FROM delivery_fee_rules) AS delivery_fee_rules,
         (SELECT count(*)::int FROM carrier_free_shipping_rules) AS carrier_free_shipping_rules,
-        (SELECT count(*)::int FROM partner_addons) AS partner_addons
+        (SELECT count(*)::int FROM partner_addons) AS partner_addons,
+        (SELECT count(*)::int FROM partner_integrations WHERE status = 'connected') AS connected_integrations
     `)
     console.log("→ Resumo pós-seed:", JSON.stringify(summary.rows[0], null, 2))
 

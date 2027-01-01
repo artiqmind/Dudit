@@ -10,14 +10,7 @@ import {
 } from "./data-products.mjs"
 
 export async function seedCatalog(client, ctx) {
-  const { storeIds, storePartner } = ctx
-  const partnerIds = {
-    dudit: "1834ac23-2b97-438f-8f9d-061b2f0defd8",
-    jonas: "0c63cd12-e24e-4b0d-8cd7-c452c3d5fdce",
-    aroma: sid("partner:aroma"),
-    techfix: sid("partner:techfix"),
-    atelier: sid("partner:atelier"),
-  }
+  const { partnerIds, storeIds, storePartner } = ctx
 
   // ── Categorias ERP (produto/serviço) por parceiro ──
   const productCatId = {}

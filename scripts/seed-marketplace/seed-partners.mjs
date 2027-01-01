@@ -139,6 +139,21 @@ export async function seedPartners(client, ctx) {
   const planSnapshot = snapRes.rows[0]?.plan_snapshot
   if (!planSnapshot) throw new Error("plan_snapshot do plano Escalar não encontrado")
 
+  // Integrações reais conectadas da Dudit (Mercado Pago e SuperFrete) para clonar nos parceiros com fluxo Dudit
+  const duditIntegrationsRes = await client.query(
+    `SELECT provider_slug, status, account_id, account_email, access_token_encrypted,
+            webhook_secret_encrypted, webhook_id, config, credentials, metadata, connected_at
+     FROM partner_integrations
+     WHERE partner_id = $1 AND status = 'connected'`,
+    [DUDIT.partner]
+  )
+  const duditIntegrations = duditIntegrationsRes.rows
+
+  // business_info existente da Dudit (para preservar onboarding/tourState/activeResources)
+  const duditPartnerRes = await client.query("select business_info from partners where id = $1", [DUDIT.partner])
+  const baseBusinessInfo = duditPartnerRes.rows[0]?.business_info || {}
+
+  const partnerIds = {}
   const storeIds = {}
   const storePartner = {}
   const storeByKey = {}
@@ -147,7 +162,25 @@ export async function seedPartners(client, ctx) {
     const userId = p.userId || userIds[p.key] || userIdByEmail[p.email]
     if (!userId) throw new Error(`Usuário do parceiro ${p.key} não resolvido`)
 
+    partnerIds[p.key] = p.partnerId
     const primaryCat = p.stores[0].category
+    const orderFlow = p.orderFlow || "dudit"
+    const mergedBusinessInfo =
+      p.key === "dudit"
+        ? { ...baseBusinessInfo, sells: ["products", "services"], mode: "erp", order_flow: orderFlow }
+        : {
+            sells: ["products", "services"],
+            mode: "erp",
+            order_flow: orderFlow,
+            onboardingCompleted: true,
+            activeResources: baseBusinessInfo.activeResources || [
+              "orders", "products", "services", "quotes", "goals", "returns", "pos",
+              "stockMovements", "productCadastros", "showcase", "appointments", "serviceOrders",
+              "serviceCadastros", "deliveries", "financial", "team", "customers", "reports",
+              "marketing", "coupons", "campaigns", "productivity", "communityVideos",
+              "recurringPlans", "recurringSubscriptions",
+            ],
+          }
 
     await upsert(
       client,
@@ -158,13 +191,45 @@ export async function seedPartners(client, ctx) {
         is_active: true,
         is_showcase_active: true,
         category_id: primaryCat,
-        business_info: j({ sells: ["products", "services"], mode: "erp" }),
+        order_flow: orderFlow,
+        business_info: j(mergedBusinessInfo),
         service_deposit_enabled: p.deposit.enabled,
         service_deposit_type: "percentage",
         service_deposit_percentage: p.deposit.percent,
+        cashback_enabled: Boolean(p.cashback?.enabled),
+        cashback_percentage: p.cashback?.percent || 0,
+        cashback_validity_days: p.cashback?.validityDays || 30,
+        cashback_min_order_value: p.cashback?.minOrder || 0,
       },
       ["id"]
     )
+
+    // Clona integrações reais da Dudit (Mercado Pago para fluxo Dudit; SuperFrete para todos)
+    if (p.key !== "dudit") {
+      for (const integ of duditIntegrations) {
+        if (integ.provider_slug === "mercadopago" && orderFlow !== "dudit") continue
+        await upsert(
+          client,
+          "partner_integrations",
+          {
+            id: sid(`partner_integration:${p.key}:${integ.provider_slug}`),
+            partner_id: p.partnerId,
+            provider_slug: integ.provider_slug,
+            status: integ.status,
+            account_id: integ.account_id,
+            account_email: integ.account_email,
+            access_token_encrypted: integ.access_token_encrypted,
+            webhook_secret_encrypted: integ.webhook_secret_encrypted,
+            webhook_id: integ.webhook_id,
+            config: integ.config ? j(integ.config) : null,
+            credentials: integ.credentials ? j(integ.credentials) : null,
+            metadata: integ.metadata ? j(integ.metadata) : null,
+            connected_at: integ.connected_at,
+          },
+          ["partner_id", "provider_slug"]
+        )
+      }
+    }
 
     await upsert(
       client,
@@ -237,6 +302,8 @@ export async function seedPartners(client, ctx) {
           city: st.address.city,
           state: st.address.state,
           country: "BR",
+          latitude: st.address.latitude ?? null,
+          longitude: st.address.longitude ?? null,
           is_default: true,
           address_type: "store",
         },
@@ -366,5 +433,5 @@ export async function seedPartners(client, ctx) {
     )
   }
 
-  return { storeIds, storePartner, storeByKey }
+  return { partnerIds, storeIds, storePartner, storeByKey }
 }

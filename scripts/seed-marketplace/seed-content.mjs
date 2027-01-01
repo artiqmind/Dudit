@@ -1,4 +1,4 @@
-import { sid, j } from "./config.mjs"
+import { sid, j, DEFAULT_COMMUNITY_VIDEO } from "./config.mjs"
 import { upsert } from "./db.mjs"
 
 const COLLECTIONS = [
@@ -90,13 +90,11 @@ export async function seedContent(client, ctx) {
     }
   }
 
-  // ── Vídeos da comunidade (reutilizando o MP4/thumbnail existentes no R2) ──
+  // ── Vídeos da comunidade (reutilizando o MP4/thumbnail existentes no banco ou no R2 da Dudit) ──
   const baseVideoRes = await client.query(
-    "select video_url, video_thumbnail, duration from community_videos where id = $1",
-    ["c1bef020-5802-44cd-8fcc-ebe89bc3549b"]
+    "select video_url, video_thumbnail, duration from community_videos where video_url is not null order by created_at asc limit 1"
   )
-  const baseVideo = baseVideoRes.rows[0]
-  if (!baseVideo) throw new Error("Vídeo base da comunidade não encontrado para reutilizar URL")
+  const baseVideo = baseVideoRes.rows[0] || DEFAULT_COMMUNITY_VIDEO
 
   const buyerKeys = ["adrian", "ana", "bruno", "carla", "diego"]
   const videoIds = []

@@ -3305,7 +3305,12 @@ export const MyOrderDetailPage = ({ order, onBack }: MyOrderDetailPageProps) => 
                         const partnerAddr = Array.isArray(partnerMeta?.addresses) ? partnerMeta.addresses[0] : partnerMeta?.addresses;
                         const orderCity = partnerAddr?.city || null;
                         const orderState = partnerAddr?.state || null;
-                        const storeCategory = partnerMeta?.category || store?.category || null;
+                        const rawPartnerCat = Array.isArray(partnerMeta?.category) ? partnerMeta.category[0] : partnerMeta?.category;
+                        const rawStoreCat = Array.isArray(store?.category) ? store.category[0] : store?.category;
+                        const storeCategory =
+                            (typeof rawPartnerCat === "string" ? rawPartnerCat : rawPartnerCat?.name) ||
+                            (typeof rawStoreCat === "string" ? rawStoreCat : rawStoreCat?.name) ||
+                            null;
 
                         const cashbackEnabled = Boolean(partnerMeta?.cashback_enabled);
                         const cashbackPct = Number(partnerMeta?.cashback_percentage || 0);
