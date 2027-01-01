@@ -69,3 +69,11 @@ A Dudit conecta compradores diretamente a lojas e prestadores de serviços sem c
 - [Fluxo de caixa: o que é e como controlar](https://dudit.com.br/blog/fluxo-de-caixa-o-que-e-e-como-controlar): Guia prático de controle financeiro.
 - [Como tirar fotos melhores dos produtos com o celular](https://dudit.com.br/blog/como-tirar-fotos-melhores-dos-produtos-com-o-celular): Dicas de fotografia para anúncios.
 - [Estatísticas do Comércio Local e Taxas de Marketplace](https://dudit.com.br/institucional/estatisticas): Pesquisas e dados de mercado.
+
+## API Pública da Dudit (Desenvolvedores, ERPs e Integrações)
+
+- [Documentação da API Pública v1](https://dudit.com.br/ajuda/api): Guia rápido de autenticação (`Authorization: Bearer ddt_live_...`), endpoints REST e validação de webhooks HMAC-SHA256.
+- [Especificação OpenAPI 3.1 (JSON)](https://dudit.com.br/api/v1/openapi.json): Esquema completo legível por máquina para integrar ERPs, PDVs, hubs e automações.
+- Base URL: `https://dudit.com.br/api/v1` (limite padrão: 120 req/min por loja).
+- Endpoints principais: `GET /ping`, `POST /inventory/batch` (até 500 itens por SKU/EAN), `GET / POST /products`, `GET / PATCH /products/:id`, `GET /orders`, `PATCH /orders/:id/status`.
+- Webhooks assinados (`X-Dudit-Signature`): `order.created`, `order.status_updated`, `order.cancelled`.

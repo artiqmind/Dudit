@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
     openapi: "3.1.0",
     info: {
       title: "Dudit Public API",
-      version: "1.0.0",
+      version: "1.1.0",
       description:
-        "API pública da Dudit para sincronização de estoque e preços em lote (por SKU, GTIN/EAN ou ID), consulta de catálogo, leitura de pedidos e recebimento de webhooks assinados com HMAC-SHA256.",
+        "API pública da Dudit para conectar qualquer ERP, PDV, hub ou automação: teste de conexão (/ping), catálogo completo (listar, criar e editar produtos), atualização de estoque e preços em lote por SKU/EAN, leitura e atualização de status/rastreio de pedidos e webhooks assinados com HMAC-SHA256.",
     },
     servers: [{ url: `${origin}/api/v1` }],
     security: [{ BearerAuth: [] }, { ApiKeyHeader: [] }],
@@ -33,6 +33,16 @@ export async function GET(request: NextRequest) {
       },
     },
     paths: {
+      "/ping": {
+        get: {
+          summary: "Testar conexão e validar chave",
+          description: "Verifica se a chave está ativa e retorna o partner_id e escopos concedidos.",
+          responses: {
+            "200": { description: "{ ok: true, pong: true, partner_id, scopes, server_time }" },
+            "401": { description: "Chave ausente, inválida ou revogada." },
+          },
+        },
+      },
       "/inventory/batch": {
         post: {
           summary: "Atualizar estoque e preços em lote",
@@ -79,7 +89,7 @@ export async function GET(request: NextRequest) {
             "400": { description: "Payload inválido ou acima de 500 itens." },
             "401": { description: "Chave ausente ou inválida." },
             "403": { description: "Escopo inventory:write ausente ou loja inativa." },
-            "429": { description: "Limite de requisições excedido." },
+            "429": { description: "Limite de requisições excedido (120 req/min)." },
           },
         },
       },
@@ -97,6 +107,62 @@ export async function GET(request: NextRequest) {
             "200": { description: "Lista paginada de produtos com SKU, GTIN, preço, estoque e variações." },
           },
         },
+        post: {
+          summary: "Criar produto (escopo products:write)",
+          description: "Cadastra um novo produto (com variações opcionais) diretamente via API.",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "price"],
+                  properties: {
+                    name: { type: "string", maxLength: 150 },
+                    price: { type: "number", minimum: 0 },
+                    promotional_price: { type: ["number", "null"], minimum: 0 },
+                    cost_price: { type: ["number", "null"], minimum: 0 },
+                    stock_quantity: { type: "integer", minimum: 0, default: 0 },
+                    sku: { type: "string" },
+                    gtin: { type: "string" },
+                    ean: { type: "string" },
+                    description: { type: "string" },
+                    status: { type: "string", enum: ["ativo", "inativo", "rascunho"], default: "ativo" },
+                    show_in_marketplace: { type: "boolean", default: true },
+                    images: { type: "array", items: { type: "string", format: "uri" } },
+                    variants: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          name: { type: "string" },
+                          sku: { type: "string" },
+                          price: { type: "number" },
+                          stock_quantity: { type: "integer" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "201": { description: "Produto criado com sucesso." },
+          },
+        },
+      },
+      "/products/{id}": {
+        get: {
+          summary: "Consultar produto por ID",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          responses: { "200": { description: "Detalhes do produto e variações." } },
+        },
+        patch: {
+          summary: "Atualizar produto por ID (escopo products:write)",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          responses: { "200": { description: "Produto atualizado." } },
+        },
       },
       "/orders": {
         get: {
@@ -110,6 +176,44 @@ export async function GET(request: NextRequest) {
           responses: {
             "200": { description: "Lista paginada de pedidos com itens (SKU e GTIN)." },
           },
+        },
+      },
+      "/orders/{id}/status": {
+        patch: {
+          summary: "Atualizar status e rastreio do pedido (escopo orders:write)",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["status"],
+                  properties: {
+                    status: {
+                      type: "string",
+                      enum: [
+                        "not_sent",
+                        "preparing",
+                        "accepted",
+                        "pickup_available",
+                        "sent",
+                        "shipped",
+                        "delivered",
+                        "delivery_failed",
+                        "cancelled",
+                      ],
+                    },
+                    tracking_code: { type: "string" },
+                    tracking_url: { type: "string", format: "uri" },
+                    carrier: { type: "string" },
+                    note: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Status do pedido atualizado." } },
         },
       },
     },

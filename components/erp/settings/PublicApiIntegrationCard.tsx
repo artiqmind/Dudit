@@ -36,7 +36,9 @@ import {
 const SCOPE_LABELS: Record<PublicApiScope, string> = {
   "inventory:write": "Atualizar estoque e preços",
   "products:read": "Consultar produtos",
+  "products:write": "Criar e editar produtos",
   "orders:read": "Consultar pedidos",
+  "orders:write": "Atualizar status de pedidos",
 }
 
 const EVENT_LABELS: Record<PublicApiWebhookEvent, string> = {
@@ -527,13 +529,16 @@ export function PublicApiIntegrationCard() {
               </p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>
+                  <code>GET /ping</code> — Testa a conexão e valida sua chave de API.
+                </li>
+                <li>
                   <code>POST /inventory/batch</code> — Atualiza estoque e/ou preços de até 500 itens por SKU, EAN/GTIN ou ID.
                 </li>
                 <li>
-                  <code>GET /products</code> — Lista produtos e variações com SKU, GTIN, preço e saldo atual.
+                  <code>GET / POST /products</code> e <code>PATCH /products/:id</code> — Lista, cria ou edita produtos do catálogo.
                 </li>
                 <li>
-                  <code>GET /orders</code> — Lista pedidos da loja com itens (SKU e GTIN).
+                  <code>GET /orders</code> e <code>PATCH /orders/:id/status</code> — Lista pedidos e atualiza status/rastreio.
                 </li>
               </ul>
             </div>
@@ -542,16 +547,26 @@ export function PublicApiIntegrationCard() {
               <pre className="text-[11px] font-mono bg-neutral-950 text-neutral-100 rounded-xl p-3.5 overflow-x-auto">
                 {curlExample}
               </pre>
-              <div className="mt-2 flex items-center justify-between">
-                <a
-                  href="/api/v1/openapi.json"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-brand-green hover:underline font-medium flex items-center gap-1"
-                >
-                  <CheckCircleIcon className="w-3.5 h-3.5" />
-                  Abrir especificação OpenAPI 3.1 (JSON)
-                </a>
+              <div className="mt-2 flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-4">
+                  <a
+                    href="/ajuda/api"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-brand-green hover:underline font-medium flex items-center gap-1"
+                  >
+                    <CheckCircleIcon className="w-3.5 h-3.5" />
+                    Documentação completa
+                  </a>
+                  <a
+                    href="/api/v1/openapi.json"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-brand-inactive-text hover:underline font-medium"
+                  >
+                    OpenAPI 3.1 (JSON)
+                  </a>
+                </div>
                 <Button
                   variant="outline"
                   size="sm"

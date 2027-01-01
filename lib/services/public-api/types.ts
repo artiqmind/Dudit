@@ -1,7 +1,9 @@
 export const PUBLIC_API_SCOPES = [
   "inventory:write",
   "products:read",
+  "products:write",
   "orders:read",
+  "orders:write",
 ] as const
 
 export type PublicApiScope = (typeof PUBLIC_API_SCOPES)[number]
