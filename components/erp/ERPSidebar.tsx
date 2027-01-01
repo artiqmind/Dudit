@@ -15,6 +15,7 @@ import { hasMinimumPlan } from "@/lib/subscription/plan-tier"
 import { planStarIconForTarget, usePlanUpgrade } from "@/components/erp/subscription/PlanUpgradeModal"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getPartnerAddonsAction } from "@/app/actions/erp/addons"
+import { getLimitStatusAction, type LimitStatusData } from "@/app/actions/erp/limits-status"
 import { normalizeBusinessInfo } from "@/lib/business-info"
 import { isSystemResourceActive } from "@/lib/system-resources"
 import { StoreSwitcher } from "@/components/store-switcher"
@@ -227,7 +228,7 @@ function ErpPlanGatedNavItem({
                 type="button"
                 className={itemClass}
                 onClick={() => {
-                    openPlanUpgrade(required)
+                    openPlanUpgrade(required, { feature: label })
                     onNavigate?.()
                 }}
             >
@@ -254,6 +255,7 @@ export function ERPSidebar() {
     const { isExpanded, toggleSidebar, isMobileOpen, setIsMobileOpen, sidebarCard } = useSidebar()
     const isCollapsed = !isExpanded
     const { canAccessPath: canAccess, businessInfo: contextBusinessInfo, planSlug, partnerId, role, canRbac } = usePermissions()
+    const { openPlanUpgrade } = usePlanUpgrade()
     const { selectedStore } = useStore()
     const queryClient = useQueryClient()
 
@@ -279,6 +281,25 @@ export function ERPSidebar() {
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: false,
     })
+
+    const { data: limitStatus = null } = useQuery<LimitStatusData | null>({
+        queryKey: ["erp", "limit-status", partnerId],
+        queryFn: getLimitStatusAction,
+        enabled: Boolean(partnerId && planSlug !== "escalar"),
+        staleTime: 2 * 60_000,
+        gcTime: 5 * 60_000,
+        refetchOnMount: false,
+        refetchOnWindowFocus: false,
+    })
+
+    const topLimitItem = useMemo(() => {
+        if (!limitStatus?.items?.length || !limitStatus.nextPlanSlug) return null
+        const candidates = limitStatus.items.filter(
+            (i) => typeof i.limit === "number" && i.limit > 0 && i.percentage >= 70
+        )
+        if (!candidates.length) return null
+        return [...candidates].sort((a, b) => b.percentage - a.percentage)[0]
+    }, [limitStatus])
 
     const hasSuperFreteAddon = sidebarAddons.some(
         (a) => (a.slug === "national_shipping" || a.slug === "national_selling_pack") && a.hasAccess
@@ -913,6 +934,48 @@ export function ERPSidebar() {
                         })}
                     </ul>
                 </nav>
+
+                {!isCollapsed && topLimitItem && limitStatus?.nextPlanSlug && typeof topLimitItem.limit === "number" && (
+                    <div className="px-3 pb-3 pt-1 shrink-0">
+                        <div className="rounded-xl bg-white/[0.04] border border-dark-border p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-white/90 truncate">{topLimitItem.label}</span>
+                                <span className={cn(
+                                    "font-semibold shrink-0",
+                                    topLimitItem.percentage >= 90 ? "text-brand-red" : "text-brand-inactive-text"
+                                )}>
+                                    {topLimitItem.current}/{topLimitItem.limit}
+                                </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                <div
+                                    className={cn(
+                                        "h-full rounded-full transition-all duration-300",
+                                        topLimitItem.percentage >= 90 ? "bg-brand-red" : "bg-brand-green"
+                                    )}
+                                    style={{ width: `${topLimitItem.percentage}%` }}
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    openPlanUpgrade(limitStatus.nextPlanSlug as "crescer" | "escalar", {
+                                        feature: topLimitItem.label,
+                                        usage: {
+                                            label: topLimitItem.label,
+                                            current: topLimitItem.current,
+                                            limit: topLimitItem.limit as number,
+                                            isMonthly: topLimitItem.isMonthly,
+                                        },
+                                    })
+                                }
+                                className="text-[11px] font-semibold text-brand-green hover:underline cursor-pointer"
+                            >
+                                Aumentar limite →
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* MOBILE BOTTOM SHEET (VAUL) */}

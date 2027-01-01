@@ -118,7 +118,7 @@ export async function getCityCouponAndCashbackStoresAction(params: {
       admin
         .from("partners")
         .select(
-          "id, store_name, slug, category, cashback_enabled, cashback_percentage, cashback_validity_days, qr_boost_until"
+          "id, category_id, cashback_enabled, cashback_percentage, cashback_validity_days, qr_boost_until"
         )
         .eq("cashback_enabled", true)
         .gt("cashback_percentage", 0)
@@ -174,13 +174,13 @@ export async function getCityCouponAndCashbackStoresAction(params: {
       admin
         .from("partners")
         .select(
-          "id, store_name, slug, category, cashback_enabled, cashback_percentage, cashback_validity_days, qr_boost_until"
+          "id, category_id, cashback_enabled, cashback_percentage, cashback_validity_days, qr_boost_until, category:marketplace_partner_categories!category_id(name)"
         )
         .in("id", partnerIdList),
       admin
         .from("stores")
         .select(
-          "id, partner_id, name, slug, logo_url, is_showcase_active, category, addresses!store_id!left(city, state), delivery_settings!store_id!left(is_delivery_enabled)"
+          "id, partner_id, name, slug, logo_url, is_showcase_active, category_id, category:marketplace_partner_categories!category_id(name), addresses!store_id!left(city, state), delivery_settings!store_id!left(is_delivery_enabled)"
         )
         .in("partner_id", partnerIdList)
         .eq("is_showcase_active", true),
@@ -231,10 +231,12 @@ export async function getCityCouponAndCashbackStoresAction(params: {
         continue
       }
 
-      const storeSlug = store.slug || partner.slug
+      const storeSlug = store.slug
       if (!storeSlug) continue
 
-      const category = store.category || partner.category || null
+      const rawStoreCat = Array.isArray((store as any).category) ? (store as any).category[0] : (store as any).category
+      const rawPartnerCat = Array.isArray(partner.category) ? partner.category[0] : partner.category
+      const category = rawStoreCat?.name || rawPartnerCat?.name || null
       if (excludedCategoryNorm && normalizeText(category) === excludedCategoryNorm) {
         continue
       }
@@ -297,7 +299,7 @@ export async function getCityCouponAndCashbackStoresAction(params: {
         item: {
           partnerId: store.partner_id,
           storeId: store.id,
-          storeName: store.name || partner.store_name || "Loja",
+          storeName: store.name || "Loja",
           storeSlug,
           storeAvatar: store.logo_url || null,
           category,

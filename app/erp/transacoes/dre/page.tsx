@@ -39,6 +39,7 @@ export default async function DreRoute() {
         title="DRE Gerencial"
         subtitle="Acompanhe a Demonstração do Resultado do Exercício com margens, EBITDA e lucro líquido em tempo real. Disponível exclusivamente no Plano Escalar."
         requiredPlan="escalar"
+        preview="dre"
       />
     )
   }

@@ -27,6 +27,7 @@ export default async function FinancialPagamentosRoute() {
         title="Contas a Pagar"
         subtitle="Gerencie suas contas a pagar e despesas do negócio. Disponível nos planos Crescer e Escalar."
         requiredPlan="crescer"
+        preview="payables"
       />
     )
   }

@@ -321,6 +321,7 @@ export async function getSubscriptionStatusAction(): Promise<ActionResponse<any>
         features: plan.features_json,
       },
       subscription: subscriptionPayload,
+      user_email: user.email || null,
       next_invoice: nextInvoice,
       pending_change: pendingChange,
       active_refund: pickActiveRefund(refundCandidates, subscription?.id),

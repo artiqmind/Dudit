@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import { PlusIcon, MinusIcon, XIcon } from "@/lib/icons"
+import { Maximize2 } from "lucide-react"
 
 export interface ExploreMapStore {
     id: string
@@ -24,6 +26,9 @@ interface ExploreMapLibreProps {
     onSelectStore: (store: ExploreMapStore) => void
     radiusKm: number
     className?: string
+    isExpanded?: boolean
+    onToggleExpand?: () => void
+    onHideMap?: () => void
 }
 
 const OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
@@ -37,6 +42,9 @@ export function ExploreMapLibre({
     onSelectStore,
     radiusKm,
     className = "h-full min-h-[55vh] lg:min-h-0",
+    isExpanded = false,
+    onToggleExpand,
+    onHideMap,
 }: ExploreMapLibreProps) {
     const containerRef = useRef<HTMLDivElement>(null)
     const mapRef = useRef<any>(null)
@@ -44,9 +52,10 @@ export function ExploreMapLibre({
     const [mapReady, setMapReady] = useState(false)
     const [mapError, setMapError] = useState(false)
 
-    // Inicializa MapLibre + OpenFreeMap usando worker estático em /public (evita erro de MIME/chunk no Next.js)
+    // Inicializa MapLibre + OpenFreeMap usando worker estático em /public
     useEffect(() => {
         let cancelled = false
+        let resizeObserver: ResizeObserver | null = null
 
         const init = async () => {
             if (!containerRef.current) return
@@ -68,8 +77,6 @@ export function ExploreMapLibre({
                     attributionControl: { compact: true },
                 })
 
-                map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
-
                 map.on("load", () => {
                     if (!cancelled) setMapReady(true)
                 })
@@ -79,6 +86,13 @@ export function ExploreMapLibre({
                 })
 
                 mapRef.current = map
+
+                if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+                    resizeObserver = new ResizeObserver(() => {
+                        mapRef.current?.resize()
+                    })
+                    resizeObserver.observe(containerRef.current)
+                }
             } catch {
                 if (!cancelled) setMapError(true)
             }
@@ -88,6 +102,7 @@ export function ExploreMapLibre({
 
         return () => {
             cancelled = true
+            resizeObserver?.disconnect()
             markersRef.current.forEach(({ marker }) => marker.remove())
             markersRef.current = []
             if (mapRef.current) {
@@ -98,7 +113,7 @@ export function ExploreMapLibre({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // Atualiza zoom suavemente ao mudar o raio ou centro (sem recriar o mapa)
+    // Atualiza zoom suavemente ao mudar o raio ou centro
     useEffect(() => {
         const map = mapRef.current
         if (!map || !mapReady) return
@@ -140,9 +155,9 @@ export function ExploreMapLibre({
                 btn.type = "button"
                 btn.setAttribute("aria-label", store.name)
                 btn.className = [
-                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-md border transition-transform cursor-pointer",
+                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.16)] border transition-transform cursor-pointer",
                     isSelected
-                        ? "bg-brand-dark text-white border-brand-green scale-110 z-20"
+                        ? "bg-brand-dark text-white border-brand-dark scale-110 z-20"
                         : "bg-white text-brand-dark border-gray-200 hover:scale-105 z-10",
                 ].join(" ")
 
@@ -168,7 +183,7 @@ export function ExploreMapLibre({
                 }
 
                 const label = document.createElement("span")
-                label.className = "text-[11px] font-bold max-w-[110px] truncate"
+                label.className = "text-[11px] font-bold max-w-[115px] truncate"
                 label.textContent = store.name
 
                 btn.appendChild(avatarWrap)
@@ -193,6 +208,14 @@ export function ExploreMapLibre({
         }
     }, [stores, selectedStoreId, centerLat, centerLng, mapReady, onSelectStore])
 
+    const handleZoomIn = () => {
+        mapRef.current?.zoomIn({ duration: 250 })
+    }
+
+    const handleZoomOut = () => {
+        mapRef.current?.zoomOut({ duration: 250 })
+    }
+
     if (mapError) {
         return (
             <div className={`w-full rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface flex items-center justify-center text-sm text-brand-inactive-text dark:text-dark-body ${className}`}>
@@ -204,6 +227,57 @@ export function ExploreMapLibre({
     return (
         <div className={`relative w-full rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface ${className}`}>
             <div ref={containerRef} className="w-full h-full" />
+
+            {/* Controles flutuantes limpos estilo Airbnb (topo direito) */}
+            <div className="absolute top-3 right-3 z-20 flex flex-col items-center gap-2.5">
+                {onToggleExpand && (
+                    <button
+                        type="button"
+                        onClick={onToggleExpand}
+                        title={isExpanded ? "Sair da tela cheia" : "Expandir mapa"}
+                        aria-label={isExpanded ? "Sair da tela cheia" : "Expandir mapa"}
+                        className="w-10 h-10 rounded-full bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-[0_2px_8px_rgba(0,0,0,0.16)] border border-gray-200/80 dark:border-dark-border flex items-center justify-center hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-all cursor-pointer"
+                    >
+                        {isExpanded ? <XIcon size={16} strokeWidth={2.5} /> : <Maximize2 className="w-4 h-4" />}
+                    </button>
+                )}
+
+                {onHideMap && !isExpanded && (
+                    <button
+                        type="button"
+                        onClick={onHideMap}
+                        title="Ocultar mapa"
+                        aria-label="Ocultar mapa"
+                        className="w-10 h-10 rounded-full bg-white dark:bg-dark-surface text-brand-dark dark:text-dark-heading shadow-[0_2px_8px_rgba(0,0,0,0.16)] border border-gray-200/80 dark:border-dark-border flex items-center justify-center hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-all cursor-pointer"
+                    >
+                        <XIcon size={16} strokeWidth={2.5} />
+                    </button>
+                )}
+
+                {/* Pill de Zoom + / - estilo Airbnb */}
+                <div className="flex flex-col rounded-full bg-white dark:bg-dark-surface shadow-[0_2px_8px_rgba(0,0,0,0.16)] border border-gray-200/80 dark:border-dark-border overflow-hidden">
+                    <button
+                        type="button"
+                        onClick={handleZoomIn}
+                        title="Aumentar zoom"
+                        aria-label="Aumentar zoom"
+                        className="w-10 h-10 flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-colors cursor-pointer"
+                    >
+                        <PlusIcon size={16} strokeWidth={2.5} />
+                    </button>
+                    <div className="h-px w-6 mx-auto bg-gray-200 dark:bg-dark-border" />
+                    <button
+                        type="button"
+                        onClick={handleZoomOut}
+                        title="Diminuir zoom"
+                        aria-label="Diminuir zoom"
+                        className="w-10 h-10 flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-colors cursor-pointer"
+                    >
+                        <MinusIcon size={16} strokeWidth={2.5} />
+                    </button>
+                </div>
+            </div>
+
             {!mapReady && (
                 <div className="absolute inset-0 flex items-center justify-center bg-brand-gray/80 dark:bg-dark-surface/80 text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
                     Carregando mapa...

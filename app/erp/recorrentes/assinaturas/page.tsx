@@ -30,6 +30,7 @@ export default async function RecurringSubscriptionsRoute() {
                 title="Assinaturas de Clientes"
                 subtitle="Acompanhe as assinaturas ativas, as cobranças recorrentes, o crédito de serviços e as próximas execuções. Disponível exclusivamente no Plano Escalar."
                 requiredPlan="escalar"
+                preview="recurring-subscriptions"
             />
         )
     }

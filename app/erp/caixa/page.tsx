@@ -31,6 +31,7 @@ export default async function CashRegisterPageServer(props: { searchParams?: Pro
         title="Caixa (PDV)"
         subtitle="Gerencie o caixa do seu negócio com abertura e fechamento de sessões. Disponível nos planos Crescer e Escalar."
         requiredPlan="crescer"
+        preview="cash-register"
       />
     )
   }

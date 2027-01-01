@@ -27,6 +27,7 @@ export default async function FinancialRecebimentosRoute() {
         title="Contas a Receber"
         subtitle="Gerencie suas contas a receber e receitas do negócio. Disponível nos planos Crescer e Escalar."
         requiredPlan="crescer"
+        preview="receivables"
       />
     )
   }

@@ -28,6 +28,7 @@ export default async function FinancialTransactionsRoute() {
         title="Movimentações Financeiras"
         subtitle="Acompanhe todas as movimentações financeiras do seu negócio. Disponível nos planos Crescer e Escalar."
         requiredPlan="crescer"
+        preview="transactions"
       />
     )
   }

@@ -30,6 +30,7 @@ export default async function RecurringPlansRoute() {
                 title="Planos Recorrentes"
                 subtitle="Monte planos de cobrança recorrente com produtos e serviços, com cobrança automática no cartão pelo Mercado Pago. Disponível exclusivamente no Plano Escalar."
                 requiredPlan="escalar"
+                preview="recurring-plans"
             />
         )
     }

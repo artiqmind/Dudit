@@ -173,7 +173,18 @@ export function LimitStatusWidget() {
                                         className="h-9"
                                         onClick={() => {
                                             setIsOpen(false)
-                                            openPlanUpgrade(data.nextPlanSlug as "crescer" | "escalar")
+                                            openPlanUpgrade(data.nextPlanSlug as "crescer" | "escalar", {
+                                                feature: pageConfig.label,
+                                                usage:
+                                                    typeof limitItem.limit === "number" && limitItem.limit > 0
+                                                        ? {
+                                                              label: pageConfig.label,
+                                                              current: limitItem.current,
+                                                              limit: limitItem.limit,
+                                                              isMonthly: limitItem.isMonthly,
+                                                          }
+                                                        : undefined,
+                                            })
                                         }}
                                     >
                                         Fazer upgrade
