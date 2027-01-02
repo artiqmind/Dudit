@@ -7,9 +7,17 @@ import { HorizontalCarousel, ItemCard, VitrineCard } from "./shared-components"
 import { CommunityVideosCarousel } from "./CommunityVideosCarousel"
 import { ExplorarViewControls } from "./ExplorarViewControls"
 import { ExplorarMobileControls } from "./ExplorarMobileControls"
-import BottomSheet from "@/components/BottomSheet"
+import { ExplorarFiltersBottomSheet, type AppliedFilters } from "./ExplorarFiltersBottomSheet"
+import { ExplorarSortBottomSheet } from "./ExplorarSortBottomSheet"
+import {
+    FALLBACK_CATEGORIES,
+    FALLBACK_PARTNER_CATEGORIES,
+    FALLBACK_SERVICE_CATEGORIES,
+    type SortOption,
+} from "./explorar-constants"
+import { matchesDeliveryFilter, type DeliveryFilter } from "./explorar-filters"
 import { Button, FormSection, InfoCard } from "@/components/reusable"
-import { CheckIcon, MapPinIcon, XIcon } from "@/lib/icons"
+import { MapPinIcon, XIcon } from "@/lib/icons"
 import { isStoreDeliveryActive } from "@/lib/services/location.service"
 import type { LocationContext } from "@/lib/utils/location-label"
 import type { ExploreMapStore } from "@/components/map/ExploreMapLibre"
@@ -19,33 +27,20 @@ const ExploreMapLibre = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="w-full h-full min-h-[55vh] lg:min-h-0 rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface animate-pulse flex items-center justify-center text-xs font-semibold text-brand-inactive-text">
+            <div className="w-full h-full min-h-[55vh] lg:min-h-0 rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-background animate-pulse flex items-center justify-center text-xs font-semibold text-brand-inactive-text">
                 Carregando mapa...
             </div>
         ),
     }
 )
 
-type RadiusOption = 5 | 10 | 15 | 20
-type DiscoveryFilter = "tudo" | "lojas" | "delivery" | "servicos" | "assinaturas"
-type DiscoverySort = "relevancia" | "distancia" | "avaliacao"
 type DesktopMapMode = "split" | "full" | "hidden"
 type MobileSheetState = "collapsed" | "half" | "full"
 
-const RADIUS_OPTIONS: RadiusOption[] = [5, 10, 15, 20]
-
-const FILTER_LABELS: Record<DiscoveryFilter, string> = {
-    tudo: "Tudo",
-    lojas: "Lojas",
-    delivery: "Delivery",
-    servicos: "Serviços",
-    assinaturas: "Assinaturas",
-}
-
-const SORT_OPTIONS: Array<{ id: DiscoverySort; label: string }> = [
-    { id: "relevancia", label: "Mais relevantes" },
-    { id: "distancia", label: "Mais próximos" },
-    { id: "avaliacao", label: "Melhor avaliados" },
+const DISCOVERY_SORT_OPTIONS: { value: SortOption; label: string }[] = [
+    { value: "relevancia", label: "Mais relevantes" },
+    { value: "distancia", label: "Mais próximos" },
+    { value: "avaliacao", label: "Melhor avaliados" },
 ]
 
 // Mesma curva spring do BottomSheet nativo da Dudit
@@ -85,9 +80,15 @@ export function ExploreDiscoveryClient({
     locationContext,
     categoriesSlot,
 }: ExploreDiscoveryClientProps) {
-    const [radiusKm, setRadiusKm] = useState<RadiusOption>(10)
-    const [activeFilter, setActiveFilter] = useState<DiscoveryFilter>("tudo")
-    const [sortBy, setSortBy] = useState<DiscoverySort>("relevancia")
+    const [currentType, setCurrentType] = useState<string>("tudo")
+    const [selectedCategories, setSelectedCategories] = useState<string[]>([])
+    const [minPrice, setMinPrice] = useState<string | number>("")
+    const [maxPrice, setMaxPrice] = useState<string | number>("")
+    const [promoOn, setPromoOn] = useState(false)
+    const [minRating, setMinRating] = useState<number | null>(null)
+    const [deliveryFilter, setDeliveryFilter] = useState<DeliveryFilter>("")
+    const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(10)
+    const [sortBy, setSortBy] = useState<SortOption>("relevancia")
     const [desktopMapMode, setDesktopMapMode] = useState<DesktopMapMode>("split")
     const [mobileSheet, setMobileSheet] = useState<MobileSheetState>("half")
     const [selectedMapStore, setSelectedMapStore] = useState<ExploreMapStore | null>(null)
@@ -97,12 +98,39 @@ export function ExploreDiscoveryClient({
 
     const hasPlans = plans.length > 0
     const hasCoords = Boolean(centerCoords?.lat && centerCoords?.lng)
+    const effectiveRadiusKm = maxDistanceKm ?? 10
+
+    const typeOptions = useMemo(() => {
+        const opts = [
+            { value: "tudo", label: "Tudo" },
+            { value: "vitrines", label: "Lojas" },
+            { value: "produtos", label: "Produtos" },
+            { value: "servicos", label: "Serviços" },
+        ]
+        if (hasPlans) opts.push({ value: "planos", label: "Assinaturas" })
+        return opts
+    }, [hasPlans])
 
     const withinRadius = (item: any) => {
-        if (!hasCoords) return true
+        if (!hasCoords || !maxDistanceKm) return true
         const d = item?.distance_km ?? item?.partners?.distance_km
         if (typeof d !== "number" || !Number.isFinite(d)) return true
-        return d <= radiusKm
+        return d <= maxDistanceKm
+    }
+
+    const matchesCommonItemFilters = (item: any) => {
+        if (!withinRadius(item)) return false
+        if (minRating && Number(item?.rating ?? item?.partners?.rating ?? 0) < minRating) return false
+        if (deliveryFilter && !matchesDeliveryFilter(item, deliveryFilter)) return false
+        if (promoOn && !(item?.originalPrice && Number(item.originalPrice) > Number(item.price))) return false
+        const price = Number(item?.price ?? 0)
+        if (minPrice !== "" && Number.isFinite(Number(minPrice)) && price < Number(minPrice)) return false
+        if (maxPrice !== "" && Number.isFinite(Number(maxPrice)) && price > Number(maxPrice)) return false
+        if (selectedCategories.length > 0) {
+            const cat = String(item?.category || "").toLowerCase()
+            if (!selectedCategories.some((c) => c.toLowerCase() === cat)) return false
+        }
+        return true
     }
 
     const sortList = <T extends Record<string, any>>(list: T[]): T[] => {
@@ -120,48 +148,48 @@ export function ExploreDiscoveryClient({
     }
 
     const filteredStores = useMemo(() => {
+        if (currentType === "produtos" || currentType === "servicos" || currentType === "planos") {
+            return []
+        }
         const list = stores.filter((store) => {
             if (!withinRadius(store)) return false
-            if (activeFilter === "delivery") {
+            if (minRating && Number(store?.rating ?? 0) < minRating) return false
+            if (deliveryFilter === "entrega") {
                 return isStoreDeliveryActive(store?.delivery_settings ?? store?.partners?.delivery_settings)
             }
-            if (activeFilter === "servicos") {
-                return Boolean(store?.has_services || store?.type === "services_only")
+            if (selectedCategories.length > 0) {
+                const cat = String(store?.category || "").toLowerCase()
+                if (!selectedCategories.some((c) => c.toLowerCase() === cat)) return false
             }
             return true
         })
         return sortList(list)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stores, radiusKm, activeFilter, sortBy, hasCoords])
+    }, [stores, maxDistanceKm, currentType, minRating, deliveryFilter, selectedCategories, sortBy, hasCoords])
 
     const filteredItems = useMemo(() => {
-        if (activeFilter === "lojas" || activeFilter === "servicos" || activeFilter === "assinaturas") return []
-        const list = items.filter((item) => {
-            if (!withinRadius(item)) return false
-            if (activeFilter === "delivery") {
-                return isStoreDeliveryActive(item?.delivery_settings ?? item?.partners?.delivery_settings)
-            }
-            return true
-        })
-        return sortList(list)
+        if (currentType === "vitrines" || currentType === "servicos" || currentType === "planos") return []
+        return sortList(items.filter(matchesCommonItemFilters))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [items, radiusKm, activeFilter, sortBy, hasCoords])
+    }, [items, maxDistanceKm, currentType, minRating, deliveryFilter, promoOn, minPrice, maxPrice, selectedCategories, sortBy, hasCoords])
 
     const filteredServices = useMemo(() => {
-        if (activeFilter === "lojas" || activeFilter === "delivery" || activeFilter === "assinaturas") return []
-        return sortList(services.filter((item) => withinRadius(item)))
+        if (currentType === "vitrines" || currentType === "produtos" || currentType === "planos") return []
+        return sortList(services.filter(matchesCommonItemFilters))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [services, radiusKm, activeFilter, sortBy, hasCoords])
+    }, [services, maxDistanceKm, currentType, minRating, deliveryFilter, promoOn, minPrice, maxPrice, selectedCategories, sortBy, hasCoords])
 
     const filteredPlans = useMemo(() => {
         if (!hasPlans) return []
-        if (activeFilter !== "tudo" && activeFilter !== "assinaturas") return []
-        return sortList(plans.filter((item) => withinRadius(item)))
+        if (currentType !== "tudo" && currentType !== "planos") return []
+        return sortList(plans.filter(matchesCommonItemFilters))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [plans, radiusKm, activeFilter, sortBy, hasCoords, hasPlans])
+    }, [plans, maxDistanceKm, currentType, minRating, deliveryFilter, promoOn, minPrice, maxPrice, selectedCategories, sortBy, hasCoords, hasPlans])
 
+    // No mapa sempre mostramos as lojas dentro do raio (ou filtradas)
     const mapStores = useMemo<ExploreMapStore[]>(() => {
-        return filteredStores
+        const sourceStores = filteredStores.length > 0 ? filteredStores : stores.filter(withinRadius)
+        return sourceStores
             .map((store) => {
                 const rawP = Array.isArray(store?.partners) ? store.partners[0] : store?.partners
                 const lat = Number(store?.latitude ?? rawP?.latitude)
@@ -180,42 +208,62 @@ export function ExploreDiscoveryClient({
                 }
             })
             .filter(Boolean) as ExploreMapStore[]
-    }, [filteredStores])
-
-    const filterPills: Array<{ id: DiscoveryFilter; label: string }> = [
-        { id: "tudo", label: "Tudo" },
-        { id: "lojas", label: "Lojas" },
-        { id: "delivery", label: "Delivery" },
-        { id: "servicos", label: "Serviços" },
-        ...(hasPlans ? [{ id: "assinaturas" as const, label: "Assinaturas" }] : []),
-    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filteredStores, stores, maxDistanceKm, hasCoords])
 
     const activeFilterChips = useMemo(() => {
         const chips: Array<{ key: string; label: string; value: string; onRemove: () => void }> = []
-        if (activeFilter !== "tudo") {
+        if (currentType !== "tudo") {
+            const label = typeOptions.find((t) => t.value === currentType)?.label || currentType
             chips.push({
                 key: "tipo",
                 label: "Tipo",
-                value: FILTER_LABELS[activeFilter],
-                onRemove: () => {
-                    setActiveFilter("tudo")
-                    setSelectedMapStore(null)
-                },
+                value: label,
+                onRemove: () => setCurrentType("tudo"),
             })
         }
-        if (hasCoords && radiusKm !== 10) {
+        if (hasCoords && maxDistanceKm && maxDistanceKm !== 10) {
             chips.push({
                 key: "raio",
-                label: "Raio",
-                value: `Até ${radiusKm} km`,
-                onRemove: () => {
-                    setRadiusKm(10)
-                    setSelectedMapStore(null)
-                },
+                label: "Distância",
+                value: `Até ${maxDistanceKm} km`,
+                onRemove: () => setMaxDistanceKm(10),
+            })
+        }
+        if (deliveryFilter) {
+            chips.push({
+                key: "entrega",
+                label: "Entrega",
+                value: deliveryFilter === "entrega" ? "Com entrega" : deliveryFilter === "retirada" ? "Retirada" : "Frete grátis",
+                onRemove: () => setDeliveryFilter(""),
+            })
+        }
+        if (minRating) {
+            chips.push({
+                key: "avaliacao",
+                label: "Avaliação",
+                value: `${minRating}+ estrelas`,
+                onRemove: () => setMinRating(null),
+            })
+        }
+        if (promoOn) {
+            chips.push({
+                key: "promo",
+                label: "Ofertas",
+                value: "Em promoção",
+                onRemove: () => setPromoOn(false),
+            })
+        }
+        if (selectedCategories.length > 0) {
+            chips.push({
+                key: "categoria",
+                label: "Categoria",
+                value: selectedCategories[0],
+                onRemove: () => setSelectedCategories([]),
             })
         }
         if (sortBy !== "relevancia") {
-            const sortLabel = SORT_OPTIONS.find((s) => s.id === sortBy)?.label || sortBy
+            const sortLabel = DISCOVERY_SORT_OPTIONS.find((s) => s.value === sortBy)?.label || sortBy
             chips.push({
                 key: "ordem",
                 label: "Ordem",
@@ -224,9 +272,34 @@ export function ExploreDiscoveryClient({
             })
         }
         return chips
-    }, [activeFilter, radiusKm, sortBy, hasCoords])
+    }, [currentType, typeOptions, hasCoords, maxDistanceKm, deliveryFilter, minRating, promoOn, selectedCategories, sortBy])
 
     const activeFiltersCount = activeFilterChips.length
+
+    const handleApplyFilters = (filters: AppliedFilters) => {
+        setCurrentType(filters.type || "tudo")
+        setSelectedCategories(filters.categories || [])
+        setMinPrice(filters.minPrice ?? "")
+        setMaxPrice(filters.maxPrice ?? "")
+        setPromoOn(Boolean(filters.promoOn))
+        setMinRating(filters.minRating ?? null)
+        setDeliveryFilter(filters.delivery || "")
+        setMaxDistanceKm(filters.maxDistanceKm ?? 10)
+        setSelectedMapStore(null)
+    }
+
+    const handleClearFilters = () => {
+        setCurrentType("tudo")
+        setSelectedCategories([])
+        setMinPrice("")
+        setMaxPrice("")
+        setPromoOn(false)
+        setMinRating(null)
+        setDeliveryFilter("")
+        setMaxDistanceKm(10)
+        setSortBy("relevancia")
+        setSelectedMapStore(null)
+    }
 
     const effectiveCenter = useMemo(() => {
         if (centerCoords) return centerCoords
@@ -269,51 +342,33 @@ export function ExploreDiscoveryClient({
         })
     }
 
-    const optionRowClass = (selected: boolean) =>
-        `w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-medium transition-colors cursor-pointer ${
-            selected
-                ? "border-brand-green bg-brand-green/5 text-brand-dark dark:text-dark-heading font-bold"
-                : "border-brand-border dark:border-dark-border text-brand-dark dark:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/30"
-        }`
-
     const discoveryFeedContent = (
         <div className="space-y-8 min-w-0">
-            {/* 1. Vídeos da Comunidade */}
-            {communityVideos.length > 0 && activeFilter === "tudo" && (
+            {communityVideos.length > 0 && currentType === "tudo" && (
                 <CommunityVideosCarousel
                     videos={communityVideos}
                     citySlug={citySlug}
                 />
             )}
 
-            {/* 2. Lojas perto de você */}
             {filteredStores.length > 0 && (
-                <FormSection
-                    title={citySlug === "brasil" ? "Lojas em destaque" : `Lojas perto de você (${filteredStores.length})`}
-                    hasSeparator
-                >
-                    <div
-                        className={`grid gap-4 ${
-                            desktopMapMode === "hidden"
-                                ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                                : "grid-cols-1 sm:grid-cols-2"
-                        }`}
-                    >
-                        {filteredStores.slice(0, 12).map((store: any) => (
-                            <VitrineCard
-                                key={store.id}
-                                vitrine={store}
-                                userCoords={centerCoords}
-                                locationContext={locationContext}
-                                className="w-full"
-                                showOpenStatus={activeFilter === "delivery"}
-                            />
-                        ))}
-                    </div>
-                </FormSection>
+                <HorizontalCarousel
+                    title={citySlug === "brasil" ? "Lojas e vitrines" : "Lojas e vitrines pertinho de você!"}
+                    items={filteredStores}
+                    seeAllHref={`/explorar/${citySlug}?type=vitrines`}
+                    renderItem={(item: any) => (
+                        <VitrineCard
+                            vitrine={item}
+                            userCoords={centerCoords}
+                            locationContext={locationContext}
+                            className="w-full"
+                            showOpenStatus={deliveryFilter === "entrega"}
+                        />
+                    )}
+                    itemWidthClass="w-[270px] sm:w-[320px]"
+                />
             )}
 
-            {/* 3. Assinaturas (só aparece quando existir pelo menos 1 ativa) */}
             {filteredPlans.length > 0 && (
                 <HorizontalCarousel
                     title="Assinaturas e clubes"
@@ -331,12 +386,11 @@ export function ExploreDiscoveryClient({
                 />
             )}
 
-            {/* 4. Produtos em destaque perto de você */}
             {filteredItems.length > 0 && (
                 <HorizontalCarousel
-                    title={activeFilter === "delivery" ? "Delivery perto de você" : "Destaques perto de você"}
+                    title={deliveryFilter === "entrega" ? "Delivery perto de você" : "Destaques perto de você"}
                     items={filteredItems}
-                    seeAllHref={activeFilter === "delivery" ? `/delivery/${citySlug}` : "/produtos"}
+                    seeAllHref={deliveryFilter === "entrega" ? `/delivery/${citySlug}` : "/produtos"}
                     renderItem={(item: any) => (
                         <ItemCard
                             product={item}
@@ -349,7 +403,6 @@ export function ExploreDiscoveryClient({
                 />
             )}
 
-            {/* 5. Serviços perto de você */}
             {filteredServices.length > 0 && (
                 <HorizontalCarousel
                     title="Serviços perto de você"
@@ -370,25 +423,16 @@ export function ExploreDiscoveryClient({
             {!hasAnyResults && (
                 <InfoCard
                     color="gray"
-                    title={`Nada encontrado em até ${radiusKm} km com esse filtro`}
-                    message={radiusKm < 20
-                        ? "Tente aumentar o raio nos filtros para 15 km ou 20 km, ou limpe o filtro selecionado."
-                        : "Explore as categorias abaixo ou navegue por Produtos em todo o Brasil."}
+                    title="Nada encontrado com os filtros atuais"
+                    message="Tente aumentar a distância ou limpar os filtros para ver mais opções na sua região."
                     rightElement={
-                        radiusKm < 20 ? (
-                            <Button size="sm" onClick={() => setRadiusKm(20)}>
-                                Aumentar para 20 km
-                            </Button>
-                        ) : (
-                            <Button size="sm" onClick={() => setActiveFilter("tudo")}>
-                                Ver tudo
-                            </Button>
-                        )
+                        <Button size="sm" onClick={handleClearFilters}>
+                            Limpar filtros
+                        </Button>
                     }
                 />
             )}
 
-            {/* Categorias e estados (SEO + navegação) */}
             {categoriesSlot && (
                 <div className="space-y-8 pt-2">
                     {categoriesSlot}
@@ -397,7 +441,6 @@ export function ExploreDiscoveryClient({
         </div>
     )
 
-    // Card limpo da loja selecionada: sem cabeçalho "Loja selecionada", botão filled no canto do banner
     const renderSelectedStoreOverlay = (positionClass: string) => (
         <AnimatePresence>
             {selectedMapStore && (
@@ -427,6 +470,7 @@ export function ExploreDiscoveryClient({
                             userCoords={centerCoords}
                             locationContext={locationContext}
                             className="w-full"
+                            hideCategory={true}
                             showOpenStatus={true}
                         />
                     </div>
@@ -435,27 +479,26 @@ export function ExploreDiscoveryClient({
         </AnimatePresence>
     )
 
-    const summaryCountLabel = filteredStores.length === 1
+    const summaryCountLabel = mapStores.length === 1
         ? `1 loja em ${cityDisplay}`
-        : `${filteredStores.length} lojas em ${cityDisplay}`
+        : `${mapStores.length} lojas em ${cityDisplay}`
 
     return (
         <section className="flex flex-col bg-white dark:bg-dark-background w-full overflow-x-clip">
-            {/* ==================== DESKTOP (lg+): Split / Fullscreen / Hidden com transições suaves ==================== */}
-            <div className="hidden lg:flex w-full min-h-[calc(100dvh-108px)] relative">
-                {/* Painel da Lista (some suavemente no modo fullscreen) */}
+            {/* ==================== DESKTOP (lg+): max-w-[1400px] alinhado com o Header (Split / Fullscreen / Hidden) ==================== */}
+            <div className="hidden lg:flex w-full mx-auto max-w-[1400px] px-4 xl:px-0 min-h-[calc(100dvh-108px)] relative gap-0">
                 <motion.div
                     initial={false}
                     animate={{
-                        width: desktopMapMode === "full" ? "0%" : desktopMapMode === "hidden" ? "100%" : "50%",
+                        width: desktopMapMode === "full" ? "0%" : desktopMapMode === "hidden" ? "100%" : "58%",
                         opacity: desktopMapMode === "full" ? 0 : 1,
                     }}
                     transition={SMOOTH_TWEEN}
                     className={`min-w-0 overflow-x-hidden ${
                         desktopMapMode === "full" ? "pointer-events-none overflow-hidden" : ""
-                    } ${desktopMapMode === "split" ? "border-r border-brand-border dark:border-dark-border" : ""}`}
+                    }`}
                 >
-                    <div className={`${desktopMapMode === "hidden" ? "mx-auto max-w-[1400px]" : ""} px-6 py-5 pb-20 space-y-6 min-w-0`}>
+                    <div className={`${desktopMapMode === "split" ? "pr-6" : ""} py-6 pb-20 space-y-6 min-w-0`}>
                         <FormSection
                             title={citySlug === "brasil" ? "Explorar na Dudit" : `Explorar em ${cityDisplay}`}
                             description="Descubra lojas, vídeos, produtos e serviços perto de você."
@@ -472,16 +515,15 @@ export function ExploreDiscoveryClient({
                     </div>
                 </motion.div>
 
-                {/* Painel do Mapa (expande suavemente de 50% para 100% ou recolhe para 0%) */}
                 <motion.div
                     initial={false}
                     animate={{
-                        width: desktopMapMode === "hidden" ? "0%" : desktopMapMode === "full" ? "100%" : "50%",
+                        width: desktopMapMode === "hidden" ? "0%" : desktopMapMode === "full" ? "100%" : "42%",
                         opacity: desktopMapMode === "hidden" ? 0 : 1,
                     }}
                     transition={SMOOTH_TWEEN}
-                    className={`sticky top-[108px] h-[calc(100dvh-108px)] bg-brand-gray dark:bg-dark-border/20 overflow-hidden ${
-                        desktopMapMode === "hidden" ? "pointer-events-none p-0" : "p-3"
+                    className={`sticky top-[124px] h-[calc(100dvh-144px)] my-6 overflow-hidden ${
+                        desktopMapMode === "hidden" ? "pointer-events-none" : ""
                     }`}
                 >
                     <div className="relative w-full h-full">
@@ -508,7 +550,7 @@ export function ExploreDiscoveryClient({
                             stores={mapStores}
                             selectedStoreId={selectedMapStore?.id ?? null}
                             onSelectStore={setSelectedMapStore}
-                            radiusKm={radiusKm}
+                            radiusKm={effectiveRadiusKm}
                             className="h-full"
                             isExpanded={desktopMapMode === "full"}
                             onToggleExpand={() => setDesktopMapMode((prev) => (prev === "full" ? "split" : "full"))}
@@ -518,7 +560,6 @@ export function ExploreDiscoveryClient({
                     </div>
                 </motion.div>
 
-                {/* Botão flutuante estilo Airbnb quando o mapa está oculto */}
                 <AnimatePresence>
                     {desktopMapMode === "hidden" && (
                         <motion.button
@@ -539,13 +580,14 @@ export function ExploreDiscoveryClient({
 
             {/* ==================== MOBILE & TABLET (< lg): ExplorarMobileControls + Mapa + Sheet com Spring ==================== */}
             <div className="lg:hidden relative w-full">
-                {/* Controles nativos de Filtros e Ordenar (mesmo padrão de Delivery/Produtos/Serviços) */}
                 <ExplorarMobileControls
                     activeFiltersCount={activeFiltersCount}
                     onOpenFilters={() => setIsFiltersOpen(true)}
                     onOpenSort={() => setIsSortOpen(true)}
                     isVisible={true}
                     reserveHeaderSpace={false}
+                    activeVertical="all"
+                    citySlug={citySlug}
                 />
 
                 <AnimatePresence mode="wait">
@@ -567,7 +609,6 @@ export function ExploreDiscoveryClient({
 
                             {discoveryFeedContent}
 
-                            {/* Botão flutuante "Mapa" animado acima do menu inferior */}
                             <motion.button
                                 type="button"
                                 initial={{ opacity: 0, y: 16, scale: 0.92 }}
@@ -590,7 +631,6 @@ export function ExploreDiscoveryClient({
                             transition={SMOOTH_TWEEN}
                             className="relative w-full h-[calc(100dvh-135px)] mt-12 overflow-hidden"
                         >
-                            {/* Mapa ao fundo */}
                             <div className="absolute inset-0">
                                 <ExploreMapLibre
                                     centerLat={effectiveCenter.lat}
@@ -601,15 +641,13 @@ export function ExploreDiscoveryClient({
                                         setSelectedMapStore(store)
                                         setMobileSheet("collapsed")
                                     }}
-                                    radiusKm={radiusKm}
+                                    radiusKm={effectiveRadiusKm}
                                     className="h-full rounded-none border-0"
                                 />
                             </div>
 
-                            {/* Card da loja selecionada acima do sheet colapsado */}
                             {mobileSheet === "collapsed" && renderSelectedStoreOverlay("absolute bottom-[78px] left-3 right-3")}
 
-                            {/* Bottom Sheet arrastável com a mesma curva spring do BottomSheet nativo */}
                             <motion.div
                                 initial={false}
                                 animate={{
@@ -641,113 +679,46 @@ export function ExploreDiscoveryClient({
                 </AnimatePresence>
             </div>
 
-            {/* BottomSheet nativo de Filtros (Tipo + Raio) */}
-            <BottomSheet
+            {/* Modais REAIS já usados em Delivery/Produtos/Serviços */}
+            <ExplorarFiltersBottomSheet
                 isOpen={isFiltersOpen}
                 onClose={() => setIsFiltersOpen(false)}
-                title="Filtros"
-                footer={
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setActiveFilter("tudo")
-                                setRadiusKm(10)
-                                setSelectedMapStore(null)
-                            }}
-                            className="flex-1"
-                        >
-                            Limpar
-                        </Button>
-                        <Button
-                            onClick={() => setIsFiltersOpen(false)}
-                            className="flex-1"
-                        >
-                            Ver resultados
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="space-y-6 pb-4">
-                    <section>
-                        <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">O que mostrar</h4>
-                        <div className="space-y-2">
-                            {filterPills.map((pill) => {
-                                const selected = activeFilter === pill.id
-                                return (
-                                    <button
-                                        key={pill.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setActiveFilter(pill.id)
-                                            setSelectedMapStore(null)
-                                        }}
-                                        className={optionRowClass(selected)}
-                                    >
-                                        <span>{pill.label}</span>
-                                        {selected && <CheckIcon size={16} className="text-brand-green" />}
-                                    </button>
-                                )
-                            })}
-                        </div>
-                    </section>
+                onApply={handleApplyFilters}
+                onClear={handleClearFilters}
+                onCitySelect={() => setIsFiltersOpen(false)}
+                selectedCitySlug={citySlug}
+                formatCitySlug={() => cityDisplay}
+                currentType={currentType}
+                selectedCategories={selectedCategories}
+                minPrice={minPrice}
+                maxPrice={maxPrice}
+                promoOn={promoOn}
+                typeOptions={typeOptions}
+                productCategories={FALLBACK_CATEGORIES}
+                serviceCategories={FALLBACK_SERVICE_CATEGORIES}
+                partnerCategories={FALLBACK_PARTNER_CATEGORIES}
+                minRating={minRating}
+                delivery={deliveryFilter}
+                maxDistanceKm={maxDistanceKm}
+                filterConfig={{
+                    showType: true,
+                    showDistance: hasCoords,
+                    showStoreFilters: true,
+                    showPrice: true,
+                    showPromo: true,
+                    showRating: true,
+                    showCondition: false,
+                    showShipping: false,
+                }}
+            />
 
-                    {hasCoords && (
-                        <section>
-                            <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">Raio de distância</h4>
-                            <div className="grid grid-cols-4 gap-2">
-                                {RADIUS_OPTIONS.map((km) => {
-                                    const selected = radiusKm === km
-                                    return (
-                                        <button
-                                            key={km}
-                                            type="button"
-                                            onClick={() => {
-                                                setRadiusKm(km)
-                                                setSelectedMapStore(null)
-                                            }}
-                                            className={`py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                                                selected
-                                                    ? "border-brand-green bg-brand-green/10 text-brand-dark dark:text-dark-heading"
-                                                    : "border-brand-border dark:border-dark-border text-brand-inactive-text hover:text-brand-dark"
-                                            }`}
-                                        >
-                                            Até {km} km
-                                        </button>
-                                    )
-                                })}
-                            </div>
-                        </section>
-                    )}
-                </div>
-            </BottomSheet>
-
-            {/* BottomSheet nativo de Ordenar */}
-            <BottomSheet
+            <ExplorarSortBottomSheet
                 isOpen={isSortOpen}
                 onClose={() => setIsSortOpen(false)}
-                title="Ordenar por"
-            >
-                <div className="space-y-2 pb-4">
-                    {SORT_OPTIONS.map((opt) => {
-                        const selected = sortBy === opt.id
-                        return (
-                            <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                    setSortBy(opt.id)
-                                    setIsSortOpen(false)
-                                }}
-                                className={optionRowClass(selected)}
-                            >
-                                <span>{opt.label}</span>
-                                {selected && <CheckIcon size={16} className="text-brand-green" />}
-                            </button>
-                        )
-                    })}
-                </div>
-            </BottomSheet>
+                sortBy={sortBy}
+                onSortChange={setSortBy}
+                sortOptions={DISCOVERY_SORT_OPTIONS}
+            />
         </section>
     )
 }

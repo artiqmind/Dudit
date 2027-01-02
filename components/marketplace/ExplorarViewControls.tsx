@@ -51,7 +51,7 @@ export function ExplorarViewControls({
                     Ordenar
                 </Button>
 
-                {(hasActiveFilters || Boolean(leadingBadge)) && (
+                {(hasActiveFilters || activeFilterChips.length > 0 || Boolean(leadingBadge)) && (
                     <div className="h-8 w-px bg-gray-100 dark:bg-dark-border/50 shrink-0 hidden lg:block" />
                 )}
 

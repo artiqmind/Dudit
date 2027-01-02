@@ -1,9 +1,10 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useEffect, useState } from "react"
 import Link from "next/link"
 import { CheckIcon } from "@/lib/icons"
-import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import { UserProfileImage } from "@/lib/utils/UserProfileImage"
+import { getStoreUrl } from "@/lib/utils/url-generator"
 import {
   getCityCouponAndCashbackStoresAction,
   type CityOfferStore,
@@ -21,12 +22,11 @@ export interface CityOffersCarouselProps {
   excludeCategory?: string | null
   title?: string
   subtitle?: string
+  seeAllHref?: string
   limit?: number
   className?: string
   compact?: boolean
 }
-
-type OfferFilter = "all" | "coupon" | "cashback"
 
 interface PromoHeadline {
   line1: string
@@ -60,9 +60,9 @@ function hashString(input: string): number {
   return Math.abs(hash)
 }
 
-function getPromoHeadline(store: CityOfferStore, showCashbackMode: boolean): PromoHeadline {
+function getPromoHeadline(store: CityOfferStore): PromoHeadline {
   const seed = hashString(store.storeId || store.storeSlug || store.storeName)
-  if (showCashbackMode || !store.topCoupon) {
+  if (!store.topCoupon) {
     return CASHBACK_HEADLINES[seed % CASHBACK_HEADLINES.length]
   }
   if (store.topCoupon.firstPurchaseOnly) {
@@ -89,8 +89,8 @@ interface OrangeStubDisplay {
   mainFontSize: string
 }
 
-function getOrangeStubDisplay(store: CityOfferStore, showCashbackMode: boolean): OrangeStubDisplay {
-  if ((showCashbackMode || !store.topCoupon) && store.cashbackPercentage) {
+function getOrangeStubDisplay(store: CityOfferStore): OrangeStubDisplay {
+  if (!store.topCoupon && store.cashbackPercentage) {
     const pct = `${formatPercentPtBr(store.cashbackPercentage)}%`
     return {
       main: pct,
@@ -156,35 +156,45 @@ function getStoreNameFontSize(name: string): string {
   return "3.0cqw"
 }
 
-function CouponBannerCard({
+export function CouponBannerCard({
   store,
-  showCashbackMode,
   isCopied,
   onCopyCoupon,
 }: {
   store: CityOfferStore
-  showCashbackMode: boolean
   isCopied: boolean
   onCopyCoupon: (e: React.MouseEvent, code: string) => void
 }) {
-  const avatarUrl = store.storeAvatar ? getR2ImageUrl(store.storeAvatar) : null
-  const headline = getPromoHeadline(store, showCashbackMode)
-  const stub = getOrangeStubDisplay(store, showCashbackMode)
-  const activeCoupon = !showCashbackMode ? store.topCoupon : null
+  const headline = getPromoHeadline(store)
+  const stub = getOrangeStubDisplay(store)
+  const activeCoupon = store.topCoupon
   const ticketMainText = activeCoupon ? activeCoupon.code : "CASHBACK"
   const showSecondaryCashbackPill = Boolean(activeCoupon && store.cashbackPercentage)
+  const storeHref = getStoreUrl({
+    id: store.storeId,
+    short_id: store.storeShortId,
+    slug: store.storeSlug,
+    name: store.storeName,
+    city: store.city,
+    state: store.state,
+  })
 
   return (
-    <Link
-      href={`/loja/${encodeURIComponent(store.storeSlug)}`}
-      className="group relative block w-full aspect-[467/200] rounded-2xl overflow-hidden border border-brand-border/80 dark:border-dark-border shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 select-none"
+    <div
+      className="relative block w-full aspect-[467/200] rounded-2xl overflow-hidden border border-brand-border/80 dark:border-dark-border select-none"
       style={{ containerType: "inline-size" }}
-      aria-label={
-        activeCoupon
-          ? `${store.storeName} — Cupom ${activeCoupon.code} (${activeCoupon.label})`
-          : `${store.storeName} — ${store.cashbackPercentage}% de cashback`
-      }
     >
+      {/* Stretched store link (kept as sibling of copy button so clicking copy never triggers navigation) */}
+      <Link
+        href={storeHref}
+        className="absolute inset-0 z-10"
+        aria-label={
+          activeCoupon
+            ? `${store.storeName} — Cupom ${activeCoupon.code} (${activeCoupon.label})`
+            : `${store.storeName} — ${store.cashbackPercentage}% de cashback`
+        }
+      />
+
       {/* Banner background */}
       <img
         src="/images/banners/Cupom.jpeg"
@@ -195,9 +205,9 @@ function CouponBannerCard({
         className="absolute inset-0 w-full h-full object-cover pointer-events-none"
       />
 
-      {/* Left Cream Area: Store Logo + Store Name */}
+      {/* Left Cream Area: Store Logo (or VitrineCard-style UserProfileImage fallback) + Store Name */}
       <div
-        className="absolute flex flex-col items-center justify-center text-center"
+        className="absolute flex flex-col items-center justify-center text-center pointer-events-none"
         style={{
           left: "3.5%",
           top: "6%",
@@ -206,27 +216,17 @@ function CouponBannerCard({
           gap: "2.2cqw",
         }}
       >
-        <div
-          className="rounded-xl overflow-hidden bg-white border border-black/10 shadow-sm flex items-center justify-center shrink-0"
-          style={{ width: "13.8cqw", height: "13.8cqw" }}
-        >
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={store.storeName}
-              className="w-full h-full object-cover"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span
-              className="font-extrabold text-[#09211b] leading-none"
-              style={{ fontSize: "5.4cqw" }}
-            >
-              {store.storeName.slice(0, 1).toUpperCase()}
-            </span>
-          )}
-        </div>
+        <UserProfileImage
+          fullName={store.storeName}
+          imageUrl={store.storeAvatar}
+          className="shrink-0"
+          style={{
+            width: "14.2cqw",
+            height: "14.2cqw",
+            fontSize: "5.4cqw",
+            lineHeight: 1,
+          }}
+        />
 
         <p
           className="font-extrabold text-[#09211b] leading-[1.12] tracking-tight line-clamp-2 break-words w-full px-[1cqw]"
@@ -260,17 +260,17 @@ function CouponBannerCard({
         }}
       >
         <span
-          className="font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-sm whitespace-nowrap"
+          className="font-extrabold text-white leading-[1.08] tracking-tight whitespace-nowrap"
           style={{ fontSize: "4.15cqw" }}
         >
           {headline.line1}
         </span>
         <span
-          className="font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-sm whitespace-nowrap"
+          className="font-extrabold text-white leading-[1.08] tracking-tight whitespace-nowrap"
           style={{ fontSize: "4.15cqw" }}
         >
           {headline.line2Prefix}
-          <span className="text-[#e7da42]">{headline.line2Highlight}</span>
+          <span className="text-brand-orange">{headline.line2Highlight}</span>
         </span>
       </div>
 
@@ -280,7 +280,7 @@ function CouponBannerCard({
           type="button"
           onClick={(e) => onCopyCoupon(e, activeCoupon.code)}
           title="Clique para copiar o cupom"
-          className="absolute flex flex-col items-start justify-center text-left overflow-hidden cursor-pointer focus:outline-none group/ticket"
+          className="absolute z-20 flex flex-col items-start justify-center text-left overflow-hidden cursor-pointer focus:outline-none"
           style={{
             left: "46.2%",
             width: "34%",
@@ -292,8 +292,8 @@ function CouponBannerCard({
           }}
         >
           <span
-            className={`inline-flex items-center gap-[0.8cqw] font-bold uppercase tracking-[0.06em] leading-none transition-colors ${
-              isCopied ? "text-emerald-600" : "text-neutral-500 group-hover/ticket:text-[#09211b]"
+            className={`inline-flex items-center gap-[0.8cqw] font-bold uppercase tracking-[0.06em] leading-none ${
+              isCopied ? "text-emerald-600" : "text-neutral-500"
             }`}
             style={{ fontSize: "2cqw", marginBottom: "0.9cqw" }}
           >
@@ -375,7 +375,7 @@ function CouponBannerCard({
           {stub.bottom}
         </span>
       </div>
-    </Link>
+    </div>
   )
 }
 
@@ -389,13 +389,13 @@ export function CityOffersCarousel({
   excludeCategory,
   title,
   subtitle,
+  seeAllHref,
   limit = 12,
   className = "",
   compact = false,
 }: CityOffersCarouselProps) {
   const [items, setItems] = useState<CityOfferStore[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [filter, setFilter] = useState<OfferFilter>("all")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
 
   useEffect(() => {
@@ -420,15 +420,6 @@ export function CityOffersCarousel({
     }
   }, [city, state, citySlug, vertical, excludePartnerId, excludeCategory, limit])
 
-  const hasCoupons = useMemo(() => items.some((i) => Boolean(i.topCoupon)), [items])
-  const hasCashback = useMemo(() => items.some((i) => Boolean(i.cashbackPercentage)), [items])
-
-  const filteredItems = useMemo(() => {
-    if (filter === "coupon") return items.filter((i) => Boolean(i.topCoupon))
-    if (filter === "cashback") return items.filter((i) => Boolean(i.cashbackPercentage))
-    return items
-  }, [items, filter])
-
   if (!loaded || items.length === 0) return null
 
   const verticalLabel =
@@ -448,6 +439,12 @@ export function CityOffersCarousel({
         ? `Cupons e Cashback ${verticalLabel}`
         : "Cupons e Cashback disponíveis")
 
+  const resolvedSeeAllHref =
+    seeAllHref ??
+    (citySlug && citySlug !== "brasil"
+      ? `/cupons/${encodeURIComponent(citySlug)}`
+      : "/cupons")
+
   const handleCopyCoupon = (e: React.MouseEvent, code: string) => {
     e.preventDefault()
     e.stopPropagation()
@@ -461,38 +458,12 @@ export function CityOffersCarousel({
     setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000)
   }
 
-  const filterChips =
-    hasCoupons && hasCashback ? (
-      <div className="flex items-center gap-1.5">
-        {(
-          [
-            { id: "all", label: "Todos" },
-            { id: "coupon", label: "Com cupom" },
-            { id: "cashback", label: "Cashback" },
-          ] as const
-        ).map((chip) => (
-          <button
-            key={chip.id}
-            type="button"
-            onClick={() => setFilter(chip.id)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filter === chip.id
-                ? "bg-brand-dark text-white dark:bg-white dark:text-brand-dark"
-                : "bg-brand-gray dark:bg-dark-border/40 text-brand-dark dark:text-dark-heading hover:bg-brand-border/60 dark:hover:bg-dark-border/70"
-            }`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-    ) : null
-
   return (
     <HorizontalCarousel
       title={resolvedTitle}
       subtitle={subtitle}
-      items={filteredItems}
-      headerExtra={filterChips}
+      items={items}
+      seeAllHref={resolvedSeeAllHref}
       className={
         className
           ? `w-full animate-fade-in ${className}`
@@ -509,7 +480,6 @@ export function CityOffersCarousel({
         <CouponBannerCard
           key={store.storeId}
           store={store}
-          showCashbackMode={filter === "cashback"}
           isCopied={Boolean(store.topCoupon && copiedCode === store.topCoupon.code)}
           onCopyCoupon={handleCopyCoupon}
         />

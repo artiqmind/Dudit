@@ -549,7 +549,7 @@ export function DeliveryRouteMap({
 
   if (!token) {
     return (
-      <div className="w-full h-full rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface flex items-center justify-center">
+      <div className="w-full h-full rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-background flex items-center justify-center">
         <span className="text-sm text-brand-inactive-text">Mapa indisponível.</span>
       </div>
     )

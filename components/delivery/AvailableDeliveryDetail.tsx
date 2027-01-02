@@ -685,7 +685,7 @@ export default function AvailableDeliveryDetail({
                     </div>
 
                     {/* RIGHT SIDE - ROUTE MAP (Full height, fixed) */}
-                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-brand-gray dark:bg-dark-border/20 overflow-hidden flex flex-col h-full min-h-0">
+                    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 bg-white dark:bg-dark-background overflow-hidden flex flex-col h-full min-h-0">
                         <div className="p-6 flex flex-col h-full min-h-0">
                             <h3 className="mb-4 shrink-0 text-sm font-bold text-brand-dark dark:text-dark-heading">Mapa da Rota</h3>
                             <div className="flex-1 min-h-0 w-full rounded-2xl border border-brand-border bg-white dark:border-dark-border dark:bg-dark-surface overflow-hidden">

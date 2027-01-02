@@ -964,6 +964,18 @@ export async function renderVerticalExplorePage({
         partners: [] as { id?: string; name: string; icon_url: string | null }[],
     }))
 
+    // Nas verticais (/delivery, /produtos, /servicos), busca vendedores em destaque em paralelo
+    // para exibir o carrossel de vendedores normalmente (mesmo com serverFetchType filtrado).
+    const shouldFetchFeaturedSellers = Boolean(forcedVertical) && !query && !section
+    const featuredSellersPromise = shouldFetchFeaturedSellers
+        ? getCachedExploreProducts("", "vitrines", searchSlug, undefined, undefined, undefined, false)
+            .then((res) => res.items || [])
+            .catch((err) => {
+                console.error("[ExplorarPage] Error fetching featured sellers:", err)
+                return [] as any[]
+            })
+        : Promise.resolve([] as any[])
+
     // Quando já temos o escopo geográfico na URL (cidade, estado ou brasil), disparamos
     // os anúncios patrocinados em paralelo com a busca em vez de bloquear em série depois.
     const earlyAdState = isStateRoute && stateSlug
@@ -993,6 +1005,7 @@ export async function renderVerticalExplorePage({
         userSessionRes,
         initialCategories,
         earlyAds,
+        initialFeaturedSellersRaw,
     ] = await Promise.all([
         explorePromise,
         cityPromise,
@@ -1002,6 +1015,7 @@ export async function renderVerticalExplorePage({
         initialUserProfilePromise,
         categoriesPromise,
         earlyAdsPromise,
+        featuredSellersPromise,
     ])
     await traceRequestPhase("page.explore.parallel_data", parallelDataStartedAt, {
         resultCount: fetched.items.length,
@@ -1039,6 +1053,7 @@ export async function renderVerticalExplorePage({
     let moreDistantSellersWithDistance = moreDistantSellers
     let moreDistantItemsWithDistance = moreDistantItems
     let proximityRingsWithDistance = fetched.proximityRings
+    let featuredSellersWithDistance = initialFeaturedSellersRaw
 
     // Sempre enriquece com refCoords reais do usuário/GPS para garantir distâncias exatas
     if (refCoords) {
@@ -1049,6 +1064,7 @@ export async function renderVerticalExplorePage({
             productsWithDistance = enrichIfNeeded(exploreItems || [])
             moreDistantSellersWithDistance = enrichIfNeeded(moreDistantSellers || [])
             moreDistantItemsWithDistance = enrichIfNeeded(moreDistantItems || [])
+            featuredSellersWithDistance = enrichIfNeeded(initialFeaturedSellersRaw || [])
 
             if (proximityRingsWithDistance) {
                 proximityRingsWithDistance = {
@@ -1453,6 +1469,7 @@ export async function renderVerticalExplorePage({
                     communityVideosNextCursor={communityVideosData.nextCursor}
                     communityVideosHasMore={communityVideosData.hasMore}
                     forcedVertical={forcedVertical}
+                    initialFeaturedSellers={featuredSellersWithDistance}
                 />
             </Suspense>
 

@@ -133,6 +133,7 @@ interface ExplorarPageClientProps {
     communityVideosHasMore?: boolean
     deferDistantResults?: boolean
     forcedVertical?: "delivery" | "produtos" | "servicos"
+    initialFeaturedSellers?: any[]
 }
 
 export function ExplorarPageClient({
@@ -161,6 +162,7 @@ export function ExplorarPageClient({
     communityVideosHasMore = false,
     deferDistantResults = false,
     forcedVertical,
+    initialFeaturedSellers = [],
 }: ExplorarPageClientProps & { hideHeaderAndFooter?: boolean }) {
     const routeBase = forcedVertical ? `/${forcedVertical}` : "/explorar"
     const lockedType = forcedVertical === "servicos"
@@ -228,7 +230,7 @@ export function ExplorarPageClient({
     const pathCategorySlug = slug[1] || ""
     const pathCategory = pathCategorySlug ? (CATEGORY_SLUG_MAP[pathCategorySlug] || pathCategorySlug) : ""
 
-    const [currentType, setCurrentType] = useState<any>(type)
+    const [currentType, setCurrentType] = useState<any>(lockedType || type)
     const [sortBy, setSortBy] = useState<SortOption>("relevancia")
     const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(cidade || pathCity || null)
     const [selectedSection, setSelectedSection] = useState<string | null>(() => {
@@ -1111,6 +1113,15 @@ export function ExplorarPageClient({
     const { rawVitrinesDestaque, dataToFilter } = useMemo(() => {
         const source = unifiedSearchResults
 
+        if (forcedVertical) {
+            const expectedItemType = forcedVertical === "servicos" ? "servico" : "produto"
+            const list = source.filter(r => r.itemType === expectedItemType)
+            const normalizedSellers = initialFeaturedSellers.length > 0
+                ? rankMarketplaceItems(normalizeMarketplaceItems(initialFeaturedSellers)).slice(0, 20)
+                : []
+            return { rawVitrinesDestaque: normalizedSellers, dataToFilter: list }
+        }
+
         if (currentType === 'vitrines') {
             const list = source.filter(r => r.itemType === 'loja')
             return { rawVitrinesDestaque: [], dataToFilter: list }
@@ -1178,7 +1189,7 @@ export function ExplorarPageClient({
 
         const list = source.filter(r => r.itemType !== 'loja')
         return { rawVitrinesDestaque: [], dataToFilter: list }
-    }, [unifiedSearchResults, currentType])
+    }, [unifiedSearchResults, currentType, forcedVertical, initialFeaturedSellers, normalizeMarketplaceItems])
 
     // Categorias oferecidas no filtro. Planos recorrentes não possuem categorias
     // próprias; em "Tudo" mostramos a união das listas (produtos + serviços + lojas).
@@ -1204,8 +1215,8 @@ export function ExplorarPageClient({
     }, [filterCategoriesList, dataToFilter, isUncategorized])
 
     const categoryCircles = useMemo(
-        () => (currentType === "tudo" ? CATEGORY_GROUPS : activeCategoriesList),
-        [currentType, activeCategoriesList]
+        () => (!forcedVertical && currentType === "tudo" ? CATEGORY_GROUPS : activeCategoriesList),
+        [forcedVertical, currentType, activeCategoriesList]
     )
 
     // Tipo implícito da categoria selecionada (ex.: "Alimentação e Bebidas" →
@@ -1511,9 +1522,9 @@ export function ExplorarPageClient({
         if (showcaseOnly) count++
         if (!groupByProximity) count++
         if (sortBy !== "relevancia") count++
-        if (currentType !== "tudo" && !isCategoryTypeImplied) count++
+        if (currentType !== "tudo" && !isCategoryTypeImplied && !forcedVertical) count++
         return count
-    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, isCategoryTypeImplied])
+    }, [selectedCategories, hasPriceFilter, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, isCategoryTypeImplied, forcedVertical])
 
     const isCategoryMode = pageMode === "category" && selectedCategories.length === 1
     const categoryName = isCategoryMode ? selectedCategories[0] : null
@@ -1557,10 +1568,13 @@ export function ExplorarPageClient({
 
     const categoryStores = useMemo(() => {
         if (!isCategoryMode) return []
-        return normalizedInitialResults
-            .filter(r => r.itemType === 'loja' && matchesSelectedCategory(r))
+        const storePool = forcedVertical && initialFeaturedSellers.length > 0
+            ? normalizeMarketplaceItems(initialFeaturedSellers)
+            : normalizedInitialResults.filter(r => r.itemType === 'loja')
+        return storePool
+            .filter(r => matchesSelectedCategory(r))
             .slice(0, 20)
-    }, [isCategoryMode, matchesSelectedCategory, normalizedInitialResults])
+    }, [isCategoryMode, forcedVertical, initialFeaturedSellers, normalizeMarketplaceItems, matchesSelectedCategory, normalizedInitialResults])
 
     const showCategoryDiscoverySections = isCategoryMode && (
         subcategoriesList.length > 0 ||
@@ -1577,8 +1591,10 @@ export function ExplorarPageClient({
         const isRemoving = selectedCategories.includes(catName)
         const next = isRemoving ? [] : [catName]
         setSelectedCategories(next)
-        const nextType = isRemoving ? "tudo" : (groupType || currentType)
-        if (isRemoving || (groupType && groupType !== currentType)) {
+        const nextType = isRemoving
+            ? (lockedType || "tudo")
+            : (lockedType || groupType || currentType)
+        if (nextType !== currentType) {
             setCurrentType(nextType)
         }
         updateUrl(selectedCitySlug, next, query, nextType)
@@ -1629,6 +1645,7 @@ export function ExplorarPageClient({
             if (selectedSection === "best-sellers") return `Mais vendidos${citySuffix}`
         }
         if (selectedCategories.length > 0) return `${resolveCategoryName(selectedCategories[0])}${citySuffix}`
+        if (forcedVertical === "delivery") return `Delivery${citySuffix}`
         if (currentType === "produtos") return `Produtos${citySuffix}`
         if (currentType === "servicos") return `Serviços${citySuffix}`
         if (currentType === "planos") return `Assinaturas e Planos${citySuffix}`
@@ -1639,7 +1656,7 @@ export function ExplorarPageClient({
         if (currentType === "em-alta") return `Em alta${citySuffix}`
         if (currentType === "novos-anunciados") return `Novos anunciados${citySuffix}`
         return `Produtos e serviços${citySuffix}`
-    }, [query, currentType, selectedCategories, selectedCitySlug, selectedSection, recommendedTitle, resolveCategoryName, rawItems.length, type, cidade])
+    }, [query, currentType, selectedCategories, selectedCitySlug, selectedSection, recommendedTitle, resolveCategoryName, rawItems.length, type, cidade, forcedVertical])
 
     useEffect(() => {
         document.title = `${pageTitle} | Dudit`
@@ -1829,6 +1846,8 @@ export function ExplorarPageClient({
 
     const clearFilters = () => {
         triggerFilterLoading()
+        const resetType = lockedType || "tudo"
+        const defaultDelivery: DeliveryFilter = forcedVertical === "delivery" ? "entrega" : ""
         setSelectedCategories([])
         setMinPrice("")
         setMaxPrice("")
@@ -1836,13 +1855,17 @@ export function ExplorarPageClient({
         setSelectedCondition("")
         setOnlyShipping(false)
         setMinRating(null)
-        setDeliveryFilter(forcedVertical === "delivery" ? "entrega" : "")
+        setDeliveryFilter(defaultDelivery)
         setMaxDistanceKm(null)
         setShowcaseOnly(false)
         setGroupByProximity(true)
         setSortBy("relevancia")
-        setCurrentType("tudo")
-        updateUrl(selectedCitySlug, [], query, "tudo", selectedSection, { ...EMPTY_FILTER_STATE, sortBy: "relevancia" })
+        setCurrentType(resetType)
+        updateUrl(selectedCitySlug, [], query, resetType, selectedSection, {
+            ...EMPTY_FILTER_STATE,
+            delivery: defaultDelivery,
+            sortBy: "relevancia",
+        })
     }
 
     const applyFilters = (filters: {
@@ -1867,7 +1890,7 @@ export function ExplorarPageClient({
         // Ao remover a categoria que implicava o tipo, volta para "Tudo"
         // (/explorar/{cidade}) em vez de manter um ?type= artificial.
         const removedImpliedCategory = isCategoryTypeImplied && filters.categories.length === 0
-        const nextType = removedImpliedCategory ? "tudo" : (impliedType || filters.type)
+        const nextType = lockedType || (removedImpliedCategory ? "tudo" : (impliedType || filters.type))
         setCurrentType(nextType as any)
         setSelectedCategories(filters.categories)
         setMinPrice(filters.minPrice)
@@ -1898,7 +1921,7 @@ export function ExplorarPageClient({
         })
     }
 
-    const typeOptions = isCategoryTypeImplied ? [] : [
+    const typeOptions = (isCategoryTypeImplied || forcedVertical) ? [] : [
         { value: "tudo", label: "Tudo" },
         { value: "produtos", label: "Produtos" },
         { value: "servicos", label: "Serviços" },
@@ -2021,7 +2044,7 @@ export function ExplorarPageClient({
                 onRemove: () => patchFilters({ sortBy: "relevancia" }),
             })
         }
-        if (currentType !== "tudo" && !isCategoryTypeImplied) {
+        if (currentType !== "tudo" && !isCategoryTypeImplied && !forcedVertical) {
             const typeLabel = typeOptions.find(o => o.value === currentType)?.label || currentType
             chips.push({
                 key: "type",
@@ -2036,7 +2059,7 @@ export function ExplorarPageClient({
         }
         return chips
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug, isCategoryTypeImplied, typeOptions])
+    }, [selectedCategories, minPrice, maxPrice, promoOn, selectedCondition, onlyShipping, minRating, deliveryFilter, maxDistanceKm, isSpecificCityScope, showcaseOnly, groupByProximity, sortBy, currentType, selectedCitySlug, selectedSection, query, resolveCategoryName, triggerFilterLoading, contextualSortOptions, formatCitySlug, isCategoryTypeImplied, typeOptions, forcedVertical])
 
     const getItemUrl = (item: any) => {
         if (item.itemType === "loja") return getStoreUrl(item.partners || item)
@@ -2053,14 +2076,14 @@ export function ExplorarPageClient({
 
     const renderListingItem = (item: any, priority = false) => {
         if (item.itemType === 'loja') {
-            return <VitrineCard key={`loja-${item.id}`} vitrine={item} userCoords={userCoords} hideCity={!!selectedCitySlug} hideCategory={selectedCategories.length > 0} locationContext={locationContext} priority={priority} className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_360px]" />
+            return <VitrineCard key={`loja-${item.id}`} vitrine={item} userCoords={userCoords} hideCity={!!selectedCitySlug} hideCategory={selectedCategories.length > 0} locationContext={locationContext} priority={priority} className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_180px]" />
         }
         return <ItemCard key={`${item.itemType}-${item.id}`} product={item as any} userCoords={userCoords} locationContext={locationContext} priority={priority} className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_360px]" />
     }
 
     const renderDistantItem = (item: any) => {
         if (item.itemType === 'loja') {
-            return <VitrineCard key={`loja-dist-${item.id}`} vitrine={item} userCoords={userCoords} hideCity={false} preferCityLabel locationOnly locationContext={locationContext} className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_360px]" />
+            return <VitrineCard key={`loja-dist-${item.id}`} vitrine={item} userCoords={userCoords} hideCity={false} preferCityLabel locationOnly locationContext={locationContext} className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_180px]" />
         }
         return <ItemCard key={`dist-${item.itemType}-${item.id}`} product={item as any} userCoords={userCoords} locationContext={locationContext} preferCityLabel locationOnly className="w-full [content-visibility:auto] [contain-intrinsic-size:auto_360px]" />
     }
@@ -2122,11 +2145,16 @@ export function ExplorarPageClient({
                         title={getCategoryStoresTitle(categoryName)}
                         items={categoryStores}
                         renderItem={(item: any) => <VitrineCard vitrine={item} userCoords={userCoords} hideCity={!!selectedCitySlug} hideCategory locationContext={locationContext} className="w-full" />}
-                        onSeeAll={() => {
-                            triggerFilterLoading()
-                            setCurrentType("vitrines")
-                            updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
-                        }}
+                        {...(forcedVertical
+                            ? { seeAllHref: `/explorar/${selectedCitySlug || "brasil"}?type=vitrines` }
+                            : {
+                                onSeeAll: () => {
+                                    triggerFilterLoading()
+                                    setCurrentType("vitrines")
+                                    updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
+                                },
+                            }
+                        )}
                         itemWidthClass="w-[270px] sm:w-[320px]"
                     />
                 )}
@@ -2205,21 +2233,23 @@ export function ExplorarPageClient({
 
     const selectGroupNav = (groupType: string) => {
         triggerFilterLoading()
+        const nextType = lockedType || groupType
         setSelectedCategories([])
         setSelectedSection(null)
-        setCurrentType(groupType)
+        setCurrentType(nextType)
         setSelectedCondition("")
-        updateUrl(selectedCitySlug, [], query, groupType, null)
+        updateUrl(selectedCitySlug, [], query, nextType, null)
     }
 
     const selectGroupCategory = (groupType: string, catName: string) => {
         triggerFilterLoading()
-        if (currentType !== groupType) {
-            setCurrentType(groupType)
+        const nextType = lockedType || groupType
+        if (currentType !== nextType) {
+            setCurrentType(nextType)
             setSelectedCondition("")
         }
         setSelectedCategories([catName])
-        updateUrl(selectedCitySlug, [catName], query, groupType)
+        updateUrl(selectedCitySlug, [catName], query, nextType)
     }
 
     const handleCategoryCircleClick = (cat: { name: string; icon_url: string | null; groupType?: string }) => {
@@ -2257,6 +2287,18 @@ export function ExplorarPageClient({
         </div>
     )
 
+    const showHeaderAndControls = !isLandingPage && (
+        !isEmptyListing ||
+        isCategoryMode ||
+        selectedCategories.length > 0 ||
+        activeFiltersCount > 0 ||
+        !!query ||
+        !!selectedSection ||
+        Boolean(forcedVertical)
+    )
+
+    const showMobileControls = hasAnyRawResults || showHeaderAndControls
+
     return (
         <>
             {!hideHeaderAndFooter && <MarketplaceHeader userProfile={userProfile} cartCount={cartCount} />}
@@ -2267,23 +2309,25 @@ export function ExplorarPageClient({
                     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
                 `}</style>
 
-                {/* MOBILE CONTROLS (Sticky bar with Filters & Sort buttons) */}
-                {hasAnyRawResults && (
+                {/* MOBILE CONTROLS (Sticky bar with Vertical switcher + Filters & Sort buttons) */}
+                {showMobileControls && (
                     <ExplorarMobileControls
                         activeFiltersCount={activeFiltersCount}
                         onOpenFilters={handleOpenFilters}
                         onOpenSort={handleOpenSort}
+                        activeVertical={forcedVertical ?? "all"}
+                        citySlug={selectedCitySlug || cidade || null}
                     />
                 )}
 
                 {/* Always reserve space for sticky mobile controls */}
-                {hasAnyRawResults && <div className="lg:hidden h-[46px]" />}
+                {showMobileControls && <div className="lg:hidden h-[86px]" />}
 
                 {/* MAIN CONTENT */}
-                <div className={`container mx-auto max-w-[1400px] flex-grow mt-4 pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing ? 'mt-12' : ''
+                <div className={`container mx-auto max-w-[1400px] flex-grow mt-4 pb-28 lg:pb-12 px-4 lg:mt-8 ${isEmptyListing && !showHeaderAndControls ? 'mt-12' : ''
                     }`}>
-                    {/* CATEGORIAS EM CÍRCULOS (type-aware) - sempre visíveis (inclusive quando não há resultados) */}
-                    {!query && categoryCircles.length > 0 && !isLandingPage && selectedSection !== "for-you" && (
+                    {/* CATEGORIAS EM CÍRCULOS (type-aware) - ocultas quando uma categoria já está selecionada */}
+                    {!query && categoryCircles.length > 0 && !isLandingPage && selectedSection !== "for-you" && selectedCategories.length === 0 && (
                         <div className="mb-6 lg:mb-8">
                             <h2 className="text-md lg:text-xl font-medium text-brand-dark dark:text-dark-heading mb-6">Categorias</h2>
                             <div className="flex gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory pb-2" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
@@ -2310,7 +2354,7 @@ export function ExplorarPageClient({
                     )}
 
                     {/* ─── SECTIONS MODE: Discover sections on top ─── */}
-                    {showExploreSections && !isEmptyListing && (
+                    {showExploreSections && (!isEmptyListing || vitrinesDestaque.length > 0) && (
                         <div className="mb-6 lg:mb-8 space-y-6 lg:space-y-10">
                             {/* 3. VÍDEOS DA COMUNIDADE */}
                             {showCommunityVideos && (
@@ -2329,13 +2373,26 @@ export function ExplorarPageClient({
                                     title="Vendedores em destaque"
                                     items={vitrinesDestaque}
                                     renderItem={(vitrine) => (
-                                        <VitrineCard key={vitrine.id} vitrine={vitrine} userCoords={userCoords} hideCity={!!selectedCitySlug} locationContext={locationContext} className="w-full" />
+                                        <VitrineCard
+                                            key={vitrine.id}
+                                            vitrine={vitrine}
+                                            userCoords={userCoords}
+                                            hideCity={!!selectedCitySlug}
+                                            locationContext={locationContext}
+                                            showOpenStatus={forcedVertical === "delivery"}
+                                            className="w-full"
+                                        />
                                     )}
-                                    onSeeAll={() => {
-                                        triggerFilterLoading()
-                                        setCurrentType("vitrines")
-                                        updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
-                                    }}
+                                    {...(forcedVertical
+                                        ? { seeAllHref: `/explorar/${selectedCitySlug || "brasil"}?type=vitrines` }
+                                        : {
+                                            onSeeAll: () => {
+                                                triggerFilterLoading()
+                                                setCurrentType("vitrines")
+                                                updateUrl(selectedCitySlug, selectedCategories, query, "vitrines")
+                                            },
+                                        }
+                                    )}
                                     itemWidthClass="w-[270px] sm:w-[320px]"
                                 />
                             )}
@@ -2362,13 +2419,13 @@ export function ExplorarPageClient({
                     )}
 
                     <div className="min-w-0 flex-1">
-                        {/* Title Section - ABOVE BANNER - Hide when completely empty */}
-                        {!isLandingPage && !isEmptyListing && (
+                        {/* Title Section - ABOVE BANNER */}
+                        {showHeaderAndControls && (
                             <ExplorarHeaderSection
                                 title={pageTitle}
                                 resultsCount={totalResultsCount}
                                 isLoading={isContentLoading}
-                                showBackButton={!!query || !!selectedSection || isCategoryMode}
+                                showBackButton={!!query || !!selectedSection || isCategoryMode || (!forcedVertical && currentType !== "tudo")}
                                 onBack={() => {
                                     if (selectedSection) {
                                         triggerFilterLoading()
@@ -2386,8 +2443,8 @@ export function ExplorarPageClient({
                             />
                         )}
 
-                        {/* Filtros / Ordenar - fixos logo abaixo do título - Hide when completely empty */}
-                        {!isLandingPage && !isEmptyListing && (
+                        {/* Filtros / Ordenar - fixos logo abaixo do título */}
+                        {showHeaderAndControls && (
                             <ExplorarViewControls
                                 onOpenFilters={handleOpenFilters}
                                 onOpenSort={handleOpenSort}
@@ -2535,7 +2592,7 @@ export function ExplorarPageClient({
                                     )}
 
                                     {filteredResults.length > 0 ? (
-                                        <div className={`grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6 mt-4' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'} gap-3 md:gap-4 lg:gap-6 mt-4`}>
+                                        <div className={`grid ${currentType === 'vitrines' || currentType === 'negocios' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-4 lg:gap-6'} mt-4`}>
                                             {filteredResults.map((item, index) => renderListingItem(item, index < 6))}
 
                                             {hasNextPage && (

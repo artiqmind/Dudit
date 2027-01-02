@@ -16,6 +16,7 @@ export interface CityOfferCoupon {
 export interface CityOfferStore {
   partnerId: string
   storeId: string
+  storeShortId?: string | null
   storeName: string
   storeSlug: string
   storeAvatar: string | null
@@ -95,7 +96,7 @@ export async function getCityCouponAndCashbackStoresAction(params: {
 }): Promise<{ success: boolean; items: CityOfferStore[] }> {
   try {
     const admin = getAdminClient()
-    const limit = Math.max(1, Math.min(20, Number(params.limit || 12)))
+    const limit = Math.max(1, Math.min(100, Number(params.limit || 12)))
     const nowIso = new Date().toISOString()
     const vertical: MarketplaceVertical = params.vertical || "all"
 
@@ -180,7 +181,7 @@ export async function getCityCouponAndCashbackStoresAction(params: {
       admin
         .from("stores")
         .select(
-          "id, partner_id, name, slug, logo_url, is_showcase_active, category_id, category:marketplace_partner_categories!category_id(name), addresses!store_id!left(city, state), delivery_settings!store_id!left(is_delivery_enabled)"
+          "id, short_id, partner_id, name, slug, logo_url, is_showcase_active, category_id, category:marketplace_partner_categories!category_id(name), addresses!store_id!left(city, state), delivery_settings!store_id!left(is_delivery_enabled)"
         )
         .in("partner_id", partnerIdList)
         .eq("is_showcase_active", true),
@@ -299,6 +300,7 @@ export async function getCityCouponAndCashbackStoresAction(params: {
         item: {
           partnerId: store.partner_id,
           storeId: store.id,
+          storeShortId: (store as any).short_id || null,
           storeName: store.name || "Loja",
           storeSlug,
           storeAvatar: store.logo_url || null,

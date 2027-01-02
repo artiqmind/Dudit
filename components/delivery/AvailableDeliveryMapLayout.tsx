@@ -50,7 +50,7 @@ export default function AvailableDeliveryMapLayout({
             {offers.map((offer) => <AvailableDeliveryGridCard key={offer.assignment_id || offer.id} offer={offer} onAccept={onAccept} onDecline={onDecline} onView={onView} isAccepting={acceptingId === (offer.assignment_id || offer.id)} isDeclining={decliningId === (offer.assignment_id || offer.id)} />)}
           </div> : <div className="grid min-h-64 place-items-center rounded-2xl border border-dashed border-brand-border p-8 text-center dark:border-dark-border"><div><p className="font-semibold text-brand-dark dark:text-dark-heading">Nenhuma entrega encontrada</p><p className="mt-1 text-sm text-brand-inactive-text">As oportunidades disponíveis na sua região aparecem aqui.</p></div></div>}
         </div>
-        <div className={`${mobileTab === "entregas" ? "hidden lg:block" : ""} min-h-[55vh] bg-brand-gray p-4 dark:bg-dark-border/20 lg:min-h-0`}>
+        <div className={`${mobileTab === "entregas" ? "hidden lg:block" : ""} min-h-[55vh] bg-white p-4 dark:bg-dark-background lg:min-h-0`}>
           <AvailableDeliveriesMap offers={offers} />
         </div>
       </div>

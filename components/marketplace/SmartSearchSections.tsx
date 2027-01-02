@@ -127,7 +127,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
         {fallbackSellers.length > 0 && showVitrines && (
           <>
             <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
               {fallbackSellers.map((vitrine) => renderDistantItem(vitrine))}
             </div>
           </>
@@ -164,7 +164,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
           {regionalSellers.length > 0 && (
             <div className="mb-5">
               <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
                 {regionalSellers.map((vitrine) => renderDistantItem(vitrine))}
               </div>
             </div>
@@ -186,7 +186,7 @@ export const ProximityRingsSection: React.FC<ProximityRingsSectionProps> = ({
           {otherSellers.length > 0 && (
             <div className="mb-5">
               <h3 className="text-sm font-bold text-brand-dark dark:text-dark-heading mb-2">Lojas e vitrines</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
                 {otherSellers.map((vitrine) => renderDistantItem(vitrine))}
               </div>
             </div>

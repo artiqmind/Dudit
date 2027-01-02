@@ -938,8 +938,8 @@ const Header: React.FC<HeaderProps> = ({
                         </div>
                     )}
 
-                    {/* Abas de Verticais no Header Mobile (nativo no estilo escuro da Dudit) */}
-                    {isHome && !isProductDetail && (
+                    {/* Abas de Verticais no Header Mobile: exibidas apenas na Home (nas verticais Delivery/Produtos/Serviços o seletor compacto fica integrado à barra de controles mobile) */}
+                    {isHome && resolvedVertical === "all" && !isProductDetail && (
                         <nav
                             aria-label="Verticais da Dudit"
                             className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-white/10"

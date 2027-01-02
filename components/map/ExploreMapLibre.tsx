@@ -33,8 +33,8 @@ interface ExploreMapLibreProps {
     onHideMap?: () => void
 }
 
-const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/bright"
-const STYLE_DARK = "https://tiles.openfreemap.org/styles/fiord"
+const STYLE_LIGHT = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
+const STYLE_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
 const MAPLIBRE_WORKER_URL = "/maplibre-gl-worker.js"
 
 export function ExploreMapLibre({
@@ -179,11 +179,12 @@ export function ExploreMapLibre({
                 const wrapper = document.createElement("div")
                 wrapper.style.zIndex = isSelected ? "20" : "10"
 
-                // Botão interno: usa a fonte da Dudit (font-sans) e hover:scale seguro no lugar
+                // Botão interno: herda a fonte Plus Jakarta Sans real do body e hover:scale seguro no lugar
                 const btn = document.createElement("button")
                 btn.type = "button"
                 btn.setAttribute("aria-label", store.name)
-                btn.style.fontFamily = "var(--font-sans), inherit"
+                const bodyFont = typeof window !== "undefined" ? window.getComputedStyle(document.body).fontFamily : ""
+                btn.style.fontFamily = bodyFont || "var(--font-sans), 'Plus Jakarta Sans', sans-serif"
                 btn.className = [
                     "font-sans flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full shadow-[0_2px_10px_rgba(0,0,0,0.18)] border transition-transform duration-150 ease-out cursor-pointer origin-bottom",
                     isSelected
@@ -255,14 +256,14 @@ export function ExploreMapLibre({
 
     if (mapError) {
         return (
-            <div className={`w-full rounded-2xl border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface flex items-center justify-center text-sm text-brand-inactive-text dark:text-dark-body ${className}`}>
+            <div className={`w-full rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-background flex items-center justify-center text-sm text-brand-inactive-text dark:text-dark-body ${className}`}>
                 Não foi possível carregar o mapa agora. Tente novamente em instantes.
             </div>
         )
     }
 
     return (
-        <div className={`relative w-full rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border bg-brand-gray dark:bg-dark-surface ${className}`}>
+        <div className={`relative w-full rounded-2xl overflow-hidden border border-brand-border dark:border-dark-border bg-white dark:bg-dark-background ${className}`}>
             <div ref={containerRef} className="w-full h-full" />
 
             {/* Controles flutuantes limpos estilo Airbnb (topo direito) */}
@@ -316,7 +317,7 @@ export function ExploreMapLibre({
             </div>
 
             {!mapReady && (
-                <div className="absolute inset-0 flex items-center justify-center bg-brand-gray/80 dark:bg-dark-surface/80 text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
+                <div className="absolute inset-0 flex items-center justify-center bg-white/85 dark:bg-dark-background/85 text-xs font-semibold text-brand-inactive-text dark:text-dark-body">
                     Carregando mapa...
                 </div>
             )}
