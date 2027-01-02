@@ -25,7 +25,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
         )}
         <div className={`${hasSeparator ? "mt-8 mb-8" : ""} ${className}`.trim()}>
             {(title || headerRight) && (
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-6">
                     <div className="min-w-0 flex-1">
                         {title && (
                             <div className={`flex gap-3 ${titleRight ? "justify-between" : "items-center"}  `}>
@@ -37,7 +37,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
                             <p className="text-sm text-brand-inactive-text dark:text-dark-body mt-1">{description}</p>
                         )}
                     </div>
-                    {headerRight && <div className="shrink-0 ml-4">{headerRight}</div>}
+                    {headerRight && <div className="shrink-0">{headerRight}</div>}
                 </div>
             )}
             {children && <div className="space-y-6">{children}</div>}

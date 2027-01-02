@@ -3001,7 +3001,7 @@ export function ProductDetailsPageClient({
                                 <ChevronRightIcon size={10} />
                             </>
                         )}
-                        <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}?type=produtos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                        <Link href="/produtos" prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                             Produtos
                         </Link>
                         <ChevronRightIcon size={10} />

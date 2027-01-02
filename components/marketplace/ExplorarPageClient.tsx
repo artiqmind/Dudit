@@ -1233,7 +1233,7 @@ export function ExplorarPageClient({
         return {
             ...base,
             ...(isCategoryTypeImplied || forcedVertical ? { showType: false } : {}),
-            ...(forcedVertical === "delivery" ? { showCondition: false, showShipping: false } : {}),
+            ...(forcedVertical === "delivery" ? { showCondition: false, showShipping: false, showStoreFilters: true } : {}),
             showDistance: isSpecificCityScope,
         }
     }, [selectedSection, pageMode, currentType, isCategoryTypeImplied, forcedVertical, isSpecificCityScope])
@@ -2384,37 +2384,6 @@ export function ExplorarPageClient({
                                     }
                                 }}
                             />
-                        )}
-
-                        {/* Switch rápido Entrega | Retirada no modo Delivery (estilo iFood/DoorDash) */}
-                        {forcedVertical === "delivery" && (
-                            <div className="flex items-center gap-2 mb-4">
-                                {([
-                                    { id: "entrega" as const, label: "Entrega" },
-                                    { id: "retirada" as const, label: "Retirada" },
-                                ]).map((opt) => {
-                                    const active = (deliveryFilter || "entrega") === opt.id
-                                    return (
-                                        <button
-                                            key={opt.id}
-                                            type="button"
-                                            onClick={() => {
-                                                setDeliveryFilter(opt.id)
-                                                updateUrl(selectedCitySlug, selectedCategories, query, currentType, selectedSection, {
-                                                    delivery: opt.id,
-                                                })
-                                            }}
-                                            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                                                active
-                                                    ? "bg-brand-dark text-white dark:bg-brand-green dark:text-brand-dark"
-                                                    : "bg-brand-gray text-brand-dark hover:bg-gray-200/80 dark:bg-dark-border/40 dark:text-dark-heading"
-                                            }`}
-                                        >
-                                            {opt.label}
-                                        </button>
-                                    )
-                                })}
-                            </div>
                         )}
 
                         {/* Filtros / Ordenar - fixos logo abaixo do título - Hide when completely empty */}

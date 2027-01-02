@@ -1305,8 +1305,10 @@ export const HorizontalCarousel = ({
     renderItem,
     onSeeAll,
     seeAllHref,
+    headerExtra,
     banner,
     itemWidthClass = "w-[230px]",
+    className = "mb-10 w-full animate-fade-in",
     hasMore = false,
     isLoadingMore = false,
     onLoadMore,
@@ -1318,6 +1320,7 @@ export const HorizontalCarousel = ({
     renderItem: (item: any, idx?: number) => React.ReactNode
     onSeeAll?: () => void
     seeAllHref?: string
+    headerExtra?: React.ReactNode
     banner?: {
         title: string
         subtitle?: string
@@ -1326,6 +1329,7 @@ export const HorizontalCarousel = ({
         link?: string
     }
     itemWidthClass?: string
+    className?: string
     hasMore?: boolean
     isLoadingMore?: boolean
     onLoadMore?: () => void
@@ -1437,12 +1441,13 @@ export const HorizontalCarousel = ({
     if (!items || items.length === 0) return null
 
     return (
-        <div className="mb-10 w-full animate-fade-in">
+        <div className={className}>
             <FormSection
                 title={title}
                 description={subtitle}
                 headerRight={
                     <div className="flex items-center gap-2">
+                        {headerExtra}
                         {seeAllHref ? (
                             <Button
                                 asChild

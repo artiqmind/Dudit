@@ -535,13 +535,15 @@ export function ExplorarFiltersBottomSheet({
                 </section>
             )}
 
-            {/* Store filters (entrega / vitrine ativa) */}
-            {filterConfig.showStoreFilters !== false && isStoreMode && (
+            {/* Store / Delivery filters (entrega / retirada / vitrine ativa) */}
+            {filterConfig.showStoreFilters !== false && (isStoreMode || filterConfig.showStoreFilters === true) && (
                 <>
                     <section>
                         <h4 className="mb-3 text-sm font-bold text-brand-dark dark:text-dark-heading">Entrega</h4>
                         <div className="space-y-2">
-                            {DELIVERY_OPTIONS.map((option) => {
+                            {DELIVERY_OPTIONS.filter((option) =>
+                                isStoreMode ? true : (option.value === "entrega" || option.value === "retirada")
+                            ).map((option) => {
                                 const isSelected = draftDelivery === option.value
                                 return (
                                     <button
@@ -559,14 +561,16 @@ export function ExplorarFiltersBottomSheet({
                         </div>
                     </section>
 
-                    <section>
-                        <Checkbox
-                            checked={draftShowcaseOnly}
-                            onChange={setDraftShowcaseOnly}
-                            label="Vitrine online ativa"
-                            className="w-full px-1 py-1"
-                        />
-                    </section>
+                    {isStoreMode && (
+                        <section>
+                            <Checkbox
+                                checked={draftShowcaseOnly}
+                                onChange={setDraftShowcaseOnly}
+                                label="Vitrine online ativa"
+                                className="w-full px-1 py-1"
+                            />
+                        </section>
+                    )}
                 </>
             )}
 

@@ -1,8 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useTheme } from "next-themes"
 import "maplibre-gl/dist/maplibre-gl.css"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
+import { getAvatarColor, getUserInitials } from "@/lib/utils/UserProfileImage"
 import { PlusIcon, MinusIcon, XIcon } from "@/lib/icons"
 import { Maximize2 } from "lucide-react"
 
@@ -31,7 +33,8 @@ interface ExploreMapLibreProps {
     onHideMap?: () => void
 }
 
-const OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/bright"
+const STYLE_DARK = "https://tiles.openfreemap.org/styles/fiord"
 const MAPLIBRE_WORKER_URL = "/maplibre-gl-worker.js"
 
 export function ExploreMapLibre({
@@ -46,13 +49,16 @@ export function ExploreMapLibre({
     onToggleExpand,
     onHideMap,
 }: ExploreMapLibreProps) {
+    const { resolvedTheme } = useTheme()
+    const isDark = resolvedTheme === "dark"
     const containerRef = useRef<HTMLDivElement>(null)
     const mapRef = useRef<any>(null)
-    const markersRef = useRef<Array<{ id: string; marker: any; el: HTMLElement }>>([])
+    const activeStyleRef = useRef<string>(isDark ? STYLE_DARK : STYLE_LIGHT)
+    const markersRef = useRef<Array<{ id: string; marker: any }>>([])
     const [mapReady, setMapReady] = useState(false)
     const [mapError, setMapError] = useState(false)
 
-    // Inicializa MapLibre + OpenFreeMap usando worker estático em /public
+    // Inicializa MapLibre + OpenFreeMap (bright / fiord) com worker estático
     useEffect(() => {
         let cancelled = false
         let resizeObserver: ResizeObserver | null = null
@@ -67,11 +73,13 @@ export function ExploreMapLibre({
                     maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL)
                 }
 
+                const initialStyle = isDark ? STYLE_DARK : STYLE_LIGHT
+                activeStyleRef.current = initialStyle
                 const zoomByRadius = radiusKm <= 5 ? 13 : radiusKm <= 10 ? 12 : radiusKm <= 15 ? 11.2 : 10.5
 
                 const map = new maplibregl.Map({
                     container: containerRef.current,
-                    style: OPENFREEMAP_STYLE_URL,
+                    style: initialStyle,
                     center: [centerLng, centerLat],
                     zoom: zoomByRadius,
                     attributionControl: { compact: true },
@@ -113,6 +121,17 @@ export function ExploreMapLibre({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
+    // Alterna estilo claro/escuro suavemente quando o tema muda
+    useEffect(() => {
+        const map = mapRef.current
+        if (!map || !mapReady) return
+        const nextStyle = isDark ? STYLE_DARK : STYLE_LIGHT
+        if (activeStyleRef.current !== nextStyle) {
+            activeStyleRef.current = nextStyle
+            map.setStyle(nextStyle)
+        }
+    }, [isDark, mapReady])
+
     // Atualiza zoom suavemente ao mudar o raio ou centro
     useEffect(() => {
         const map = mapRef.current
@@ -125,7 +144,8 @@ export function ExploreMapLibre({
         })
     }, [centerLat, centerLng, radiusKm, mapReady])
 
-    // Renderiza pins via DOM seguro (sem innerHTML)
+    // Renderiza pins via DOM seguro (wrapper externo para o MapLibre posicionar com transform,
+    // botão interno para hover:scale sem deslocar o marker!)
     useEffect(() => {
         const map = mapRef.current
         if (!map || !mapReady) return
@@ -139,51 +159,66 @@ export function ExploreMapLibre({
             markersRef.current.forEach(({ marker }) => marker.remove())
             markersRef.current = []
 
+            // Pin do endereço do usuário
+            const userWrapper = document.createElement("div")
             const userDot = document.createElement("div")
             userDot.className = "w-4 h-4 rounded-full bg-brand-green border-2 border-white shadow-md"
             userDot.title = "Seu endereço"
-            const userMarker = new maplibregl.Marker({ element: userDot })
+            userWrapper.appendChild(userDot)
+            const userMarker = new maplibregl.Marker({ element: userWrapper })
                 .setLngLat([centerLng, centerLat])
                 .addTo(map)
-            markersRef.current.push({ id: "__user__", marker: userMarker, el: userDot })
+            markersRef.current.push({ id: "__user__", marker: userMarker })
 
             for (const store of stores) {
                 if (!Number.isFinite(store.latitude) || !Number.isFinite(store.longitude)) continue
 
                 const isSelected = store.id === selectedStoreId
+
+                // Wrapper externo: gerenciado pelo MapLibre (nunca aplicar transform aqui!)
+                const wrapper = document.createElement("div")
+                wrapper.style.zIndex = isSelected ? "20" : "10"
+
+                // Botão interno: usa a fonte da Dudit (font-sans) e hover:scale seguro no lugar
                 const btn = document.createElement("button")
                 btn.type = "button"
                 btn.setAttribute("aria-label", store.name)
+                btn.style.fontFamily = "var(--font-sans), inherit"
                 btn.className = [
-                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.16)] border transition-transform cursor-pointer",
+                    "font-sans flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full shadow-[0_2px_10px_rgba(0,0,0,0.18)] border transition-transform duration-150 ease-out cursor-pointer origin-bottom",
                     isSelected
-                        ? "bg-brand-dark text-white border-brand-dark scale-110 z-20"
-                        : "bg-white text-brand-dark border-gray-200 hover:scale-105 z-10",
+                        ? "bg-brand-dark text-white border-brand-dark scale-105"
+                        : "bg-white text-brand-dark border-gray-200/90 hover:scale-105",
                 ].join(" ")
 
                 const avatarWrap = document.createElement("span")
-                avatarWrap.className = "w-5 h-5 rounded-full overflow-hidden bg-brand-gray flex items-center justify-center shrink-0"
+                avatarWrap.className = `w-6 h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 text-[10px] font-bold text-white ${getAvatarColor(store.name)}`
 
-                const safeLogo = store.logo_url && !String(store.logo_url).includes("Placeholder.png")
-                    ? getR2ImageUrl(store.logo_url, "thumb")
+                const rawLogo = store.logo_url || store.raw?.logo_url || store.raw?.store_image_url || store.raw?.partners?.store_image_url || null
+                const safeLogo = rawLogo && !String(rawLogo).includes("Placeholder.png")
+                    ? getR2ImageUrl(rawLogo, "thumb")
                     : null
+
+                const renderInitials = () => {
+                    avatarWrap.textContent = getUserInitials(store.name)
+                }
 
                 if (safeLogo) {
                     const img = document.createElement("img")
                     img.src = safeLogo
                     img.alt = ""
                     img.className = "w-full h-full object-cover"
+                    img.onerror = () => {
+                        img.remove()
+                        renderInitials()
+                    }
                     avatarWrap.appendChild(img)
                 } else {
-                    const pointer = document.createElement("img")
-                    pointer.src = "/images/Pointer.png"
-                    pointer.alt = ""
-                    pointer.className = "w-4 h-4 object-contain"
-                    avatarWrap.appendChild(pointer)
+                    renderInitials()
                 }
 
                 const label = document.createElement("span")
-                label.className = "text-[11px] font-bold max-w-[115px] truncate"
+                label.className = "text-[12px] font-bold max-w-[120px] truncate leading-none"
                 label.textContent = store.name
 
                 btn.appendChild(avatarWrap)
@@ -194,11 +229,13 @@ export function ExploreMapLibre({
                     onSelectStore(store)
                 })
 
-                const marker = new maplibregl.Marker({ element: btn, anchor: "bottom" })
+                wrapper.appendChild(btn)
+
+                const marker = new maplibregl.Marker({ element: wrapper, anchor: "bottom" })
                     .setLngLat([store.longitude, store.latitude])
                     .addTo(map)
 
-                markersRef.current.push({ id: store.id, marker, el: btn })
+                markersRef.current.push({ id: store.id, marker })
             }
         }
 

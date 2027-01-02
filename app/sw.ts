@@ -210,6 +210,9 @@ const duditRuntimeCaching = [
       const publicPaths = [
         "/",
         "/explorar",
+        "/delivery",
+        "/produtos",
+        "/servicos",
         "/services",
         "/partners",
         "/ajuda",

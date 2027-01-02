@@ -18,19 +18,19 @@ interface NavItem {
 const HOME_NAV_ITEMS: NavItem[] = [
     {
         name: "Produtos",
-        href: (city: string) => `/explorar/${city}?type=produtos`,
+        href: () => `/produtos`,
         icon_url: "/images/categories/products/Tecnologia-e-eletronicos.png",
         fallbackIcon: "bag",
     },
     {
         name: "Serviços",
-        href: (city: string) => `/explorar/${city}?type=servicos`,
+        href: (city: string) => city && city !== "brasil" ? `/servicos/${city}` : `/servicos`,
         icon_url: "https://img.dudit.com.br/static/categories/Servicos.png",
         fallbackIcon: "wrench",
     },
     {
         name: "Lojas",
-        href: (city: string) => `/explorar/${city}?type=vitrines`,
+        href: (city: string) => city && city !== "brasil" ? `/explorar/${city}` : `/explorar`,
         icon_url: "https://img.dudit.com.br/static/categories/Lojas.png",
         fallbackIcon: "store",
     },

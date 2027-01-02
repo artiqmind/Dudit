@@ -800,7 +800,7 @@ async function fetchTrending(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         gatilho: GATILHOS_MAP.trending,
         items,
         _allItems: diversified.map(item => processProduct(item as RawProduct)),
-        seeMoreLink: `/explorar/${ctx.citySlug}?type=produtos`,
+        seeMoreLink: `/produtos`,
     }
 }
 
@@ -1712,7 +1712,7 @@ async function fetchServices(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<Hom
         gatilho: GATILHOS_MAP.services,
         items,
         _allItems: diversified.map(serviceMapper),
-        seeMoreLink: `/explorar/${ctx.citySlug}?type=servicos`,
+        seeMoreLink: ctx.citySlug && ctx.citySlug !== "brasil" ? `/servicos/${ctx.citySlug}` : `/servicos`,
     }
 }
 
@@ -1857,7 +1857,7 @@ async function fetchAllProducts(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<
         gatilho: "variedade",
         items,
         _allItems: diversified.map(item => processProduct(item as RawProduct)),
-        seeMoreLink: `/explorar/${ctx.citySlug}?type=produtos`,
+        seeMoreLink: `/produtos`,
     }
 }
 
@@ -1896,7 +1896,7 @@ async function fetchBrasilTodo(tiers: PartnerTiers, ctx: DiscoverCtx): Promise<H
         gatilho: "curiosidade",
         items,
         _allItems: diversified.map(item => processProduct(item as RawProduct)),
-        seeMoreLink: "/explorar/brasil?type=produtos",
+        seeMoreLink: "/produtos",
     }
 }
 
@@ -2369,7 +2369,7 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
                 subtitle: "Lojas abertas e dentro do raio de entrega",
                 gatilho: "proximidade",
                 items: sortedInRadius.slice(0, 30),
-                seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+                seeMoreLink: `/delivery/${ctx.citySlug}`,
             })
         }
 
@@ -2380,7 +2380,7 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
                 subtitle: "Outras lojas com entrega na sua cidade (mais distantes)",
                 gatilho: "proximidade",
                 items: sortedFurther.slice(0, 20),
-                seeMoreLink: `/explorar/${ctx.citySlug}?type=vitrines`,
+                seeMoreLink: `/delivery/${ctx.citySlug}`,
             })
         }
 
@@ -2408,7 +2408,7 @@ export async function getHomeSections(ctx: DiscoverCtx): Promise<HomeSection[]> 
                 subtitle: "Compre agora e receba por entrega local",
                 gatilho: "proximidade",
                 items: applySellerDiversity(deliveryProducts).slice(0, 20),
-                seeMoreLink: `/explorar/${ctx.citySlug}?type=produtos`,
+                seeMoreLink: `/produtos`,
             })
         }
     }

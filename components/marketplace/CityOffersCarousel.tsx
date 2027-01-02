@@ -1,14 +1,15 @@
 "use client"
 
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ChevronLeftIcon, ChevronRightIcon, TagIcon, CheckIcon } from "@/lib/icons"
+import { CheckIcon } from "@/lib/icons"
 import { getR2ImageUrl } from "@/lib/utils/get-r2-image-url"
 import {
   getCityCouponAndCashbackStoresAction,
   type CityOfferStore,
 } from "@/app/actions/marketplace/city-offers"
 import type { MarketplaceVertical } from "@/lib/marketplace/verticals"
+import { HorizontalCarousel } from "./shared-components"
 
 export interface CityOffersCarouselProps {
   city?: string | null
@@ -26,6 +27,357 @@ export interface CityOffersCarouselProps {
 }
 
 type OfferFilter = "all" | "coupon" | "cashback"
+
+interface PromoHeadline {
+  line1: string
+  line2Prefix?: string
+  line2Highlight: string
+}
+
+const COUPON_HEADLINES: PromoHeadline[] = [
+  { line1: "Economize agora", line2Prefix: "com ", line2Highlight: "desconto!" },
+  { line1: "Aproveite hoje", line2Prefix: "com ", line2Highlight: "cupom!" },
+  { line1: "Oferta especial", line2Prefix: "pra ", line2Highlight: "você!" },
+  { line1: "Desconto ativo", line2Prefix: "nessa ", line2Highlight: "loja!" },
+  { line1: "Garanta já o", line2Prefix: "seu ", line2Highlight: "desconto!" },
+  { line1: "Compra esperta", line2Prefix: "com ", line2Highlight: "cupom!" },
+  { line1: "Só aplicar e", line2Highlight: "economizar!" },
+  { line1: "Bora aproveitar", line2Prefix: "com ", line2Highlight: "desconto!" },
+]
+
+const CASHBACK_HEADLINES: PromoHeadline[] = [
+  { line1: "Compre e ganhe", line2Highlight: "cashback!" },
+  { line1: "Dinheiro de volta", line2Prefix: "nessa ", line2Highlight: "loja!" },
+  { line1: "Crédito na hora", line2Prefix: "pra ", line2Highlight: "voltar!" },
+  { line1: "Cashback ativo", line2Prefix: "pra ", line2Highlight: "você!" },
+]
+
+function hashString(input: string): number {
+  let hash = 0
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash * 31 + input.charCodeAt(i)) | 0
+  }
+  return Math.abs(hash)
+}
+
+function getPromoHeadline(store: CityOfferStore, showCashbackMode: boolean): PromoHeadline {
+  const seed = hashString(store.storeId || store.storeSlug || store.storeName)
+  if (showCashbackMode || !store.topCoupon) {
+    return CASHBACK_HEADLINES[seed % CASHBACK_HEADLINES.length]
+  }
+  if (store.topCoupon.firstPurchaseOnly) {
+    return { line1: "Na sua 1ª compra", line2Prefix: "com ", line2Highlight: "desconto!" }
+  }
+  if (store.topCoupon.discountType === "free_shipping") {
+    return { line1: "Peça hoje com", line2Prefix: "frete ", line2Highlight: "grátis!" }
+  }
+  return COUPON_HEADLINES[seed % COUPON_HEADLINES.length]
+}
+
+function formatNumberPtBr(value: number): string {
+  return value % 1 === 0 ? value.toFixed(0) : value.toFixed(2).replace(".", ",")
+}
+
+function formatPercentPtBr(value: number): string {
+  return value % 1 === 0 ? value.toFixed(0) : value.toFixed(1).replace(".", ",")
+}
+
+interface OrangeStubDisplay {
+  top?: string
+  main: string
+  bottom: string
+  mainFontSize: string
+}
+
+function getOrangeStubDisplay(store: CityOfferStore, showCashbackMode: boolean): OrangeStubDisplay {
+  if ((showCashbackMode || !store.topCoupon) && store.cashbackPercentage) {
+    const pct = `${formatPercentPtBr(store.cashbackPercentage)}%`
+    return {
+      main: pct,
+      bottom: "de volta",
+      mainFontSize: pct.length <= 3 ? "4.6cqw" : pct.length === 4 ? "3.7cqw" : "3.1cqw",
+    }
+  }
+
+  const coupon = store.topCoupon
+  if (!coupon) {
+    return { main: "OFF", bottom: "na loja", mainFontSize: "4.2cqw" }
+  }
+
+  if (coupon.discountType === "free_shipping") {
+    return {
+      top: "FRETE",
+      main: "GRÁTIS",
+      bottom: "pra usar",
+      mainFontSize: "2.65cqw",
+    }
+  }
+
+  if (coupon.discountType === "percentage") {
+    const pct = `${formatPercentPtBr(Number(coupon.discountValue || 0))}%`
+    return {
+      main: pct,
+      bottom: "OFF",
+      mainFontSize: pct.length <= 3 ? "4.7cqw" : pct.length === 4 ? "3.75cqw" : "3.1cqw",
+    }
+  }
+
+  // Fixed currency discount (R$)
+  const val = formatNumberPtBr(Number(coupon.discountValue || 0))
+  return {
+    top: "R$",
+    main: val,
+    bottom: "pra usar",
+    mainFontSize:
+      val.length <= 2
+        ? "5.2cqw"
+        : val.length === 3
+          ? "4.2cqw"
+          : val.length <= 5
+            ? "3.2cqw"
+            : "2.65cqw",
+  }
+}
+
+function getCouponCodeFontSize(code: string): string {
+  const len = code.length
+  if (len <= 8) return "4.35cqw"
+  if (len <= 10) return "3.8cqw"
+  if (len <= 12) return "3.35cqw"
+  if (len <= 14) return "2.9cqw"
+  if (len <= 17) return "2.5cqw"
+  return "2.2cqw"
+}
+
+function getStoreNameFontSize(name: string): string {
+  const len = name.length
+  if (len <= 13) return "3.95cqw"
+  if (len <= 22) return "3.45cqw"
+  return "3.0cqw"
+}
+
+function CouponBannerCard({
+  store,
+  showCashbackMode,
+  isCopied,
+  onCopyCoupon,
+}: {
+  store: CityOfferStore
+  showCashbackMode: boolean
+  isCopied: boolean
+  onCopyCoupon: (e: React.MouseEvent, code: string) => void
+}) {
+  const avatarUrl = store.storeAvatar ? getR2ImageUrl(store.storeAvatar) : null
+  const headline = getPromoHeadline(store, showCashbackMode)
+  const stub = getOrangeStubDisplay(store, showCashbackMode)
+  const activeCoupon = !showCashbackMode ? store.topCoupon : null
+  const ticketMainText = activeCoupon ? activeCoupon.code : "CASHBACK"
+  const showSecondaryCashbackPill = Boolean(activeCoupon && store.cashbackPercentage)
+
+  return (
+    <Link
+      href={`/loja/${encodeURIComponent(store.storeSlug)}`}
+      className="group relative block w-full aspect-[467/200] rounded-2xl overflow-hidden border border-brand-border/80 dark:border-dark-border shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 select-none"
+      style={{ containerType: "inline-size" }}
+      aria-label={
+        activeCoupon
+          ? `${store.storeName} — Cupom ${activeCoupon.code} (${activeCoupon.label})`
+          : `${store.storeName} — ${store.cashbackPercentage}% de cashback`
+      }
+    >
+      {/* Banner background */}
+      <img
+        src="/images/banners/Cupom.jpeg"
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+      />
+
+      {/* Left Cream Area: Store Logo + Store Name */}
+      <div
+        className="absolute flex flex-col items-center justify-center text-center"
+        style={{
+          left: "3.5%",
+          top: "6%",
+          bottom: "6%",
+          width: "39%",
+          gap: "2.2cqw",
+        }}
+      >
+        <div
+          className="rounded-xl overflow-hidden bg-white border border-black/10 shadow-sm flex items-center justify-center shrink-0"
+          style={{ width: "13.8cqw", height: "13.8cqw" }}
+        >
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={store.storeName}
+              className="w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <span
+              className="font-extrabold text-[#09211b] leading-none"
+              style={{ fontSize: "5.4cqw" }}
+            >
+              {store.storeName.slice(0, 1).toUpperCase()}
+            </span>
+          )}
+        </div>
+
+        <p
+          className="font-extrabold text-[#09211b] leading-[1.12] tracking-tight line-clamp-2 break-words w-full px-[1cqw]"
+          style={{ fontSize: getStoreNameFontSize(store.storeName) }}
+          title={store.storeName}
+        >
+          {store.storeName}
+        </p>
+
+        {showSecondaryCashbackPill && store.cashbackPercentage && (
+          <span
+            className="inline-flex items-center rounded-full bg-[#09211b]/10 text-[#09211b] font-bold leading-none whitespace-nowrap"
+            style={{
+              fontSize: "2.15cqw",
+              padding: "0.75cqw 2cqw",
+            }}
+          >
+            +{formatPercentPtBr(store.cashbackPercentage)}% cashback
+          </span>
+        )}
+      </div>
+
+      {/* Top-Right Dark Area: Varied Headline */}
+      <div
+        className="absolute flex flex-col items-center justify-center text-center pointer-events-none"
+        style={{
+          left: "51%",
+          right: "3.5%",
+          top: "7%",
+          height: "41%",
+        }}
+      >
+        <span
+          className="font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-sm whitespace-nowrap"
+          style={{ fontSize: "4.15cqw" }}
+        >
+          {headline.line1}
+        </span>
+        <span
+          className="font-extrabold text-white leading-[1.08] tracking-tight drop-shadow-sm whitespace-nowrap"
+          style={{ fontSize: "4.15cqw" }}
+        >
+          {headline.line2Prefix}
+          <span className="text-[#e7da42]">{headline.line2Highlight}</span>
+        </span>
+      </div>
+
+      {/* Bottom-Right White Ticket: Coupon Code (click to copy) */}
+      {activeCoupon ? (
+        <button
+          type="button"
+          onClick={(e) => onCopyCoupon(e, activeCoupon.code)}
+          title="Clique para copiar o cupom"
+          className="absolute flex flex-col items-start justify-center text-left overflow-hidden cursor-pointer focus:outline-none group/ticket"
+          style={{
+            left: "46.2%",
+            width: "34%",
+            top: "56.2%",
+            height: "30.2%",
+            paddingLeft: "3cqw",
+            paddingRight: "2cqw",
+            transform: "rotate(-1deg)",
+          }}
+        >
+          <span
+            className={`inline-flex items-center gap-[0.8cqw] font-bold uppercase tracking-[0.06em] leading-none transition-colors ${
+              isCopied ? "text-emerald-600" : "text-neutral-500 group-hover/ticket:text-[#09211b]"
+            }`}
+            style={{ fontSize: "2cqw", marginBottom: "0.9cqw" }}
+          >
+            {isCopied ? (
+              <>
+                <CheckIcon className="w-[2.4cqw] h-[2.4cqw] shrink-0" />
+                <span>Cupom copiado!</span>
+              </>
+            ) : (
+              <span>Use o cupom</span>
+            )}
+          </span>
+          <span
+            className="font-black text-[#171717] tracking-tight leading-none w-full truncate"
+            style={{ fontSize: getCouponCodeFontSize(ticketMainText) }}
+          >
+            {ticketMainText}
+          </span>
+        </button>
+      ) : (
+        <div
+          className="absolute flex flex-col items-start justify-center text-left overflow-hidden pointer-events-none"
+          style={{
+            left: "46.2%",
+            width: "34%",
+            top: "56.2%",
+            height: "30.2%",
+            paddingLeft: "3cqw",
+            paddingRight: "2cqw",
+            transform: "rotate(-1deg)",
+          }}
+        >
+          <span
+            className="font-bold uppercase tracking-[0.06em] leading-none text-neutral-500"
+            style={{ fontSize: "2cqw", marginBottom: "0.9cqw" }}
+          >
+            Na próxima compra
+          </span>
+          <span
+            className="font-black text-[#171717] tracking-tight leading-none w-full truncate"
+            style={{ fontSize: "3.9cqw" }}
+          >
+            CASHBACK
+          </span>
+        </div>
+      )}
+
+      {/* Bottom-Right Orange Stub: Discount Value (% or R$) */}
+      <div
+        className="absolute flex flex-col items-center justify-center text-center text-white leading-none pointer-events-none overflow-hidden"
+        style={{
+          left: "82.1%",
+          width: "12.4%",
+          top: "56.2%",
+          height: "30.2%",
+          paddingLeft: "0.4cqw",
+          paddingRight: "0.4cqw",
+          transform: "rotate(0.8deg)",
+        }}
+      >
+        {stub.top && (
+          <span
+            className="font-extrabold uppercase tracking-tight leading-none opacity-95"
+            style={{ fontSize: "2.2cqw", marginBottom: "0.35cqw" }}
+          >
+            {stub.top}
+          </span>
+        )}
+        <span
+          className="font-black tracking-tight leading-none whitespace-nowrap"
+          style={{ fontSize: stub.mainFontSize }}
+        >
+          {stub.main}
+        </span>
+        <span
+          className="font-bold leading-none opacity-95 whitespace-nowrap"
+          style={{ fontSize: "1.9cqw", marginTop: "0.45cqw" }}
+        >
+          {stub.bottom}
+        </span>
+      </div>
+    </Link>
+  )
+}
 
 export function CityOffersCarousel({
   city,
@@ -45,7 +397,6 @@ export function CityOffersCarousel({
   const [loaded, setLoaded] = useState(false)
   const [filter, setFilter] = useState<OfferFilter>("all")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -110,152 +461,59 @@ export function CityOffersCarousel({
     setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000)
   }
 
-  const scrollBy = (delta: number) => {
-    scrollRef.current?.scrollBy({ left: delta, behavior: "smooth" })
-  }
+  const filterChips =
+    hasCoupons && hasCashback ? (
+      <div className="flex items-center gap-1.5">
+        {(
+          [
+            { id: "all", label: "Todos" },
+            { id: "coupon", label: "Com cupom" },
+            { id: "cashback", label: "Cashback" },
+          ] as const
+        ).map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            onClick={() => setFilter(chip.id)}
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              filter === chip.id
+                ? "bg-brand-dark text-white dark:bg-white dark:text-brand-dark"
+                : "bg-brand-gray dark:bg-dark-border/40 text-brand-dark dark:text-dark-heading hover:bg-brand-border/60 dark:hover:bg-dark-border/70"
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+    ) : null
 
   return (
-    <section className={`w-full ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <TagIcon className="w-5 h-5 text-brand-primary shrink-0" />
-            <h2 className={compact ? "text-base md:text-lg font-bold text-brand-dark dark:text-dark-heading" : "text-lg md:text-xl font-bold text-brand-dark dark:text-dark-heading"}>
-              {resolvedTitle}
-            </h2>
-          </div>
-          {subtitle && (
-            <p className="text-xs md:text-sm text-brand-inactive-text dark:text-dark-body mt-0.5">
-              {subtitle}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {hasCoupons && hasCashback && (
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { id: "all", label: "Todos" },
-                  { id: "coupon", label: "Com cupom" },
-                  { id: "cashback", label: "Cashback" },
-                ] as const
-              ).map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setFilter(chip.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                    filter === chip.id
-                      ? "bg-brand-primary text-white"
-                      : "bg-brand-gray dark:bg-dark-border/40 text-brand-dark dark:text-dark-heading hover:bg-brand-border/60"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="hidden md:flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => scrollBy(-320)}
-              aria-label="Anterior"
-              className="w-8 h-8 rounded-full border border-brand-border dark:border-dark-border flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/40 transition-colors"
-            >
-              <ChevronLeftIcon className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollBy(320)}
-              aria-label="Próximo"
-              className="w-8 h-8 rounded-full border border-brand-border dark:border-dark-border flex items-center justify-center text-brand-dark dark:text-dark-heading hover:bg-brand-gray dark:hover:bg-dark-border/40 transition-colors"
-            >
-              <ChevronRightIcon className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div
-        ref={scrollRef}
-        className="flex gap-3 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory"
-      >
-        {filteredItems.map((store) => {
-          const avatarUrl = store.storeAvatar ? getR2ImageUrl(store.storeAvatar) : null
-          const isCopied = Boolean(store.topCoupon && copiedCode === store.topCoupon.code)
-
-          return (
-            <Link
-              key={store.storeId}
-              href={`/loja/${encodeURIComponent(store.storeSlug)}`}
-              className="snap-start shrink-0 w-[260px] sm:w-[285px] rounded-2xl border border-brand-border dark:border-dark-border bg-white dark:bg-dark-surface hover:border-brand-primary/50 hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl overflow-hidden bg-brand-gray dark:bg-dark-border/40 shrink-0 flex items-center justify-center border border-brand-border/50 dark:border-dark-border">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={store.storeName}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span className="text-base font-bold text-brand-primary">
-                      {store.storeName.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-bold text-brand-dark dark:text-dark-heading truncate">
-                      {store.storeName}
-                    </p>
-                  </div>
-                  <p className="text-xs text-brand-inactive-text dark:text-dark-body truncate">
-                    {[store.category, store.city && store.state ? `${store.city} - ${store.state}` : store.city]
-                      .filter(Boolean)
-                      .join(" • ") || "Vitrine na Dudit"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {store.topCoupon && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleCopyCoupon(e, store.topCoupon!.code)}
-                    title="Clique para copiar o cupom"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
-                  >
-                    {isCopied ? (
-                      <>
-                        <CheckIcon className="w-3.5 h-3.5" />
-                        <span>Copiado: {store.topCoupon.code}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>{store.topCoupon.label}</span>
-                        <span className="opacity-75 font-mono text-[11px]">· {store.topCoupon.code}</span>
-                      </>
-                    )}
-                  </button>
-                )}
-
-                {store.cashbackPercentage && (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                    {store.cashbackPercentage % 1 === 0
-                      ? store.cashbackPercentage.toFixed(0)
-                      : store.cashbackPercentage.toFixed(1).replace(".", ",")}
-                    % Cashback
-                  </span>
-                )}
-              </div>
-            </Link>
-          )
-        })}
-      </div>
-    </section>
+    <HorizontalCarousel
+      title={resolvedTitle}
+      subtitle={subtitle}
+      items={filteredItems}
+      headerExtra={filterChips}
+      className={
+        className
+          ? `w-full animate-fade-in ${className}`
+          : compact
+            ? "mb-2 w-full animate-fade-in"
+            : "mb-10 w-full animate-fade-in"
+      }
+      itemWidthClass={
+        compact
+          ? "w-[275px] sm:w-[310px]"
+          : "w-[295px] sm:w-[340px] lg:w-[375px]"
+      }
+      renderItem={(store: CityOfferStore) => (
+        <CouponBannerCard
+          key={store.storeId}
+          store={store}
+          showCashbackMode={filter === "cashback"}
+          isCopied={Boolean(store.topCoupon && copiedCode === store.topCoupon.code)}
+          onCopyCoupon={handleCopyCoupon}
+        />
+      )}
+    />
   )
 }

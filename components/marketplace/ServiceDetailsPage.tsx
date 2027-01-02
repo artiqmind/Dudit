@@ -2418,7 +2418,7 @@ export function ServiceDetailsPageClient({
                                 <ChevronRightIcon size={10} />
                             </>
                         )}
-                        <Link href={`/explorar/${formatCityStateSlug(partner.city, partner.state)}?type=servicos`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
+                        <Link href={`/servicos/${formatCityStateSlug(partner.city, partner.state)}`} prefetch={false} className="hover:text-brand-dark dark:text-dark-heading transition-colors">
                             Serviços
                         </Link>
                         <ChevronRightIcon size={10} />

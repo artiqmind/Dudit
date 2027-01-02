@@ -1500,6 +1500,21 @@ const Header: React.FC<HeaderProps> = ({
                         if (addr) setActiveDeliveryAddress(addr)
                         if (nextCitySlug) setCitySlug(nextCitySlug)
                         void mutateSession()
+                        if (nextCitySlug && typeof window !== "undefined") {
+                            const p = window.location.pathname
+                            if (p === "/delivery" || p.startsWith("/delivery/")) {
+                                router.push(`/delivery/${nextCitySlug}`)
+                                return
+                            }
+                            if (p === "/servicos" || p.startsWith("/servicos/")) {
+                                router.push(`/servicos/${nextCitySlug}`)
+                                return
+                            }
+                            if (p === "/explorar" || p.startsWith("/explorar/")) {
+                                router.push(`/explorar/${nextCitySlug}`)
+                                return
+                            }
+                        }
                         router.refresh()
                     }}
                 />

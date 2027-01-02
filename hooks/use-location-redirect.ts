@@ -144,6 +144,12 @@ export function useLocationRedirect(redirectTo?: string) {
       }
     } else if (typeof window !== 'undefined' && window.location.pathname === '/') {
       window.location.reload();
+    } else if (typeof window !== 'undefined' && window.location.pathname.startsWith('/delivery')) {
+      window.location.href = `/delivery/${slug}`;
+    } else if (typeof window !== 'undefined' && window.location.pathname.startsWith('/servicos')) {
+      window.location.href = `/servicos/${slug}`;
+    } else if (typeof window !== 'undefined' && window.location.pathname.startsWith('/produtos')) {
+      window.location.href = `/produtos`;
     } else {
       window.location.href = `/explorar/${slug}`;
     }
